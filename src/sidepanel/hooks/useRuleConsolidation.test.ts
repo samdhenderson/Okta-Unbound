@@ -3,7 +3,7 @@
  *
  * These pin that a consolidation run records the REAL signed-in admin as the
  * audit entry's `performedBy`, taken from the facade's `getCurrentUser()` (the
- * same mechanism `useRuleLifecycle` and `useGroupMerge` use), and that an actor
+ * same mechanism `useRuleLifecycle` uses), and that an actor
  * the facade could not resolve is recorded as `performedBy: null` /
  * `actorResolution: 'unavailable'` — never a placeholder identity, and never a
  * reason to abort the consolidation (`D-013`/`D-013b`) — but is surfaced to the

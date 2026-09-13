@@ -25,20 +25,12 @@ const handlers = {
   onSelectAll: vi.fn(),
   onDeselectAll: vi.fn(),
   onCompare: vi.fn(),
-  onMerge: vi.fn(),
-  onTogglePanel: vi.fn(),
   onExportSelection: vi.fn(),
   onExportGroupsList: vi.fn(),
 };
 
 const bar = (selectedCount: number, filteredCount = 42) => (
-  <GroupsListActionBar
-    selectedCount={selectedCount}
-    filteredCount={filteredCount}
-    activePanel="none"
-    crossSearchBadge={0}
-    {...handlers}
-  />
+  <GroupsListActionBar selectedCount={selectedCount} filteredCount={filteredCount} {...handlers} />
 );
 
 /** The strip's band — the box whose direct children are its rows. */
@@ -110,7 +102,16 @@ describe('position one of the register is a selection control (ADR-0051 §2)', (
     expect(first.textContent).toBe(selected > 0 ? 'Deselect all' : 'Select all (42)');
   });
 
-  it('never leads with Merge, whatever the selection size', () => {
+  /*
+    RETARGETED, assertions byte-for-byte. This case was `never leads with Merge,
+    whatever the selection size`; `Merge` has been retired, but the claim it
+    observed is not about that verb. The `it.each` above renders each size fresh,
+    which says nothing about the *transition* — and the property ADR-0051 §2 is
+    actually about is that the control under the pointer does not change as rows
+    are ticked. That needs one mounted strip re-rendered across sizes, which is
+    what this loop does and what nothing else here does.
+  */
+  it('never moves a verb under the pointer as rows are ticked', () => {
     const { rerender } = render(bar(0));
 
     for (const selected of [2, 3, 6, 42]) {

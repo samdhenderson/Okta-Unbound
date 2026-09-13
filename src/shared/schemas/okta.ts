@@ -29,8 +29,44 @@ export const userStatusSchema = z.enum([
 ]);
 
 /**
+ * An optional Okta profile string: present, absent, **or explicitly `null`**.
+ *
+ * `.nullish()` rather than `.optional()`, and the difference is the whole point.
+ * Okta sends `null` — not an omitted key — for an attribute that exists in the
+ * org's profile schema but holds no value on this user, and
+ * `z.string().optional()` accepts `undefined` while *rejecting* `null`. Because
+ * {@link parseOktaList} DROPS a row that fails validation, one nulled optional
+ * attribute costs the caller the entire user.
+ *
+ * That is not hypothetical. `secondEmail` was `z.string().optional()`, so seven
+ * members of a 313-person group — the seven who had once set a secondary email
+ * and cleared it — failed validation and never reached the roster. The list
+ * rendered 306 while the header, which reads Okta's own `stats.usersCount`, kept
+ * saying 313; nothing reported the gap, and it was only visible by subtraction.
+ *
+ * Identical in mechanism to the `signOnMode: null` defect on
+ * {@link oktaAppListItemSchema} (ADR-0037), which is why that schema catches
+ * every field below `id`. Enumerating which attributes Okta may null is the
+ * losing move: a null must degrade to "not reported", which every reader here
+ * already handles, rather than deleting a person from a membership list.
+ *
+ * The transform normalizes `null → undefined` so the output still matches the
+ * `OktaUser` domain type's `field?: string`.
+ */
+const optionalProfileText = z
+  .string()
+  .nullish()
+  .transform((v) => v ?? undefined);
+
+/**
  * A user's profile. Known fields are typed; unknown extra attributes are allowed
  * (Okta profiles are org-extensible) via `.passthrough()`.
+ *
+ * Every optional attribute uses {@link optionalProfileText} — see there for why
+ * `.optional()` is banned on this object. The four required fields (`login`,
+ * `email`, `firstName`, `lastName`) deliberately keep their strict `z.string()`:
+ * they are non-optional on the `OktaUser` domain type and on every reader, so
+ * loosening them is a typed contract change, not a validation fix.
  */
 export const oktaProfileSchema = z
   .object({
@@ -38,16 +74,12 @@ export const oktaProfileSchema = z
     email: z.string(),
     firstName: z.string(),
     lastName: z.string(),
-    secondEmail: z.string().optional(),
-    // Okta may return `null`; normalize to `undefined` to match the `OktaUser` domain type.
-    mobilePhone: z
-      .string()
-      .nullish()
-      .transform((v) => v ?? undefined),
-    department: z.string().optional(),
-    title: z.string().optional(),
-    manager: z.string().optional(),
-    managerId: z.string().optional(),
+    secondEmail: optionalProfileText,
+    mobilePhone: optionalProfileText,
+    department: optionalProfileText,
+    title: optionalProfileText,
+    manager: optionalProfileText,
+    managerId: optionalProfileText,
   })
   .passthrough();
 

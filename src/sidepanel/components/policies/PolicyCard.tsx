@@ -34,12 +34,24 @@
  * overlay's label is deliberately shorter (`Show/Hide rules`) and reads the name
  * from `aria-describedby` instead — so a screen reader hears two related but
  * non-identical announcements, never the same string twice.
+ *
+ * ## The checkbox needs the same escape hatch as the `IconButton`
+ *
+ * The header is already a `StretchedButton` overlay, so a checkbox dropped
+ * beside it would sit *under* that overlay and become unclickable — the same
+ * problem the trailing `IconButton` solves with `relative z-10`. The checkbox
+ * uses the identical treatment, exactly as `groups/GroupListItem` does for the
+ * same shape. It is hidden at rest and revealed on hover or `:focus-within`
+ * through the shared {@link module:sidepanel/components/shared/revealOnHover}
+ * string, and drawn unconditionally while ticked. `onToggleSelect` absent ⇒ no
+ * checkbox at all (ADR-0039).
  */
 import React, { memo, useCallback, useId, useState } from 'react';
-import { CopyableId, Eyebrow, IconButton, ListRow, StretchedButton } from '../shared';
+import { Checkbox, CopyableId, Eyebrow, IconButton, ListRow, StretchedButton } from '../shared';
 import Icon from '../shared/Icon';
 import PolicyRulesList from './PolicyRulesList';
 import { useEntityQuery } from '../../cache/useEntityQuery';
+import { REVEAL_ON_HOVER } from '../shared/revealOnHover';
 import type { OktaPolicyListItem, OktaPolicyRule } from '../../../shared/schemas/okta';
 import { policyStatusClasses, policyStatusLabel } from './policyStatus';
 
@@ -48,6 +60,17 @@ interface PolicyCardProps {
   policy: OktaPolicyListItem;
   /** Fetches a policy's rules (the tab passes `api.getPolicyRules`). */
   loadRules: (policyId: string) => Promise<OktaPolicyRule[]>;
+  /**
+   * Whether this policy sits in the selection basket. A ticked card paints
+   * `ListRow state="selected"` and keeps its checkbox visible at rest.
+   */
+  selected?: boolean;
+  /**
+   * Tick or untick this policy, called with its id. **Omitted means no
+   * checkbox is rendered at all** — a surface that assembles no cohort draws no
+   * control for one (ADR-0039).
+   */
+  onToggleSelect?: (policyId: string) => void;
 }
 
 /**
@@ -62,30 +85,32 @@ interface PolicyCardProps {
  * card grows a new field. `policy` objects come from `PoliciesListPanel`'s list with stable
  * per-id identity, so the honest shallow compare is exactly as effective and cannot go stale.
  */
-const PolicyCard: React.FC<PolicyCardProps> = memo(({ policy, loadRules }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const rulesId = useId();
-  const nameId = useId();
+const PolicyCard: React.FC<PolicyCardProps> = memo(
+  ({ policy, loadRules, selected = false, onToggleSelect }) => {
+    const [isExpanded, setIsExpanded] = useState(false);
+    const rulesId = useId();
+    const nameId = useId();
 
-  const toggleExpanded = useCallback(() => setIsExpanded((prev) => !prev), []);
+    const toggleExpanded = useCallback(() => setIsExpanded((prev) => !prev), []);
 
-  // Only fetches once expanded; the cache keeps the result across collapse/expand
-  // cycles and across unmounts within the panel session.
-  const {
-    data: rules,
-    isLoading,
-    error,
-  } = useEntityQuery<OktaPolicyRule[]>(['policyRules', policy.id], () => loadRules(policy.id), {
-    enabled: isExpanded,
-  });
+    // Only fetches once expanded; the cache keeps the result across collapse/expand
+    // cycles and across unmounts within the panel session.
+    const {
+      data: rules,
+      isLoading,
+      error,
+    } = useEntityQuery<OktaPolicyRule[]>(['policyRules', policy.id], () => loadRules(policy.id), {
+      enabled: isExpanded,
+    });
 
-  const name = policy.name ?? policy.id;
+    const name = policy.name ?? policy.id;
 
-  return (
-    <ListRow
-      density="comfortable"
-      testId={`policy-${policy.id}`}
-      /*
+    return (
+      <ListRow
+        density="comfortable"
+        state={selected ? 'selected' : 'default'}
+        testId={`policy-${policy.id}`}
+        /*
         The disclosure goes in `body` rather than alongside the header because the
         card's padding is not uniform: the header is inset by the row's `p-4` while
         the rules panel runs edge to edge, carrying its own `px-4 pb-4 pt-3` and a
@@ -101,19 +126,19 @@ const PolicyCard: React.FC<PolicyCardProps> = memo(({ policy, loadRules }) => {
         the rules request from firing until the card is actually opened, and its
         cache is what makes a re-expansion cost no second request.
       */
-      body={
-        <div
-          id={rulesId}
-          className="disclose"
-          data-open={isExpanded}
-          data-testid="policy-rules-disclosure"
-          inert={!isExpanded || undefined}
-        >
-          <div>
-            <div className="space-y-3 border-t border-neutral-100 bg-neutral-50 px-4 pb-4 pt-3">
-              <Eyebrow as="div">Rules</Eyebrow>
-              <PolicyRulesList rules={rules} isLoading={isLoading} error={error} />
-              {/*
+        body={
+          <div
+            id={rulesId}
+            className="disclose"
+            data-open={isExpanded}
+            data-testid="policy-rules-disclosure"
+            inert={!isExpanded || undefined}
+          >
+            <div>
+              <div className="space-y-3 border-t border-neutral-100 bg-neutral-50 px-4 pb-4 pt-3">
+                <Eyebrow as="div">Rules</Eyebrow>
+                <PolicyRulesList rules={rules} isLoading={isLoading} error={error} />
+                {/*
                 The id goes through the shared `CopyableId` rather than being
                 read-only text: it is the value a user takes to the API or a
                 support ticket. The label names the policy *and* folds the id
@@ -123,86 +148,106 @@ const PolicyCard: React.FC<PolicyCardProps> = memo(({ policy, loadRules }) => {
                 so the name alone is not enough to tell their copy controls
                 apart.
               */}
-              <div className="flex min-w-0 items-center gap-1 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
-                <span className="shrink-0 font-semibold">Policy ID:</span>
-                <CopyableId
-                  value={policy.id}
-                  label={`Copy policy id for ${policy.name || policy.id} (${policy.id})`}
-                />
+                <div className="flex min-w-0 items-center gap-1 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
+                  <span className="shrink-0 font-semibold">Policy ID:</span>
+                  <CopyableId
+                    value={policy.id}
+                    label={`Copy policy id for ${policy.name || policy.id} (${policy.id})`}
+                  />
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      }
-    >
-      {/*
+        }
+      >
+        {/*
         `relative` is the `StretchedButton` contract: the overlay stretches to
         its nearest positioned ancestor, so that ancestor has to be exactly the
         clickable region — the header, not the whole card (the body below has
         its own controls that must stay independently clickable).
       */}
-      <div className="relative flex items-start justify-between gap-4">
-        <StretchedButton
-          // Shorter than the `IconButton`'s label on purpose — `describedBy`
-          // supplies the policy name, so the two controls read as related
-          // rather than as the same announcement twice.
-          label={isExpanded ? 'Hide rules' : 'Show rules'}
-          describedBy={nameId}
-          onClick={toggleExpanded}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-(--sp-inline)">
-            <h3 id={nameId} className="text-sm font-semibold text-neutral-900">
-              {name}
-            </h3>
-            <span
-              className={`rounded-md border px-2 py-0.5 text-xs font-medium ${policyStatusClasses(policy.status)}`}
+        <div className="group/row relative flex items-start justify-between gap-4">
+          <StretchedButton
+            // Shorter than the `IconButton`'s label on purpose — `describedBy`
+            // supplies the policy name, so the two controls read as related
+            // rather than as the same announcement twice.
+            label={isExpanded ? 'Hide rules' : 'Show rules'}
+            describedBy={nameId}
+            onClick={toggleExpanded}
+          />
+          {/*
+          `relative z-10`: the `StretchedButton` contract for a sibling control
+          that must sit above the overlay in stacking order, or it becomes
+          unclickable — the same escape hatch the trailing `IconButton` uses.
+          Hidden at rest and revealed on hover or keyboard focus — except while
+          ticked, when it stays drawn unconditionally, or a pick would vanish
+          out from under the reader as they scrolled.
+        */}
+          {onToggleSelect && (
+            <div
+              className={`relative z-10 flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}
             >
-              {policyStatusLabel(policy.status)}
-            </span>
-            {policy.system && (
-              <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-600">
-                System
+              <Checkbox
+                checked={selected}
+                onChange={() => onToggleSelect(policy.id)}
+                aria-label={`Select ${name}`}
+              />
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex flex-wrap items-center gap-(--sp-inline)">
+              <h3 id={nameId} className="text-sm font-semibold text-neutral-900">
+                {name}
+              </h3>
+              <span
+                className={`rounded-md border px-2 py-0.5 text-xs font-medium ${policyStatusClasses(policy.status)}`}
+              >
+                {policyStatusLabel(policy.status)}
               </span>
-            )}
-            {policy.priority != null && (
-              <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-xs text-neutral-600">
-                Priority {policy.priority}
-              </span>
+              {policy.system && (
+                <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-600">
+                  System
+                </span>
+              )}
+              {policy.priority != null && (
+                <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-xs text-neutral-600">
+                  Priority {policy.priority}
+                </span>
+              )}
+            </div>
+            {policy.description && (
+              <p className="truncate text-xs text-neutral-600">{policy.description}</p>
             )}
           </div>
-          {policy.description && (
-            <p className="truncate text-xs text-neutral-600">{policy.description}</p>
-          )}
+          <IconButton
+            // Already names its policy, which is the part `D-103` was about. What
+            // remains is the rare case of two policies sharing a display name,
+            // and that is `D-107`'s problem, not a second fix here: appending the
+            // id unconditionally would make every policy in the list announce an
+            // opaque string to disambiguate a collision that usually is not
+            // there. `D-107` disambiguates only the rows that collide.
+            label={isExpanded ? `Hide rules for ${name}` : `Show rules for ${name}`}
+            variant="ghost"
+            size="md"
+            expanded={isExpanded}
+            controls={rulesId}
+            // `relative z-10`: the `StretchedButton` contract for a sibling
+            // control that must sit above the overlay in stacking order, or it
+            // becomes unclickable.
+            className="relative z-10 shrink-0"
+            onClick={toggleExpanded}
+          >
+            <Icon
+              type="chevron-right"
+              size="sm"
+              className={`transition-transform duration-(--dur-instant) ${isExpanded ? 'rotate-90' : ''}`}
+            />
+          </IconButton>
         </div>
-        <IconButton
-          // Already names its policy, which is the part `D-103` was about. What
-          // remains is the rare case of two policies sharing a display name,
-          // and that is `D-107`'s problem, not a second fix here: appending the
-          // id unconditionally would make every policy in the list announce an
-          // opaque string to disambiguate a collision that usually is not
-          // there. `D-107` disambiguates only the rows that collide.
-          label={isExpanded ? `Hide rules for ${name}` : `Show rules for ${name}`}
-          variant="ghost"
-          size="md"
-          expanded={isExpanded}
-          controls={rulesId}
-          // `relative z-10`: the `StretchedButton` contract for a sibling
-          // control that must sit above the overlay in stacking order, or it
-          // becomes unclickable.
-          className="relative z-10 shrink-0"
-          onClick={toggleExpanded}
-        >
-          <Icon
-            type="chevron-right"
-            size="sm"
-            className={`transition-transform duration-(--dur-instant) ${isExpanded ? 'rotate-90' : ''}`}
-          />
-        </IconButton>
-      </div>
-    </ListRow>
-  );
-});
+      </ListRow>
+    );
+  },
+);
 
 PolicyCard.displayName = 'PolicyCard';
 

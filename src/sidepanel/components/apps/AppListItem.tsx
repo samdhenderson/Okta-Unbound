@@ -10,9 +10,28 @@
  * The card itself is a {@link sidepanel/components/shared/ListRow} at
  * `comfortable` density — this row owns its interior only, never its chrome
  * (ADR-0029).
+ *
+ * ## The checkbox costs this row nothing
+ *
+ * The row's expand toggle is a mouse-only `onClick` on a plain `<div>` — never a
+ * real interactive element (no role, no keyboard route; see the comment beside
+ * it) — so there is no `nested-interactive` risk in adding a checkbox beside it.
+ * Hidden at rest and revealed on hover or `:focus-within` through the shared
+ * {@link module:sidepanel/components/shared/revealOnHover} string, and drawn
+ * unconditionally while ticked, or a selection would fade out from under the
+ * reader as they scrolled. `onToggleSelect` absent ⇒ no checkbox at all
+ * (ADR-0039).
  */
 import React, { memo, useCallback, useId, useState } from 'react';
-import { CopyableId, IconButton, ListRow, LoadingSpinner, OpenInOktaLink } from '../shared';
+import {
+  Checkbox,
+  CopyableId,
+  IconButton,
+  ListRow,
+  LoadingSpinner,
+  OpenInOktaLink,
+  REVEAL_ON_HOVER,
+} from '../shared';
 import Icon from '../shared/Icon';
 import { useEntityQuery } from '../../cache/useEntityQuery';
 import { cacheKeys } from '../../cache/keys';
@@ -42,6 +61,17 @@ export interface AppListItemProps {
    * waits for the disclosure.
    */
   fetchAssignmentCounts?: (appId: string) => Promise<AppAssignmentCounts | null>;
+  /**
+   * Whether this app sits in the selection basket. A ticked row paints
+   * `ListRow state="selected"` and keeps its checkbox visible at rest.
+   */
+  selected?: boolean;
+  /**
+   * Tick or untick this app, called with its id. **Omitted means no checkbox is
+   * rendered at all** — a surface that assembles no cohort draws no control for
+   * one (ADR-0039).
+   */
+  onToggleSelect?: (appId: string) => void;
 }
 
 /** The lazily-loaded users/groups assignment summary shown in an expanded row. */
@@ -87,7 +117,7 @@ const AssignmentCounts: React.FC<{
 
 /** Memoised expandable row for one application. */
 const AppListItem: React.FC<AppListItemProps> = memo(
-  ({ app, oktaOrigin, fetchAssignmentCounts }) => {
+  ({ app, oktaOrigin, fetchAssignmentCounts, selected = false, onToggleSelect }) => {
     const [expanded, setExpanded] = useState(false);
     const detailsId = useId();
     const toggleExpanded = useCallback(() => setExpanded((prev) => !prev), []);
@@ -108,8 +138,12 @@ const AppListItem: React.FC<AppListItemProps> = memo(
       */
       <ListRow
         density="comfortable"
+        state={selected ? 'selected' : 'default'}
         dataAttributes={{ 'data-app-id': app.id }}
-        className="group/item relative"
+        // `group/row` is the marker `REVEAL_ON_HOVER`'s variants are scoped to;
+        // `group/item` is this row's own pre-existing hover marker for its title
+        // colour. Two named groups on one element is a supported Tailwind shape.
+        className="group/item group/row relative"
         body={
           /*
             `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the
@@ -199,6 +233,20 @@ const AppListItem: React.FC<AppListItemProps> = memo(
       >
         <div className="flex items-start gap-3">
           {/*
+            Hidden at rest and revealed on hover or keyboard focus — except while
+            ticked, when it stays drawn unconditionally, or a pick would vanish
+            out from under the reader as they scrolled.
+          */}
+          {onToggleSelect && (
+            <div className={`flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}>
+              <Checkbox
+                checked={selected}
+                onChange={() => onToggleSelect(app.id)}
+                aria-label={`Select ${label}`}
+              />
+            </div>
+          )}
+          {/*
             No keyboard affordance on this body — activation is available on the
             adjacent Expand/Collapse `IconButton`, and giving the row itself one
             means a `StretchedButton` overlay. Deliberately out of scope here.
@@ -273,7 +321,9 @@ const AppListItem: React.FC<AppListItemProps> = memo(
   (prev, next) =>
     prev.app === next.app &&
     prev.oktaOrigin === next.oktaOrigin &&
-    prev.fetchAssignmentCounts === next.fetchAssignmentCounts,
+    prev.fetchAssignmentCounts === next.fetchAssignmentCounts &&
+    prev.selected === next.selected &&
+    prev.onToggleSelect === next.onToggleSelect,
 );
 
 AppListItem.displayName = 'AppListItem';

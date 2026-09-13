@@ -684,16 +684,6 @@ export interface GroupComparisonResult {
   totalUniqueUsers: number;
 }
 
-/** A user-saved, named collection of groups. */
-export interface GroupCollection {
-  id: string;
-  name: string;
-  description?: string;
-  groupIds: string[];
-  createdAt: number;
-  updatedAt: number;
-}
-
 /** Enriched group row for the group-browse UI (counts, rules, source app). */
 export interface GroupSummary {
   id: string;

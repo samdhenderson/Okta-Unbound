@@ -12,8 +12,10 @@
  *
  * {@link TAB_DEFS} is every section the panel has. {@link RAIL_TAB_DEFS} is the
  * subset the icon rail gives a permanent glyph to. They differ by
- * {@link TabDef.railHidden}, which Explorer and History carry: both are reached
- * through the ⌘K palette instead (ADR-0063). Enumerating sections — the palette,
+ * {@link TabDef.railHidden}, which Explorer, History and Selection carry: all
+ * three are reached without a rail seat — the first two through the ⌘K palette
+ * (ADR-0063), Selection also through `ContextBar`'s count (ADR-0005).
+ * Enumerating sections — the palette,
  * the id migration, a destination label — reads `TAB_DEFS`; only the rail itself
  * reads the shorter list.
  */
@@ -21,7 +23,16 @@ import type { IconType } from './components/shared/Icon';
 
 /** Identifier for each top-level side-panel tab. */
 export type TabType =
-  'home' | 'rules' | 'users' | 'groups' | 'apps' | 'policies' | 'export' | 'explorer' | 'history';
+  | 'home'
+  | 'rules'
+  | 'users'
+  | 'groups'
+  | 'apps'
+  | 'policies'
+  | 'export'
+  | 'explorer'
+  | 'history'
+  | 'selection';
 
 /** One top-level tab: its stable id, its visible label, and its rail glyph. */
 export interface TabDef {
@@ -76,6 +87,13 @@ export const TAB_DEFS: ReadonlyArray<TabDef> = [
   // their route. See ADR-0063 for the trade, including what it costs.
   { id: 'explorer', label: 'Explorer', icon: 'terminal', railHidden: true },
   { id: 'history', label: 'History', icon: 'clipboard', railHidden: true },
+  // Rail-hidden for a different reason than the two above: the basket is
+  // assembled over several rungs, reviewed once, then spent. It is a place you
+  // return to during one job and never during another, so a permanent glyph would
+  // be dead chrome most of the time. `ContextBar`'s Selection count is its route —
+  // it appears only when there is something to manage, which is exactly when this
+  // section has anything to show (ADR-0005).
+  { id: 'selection', label: 'Selection', icon: 'clipboard-check', railHidden: true },
 ];
 
 /**

@@ -65,6 +65,13 @@ const meta = {
     fetchAssignmentCounts: {
       description: "Loads a single app's assignment counts, lazily, once its row is expanded.",
     },
+    selectedIds: { description: "Every basket id of kind 'app', including ones ticked elsewhere." },
+    onToggleSelect: { description: "Tick or untick one row's app." },
+    onSelectAll: {
+      description:
+        'Replaces the app selection with every currently filtered app. A request, not a resolved outcome.',
+    },
+    onDeselectAll: { description: "Empties the app partition, leaving other kinds' picks alone." },
   },
   args: {
     loading: false,
@@ -76,6 +83,10 @@ const meta = {
     onReload: fn(),
     oktaOrigin: 'https://example.okta.com',
     fetchAssignmentCounts: fn(async () => ({ users: 128, groups: 4 })),
+    selectedIds: new Set<string>(),
+    onToggleSelect: fn(),
+    onSelectAll: fn(),
+    onDeselectAll: fn(),
   },
 } satisfies Meta<typeof AppsListPanel>;
 
@@ -98,4 +109,9 @@ export const NoMatches: Story = {
 /** Nothing loaded yet (or an org with no apps) — offers a reload. */
 export const NothingLoaded: Story = {
   args: { apps: [], hasApps: false },
+};
+
+/** One app already ticked — the row shows it, and the control line reports the count. */
+export const WithSelection: Story = {
+  args: { selectedIds: new Set([sampleApps[0].id]) },
 };

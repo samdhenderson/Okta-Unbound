@@ -13,6 +13,13 @@
  * and its memo comparator is untouched. A reload swaps the rows for
  * `Skeleton variant="row"` placeholders — the shape is known, so there is nothing
  * for a spinner to explain — and the hook re-arms on the container that comes back.
+ *
+ * Selection passes straight through: this list owns none of it. `selectedIds`
+ * comes from the panel-wide basket via
+ * {@link module:sidepanel/selection/useRungSelection}, which resolves ids against
+ * the group's **full** roster rather than the filtered slice handed here — so a
+ * pick survives every filter change that re-renders this component, and a member
+ * ticked on another surface arrives already ticked.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -55,6 +62,17 @@ interface MemberListProps {
   memberSourceIndex?: MemberSourceIndex;
   /** Per-row ADR-0031 proof state, keyed by user id. Absent ⇒ no row offers the action. */
   proofs?: MembershipProofs;
+  /**
+   * Which members are in the selection basket. Reported by the basket rather
+   * than by this list, so it can hold ids for people ticked on another surface;
+   * a row asks it only about itself, so the extra ids cost nothing here.
+   */
+  selectedIds?: ReadonlySet<string>;
+  /**
+   * Tick or untick one member, called with their id. Absent ⇒ no row renders a
+   * checkbox — see {@link MemberRow}.
+   */
+  onToggleSelect?: (userId: string) => void;
 }
 
 /** Number of additional rows revealed per "Load more". */
@@ -76,6 +94,8 @@ const MemberList: React.FC<MemberListProps> = ({
   onRemoveMember,
   memberSourceIndex,
   proofs,
+  selectedIds,
+  onToggleSelect,
 }) => {
   const setStaggerRef = useStaggerReveal();
 
@@ -148,6 +168,8 @@ const MemberList: React.FC<MemberListProps> = ({
               expanded={openUserIds.has(user.id)}
               onToggle={toggleRow}
               onRemove={onRemoveMember}
+              selected={selectedIds?.has(user.id) ?? false}
+              onToggleSelect={onToggleSelect}
               membership={memberSourceIndex?.byUserId.get(user.id)?.membership}
               proofEnabled={proofs?.enabled ?? false}
               proofOutcome={proofs?.outcomeFor(user.id)}

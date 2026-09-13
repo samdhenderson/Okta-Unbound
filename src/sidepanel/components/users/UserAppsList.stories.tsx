@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import UserAppsList from './UserAppsList';
 import { APP_SOURCE_COPY } from './appSourceSummary';
 import { NavigationProvider } from '../../contexts/NavigationContext';
+import { selectionStore } from '../../selection/selectionStore';
 import type { GroupMembership } from '../../../shared/types';
 import type { UserAppAssignment } from '../../hooks/useOktaApi/userOperations';
 
@@ -139,6 +140,11 @@ const meta = {
     isLoading: false,
     complete: true,
     oktaOrigin: 'https://example.okta.com',
+  },
+  beforeEach: () => {
+    // The basket is a module singleton that outlives one story.
+    selectionStore.clearAll();
+    return () => selectionStore.clearAll();
   },
 } satisfies Meta<typeof UserAppsList>;
 
@@ -306,6 +312,26 @@ export const FilteredToUnknown: Story = {
 
     await expect(canvas.getByText('Slack')).toBeInTheDocument();
     await expect(canvas.queryByText('Salesforce')).toBeNull();
+  },
+};
+
+/**
+ * Every row carries a checkbox, backed by the panel-wide selection basket.
+ * Select all replaces the app partition with the currently filtered rows —
+ * here, all six — and reports a refusal through a dismissible `AlertMessage`.
+ */
+export const Selectable: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const box = canvas.getByRole('checkbox', { name: 'Select Salesforce' });
+    await expect(box).not.toBeChecked();
+
+    await userEvent.click(box);
+    await expect(box).toBeChecked();
+    await expect(canvas.getByText(/1 selected/)).toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Select all' }));
+    await expect(canvas.getByRole('checkbox', { name: 'Select Slack' })).toBeChecked();
   },
 };
 

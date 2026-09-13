@@ -25,6 +25,27 @@
  * `relative z-10`, so a row carrying both a chevron and a remove button would owe
  * two escape hatches for an activation the chevron already owns.
  *
+ * ## The checkbox costs this row nothing
+ *
+ * That refusal is what makes selection cheap here. A row that is its own click
+ * target — `as="button"`, or a `StretchedButton` overlay — cannot legally hold a
+ * checkbox (axe's `nested-interactive`), so every other rung had to give up its
+ * whole-row target to grow one. This row gave that up already, for the chevron,
+ * so the checkbox is just one more control in a header that already holds two.
+ *
+ * The treatment is `GroupListItem`'s, through the shared
+ * {@link module:sidepanel/components/shared/revealOnHover} string: the box is
+ * revealed on hover or `:focus-within`, permanently on touch, and
+ * **unconditionally while ticked** — a selection that faded out as the reader
+ * scrolled past it would be a pick they could no longer see they had made. The
+ * accessible name carries the member (`Select Ada Lovelace`), because a column of
+ * bare "Select" checkboxes tells a screen-reader user nothing about which row
+ * they are on.
+ *
+ * `onToggleSelect` absent ⇒ **no checkbox at all**, the same rule `onRemove`
+ * follows: a surface that offers no selection draws no control for one
+ * (ADR-0039).
+ *
  * ## Why it borrows from `users/`
  *
  * The disclosure explains *this membership* — the source line, the attributed
@@ -66,7 +87,15 @@
  */
 import React, { useId } from 'react';
 import type { GroupMembership, OktaUser, MemberMfaResult } from '../../../shared/types';
-import { Badge, IconButton, ListRow, OpenInOktaLink, userStatusVariant } from '../shared';
+import {
+  Badge,
+  Checkbox,
+  IconButton,
+  ListRow,
+  OpenInOktaLink,
+  REVEAL_ON_HOVER,
+  userStatusVariant,
+} from '../shared';
 import Icon from '../shared/Icon';
 import MembershipRuleEvidence from '../users/MembershipRuleEvidence';
 import MembershipProofAction, {
@@ -91,6 +120,17 @@ interface MemberRowProps {
   expanded: boolean;
   /** Called with this member's id when the disclosure control is pressed. */
   onToggle: (userId: string) => void;
+  /**
+   * Whether this member sits in the selection basket. A ticked row paints
+   * `ListRow state="selected"` and keeps its checkbox visible at rest.
+   */
+  selected?: boolean;
+  /**
+   * Tick or untick this member, called with their id. **Omitted means no
+   * checkbox is rendered at all** — a surface that assembles no cohort draws no
+   * control for one (ADR-0039), exactly as {@link MemberRowProps.onRemove} does.
+   */
+  onToggleSelect?: (userId: string) => void;
   /**
    * Request removal of this member from the group. **Omitted means the control
    * is not rendered at all** — never rendered `disabled` (ADR-0039). Surfaces
@@ -149,6 +189,8 @@ const MemberRow: React.FC<MemberRowProps> = ({
   oktaOrigin,
   expanded,
   onToggle,
+  selected = false,
+  onToggleSelect,
   onRemove,
   membership,
   proofEnabled = false,
@@ -174,6 +216,11 @@ const MemberRow: React.FC<MemberRowProps> = ({
   return (
     <ListRow
       density="compact"
+      state={selected ? 'selected' : 'default'}
+      // The marker `REVEAL_ON_HOVER`'s `group-hover/row` / `group-focus-within/row`
+      // variants are scoped to. Without it the checkbox would never fade in.
+      className="group/row"
+      headerClassName="flex items-start gap-(--sp-field)"
       dataAttributes={{ 'data-user-id': user.id }}
       body={
         /* `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the
@@ -234,7 +281,22 @@ const MemberRow: React.FC<MemberRowProps> = ({
         </div>
       }
     >
-      <div className="flex items-start justify-between gap-3">
+      {/*
+        The checkbox column. Hidden at rest and revealed on hover or keyboard
+        focus — except while ticked, when it stays drawn unconditionally, or a
+        pick would vanish out from under the reader as they scrolled.
+      */}
+      {onToggleSelect && (
+        <div className={`flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}>
+          <Checkbox
+            checked={selected}
+            onChange={() => onToggleSelect(user.id)}
+            aria-label={`Select ${fullName}`}
+          />
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-neutral-900">{fullName}</div>
           <div className="truncate text-xs text-neutral-600">{user.profile.email}</div>

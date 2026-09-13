@@ -59,9 +59,12 @@ describe('RAIL_TAB_DEFS', () => {
     const railIds = RAIL_TAB_DEFS.map((def) => def.id);
     const hidden = TAB_DEFS.filter((def) => def.railHidden).map((def) => def.id);
 
-    // Named, not counted: which two sections lose their glyph is the decision
-    // (ADR-0063), and a count would let a future tab quietly join them.
-    expect(hidden).toEqual(['explorer', 'history']);
+    // Named, not counted: which sections lose their glyph is the decision, and a
+    // count would let a future tab quietly join them. Explorer and History are
+    // ADR-0063's pair; Selection is a deliberate third, reached from
+    // `ContextBar`'s count rather than only from ⌘K (ADR-0005). Adding a fourth
+    // has to be written down here, which is the point of the list.
+    expect(hidden).toEqual(['explorer', 'history', 'selection']);
     for (const id of hidden) {
       expect(railIds).not.toContain(id);
     }

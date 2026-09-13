@@ -12,10 +12,18 @@
  * announcement the spinner's `loadingMessage` did — it renders as visually-hidden
  * text in a `role="status"` node, so the message is still announced and still
  * findable by `getByText`.
+ *
+ * ## Selection
+ *
+ * A thin Select-all/Deselect-all control line sits above the list, drawn only
+ * once there is a list to act on. `onSelectAll` is a request, not a resolved
+ * outcome — the tab owns the basket's refusal reporting through the same
+ * dismissible `AlertMessage` it already shows for a load failure, because that
+ * is the affordance this rung already has for saying a batch changed nothing.
  */
 import React, { memo } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
-import { EmptyState, ScrollableList, Skeleton } from '../shared';
+import { Button, EmptyState, ScrollableList, Skeleton } from '../shared';
 import AppListItem from './AppListItem';
 import type { AppAssignmentCounts } from '../../hooks/useOktaApi/appOperations';
 import type { OktaAppListItem } from '../../../shared/schemas/okta';
@@ -40,6 +48,18 @@ export interface AppsListPanelProps {
   oktaOrigin?: string;
   /** Loads a single app's assignment counts, lazily, once its row is expanded. */
   fetchAssignmentCounts?: (appId: string) => Promise<AppAssignmentCounts | null>;
+  /** Every basket id of kind `'app'` — including apps ticked elsewhere in the panel. */
+  selectedIds: Set<string>;
+  /** Tick or untick one row's app. */
+  onToggleSelect: (appId: string) => void;
+  /**
+   * Replaces the app selection with every currently filtered app. A request,
+   * not a resolved outcome — the tab reports a refusal (the basket's cap)
+   * through its own error banner.
+   */
+  onSelectAll: () => void;
+  /** Empties the app partition, leaving other kinds' picks alone. */
+  onDeselectAll: () => void;
 }
 
 /**
@@ -63,53 +83,101 @@ const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel(
   onReload,
   oktaOrigin,
   fetchAssignmentCounts,
+  selectedIds,
+  onToggleSelect,
+  onSelectAll,
+  onDeselectAll,
 }) {
   const setStaggerRef = useStaggerReveal();
+  const selectedHere = selectedIds.size;
+  const allFilteredSelected = apps.length > 0 && apps.every((app) => selectedIds.has(app.id));
 
   return (
-    <ScrollableList
-      loading={loading}
-      loadingMessage="Loading applications from Okta..."
-      skeleton={
-        <Skeleton variant="row" size="lg" count={6} label="Loading applications from Okta..." />
-      }
-      className="mt-4"
-      testId="apps-list"
-      emptyState={
-        hasApps ? (
-          <EmptyState
-            icon="app"
-            title="No applications match your filters"
-            description="Try adjusting your search or status filter."
-            actions={
-              activeFilterCount > 0 || hasSearchQuery
-                ? [{ label: 'Clear filters', onClick: onClearFilters, variant: 'secondary' }]
-                : undefined
-            }
-          />
-        ) : (
-          <EmptyState
-            icon="app"
-            title="No applications loaded"
-            description="Load the org's application inventory to browse it here."
-            actions={[{ label: 'Load applications', onClick: onReload, variant: 'primary' }]}
-          />
-        )
-      }
-    >
+    <>
       {apps.length > 0 && (
-        <div ref={setStaggerRef} className="space-y-(--sp-rung) rise-in-stagger">
-          {apps.map((app) => (
-            <AppListItem
-              key={app.id}
-              app={app}
-              oktaOrigin={oktaOrigin}
-              fetchAssignmentCounts={fetchAssignmentCounts}
-            />
-          ))}
+        <div className="flex items-center justify-between gap-3">
+          {/* Omitted at zero rather than rendered `0 selected` — an empty
+              basket is an absence, not a figure the reader asked for. */}
+          {selectedHere > 0 ? (
+            <p className="text-xs tabular-nums text-primary-text">
+              {selectedHere.toLocaleString()} selected
+            </p>
+          ) : (
+            <span />
+          )}
+          <div className="flex shrink-0 items-center gap-(--sp-inline)">
+            {selectedHere > 0 && (
+              <Button
+                variant="link"
+                size="xs"
+                onClick={onDeselectAll}
+                title="Clear every selected app, including any picked on another screen"
+              >
+                Deselect all
+              </Button>
+            )}
+            <Button
+              variant="link"
+              size="xs"
+              onClick={onSelectAll}
+              disabled={allFilteredSelected}
+              title={
+                allFilteredSelected
+                  ? `All ${apps.length.toLocaleString()} apps matching the current search and filters are already selected`
+                  : `Replace the app selection with the ${apps.length.toLocaleString()} apps matching the current search and filters`
+              }
+            >
+              Select all
+            </Button>
+          </div>
         </div>
       )}
-    </ScrollableList>
+      <ScrollableList
+        loading={loading}
+        loadingMessage="Loading applications from Okta..."
+        skeleton={
+          <Skeleton variant="row" size="lg" count={6} label="Loading applications from Okta..." />
+        }
+        className="mt-4"
+        testId="apps-list"
+        emptyState={
+          hasApps ? (
+            <EmptyState
+              icon="app"
+              title="No applications match your filters"
+              description="Try adjusting your search or status filter."
+              actions={
+                activeFilterCount > 0 || hasSearchQuery
+                  ? [{ label: 'Clear filters', onClick: onClearFilters, variant: 'secondary' }]
+                  : undefined
+              }
+            />
+          ) : (
+            <EmptyState
+              icon="app"
+              title="No applications loaded"
+              description="Load the org's application inventory to browse it here."
+              actions={[{ label: 'Load applications', onClick: onReload, variant: 'primary' }]}
+            />
+          )
+        }
+      >
+        {apps.length > 0 && (
+          <div ref={setStaggerRef} className="space-y-(--sp-rung) rise-in-stagger">
+            {apps.map((app) => (
+              <AppListItem
+                key={app.id}
+                app={app}
+                oktaOrigin={oktaOrigin}
+                fetchAssignmentCounts={fetchAssignmentCounts}
+                selected={selectedIds.has(app.id)}
+                onToggleSelect={onToggleSelect}
+              />
+            ))}
+          </div>
+        )}
+      </ScrollableList>
+    </>
   );
 });
 

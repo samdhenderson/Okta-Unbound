@@ -57,6 +57,16 @@
  * none, so it needed a read-only mode for `RuleDetailView` to be safe (ADR-0039). The
  * inline line needs neither: it renders no control of its own, and the deep link to the
  * full rung stays exactly as it was.
+ *
+ * ## Selection, shared with the Rules tab
+ *
+ * Both rows are the same `RuleCard`, so ticking a checkbox here and ticking the same
+ * rule on the Rules tab are one basket entry, keyed by `{kind: 'rule', id}`
+ * ({@link sidepanel/selection/selectionStore}). `useRungSelection`'s "resolve against
+ * the full list" invariant is answered by the **union** of both axes: a rule could in
+ * principle both assign into this group and reference it in its condition, and a pick
+ * must resolve whichever list it was ticked from. There is no Select-all here — this
+ * section carries no verb strip to report an `AddOutcome` refusal on, so none is added.
  */
 import React, { useMemo } from 'react';
 import {
@@ -67,9 +77,13 @@ import {
   type GroupNameResolver,
 } from '../../shared';
 import RuleCard from '../../RuleCard';
+import { useRungSelection } from '../../../selection/useRungSelection';
 import type { FeedingRule, SourceStatus } from '../../../hooks/useGroupSource';
 import type { ReferencingRule } from '../../../hooks/useGroupRuleReferences';
 import type { FormattedRule } from '../../../../shared/types';
+
+/** How a rule's row is labelled once it is in the selection basket. */
+const ruleName = (rule: FormattedRule) => rule.name;
 
 /**
  * The rule's condition, stated under its row and readable without a navigation.
@@ -123,6 +137,8 @@ const RuleRelationList: React.FC<{
   rules: FormattedRule[];
   onNavigateToRule?: (ruleId: string) => void;
   resolveGroupName?: GroupNameResolver;
+  selectedRuleIds: Set<string>;
+  onToggleSelect: (ruleId: string) => void;
 }> = ({
   heading,
   hint,
@@ -132,6 +148,8 @@ const RuleRelationList: React.FC<{
   rules,
   onNavigateToRule,
   resolveGroupName,
+  selectedRuleIds,
+  onToggleSelect,
 }) => (
   <div>
     <h3 className="text-xs font-medium text-neutral-600">
@@ -154,7 +172,12 @@ const RuleRelationList: React.FC<{
                   a *group*, so it has no rule rung of its own to push. With neither handler
                   the row is inert by design — the same "no control without a handler"
                   discipline the card applied to its writes (ADR-0039). */}
-              <RuleCard rule={rule} onOpenInRulesTab={onNavigateToRule} />
+              <RuleCard
+                rule={rule}
+                onOpenInRulesTab={onNavigateToRule}
+                selected={selectedRuleIds.has(rule.id)}
+                onToggleSelect={onToggleSelect}
+              />
               {/* Outside the row, never inside it: the row is covered by a stretched
                   button, and a badge under that overlay would be unreachable. */}
               <RuleConditionLine rule={rule} resolveGroupName={resolveGroupName} />
@@ -202,32 +225,52 @@ const GroupRulesSection: React.FC<GroupRulesSectionProps> = ({
   referencingError,
   onNavigateToRule,
   resolveGroupName,
-}) => (
-  <DetailSection title="Rules">
-    <div className="space-y-4">
-      <RuleRelationList
-        heading="Assigns members into this group"
-        hint="These rules add users here — the group's automated intake."
-        status={assigningStatus}
-        error={assigningError}
-        emptyMessage="No rule assigns users to this group. Members are added manually or by app push."
-        rules={assigningRules}
-        onNavigateToRule={onNavigateToRule}
-        resolveGroupName={resolveGroupName}
-      />
+}) => {
+  // The full list this rung can tick: the union of both axes, deduped by id, so a
+  // rule appearing under both headings resolves consistently wherever it was ticked.
+  const allRules = useMemo(() => {
+    const byId = new Map<string, FormattedRule>();
+    for (const rule of [...assigningRules, ...referencingRules]) byId.set(rule.id, rule);
+    return [...byId.values()];
+  }, [assigningRules, referencingRules]);
 
-      <RuleRelationList
-        heading="References this group in a condition"
-        hint="These rules read this group's membership to decide some other group. Only references by group id are detected — a rule matching on group name is not listed."
-        status={referencingStatus}
-        error={referencingError}
-        emptyMessage="No rule condition references this group by id."
-        rules={referencingRules}
-        onNavigateToRule={onNavigateToRule}
-        resolveGroupName={resolveGroupName}
-      />
-    </div>
-  </DetailSection>
-);
+  const { selectedIds: selectedRuleIds, toggleSelect: onToggleSelect } = useRungSelection(
+    'rule',
+    allRules,
+    ruleName,
+  );
+
+  return (
+    <DetailSection title="Rules">
+      <div className="space-y-4">
+        <RuleRelationList
+          heading="Assigns members into this group"
+          hint="These rules add users here — the group's automated intake."
+          status={assigningStatus}
+          error={assigningError}
+          emptyMessage="No rule assigns users to this group. Members are added manually or by app push."
+          rules={assigningRules}
+          onNavigateToRule={onNavigateToRule}
+          resolveGroupName={resolveGroupName}
+          selectedRuleIds={selectedRuleIds}
+          onToggleSelect={onToggleSelect}
+        />
+
+        <RuleRelationList
+          heading="References this group in a condition"
+          hint="These rules read this group's membership to decide some other group. Only references by group id are detected — a rule matching on group name is not listed."
+          status={referencingStatus}
+          error={referencingError}
+          emptyMessage="No rule condition references this group by id."
+          rules={referencingRules}
+          onNavigateToRule={onNavigateToRule}
+          resolveGroupName={resolveGroupName}
+          selectedRuleIds={selectedRuleIds}
+          onToggleSelect={onToggleSelect}
+        />
+      </div>
+    </DetailSection>
+  );
+};
 
 export default GroupRulesSection;

@@ -7,10 +7,8 @@
  *
  * **It covers every navigable kind, and refuses the rest without crashing.**
  * `PageType` carries `'admin'` and `'unknown'`, which have no entity behind
- * them at all, and the panel's reachability sets do not agree with each other —
- * `navigationHandlers` covers five kinds while `isLivePinnable` covers two. A
- * case per `PageType` asserts the offer is *absent*, not thrown, for each of
- * them.
+ * them at all. A case per `PageType` asserts the offer is *absent*, not
+ * thrown, for each of them.
  *
  * **It offers; it never navigates.** The banner it replaces was manual-load only
  * by design, so that admin navigation could not hijack the panel, and that
@@ -84,11 +82,10 @@ const PAGES: Record<PageType, { page: OktaPageContext; offers: string | null }> 
   unknown: { page: pageContext({ pageType: 'unknown' }), offers: null },
 };
 
-/** Everything reachable, nothing suppressed. */
+/** Everything reachable. */
 function options(page: OktaPageContext, over: Record<string, unknown> = {}) {
   return {
     page,
-    suppressed: false,
     canNavigateTo: () => true,
     navigateTo: vi.fn(),
     ...over,
@@ -134,13 +131,6 @@ describe('useEntityHandoff', () => {
       useEntityHandoff(
         options(PAGES.policy.page, { canNavigateTo: (kind: JumpKind) => kind !== 'policy' }),
       ),
-    );
-    expect(result.current.offer).toBeNull();
-  });
-
-  it('is withheld while pinned, where the bar has its own switch hint', () => {
-    const { result } = renderHook(() =>
-      useEntityHandoff(options(PAGES.group.page, { suppressed: true })),
     );
     expect(result.current.offer).toBeNull();
   });

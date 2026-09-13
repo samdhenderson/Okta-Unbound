@@ -45,11 +45,30 @@
  * that replaces that one guess with Okta's own answer (ADR-0031); see
  * {@link sidepanel/components/users/GroupMembershipsListProof}. It is one API
  * call per row and is never run automatically.
+ *
+ * ## Selection
+ *
+ * Rows carry a checkbox, backed by the panel-wide basket through
+ * {@link module:sidepanel/selection/useRungSelection}. Ticking a group here is
+ * the same basket entry as ticking it on the Groups tab — the basket is keyed by
+ * `{kind, id}` — so a cohort assembled from inside a user's memberships is the
+ * same cohort a bulk edit reaches for elsewhere.
+ *
+ * Resolution runs against `memberships`, the user's **complete** group list,
+ * never `visible`, for the same reason the rule-evaluation context above does
+ * not: a pick must survive a filter change, and `useRungSelection`'s documented
+ * invariant is what guarantees that.
+ *
+ * There is no Select-all here. This pane has no dismissible banner of its own to
+ * report a refused batch through — inventing one for this alone would be a new
+ * pattern rather than a reuse of an existing affordance — so selection is
+ * per-row only.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { EmptyState, FilterPill, IconButton, Input, Skeleton } from '../shared';
 import Icon from '../shared/Icon';
 import GroupMembershipRow from './GroupMembershipRow';
+import { useRungSelection } from '../../selection/useRungSelection';
 import { useMembershipProofs } from './GroupMembershipsListProof';
 import {
   BUCKET_PILL_LABELS,
@@ -157,6 +176,19 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
     group's roster varies along the opposite axis; the adapter is the seam between
     the two, memoised so `prove` keeps a stable identity across renders.
   */
+  /*
+    The **full** membership list, never `visible` — ids resolve against whatever
+    list `useRungSelection` is handed, so passing the filtered view would drop a
+    pick the moment a filter or bucket pill hid its row. A lightweight
+    `{id, name}` projection, because `GroupMembership` itself carries the id one
+    level down at `.group.id`.
+  */
+  const groupEntities = useMemo(
+    () => memberships.map((m) => ({ id: m.group.id, name: m.group.profile.name })),
+    [memberships],
+  );
+  const selection = useRungSelection('group', groupEntities, (g) => g.name);
+
   const resolveProof = useMemo(
     () =>
       onProveMembershipSource
@@ -375,6 +407,8 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
               proofEnabled={proofs.enabled}
               proofOutcome={proofs.outcomeFor(membership.group.id)}
               onProve={proofs.prove}
+              selected={selection.selectedIds.has(membership.group.id)}
+              onToggleSelect={selection.toggleSelect}
             />
           ))}
         </div>

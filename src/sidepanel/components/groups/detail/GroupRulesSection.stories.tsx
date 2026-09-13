@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import GroupRulesSection from './GroupRulesSection';
 import { NavigationProvider } from '../../../contexts/NavigationContext';
+import { selectionStore } from '../../../selection/selectionStore';
 import type { FormattedRule } from '../../../../shared/types';
 
 /** Obviously fake ids and names — no real org data ever ships in a story. */
@@ -68,6 +69,12 @@ const meta = {
       </NavigationProvider>
     ),
   ],
+  // The section reads/writes the selection basket singleton directly, so a tick left
+  // over from one story would render the next one's checkbox already checked.
+  beforeEach: () => {
+    selectionStore.clearAll();
+    return () => selectionStore.clearAll();
+  },
   argTypes: {
     assigningRules: { description: 'Rules whose `assignUserToGroups` targets this group.' },
     assigningStatus: { description: 'Status of the assigning-rules load.' },
@@ -140,4 +147,22 @@ export const OneAxisFailed: Story = {
 /** No navigation handler: the rows are inert by design, but still state their conditions. */
 export const NoDeepLink: Story = {
   args: { onNavigateToRule: undefined },
+};
+
+/**
+ * Ticking a row's checkbox — backed by the shared selection basket, the same one the
+ * Rules tab's `RuleCard`s write to. Also the axe-clean proof that the checkbox does not
+ * trip `nested-interactive`: it sits above the row's `StretchedButton` overlay via
+ * `relative z-10`, a sibling rather than a descendant of the interactive control.
+ */
+export const TogglingASelection: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const checkbox = canvas.getByRole('checkbox', { name: `Select ${assigningRules[0].name}` });
+    await expect(checkbox).not.toBeChecked();
+
+    await userEvent.click(checkbox);
+
+    await expect(checkbox).toBeChecked();
+  },
 };

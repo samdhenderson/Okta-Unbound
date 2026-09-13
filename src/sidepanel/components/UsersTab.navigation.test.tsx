@@ -197,7 +197,20 @@ const compareView = () => within(screen.getByTestId('user-comparison-view'));
  */
 async function selectAda(uev: ReturnType<typeof userEvent.setup>) {
   await uev.type(tabSearchInput(), 'ada');
-  await uev.click(await screen.findByText('Ada Lovelace', {}, { timeout: 3000 }));
+  // Retargeted, not relaxed: the result row's whole-card click target is now a
+  // `StretchedButton` overlay rather than `ListRow as="button"` (a row holding a
+  // checkbox cannot also be a button — axe's `nested-interactive`). The overlay
+  // carries one label for every row and names *this* row through its accessible
+  // description, so that pair is what identifies Ada's row. The name text node
+  // itself is no longer the control; jsdom does no hit-testing, so clicking it
+  // would land on nothing.
+  await uev.click(
+    await screen.findByRole(
+      'button',
+      { name: 'View user details', description: 'Ada Lovelace' },
+      { timeout: 3000 },
+    ),
+  );
   await screen.findByRole('heading', { name: 'Ada Lovelace' });
 }
 
@@ -212,7 +225,15 @@ async function pushCompare(uev: ReturnType<typeof userEvent.setup>) {
 /** Drives the comparison's search phase and picks Bob. The debounce is 600ms. */
 async function chooseComparedUser(uev: ReturnType<typeof userEvent.setup>) {
   await uev.type(compareSearchInput(), 'bob');
-  await uev.click(await screen.findByText('Bob Compared', {}, { timeout: 3000 }));
+  // Same retarget as `selectAda`, with this host's own label: the comparison
+  // phase's rows say what activating one does here.
+  await uev.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Compare with this user', description: 'Bob Compared' },
+      { timeout: 3000 },
+    ),
+  );
   await waitFor(() =>
     expect(screen.queryByText('Crunching memberships and assignments…')).not.toBeInTheDocument(),
   );
@@ -533,7 +554,13 @@ describe('UsersTab sub-navigation', () => {
     // Back down the same rung. The search itself is a request; re-selecting the
     // user is not, because the analysis is still cached under their id.
     await uev.type(tabSearchInput(), 'ada');
-    await uev.click(await screen.findByRole('button', { name: /Ada Lovelace/ }, { timeout: 3000 }));
+    await uev.click(
+      await screen.findByRole(
+        'button',
+        { name: 'View user details', description: 'Ada Lovelace' },
+        { timeout: 3000 },
+      ),
+    );
     await screen.findByRole('button', { name: 'Back to search' });
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace');

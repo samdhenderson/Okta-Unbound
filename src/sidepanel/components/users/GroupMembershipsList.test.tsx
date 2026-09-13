@@ -9,12 +9,22 @@
  * renamed "Ask Okta" — so a test that presses it opens the row first, exactly as
  * a reader does.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import GroupMembershipsList from './GroupMembershipsList';
+import { selectionStore } from '../../selection/selectionStore';
 import type { MemberRuleAttribution } from '../../../shared/membership/memberRuleAttribution';
 import type { GroupMembership, OktaUser } from '../../../shared/types';
+
+/*
+  The basket is a module singleton, so it outlives a `render` and would carry one
+  case's picks into the next. Emptying it between cases is test isolation, not a
+  weakened assertion.
+*/
+beforeEach(() => {
+  selectionStore.clearAll();
+});
 
 const user: OktaUser = {
   id: '00uFAKE1',
@@ -882,5 +892,54 @@ describe('GroupMembershipsList — asking Okta about what it could not settle', 
     renderList(onProve, [unsettled], { isLoading: true });
 
     expect(onProve).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Selection. Resolution runs against `memberships` — the user's complete list —
+ * never the filtered `visible` rows, so a pick made before a filter narrows the
+ * list is still there once the filter widens back out.
+ */
+describe('GroupMembershipsList selection', () => {
+  const secondMembership: GroupMembership = {
+    group: { id: '00gFAKE2', type: 'OKTA_GROUP', profile: { name: 'Ops Handbook' } },
+    membershipType: 'DIRECT',
+    rules: [],
+    attribution: 'exact',
+  };
+
+  it('ticks and unticks one group from its own row', async () => {
+    const user2 = userEvent.setup();
+    render(<GroupMembershipsList {...base} user={user} />);
+
+    const box = screen.getByRole('checkbox', { name: 'Select Engineering' });
+    await user2.click(box);
+    expect(screen.getByRole('checkbox', { name: 'Select Engineering' })).toBeChecked();
+
+    await user2.click(screen.getByRole('checkbox', { name: 'Select Engineering' }));
+    expect(screen.getByRole('checkbox', { name: 'Select Engineering' })).not.toBeChecked();
+  });
+
+  it('keeps a pick that the filter has since hidden', async () => {
+    const user2 = userEvent.setup();
+    render(
+      <GroupMembershipsList
+        {...base}
+        user={user}
+        memberships={[formattedRuleMembership, secondMembership]}
+      />,
+    );
+
+    await user2.click(screen.getByRole('checkbox', { name: 'Select Ops Handbook' }));
+    expect(screen.getByRole('checkbox', { name: 'Select Ops Handbook' })).toBeChecked();
+
+    // Filter down to the other group, hiding the ticked row entirely.
+    await user2.type(screen.getByLabelText('Filter group memberships'), 'engineering');
+    expect(screen.queryByRole('heading', { name: 'Ops Handbook' })).not.toBeInTheDocument();
+
+    // Widen the filter back out: ids resolve against the full membership list,
+    // so the pick survives even though its row was off screen.
+    await user2.clear(screen.getByLabelText('Filter group memberships'));
+    expect(screen.getByRole('checkbox', { name: 'Select Ops Handbook' })).toBeChecked();
   });
 });

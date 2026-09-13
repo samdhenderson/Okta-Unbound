@@ -444,10 +444,11 @@ describe('useOktaTabContext reload recovery', () => {
  * `ContextBar` masthead renders above the rail on every tab, so it is ungated by
  * tab — and these cases are what stop it drifting back.
  *
- * Since ADR-0058 `App` passes nothing at all: the pin can no longer be expressed
- * as `enabled: false`, because the one engine also carries the connection health a
- * pinned masthead must keep reporting. `enabled` remains the engine's own
- * dual-axis gate (ADR-0026) and is pinned here on its own terms.
+ * `App` passes nothing at all. A masthead control that froze the panel on one
+ * entity once looked like an `enabled: false`, but the single engine also carries
+ * connection health, which a frozen masthead must keep reporting; that control has
+ * since been retired outright. `enabled` remains the engine's own dual-axis gate
+ * (ADR-0026) and is fixed here on its own terms.
  */
 describe('useOktaPageContext enablement', () => {
   const groupResponder = (action: string): SendResponse =>
@@ -486,10 +487,9 @@ describe('useOktaPageContext enablement', () => {
 
   it('stays inert once disabled', async () => {
     // RETARGETED (ADR-0058): the case was written as "stays inert once pinned",
-    // when `App` passed `!isPinned` here. The pin now lives in `App` — see
-    // `App.contextengine.test.tsx` — so what this pins is the engine's own
-    // contract: once disabled, a navigation must not move it. Same transition
-    // (detect, then disable), same assertion, unchanged.
+    // when `App` passed `!isPinned` here. No caller disables the feed any more, so
+    // what this fixes is the engine's own contract: once disabled, a navigation
+    // must not move it. Same transition (detect, then disable), same assertion.
     mockOktaTab(groupResponder);
     const { result, rerender } = renderHook(
       ({ enabled }: { enabled: boolean }) => useOktaPageContext(enabled),

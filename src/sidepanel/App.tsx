@@ -53,13 +53,10 @@
  * about which tab was live. `useGroupContext` is now a selector over the single
  * engine's result.
  *
- * The pin moved with it. Suspending detection while pinned is no longer available:
- * the same engine now carries the connection health the pinned masthead must keep
- * reporting honestly. So the pin is applied here, where identity is *selected* —
- * `effective` and `deriveTabContext` already read the frozen snapshot in
- * preference to the live one — and "the live tab moved" is derived by comparing
- * live detection against the snapshot rather than inferred from a suppressed
- * engine's owed resync.
+ * Because there is one engine and nothing suspends it, there is also one identity:
+ * the masthead, the feature tabs' `tabContext`, and the handoff offer all read the
+ * same live detection. Nothing selects between a live identity and a held one, so
+ * no surface can disagree with another about which entity the panel is on.
  */
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy } from 'react';
 import ContextBar from './components/ContextBar';
@@ -91,79 +88,37 @@ const AuthPoliciesTab = lazy(() => import('./components/AuthPoliciesTab'));
 const ExportTab = lazy(() => import('./components/export').then((m) => ({ default: m.ExportTab })));
 const ApiExplorerTab = lazy(() => import('./components/ApiExplorerTab'));
 const AuditLogViewer = lazy(() => import('./components/AuditLogViewer'));
+const SelectionTab = lazy(() => import('./components/selection/SelectionTab'));
 import { useGroupContext } from './hooks/useGroupContext';
 import { useOktaPageContext } from './hooks/useOktaPageContext';
 import { useSessionExpiry } from './hooks/useSessionExpiry';
 import { useAppRefresh } from './hooks/useRefreshSubject';
 import { useEntityHandoff } from './hooks/useEntityHandoff';
+import { selectionStore } from './selection/selectionStore';
 import type { JumpKind } from './hooks/useJumpResolver';
 import { SchedulerProvider } from './contexts/SchedulerContext';
 import { NavigationProvider } from './contexts/NavigationContext';
 import { OrgEntityIndexProvider } from './contexts/OrgEntityIndexContext';
-import {
-  deriveTabContext,
-  revalidatePinnedContext,
-  type PinnablePageType,
-  type PinnedContext,
-} from './pinContext';
-import type { OktaPageContext } from './hooks/useOktaPageContext';
-
 /** Storage key under which the last-active tab is persisted in `chrome.storage.local`. */
 const SELECTED_TAB_KEY = 'okta_unbound_selected_tab';
-/** Storage key under which the pinned context snapshot is persisted. */
-const PINNED_CONTEXT_KEY = 'okta_unbound_pinned_context';
-
-/** The entity a live page context is showing, when it is one a pin could hold. */
-interface LiveIdentity {
-  pageType: PinnablePageType;
-  id: string;
-  name: string;
-}
 
 /**
- * Reduce a live page context to the pinnable entity it describes.
+ * Storage keys retired features left behind, removed once on boot.
  *
- * @param page - The engine's current detection.
- * @returns The group/user on screen, or `null` when the live tab is on anything
- *   else (an app, a policy, a plain admin page — or a page nothing is known about
- *   because the probe failed).
+ * `chrome.storage` is plaintext (`docs/security.md`), so a key nothing can reach
+ * any more is one org's names readable on disk indefinitely, for no reader.
+ *
+ * - `okta_unbound_pinned_context` — the masthead used to *freeze* on a group or
+ *   user so the panel held that entity while the admin navigated elsewhere in
+ *   Okta. The snapshot it persisted carried an entity name.
+ * - `okta_unbound_group_collections` — the Groups tab's saved group sets, which
+ *   {@link module:sidepanel/selection/collectionStore} replaces. It was never
+ *   scoped by org, so the key it leaves behind is the one file in this app that
+ *   could show org B a name from org A. It is dropped rather than converted:
+ *   there is no honest way to decide which org an unscoped collection belonged
+ *   to, and nothing is using the feature.
  */
-function liveIdentityOf(page: OktaPageContext): LiveIdentity | null {
-  if (page.connectionStatus !== 'connected') return null;
-  if (page.pageType === 'group' && page.groupInfo) {
-    return { pageType: 'group', id: page.groupInfo.groupId, name: page.groupInfo.groupName };
-  }
-  if (page.pageType === 'user' && page.userInfo) {
-    return { pageType: 'user', id: page.userInfo.userId, name: page.userInfo.userName };
-  }
-  return null;
-}
-
-/** The id a pin is holding, whichever entity kind it holds. */
-function pinnedEntityId(pinned: PinnedContext): string | undefined {
-  return pinned.pageType === 'group' ? pinned.groupInfo?.groupId : pinned.userInfo?.userId;
-}
-
-/**
- * Has the live Okta tab left the pinned entity?
- *
- * Derived by comparing live detection against the snapshot, rather than read off
- * the engine's `resyncPending`. Under two engines the pinned one was suspended, so
- * "a navigation was observed while suppressed" was the only signal available; the
- * single engine never suspends, so the honest question is simply whether what it
- * currently sees is still what the pin froze (ADR-0058). Answered only from a
- * probe that landed — a dead content script means the live page is unknown, which
- * is not the same statement as "it moved".
- *
- * @param pinned - The active pin, or `null` when following the live tab.
- * @param live - The live pinnable entity, from {@link liveIdentityOf}.
- * @returns `true` only while pinned and the live tab is demonstrably elsewhere.
- */
-function hasLiveContextMoved(pinned: PinnedContext | null, live: LiveIdentity | null): boolean {
-  if (!pinned) return false;
-  if (live === null) return false;
-  return live.pageType !== pinned.pageType || live.id !== pinnedEntityId(pinned);
-}
+const RETIRED_STORAGE_KEYS = ['okta_unbound_pinned_context', 'okta_unbound_group_collections'];
 
 /**
  * Root application shell for the Okta Unbound side panel.
@@ -188,9 +143,6 @@ const App: React.FC = () => {
   // a detail rung's export action); cleared by the tab once consumed.
   const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null);
   const [listViewRequest, setListViewRequest] = useState<ListViewRequest | null>(null);
-  // The pinned snapshot (null = following the live tab). Persisted across reopen.
-  const [pinned, setPinned] = useState<PinnedContext | null>(null);
-  const isPinned = pinned !== null;
   // Tabs that have been activated at least once, and are therefore mounted. Kept
   // as state (not a ref) so first activation triggers the render that mounts the
   // tab; every path that sets `activeTab` funnels through the effect below, so
@@ -222,96 +174,41 @@ const App: React.FC = () => {
   const { groupInfo, connectionStatus, targetTabId, error, isLoading, oktaOrigin } =
     useGroupContext(page);
 
-  // Restore a persisted pin on mount. The snapshot's `targetTabId` is a per-session
-  // Chrome id, so it is revalidated before use: it may be re-targeted at a live Okta
-  // tab, or the pin dropped entirely when the browser has no Okta tab open.
+  // Drop what retired features left behind. Fire-and-forget and unconditional:
+  // `remove` on an absent key is a no-op, so this costs one call on a cold panel
+  // and nothing thereafter.
   useEffect(() => {
-    chrome.storage.local.get([PINNED_CONTEXT_KEY], (result) => {
-      const saved = result[PINNED_CONTEXT_KEY] as PinnedContext | undefined;
-      if (!saved) return;
-      void revalidatePinnedContext(saved).then((revalidated) => {
-        if (!revalidated) {
-          chrome.storage.local.remove(PINNED_CONTEXT_KEY);
-          return;
-        }
-        setPinned(revalidated);
-        if (revalidated.targetTabId !== saved.targetTabId) {
-          chrome.storage.local.set({ [PINNED_CONTEXT_KEY]: revalidated });
-        }
-      });
-    });
+    chrome.storage.local.remove(RETIRED_STORAGE_KEYS);
   }, []);
 
-  // The identity shown in the bar: the pinned snapshot, or live detection.
-  const isLivePinnable = page.pageType === 'group' || page.pageType === 'user';
-  const effective = pinned
-    ? {
-        pageType: pinned.pageType,
-        groupInfo: pinned.groupInfo,
-        userInfo: pinned.userInfo,
-        targetTabId: pinned.targetTabId as number | null,
-        oktaOrigin: pinned.oktaOrigin,
-        // Identity stays frozen, but connection health must not: a pinned panel
-        // reporting a permanent green "connected" hid genuinely dead sessions.
-        // These come from the always-on engine, which keeps probing while pinned —
-        // which is precisely why the pin can no longer be expressed as
-        // `enabled: false` on it (ADR-0058).
-        connectionStatus,
-        error,
-        isLoading: false,
-      }
-    : {
-        pageType: page.pageType,
-        groupInfo: page.groupInfo,
-        userInfo: page.userInfo,
-        targetTabId: page.targetTabId,
-        oktaOrigin: page.oktaOrigin,
-        connectionStatus: page.connectionStatus,
-        error: page.error,
-        isLoading: page.isLoading,
-      };
+  // Tell the selection basket which org it belongs to. It holds no storage, but
+  // it does hold *people*: carrying one org's users into another would bank a
+  // cohort of ids that do not resolve there, so the store empties itself on a
+  // change of origin. A first origin resolving from `null` is the connection
+  // settling, not a move, and keeps whatever has been ticked.
+  useEffect(() => {
+    selectionStore.setOrigin(oktaOrigin ?? null);
+  }, [oktaOrigin]);
 
-  // The context the feature tabs operate on. When pinned it follows the frozen
-  // snapshot (so "View Rules"/exports target the pinned entity, not whatever the
-  // live tab drifted to); otherwise it follows the live always-on tab context.
-  const tabContext = deriveTabContext(pinned, { targetTabId, groupInfo, oktaOrigin });
+  // The context the feature tabs operate on: the live always-on tab context
+  // (`useGroupContext`, a selector over the panel's single `useOktaPageContext`
+  // engine), so the tabs keep a live tab id regardless of which tab is on screen.
+  const tabContext = {
+    targetTabId,
+    currentGroupId: groupInfo?.groupId,
+    oktaOrigin,
+  };
 
   const entityName =
-    effective.pageType === 'group'
-      ? (effective.groupInfo?.groupName ?? undefined)
-      : effective.pageType === 'user'
-        ? (effective.userInfo?.userName ?? undefined)
-        : effective.pageType === 'app'
+    page.pageType === 'group'
+      ? (page.groupInfo?.groupName ?? undefined)
+      : page.pageType === 'user'
+        ? (page.userInfo?.userName ?? undefined)
+        : page.pageType === 'app'
           ? (page.appInfo?.appName ?? undefined)
-          : effective.pageType === 'policy'
+          : page.pageType === 'policy'
             ? (page.policyInfo?.policyName ?? undefined)
             : undefined;
-
-  // While pinned, what the live tab has drifted to — the masthead's "live tab
-  // moved to X / Unpin & switch" hint. The engine keeps detecting while pinned, so
-  // the hint can now name the entity instead of only announcing that something
-  // changed.
-  const liveIdentity = liveIdentityOf(page);
-  const liveContextChanged = hasLiveContextMoved(pinned, liveIdentity);
-
-  const handleTogglePin = () => {
-    if (pinned) {
-      setPinned(null);
-      chrome.storage.local.remove(PINNED_CONTEXT_KEY);
-      return;
-    }
-    if (isLivePinnable && page.targetTabId != null) {
-      const snapshot: PinnedContext = {
-        pageType: page.pageType as 'group' | 'user',
-        groupInfo: page.groupInfo,
-        userInfo: page.userInfo,
-        targetTabId: page.targetTabId,
-        oktaOrigin: page.oktaOrigin,
-      };
-      setPinned(snapshot);
-      chrome.storage.local.set({ [PINNED_CONTEXT_KEY]: snapshot });
-    }
-  };
 
   // Re-probe the context engine. There is one, so there is one thing to nudge:
   // the recovery affordances used to reach only the masthead's engine, leaving a
@@ -324,17 +221,12 @@ const App: React.FC = () => {
   }, [refetchPageContext]);
 
   // The panel's one refresh (ADR-0069). Its subject is whatever the panel is
-  // showing: the rung on screen registers what "again" means for itself, and
-  // this composes that with the context re-probe above. The two halves are
-  // independent — the pin governs whether the panel follows the live tab, so the
-  // probe is skipped while pinned; it says nothing about whether the roster on
-  // screen is current, so the data half always runs. That is why the control is
-  // no longer disabled under a pin, which is what it was when it re-probed and
-  // nothing else.
-  const { subjectName: refreshSubjectName, refresh: handleRefresh } = useAppRefresh(
-    refetchPageContext,
-    isPinned,
-  );
+  // showing: the rung on screen registers what "again" means for itself, and this
+  // composes that with the context re-probe above. Both halves always run — the
+  // panel follows the live tab unconditionally, so re-probing it is never the
+  // wrong thing to do.
+  const { subjectName: refreshSubjectName, refresh: handleRefresh } =
+    useAppRefresh(refetchPageContext);
 
   // Reconnect: reload the Okta tab so a fresh content script is injected, then
   // re-detect. Used when the connection is genuinely down (e.g. the script was
@@ -374,6 +266,13 @@ const App: React.FC = () => {
     if (tab === 'rules' && selectedRuleId) {
       setSelectedRuleId(selectedRuleId);
     }
+  };
+
+  // The Selection count's only job is to be a way in. It routes through the same
+  // handler every other destination does, so the basket's section is persisted and
+  // restored like any other — a half-curated basket survives closing the panel.
+  const handleOpenSelection = () => {
+    handleTabChange('selection');
   };
 
   // The five cross-entity jumps. Wrapped in `useCallback` (they close over
@@ -447,13 +346,14 @@ const App: React.FC = () => {
     the banner spent one inside the tab body, and only users ever had one.
 
     Reachability is asked, never assumed. `navigationHandlers` above covers five
-    kinds and `isLivePinnable` covers two; a shared affordance that widened past
-    either would be a control that only refuses (ADR-0039). `admin` and
-    `unknown` have no entity at all and are filtered inside the hook.
+    kinds; a shared affordance that widened past it would be a control that only
+    refuses (ADR-0039). `admin` and `unknown` have no entity at all and are
+    filtered inside the hook.
 
-    Withheld while pinned: a pin is a deliberate instruction to stop following
-    the live tab, and the bar already carries its own *Unpin & switch* hint for
-    that state.
+    The offer now stands whenever the live tab is on something reachable. It used
+    to be withheld while the masthead was frozen on an entity, because that state
+    carried a competing *Unpin & switch* control; with no way to freeze, there is
+    no second control to compete with.
   */
   const canNavigateToKind = useCallback(
     (kind: JumpKind) => typeof navigationHandlers[kind] === 'function',
@@ -465,7 +365,6 @@ const App: React.FC = () => {
   );
   const handoff = useEntityHandoff({
     page,
-    suppressed: isPinned,
     canNavigateTo: canNavigateToKind,
     navigateTo: navigateToKind,
   });
@@ -564,22 +463,18 @@ const App: React.FC = () => {
           band for nothing. */}
           <div className="flex flex-col h-screen overflow-hidden bg-canvas">
             <ContextBar
-              pageType={effective.pageType}
+              pageType={page.pageType}
               entityName={entityName}
               connectionStatus={connectionStatus}
               isLoading={isLoading}
               error={error}
-              isPinned={isPinned}
-              canPin={isLivePinnable}
-              liveContextChanged={liveContextChanged}
-              liveEntityName={liveIdentity?.name}
-              onTogglePin={handleTogglePin}
               onRefresh={handleRefresh}
               refreshSubjectName={refreshSubjectName}
               onReconnect={handleReconnect}
               handoff={handoff.offer}
               onAcceptHandoff={handoff.accept}
               onDismissHandoff={handoff.dismiss}
+              onOpenSelection={handleOpenSelection}
             />
 
             {/* One statement, once, for a fact that belongs to the connection
@@ -734,6 +629,16 @@ const App: React.FC = () => {
                     />
                   </div>
                 </div>
+              ))}
+              {/* Rail-hidden, like Explorer and History — but reached from
+                `ContextBar`'s Selection count rather than only from ⌘K, because the
+                count is the thing that tells you there is anything here (ADR-0005). */}
+              {renderTabPanel('selection', (isActive) => (
+                <SelectionTab
+                  isActive={isActive}
+                  oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                  targetTabId={tabContext.targetTabId ?? null}
+                />
               ))}
 
               <ActivityBar />

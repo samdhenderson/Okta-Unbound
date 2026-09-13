@@ -237,13 +237,30 @@ const groupSearchInput = () => screen.getByPlaceholderText('Type to search by gr
  * enough, which is why this passed locally and failed on CI. Waiting on the row's
  * own heading is the wait the callers always meant.
  *
- * The explicit timeout matches the `findByText('Ada Lovelace', …, { timeout: 2000 })`
- * the same tests already use to await the search results. Reaching a row costs a
+ * The explicit timeout matches the `adaResultRow()` wait the same tests already
+ * use to await the search results. Reaching a row costs a
  * three-request chain — user search, then `/users/{id}/groups`, then the rules read
  * the analysis needs — so RTL's 1000ms default is the wrong budget for it on a
  * loaded runner. Every assertion the callers make is unchanged; only the patience
  * of the wait is.
  */
+/**
+ * The search result row for Ada, as the thing a reader actually presses.
+ *
+ * The row's whole-card click target is a `StretchedButton` overlay rather than
+ * `ListRow as="button"` — a row that holds a selection checkbox cannot also *be*
+ * a button, which is axe's `nested-interactive`. The overlay carries the same
+ * label on every row and names this one through its accessible description, so
+ * the pair is the row's identity. Retargeting, not relaxing: the click that
+ * follows still selects Ada and every assertion downstream is unchanged.
+ */
+const adaResultRow = () =>
+  screen.findByRole(
+    'button',
+    { name: 'View user details', description: 'Ada Lovelace' },
+    { timeout: 2000 },
+  );
+
 const MEMBERSHIP_ROW_TIMEOUT_MS = 5000;
 
 async function membershipRow(groupName: string): Promise<HTMLElement> {
@@ -507,8 +524,7 @@ describe('membership classification (in-file heuristic)', () => {
     render(<UsersTab targetTabId={1} />);
     // real-timer search (600ms) drives selection
     fireEvent.change(userSearchInput(), { target: { value: 'ada' } });
-    const card = await screen.findByText('Ada Lovelace', {}, { timeout: 2000 });
-    fireEvent.click(card);
+    fireEvent.click(await adaResultRow());
 
     // An app-mastered group is still not reported as a manual add: `App` is the
     // RULE_BASED-with-no-rule branch of the classifier, named for what it is.
@@ -523,7 +539,7 @@ describe('membership classification (in-file heuristic)', () => {
 
     render(<UsersTab targetTabId={1} />);
     fireEvent.change(userSearchInput(), { target: { value: 'ada' } });
-    fireEvent.click(await screen.findByText('Ada Lovelace', {}, { timeout: 2000 }));
+    fireEvent.click(await adaResultRow());
 
     expect(within(await membershipRow('Engineering')).getByText('Rule')).toBeInTheDocument();
     // Named twice by design (ADR-0030's B2 row): once in the always-visible
@@ -536,7 +552,7 @@ describe('membership classification (in-file heuristic)', () => {
 
     render(<UsersTab targetTabId={1} />);
     fireEvent.change(userSearchInput(), { target: { value: 'ada' } });
-    fireEvent.click(await screen.findByText('Ada Lovelace', {}, { timeout: 2000 }));
+    fireEvent.click(await adaResultRow());
 
     expect(within(await membershipRow('Engineering')).getByText('Direct')).toBeInTheDocument();
     // The row states this in the wording `membershipSourceLine` gives every
@@ -567,7 +583,7 @@ describe('membership classification (in-file heuristic)', () => {
 
     render(<UsersTab targetTabId={1} />);
     fireEvent.change(userSearchInput(), { target: { value: 'ada' } });
-    fireEvent.click(await screen.findByText('Ada Lovelace', {}, { timeout: 2000 }));
+    fireEvent.click(await adaResultRow());
 
     // Excluded from the only rule that targets the group, so the membership is a
     // manual add, and the rule is not named as its source.
@@ -597,7 +613,7 @@ describe('membership classification (in-file heuristic)', () => {
 
     render(<UsersTab targetTabId={1} />);
     fireEvent.change(userSearchInput(), { target: { value: 'ada' } });
-    fireEvent.click(await screen.findByText('Ada Lovelace', {}, { timeout: 2000 }));
+    fireEvent.click(await adaResultRow());
 
     const engineering = await membershipRow('Engineering');
     expect(within(engineering).getByText('Unresolved')).toBeInTheDocument();

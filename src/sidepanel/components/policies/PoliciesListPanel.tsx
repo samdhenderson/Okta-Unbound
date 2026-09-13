@@ -8,10 +8,16 @@
  * indistinguishable from an org with no policies) vs. "nothing matches the
  * search". The row shape is known ahead of a load, so the loading state is a
  * {@link Skeleton} rather than the default spinner.
+ *
+ * A thin Select-all/Deselect-all control line sits above the list, drawn only
+ * once there is a list to act on. `onSelectAll` is a request, not a resolved
+ * outcome — the tab reports a refusal (the basket's cap) through its own
+ * `AlertMessage`.
  */
 import React, { memo } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
 import PolicyCard from './PolicyCard';
+import Button from '../shared/Button';
 import ScrollableList from '../shared/ScrollableList';
 import EmptyState from '../shared/EmptyState';
 import Skeleton from '../shared/Skeleton';
@@ -28,6 +34,18 @@ interface PoliciesListPanelProps {
   onLoad: () => void;
   /** Fetches a policy's rules for the expanded card. */
   loadRules: (policyId: string) => Promise<OktaPolicyRule[]>;
+  /** Every basket id of kind `'policy'` — including ones ticked elsewhere. */
+  selectedIds: Set<string>;
+  /** Tick or untick one card's policy. */
+  onToggleSelect: (policyId: string) => void;
+  /**
+   * Replaces the policy selection with every currently filtered policy. A
+   * request, not a resolved outcome — the tab reports a refusal through its own
+   * error banner.
+   */
+  onSelectAll: () => void;
+  /** Empties the policy partition, leaving other kinds' picks alone. */
+  onDeselectAll: () => void;
 }
 
 /** The empty state shown when no policies came back from Okta (or none were loaded). */
@@ -54,11 +72,56 @@ const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function Polici
   hasPolicies,
   onLoad,
   loadRules,
+  selectedIds,
+  onToggleSelect,
+  onSelectAll,
+  onDeselectAll,
 }) {
   const setStaggerRef = useStaggerReveal();
+  const selectedHere = selectedIds.size;
+  const allFilteredSelected =
+    policies.length > 0 && policies.every((policy) => selectedIds.has(policy.id));
 
   return (
     <div className="min-h-[400px]">
+      {policies.length > 0 && (
+        <div className="mb-(--sp-toolbar) flex items-center justify-between gap-3">
+          {/* Omitted at zero rather than rendered `0 selected` — an empty
+              basket is an absence, not a figure the reader asked for. */}
+          {selectedHere > 0 ? (
+            <p className="text-xs tabular-nums text-primary-text">
+              {selectedHere.toLocaleString()} selected
+            </p>
+          ) : (
+            <span />
+          )}
+          <div className="flex shrink-0 items-center gap-(--sp-inline)">
+            {selectedHere > 0 && (
+              <Button
+                variant="link"
+                size="xs"
+                onClick={onDeselectAll}
+                title="Clear every selected policy, including any picked on another screen"
+              >
+                Deselect all
+              </Button>
+            )}
+            <Button
+              variant="link"
+              size="xs"
+              onClick={onSelectAll}
+              disabled={allFilteredSelected}
+              title={
+                allFilteredSelected
+                  ? `All ${policies.length.toLocaleString()} policies matching the current search are already selected`
+                  : `Replace the policy selection with the ${policies.length.toLocaleString()} policies matching the current search`
+              }
+            >
+              Select all
+            </Button>
+          </div>
+        </div>
+      )}
       <ScrollableList
         loading={isLoading}
         loadingMessage="Loading auth policies…"
@@ -80,7 +143,13 @@ const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function Polici
         {policies.length > 0 && (
           <div ref={setStaggerRef} className="space-y-(--sp-rung) rise-in-stagger">
             {policies.map((policy) => (
-              <PolicyCard key={policy.id} policy={policy} loadRules={loadRules} />
+              <PolicyCard
+                key={policy.id}
+                policy={policy}
+                loadRules={loadRules}
+                selected={selectedIds.has(policy.id)}
+                onToggleSelect={onToggleSelect}
+              />
             ))}
           </div>
         )}

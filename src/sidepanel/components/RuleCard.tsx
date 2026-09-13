@@ -37,6 +37,14 @@
  * `affectsCurrentGroup` maps onto the shared `selected` state — it had its own
  * `border-primary` before, which was the same idea spelled differently.
  *
+ * Since the row gained a checkbox, that tint means **two** things: this rule
+ * touches the group you are looking at, or you have ticked it. They are not
+ * distinguishable by colour, and deliberately not made so — a third row state
+ * would spend a visual distinction on a pair that never needs telling apart at a
+ * glance. What distinguishes them is structural rather than chromatic: a ticked
+ * row shows a ticked checkbox, which stays visible precisely because selection
+ * exempts it from the hover fade. Do not "fix" the shared tint by splitting it.
+ *
  * **The row opens through a `StretchedButton`, not a click handler on its box.** That is
  * the house pattern for "pressing the row opens it" — `GroupListItem` is the other user —
  * and it is a real, invisible `<button>` covering the row rather than a `<div>` taught to
@@ -46,11 +54,23 @@
  * its disclosure `IconButton`, which left with the disclosure. The overlay carries its own
  * `:active` state layer (ADR-0046), so the row responds without a `.press` of its own —
  * a button-scale press on a target this wide reads as a lurch anyway.
+ *
+ * ## The checkbox, and why it sits above the overlay
+ *
+ * `selected`/`onToggleSelect` follow {@link sidepanel/components/groups/GroupListItem}'s
+ * treatment exactly: `REVEAL_ON_HOVER` unless the row is picked, a bare `Checkbox` with its
+ * own `aria-label`, wrapped in `relative z-10` so it sits above the `StretchedButton`
+ * overlay that covers the row. Without that escape hatch the checkbox would render but
+ * never receive a click — the overlay would win every hit test. This is the same
+ * mechanism a caller wires to the shared selection basket via `useRungSelection('rule', …)`,
+ * which is what makes ticking a rule here and ticking the same rule on another rung one
+ * basket entry rather than two.
  */
 import React, { useState, useCallback, useEffect, useId, useRef, memo } from 'react';
 import type { FormattedRule } from '../../shared/types';
 import { ruleStatusBadge } from '../../shared/ruleUtils';
-import { Badge, ListRow, StretchedButton } from './shared';
+import { Badge, Checkbox, ListRow, StretchedButton } from './shared';
+import { REVEAL_ON_HOVER } from './shared/revealOnHover';
 import Icon from './shared/Icon';
 
 /**
@@ -83,6 +103,13 @@ interface RuleCardProps {
   onOpenInRulesTab?: (ruleId: string) => void;
   /** When true, the row flashes on arrival (deep-link target). */
   isHighlighted?: boolean;
+  /**
+   * Whether this rule is in the selection basket. A selected row shows its checkbox
+   * unconditionally, matching {@link sidepanel/components/groups/GroupListItem}.
+   */
+  selected: boolean;
+  /** Toggles this rule's id in the selection basket. */
+  onToggleSelect: (ruleId: string) => void;
 }
 
 /**
@@ -97,7 +124,7 @@ interface RuleCardProps {
  * The row reads far less than it used to, which makes the shallow compare cheaper still.
  */
 const RuleCard: React.FC<RuleCardProps> = memo(
-  ({ rule, onOpenRule, onOpenInRulesTab, isHighlighted = false }) => {
+  ({ rule, onOpenRule, onOpenInRulesTab, isHighlighted = false, selected, onToggleSelect }) => {
     /*
       One-shot arrival flash, decoupled from `isHighlighted` itself: the flash decays on
       its own `--dur-tell` beat rather than leaving the row's border pinned to the
@@ -135,6 +162,10 @@ const RuleCard: React.FC<RuleCardProps> = memo(
       onOpenInRulesTab?.(rule.id);
     }, [onOpenRule, onOpenInRulesTab, rule]);
 
+    const handleToggleSelect = useCallback(() => {
+      onToggleSelect(rule.id);
+    }, [onToggleSelect, rule.id]);
+
     const canOpen = Boolean(onOpenRule || onOpenInRulesTab);
     /*
       The two consumers open two different things, and the row says which. Pressing it in
@@ -165,9 +196,10 @@ const RuleCard: React.FC<RuleCardProps> = memo(
     return (
       <ListRow
         elementRef={cardRef}
-        // A rule that touches the group you arrived from reads as the selected one, so it
-        // takes the shared `selected` state rather than keeping its own `border-primary`.
-        state={rule.affectsCurrentGroup ? 'selected' : 'default'}
+        // A rule that touches the group you arrived from, or that the reader has ticked,
+        // reads as the selected one — the two facts compose onto the same shared state
+        // rather than each keeping its own border treatment.
+        state={rule.affectsCurrentGroup || selected ? 'selected' : 'default'}
         flash={isFlashing}
         // `relative` is the `StretchedButton` contract: the overlay stretches to its
         // nearest positioned ancestor, so that ancestor has to be the clickable region.
@@ -190,6 +222,19 @@ const RuleCard: React.FC<RuleCardProps> = memo(
             onClick={handleOpen}
           />
         )}
+
+        {/*
+          `relative z-10` is the escape hatch: the `StretchedButton` above stretches to
+          this row's positioned ancestor, so a plain checkbox here would sit under the
+          overlay and never receive a click. `GroupListItem` uses the identical treatment.
+        */}
+        <div className={`relative z-10 flex items-center ${selected ? '' : REVEAL_ON_HOVER}`}>
+          <Checkbox
+            checked={selected}
+            onChange={handleToggleSelect}
+            aria-label={`Select ${rule.name}`}
+          />
+        </div>
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-(--sp-inline)">

@@ -192,6 +192,13 @@ const meta = {
     onProve: {
       description: 'Asks Okta about this one membership — one API call, from a press only.',
     },
+    selected: {
+      description:
+        "Whether this group is in the selection basket; a ticked row paints ListRow's selected state.",
+    },
+    onToggleSelect: {
+      description: 'Tick or untick this group. Omitted ⇒ no checkbox renders at all.',
+    },
   },
 } satisfies Meta<typeof GroupMembershipRow>;
 
@@ -384,5 +391,33 @@ export const LongGroupName: Story = {
     await expect(name).toHaveAttribute('title', longName.group.profile.name);
     await expect(canvas.getByText('Rule · 2')).toBeInTheDocument();
     await expect(canvas.getByText('On page')).toBeInTheDocument();
+  },
+};
+
+/**
+ * The checkbox costs this row nothing: it has never been its own click target,
+ * so a box beside the chevron is purely additive. The name says which group
+ * (`Select Engineering Staff`).
+ */
+export const Selectable: Story = {
+  args: { onToggleSelect: fn() },
+  play: async ({ args, canvas }) => {
+    const box = canvas.getByRole('checkbox', { name: 'Select Engineering Staff' });
+    await expect(box).not.toBeChecked();
+
+    await userEvent.click(box);
+    await expect(args.onToggleSelect).toHaveBeenCalledWith(ruleExact.group.id);
+  },
+};
+
+/**
+ * Ticked. The checkbox is drawn unconditionally — `REVEAL_ON_HOVER` exempts an
+ * active control, or a selection would vanish while scrolling — and the row
+ * takes `ListRow`'s `selected` state.
+ */
+export const Selected: Story = {
+  args: { onToggleSelect: fn(), selected: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('checkbox', { name: 'Select Engineering Staff' })).toBeChecked();
   },
 };

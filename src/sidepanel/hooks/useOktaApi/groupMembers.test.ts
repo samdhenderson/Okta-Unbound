@@ -157,7 +157,7 @@ describe('membership-change reporting', () => {
   /**
    * `skipUndoLog` suppresses the per-user *audit* entry a bulk caller aggregates
    * at the end. It says nothing about whether membership moved, so the cache must
-   * still be dropped — this is the path `groupCleanup` and `useGroupMerge` take.
+   * still be dropped — this is the path `groupCleanup` takes.
    */
   it('reports the group even when the undo entry is suppressed', async () => {
     const onMembershipChanged = vi.fn();

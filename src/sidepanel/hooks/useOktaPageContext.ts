@@ -79,12 +79,12 @@ const ADMIN: PageDetection = { pageType: 'admin', ...NO_ENTITY };
  *   *tab* issues Okta traffic; ADR-0026's visibility gate lives inside
  *   {@link useOktaTabContext} and still stops a hidden panel probing.
  *
- *   It is no longer gated on `!isPinned` either. Under two engines a pin could
- *   freeze this one because connection health came from the *other* one; with a
- *   single engine, freezing it would freeze the health readout too, and a pinned
- *   panel reporting a permanent green "connected" is exactly the defect the
- *   always-on group engine existed to prevent. The pin is therefore applied where
- *   identity is *selected*, in `App`, not by suspending detection (ADR-0058).
+ *   Nothing in the panel passes `false`. The masthead once had a control that
+ *   froze the panel on one entity, and gating this feed was the obvious way to
+ *   implement it — but the single engine also carries connection health, so a
+ *   frozen panel would have reported a permanent green "connected", exactly the
+ *   defect the always-on group engine existed to prevent. That control is gone;
+ *   `enabled` survives as the engine's own gate and nothing more.
  * @returns The detected `pageType` with the corresponding `groupInfo` /
  *   `userInfo` / `appInfo` / `policyInfo` (the others `null`), plus shared
  *   connection state (`connectionStatus`, `targetTabId`, `error`, `isLoading`,

@@ -776,3 +776,48 @@ export const TheRegisterHoldsItsRowWhenEmpty: Story = {
     await expect(within(register).getAllByRole('button')).toHaveLength(1);
   },
 };
+
+/**
+ * The tier region holds its space even with nothing to disclose.
+ *
+ * A region that appeared only once it had content would pop into the band the
+ * moment a tier verb did — and on a rung whose tier fills with the selection,
+ * that is a row materialising under the pointer that just ticked a checkbox, so
+ * the reader's next click lands one row off. It is the same defect the
+ * register's always-present row prevents, and the register alone cannot prevent
+ * it, because the register overflows *into* this region.
+ *
+ * Closed it is `grid-template-rows: 0fr`, so holding the space costs no height.
+ * Asserted as structure rather than pixels: the story runner loads no CSS, so a
+ * height assertion here would be a number that is always zero.
+ */
+export const TheTierHoldsItsSpaceWhenEmpty: Story = {
+  args: {
+    ariaLabel: 'Actions for the groups list',
+    actions: [
+      {
+        id: 'export-list',
+        label: 'Export list',
+        icon: 'download',
+        variant: 'primary',
+        onClick: fn(),
+      },
+    ],
+    testId: 'empty-tier-bar',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // Nothing to disclose, so no More — a control that opens onto nothing is
+    // worse than no control.
+    await expect(canvas.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
+
+    // But the region it would open is already in the band, closed and inert, so
+    // the band's row count does not change when a tier verb later arrives.
+    const band = canvas.getByTestId('empty-tier-bar');
+    const tier = band.querySelector('.disclose');
+    await expect(tier).not.toBeNull();
+    await expect(tier).toHaveAttribute('data-open', 'false');
+    await expect(tier).toHaveAttribute('inert');
+  },
+};

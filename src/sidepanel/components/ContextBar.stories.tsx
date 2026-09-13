@@ -2,11 +2,11 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import ContextBar from './ContextBar';
+import { selectionStore } from '../selection/selectionStore';
 
 /**
- * Slim merged context header: a connection status wire, one identity row, and the
- * two chrome verbs (Refresh, Pin). Pinning freezes the panel on the current
- * entity; when the live tab moves while pinned, a hint offers to switch.
+ * Slim merged context header: a connection status wire, one identity row, and
+ * a trailing Refresh control.
  */
 const meta = {
   title: 'Sidepanel/ContextBar',
@@ -17,8 +17,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'One line of top chrome: what the live Okta tab is on, plus Refresh and Pin.\n\n' +
-          "One line of chrome: a hue-coded connection *wire* along the panel's top edge, the live tab's entity name, and the two global context controls (Refresh, Pin). It sits outside the panel's scroller and is therefore always on screen, which is why it carries no wordmark, no id chip and no *Pinned* badge — see the module note for what each of those was cut for. The wire costs no layout height at rest and thickens into a labelled strip with a real Reconnect control when the connection is down. Notable states: resolving (`Loading`), a connection/context failure (`ErrorState`), pinned to the current entity (`Pinned`), and pinned-but-the-live-tab-moved (`PinnedLiveChanged`). Presentational — pin/refresh behaviour and the live-vs-pinned comparison are owned by the caller (App).\n\n" +
+          'One line of top chrome: what the live Okta tab is on, plus Refresh.\n\n' +
+          "One line of chrome: a hue-coded connection *wire* along the panel's top edge, the live tab's entity name, and the global Refresh control. It sits outside the panel's scroller and is therefore always on screen, which is why it carries no wordmark and no id chip — see the module note for what each of those was cut for. The wire costs no layout height at rest and thickens into a labelled strip with a real Reconnect control when the connection is down. Notable states: resolving (`Loading`) and a connection/context failure (`ErrorState`). Presentational — refresh behaviour is owned by the caller (App).\n\n" +
           '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), ' +
           '[Shared utilities](?path=/docs/internals-shared-utilities--docs)',
       },
@@ -26,24 +26,12 @@ const meta = {
   },
   argTypes: {
     pageType: { description: 'Detected page type; drives the label fallback and dot colour.' },
-    entityName: { description: 'Display name of the detected (or pinned) entity, if resolved.' },
+    entityName: { description: 'Display name of the detected entity, if resolved.' },
     connectionStatus: { description: 'Connection state to the Okta tab.' },
     isLoading: { description: 'Whether page context is still resolving.' },
     error: { description: 'Connection/context error message, or `null` when healthy.' },
-    isPinned: { description: 'Whether the panel is currently pinned to the entity.' },
-    canPin: {
-      description: 'Whether pinning is available right now (a group/user entity is present).',
-    },
-    liveContextChanged: {
-      description: 'While pinned, `true` once the live Okta tab has navigated to another entity.',
-    },
-    liveEntityName: {
-      description: 'Optional name of the live entity, shown in the switch hint when known.',
-    },
-    onTogglePin: { description: 'Toggle the pin on/off.' },
     onRefresh: {
-      description:
-        'Re-read whatever the panel is showing, and re-probe the live context. Never disabled while pinned.',
+      description: 'Re-read whatever the panel is showing, and re-probe the live context.',
     },
     handoff: {
       description:
@@ -66,9 +54,6 @@ const meta = {
     connectionStatus: 'connected',
     isLoading: false,
     error: null,
-    isPinned: false,
-    canPin: true,
-    onTogglePin: fn(),
     onRefresh: fn(),
     onReconnect: fn(),
   },
@@ -77,7 +62,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A resolved group page, unpinned. */
+/** A resolved group page. */
 export const Default: Story = {};
 
 /**
@@ -121,58 +106,11 @@ export const RefreshUnclaimed: Story = {
   },
 };
 
-/**
- * Pinned, and Refresh is still live. The pin governs which entity the panel
- * follows; it says nothing about whether the data under it is current, so only
- * the context re-probe half of a press is skipped (ADR-0069 §2). It used to be
- * disabled here, which was right for a control that only re-probed context.
- */
-export const PinnedRefreshStaysEnabled: Story = {
-  args: { isPinned: true, refreshSubjectName: 'Payments Team' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Refresh Payments Team' })).toBeEnabled();
-  },
-};
-
 /** A resolved user page (accent dot). */
 export const UserPage: Story = {
   args: {
     pageType: 'user',
     entityName: 'Jordan Rivera',
-  },
-};
-
-/** Pinned to the current group. */
-export const Pinned: Story = {
-  args: { isPinned: true },
-};
-
-/** Pinned, but the live tab has moved to another entity — switch hint shown. */
-export const PinnedLiveChanged: Story = {
-  args: { isPinned: true, liveContextChanged: true, liveEntityName: 'Finance Team' },
-};
-
-/**
- * Pinned, but the connection to the Okta tab is down. The pin keeps the frozen
- * entity identity while the bar reports connection health truthfully — a red
- * wire, `Not connected`, and the reload-tab affordance — instead of a permanent
- * green one.
- */
-export const PinnedDisconnected: Story = {
-  args: {
-    isPinned: true,
-    connectionStatus: 'error',
-    error: 'Can’t reach the Okta tab — reload it to reconnect.',
-  },
-};
-
-/** Nothing pinnable yet (admin/unknown page) — pin disabled. */
-export const NotPinnable: Story = {
-  args: {
-    pageType: 'admin',
-    entityName: undefined,
-    canPin: false,
   },
 };
 
@@ -182,7 +120,6 @@ export const Loading: Story = {
     isLoading: true,
     connectionStatus: 'connecting',
     entityName: undefined,
-    canPin: false,
   },
 };
 
@@ -191,7 +128,6 @@ export const ErrorState: Story = {
   args: {
     entityName: undefined,
     error: 'Can’t reach the Okta tab — reload it to reconnect.',
-    canPin: false,
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
@@ -211,22 +147,21 @@ export const ErrorState: Story = {
 };
 
 /**
- * Refresh and Pin are in the same pixel whether the connection is healthy or
- * down. Nothing about the failure state is allowed to move them: the recovery
- * control lives in the band *above* the row, and the identity region to their
- * left is what absorbs the change. A control that changes identity under the
- * reader's pointer at the moment something goes wrong is the failure this
- * composition exists to avoid.
+ * Refresh is in the same pixel whether the connection is healthy or down.
+ * Nothing about the failure state is allowed to move it: the recovery control
+ * lives in the band *above* the row, and the identity region to its left is
+ * what absorbs the change. A control that changes identity under the reader's
+ * pointer at the moment something goes wrong is the failure this composition
+ * exists to avoid.
  */
 export const ControlsDoNotMoveOnFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Both present and named identically in the healthy state rendered here;
-    // `ErrorState` above renders the same two beside a Reconnect that has been
-    // added in a different band rather than in their row. Position itself is not
-    // assertable in this runner — see the story description.
+    // Present and named identically in the healthy state rendered here;
+    // `ErrorState` above renders the same control beside a Reconnect that has
+    // been added in a different band rather than in its row. Position itself
+    // is not assertable in this runner — see the story description.
     await expect(canvas.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: /Pin/ })).toBeInTheDocument();
   },
 };
 
@@ -238,7 +173,6 @@ export const ErrorWithNoTabToReconnect: Story = {
   args: {
     entityName: undefined,
     error: 'Can’t reach the Okta tab — reload it to reconnect.',
-    canPin: false,
     onReconnect: undefined,
   },
   play: async ({ canvasElement }) => {
@@ -253,9 +187,9 @@ export const ErrorWithNoTabToReconnect: Story = {
  *
  * The identity region **morphs** into the offer rather than a banner appearing:
  * the region already names this entity, so the offer is that same name made
- * pressable. Refresh and Pin are `shrink-0` in a trailing group and do not move
- * — everything the offer adds is absorbed by the truncating `flex-1` region to
- * their left. This replaces the Users tab's detected-user banner, which asked
+ * pressable. Refresh is `shrink-0` in a trailing group and does not move —
+ * everything the offer adds is absorbed by the truncating `flex-1` region to
+ * its left. This replaces the Users tab's detected-user banner, which asked
  * the same question for one kind and spent a whole row of the tab body doing it.
  */
 export const HandoffGroup: Story = {
@@ -270,9 +204,8 @@ export const HandoffGroup: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /Open Payments Team in Groups/ }));
     await expect(args.onAcceptHandoff).toHaveBeenCalled();
 
-    // Refresh and Pin are still exactly the two controls they were.
+    // Refresh is still exactly the control it was.
     await expect(canvas.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: /Pin/ })).toBeInTheDocument();
   },
 };
 
@@ -360,7 +293,6 @@ export const HandoffAbsentOnAdminPage: Story = {
   args: {
     pageType: 'admin',
     entityName: undefined,
-    canPin: false,
     handoff: null,
   },
   play: async ({ canvasElement }) => {
@@ -368,5 +300,65 @@ export const HandoffAbsentOnAdminPage: Story = {
     await expect(canvas.getByText('Okta Admin')).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: /^Open / })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: /^Dismiss / })).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * Session chrome, both members (ADR-0005). The Selection count is the second
+ * thing in this band whose subject is neither the live Okta tab nor the rung
+ * being browsed, and it sits **left** of Refresh for one reason: its label
+ * changes on every tick anywhere in the panel, and Refresh must not move when it
+ * does. Selection grows leftward and out of flow over the identity region, so
+ * the row does not reflow and the band does not gain height.
+ *
+ * Position is not assertable in this runner — it loads no CSS — so what this
+ * story pins is the part that *is*: both controls present, and Refresh's
+ * accessible name unchanged by the presence of a count beside it.
+ */
+export const SessionChrome: Story = {
+  args: { onOpenSelection: fn() },
+  beforeEach: () => {
+    selectionStore.clearAll();
+    selectionStore.toggle({ kind: 'user', id: '00uFAKE0001', name: 'Dana Example' });
+    selectionStore.toggle({ kind: 'user', id: '00uFAKE0002', name: 'Rowan Example' });
+    selectionStore.toggle({ kind: 'group', id: '00gFAKE0001', name: 'Payments Team' });
+    return () => selectionStore.clearAll();
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    // The whole breakdown is in the accessible name at rest, so the hover
+    // expansion only ever reveals a convenience — never the only route to a fact.
+    await expect(
+      canvas.getByRole('button', { name: '2 users and 1 group selected' }),
+    ).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
+
+    // Pressing it opens the surface — the handler is wired, not decorative.
+    //
+    // Note what this does NOT prove: the hover breakdown is drawn *over* this
+    // button, so if that panel ever took pointer events the control would swallow
+    // its own click. This runner loads no CSS, so the panel has no position here
+    // and the click lands regardless. That one is a manual check in the loaded
+    // extension; what is enforced in code is the permanent `pointer-events-none`
+    // on the panel itself.
+    await userEvent.click(canvas.getByRole('button', { name: '2 users and 1 group selected' }));
+    await expect(args.onOpenSelection).toHaveBeenCalledTimes(1);
+  },
+};
+
+/**
+ * Nothing ticked: the count is **absent, not `(0)`**. A verb with nothing to act
+ * on is omitted (`docs/claims.md`), and Refresh is alone in the trailing group
+ * exactly as it was before selection existed.
+ */
+export const SessionChromeWithEmptyBasket: Story = {
+  args: { onOpenSelection: fn() },
+  beforeEach: () => {
+    selectionStore.clearAll();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('button', { name: /selected$/ })).not.toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
   },
 };

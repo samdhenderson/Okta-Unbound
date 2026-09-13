@@ -1,11 +1,7 @@
 /**
  * @module sidepanel/components/ContextBar
- * @description One line of chrome: what the live Okta tab is on, and the two
- * controls that act on it — Refresh and a Pin toggle.
- *
- * Pinning freezes the panel on the current entity so you can cross-reference
- * another Okta page without losing your place; when the live tab moves elsewhere
- * while pinned, a hint below the row offers to switch.
+ * @description One line of chrome: what the live Okta tab is on, and the refresh
+ * that acts on it.
  *
  * ## Why it is one line
  *
@@ -25,10 +21,7 @@
  *   `{ kind: 'id' }` fact with its own copy control (`groupIdentity`,
  *   `userIdentity`), which is where ADR-0032 says a *fact about the entity*
  *   belongs. This bar's subject is the live tab, not a record to transcribe.
- * - **The *Pinned* chip.** The Pin button beside it already reads "Pinned" and
- *   fills when it is on. The chip restated a state one control away from it.
- *
- * What is left is the subject (a name) and the two verbs. The heavy per-entity
+ * What is left is the subject (a name) and the one verb. The heavy per-entity
  * identity lives in the content below (ADR-0032).
  *
  * ## Connection is a wire, not a row
@@ -48,9 +41,9 @@
  * a labelled strip beneath it holding the real, keyboard-reachable *Reconnect*
  * control.
  *
- * Two properties fall out and both are the point. **Refresh and Pin never move**
- * — they are `shrink-0` in a trailing group, and everything that varies varies
- * inside the `flex-1` region to their left or in a band above them. And **hue is
+ * Two properties fall out and both are the point. **The trailing group never
+ * moves** — it is `shrink-0`, and everything that varies varies inside the
+ * `flex-1` region to its left or in a band above it. And **hue is
  * not the only carrier** (ADR-0061): the status is stated in words to assistive
  * technology at all times through a `role="status"` line, and visibly in the
  * strip whenever it is anything other than healthy.
@@ -73,6 +66,7 @@
 import React from 'react';
 import { Button, IconButton } from './shared';
 import Icon from './shared/Icon';
+import SelectionSummary from '../selection/SelectionSummary';
 import { KIND_ICON, destinationLabel } from './home/jumpDestinations';
 import type { ConnectionStatus } from '../hooks/useOktaTabContext';
 import type { PageType } from '../hooks/useOktaPageContext';
@@ -82,7 +76,7 @@ import type { HandoffOffer } from '../hooks/useEntityHandoff';
 interface ContextBarProps {
   /** Detected page type; drives the label fallback and dot colour. */
   pageType: PageType;
-  /** Display name of the detected (or pinned) entity, if resolved. */
+  /** Display name of the detected entity, if resolved. */
   entityName?: string;
   /** Connection state to the Okta tab. */
   connectionStatus: ConnectionStatus;
@@ -90,21 +84,7 @@ interface ContextBarProps {
   isLoading: boolean;
   /** Connection/context error message, or `null` when healthy. */
   error: string | null;
-  /** Whether the panel is currently pinned to `entityName`/`entityId`. */
-  isPinned: boolean;
-  /** Whether pinning is available right now (a group/user entity is present). */
-  canPin: boolean;
-  /** While pinned, `true` once the live Okta tab has navigated to another entity. */
-  liveContextChanged?: boolean;
-  /** Optional name of the live entity, shown in the switch hint when known. */
-  liveEntityName?: string;
-  /** Toggle the pin on/off. */
-  onTogglePin: () => void;
-  /**
-   * Re-read whatever the panel is showing, and re-probe the live context
-   * (ADR-0069 §2). Not disabled while pinned: the pin freezes which entity the
-   * panel follows, not whether the data under it is current.
-   */
+  /** Re-read whatever the panel is showing, and re-probe the live context. */
   onRefresh: () => void;
   /**
    * What {@link ContextBarProps.onRefresh} will act on, in the reader's words —
@@ -129,6 +109,16 @@ interface ContextBarProps {
    * that cannot work.
    */
   onReconnect?: () => void;
+
+  /**
+   * Open the surface that reviews and prunes the selection basket.
+   *
+   * Omit it and no selection control is drawn at all — a verb with no wired
+   * handler is not shipped disabled, it is left out (`docs/claims.md`). The
+   * control is also absent whenever the basket is empty, which is
+   * `SelectionSummaryButton`'s own rule rather than this prop's.
+   */
+  onOpenSelection?: () => void;
   /**
    * The live Okta tab's entity, offered to be opened in the panel, or
    * `null`/omitted when there is nothing to hand over.
@@ -178,14 +168,10 @@ const ContextBar: React.FC<ContextBarProps> = ({
   connectionStatus,
   isLoading,
   error,
-  isPinned,
-  canPin,
-  liveContextChanged = false,
-  liveEntityName,
-  onTogglePin,
   onRefresh,
   refreshSubjectName,
   onReconnect,
+  onOpenSelection,
   handoff,
   onAcceptHandoff,
   onDismissHandoff,
@@ -210,8 +196,6 @@ const ContextBar: React.FC<ContextBarProps> = ({
   // settling is not a problem to act on, and disclosing a band for it would make
   // the panel's top edge move on every navigation of the live Okta tab.
   const degraded = Boolean(error);
-
-  const liveChanged = isPinned && liveContextChanged;
 
   // Names the subject, never renders it. See `refreshSubjectName`'s doc.
   const refreshLabel = refreshSubjectName ? `Refresh ${refreshSubjectName}` : 'Refresh';
@@ -314,11 +298,21 @@ const ContextBar: React.FC<ContextBarProps> = ({
 
         {/*
           Everything that varies with connection or context varies to the left of
-          this group or in the band above it. These two are `shrink-0` and always
-          in the same pixel, so the control under the reader's pointer never
-          changes identity underneath them.
+          this group or in the band above it. It is `shrink-0` and always in the
+          same pixel, so the control under the reader's pointer never changes
+          identity underneath it.
         */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="relative flex items-center gap-1 shrink-0">
+          {/*
+            Session chrome, left of Refresh (ADR-0005). Its count changes on every
+            tick anywhere in the panel, so it grows *leftward and out of flow* over
+            the identity region rather than reflowing the row — Refresh must stay in
+            the same pixel, and the band must not gain height.
+
+            It subscribes to the basket itself, through `SelectionSummary`, so a
+            tick repaints one number rather than the whole shell.
+          */}
+          {onOpenSelection && <SelectionSummary onOpen={onOpenSelection} />}
           <IconButton
             label={refreshLabel}
             onClick={onRefresh}
@@ -328,47 +322,8 @@ const ContextBar: React.FC<ContextBarProps> = ({
           >
             <Icon type="refresh" size="sm" className={isLoading ? 'animate-spin' : ''} />
           </IconButton>
-          <Button
-            variant={isPinned ? 'primary' : 'secondary'}
-            size="sm"
-            icon="pin"
-            onClick={onTogglePin}
-            disabled={!canPin && !isPinned}
-            title={
-              isPinned
-                ? 'Unpin — resume following the live Okta tab'
-                : canPin
-                  ? 'Pin this context while you cross-reference another page'
-                  : 'Navigate to a group or user page to pin it'
-            }
-          >
-            {isPinned ? 'Pinned' : 'Pin'}
-          </Button>
         </div>
       </div>
-
-      {/* Live-context-changed hint (pinned only) */}
-      {liveChanged && (
-        <div className="px-(--sp-gutter) py-2 bg-warning-light border-t border-warning-light flex items-center justify-between gap-2 text-xs text-warning-text">
-          <span className="truncate">
-            {liveEntityName ? (
-              <>
-                Live tab moved to <strong>{liveEntityName}</strong>
-              </>
-            ) : (
-              'The live Okta tab has changed'
-            )}
-          </span>
-          {/* §3 exception: chromeless text-link awaiting a shared `TextLink` primitive (I-035). */}
-          <button
-            type="button"
-            onClick={onTogglePin}
-            className="shrink-0 font-semibold underline hover:no-underline"
-          >
-            Unpin &amp; switch
-          </button>
-        </div>
-      )}
     </div>
   );
 };

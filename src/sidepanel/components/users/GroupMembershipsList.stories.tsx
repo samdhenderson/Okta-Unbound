@@ -2,6 +2,7 @@ import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import GroupMembershipsList from './GroupMembershipsList';
+import { selectionStore } from '../../selection/selectionStore';
 import type { GroupMembership, MembershipRule, OktaUser } from '../../../shared/types';
 
 /** An obviously fake user — no real org data ever ships in a story. */
@@ -179,6 +180,11 @@ const meta = {
     memberships: [ruleExact, direct, appMastered],
     user,
     isLoading: false,
+  },
+  beforeEach: () => {
+    // The basket is a module singleton that outlives one story.
+    selectionStore.clearAll();
+    return () => selectionStore.clearAll();
   },
   argTypes: {
     memberships: {
@@ -488,6 +494,23 @@ export const WithoutUser: Story = {
 export const RecentlyAddedGroupFlash: Story = {
   args: { recentlyAddedGroupId: direct.group.id },
   parameters: { motion: 'on' },
+};
+
+/**
+ * Every row carries a checkbox, backed by the panel-wide selection basket. The
+ * name says which group (`Select Engineering Staff`), and ticking one here is
+ * the same basket entry as ticking that group on the Groups tab.
+ */
+export const Selectable: Story = {
+  args: { memberships: [ruleExact, direct] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const box = canvas.getByRole('checkbox', { name: 'Select Engineering Staff' });
+    await expect(box).not.toBeChecked();
+
+    await userEvent.click(box);
+    await expect(box).toBeChecked();
+  },
 };
 
 /**

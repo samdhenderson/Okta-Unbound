@@ -28,9 +28,10 @@ import GroupsTab from './GroupsTab';
 import { useCurrentRefreshSubject } from '../hooks/useRefreshSubject';
 import { ProgressProvider } from '../contexts/ProgressContext';
 import { syncSnapshot } from '../../background/snapshotBridge';
+import { selectionStore } from '../selection/selectionStore';
 
-// GroupsTab now consumes ProgressContext (the merge flow reports progress), so
-// every render wraps it in a ProgressProvider — the same provider main.tsx gives
+// GroupsTab reaches ProgressContext through `useOktaApi`, so every render wraps
+// it in a ProgressProvider — the same provider main.tsx gives
 // the app. This only supplies the context; no assertions change.
 const render = (ui: ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
   rtlRender(ui, {
@@ -68,27 +69,6 @@ vi.mock('./groups/GroupComparisonModal', () => ({
   default: (props: any) => {
     captured.props.GroupComparisonModal = props;
     return <div data-testid="comparison-modal" data-open={String(props.isOpen)} />;
-  },
-}));
-
-vi.mock('./groups/CrossGroupSearch', () => ({
-  default: (props: any) => {
-    captured.props.CrossGroupSearch = props;
-    return <div data-testid="cross-group-search" />;
-  },
-}));
-
-vi.mock('./groups/BulkOperationsPanel', () => ({
-  default: (props: any) => {
-    captured.props.BulkOperationsPanel = props;
-    return <div data-testid="bulk-panel" />;
-  },
-}));
-
-vi.mock('./groups/GroupCollections', () => ({
-  default: (props: any) => {
-    captured.props.GroupCollections = props;
-    return <div data-testid="collections-panel" />;
   },
 }));
 
@@ -516,6 +496,11 @@ let walkCalls: string[] = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Group selection is backed by the panel-wide basket, which is a module
+  // singleton and therefore outlives a `render`. That is correct in the product —
+  // a pick is meant to survive leaving the rung — but it means one case's ticks
+  // would otherwise arrive as another's starting state.
+  selectionStore.clearAll();
   routes = [];
   walkCalls = [];
   captured.props = {};
@@ -1512,30 +1497,17 @@ describe('selection', () => {
     expect(screen.getByRole('button', { name: 'Select all (3)' })).toBeEnabled();
   });
 
-  it('loading a collection replaces the selection wholesale', async () => {
-    const uev = userEvent.setup();
-    await renderCached(fixtures);
-    await uev.click(screen.getByRole('checkbox', { name: 'Select AppOne' }));
-    await uev.click(screen.getByRole('button', { name: /Collections/ }));
-
-    act(() => captured.props.GroupCollections.onLoadCollection(['b', 'c']));
-
-    expect(screen.getByRole('checkbox', { name: 'Select AppOne' })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Select OktaOne' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Select OktaTwo' })).toBeChecked();
-  });
-
-  it('shows Compare only for 2-5 selections and Bulk actions only above 0', async () => {
+  // The `Bulk actions only above 0` half of this case lost its subject with the
+  // bulk panel; the Compare window is unchanged and keeps its assertions verbatim.
+  it('shows Compare only for 2-5 selections', async () => {
     const uev = userEvent.setup();
     await renderCached(fixtures);
     const compare = () => screen.queryByRole('button', { name: /^Compare/ });
 
     expect(compare()).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Bulk actions' })).not.toBeInTheDocument();
 
     await uev.click(screen.getByRole('checkbox', { name: 'Select AppOne' }));
     expect(compare()).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Bulk actions' })).toBeInTheDocument();
 
     await uev.click(screen.getByRole('checkbox', { name: 'Select OktaOne' }));
     expect(compare()).toHaveTextContent('Compare (2)');
@@ -1664,17 +1636,6 @@ describe('prop brokering', () => {
     expect(Object.is(captured.props.GroupExportModal.onFetchMembers, fetchMembers)).toBe(true);
   });
 
-  it('keeps onRemoveUserFromGroups Object.is-stable across re-renders', async () => {
-    const uev = userEvent.setup();
-    await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
-    await uev.click(screen.getByRole('button', { name: /^Cross-search/ }));
-    const remove = captured.props.CrossGroupSearch.onRemoveUserFromGroups;
-
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
-
-    expect(Object.is(captured.props.CrossGroupSearch.onRemoveUserFromGroups, remove)).toBe(true);
-  });
-
   // The apiRef is assigned during render precisely so callbacks memoized on []
   // still see the CURRENT targetTabId rather than a one-commit-stale one.
   it('onFetchMembers uses the current targetTabId even though it is memoized on []', async () => {
@@ -1746,30 +1707,36 @@ describe('prop brokering', () => {
 // 11. The shared member cache Map + compareGroups' in-place mutation
 // ===========================================================================
 describe('groupMembersCache', () => {
-  it('onFetchMembers populates the cache immutably and the Cross-search count reflects it', async () => {
+  it('onFetchMembers populates the cache immutably, and the new Map reaches the comparison modal', async () => {
     route(/^\/api\/v1\/groups\/a\/users\?limit=200&expand=group-rules$/, () => ({
       success: true,
       headers: {},
       data: [user('u1')],
     }));
     await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
-    // RETARGETED: an `ActionDescriptor` carries no JSX, so the cached-members
-    // count is part of the label rather than a `Button` badge element.
-    const crossSearch = () => screen.getByRole('button', { name: /Cross-search/ }).textContent;
-
-    expect(crossSearch()).toBe('Cross-search');
+    // RETARGETED (twice). The cached-members count was first a `Button` badge and
+    // then part of the Cross-search label, since an `ActionDescriptor` carries no
+    // JSX. With the Cross-search panel retired, the comparison modal is the one
+    // surface the Map still reaches, so the immutable replacement — a NEW Map, not
+    // a mutation of the old one — is observed there instead.
+    const before = captured.props.GroupComparisonModal.memberCache;
+    expect(before.size).toBe(0);
 
     await act(async () => {
       await captured.props.GroupExportModal.onFetchMembers('a');
     });
 
-    expect(crossSearch()).toBe('Cross-search (1)');
+    const after = captured.props.GroupComparisonModal.memberCache;
+    expect(Object.is(after, before)).toBe(false);
+    expect([...after.keys()]).toEqual(['a']);
+    expect(after.get('a')).toHaveLength(1);
   });
 
   // SURPRISE (pinned as-is): api.compareGroups writes straight into the state Map
   // (groupAnalysis.ts `memberCache?.set(...)`) with no setState. The caching works
-  // (no refetch), but the badge does not update until something else re-renders.
-  it('compareGroups mutates the cache Map in place: no refetch, and no badge update', async () => {
+  // (no refetch), but React never learns the Map changed, so nothing downstream
+  // re-renders off it until something else moves.
+  it('compareGroups mutates the cache Map in place: no refetch, and no state update', async () => {
     const uev = userEvent.setup();
     let memberFetches = 0;
     route(/^\/api\/v1\/groups\/[ab]\/users\?limit=200&expand=group-rules$/, () => {
@@ -1782,6 +1749,7 @@ describe('groupMembersCache', () => {
     ]);
     await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
     await uev.click(screen.getByRole('checkbox', { name: 'Select Beta' }));
+    const cacheBefore = captured.props.GroupComparisonModal.memberCache;
 
     const runCompare = async () => {
       const p = captured.props.GroupComparisonModal;
@@ -1801,161 +1769,16 @@ describe('groupMembersCache', () => {
     await runCompare();
     expect(memberFetches).toBe(2);
 
-    // Half 2: ...but React never learned about it, so the badge is still absent.
-    expect(screen.getByRole('button', { name: /Cross-search/ }).textContent).toBe('Cross-search');
-  });
-
-  it('passes the raw (uncloned) cache Map to both the comparison modal and cross-search', async () => {
-    const uev = userEvent.setup();
-    await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
-    await uev.click(screen.getByRole('button', { name: /^Cross-search/ }));
-
-    expect(
-      Object.is(
-        captured.props.GroupComparisonModal.memberCache,
-        captured.props.CrossGroupSearch.groupMembersCache,
-      ),
-    ).toBe(true);
-  });
-
-  it('builds groupNames from every cached group, not just the selected ones', async () => {
-    const uev = userEvent.setup();
-    await renderCached([
-      cachedGroup({ id: 'a', name: 'Alpha' }),
-      cachedGroup({ id: 'b', name: 'Beta' }),
-    ]);
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
-    await uev.click(screen.getByRole('button', { name: /^Cross-search/ }));
-
-    expect([...captured.props.CrossGroupSearch.groupNames.entries()]).toEqual([
-      ['a', 'Alpha'],
-      ['b', 'Beta'],
-    ]);
+    // Half 2: ...but React never learned about it. RETARGETED from the Cross-search
+    // label, which used to be the visible proof: the modal is still handed the very
+    // same Map object, filled in behind React's back, so no state update ever ran.
+    expect(cacheBefore.size).toBe(2);
+    expect(Object.is(captured.props.GroupComparisonModal.memberCache, cacheBefore)).toBe(true);
   });
 });
 
 // ===========================================================================
-// 12. handleRemoveUserFromGroups sequencing
-// ===========================================================================
-describe('handleRemoveUserFromGroups', () => {
-  async function openCrossSearch() {
-    const uev = userEvent.setup();
-    await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
-    await uev.click(screen.getByRole('button', { name: /^Cross-search/ }));
-    return captured.props.CrossGroupSearch.onRemoveUserFromGroups;
-  }
-
-  it('issues one DELETE per group, sequentially, in the given order', async () => {
-    const order: string[] = [];
-    route(/^\/api\/v1\/groups\/.*\/users\/u1$/, (msg) => {
-      order.push(msg.endpoint);
-      return { success: true };
-    });
-    const remove = await openCrossSearch();
-
-    await act(async () => {
-      await remove('u1', ['g1', 'g2', 'g3']);
-    });
-
-    expect(order).toEqual([
-      '/api/v1/groups/g1/users/u1',
-      '/api/v1/groups/g2/users/u1',
-      '/api/v1/groups/g3/users/u1',
-    ]);
-    expect(schedulerCalls().every((m) => m.method === 'DELETE' || m.method === 'GET')).toBe(true);
-  });
-
-  it('aborts the remaining groups when a DELETE rejects, and propagates', async () => {
-    const attempted: string[] = [];
-    route(/^\/api\/v1\/groups\/.*\/users\/u1$/, (msg) => {
-      attempted.push(msg.endpoint);
-      if (msg.endpoint.includes('/g2/')) throw new Error('boom');
-      return { success: true };
-    });
-    const remove = await openCrossSearch();
-
-    await expect(remove('u1', ['g1', 'g2', 'g3'])).rejects.toThrow('boom');
-    expect(attempted).toEqual(['/api/v1/groups/g1/users/u1', '/api/v1/groups/g2/users/u1']);
-  });
-
-  // SURPRISE (pinned as-is): RequestResult.success is ignored, so a non-throwing
-  // failure is treated as a success and the loop carries on.
-  it('treats a success:false response as a success and keeps going', async () => {
-    const attempted: string[] = [];
-    route(/^\/api\/v1\/groups\/.*\/users\/u1$/, (msg) => {
-      attempted.push(msg.endpoint);
-      return { success: false, error: 'nope' };
-    });
-    const remove = await openCrossSearch();
-
-    await act(async () => {
-      await expect(remove('u1', ['g1', 'g2'])).resolves.toBeUndefined();
-    });
-    expect(attempted).toHaveLength(2);
-  });
-});
-
-// ===========================================================================
-// 13. Panels
-// ===========================================================================
-describe('inline panels', () => {
-  const fixtures = [cachedGroup({ id: 'a', name: 'Alpha' })];
-
-  it('are mutually exclusive and toggle off on a second click', async () => {
-    const uev = userEvent.setup();
-    await renderCached(fixtures);
-
-    await uev.click(screen.getByRole('button', { name: /^Cross-search/ }));
-    expect(screen.getByTestId('cross-group-search')).toBeInTheDocument();
-
-    await uev.click(screen.getByRole('button', { name: 'Collections' }));
-    expect(screen.queryByTestId('cross-group-search')).not.toBeInTheDocument();
-    expect(screen.getByTestId('collections-panel')).toBeInTheDocument();
-
-    // The open panel says so in its label, not in a colour (ADR-0061), so the way
-    // back is a control that names itself — which is also how a screen reader
-    // learns the panel is open at all.
-    await uev.click(screen.getByRole('button', { name: 'Hide collections' }));
-    expect(screen.queryByTestId('collections-panel')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Collections' })).toBeInTheDocument();
-  });
-
-  it('closes via the child onClose callback', async () => {
-    const uev = userEvent.setup();
-    await renderCached(fixtures);
-    await uev.click(screen.getByRole('button', { name: /^Cross-search/ }));
-
-    act(() => captured.props.CrossGroupSearch.onClose());
-
-    expect(screen.queryByTestId('cross-group-search')).not.toBeInTheDocument();
-  });
-
-  it('drops the bulk panel the moment the selection empties', async () => {
-    const uev = userEvent.setup();
-    await renderCached(fixtures);
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
-    await uev.click(screen.getByRole('button', { name: 'Bulk actions' }));
-    expect(screen.getByTestId('bulk-panel')).toBeInTheDocument();
-
-    await uev.click(screen.getByRole('button', { name: 'Deselect all' }));
-
-    expect(screen.queryByTestId('bulk-panel')).not.toBeInTheDocument();
-  });
-
-  it('lets the bulk panel trigger the export modal', async () => {
-    const uev = userEvent.setup();
-    await renderCached(fixtures);
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
-    await uev.click(screen.getByRole('button', { name: 'Bulk actions' }));
-
-    await act(async () => captured.props.BulkOperationsPanel.onExportSelection());
-
-    expect(screen.getByTestId('export-modal')).toHaveAttribute('data-open', 'true');
-  });
-});
-
-// ===========================================================================
-// 14. Empty states
+// 12. Empty states
 // ===========================================================================
 describe('empty states', () => {
   it('live + query + not searching: offers Load All Groups', async () => {
@@ -2018,7 +1841,7 @@ describe('empty states', () => {
 });
 
 // ===========================================================================
-// 15. PageHeader badge + actions
+// 13. PageHeader badge + actions
 // ===========================================================================
 describe('page header', () => {
   /*

@@ -26,9 +26,29 @@
  * Okta data. They are rendered as escaped React text and never logged; the
  * condition is parsed by the shared rule parser, never by a regex or `eval`
  * (ADR-0017).
+ *
+ * ## The checkbox costs this row nothing
+ *
+ * The row is not, and has never been, its own click target — the chevron owns
+ * the only activation here, exactly the arrangement `members/MemberRow`
+ * documents. A row that is `ListRow as="button"` or carries a `StretchedButton`
+ * overlay cannot legally hold a checkbox (axe's `nested-interactive`); this row
+ * gave up nothing to grow one. The treatment is `GroupListItem`'s, through the
+ * shared {@link module:sidepanel/components/shared/revealOnHover} string: hidden
+ * at rest, revealed on hover or `:focus-within`, and drawn unconditionally while
+ * ticked, or a selection would fade out from under the reader as they scrolled.
+ * `onToggleSelect` absent ⇒ no checkbox at all (ADR-0039).
  */
 import React, { useId } from 'react';
-import { Badge, IconButton, ListRow, OpenInOktaLink, type GroupNameResolver } from '../shared';
+import {
+  Badge,
+  Checkbox,
+  IconButton,
+  ListRow,
+  OpenInOktaLink,
+  REVEAL_ON_HOVER,
+  type GroupNameResolver,
+} from '../shared';
 import Icon from '../shared/Icon';
 import MembershipRuleEvidence from './MembershipRuleEvidence';
 import MembershipProofAction, { type MembershipProofOutcome } from './GroupMembershipsListProof';
@@ -85,6 +105,17 @@ export interface GroupMembershipRowProps {
   proofOutcome?: MembershipProofOutcome;
   /** Asks Okta about this one membership (ADR-0031) — one API call, from a click only. */
   onProve: (membership: GroupMembership) => void;
+  /**
+   * Whether this group sits in the selection basket. A ticked row paints
+   * `ListRow state="selected"` and keeps its checkbox visible at rest.
+   */
+  selected?: boolean;
+  /**
+   * Tick or untick this group, called with its id. **Omitted means no checkbox
+   * is rendered at all** — a pane that assembles no cohort draws no control for
+   * one (ADR-0039).
+   */
+  onToggleSelect?: (groupId: string) => void;
 }
 
 /**
@@ -107,6 +138,8 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
   proofEnabled,
   proofOutcome,
   onProve,
+  selected = false,
+  onToggleSelect,
 }) => {
   const { group, rules } = membership;
   const line = membershipSourceLine(membership);
@@ -119,8 +152,11 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
   return (
     <ListRow
       density="compact"
-      state={isCurrentGroup ? 'highlighted' : 'default'}
+      state={isCurrentGroup ? 'highlighted' : selected ? 'selected' : 'default'}
       flash={flash}
+      // The marker `REVEAL_ON_HOVER`'s `group-hover/row` / `group-focus-within/row`
+      // variants are scoped to. Without it the checkbox would never fade in.
+      className="group/row"
       dataAttributes={{ 'data-group-id': group.id }}
       body={
         /*
@@ -184,6 +220,20 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
       }
     >
       <div className="flex items-center gap-(--sp-inline)">
+        {/*
+          Hidden at rest and revealed on hover or keyboard focus — except while
+          ticked, when it stays drawn unconditionally, or a pick would vanish out
+          from under the reader as they scrolled.
+        */}
+        {onToggleSelect && (
+          <div className={`flex items-center ${selected ? '' : REVEAL_ON_HOVER}`}>
+            <Checkbox
+              checked={selected}
+              onChange={() => onToggleSelect(group.id)}
+              aria-label={`Select ${groupName}`}
+            />
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           {/*
             Name, then verdict, then "On page" — the same order the other two

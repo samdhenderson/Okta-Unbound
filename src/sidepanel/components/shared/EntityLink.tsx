@@ -75,32 +75,11 @@
  * text (escaped) and truncate rather than overflow their row.
  */
 import React from 'react';
-import Icon, { type IconType } from '../shared/Icon';
+import Icon from '../shared/Icon';
 import CopyIconButton from './CopyIconButton';
 import CopyableId from './CopyableId';
 import { useEntityNavigation, type EntityType } from '../../contexts/NavigationContext';
-
-/** The glyph that identifies each entity kind, from the shared `Icon` registry. */
-const typeIcon: Record<EntityType, IconType> = {
-  rule: 'bolt',
-  group: 'users',
-  user: 'user',
-  app: 'app',
-  policy: 'shield',
-};
-
-/** How each entity kind is named in an accessible label or a tooltip. */
-const typeNoun: Record<EntityType, string> = {
-  rule: 'rule',
-  group: 'group',
-  user: 'user',
-  app: 'app',
-  policy: 'policy',
-};
-
-/** Every kind's noun with its first letter capitalised, for the start of a sentence. */
-const capitalisedNoun = (type: EntityType): string =>
-  typeNoun[type].charAt(0).toUpperCase() + typeNoun[type].slice(1);
+import { typeIcon, typeNoun, capitalisedNoun } from './entityKind';
 
 /** The props both modes share. */
 interface EntityLinkBaseProps {

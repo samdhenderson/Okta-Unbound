@@ -2,8 +2,8 @@
  * @module sidepanel/hooks/useRefreshSubject
  * @description Who the app's one refresh control is currently pointed at.
  *
- * ADR-0069 puts a single refresh in the top bar, beside the Pin, and gives it
- * one rule: **its subject is whatever the panel is showing**. On a list rung
+ * ADR-0069 puts a single refresh in the top bar and gives it one rule: **its
+ * subject is whatever the panel is showing**. On a list rung
  * that is the list; on a detail rung it is that entity's cache keys plus a
  * re-run of the loads the rung performs on open. Nothing about that varies by
  * tab, which is why the control is declared once in the chrome rather than nine
@@ -154,25 +154,23 @@ export function useCurrentRefreshSubject(): RefreshSubject | null {
 /**
  * Compose the app-level refresh press: the context half and the data half.
  *
- * They are deliberately independent. The pin governs whether the panel follows
- * the live Okta tab, so re-probing page context is meaningless — and is skipped
- * — while pinned; it says nothing about whether the roster on screen is current,
- * so the data half always runs (ADR-0069 §2).
+ * They are deliberately independent. Re-probing page context says nothing
+ * about whether the roster on screen is current, so both halves always run
+ * on every press (ADR-0069 §2).
  *
  * @param refetchPageContext - The page-context engine's `refetch`.
- * @param isPinned - Whether the panel is pinned to a frozen snapshot.
  * @returns `subjectName` for the control's accessible name (`null` when no rung
  *   has claimed it) and `refresh`, the press handler.
  */
-export function useAppRefresh(
-  refetchPageContext: () => Promise<unknown> | void,
-  isPinned: boolean,
-): { subjectName: string | null; refresh: () => void } {
+export function useAppRefresh(refetchPageContext: () => Promise<unknown> | void): {
+  subjectName: string | null;
+  refresh: () => void;
+} {
   const subject = useCurrentRefreshSubject();
   const refresh = useCallback(() => {
-    if (!isPinned) void refetchPageContext();
+    void refetchPageContext();
     subject?.run();
-  }, [isPinned, refetchPageContext, subject]);
+  }, [refetchPageContext, subject]);
 
   return { subjectName: subject?.name ?? null, refresh };
 }

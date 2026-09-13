@@ -3,9 +3,8 @@
  * @description The Home tab's working set: the entities you pinned, and the last
  * few you looked at.
  *
- * One `chrome.storage.local` key holding one JSON blob, following
- * {@link module:sidepanel/components/groups/GroupCollections}'s arrangement rather
- * than IndexedDB's. The data is a handful of rows, and it has to repaint when
+ * One `chrome.storage.local` key holding one JSON blob rather than IndexedDB's
+ * arrangement. The data is a handful of rows, and it has to repaint when
  * another surface writes it — `chrome.storage.onChanged` gives that for free,
  * where IndexedDB would need a broadcast of its own.
  *

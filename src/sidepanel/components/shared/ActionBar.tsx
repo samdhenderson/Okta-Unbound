@@ -657,32 +657,48 @@ const ActionBar: React.FC<ActionBarProps> = ({
         </div>
       )}
 
-      {hasTier && (
-        /*
+      {/*
           `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the strip's height
           animates with no JS measurement and without toggling `display`, which cannot be
           transitioned. Its direct child is the CSS-owned clipping row; the padding and the
           separator live one level further in so they are clipped with the content instead of
           holding the row open at 0fr.
-        */
-        <div id={tierId} className="disclose" data-open={open} inert={!open || undefined}>
-          <div>
-            <div className="space-y-3 border-t border-neutral-200 px-2.5 py-3">
-              {overflowed.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {overflowed.map((action) => (
-                    <Action key={action.id} action={action} variant="secondary" />
-                  ))}
-                </div>
-              )}
-              {overflowed.length > 0 && expansion !== undefined && (
-                <div className="h-px bg-neutral-200" />
-              )}
-              {expansion}
-            </div>
+
+          Rendered **unconditionally**, even with nothing to disclose. A region that
+          appears only once it has content pops into the band the moment a tier verb
+          does — on a rung whose tier fills with the selection, that is a row
+          materialising under the pointer that just ticked a checkbox, so the next
+          click lands one row off. It is the same defect the register's
+          always-present row exists to prevent (`docs/action-bars.md`), and the
+          register alone could not prevent it because the register overflows *into*
+          this region. Closed it is `0fr`, so holding the space costs no height.
+        */}
+      <div
+        id={tierId}
+        className="disclose"
+        // Never open without content: `More` is the only control that opens this,
+        // and it is absent when the tier is empty — but the tier can also empty
+        // *while* open, as a selection clears, and an open empty region would be a
+        // band row of padding around nothing.
+        data-open={open && hasTier}
+        inert={!open || !hasTier || undefined}
+      >
+        <div>
+          <div className="space-y-3 border-t border-neutral-200 px-2.5 py-3">
+            {overflowed.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {overflowed.map((action) => (
+                  <Action key={action.id} action={action} variant="secondary" />
+                ))}
+              </div>
+            )}
+            {overflowed.length > 0 && expansion !== undefined && (
+              <div className="h-px bg-neutral-200" />
+            )}
+            {expansion}
           </div>
         </div>
-      )}
+      </div>
 
       {measuring && <MeasureProbe actions={ordered} cluster probeRef={probeRef} />}
       {/* Unconditional on `register`, so a strip without one still lets the second

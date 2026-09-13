@@ -10,6 +10,13 @@
  * mutation affordance, and the underlying `useOktaApi` policy operations are reads
  * only. Policy names and descriptions are end-user-controlled Okta data, rendered
  * as text through React's escaping.
+ *
+ * ## Selection
+ *
+ * The list panel's checkboxes are backed by the panel-wide basket through
+ * {@link module:sidepanel/selection/useRungSelection}. Select-all replaces the
+ * policy partition with the currently filtered policies and reports a refusal
+ * (the basket's cap) through this tab's existing `error` banner.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PageHeader from './shared/PageHeader';
@@ -22,8 +29,16 @@ import type { OperationResult } from '../hooks/useOktaApi/types';
 import { useOwedLoad } from '../hooks/useOwedLoad';
 import { usePoliciesData } from '../hooks/usePoliciesData';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
+import { useRungSelection } from '../selection/useRungSelection';
 import { filterPolicies } from './policies/policyFilters';
 import { getRelativeTime } from '../../shared/utils/dateFormat';
+
+/**
+ * How a policy reads once it is in the basket — the same fallback `PolicyCard`
+ * uses, since a picked entry has to stay recognisable after the reader has
+ * navigated away from the list that produced it.
+ */
+const policyName = (policy: { name?: string; id: string }) => policy.name ?? policy.id;
 
 interface AuthPoliciesTabProps {
   /** Chrome tab id of the connected Okta tab; required to fetch policies. */
@@ -94,6 +109,25 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
     () => filterPolicies(policies, searchQuery),
     [policies, searchQuery],
   );
+
+  /*
+    Resolution runs against `policies`, the full loaded list, never
+    `filteredPolicies` — a pick must survive a search change.
+  */
+  const selection = useRungSelection('policy', policies, policyName);
+  const { replaceSelection } = selection;
+
+  const handleSelectAll = useCallback(() => {
+    // The basket refuses a batch that would cross its cap rather than
+    // truncating it, so the count can never quietly under-report what was
+    // banked — this is the one caller that must not drop the outcome.
+    const outcome = replaceSelection(filteredPolicies.map((policy) => policy.id));
+    if (outcome.refused > 0) {
+      setError(
+        `Selecting ${outcome.refused} policies would take the selection past its limit, so nothing changed. Narrow the search and try again.`,
+      );
+    }
+  }, [replaceSelection, filteredPolicies]);
 
   // Arriving at one policy: filter the list down to it. Keyed on the policy's
   // name rather than its id because the search box is the visible filter — a
@@ -180,6 +214,10 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
           hasPolicies={hasPolicies}
           onLoad={handleLoad}
           loadRules={api.getPolicyRules}
+          selectedIds={selection.selectedIds}
+          onToggleSelect={selection.toggleSelect}
+          onSelectAll={handleSelectAll}
+          onDeselectAll={selection.deselectAll}
         />
       </div>
     </div>

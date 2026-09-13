@@ -84,6 +84,7 @@ const runtimeSendMessage = vi.fn();
 const tabsSendMessage = vi.fn();
 const storageGet = vi.fn();
 const storageSet = vi.fn();
+const storageRemove = vi.fn();
 
 /** A serialized GroupSummary — i.e. what lives in `chrome.storage.local`. */
 function cachedGroup(over: Record<string, unknown> = {}) {
@@ -161,7 +162,7 @@ beforeEach(() => {
     },
     windows: { getCurrent: vi.fn(async () => ({ id: 1 })) },
     storage: {
-      local: { get: storageGet, set: storageSet, remove: vi.fn() },
+      local: { get: storageGet, set: storageSet, remove: storageRemove },
       sync: { get: storageGet, set: storageSet, remove: vi.fn() },
       onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
     },
@@ -301,6 +302,28 @@ async function retargetTo({ id, origin }: { id: number; origin?: string }) {
 }
 
 describe('App tab lifetime', () => {
+  it('drops what retired features left in storage on boot', async () => {
+    // Both keys carried entity *names*, and `chrome.storage` is plaintext.
+    // Leaving either behind would keep those names readable on disk for features
+    // nothing can reach any more, so the shell clears them once at boot.
+    //
+    // Asserted by name rather than by count, so a third retired key cannot join
+    // the list without this test saying so — and so neither of these two can
+    // quietly fall out of it.
+    renderApp();
+
+    await waitFor(() => expect(storageRemove).toHaveBeenCalled());
+    const removed = storageRemove.mock.calls.flatMap((call) => {
+      const keys = call[0] as string | string[];
+      return Array.isArray(keys) ? keys : [keys];
+    });
+    expect(removed).toContain('okta_unbound_pinned_context');
+    // The Groups tab's saved group sets, replaced by org-scoped collections. It
+    // was never scoped by org, so this is the one key that could show org B a
+    // name from org A.
+    expect(removed).toContain('okta_unbound_group_collections');
+  });
+
   it('mounts a tab only once it has been activated', async () => {
     const uev = userEvent.setup();
     renderApp();

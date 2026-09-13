@@ -62,6 +62,7 @@ import { useRuleConsolidation } from '../hooks/useRuleConsolidation';
 import { useViewStack } from '../hooks/useViewStack';
 import { useGroupNameResolver } from '../hooks/useGroupNameResolver';
 import { useScrollPreservation } from '../hooks/useScrollPreservation';
+import { useRungSelection } from '../selection/useRungSelection';
 import type { RuleImpactInput } from '../hooks/useOktaApi/ruleImpact';
 import { TabStateManager, saveRulesTabState } from '../../shared/tabState/tabStateManager';
 import type { RulesTabState } from '../../shared/tabState/types';
@@ -86,6 +87,9 @@ const log = createLogger('RulesTab');
  */
 const targetsGroup = (rule: FormattedRule, groupId?: string): boolean =>
   groupId ? rule.groupIds.includes(groupId) : false;
+
+/** How a rule's row is labelled once it is in the selection basket. */
+const ruleName = (rule: FormattedRule) => rule.name;
 
 interface RulesTabProps {
   /** Chrome tab id of the connected Okta tab; required to fetch or mutate rules. */
@@ -216,6 +220,15 @@ const RulesTab: React.FC<RulesTabProps> = ({
   const impact = useRuleImpact(api.captureRuleImpact);
   const data = useRulesData({ targetTabId, onError: handleError, currentGroupId, oktaOrigin });
   const { rules, stats, loadRules } = data;
+  // Backed by the shared selection basket rather than local state (`useGroupSelection`'s
+  // reference conversion): a rule ticked here is the same basket entry as the same rule
+  // ticked anywhere else in the panel. Resolved against the **full** `rules` list, never
+  // `filteredRules`, so a pick survives a search or filter change.
+  const { selectedIds: selectedRuleIds, toggleSelect: toggleRuleSelect } = useRungSelection(
+    'rule',
+    rules,
+    ruleName,
+  );
   const lifecycle = useRuleLifecycle({
     targetTabId,
     rules,
@@ -728,6 +741,8 @@ const RulesTab: React.FC<RulesTabProps> = ({
           onLoad={handleLoadFromEmptyState}
           onOpenRule={handleOpenRule}
           selectedRuleId={activeRuleId}
+          selectedRuleIds={selectedRuleIds}
+          onToggleSelect={toggleRuleSelect}
         />
       </div>
 

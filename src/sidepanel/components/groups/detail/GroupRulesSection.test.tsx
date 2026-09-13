@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import GroupRulesSection from './GroupRulesSection';
+import { selectionStore } from '../../../selection/selectionStore';
 import type { FormattedRule } from '../../../../shared/types';
 
 const ASSIGNS = 'Assigns members into this group';
@@ -41,6 +42,12 @@ function listUnder(heading: string) {
 }
 
 describe('GroupRulesSection', () => {
+  // The basket is a module singleton that outlives a render — clear it so one test's
+  // ticks cannot leak a checked row into the next.
+  beforeEach(() => {
+    selectionStore.clearAll();
+  });
+
   it('lists the two rule relationships separately rather than summing them', async () => {
     render(<GroupRulesSection {...base} />);
 
@@ -231,5 +238,41 @@ describe('GroupRulesSection', () => {
     render(<GroupRulesSection {...base} />);
     expect(screen.getByText('ACTIVE')).toBeInTheDocument();
     expect(screen.getByText('INACTIVE')).toBeInTheDocument();
+  });
+
+  /*
+    Selection is shared with the Rules tab through `{kind: 'rule', id}` in the basket
+    (`selectionStore`'s module header). Ticking a rule here must reach the same entry a
+    rule ticked on the other rung would land on — asserted by ticking one row and reading
+    the checkbox's own checked state back, which is all this section can observe of a
+    basket it does not render a count for.
+  */
+  it('ticks a rule into the shared selection basket', async () => {
+    render(<GroupRulesSection {...base} />);
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Select All Engineers' });
+    expect(checkbox).not.toBeChecked();
+
+    await userEvent.click(checkbox);
+
+    expect(checkbox).toBeChecked();
+  });
+
+  /*
+    A rule appearing under both axes (assigns into the group *and* is referenced by
+    another condition naming it) must resolve to the same pick wherever it is ticked —
+    the union-of-both-lists fix `useRungSelection` is handed here for exactly this case.
+  */
+  it('resolves one rule ticked consistently when it appears under both headings', async () => {
+    const shared = rule({ id: 'r7', name: 'Shared rule' });
+    render(<GroupRulesSection {...base} assigningRules={[shared]} referencingRules={[shared]} />);
+
+    const checkboxes = screen.getAllByRole('checkbox', { name: 'Select Shared rule' });
+    expect(checkboxes).toHaveLength(2);
+
+    await userEvent.click(checkboxes[0]);
+
+    expect(checkboxes[0]).toBeChecked();
+    expect(checkboxes[1]).toBeChecked();
   });
 });

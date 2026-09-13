@@ -65,13 +65,13 @@ const withConflict: FormattedRule = {
 };
 
 const renderCard = (props: Partial<ComponentProps<typeof RuleCard>> = {}) =>
-  render(<RuleCard rule={initial} {...props} />);
+  render(<RuleCard rule={initial} selected={false} onToggleSelect={vi.fn()} {...props} />);
 
 /** Re-render the *same* card with new props, the way a parent state change does. */
 const rerenderCard = (
   rerender: ReturnType<typeof renderCard>['rerender'],
   props: Partial<ComponentProps<typeof RuleCard>> = {},
-) => rerender(<RuleCard rule={initial} {...props} />);
+) => rerender(<RuleCard rule={initial} selected={false} onToggleSelect={vi.fn()} {...props} />);
 
 describe('RuleCard', () => {
   it('repaints when a later pass adds a conflict to a rule already on screen', () => {
@@ -108,13 +108,19 @@ describe('RuleCard', () => {
     });
 
     it('says what being broken means, where INACTIVE says something else', () => {
-      const { rerender } = render(<RuleCard rule={{ ...initial, status: 'INVALID' }} />);
+      const { rerender } = render(
+        <RuleCard
+          rule={{ ...initial, status: 'INVALID' }}
+          selected={false}
+          onToggleSelect={vi.fn()}
+        />,
+      );
       // Read the string now: the badge is the same DOM node after the re-render,
       // so holding the element and re-reading it would compare a title to itself.
       const brokenTitle = screen.getByText('Broken').getAttribute('title');
       expect(brokenTitle).toContain('INVALID');
 
-      rerender(<RuleCard rule={{ ...initial, status: 'INACTIVE' }} />);
+      rerenderCard(rerender, { rule: { ...initial, status: 'INACTIVE' } });
       const pausedTitle = screen.getByText('INACTIVE').getAttribute('title');
       expect(pausedTitle).toContain('deactivated');
       expect(pausedTitle).not.toBe(brokenTitle);
@@ -169,6 +175,28 @@ describe('RuleCard', () => {
     thing that tells two rows apart is the `aria-describedby` pointing at this row's own
     heading. If that link breaks, a screen-reader user hears the same control fifty times.
   */
+  /*
+    The checkbox and the row's own overlay are independent controls: ticking a rule must
+    not open it, and opening it must not tick it. `GroupListItem`'s row pins the same
+    property.
+  */
+  it('toggles the rule id, independently of opening the row', async () => {
+    const onToggleSelect = vi.fn();
+    const onOpenRule = vi.fn();
+    renderCard({ onToggleSelect, onOpenRule });
+
+    await userEvent.click(screen.getByRole('checkbox', { name: `Select ${initial.name}` }));
+
+    expect(onToggleSelect).toHaveBeenCalledWith(initial.id);
+    expect(onOpenRule).not.toHaveBeenCalled();
+  });
+
+  it('shows a ticked checkbox as checked', () => {
+    renderCard({ selected: true });
+
+    expect(screen.getByRole('checkbox', { name: `Select ${initial.name}` })).toBeChecked();
+  });
+
   it('names the specific rule its overlay opens', () => {
     renderCard({ onOpenRule: vi.fn() });
 

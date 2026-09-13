@@ -101,17 +101,9 @@ export interface UseEntityHandoffOptions {
   /** The panel's one page-context engine result. */
   page: OktaPageContext;
   /**
-   * Whether to withhold the offer. Passed `true` while pinned: a pin is a
-   * deliberate instruction to stop following the live tab, and the masthead
-   * already carries its own *Unpin & switch* hint for that state. Offering both
-   * at once would be two controls for one decision.
-   */
-  suppressed: boolean;
-  /**
    * Whether the panel can currently open that kind at all. `EntityLink`'s
    * `canNavigateTo` in prop form — the shared affordance must not widen past
-   * what the build can honour, and `navigationHandlers` and `isLivePinnable`
-   * cover different sets.
+   * what the build can honour.
    */
   canNavigateTo: (kind: JumpKind) => boolean;
   /** Open the entity on its own tab. Fired only from an explicit press. */
@@ -136,7 +128,6 @@ export interface UseEntityHandoffReturn {
  */
 export function useEntityHandoff({
   page,
-  suppressed,
   canNavigateTo,
   navigateTo,
 }: UseEntityHandoffOptions): UseEntityHandoffReturn {
@@ -145,8 +136,7 @@ export function useEntityHandoff({
   const [handledId, setHandledId] = useState<string | null>(null);
 
   const live = liveEntityOf(page);
-  const offer =
-    live !== null && !suppressed && live.id !== handledId && canNavigateTo(live.kind) ? live : null;
+  const offer = live !== null && live.id !== handledId && canNavigateTo(live.kind) ? live : null;
 
   const accept = useCallback(() => {
     if (offer === null) return;

@@ -326,6 +326,49 @@ describe('parseOktaList', () => {
     expect(logged).not.toContain('NOT_A_STATUS');
   });
 
+  /*
+   * The shape that produced the bug, reduced from a real group-membership page
+   * (fake ids). `secondEmail` is `null` — Okta sends an explicit null for a
+   * profile attribute that exists in the org's schema but holds no value on this
+   * user — and the field was `z.string().optional()`, which accepts `undefined`
+   * and rejects `null`. `parseOktaList` drops a row that fails validation, so
+   * seven members of a 313-person group never reached the roster: the list
+   * rendered 306 while the header's `stats.usersCount` kept saying 313, and
+   * nothing reported the gap. Same mechanism as the `signOnMode: null` defect on
+   * the app schema (ADR-0037).
+   */
+  it('keeps a member whose optional profile attributes are null', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const nulledMember = {
+      ...validListUser,
+      id: '00uFAKEuser000000007',
+      profile: {
+        ...validListUser.profile,
+        secondEmail: null,
+        mobilePhone: null,
+        department: null,
+        title: null,
+        manager: null,
+        managerId: null,
+      },
+    };
+
+    const users = parseOktaList(
+      oktaUserListItemSchema,
+      [validListUser, nulledMember],
+      'GET /api/v1/groups/{groupId}/users',
+    );
+
+    // The member survives the walk rather than being deleted from the group.
+    expect(users).toHaveLength(2);
+    expect(users[1].id).toBe('00uFAKEuser000000007');
+    // Null degrades to "not reported" rather than costing the row.
+    expect(users[1].profile.secondEmail).toBeUndefined();
+    expect(users[1].profile.department).toBeUndefined();
+    // Nothing was dropped, so nothing is warned about.
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('returns [] and warns (no values) when data is not an array', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 

@@ -3,10 +3,11 @@
  * @description The joins that need the *rules* payload: which groups nothing
  * fills, and which app access nothing maintains.
  *
- * A deliberate sibling to {@link module:sidepanel/components/groups/clutterAnalysis}
- * rather than an extension of it. That module's documented contract is "only
- * what is reliably knowable from a group list alone", and it names this exact
- * gap — *it does not infer rule-orphan status, which needs the rules payload*.
+ * Once a deliberate sibling to the Groups tab's `clutterAnalysis`, which was
+ * retired with the Cleanup panel. That module's contract was "only what is
+ * reliably knowable from a group list alone", and it named this exact gap — it
+ * did not infer rule-orphan status, which needs the rules payload. This module
+ * survives it because Home's reports and the org export both read it.
  * The org snapshot (ADR-0040) now holds that payload, so the gap can be closed
  * without widening a contract that has its own tests.
  *
@@ -390,13 +391,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * How long a group's membership must have been silent before the silence is a
  * finding.
  *
- * **Deliberately not {@link module:sidepanel/components/groups/clutterAnalysis}'s
- * `STALE_AGE_DAYS`, and it must not become an import of it.** Sharing one
- * constant across two clocks is what produced `D-077`: `STALE_AGE_DAYS = 365`
- * was reasoned about the *profile* clock and has never been re-derived against
- * this one. The populations differ too — clutter scores every group, while this
- * report has already narrowed to groups that grant app access and that no rule
- * fills, a small, high-consequence set where a shorter window is affordable.
+ * **Deliberately its own number, and it must not borrow one.** The Groups tab's
+ * retired `clutterAnalysis` carried a `STALE_AGE_DAYS = 365` reasoned about the
+ * *profile* clock, and sharing one constant across two clocks is what produced
+ * `D-077`. That module is gone, so the collision cannot recur by import — but
+ * the reasoning is why this constant stays local rather than being promoted to
+ * a shared one the next time two callers want a staleness window. The
+ * populations differ as well: clutter scored every group, while this report has
+ * already narrowed to groups that grant app access and that no rule fills, a
+ * small, high-consequence set where a shorter window is affordable.
  *
  * The basis for 180 (ADR-0067 §4): an access-granting group in an org with any
  * joiner–mover–leaver flow takes a write roughly per HR cycle, so two

@@ -21,6 +21,10 @@
  * `Skeleton`'s `label` carries the announcement `loadingMessage` used to, as
  * visually-hidden text in a `role="status"` node, so the deep-link variant
  * ("Loading requested rule…") is still announced and still findable by `getByText`.
+ *
+ * `selectedRuleIds`/`onToggleSelect` are brokered straight to each `RuleCard`. The
+ * caller (`RulesTab`) owns `useRungSelection('rule', rules, …)` against the **full**
+ * rule list, never `filteredRules` — so a pick survives a search or filter change.
  */
 import React from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -43,6 +47,10 @@ interface RulesListPanelProps {
   onOpenRule: (rule: FormattedRule) => void;
   /** Rule id currently being opened (deep-link target), for the arrival flash. */
   selectedRuleId?: string | null;
+  /** Ids ticked in the selection basket's `rule` partition. */
+  selectedRuleIds: Set<string>;
+  /** Toggles a rule's id in the selection basket. */
+  onToggleSelect: (ruleId: string) => void;
 }
 
 /** Renders the loading / empty / populated states of the rules list. */
@@ -53,6 +61,8 @@ const RulesListPanel: React.FC<RulesListPanelProps> = ({
   onLoad,
   onOpenRule,
   selectedRuleId,
+  selectedRuleIds,
+  onToggleSelect,
 }) => {
   const setStaggerRef = useStaggerReveal();
 
@@ -91,6 +101,8 @@ const RulesListPanel: React.FC<RulesListPanelProps> = ({
                   rule={rule}
                   onOpenRule={onOpenRule}
                   isHighlighted={selectedRuleId === rule.id}
+                  selected={selectedRuleIds.has(rule.id)}
+                  onToggleSelect={onToggleSelect}
                 />
               </div>
             ))}
