@@ -29,11 +29,9 @@ const API_V1_RESOURCE = /^\/api\/v1\/([^/]+)/;
 /**
  * Parse one `X-Rate-Limit-*` value, or `null` when it is not a finite number.
  *
- * `parseInt` answers `NaN` for anything it cannot read, and `NaN` poisons every
- * comparison the scheduler makes: `NaN <= threshold` is `false`, so an
- * unreadable budget used to read as *calm* and no cooldown was taken. Returning
- * `null` forces the caller to decide explicitly rather than letting the bad
- * value flow into arithmetic. (`D-086`)
+ * `parseInt` answers `NaN` for anything it cannot read, and `NaN <= threshold`
+ * is `false` — an unreadable budget would read as *calm*. `null` forces the
+ * caller to decide explicitly (`D-086`).
  *
  * @param value - A raw header value that has already passed the presence guard.
  * @returns The parsed integer, or `null` for "unknown".
@@ -47,22 +45,15 @@ function parseCount(value: string): number | null {
  * What fraction of a bucket's budget is left, as a percentage — or `null` when
  * the budget is not something a percentage can be computed from.
  *
- * **The guard has to sit here, at the division, not only at the parse.**
- * `D-086` stops a header that is not a finite number from ever being recorded.
- * It cannot stop `X-Rate-Limit-Limit: 0`, which is perfectly finite and is
- * recorded — and then `(n / 0) * 100` is `Infinity` and `(0 / 0) * 100` is
- * `NaN`, and *both* `Infinity <= threshold` and `NaN <= threshold` are `false`.
- * So a zero budget used to read as calm, which is the identical fail-open
- * `D-086` exists to remove, reached from the other direction. (`D-094`)
+ * **The guard sits at the division, not only at the parse.** A finite
+ * `X-Rate-Limit-Limit: 0` is recorded, and `(n / 0) * 100` is `Infinity` while
+ * `(0 / 0) * 100` is `NaN` — both compare `false` against every threshold, so a
+ * zero budget would read as calm (`D-094`).
  *
- * `null` means **unknown**, exactly as an unrecorded observation does; it never
- * means "plenty". Callers fall back to the most-restrictive usable observation
- * anywhere rather than reading it as headroom.
- *
- * Shared by both readers of the ratio — this module's {@link
- * RateLimitDetector.isApproachingLimit} and `ApiScheduler.shouldEnterCooldown` —
- * so the guard cannot be present in one and missing in the other, which is how
- * `D-094` came to exist in two places at once.
+ * `null` means **unknown**, never "plenty": callers fall back to the
+ * most-restrictive usable observation anywhere. Shared by both readers of the
+ * ratio — {@link RateLimitDetector.isApproachingLimit} and
+ * `ApiScheduler.shouldEnterCooldown` — so the guard cannot go missing in one.
  *
  * @param info - A recorded observation.
  * @param inFlightCount - Requests already dispatched whose headers have not come
@@ -79,20 +70,15 @@ export function percentRemaining(info: RateLimitInfo, inFlightCount: number = 0)
 /**
  * The Okta rate-limit bucket an endpoint's quota belongs to.
  *
- * Okta does not enforce one org-wide number: quotas are bucketed by endpoint
- * family, so `/api/v1/apps` can be exhausted while `/api/v1/groups` still has
- * its full budget. Tracking observations per *URL* — which is what this module
- * used to do, query string and all — cannot see that, and it also grew the map
- * without bound as every distinct pagination cursor became its own key.
+ * Okta meters per endpoint family, so `/api/v1/apps` can be exhausted while
+ * `/api/v1/groups` still has its full budget.
  *
  * The rule is the first resource segment: `/api/v1/apps/{id}/groups?limit=200`
- * and `/api/v1/apps?limit=200` both bucket to `/api/v1/apps`. That is
- * deliberately **at least as coarse as Okta's real buckets**, and the asymmetry
- * is the whole argument — merging two observations that share a bucket costs a
- * little precision, while splitting two that do not would let one family's
- * budget be spent twice over. Anything that is not an `/api/v1/{resource}` path
- * keys under its own path, so an unrecognised surface is isolated rather than
- * pooled with something it has nothing to do with.
+ * and `/api/v1/apps?limit=200` both bucket to `/api/v1/apps`. The key must be
+ * **at least as coarse as Okta's real buckets** — merging two observations that
+ * share a bucket costs precision, while splitting two that do not would let one
+ * family's budget be spent twice. A path that is not `/api/v1/{resource}` keys
+ * under itself, isolating an unrecognised surface rather than pooling it.
  *
  * @param endpoint - Okta path, with or without a query string.
  * @returns The bucket key.
@@ -116,21 +102,12 @@ export class RateLimitDetector {
    * Parse rate limit headers from an Okta API response.
    *
    * **A header set that is absent, or that does not parse to finite numbers, is
-   * "unknown" — and unknown is represented by recording nothing at all.** There
-   * is exactly one way to say "I have no reading for this bucket" in this
-   * module, and it is the absence of an entry: `getForBucket` answers `null`,
-   * `isApproachingLimit`/`isLimitExceeded` decline to judge, and `ApiScheduler`
-   * treats the bucket as *unobserved*, gating it on the most-restrictive
-   * observation anywhere (`gateKeyFor` → `GLOBAL_GATE`). So an unreadable
-   * budget reads neither as spare capacity nor as a hard zero that would stall
-   * the queue on a reset time nobody can compute.
-   *
-   * The alternative — storing the `NaN`s — was the `D-086` bug: the entry could
-   * never expire (`now >= NaN` is `false`), it could win the most-restrictive
-   * comparison by default and mask a genuinely low bucket forever, and it
-   * overwrote the last good observation for its own bucket. Declining to record
-   * it leaves the previous, readable answer standing, which is the conservative
-   * direction.
+   * "unknown", and unknown is recorded as nothing at all.** The absence of an
+   * entry is the only way this module says "no reading": `getForBucket` answers
+   * `null`, the judgement methods decline, and `ApiScheduler` gates the bucket
+   * on the most-restrictive observation anywhere. Storing the `NaN`s instead
+   * would give an entry that never expires and wins every most-restrictive
+   * comparison (`D-086`); declining leaves the last readable answer standing.
    *
    * @param headers - Lower-cased response headers from the content script.
    * @param endpoint - The Okta path the response came from; bucketed with
@@ -177,12 +154,10 @@ export class RateLimitDetector {
       timestamp: Date.now(),
     };
 
-    // Store per-bucket and global. The newest observation for a bucket replaces
-    // the previous one outright: Okta's headers describe that bucket's budget as
-    // of that response, so the most recent answer is the only current one.
+    // The newest observation replaces the previous one outright: Okta's headers
+    // describe that bucket's budget as of that response.
     this.limits.set(bucket, info);
 
-    // Update global if this is more restrictive
     if (!this.globalLimit || info.remaining < this.globalLimit.remaining) {
       this.globalLimit = info;
     }
@@ -197,11 +172,8 @@ export class RateLimitDetector {
     return info;
   }
 
-  /**
-   * Get the most restrictive rate limit info (lowest remaining)
-   */
+  /** The live observation with the lowest `remaining` anywhere. */
   getMostRestrictive(): RateLimitInfo | null {
-    // Clean up expired entries first
     this.cleanExpiredLimits();
     return this.globalLimit;
   }
@@ -216,7 +188,6 @@ export class RateLimitDetector {
     const info = this.limits.get(bucket);
     if (!info) return null;
 
-    // Check if expired
     if (this.isExpired(info)) {
       this.limits.delete(bucket);
       return null;
@@ -235,9 +206,8 @@ export class RateLimitDetector {
   }
 
   /**
-   * Check if we're approaching the rate limit.
-   * Accounts for in-flight requests that have been dispatched but whose
-   * response headers haven't been processed yet.
+   * Is the budget at or below `thresholdPercent` remaining, charging in-flight
+   * requests whose headers have not come back yet?
    *
    * @param thresholdPercent - Approaching means at or below this percentage
    * remaining.
@@ -247,11 +217,9 @@ export class RateLimitDetector {
    * @param bucket - Ask about one bucket's budget. Omit to ask about the
    * most-restrictive bucket seen anywhere, which is the global backstop.
    * @remarks A bucket whose quota is not a positive number has an **unknown**
-   * budget, not a spare one ({@link percentRemaining}, `D-094`). The question
-   * then falls through to the most-restrictive *usable* observation anywhere —
-   * the same conservative fallback `ApiScheduler` applies to a bucket Okta has
-   * said nothing about. When nothing readable exists anywhere, this still
-   * declines to judge, which is `D-086`'s outcome for an unobserved detector.
+   * budget, not a spare one ({@link percentRemaining}), so the question falls
+   * through to the most-restrictive *usable* observation anywhere. With nothing
+   * readable anywhere, this declines to judge.
    */
   isApproachingLimit(
     thresholdPercent: number = 10,
@@ -291,10 +259,9 @@ export class RateLimitDetector {
    * The live observation with the least headroom whose budget can actually be
    * judged, ignoring one bucket.
    *
-   * Exists for {@link isApproachingLimit}'s `D-094` fallback: when the bucket it
-   * was asked about quotes an unusable budget, the honest reading is not "calm"
-   * but "whatever the most pressured *readable* bucket says". Expired entries
-   * are skipped via {@link getForBucket}, which also reaps them.
+   * The fallback for {@link isApproachingLimit} when the bucket asked about
+   * quotes an unusable budget. Expired entries are skipped via
+   * {@link getForBucket}, which also reaps them.
    *
    * @param exceptBucket - The bucket being asked about, whose own answer is the
    * unusable one.
@@ -311,7 +278,7 @@ export class RateLimitDetector {
   }
 
   /**
-   * Check if rate limit has been exceeded.
+   * Whether a budget is fully spent (`remaining <= 0`).
    *
    * @param bucket - Ask about one bucket. Omit for the most-restrictive bucket
    * seen anywhere.
@@ -322,9 +289,7 @@ export class RateLimitDetector {
     return info.remaining <= 0;
   }
 
-  /**
-   * Get seconds until the rate limit resets
-   */
+  /** Seconds until the window resets; `0` when there is no observation. */
   getSecondsUntilReset(info?: RateLimitInfo): number {
     const limit = info || this.getMostRestrictive();
     if (!limit) return 0;
@@ -334,15 +299,15 @@ export class RateLimitDetector {
     return secondsUntilReset;
   }
 
-  /**
-   * Get milliseconds until the rate limit resets
-   */
+  /** Milliseconds until the window resets; `0` when there is no observation. */
   getMillisecondsUntilReset(info?: RateLimitInfo): number {
     return this.getSecondsUntilReset(info) * 1000;
   }
 
   /**
-   * Calculate recommended wait time before next request
+   * Suggested delay before the next request: the full reset wait once the budget
+   * is spent, otherwise the remaining requests spread evenly across the window
+   * (floor 1s). `0` when the threshold has not been crossed.
    */
   getRecommendedWaitTime(thresholdPercent: number = 10, inFlightCount: number = 0): number {
     if (!this.isApproachingLimit(thresholdPercent, inFlightCount)) {
@@ -352,48 +317,37 @@ export class RateLimitDetector {
     const info = this.getMostRestrictive();
     if (!info) return 0;
 
-    // If limit exceeded, wait until reset
     if (info.remaining <= 0) {
       return this.getMillisecondsUntilReset(info);
     }
 
-    // If approaching limit, calculate safe wait time
     const secondsUntilReset = this.getSecondsUntilReset(info);
     const requestsRemaining = info.remaining;
 
-    // Spread remaining requests evenly across time window
     const safeDelaySeconds = secondsUntilReset / Math.max(requestsRemaining, 1);
     const safeDelayMs = Math.ceil(safeDelaySeconds * 1000);
 
-    // Ensure at least 1 second between requests when approaching limit
     return Math.max(safeDelayMs, 1000);
   }
 
-  /**
-   * Check if a rate limit info has expired (reset time passed)
-   */
+  /** Whether an observation's reset time has passed. */
   private isExpired(info: RateLimitInfo): boolean {
     const nowSeconds = Math.floor(Date.now() / 1000);
     return nowSeconds >= info.reset;
   }
 
-  /**
-   * Clean up expired rate limit entries
-   */
+  /** Drop expired observations and recompute the global most-restrictive one. */
   private cleanExpiredLimits(): void {
-    // Clean per-bucket limits
     for (const [bucket, info] of this.limits.entries()) {
       if (this.isExpired(info)) {
         this.limits.delete(bucket);
       }
     }
 
-    // Clear global if expired
     if (this.globalLimit && this.isExpired(this.globalLimit)) {
       this.globalLimit = null;
     }
 
-    // Recalculate global from remaining limits
     if (this.limits.size > 0) {
       let mostRestrictive: RateLimitInfo | null = null;
       for (const info of this.limits.values()) {
@@ -405,18 +359,14 @@ export class RateLimitDetector {
     }
   }
 
-  /**
-   * Reset all tracked limits (useful for testing)
-   */
+  /** Forget every tracked limit. */
   reset(): void {
     this.limits.clear();
     this.globalLimit = null;
     log.debug('Reset all rate limit tracking');
   }
 
-  /**
-   * Get current state for debugging
-   */
+  /** The global observation plus every live per-bucket one. */
   getState(): {
     globalLimit: RateLimitInfo | null;
     bucketLimits: Array<{ bucket: string; info: RateLimitInfo }>;

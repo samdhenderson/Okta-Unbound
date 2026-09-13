@@ -5,9 +5,9 @@
  * Pins the five things the rail's usability depends on: the discrete edge state
  * (so a scroll costs a comparison, not a style write), the measured indicator
  * geometry, the `block: 'nearest'` scroll-into-view contract that keeps the app's
- * shared root scroller still (ADR-0018), the rAF throttle that keeps the
- * `ResizeObserver` out of a feedback loop, and the `sliding` window that separates
- * the underline's slide from the label unfurl so neither chases the other.
+ * shared root scroller still, the rAF throttle that keeps the `ResizeObserver` out
+ * of a feedback loop, and the `sliding` window that separates the underline's slide
+ * from the label unfurl.
  *
  * jsdom implements neither layout nor `ResizeObserver`, so the element metrics are
  * defined explicitly and the observer is a controllable fake — which is also the

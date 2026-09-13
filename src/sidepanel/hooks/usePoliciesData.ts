@@ -57,6 +57,18 @@ export interface UsePoliciesDataReturn {
 }
 
 /**
+ * The cache's own write time for a key, as an ISO string.
+ *
+ * Reads through {@link peekFetchedAt} rather than stamping `new Date()` at the
+ * call site: a "last updated" line answers when the data was fetched, which may
+ * have been by a different consumer sharing the same key.
+ */
+function isoFetchedAt(key: EntityKey): string | null {
+  const at = peekFetchedAt(key);
+  return at === null ? null : new Date(at).toISOString();
+}
+
+/**
  * Manage the Auth Policies tab's data: the app authentication policy list, its
  * loading flag, the last-fetch timestamp, and the cache-first `loadPolicies`.
  *
@@ -67,18 +79,6 @@ export interface UsePoliciesDataReturn {
  * admin role without policy read access is indistinguishable from an empty org.
  * The caller's empty state must say so; this hook does not invent an error.
  */
-/**
- * The cache's own write time for a key, as an ISO string.
- *
- * Reads through {@link peekFetchedAt} rather than stamping `new Date()` at the
- * call site: the question a "last updated" line answers is when the data was
- * fetched, which may have been by a different consumer sharing the same key.
- */
-function isoFetchedAt(key: EntityKey): string | null {
-  const at = peekFetchedAt(key);
-  return at === null ? null : new Date(at).toISOString();
-}
-
 export function usePoliciesData({
   targetTabId,
   onError,
@@ -88,8 +88,8 @@ export function usePoliciesData({
     () => peek<OktaPolicyListItem[]>(POLICIES_CACHE_KEY) ?? [],
   );
   const [isLoading, setIsLoading] = useState(false);
-  // Seeded from the cache, like `policies` above. Previously this started `null`
-  // regardless, so a cache hit painted real policies under "never fetched".
+  // Seeded from the cache, like `policies` above, so a cache hit never paints
+  // real policies under "never fetched".
   const [lastFetchTime, setLastFetchTime] = useState<string | null>(() =>
     isoFetchedAt(POLICIES_CACHE_KEY),
   );

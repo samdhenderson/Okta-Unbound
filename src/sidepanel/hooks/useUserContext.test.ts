@@ -3,15 +3,12 @@
  * for the current page's user and reduces the reply to `UserInfo | null`.
  *
  * That reduction is `response.success && response.data ? response.data : null`,
- * and each of its two terms guards against a different bad reply — a probe that
- * failed but still carried a payload, and a probe that succeeded with nothing in
- * it. Both would otherwise be rendered as if they were a detected user. Every
- * branch of that expression gets a case here.
+ * and each term guards a different bad reply — a probe that failed but still
+ * carried a payload, and a probe that succeeded with nothing in it. Both would
+ * otherwise render as a detected user; every branch gets a case here.
  *
- * The surrounding engine (`useOktaTabContext`) is exercised for real — chrome.*
- * is stubbed at the tab boundary, exactly as `useOktaTabContext.test.tsx` does —
- * because the reduction is only meaningful in terms of what `userInfo` ends up
- * being. Fake org/user placeholders only, per CLAUDE.md.
+ * The surrounding engine (`useOktaTabContext`) runs for real, with chrome.*
+ * stubbed at the tab boundary. Fake org/user placeholders only.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';

@@ -1,9 +1,6 @@
 /**
- * Tests for the shared user-status → variant map (ADR-0002 vocabulary).
- *
- * Pins every known Okta user status to its canonical variant — the single
- * source of truth converged onto by UserSearchResults, UserIdentityCard, and
- * MemberRow — plus the neutral fallback for unknown statuses.
+ * Pins every known Okta user status to its canonical variant, plus the neutral
+ * fallback for unknown statuses.
  */
 import { describe, it, expect } from 'vitest';
 import { userStatusVariant } from './status';
@@ -27,7 +24,7 @@ describe('userStatusVariant', () => {
     expect(userStatusVariant('')).toBe('neutral');
   });
 
-  it('never returns the banned "error" vocabulary (ADR-0002)', () => {
+  it('never returns the banned "error" vocabulary', () => {
     const statuses = [
       'ACTIVE',
       'PROVISIONED',

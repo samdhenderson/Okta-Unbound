@@ -2,17 +2,12 @@
  * @module test/factories/coreApi
  * @description Fake {@link CoreApi} factory for the `useOktaApi/*` operation tests.
  *
- * `CoreApi` is the seam the module-per-concern layout exists for: every
- * `create*Operations` factory takes one and makes no other outbound call, so a
- * fake with `vi.fn()` members is the whole test harness
- * (`docs/testing.md` — mock at the layer under test, not the network).
+ * Every `create*Operations` factory takes a `CoreApi` and makes no other outbound
+ * call, so a fake with `vi.fn()` members is the whole test harness.
  *
- * Eleven operation suites had hand-rolled the same nine-field object literal.
- * The **skeleton** lives here; the **defaults** do not travel, because each suite
- * relies on its own (`data: []` vs `data: {}`, an inert `runOperation` vs one that
- * really invokes the task). A suite whose defaults differ from the ones below
- * passes them through `overrides` rather than inheriting a value its assertions
- * were never written against.
+ * The skeleton lives here; defaults do not travel between suites. A suite whose
+ * defaults differ from the ones below passes them through `overrides` rather than
+ * inheriting a value its assertions were never written against.
  */
 import { vi } from 'vitest';
 import type { CoreApi } from '@/sidepanel/hooks/useOktaApi/core';
@@ -26,13 +21,9 @@ export const FAKE_ADMIN = { kind: 'resolved', email: 'admin@example.com', id: 'a
 /**
  * Overrides accepted by {@link makeFakeCore}.
  *
- * Every field is checked against the real `CoreApi` **except** the two generic
- * ones: `runOperation` (`<T, R>(name, items: T[], task: (item: T, …) => Promise<R>)`)
- * and `withPlan` (`<R>(name, legs, run: (handle) => Promise<R>)`). A `vi.fn()`
- * executor written against `unknown` cannot satisfy either without ceasing to be
- * a usable fake. The suites this replaced dodged the problem with a blanket
- * `as unknown as CoreApi` on the whole literal; loosening only the fields that
- * need it keeps the rest type-checked.
+ * Every field is checked against the real `CoreApi` except the two generic ones,
+ * `runOperation` and `withPlan`: a `vi.fn()` written against `unknown` cannot
+ * satisfy either. Loosening only those two keeps the rest type-checked.
  */
 export type FakeCoreOverrides = Partial<Omit<CoreApi, 'runOperation' | 'withPlan'>> & {
   runOperation?: unknown;
@@ -42,10 +33,9 @@ export type FakeCoreOverrides = Partial<Omit<CoreApi, 'runOperation' | 'withPlan
 /**
  * A `withPlan` that runs its callback and does nothing else.
  *
- * The default, because the plan ledger is advisory (ADR-0060 §2): an operation's
- * observable behaviour must be identical whether or not a plan was declared, so
- * the fake that exercises that behaviour should add nothing. A suite asserting on
- * the *declaration* overrides this with its own spy.
+ * The default, because the plan ledger is advisory: an operation behaves
+ * identically whether or not a plan was declared. A suite asserting on the
+ * declaration itself overrides this with its own spy.
  */
 export function passThroughWithPlan() {
   return vi.fn(async (_name: string, _legs: unknown, run: (handle: unknown) => Promise<unknown>) =>
@@ -83,9 +73,8 @@ export function makeFakeCore(overrides: FakeCoreOverrides = {}): CoreApi {
  * per item with its index and resolved value.
  *
  * Use it when the operation under test builds on `runOperation` and its inner
- * per-item logic is the thing being asserted; the inert default would skip that
- * logic entirely. Matches the batch-runner contract of ADR-0009 for the fields
- * these suites read — it does **not** implement cancellation or `stopOnError`.
+ * per-item logic is what is asserted; the inert default would skip that logic.
+ * It does **not** implement cancellation or `stopOnError`.
  *
  * @returns A `vi.fn()` suitable for `makeFakeCore({ runOperation: … })`.
  */

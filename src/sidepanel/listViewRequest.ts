@@ -2,21 +2,13 @@
  * @module sidepanel/listViewRequest
  * @description The cross-tab "open that list, already filtered" contract.
  *
- * The Home tab's org card states a figure and a few sub-counts under it — *31
- * empty*, *4 paused*. A figure that names a problem and then leaves you to
- * reproduce its filter by hand is a worse version of a link, so each sub-count
- * is a control that switches tab and applies the matching filter on arrival.
+ * Mirrors `ExportRequest`: {@link App} holds one nullable request in state, routes
+ * it to the owning tab as a prop, and the tab clears it through `onConsumed` once
+ * applied. A request is a one-shot instruction, not a mode.
  *
- * The mechanism mirrors `ExportRequest`: {@link App} holds one nullable request
- * in state, routes it to the owning tab as a prop, and the tab clears it through
- * an `onConsumed` callback once applied. A request is a one-shot instruction,
- * not a mode — nothing here persists, and re-pressing the same sub-count sends a
- * fresh request rather than toggling anything off.
- *
- * Each view names an axis that already exists in that tab's own filter module.
- * This module deliberately holds no filter logic of its own: the destination
- * decides what its filter means, so the Home card cannot drift away from what
- * the list actually does.
+ * Each view names an axis that already exists in that tab's own filter module;
+ * this module holds no filter logic of its own, so the destination decides what
+ * its filter means.
  */
 
 /**
@@ -24,12 +16,9 @@
  *
  * - `empty` — `sizeFilter: 'empty'`, groups with no members.
  * - `no-rules` — `ruleFilter: 'unruled'`, groups no rule assigns anyone to.
- * - `empty-no-rules` — both at once: nothing in the group, and nothing on its
- *   way in. This is the one the Home card's second finding opens, and it exists
- *   as its own view rather than reusing either single axis because a finding
- *   whose number disagrees with the list it opens is worse than no link at all.
- *   The two single-axis views stay: they are what the Groups tab's own filter
- *   pills produce.
+ * - `empty-no-rules` — both at once: nothing in the group, and nothing on its way
+ *   in. Its own view, so the Home card's finding and the list it opens count the
+ *   same set; the single-axis views are what the Groups tab's filter pills produce.
  */
 export type GroupsListView = 'empty' | 'no-rules' | 'empty-no-rules';
 
@@ -51,11 +40,9 @@ export type AppsListView = 'inactive' | 'pushes-nothing';
 export type RulesListView = 'paused';
 
 /**
- * Which view type belongs to which tab.
- *
- * Written as a map rather than three union members so {@link viewFor} can index
- * it — a `tab: 'groups'` request narrowing to `GroupsListView` is then a fact
- * the compiler knows, not one each call site restates.
+ * Which view type belongs to which tab. A map rather than three union members so
+ * {@link viewFor} can index it and the compiler knows `tab: 'groups'` narrows to
+ * `GroupsListView`.
  */
 interface ListViewByTab {
   groups: GroupsListView;
@@ -72,14 +59,8 @@ export type ListViewRequest = {
 }[ListViewTab];
 
 /**
- * Narrow a request to one tab's view, or `null` when it targets another tab.
- *
- * Lets `App` hand every list tab the same expression without each tab learning
- * the union — a tab receives its own view type or nothing.
- *
- * @param request - The pending request, if any.
- * @param tab - The tab asking.
- * @returns The view for that tab, or `null`.
+ * Narrow a request to one tab's view, or `null` when it targets another tab, so
+ * `App` can hand every list tab the same expression.
  *
  * @example
  * ```ts
@@ -91,9 +72,8 @@ export function viewFor<T extends ListViewTab>(
   tab: T,
 ): ListViewByTab[T] | null {
   if (!request || request.tab !== tab) return null;
-  // Sound by construction: the union pairs each `tab` with exactly that tab's
-  // view type, and the guard above has just fixed `tab`. TypeScript cannot
-  // narrow a union through a generic type parameter, so it is asserted here —
-  // once — rather than at each of the three call sites.
+  // Sound by construction: the union pairs each `tab` with exactly that tab's view
+  // type and the guard above fixed `tab`. TypeScript cannot narrow a union through
+  // a generic parameter, so the assertion lives here rather than at each call site.
   return request.view as ListViewByTab[T];
 }

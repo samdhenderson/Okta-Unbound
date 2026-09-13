@@ -44,8 +44,8 @@ const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({ filters, onRemove
           </IconButton>
         </span>
       ))}
-      {/* Raw <button> (§3 exception): chromeless text-link — no shared `TextLink`
-          primitive yet (docs/components.md, "awaiting a new shared primitive"). */}
+      {/* Raw <button>: a chromeless text link, with no shared `TextLink` primitive
+          yet (docs/components.md, "awaiting a new shared primitive"). */}
       <button
         type="button"
         onClick={onClearAll}

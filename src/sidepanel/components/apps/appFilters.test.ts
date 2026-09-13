@@ -198,10 +198,8 @@ describe('pushesNoGroups', () => {
     expect(pushesNoGroups(pusher, new Set([pusher.id]))).toBe(false);
   });
 
-  // The whole reason the predicate exists. The snapshot only walks
-  // `/api/v1/apps/{id}/groups` for GROUP_PUSH apps, so for everything else an
-  // empty set means "never asked" — reading it as "nothing assigned" would flag
-  // the entire inventory.
+  // The snapshot only walks `/api/v1/apps/{id}/groups` for GROUP_PUSH apps, so
+  // for everything else an empty set means "never asked".
   it('never flags an app without Group Push, however empty the set', () => {
     expect(pushesNoGroups(salesforce, new Set())).toBe(false);
     expect(pushesNoGroups(bookmark, new Set())).toBe(false);

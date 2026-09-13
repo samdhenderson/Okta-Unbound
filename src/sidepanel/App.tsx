@@ -3,60 +3,27 @@
  * @description Root side-panel component: wires page context to the tabbed UI shell.
  *
  * Owns the active-tab selection (persisted to `chrome.storage.local` with legacy-tab
- * migration) and the highlighted rule id. Reads live Okta page context from the
- * panel's single `useOktaPageContext` engine (narrowed for the feature tabs by
- * `useGroupContext`) and renders the {@link ContextBar} masthead
- * (app wordmark + entity identity + connection), {@link TabNavigation}, the per-tab
- * content, the fixed {@link ActivityBar} (the unified scheduler + progress bar), the
- * ⌘K {@link CommandPalette}, and the modal layer every `Modal` overlay portals into
- * ({@link MODAL_LAYER_ID}), inside the SchedulerProvider and the panel's one
- * {@link OrgEntityIndexProvider} (`I-033`). Between the masthead
- * and the rail it also mounts the single session-expiry banner (ADR-0054): a 401
- * is a property of the connection, so it is stated once here rather than as a
- * failed-request error state on each of nine surfaces.
+ * migration) and the highlighted rule id, and mounts the shell chrome — {@link ContextBar},
+ * {@link TabNavigation}, the per-tab content, {@link ActivityBar}, the ⌘K
+ * {@link CommandPalette}, the modal layer ({@link MODAL_LAYER_ID}), and the single
+ * session-expiry banner (a 401 is a property of the connection, so it is stated once
+ * here rather than on each of nine surfaces) — inside the SchedulerProvider and the
+ * panel's one {@link OrgEntityIndexProvider} (`I-033`). App-wide keyboard shortcuts
+ * are owned here too ({@link useCommandPalette}), because a `window` listener may not
+ * live in a tab.
  *
- * The shell is also the **single owner of app-wide keyboard shortcuts**
- * ({@link useCommandPalette}) — see the tab-lifetime note below for why a `window`
- * listener may not live in a tab.
+ * A tab mounts on first activation and stays mounted; inactive ones are hidden via
+ * `.tab-content`. Nine live tabs mean nine sets of live effects, so every tab is told
+ * whether it is active and gates its own background work on it — no hidden tab issues
+ * Okta traffic. The masthead is the exception: `useOktaPageContext` is ungated by tab
+ * because {@link ContextBar} renders above the rail on every tab, and gating it on one
+ * would leave it describing a page the browser left minutes ago. The `document.hidden`
+ * gate lives inside `useOktaTabContext`, so a hidden panel still probes nothing.
  *
- * ## Tab lifetime
- *
- * A tab **mounts on its first activation and stays mounted from then on**; the
- * inactive ones are hidden with the shared `.tab-content` rule rather than
- * unmounted. Unmounting used to destroy everything component-local — the Groups
- * tab's pushed detail view, its filters, selection, loaded window, scroll offset
- * and per-row expansion — so leaving a tab and coming back lost the user's place.
- * `React.lazy` is unaffected: a never-visited tab still costs no chunk.
- *
- * Nine live tabs mean nine sets of live effects, so **every tab is told whether
- * it is active** and gates its own background work on it (auto-loads, page-context
- * re-probes, debounced search, window listeners). No hidden tab may issue Okta API
- * traffic.
- *
- * The masthead is the exception, and deliberately so. `useOktaPageContext` below
- * is ungated by tab, because {@link ContextBar} renders above the rail on *every*
- * tab: gating its feed on one of them would leave it describing a page the browser
- * left minutes ago from the other eight — the ADR-0032 defect where the bar
- * misdescribes the live page. ADR-0018's rule is that no hidden **tab** issues
- * Okta traffic; the masthead is shell chrome, which is why the context engine has
- * always been always-on. ADR-0026's visibility gate still applies and lives inside
- * `useOktaTabContext` itself (`document.hidden` defers and resyncs), so a hidden
- * panel still probes nothing.
- *
- * ## One context engine (ADR-0058)
- *
- * There is exactly **one** `useOktaTabContext` instance in the panel, reached
- * through `useOktaPageContext`. `App` used to run two — a group-specific one
- * feeding every tab's `targetTabId`/`oktaOrigin`, and a page-classifying one
- * feeding the masthead — which meant a second `getOktaOrigin` plus a second entity
- * probe on every navigation, and two latches that could in principle disagree
- * about which tab was live. `useGroupContext` is now a selector over the single
- * engine's result.
- *
- * Because there is one engine and nothing suspends it, there is also one identity:
- * the masthead, the feature tabs' `tabContext`, and the handoff offer all read the
- * same live detection. Nothing selects between a live identity and a held one, so
- * no surface can disagree with another about which entity the panel is on.
+ * There is exactly **one** `useOktaTabContext` instance in the panel, reached through
+ * `useOktaPageContext`; `useGroupContext` is a selector over its result. Nothing
+ * selects between a live identity and a held one, so no surface can disagree with
+ * another about which entity the panel is on.
  */
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy } from 'react';
 import ContextBar from './components/ContextBar';
@@ -74,12 +41,10 @@ import type { GroupDetailTab } from './components/groups/detail/GroupDetailView'
 import { viewFor, type ListViewRequest, type ListViewTab } from './listViewRequest';
 import ActivityBar from './components/ActivityBar';
 
-// Code-split the non-default tabs so the initial side-panel load only ships the
-// Home tab (the default tab). Each import lands in its own chunk, fetched on
-// first activation of that tab; that tab's own Suspense boundary (inside
-// `TabPanel`) shows the standard spinner during the one-time fetch, without
-// disturbing the tabs already mounted beside it. ExportTab is a named export from
-// its barrel, so it is re-shaped into a default export for React.lazy.
+// Code-split the non-default tabs so the initial load only ships the Home tab.
+// Each chunk is fetched on first activation, behind that tab's own Suspense
+// boundary in `TabPanel`. ExportTab is a named export, so it is re-shaped into a
+// default export for React.lazy.
 const RulesTab = lazy(() => import('./components/RulesTab'));
 const UsersTab = lazy(() => import('./components/UsersTab'));
 const GroupsTab = lazy(() => import('./components/GroupsTab'));
@@ -105,18 +70,10 @@ const SELECTED_TAB_KEY = 'okta_unbound_selected_tab';
 /**
  * Storage keys retired features left behind, removed once on boot.
  *
- * `chrome.storage` is plaintext (`docs/security.md`), so a key nothing can reach
- * any more is one org's names readable on disk indefinitely, for no reader.
- *
- * - `okta_unbound_pinned_context` — the masthead used to *freeze* on a group or
- *   user so the panel held that entity while the admin navigated elsewhere in
- *   Okta. The snapshot it persisted carried an entity name.
- * - `okta_unbound_group_collections` — the Groups tab's saved group sets, which
- *   {@link module:sidepanel/selection/collectionStore} replaces. It was never
- *   scoped by org, so the key it leaves behind is the one file in this app that
- *   could show org B a name from org A. It is dropped rather than converted:
- *   there is no honest way to decide which org an unscoped collection belonged
- *   to, and nothing is using the feature.
+ * `chrome.storage` is plaintext, so a key nothing can reach any more is one org's
+ * names readable on disk indefinitely, for no reader. The group-collections key
+ * was never scoped by org, so it is dropped rather than converted — there is no
+ * honest way to decide which org an unscoped collection belonged to.
  */
 const RETIRED_STORAGE_KEYS = ['okta_unbound_pinned_context', 'okta_unbound_group_collections'];
 
@@ -158,16 +115,15 @@ const App: React.FC = () => {
   // `TabPanel` so each can bank and restore its own offset on it.
   const scrollRootRef = useRef<HTMLDivElement>(null);
 
-  // The ⌘K jump-to palette. The shortcut listener lives here, in the shell, and
-  // nowhere else: every tab is mounted at once (ADR-0018), so the same `window`
-  // listener registered inside a tab would be registered up to eight times and
-  // fire once per mounted tab.
+  // The ⌘K jump-to palette. The shortcut listener lives here and nowhere else:
+  // every tab is mounted at once, so a `window` listener registered inside a tab
+  // would fire once per mounted tab.
   const jumpPalette = useCommandPalette();
 
-  // The panel's one page-context engine (ADR-0058): one tab lookup, one
-  // `getOktaOrigin`, one entity probe and one connection latch per navigation,
-  // feeding both the ContextBar masthead and every feature tab. Always on — see
-  // the module header for why it is neither tab-gated nor pin-gated.
+  // The panel's one page-context engine: one tab lookup, one `getOktaOrigin`, one
+  // entity probe and one connection latch per navigation, feeding both the
+  // ContextBar masthead and every feature tab. Always on — see the module header
+  // for why it is not tab-gated.
   const page = useOktaPageContext();
   // The same engine, narrowed to "the group on screen" for tab targeting and
   // connection health. A pure selector, not a second probe.
@@ -181,18 +137,16 @@ const App: React.FC = () => {
     chrome.storage.local.remove(RETIRED_STORAGE_KEYS);
   }, []);
 
-  // Tell the selection basket which org it belongs to. It holds no storage, but
-  // it does hold *people*: carrying one org's users into another would bank a
-  // cohort of ids that do not resolve there, so the store empties itself on a
-  // change of origin. A first origin resolving from `null` is the connection
-  // settling, not a move, and keeps whatever has been ticked.
+  // Tell the selection basket which org it belongs to: it holds ids that would
+  // not resolve in another org, so the store empties itself on a change of
+  // origin. A first origin resolving from `null` is the connection settling, not
+  // a move, and keeps whatever has been ticked.
   useEffect(() => {
     selectionStore.setOrigin(oktaOrigin ?? null);
   }, [oktaOrigin]);
 
-  // The context the feature tabs operate on: the live always-on tab context
-  // (`useGroupContext`, a selector over the panel's single `useOktaPageContext`
-  // engine), so the tabs keep a live tab id regardless of which tab is on screen.
+  // The context the feature tabs operate on: the live always-on tab context, so
+  // the tabs keep a live tab id regardless of which tab is on screen.
   const tabContext = {
     targetTabId,
     currentGroupId: groupInfo?.groupId,
@@ -210,29 +164,23 @@ const App: React.FC = () => {
             ? (page.policyInfo?.policyName ?? undefined)
             : undefined;
 
-  // Re-probe the context engine. There is one, so there is one thing to nudge:
-  // the recovery affordances used to reach only the masthead's engine, leaving a
-  // latched `error` on the always-on one with no manual exit and the bar stuck on
-  // "Disconnected" forever. Fired and voided — the hook owns its own error
+  // Re-probe the context engine. Fired and voided — the hook owns its own error
   // handling and never rejects.
   const refetchPageContext = page.refetch;
   const handleRefreshAll = useCallback(() => {
     void refetchPageContext();
   }, [refetchPageContext]);
 
-  // The panel's one refresh (ADR-0069). Its subject is whatever the panel is
-  // showing: the rung on screen registers what "again" means for itself, and this
-  // composes that with the context re-probe above. Both halves always run — the
-  // panel follows the live tab unconditionally, so re-probing it is never the
-  // wrong thing to do.
+  // The panel's one refresh. Its subject is whatever the panel is showing: the
+  // rung on screen registers what "again" means for itself, and this composes that
+  // with the context re-probe above. Both halves always run.
   const { subjectName: refreshSubjectName, refresh: handleRefresh } =
     useAppRefresh(refetchPageContext);
 
   // Reconnect: reload the Okta tab so a fresh content script is injected, then
   // re-detect. Used when the connection is genuinely down (e.g. the script was
-  // orphaned by an extension reload). Needs no extra permission — reloading a
-  // host we already have permission for is allowed. The onUpdated('complete')
-  // listeners re-probe once the page reloads; refetch nudges it along.
+  // orphaned by an extension reload). The onUpdated('complete') listeners re-probe
+  // once the page reloads; refetch nudges it along.
   const handleReconnect = () => {
     if (targetTabId != null) {
       chrome.tabs.reload(targetTabId, {}, () => {
@@ -268,17 +216,14 @@ const App: React.FC = () => {
     }
   };
 
-  // The Selection count's only job is to be a way in. It routes through the same
-  // handler every other destination does, so the basket's section is persisted and
-  // restored like any other — a half-curated basket survives closing the panel.
+  // Routes through the same handler every other destination does, so the basket's
+  // section is persisted and restored like any other.
   const handleOpenSelection = () => {
     handleTabChange('selection');
   };
 
-  // The five cross-entity jumps. Wrapped in `useCallback` (they close over
-  // nothing but stable setters) so the `navigationHandlers` object below keeps a
-  // stable identity — `NavigationProvider` memoizes on it, and every `EntityLink`
-  // in the tree consumes that memo.
+  // The five cross-entity jumps. Wrapped in `useCallback` so `navigationHandlers`
+  // below keeps a stable identity — `NavigationProvider` memoizes on it.
   const handleNavigateToRule = useCallback((ruleId: string) => {
     setSelectedRuleId(ruleId);
     setActiveTab('rules');
@@ -312,15 +257,10 @@ const App: React.FC = () => {
   }, []);
 
   /**
-   * What `EntityLink` can reach. Every `EntityType` now has a handler.
+   * What `EntityLink` can reach — every `EntityType` has a handler.
    *
-   * `app` and `policy` were deliberately absent until the ⌘K palette started
-   * searching them: a searchable kind with no destination is a row that only
-   * refuses, which is worse than no row (ADR-0039). Both tabs are flat filtered
-   * lists rather than detail rungs, so "navigating" to one means arriving with
-   * the list filtered to it — a real destination, not a fabricated detail page.
-   * Every app chip and policy chip in the tree upgrades from plain text to a
-   * live control as a consequence, which is the point rather than a side effect.
+   * `apps` and `policies` are flat filtered lists rather than detail rungs, so
+   * navigating to one means arriving with the list filtered to it.
    */
   const navigationHandlers = useMemo(
     () => ({
@@ -341,19 +281,9 @@ const App: React.FC = () => {
 
   /*
     The handoff offer: the live Okta tab is on something the panel can open, so
-    the masthead's identity region offers to open it. This generalises the Users
-    tab's detected-user banner to all four detectable kinds and costs no row —
-    the banner spent one inside the tab body, and only users ever had one.
-
-    Reachability is asked, never assumed. `navigationHandlers` above covers five
-    kinds; a shared affordance that widened past it would be a control that only
-    refuses (ADR-0039). `admin` and `unknown` have no entity at all and are
-    filtered inside the hook.
-
-    The offer now stands whenever the live tab is on something reachable. It used
-    to be withheld while the masthead was frozen on an entity, because that state
-    carried a competing *Unpin & switch* control; with no way to freeze, there is
-    no second control to compete with.
+    the masthead's identity region offers to open it. Reachability is asked, never
+    assumed — a kind with no handler must not be offered. `admin` and `unknown`
+    have no entity at all and are filtered inside the hook.
   */
   const canNavigateToKind = useCallback(
     (kind: JumpKind) => typeof navigationHandlers[kind] === 'function',
@@ -395,10 +325,8 @@ const App: React.FC = () => {
 
   /**
    * Open a list tab with one filter already applied — how the Home card's
-   * sub-counts ("31 empty", "4 paused") turn into the list they describe.
-   *
-   * Stable, because `HomeTab` holds it across renders. The tab clears the
-   * request through its own `onListViewConsumed`, so nothing here persists.
+   * sub-counts ("31 empty", "4 paused") turn into the list they describe. The tab
+   * clears the request through its own `onListViewConsumed`.
    */
   const handleOpenListView = useCallback((request: ListViewRequest) => {
     setListViewRequest(request);
@@ -409,10 +337,9 @@ const App: React.FC = () => {
   const clearListViewRequest = useCallback(() => setListViewRequest(null), []);
 
   /**
-   * Open a list tab unfiltered — the org card's headline counts. Deliberately
-   * clears any pending request: pressing "214 groups" asks for the whole list,
-   * and arriving on a filter left over from a sub-count press would be the
-   * opposite of what was asked for.
+   * Open a list tab unfiltered — the org card's headline counts. Clears any
+   * pending request, so a filter left over from a sub-count press does not
+   * survive into a whole-list request.
    */
   const handleOpenTab = useCallback((tab: ListViewTab) => {
     setListViewRequest(null);
@@ -441,26 +368,21 @@ const App: React.FC = () => {
   return (
     <SchedulerProvider>
       {/* Publishes the cross-entity jumps above to the whole tree, so an
-          `EntityLink` at any depth can navigate without a prop chain (ADR-0030). */}
+          `EntityLink` at any depth can navigate without a prop chain. */}
       <NavigationProvider handlers={navigationHandlers}>
         {/* The panel's one mount of the org snapshot index — Home and the ⌘K
           palette are siblings, so only the shell can serve both (`I-033`).
-          Export reads this snapshot too now (ADR-0065) and is deliberately NOT
-          added to `enabled`: the flag gates the *sync*, not the read, so a
-          report already has every row, and leaving it off keeps "cannot sync"
-          structural rather than "nobody calls sync" (ADR-0040 §7, ADR-0018). */}
+          Export reads this snapshot too and is NOT added to `enabled`: the flag
+          gates the *sync*, not the read. */}
         <OrgEntityIndexProvider
           oktaOrigin={tabContext.oktaOrigin ?? null}
           targetTabId={tabContext.targetTabId ?? null}
           enabled={activeTab === 'home' || jumpPalette.isOpen}
         >
-          {/* The shell does not scroll. It is a full-height flex column holding the
-          top chrome and, below it, the one scroller (ADR-0032 §"the chrome is not
-          in the scroller"). The scrollbar therefore starts where the content does
-          instead of running the full panel height beside `ContextBar` and the tab
-          rail — the classic-scrollbar channel a Chrome side panel gets is ~15px,
-          and reserving it across bands that never scroll took that width off every
-          band for nothing. */}
+          {/* The shell does not scroll: it is a full-height flex column holding the
+          top chrome and, below it, the one scroller. The scrollbar therefore starts
+          where the content does, rather than claiming ~15px beside `ContextBar` and
+          the tab rail. */}
           <div className="flex flex-col h-screen overflow-hidden bg-canvas">
             <ContextBar
               pageType={page.pageType}
@@ -478,15 +400,13 @@ const App: React.FC = () => {
             />
 
             {/* One statement, once, for a fact that belongs to the connection
-              rather than to any one surface (ADR-0054 §3). It sits beside
-              `ContextBar` because that is where the connection is already
-              described — a per-surface error state would multiply one expired
-              session into nine, which is the defect `D-007b` names. */}
+              rather than to any one surface. It sits beside `ContextBar` because
+              that is where the connection is already described (`D-007b`). */}
             <SessionExpiryNotice targetTabId={tabContext.targetTabId ?? null} />
 
             {/* The rail's trailing ⌘K button is the only visible route to the two
-              rail-hidden sections (ADR-0063), so it opens the same palette state
-              the chord toggles — `open`, not a second `useCommandPalette()`. */}
+              rail-hidden sections, so it opens the same palette state the chord
+              toggles — `open`, not a second `useCommandPalette()`. */}
             <TabNavigation
               activeTab={activeTab}
               onTabChange={handleTabChange}
@@ -500,26 +420,17 @@ const App: React.FC = () => {
             `min-height: auto` would let it grow past the shell rather than scroll.
 
             `overflow-anchor: none` because scroll anchoring and the sticky stack are
-            incompatible here (ADR-0032). A pinned `PageHeader` deliberately collapses its
-            identity region, losing ~72px *above* the viewport; Chrome's scroll anchoring
-            reads that as content shifting under the user and compensates by pulling
-            `scrollTop` back — far enough, on a small scroll, to un-pin the header, which
-            re-expands the region, which restores the height, which re-pins it. The panel
-            visibly grew and shrank in a loop for anyone scrolling slowly. Anchoring exists
-            to absorb *unintended* reflow above the fold; every height change in this
-            scroller is intentional and driven by scroll position, so there is nothing here
-            for it to usefully protect. */}
-            {/* The bottom reserve is the `ActivityBar`'s own measured height, which it
-            publishes as `--activity-h` (the same mechanism `PageHeader` uses for
-            `--header-h`). The bar is `fixed`, so without a reserve it paints over the
-            last rung of every list — worst exactly where a reader has deliberately
-            scrolled to the end. This used to be a hard-coded `pb-14`, which was the
-            magic-number offset ADR-0030 declined to introduce: it was already wrong
-            for the 60px bar it was reserving 56px for, and it would go wrong again
-            every time the bar's padding or its bucket rack changed. The fallback
-            matches the condensed bar's 36px, which is what the variable resolves to
-            in any environment without a `ResizeObserver` (jsdom) and the state the
-            bar boots into everywhere else. */}
+            incompatible here: a pinned `PageHeader` collapses its identity region,
+            Chrome reads the lost height as content shifting and pulls `scrollTop`
+            back, which un-pins the header — an oscillation for anyone scrolling
+            slowly. Every height change in this scroller is driven by scroll position,
+            so there is nothing for anchoring to protect. */}
+            {/* The bottom reserve is the `ActivityBar`'s own measured height, published
+            as `--activity-h` (the mechanism `PageHeader` uses for `--header-h`). The
+            bar is `fixed`, so without a reserve it paints over the last rung of every
+            list. The 36px fallback is the condensed bar's height — what the variable
+            resolves to without a `ResizeObserver` (jsdom), and the state the bar boots
+            into elsewhere. */}
             <div
               ref={scrollRootRef}
               data-testid="app-scroll-root"
@@ -565,8 +476,8 @@ const App: React.FC = () => {
                 <GroupsTab
                   isActive={isActive}
                   // The rung's list scrolls this, not a box of its own, so the
-                  // offset that has to survive a push into a group's detail view
-                  // lives here (ADR-0051 §5).
+                  // offset that survives a push into a group's detail view lives
+                  // here.
                   scrollRootRef={scrollRootRef}
                   targetTabId={tabContext.targetTabId ?? null}
                   oktaOrigin={tabContext.oktaOrigin ?? undefined}
@@ -574,8 +485,8 @@ const App: React.FC = () => {
                   selectedGroupId={groupNav?.id ?? null}
                   selectedGroupPane={groupNav?.pane}
                   onGroupSelected={() => setGroupNav(null)}
-                  // The descriptor-driven Export Engine route (ADR-0030). Without
-                  // it the drilled-in group's "Export members" greys itself out.
+                  // The descriptor-driven Export Engine route. Without it the
+                  // drilled-in group's "Export members" greys itself out.
                   onExportGroup={handleExportGroup}
                   listView={viewFor(listViewRequest, 'groups')}
                   onListViewConsumed={clearListViewRequest}
@@ -631,8 +542,8 @@ const App: React.FC = () => {
                 </div>
               ))}
               {/* Rail-hidden, like Explorer and History — but reached from
-                `ContextBar`'s Selection count rather than only from ⌘K, because the
-                count is the thing that tells you there is anything here (ADR-0005). */}
+                `ContextBar`'s Selection count as well as ⌘K, because the count is
+                the thing that tells you there is anything here (ADR-0005). */}
               {renderTabPanel('selection', (isActive) => (
                 <SelectionTab
                   isActive={isActive}
@@ -658,12 +569,10 @@ const App: React.FC = () => {
           />
 
           {/* The modal layer: every `Modal` overlay in the panel portals in here.
-          It is deliberately the **last** node in the shell, after the scroll root
-          — the `ActivityBar` is a `fixed bottom-0 z-50` band inside that root and
-          shares the top of the z-index ladder with `Modal`, so at equal z-index
-          the later node wins and the bar can no longer paint over an open modal's
-          footer actions (D-009). The node itself has no box: the overlay it hosts
-          is `fixed`. See `components/shared/Modal.tsx` for the full ladder. */}
+          It must stay the **last** node in the shell — `ActivityBar` is a
+          `fixed bottom-0 z-50` band sharing the top of the z-index ladder with
+          `Modal`, so only source order keeps it from painting over an open modal's
+          footer actions (D-009). See `components/shared/Modal.tsx` for the ladder. */}
           <div id={MODAL_LAYER_ID} />
         </OrgEntityIndexProvider>
       </NavigationProvider>
@@ -672,14 +581,12 @@ const App: React.FC = () => {
 };
 
 /**
- * The masthead banner for an expired Okta session (ADR-0054, `D-007b`).
+ * The masthead banner for an expired Okta session (`D-007b`).
  *
- * Rendered inside `SchedulerProvider` — which is why it is a component rather
- * than a branch in `App`, whose own body sits above the provider. It states the
- * cause and the remedy in the ADR-0002 vocabulary (`danger`, never `error`), and
- * it carries no control of its own: recovery is evidence-driven, so signing back
- * in and using the panel is the remedy, and the scheduler unpublishes the tab —
- * unmounting this banner — the moment a request for it succeeds.
+ * A component rather than a branch in `App` because it must read
+ * `SchedulerProvider`, which `App`'s own body sits above. It carries no control:
+ * recovery is evidence-driven, and the scheduler unpublishes the tab — unmounting
+ * this banner — the moment a request for it succeeds.
  *
  * @param props.targetTabId - The Okta tab the panel is driving, or `null`.
  */

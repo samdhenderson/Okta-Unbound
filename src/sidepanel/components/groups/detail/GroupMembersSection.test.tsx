@@ -23,13 +23,9 @@ const members: OktaUser[] = [
 ];
 
 /*
-  Attribution fixtures. `GroupMembershipSourceSection` used to own these
-  assertions from its own card; it is deleted and its readout is the strip inside
-  this section's roster, so the cases move here with it (ADR-0022: the unit was
-  replaced and the suite is retargeted assertion by assertion).
-
-  The index is built by the real classifier, so the strip's pills and the
-  breakdown's numbers can only agree if the production path agrees with itself.
+  Attribution fixtures. The index is built by the real classifier, so the strip's
+  pills and the breakdown's numbers can only agree if the production path agrees
+  with itself.
 */
 const identity = { id: '00gFAKE1', name: 'Engineering', type: 'OKTA_GROUP' as const };
 
@@ -261,12 +257,8 @@ describe('GroupMembersSection', () => {
   });
 
   /*
-    Supersedes 'truncates very large rosters and points at Export members for the
-    full list'. That case pinned `DISPLAY_CAP = 200` — a hard slice that hid
-    members 201 and up behind a sentence sending the reader to a CSV. The cap is
-    deleted, not relaxed: the explorer's list mounts a page at a time and grows on
-    scroll, so a 205-member roster is fully reachable in place. What is worth
-    pinning is that the roster no longer *stops*, so this asserts the count the
+    The explorer's list mounts a page at a time and grows on scroll, so a
+    205-member roster is fully reachable in place. This asserts the count the
     footer reports rather than the number of rows currently mounted.
   */
   it('does not cap a large roster — every member stays reachable', () => {
@@ -274,10 +266,9 @@ describe('GroupMembersSection', () => {
     render(<GroupMembersSection {...base} status="done" members={many} memberCount={205} />);
 
     expect(screen.queryByText(/Showing the first 200/)).not.toBeInTheDocument();
-    // Two places now say it, and both are the point: the heading's count renders
-    // `205 of 205` from first paint rather than growing into that form when a
-    // filter applies (D-053f), and the list footer still reports how far the
-    // roster has been mounted.
+    // Two places say it: the heading's count renders `205 of 205` from first
+    // paint rather than growing into that form when a filter applies (D-053f),
+    // and the list footer reports how far the roster has been mounted.
     expect(screen.getAllByText(/of 205$/)).not.toHaveLength(0);
     expect(screen.getByText(/Showing \d+ of 205$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Load more/ })).toBeInTheDocument();
@@ -285,18 +276,10 @@ describe('GroupMembersSection', () => {
 });
 
 /*
-  Retargeted from `GroupMembershipSourceSection.test.tsx`, deleted in the same
-  commit. Its six gate/spinner/error cases were copies of the six above — the
-  duplication existed only because two cards shared one analysis, and merging is
-  legitimate precisely because the subjects merged. Only the one assertion that
-  had no counterpart here ("disables the gate when no Okta tab is connected") is
-  carried over as a new case.
-
-  Everything that suite said about the *readout* is asserted here against the
-  strip that replaced it, plus `MemberSourceNotes.stories.tsx` for the two notes
-  and `MemberSourceFilterBar.stories.tsx` for the segment/percent rendering.
-  `MemberSourceMeter.test.tsx` is untouched and still covers the meter itself,
-  which survives on the groups-list row expansion.
+  The readout is asserted here against the strip inside the roster;
+  `MemberSourceNotes.stories.tsx` covers the two notes,
+  `MemberSourceFilterBar.stories.tsx` the segment/percent rendering, and
+  `MemberSourceMeter.test.tsx` the meter on the groups-list row expansion.
 */
 describe('membership source, folded into the roster', () => {
   it('disables the gate when no Okta tab is connected', () => {
@@ -321,8 +304,7 @@ describe('membership source, folded into the roster', () => {
       />,
     );
 
-    // The same four numbers the deleted meter card printed as a legend, now on
-    // pills that also filter: label, count, share.
+    // Four numbers on pills that also filter: label, count, share.
     expect(screen.getByRole('button', { name: /Rule-managed 3 \(75%\)/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Manual 1 \(25%\)/ })).toBeInTheDocument();
   });

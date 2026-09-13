@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import Button from './Button';
 import Icon from './Icon';
 
@@ -25,11 +25,11 @@ const meta = {
     children: { description: 'Button label content.' },
     variant: {
       description:
-        'Visual treatment: `secondary` is the default; `danger`/`success` carry semantic colour; `ghost` is chromeless but still a box; `link` reads as running text, with no horizontal padding at all; `primary` is the page call to action.',
+        'Visual treatment; `secondary` is the default and `primary` is the page call to action.',
     },
     size: {
       description:
-        'Size scale (`xs` ≈ 24px, `sm` ≈ 36px, `md` ≈ 40px, `lg` ≈ 56px). Defaults to `md`. `xs` is the recessed step — selection-register furniture, not a page verb.',
+        'Size scale (`xs` ≈ 24px, `sm` ≈ 36px, `md` ≈ 40px, `lg` ≈ 56px); defaults to `md`.',
     },
     icon: {
       description: 'Optional icon glyph rendered alongside the label (hidden while `loading`).',
@@ -76,23 +76,9 @@ export const Ghost: Story = {
 };
 
 /**
- * `link` is the other chromeless treatment, and it is not a box at all: no
- * horizontal padding, the primary text colour, an underline on hover, and no press
- * scale — text that shrinks under the pointer reads as a glitch rather than as a
- * press.
- *
- * Dropping the padding is the whole point. A `link` is a phrase in the layout, so
- * its first glyph has to land on the same vertical line as the box edges above and
- * below it; a `ghost` in the same slot sits inset by a padding nothing else in the
- * column has. It keeps the *vertical* half of its size scale, so a row of links is
- * exactly as tall as the row of buttons it replaced. `ActionBar`'s selection
- * register is the reference case — `Select all (M)` and `Deselect all` state what
- * the filter matched and how to stop ticking it, which is furniture around a list,
- * not a verb acting on one.
- *
- * It is still a real `<button>`: the look is a link, the semantics are not, because
- * pressing it navigates nowhere. Never use it to make a verb quieter — a verb that
- * acts gets `secondary`, and the size scale is what makes it quiet.
+ * `link` is the other chromeless treatment, and not a box at all: no horizontal padding,
+ * so its first glyph lines up with the box edges above and below it. It is still a real
+ * `<button>` — never use it to make a verb quieter.
  */
 export const Link: Story = {
   args: { variant: 'link', size: 'xs', children: 'Select all (245)' },
@@ -103,14 +89,31 @@ export const LinkDisabled: Story = {
   args: { variant: 'link', size: 'xs', children: 'Select all (245)', disabled: true },
 };
 
-/** Disabled state. */
+/** Disabled state — the click never reaches the handler. */
 export const Disabled: Story = {
   args: { disabled: true },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Add group' }));
+    await expect(args.onClick).not.toHaveBeenCalled();
+  },
 };
 
-/** Spinner shown while an action is in flight (also disables the button). */
+/** Spinner shown while an action is in flight, which also blocks the click. */
 export const Loading: Story = {
   args: { variant: 'primary', loading: true },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Add group' }));
+    await expect(args.onClick).not.toHaveBeenCalled();
+  },
+};
+
+/** An enabled button reports the press once per click. */
+export const Clicked: Story = {
+  args: { variant: 'primary' },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Add group' }));
+    await expect(args.onClick).toHaveBeenCalledTimes(1);
+  },
 };
 
 /** Trailing count badge. */
@@ -130,21 +133,13 @@ export const Focus: Story = {
   parameters: { pseudo: { focusVisible: true } },
 };
 
-/**
- * Pressed state (forced via the pseudo-states addon): `.press`'s `scale(.955)`
- * depress plus `active:brightness-90`, the third, darker background step beyond
- * hover (ADR-0046).
- */
+/** Pressed state (forced via the pseudo-states addon): `.press`'s depress plus a darker background step beyond hover. */
 export const Pressed: Story = {
   args: { variant: 'primary' },
   parameters: { pseudo: { active: true } },
 };
 
-/**
- * The four size steps side by side. `xs` (24px) is deliberately smaller than a
- * button looks: it is for controls that are furniture around a list — the
- * `ActionBar` selection register — and it should never carry a page's own verb.
- */
+/** The four size steps side by side. `xs` (24px) is for furniture around a list, never a page's own verb. */
 export const Sizes: Story = {
   render: (args) => (
     <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -165,11 +160,7 @@ export const Sizes: Story = {
   args: { variant: 'primary' },
 };
 
-/**
- * A labelled **disclosure** trigger: `expanded` + `controls` put `aria-expanded`
- * and `aria-controls` on the button, so the region it shows is reachable from it.
- * The same pair `IconButton` carries for icon-only chevrons.
- */
+/** A labelled disclosure trigger: `expanded` + `controls` put `aria-expanded`/`aria-controls` on the button. */
 export const Disclosure: Story = {
   render: (args) => (
     <div>
@@ -188,14 +179,8 @@ export const Disclosure: Story = {
 };
 
 /**
- * A label plus an **element** child — the shape a rotating disclosure chevron
- * needs, because the `icon` prop renders its own `Icon` and cannot carry the
- * `rotate-90` class the open state turns on.
- *
- * This is the regression case for the chevron that used to wrap onto its own
- * line: the children wrapper is `display: contents`, so the label and the
- * `<Icon>` sit directly in the button's flex row. Without it, Tailwind
- * preflight's `svg { display: block }` broke the line at any width.
+ * A label plus an element child — the shape a rotating disclosure chevron needs, since the
+ * `icon` prop renders its own `Icon` and cannot carry the open state's `rotate-90`.
  */
 export const LabelWithElementChild: Story = {
   render: (args) => (

@@ -3,12 +3,9 @@
  * @description Recursive, collapsible single key/value row for {@link JsonViewer}'s response tree.
  *
  * Renders one primitive leaf, or an expandable object/array node whose children
- * are more `JsonNode`s. Split out from `JsonViewer` so the recursive renderer and
- * the view-switcher/toolbar coordinator each stay within the house component-size
- * guideline. Each node's expand/collapse state is uncontrolled and starts open for
- * the first two levels, collapsed deeper — Okta responses nest a few levels
- * (`_embedded.users[].profile`) and opening every level by default buries the
- * response in scroll.
+ * are more `JsonNode`s. Each node's expand/collapse state is uncontrolled and
+ * starts open for the first two levels, collapsed deeper, since Okta responses
+ * nest a few levels (`_embedded.users[].profile`).
  */
 import React, { useState } from 'react';
 import Icon from '../shared/Icon';

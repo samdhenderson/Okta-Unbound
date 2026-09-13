@@ -87,10 +87,9 @@ neuter its own control.
 
 **A green check is not a finished film.** The guards judge whether the footage is
 technically sound — settled, unshifted, framed. They cannot judge whether it shows
-what the narration claims it shows. A caption describing something the panel never
-did is invisible to every control here, and that exact failure has shipped twice.
-Watch the cut end to end before calling it done; the guards catch what a person
-watching would miss, not the reverse.
+what the narration claims it shows: a caption describing something the panel never
+did is invisible to every control here. Watch the cut end to end before calling it
+done; the guards catch what a person watching would miss, not the reverse.
 
 ## Declared motion, and a mark that throws
 
@@ -105,8 +104,8 @@ asks for travel and gets none.
 **A mark that cannot be satisfied throws** rather than quietly filming the wrong
 frame. `drive.click` refuses an element that never appears, has a zero box, is
 disabled or `aria-disabled`, is not onstage, or whose click coordinate hit-tests
-elsewhere. The raw pointer path bypasses Playwright's actionability check entirely,
-which is how a disabled button once reported a landed click. `{ optional: true }`
+elsewhere — the raw pointer path bypasses Playwright's actionability check entirely,
+so a disabled button will otherwise report a landed click. `{ optional: true }`
 is the only escape hatch, and typing is its only routine user. "Onstage" is one
 predicate registered as a Playwright selector engine, so nothing can disagree about
 what was on camera.

@@ -38,7 +38,6 @@ export function createGroupAnalysisOperations(getAllGroupMembers: GetAllGroupMem
     const groupMembers = new Map<string, Set<string>>();
     const groupInfo: GroupComparisonResult['groups'] = [];
 
-    // Fetch members for each group (use cache if available)
     for (let i = 0; i < groups.length; i++) {
       const { id, name } = groups[i];
       onProgress?.(i + 1, groups.length, `Loading members for ${name}...`);
@@ -56,11 +55,11 @@ export function createGroupAnalysisOperations(getAllGroupMembers: GetAllGroupMem
       groupInfo.push({ id, name, memberCount: userIds.size });
     }
 
-    // Compute intersection (users in ALL groups)
+    // Users in ALL groups.
     const allSets = Array.from(groupMembers.values());
     const intersection = [...allSets[0]].filter((userId) => allSets.every((s) => s.has(userId)));
 
-    // Compute unique members per group (users only in that group)
+    // Users in exactly one group.
     const uniqueMembers: Record<string, string[]> = {};
     for (const [groupId, members] of groupMembers) {
       const otherSets = Array.from(groupMembers.entries())
@@ -72,7 +71,6 @@ export function createGroupAnalysisOperations(getAllGroupMembers: GetAllGroupMem
       );
     }
 
-    // Total unique users across all groups
     const allUsers = new Set<string>();
     for (const members of groupMembers.values()) {
       for (const userId of members) {

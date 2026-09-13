@@ -1,31 +1,20 @@
 /**
  * @module sidepanel/components/shared/Badge
- * @description The single home for the badge/pill recipe (ADR-0030).
+ * @description The single home for the badge/pill recipe.
  *
- * Before this component the recipe `px-2 py-0.5 rounded-md text-xs font-medium`
- * plus a token background/border was hand-rolled in eighteen files, and one of
- * those copies had rotted: `GroupMembershipsList` emitted `badge badge-info` /
- * `badge-success` / `badge-muted`, class names whose CSS was dropped in the
- * Tailwind v4 migration. They matched nothing, so that badge rendered as bare
- * unstyled text. A primitive is how that stops being possible.
+ * Variants follow the shared status vocabulary, plus `neutral` for "no signal"
+ * and `primary` for identity/type marks that are not a severity.
  *
- * Variants follow the shared status vocabulary — `danger`, never `error`
- * (ADR-0002) — plus `neutral` for "no signal" and `primary` for identity/type
- * marks that are not a severity at all.
- *
- * A badge is a **label, not a control**. If it needs a click handler, reach for
- * `FilterPill` (two-state toggle) or `Button`; a clickable `<span>` is the bug
- * this component exists to prevent.
+ * A badge is a label, not a control. Something clickable is a `FilterPill`
+ * (two-state toggle) or a `Button`.
  */
 import React from 'react';
 import type { StatusType } from './status';
 
 /**
  * Badge treatments: the canonical {@link StatusType} severities, plus `neutral`
- * for an uncolored mark and `primary` for entity type/identity.
- *
- * Deliberately a superset of `UserStatusVariant`, so `userStatusVariant()`'s
- * return value drops straight into `variant` with no mapping layer.
+ * for an uncolored mark and `primary` for entity type/identity. A superset of
+ * `UserStatusVariant`, so `userStatusVariant()`'s return drops straight in.
  */
 export type BadgeVariant = StatusType | 'neutral' | 'primary';
 
@@ -36,9 +25,8 @@ export interface BadgeProps {
   /** Colour treatment. Defaults to `neutral`. */
   variant?: BadgeVariant;
   /**
-   * Render the filled treatment instead of the tinted one. Reserve it for the
-   * one badge on screen that must win — e.g. "Current group" among a list of
-   * ordinary type marks. Two solid badges side by side both lose.
+   * Render the filled treatment instead of the tinted one. At most one per
+   * screen — two solid badges side by side both lose.
    */
   solid?: boolean;
   /** Native `title` tooltip, for a mark whose full meaning does not fit. */
@@ -51,8 +39,8 @@ export interface BadgeProps {
 
 /**
  * Tinted treatment per variant. `info` and `primary` resolve to the same tokens
- * because `--color-info` *is* `--color-primary` in the theme; both names are
- * kept so call sites can say which they mean.
+ * (`--color-info` is `--color-primary`); both names exist so call sites can say
+ * which they mean.
  */
 const softClasses: Record<BadgeVariant, string> = {
   primary: 'bg-primary-light text-primary-text border-primary-highlight',

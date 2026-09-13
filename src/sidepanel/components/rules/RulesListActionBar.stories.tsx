@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import RulesListActionBar from './RulesListActionBar';
 import RulesSearchRow from './RulesSearchRow';
 
-/** The rules-list rung's ADR-0039 action-bar wrapper. */
+/** The rules-list rung's action-bar wrapper. */
 const meta = {
   title: 'Rules/RulesListActionBar',
   component: RulesListActionBar,
@@ -13,28 +13,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Rules rung was the last major list rung with no `ActionBar`. It stacked four ' +
-          'always-on cards between the header and the first rule, then a toolbar card, then the ' +
-          'list — and nothing docked, so all of it scrolled away together. The three analysis ' +
-          'cards are now panels this strip toggles, the search field is its `subRow`, and the ' +
-          'filter chips live behind that field.\n\n' +
-          '**Where `primary` goes (ADR-0068 §2).** This strip used to open with a **Load rules** ' +
-          '/ **Refresh** descriptor, which ADR-0061 made *the* reference example of a list ' +
-          "rung's `primary`. ADR-0069 deleted it — the tab fetches on open, and one chrome " +
-          'control beside the Pin re-fetches whatever the panel is showing — and ADR-0068 §2 ' +
-          'then excluded a fetch from `primary` absolutely. Enumerating what is left ' +
-          '(see the comment above the descriptor array) finds **no acting verb** on this rung, ' +
-          "so rule 2 applies and the rung's one whole-rung export, **Export rules**, holds " +
-          '`primary` and stays in the row. A host that does not wire the export gets rule 3: no ' +
-          '`primary` at all.\n\n' +
-          '**All three panel toggles start behind More**, on frequency — the bounded second ' +
-          'reason ADR-0051 §2 allows, which may move a verb down but never up. Nothing on this ' +
-          'strip fails the consequence test.\n\n' +
-          '**No verb without an object.** No duplicate clusters, no *Duplicates*; no loaded ' +
-          'rules, no *Stats*. *This group* is the careful case: its object is the **detected ' +
-          'group**, not the relation count, because "no loaded rule assigns users to this group" ' +
-          'is the most interesting answer the panel gives — so the verb appears whenever a group ' +
-          'is in context, and the count rides the label only when there is one.',
+          'The verb strip for the rules-list rung: the three analysis surfaces are panels this bar toggles, and the search row rides beneath it as the `subRow`. **Export rules** holds `primary`; no verb here fetches, and a host that leaves the export unwired gets no `primary` at all.\n\n' +
+          'No verb is ever shipped without an object — no duplicate clusters means no *Duplicates*, no loaded rules means no *Stats*. *This group* is gated on a **detected group** rather than on the relation count, because “no loaded rule assigns users to this group” is itself a finding.',
       },
     },
   },
@@ -69,12 +49,8 @@ const meta = {
 } satisfies Meta<typeof RulesListActionBar>;
 
 /**
- * Open the **More** tier before asserting anything about what is or is not in it.
- *
- * `ActionBar` keeps the tier mounted while closed and holds it out of the accessible
- * tree with `inert`, so a `queryByRole(...).not.toBeInTheDocument()` against a *closed*
- * tier passes whether the verb is absent or merely hidden — it proves nothing. Every
- * assertion below about a tier verb goes through here first.
+ * Open the **More** tier before asserting anything about what is or is not in it:
+ * a closed tier is `inert`, so an absence assertion against it proves nothing.
  */
 const openTier = async (canvas: ReturnType<typeof within>): Promise<void> => {
   const more = canvas.queryByRole('button', { name: 'More' });
@@ -82,14 +58,8 @@ const openTier = async (canvas: ReturnType<typeof within>): Promise<void> => {
 };
 
 /**
- * The tier region itself, resolved through the **More** control's own `aria-controls`
- * rather than by a test id — so "is this verb in the row or behind More?" is asked of
- * the same wiring a screen reader follows.
- *
- * This is how a story checks `pinned`-ness without checking a colour: the headless
- * runner loads no Tailwind, so `variant: 'primary'` has no visible consequence there,
- * but its *behavioural* consequence — `ActionBar` defaults a `primary` to
- * `priority: 'pinned'`, so it can never be moved behind **More** — is plain DOM.
+ * The tier region, resolved through the **More** control's own `aria-controls` — so
+ * "row or tier?" is asked of the same wiring a screen reader follows.
  */
 const tierRegion = (canvasElement: HTMLElement): HTMLElement | null => {
   const more = within(canvasElement).queryByRole('button', { name: 'More' });
@@ -97,7 +67,7 @@ const tierRegion = (canvasElement: HTMLElement): HTMLElement | null => {
   return id ? canvasElement.ownerDocument.getElementById(id) : null;
 };
 
-/** No verb on this rung fetches — ADR-0069 moved that to the app-level chrome control. */
+/** No verb on this rung fetches; re-fetching belongs to the app-level chrome control. */
 const expectNoFetchVerb = async (canvas: ReturnType<typeof within>): Promise<void> => {
   await expect(canvas.queryByRole('button', { name: /refresh/i })).not.toBeInTheDocument();
   await expect(canvas.queryByRole('button', { name: /^load/i })).not.toBeInTheDocument();
@@ -106,10 +76,7 @@ const expectNoFetchVerb = async (canvas: ReturnType<typeof within>): Promise<voi
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * The loaded rung. **Export rules** is the row's one verb — and its `primary` — and the
- * three analysis verbs rest behind **More**.
- */
+/** The loaded rung: **Export rules** is the row's one verb, and the three analysis verbs rest behind **More**. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -119,14 +86,8 @@ export const Default: Story = {
 };
 
 /**
- * The ADR-0068 §2 assertion, and the reason this file no longer has a `Refresh` story.
- *
- * Two claims, both structural rather than chromatic. **Export rules** is the rung's
- * `primary`, which `ActionBar` renders as `priority: 'pinned'` — so with the tier open
- * and every panel toggle inside it, the export is still a child of the row and not of the
- * tier region. And **no verb on this rung fetches**: the strip's old dual-purpose
- * *Load rules* / *Refresh* descriptor is gone entirely, in every state, not merely
- * demoted out of the row.
+ * Two structural claims: the export is pinned to the row even with the tier open,
+ * and no verb on this rung fetches in any state.
  */
 export const TheRungsPrimaryIsItsExport: Story = {
   play: async ({ canvasElement }) => {
@@ -146,21 +107,9 @@ export const TheRungsPrimaryIsItsExport: Story = {
 };
 
 /**
- * Nothing loaded yet, and no group in context. Every panel toggle is gone — there is
- * nothing to analyse and nothing to search — so the strip is the export and nothing else,
- * with no tier at all.
- *
- * The rung is **not** a dead end in this state, and this strip is not what saves it:
- * `RulesListPanel`'s empty state carries the *Load Rules* prompt, which is where an
- * initial load belongs (ADR-0069 §4).
- *
- * `hasCurrentGroup: false` is load-bearing here rather than scenery. *This group* is
- * gated on a **detected group**, never on the loaded rules (see the module doc), so
- * leaving the meta default of `true` in place still emits that verb — and with it a
- * **More** control — while the story claims the tier is empty. That is precisely what
- * this story did until it was corrected, and it is the one state in the file where the
- * distinction between the two gates is observable.
- * {@link NothingLoadedWithGroupInContext} now covers what it was accidentally rendering.
+ * Nothing loaded and no group in context: every panel toggle is gone, so the strip is
+ * the export and nothing else, with no tier at all. The initial load lives in
+ * `RulesListPanel`'s empty state, not here.
  */
 export const NothingLoaded: Story = {
   args: {
@@ -182,12 +131,8 @@ export const NothingLoaded: Story = {
 };
 
 /**
- * Nothing loaded, but a group **is** detected on the Okta page — the carve-out the
- * module doc argues for. *This group*'s object is the detected group rather than the
- * loaded rule list, so the verb is offered before a single rule has been fetched, and
- * the tier exists to hold it. *Stats*, whose object genuinely is the loaded rules, is
- * omitted in the same breath — which is what makes this a test of the two gates being
- * different rather than of the tier merely being open.
+ * Nothing loaded, but a group is detected: *This group* is offered before a rule is
+ * fetched, while *Stats* — whose object is the loaded rules — is omitted.
  */
 export const NothingLoadedWithGroupInContext: Story = {
   args: {
@@ -204,11 +149,7 @@ export const NothingLoadedWithGroupInContext: Story = {
   },
 };
 
-/**
- * The ADR-0061 §2 assertion. Opening a panel changes what the control **says**, not just
- * how it is painted — so the state survives a screen reader, and the closer is pulled
- * into the row where it cannot hide behind **More**.
- */
+/** Opening a panel changes what the control says, and pins the closer into the row. */
 export const TheOpenPanelSaysSo: Story = {
   args: { activePanel: 'duplicates' },
   play: async ({ canvasElement }) => {
@@ -235,10 +176,7 @@ export const StatsPanelOpen: Story = {
   args: { activePanel: 'stats' },
 };
 
-/**
- * No duplicates found. *Duplicates* is **omitted**, not disabled — a verb with nothing
- * to act on is not a verb yet (ADR-0051 §3).
- */
+/** No duplicates found: *Duplicates* is omitted, not disabled. */
 export const NoDuplicates: Story = {
   args: { duplicateClusterCount: 0 },
   play: async ({ canvasElement }) => {
@@ -251,12 +189,7 @@ export const NoDuplicates: Story = {
   },
 };
 
-/**
- * A group is in context but nothing relates to it. The verb **stays** — unlabelled by a
- * count, because there is none to state — since "no loaded rule assigns users to this
- * group" is a finding, and gating the verb on a non-zero count would hide it exactly
- * when there is something to see.
- */
+/** A group is in context but nothing relates to it: the verb stays, uncounted, because that is itself a finding. */
 export const CurrentGroupWithNoRelations: Story = {
   args: { currentGroupRelationCount: 0 },
   play: async ({ canvasElement }) => {
@@ -278,11 +211,8 @@ export const NoCurrentGroup: Story = {
 };
 
 /**
- * Export not wired by the host — the descriptor is omitted rather than shipped dead
- * (ADR-0039 §3). This is also ADR-0068 §2's **rule 3** rendering: with no acting verb
- * and now no export either, the rung has no `primary` at all, and a strip of
- * evenly-weighted peers is the correct answer rather than a gap to fill. Nothing is
- * promoted to occupy the slot — least of all a fetch.
+ * Export not wired by the host: the descriptor is omitted rather than shipped dead, and
+ * the rung carries no `primary` at all rather than promoting something to fill the slot.
  */
 export const WithoutExport: Story = {
   args: { onExportRules: undefined },

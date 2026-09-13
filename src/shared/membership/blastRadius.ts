@@ -8,69 +8,29 @@
  * or removes, the rules whose verdict moves, and — with equal
  * standing — everything it declined to predict and why.
  *
- * ## It logs nothing. At all.
- *
- * There is no logger import in this file and there must never be one. Every
- * string it touches is end-user-controllable tenant data or PII: rule names,
- * condition expressions, group names, and the drafted attribute values
- * themselves. The report carries **reason codes** (`WithheldReason`,
- * `RuleUnevaluableReason`) rather than rendered sentences precisely so that the
- * only things a caller could reasonably log are compile-time constants. The
- * sentences live in `shared/rules/unevaluableReasonText`.
- *
- * ## The one asymmetry: predicting a gain is cheap, predicting a loss is not
+ * This module never logs, and must not gain a logger import: every string it
+ * touches is untrusted tenant data or PII. The report carries reason codes
+ * (`WithheldReason`, `RuleUnevaluableReason`), not sentences — those live in
+ * `shared/rules/unevaluableReasonText`.
  *
  * An addition needs a rule to start matching and the user not to already hold
- * the group. A **removal** must clear six independent gates
- * ({@link removalEffect}), because taking access away is the claim that costs an
- * admin something if it is wrong — and because the way to get it wrong is
- * always the same: quietly reading "we could not evaluate that other rule" as
- * "that other rule does not hold them". `rule-unevaluable-after` exists to make
- * that impossible (ADR-0017, ADR-0020).
+ * the group; a **removal** must clear six gates ({@link removalEffect}), so that
+ * "we could not evaluate that other rule" is never read as "that other rule does
+ * not hold them".
  *
- * ## Three known gaps behind a prediction
+ * Second-order effects are reported, not resolved. The engine makes a single
+ * pass and then scans ({@link cascadeScan}) for rules whose condition *reads* an
+ * affected group, with the direction taken from the clause's own
+ * `member`/`non-member` sense. It does not iterate to a fixed point: `isMemberOf*`
+ * is two-valued over the list it is given, so each extra round would compound the
+ * previous round's error. No cascade rule is claimed to fire, and because the scan
+ * under-reports, a surface may render what a cascade holds but never its absence
+ * — including as a count.
  *
- * The report states its predictions. Three structural gaps sit behind that
- * statement and are tracked as engine work, not as report copy:
- *
- * 1. A `MembershipRule` carries no exclusion list — a cache-served
- *    `FormattedRule` drops `conditions.people` entirely — so an exclusion is
- *    invisible here, exactly as `accessCause` documents. It can only ever make
- *    this module over-predict, never under-predict.
- * 2. `ruleEvaluator` is a client-side reimplementation of a documented subset of
- *    Okta EL, not Okta EL.
- * 3. Rule application is asynchronous. Even a correct prediction describes a
- *    state Okta has not reached yet.
- *
- * ## Second-order effects are reported, not resolved
- *
- * Gaining or losing a group can flip an `isMemberOf*` clause in some *other*
- * rule. This engine makes a **single pass** and then merely scans for that
- * possibility ({@link cascadeScan}). It deliberately does not iterate to a
- * fixed point:
- *
- * - an `added` group fed back into a round two is consumed by
- *   `isMemberOf*` as **fact** — those functions are two-valued over the list
- *   they are given (ADR-0021) — so each extra round compounds one round's error
- *   into the next with nothing to bound it;
- * - rule application is scheduled per rule, not transactional, so there is no
- *   moment at which the round-two input state is guaranteed to exist.
- *
- * What ships instead is {@link BlastRadiusReport.cascades}: per affected group,
- * the rules whose condition **reads** that group, and which way this edit turns
- * each of those membership tests. Every part of that is structure, read off the
- * rule text — the direction comes from the clause's own `member`/`non-member`
- * sense, not from evaluating anything a second time. No cascade rule has been
- * evaluated against the post-draft user, and none is claimed to fire.
- *
- * Naming those rules is the honest answer, and it is the one an admin can act on.
- * Two things follow, and both are load-bearing rather than incidental:
- *
- * - the scan under-reports (see {@link cascadeScan}), so a surface may render
- *   what a cascade holds but **never** its absence — "nothing reads this group"
- *   is a claim the scan cannot back;
- * - a count of cascade rules is the same claim in numeric form, so the UI does
- *   not print one.
+ * Known gaps behind a prediction: a `MembershipRule` carries no exclusion list
+ * (a cache-served `FormattedRule` drops `conditions.people`), so this can
+ * over-predict; `ruleEvaluator` reimplements a documented subset of Okta EL; and
+ * rule application is asynchronous.
  *
  * @see {@link module:shared/membership/ruleImpact} — the rule-centric mirror of the removal test.
  * @see {@link module:sidepanel/components/users/comparison/accessCause} — the "why does this user NOT have it" seam.
@@ -113,10 +73,6 @@ import type {
   WithheldReason,
 } from './blastRadiusTypes';
 
-// ---------------------------------------------------------------------------
-// Shape helpers — each one deliberately mirrors an existing module.
-// ---------------------------------------------------------------------------
-
 /**
  * The groups a rule assigns matched users into, from either rule shape. Same
  * accessor as `accessCause.rulesTargeting` and `ruleImpact.toImpactRule`.
@@ -128,42 +84,26 @@ function targetGroupIdsOf(rule: MembershipRule): readonly string[] {
 /**
  * The user as they would be after the draft lands.
  *
- * The cast is the narrow one this needs: `draft` is `Record<string, unknown>`
- * because it comes from form state, while `OktaUser['profile']` pins four
- * required strings. Spreading widens those to `unknown` and TypeScript rejects
- * the result even though the runtime object is correct. Nothing downstream trusts
- * the types anyway — `ruleEvaluator` type-checks every operand at evaluation time
- * and answers `operand-type` rather than throwing, which is exactly the honest
- * outcome for a draft that sets `department` to a number.
- *
- * A key present with `undefined` clears the attribute, and reads the same as an
+ * The cast is needed because `draft` is `Record<string, unknown>` while
+ * `OktaUser['profile']` pins required strings; `ruleEvaluator` type-checks every
+ * operand at evaluation time and answers `operand-type` rather than throwing. A
+ * key present with `undefined` clears the attribute and reads the same as an
  * absent one — both resolve to `null` (ADR-0004).
  *
- * **Exported so a surface can explain the same user the engine judged.** The
- * Clause Ledger on a rule row re-evaluates the condition to break it into clauses,
- * and it has to do that against byte-identical input or the breakdown could
- * contradict the badge above it. Two spread expressions in two files would be one
- * refactor away from disagreeing.
+ * Exported so the Clause Ledger re-explains byte-identical input to what the
+ * engine judged, and cannot contradict the badge above it.
  */
 export function draftedUser(user: OktaUser, draft: Readonly<Record<string, unknown>>): OktaUser {
   return { ...user, profile: { ...user.profile, ...draft } as OktaUser['profile'] };
 }
 
 /**
- * Whether this draft could possibly move the rule's verdict.
+ * Whether this draft could possibly move the rule's verdict: `true` unless the
+ * expression's reads are exactly enumerable and disjoint from the drafted keys.
  *
- * `true` unless the expression's reads are **exactly enumerable** and disjoint from
- * the drafted keys. Both halves of that are deliberate:
- *
- * - The read set comes from the parsed AST, never from the regex scan behind
- *   {@link RuleEffect.touchedAttributes} — a display aid is allowed to miss a read,
- *   and a miss here would claim an edit cannot reach a rule it does reach.
- * - An expression whose reads cannot be listed (unparseable, or a computed key like
- *   `user[x]`) answers `true`. "We cannot enumerate the reads" must never be read as
- *   "there are none", which would silently hide a real effect.
- *
- * A rule the draft *can* reach is still reported however its evaluation turns out;
- * this only decides whether an unreadable pair is a finding.
+ * The read set comes from the parsed AST, never from the regex scan behind
+ * {@link RuleEffect.touchedAttributes}. An expression whose reads cannot be listed
+ * (unparseable, or a computed key like `user[x]`) answers `true`.
  */
 function draftCouldMove(expression: string, draftKeys: ReadonlySet<string>): boolean {
   const reads = userAttributeNamesRead(expression);
@@ -176,13 +116,9 @@ function draftCouldMove(expression: string, draftKeys: ReadonlySet<string>): boo
 const USER_ATTRIBUTE_PATTERN = /\buser\.([A-Za-z_$][A-Za-z0-9_$]*)/g;
 
 /**
- * Which drafted attribute names this rule appears to read.
- *
- * Approximate on purpose, and used for **nothing but display**. The union of the
- * rule's derived `userAttributes` and a textual scan of the expression is
- * intersected with the draft's keys. The engine never pre-filters rules on it:
- * `userAttributes` is derived data and a miss there would drop a real effect,
- * whereas a miss here only costs a label.
+ * Which drafted attribute names this rule appears to read — approximate, and used
+ * for display only. The engine never pre-filters rules on it, since a miss in the
+ * derived `userAttributes` would drop a real effect.
  */
 function touchedAttributesOf(
   rule: MembershipRule,
@@ -195,12 +131,9 @@ function touchedAttributesOf(
 }
 
 /**
- * The two verdicts, paired.
- *
- * `undetermined` absorbs an `unevaluable` on **either** side, and it is checked
- * first: a pair with one unknown half cannot be compared, and calling such a
- * pair `unchanged-no-match` would be the exact "unevaluable became a no" this
- * module exists to prevent.
+ * The two verdicts, paired. `undetermined` absorbs an `unevaluable` on either
+ * side and is checked first, so a half-known pair never becomes
+ * `unchanged-no-match`.
  */
 function transitionOf(
   before: RuleMatchResult,
@@ -208,11 +141,8 @@ function transitionOf(
   movable: boolean,
 ): RuleTransition {
   if (before.outcome === 'unevaluable' || after.outcome === 'unevaluable') {
-    // An unreadable rule the edit provably cannot reach is settled, even though its
-    // verdict is not: whatever that verdict is, this draft does not move it. Saying
-    // so is a claim about the edit and not about the rule — it never becomes
-    // `unchanged-no-match`, which would assert the user fails a condition nobody
-    // read. See {@link RuleTransition}.
+    // An unreadable rule the edit provably cannot reach is settled even though its
+    // verdict is not — a claim about the edit, never about the rule.
     return movable ? 'undetermined' : 'unchanged-unevaluable';
   }
   if (before.outcome === after.outcome) {
@@ -220,10 +150,6 @@ function transitionOf(
   }
   return after.outcome === 'match' ? 'starts-matching' : 'stops-matching';
 }
-
-// ---------------------------------------------------------------------------
-// The rule pass
-// ---------------------------------------------------------------------------
 
 /** One rule, its report row, and the post-draft verdict the group pass re-reads. */
 interface RuleEvaluation {
@@ -234,11 +160,9 @@ interface RuleEvaluation {
 }
 
 /**
- * Evaluate one rule twice against the **same** group context.
- *
- * The context is deliberately the *pre-draft* membership list on both sides: a
- * profile patch does not move the user between groups, and feeding a predicted
- * membership back in is the fixed-point iteration this module refuses to do.
+ * Evaluate one rule twice against the **same** group context — the pre-draft
+ * membership list on both sides, since a profile patch does not move the user
+ * between groups and feeding a prediction back in would iterate.
  */
 function evaluateRule(
   rule: MembershipRule,
@@ -272,10 +196,6 @@ function evaluateRule(
   };
 }
 
-// ---------------------------------------------------------------------------
-// The group pass
-// ---------------------------------------------------------------------------
-
 /** Everything both group decisions read, gathered once. */
 interface GroupPassContext {
   readonly evaluations: readonly RuleEvaluation[];
@@ -294,8 +214,8 @@ function baseEffect(
     groupId,
     groupName: held?.group.profile.name ?? context.groupNames.get(groupId) ?? groupId,
     contributingRuleIds: candidates.map((candidate) => candidate.effect.ruleId),
-    // A single implicated rule is a fact worth naming; two or more would make
-    // `ruleId` an artefact of inventory order, so it is left absent.
+    // Two or more implicated rules would make `ruleId` an artefact of inventory
+    // order, so it is left absent.
     ...(candidates.length === 1
       ? { ruleId: candidates[0].effect.ruleId, ruleName: candidates[0].effect.ruleName }
       : {}),
@@ -333,27 +253,14 @@ function predicted(
 /**
  * What a set of `starts-matching` rules does to one group the rules target.
  *
- * Gate order:
- *
- * 1. **The user already holds the group → nothing is emitted.** You cannot gain
- *    what you have; there is no effect to report, hedged or otherwise. This gate
- *    runs *before* the `rule-inactive` one, inverting the order the brief listed
- *    them in, because "already a member" is a fact about the world while
- *    `rule-inactive` is a hedge — and hedging about a group the user is already
- *    in states nothing.
- * 2. **No ACTIVE rule among the candidates → `rule-inactive`.** An `INACTIVE`
- *    rule places nobody, so its verdict flipping grants nothing.
+ * 1. The user already holds the group → nothing is emitted (checked first: it is
+ *    a fact, while `rule-inactive` is a hedge).
+ * 2. No ACTIVE rule among the candidates → `rule-inactive`.
  * 3. Otherwise → `added`.
  *
- * **The table's `app-mastered-group` row is deliberately absent here, and it is
- * a known gap rather than an omission.** A group's `type` reaches this module
- * only on a `GroupMembership`; {@link BlastRadiusInput.groupNames} carries names
- * and a `MembershipRule` carries no type at all. So for a group the user does
- * *not* hold — the only groups that survive gate 1 — the type is simply unknown,
- * and gate 1 has already consumed every case where it would have been knowable.
- * If a future input supplies types for unheld groups, the row belongs between
- * gates 2 and 3. The removal path, where a membership is in hand by definition,
- * enforces it fully.
+ * There is no `app-mastered-group` gate here, and it is a known gap: a group's
+ * `type` reaches this module only on a `GroupMembership`, so for an unheld group
+ * it is unknown. The removal path enforces it fully.
  */
 function additionEffect(
   groupId: string,
@@ -370,56 +277,32 @@ function additionEffect(
 
 /**
  * What a set of `stops-matching` rules does to one group the user holds — the
- * user-centric mirror of `ruleImpact.classifyGroupImpact`'s
- * `heldSolelyByRule`/`unaffected` split, asked one member at a time.
+ * user-centric mirror of `ruleImpact.classifyGroupImpact`.
  *
- * **`removed` requires all six gates to clear.** Each failure names its
- * own reason rather than falling through to a quiet "no change":
+ * `removed` requires all six gates to clear, and each failure names its own
+ * reason rather than falling through to a quiet "no change":
  *
- * 1. The user does not hold the group → nothing is emitted. A removal is
- *    meaningless for a group they are not in, and this runs first for the same
- *    reason gate 1 of {@link additionEffect} does — it is the existence question,
- *    and every gate below it is about evidence.
+ * 1. The user does not hold the group → nothing is emitted.
  * 2. No ACTIVE rule among the candidates → `rule-inactive`.
- * 3. `APP_GROUP` → `app-mastered-group`. The application owns the roster;
- *    `classifyGroupImpact` returns the identical answer from the rule side.
- * 4. `membershipBucket(m) !== 'rule'` → `membership-not-credited-to-rule`. A
- *    manual add is not taken away by a rule ceasing to match.
- * 5. `isMembershipAttributionDeduced(m)` → `membership-attribution-deduced`.
- *    Past gate 4 the membership is rule-bucketed, but its rule may only have been
- *    *worked out* — `inferred` names a best guess and `ambiguous` names a
- *    candidate set. A deduced cause cannot carry an asserted consequence
- *    (ADR-0020).
+ * 3. `APP_GROUP` → `app-mastered-group`; the application owns the roster.
+ * 4. `membershipBucket(m) !== 'rule'` → `membership-not-credited-to-rule`.
+ * 5. `isMembershipAttributionDeduced(m)` → `membership-attribution-deduced`. Past
+ *    gate 4 the membership is rule-bucketed, but `inferred`/`ambiguous` mean the
+ *    rule was worked out rather than established, and a deduced cause cannot
+ *    carry an asserted consequence. This gate asks the classifier a structural
+ *    question and must keep doing so — never a badge label.
+ * 6. Another ACTIVE rule targeting the group still matches the drafted user →
+ *    `another-active-rule-still-matches`, naming it; or one is **unevaluable**
+ *    against the drafted user → `rule-unevaluable-after`, since not knowing a
+ *    rule fails to hold them is not the same as knowing it does not.
  *
- *    **This gate asks the classifier a structural question and must keep doing
- *    so.** It once read `membershipVerdict(m).label !== 'Rule'`, which made a
- *    correctness decision out of badge copy: `inferred` declined only because
- *    its badge then said `Rule?`, and the day that badge stopped hedging, the
- *    gate started asserting removals it was written to withhold — silently,
- *    because no test covered `inferred` here. `blastRadius.test.ts` §3 now pins
- *    both deducing classes.
- * 6. Another ACTIVE rule targeting the group **still matches** the drafted user
- *    → `another-active-rule-still-matches`, naming it; or another ACTIVE rule
- *    targeting the group is **unevaluable** against the drafted user →
- *    `rule-unevaluable-after`.
+ * Gates 4 and 5 go through `membershipVerdict`'s classifier rather than re-reading
+ * `membershipType`/`attribution`/`provenance`, so this engine cannot predict a
+ * removal for a membership the Groups pane displays as `Direct`.
  *
- * **6b is the gate that gets missed, and it is the whole point.** If a rule
- * feeding this group cannot be evaluated, we do not know that it fails to hold
- * them. Predicting removal anyway converts an `unevaluable` into a "no" — the
- * single conversion ADR-0017 and ADR-0020 forbid. A definite blocker is checked
- * first only because naming the rule is more useful than shrugging at it.
- *
- * Gates 4 and 5 both go through `membershipVerdict`'s classifier rather than
- * re-reading `membershipType`/`attribution`/`provenance` here. A second reading
- * of those three fields is precisely the drift that module exists to prevent —
- * and it is what would let this engine predict a removal for a membership the
- * Groups pane is displaying as `Direct`.
- *
- * **Exclusion lists are not consulted.** A `FormattedRule` does not carry one,
- * so the check would be vacuous for the inventory this normally runs on; and
- * where it is present, counting an excluding-but-matching rule as a blocker
- * merely withholds a prediction. That is the safe direction, so the cheap
- * reading is also the conservative one.
+ * Exclusion lists are not consulted: a `FormattedRule` carries none, and where one
+ * is present, counting an excluding-but-matching rule as a blocker only withholds
+ * a prediction.
  */
 function removalEffect(
   groupId: string,
@@ -458,16 +341,10 @@ function removalEffect(
   return predicted(groupId, active, context, 'removed');
 }
 
-// ---------------------------------------------------------------------------
-// Second order
-// ---------------------------------------------------------------------------
-
 /**
  * The affected groups, as the `isMemberOf*` arguments would have to name them.
- *
- * {@link kind} is load-bearing, not decoration: the cascade's direction is the
- * XOR of it and the reading clause's own `member`/`non-member` sense, so a group
- * that lost its kind here would lose the direction downstream.
+ * {@link AffectedGroup.kind} is load-bearing: the cascade direction is the XOR of
+ * it and the reading clause's `member`/`non-member` sense.
  */
 interface AffectedGroup {
   readonly id: string;
@@ -477,18 +354,12 @@ interface AffectedGroup {
 }
 
 /**
- * Whether one `isMemberOf*` argument names an affected group.
- *
- * The same switch `explainExpression.findMatchingGroup` and `ruleEvaluator`'s
- * `GROUP_MEMBERSHIP_IMPLEMENTATIONS` use, both module-private. Name comparisons
- * are case-sensitive for the reason stated there: two groups differing only in
- * case are two different groups.
+ * Whether one `isMemberOf*` argument names an affected group. Name comparisons are
+ * case-sensitive: two groups differing only in case are two different groups.
  *
  * `nameRegex` runs the tenant pattern through the linear-time engine (ADR-0002),
- * full-match, never a `RegExp`. A decline there reads as "does not name this
- * group", which under-reports a possible cascade rather than inventing one — the
- * same safe direction as this scan's other blind spot, documented on
- * {@link cascadeScan}.
+ * never a `RegExp`. A decline reads as "does not name this group", which
+ * under-reports a possible cascade rather than inventing one.
  */
 function referenceNames(reference: ClauseGroupReference, group: AffectedGroup): boolean {
   switch (reference.match) {
@@ -508,17 +379,12 @@ function referenceNames(reference: ClauseGroupReference, group: AffectedGroup): 
 }
 
 /**
- * Every leaf anywhere in one rule's explanation that names groups, in source
- * order.
+ * Every leaf anywhere in one rule's explanation that names groups, in source order.
  *
- * Walks the whole clause tree rather than its top level. A membership call nested
- * inside an `||` — `user.department == "Sales" || isMemberOfGroup("…")` — is a
- * leaf of that group, and a flat top-level projection cannot see it.
- *
- * Collects **leaves**, not bare references, because a reference alone cannot say
- * which way its clause asks: `groupRequirement` lives on the leaf and is what
- * separates "this rule wants the group" from "this rule excludes it". Reading the
- * references without it is the conflation {@link directionOf} exists to end.
+ * Walks the whole clause tree, since a membership call nested inside an `||` is
+ * invisible to a flat top-level projection. Collects leaves rather than bare
+ * references because `groupRequirement` lives on the leaf and is what separates
+ * "this rule wants the group" from "this rule excludes it".
  */
 function membershipLeavesUnder(node: ClauseTreeNode): readonly LeafClauseNode[] {
   if (node.node === 'leaf') return node.groupReferences?.length ? [node] : [];
@@ -526,21 +392,15 @@ function membershipLeavesUnder(node: ClauseTreeNode): readonly LeafClauseNode[] 
 }
 
 /**
- * Which way this edit turns one clause's test of one affected group.
+ * Which way this edit turns one clause's test of one affected group: a clause
+ * wanting membership of a group the edit grants, and one wanting non-membership of
+ * a group the edit takes away, both move toward being satisfied.
  *
- * The whole rule in one line: a clause wanting membership of a group the edit
- * *grants*, and a clause wanting non-membership of a group the edit *takes away*,
- * both move toward being satisfied. The other two pairings move away.
+ * A leaf carrying references always carries a requirement, so the `undefined` arm
+ * is unreachable in practice and answers `undetermined` rather than guessing.
  *
- * A leaf carrying references always carries a requirement (the type pairs them),
- * so the `undefined` arm is unreachable in practice — it answers `undetermined`
- * rather than guessing a direction, because a missing sense is exactly the
- * half-known pair no caller may read a direction off.
- *
- * Note what this does **not** need: any correction for negation nesting. A
- * directly negated call folds into the leaf's own `non-member`, and a negated
- * *connective* (`!(a || b)`) yields no group references at all — so a reference
- * that exists is always already correctly signed.
+ * No correction for negation nesting is needed: a directly negated call folds into
+ * the leaf's own `non-member`, and a negated connective yields no references.
  */
 function directionOf(
   kind: AffectedGroup['kind'],
@@ -555,35 +415,23 @@ const SECOND_ORDER_TRANSITIONS: ReadonlySet<RuleTransition> = new Set<RuleTransi
   'unchanged-match',
   'unchanged-no-match',
   'undetermined',
-  // Out of the edit's reach, but still standing: its condition can name a group
-  // this edit moves, which is exactly what a one-hop cascade reports.
+  // Out of the edit's reach, but its condition can still name a group this edit moves.
   'unchanged-unevaluable',
 ]);
 
 /**
  * The one-hop cascade: per affected group, the rules whose condition reads it.
+ * Single pass — this names structure and resolves nothing.
  *
- * Single pass, by design — see the module header for why a round two would
- * compound its own error. This names structure; it resolves nothing.
+ * Three exclusions: a rule already moving has its own report row
+ * ({@link SECOND_ORDER_TRANSITIONS}); an inactive rule places nobody; and a group
+ * we declined to predict never reaches here.
  *
- * Three exclusions, each for its own reason. A rule already moving is skipped
- * ({@link SECOND_ORDER_TRANSITIONS}) because it has its own report row. An
- * inactive rule is skipped because it places nobody, so its verdict flipping
- * changes nothing — the same ground the `rule-inactive` withheld reason stands
- * on. And a group we declined to predict never reaches here at all, because a
- * change we would not assert cannot seed a consequence.
- *
- * Two blind spots remain, both inherited and both in the safe direction — they
- * under-report a possibility rather than inventing one:
- *
- * 1. a negated **connective** (`!(isMemberOfGroup("…") || …)`) carries no
- *    structured group references, so its membership tests are invisible here;
- * 2. an `isMemberOfGroupNameRegex` pattern the linear-time engine declines
- *    (ADR-0002) likewise carries none — a runnable one does.
- *
- * Both are why {@link BlastRadiusReport.cascades} may only ever be rendered as
- * what it holds, never as an absence: a surface that printed "nothing reads this
- * group" would convert either gap into a false claim.
+ * Two blind spots under-report rather than invent: a negated **connective**
+ * (`!(isMemberOfGroup("…") || …)`) carries no structured group references, and
+ * neither does an `isMemberOfGroupNameRegex` pattern the linear-time engine
+ * declines (ADR-0002). Both are why {@link BlastRadiusReport.cascades} may be
+ * rendered only as what it holds, never as an absence.
  *
  * @param evaluations - Every rule's report row.
  * @param affected - The groups predicted to be added or removed, with their kind.
@@ -629,9 +477,8 @@ function cascadeScan(
             perRule.set(evaluation.effect.ruleId, { direction, matchedBy: reference.match });
             continue;
           }
-          // Absorbing, exactly as `transitionOf` treats a half-known pair: one
-          // rule reading the group both ways has no single direction, and
-          // picking either would be a coin-flip dressed as a finding.
+          // Absorbing, as `transitionOf` treats a half-known pair: one rule
+          // reading the group both ways has no single direction.
           if (existing.direction !== direction) {
             perRule.set(evaluation.effect.ruleId, {
               direction: 'undetermined',
@@ -643,8 +490,7 @@ function cascadeScan(
     }
   }
 
-  // Built once: the sort below needs a rule's display name per comparison, and
-  // scanning `evaluations` inside a comparator would make this quadratic.
+  // Built once: scanning `evaluations` inside the comparator would be quadratic.
   const ruleNames = new Map(
     evaluations.map((evaluation) => [evaluation.effect.ruleId, evaluation.effect.ruleName]),
   );
@@ -660,8 +506,7 @@ function cascadeScan(
       .map(([ruleId, pair]) => ({ ruleId, ...pair }))
       .sort((a, b) =>
         // Rank is meaningless inside one cascade, so a constant keeps
-        // `compareRanked`'s name-then-id tie-break — which is what makes the
-        // order total when two rules share a display name.
+        // `compareRanked`'s name-then-id tie-break, which makes the order total.
         compareRanked(
           { rank: 0, name: ruleNames.get(a.ruleId) ?? '', id: a.ruleId },
           { rank: 0, name: ruleNames.get(b.ruleId) ?? '', id: b.ruleId },
@@ -671,10 +516,6 @@ function cascadeScan(
   }
   return cascades;
 }
-
-// ---------------------------------------------------------------------------
-// Ordering
-// ---------------------------------------------------------------------------
 
 /** Report order for {@link BlastRadiusReport.groups}: what changed, then what we declined to call. */
 const KIND_ORDER: Record<GroupEffectKind, number> = {
@@ -690,8 +531,7 @@ const TRANSITION_ORDER: Record<RuleTransition, number> = {
   undetermined: 2,
   'unchanged-match': 3,
   'unchanged-no-match': 4,
-  // Last: the rule is out of this edit's reach, so it is the least of the "no
-  // change" rows rather than one of the findings above.
+  // Last: out of this edit's reach, so the least of the "no change" rows.
   'unchanged-unevaluable': 5,
 };
 
@@ -703,17 +543,12 @@ interface Ranked {
 }
 
 /**
- * Rank, then name, then id. The id tie-break is what makes the order **total**:
- * two entries may legitimately share a display name, and without it their
- * relative order would depend on the input array and the sort's stability.
+ * Rank, then name, then id. The id tie-break makes the order total, since two
+ * entries may share a display name.
  */
 function compareRanked(a: Ranked, b: Ranked): number {
   return a.rank - b.rank || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 }
-
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
 
 /** All-zero tallies, for the two statuses that report nothing. */
 const NO_COUNTS: BlastRadiusCounts = {
@@ -746,18 +581,14 @@ function push<T>(index: Map<string, T[]>, key: string, value: T): void {
 /**
  * Predict what a profile edit does to one user's group access.
  *
- * Pure and synchronous: no API calls, no storage, no logging, no code
- * execution. Every rule in the inventory is evaluated twice — once against the
- * user, once against the user with the draft applied — using the same group
- * context both times.
- *
- * **The inventory is never pre-filtered on `userAttributes`.** That field is
- * derived, and a miss in it would silently drop a real effect; it is used for
- * `touchedAttributes` labelling only.
+ * Pure and synchronous: no API calls, no storage, no logging, no code execution.
+ * Every rule in the inventory is evaluated twice — against the user and against
+ * the user with the draft applied — using the same group context both times. The
+ * inventory is never pre-filtered on `userAttributes`, which is derived and used
+ * for `touchedAttributes` labelling only.
  *
  * @param input - See {@link BlastRadiusInput}. `memberships` must be the user's
- *   complete list, or every `isMemberOf*` clause becomes a confident false
- *   (ADR-0021).
+ *   complete list, or every `isMemberOf*` clause becomes a confident false.
  * @returns A {@link BlastRadiusReport}. Under `not-computed` / `unavailable`
  *   every array is empty; only `computed` may be read as a finding. Every string
  *   in it is untrusted tenant data or PII: render escaped, escape for CSV, never
@@ -777,9 +608,7 @@ function push<T>(index: Map<string, T[]>, key: string, value: T): void {
  * ```
  */
 export function analyzeBlastRadius(input: BlastRadiusInput): BlastRadiusReport {
-  // The three inventory states never collapse into two: "not yet" must not be
-  // rendered as a finding, and "we tried and failed" must not be rendered as
-  // "nothing to report".
+  // "Not yet" is not a finding, and "we tried and failed" is not "nothing to report".
   if (input.rules.status === 'unresolved') return emptyReport('not-computed');
   if (input.rules.status === 'unavailable') return emptyReport('unavailable');
 
@@ -793,8 +622,7 @@ export function analyzeBlastRadius(input: BlastRadiusInput): BlastRadiusReport {
 
   const membershipByGroupId = new Map<string, GroupMembership>();
   for (const membership of input.memberships) {
-    // First wins: a duplicated group id in the list is Okta repeating itself,
-    // not two memberships, and the later copy carries no extra evidence.
+    // First wins: a duplicated group id is Okta repeating itself, not two memberships.
     if (!membershipByGroupId.has(membership.group.id)) {
       membershipByGroupId.set(membership.group.id, membership);
     }
@@ -806,8 +634,7 @@ export function analyzeBlastRadius(input: BlastRadiusInput): BlastRadiusReport {
     groupNames: input.groupNames,
   };
 
-  // Candidates are gathered per group before any verdict is reached, so a group
-  // fed by two rules is decided once rather than reported twice.
+  // Gathered per group before any verdict, so a group fed by two rules is decided once.
   const additions = new Map<string, RuleEvaluation[]>();
   const removals = new Map<string, RuleEvaluation[]>();
   for (const evaluation of evaluations) {
@@ -831,8 +658,7 @@ export function analyzeBlastRadius(input: BlastRadiusInput): BlastRadiusReport {
     if (effect) groups.push(effect);
   }
   // An addition and a removal can never both survive for the same group — one
-  // requires the user to hold it and the other requires them not to — so no
-  // de-duplication pass is needed here.
+  // requires the user to hold it and the other requires them not to.
 
   const groupRank = (group: GroupEffect): Ranked => ({
     rank: KIND_ORDER[group.kind],

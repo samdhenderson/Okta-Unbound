@@ -7,19 +7,13 @@
  * the "nothing loaded" and "nothing matches" empty states — the same split
  * `GroupsListPanel` makes.
  *
- * The app row shape is known before the inventory resolves, so loading shows a
- * row `Skeleton` rather than a spinner. `Skeleton`'s `label` carries the same
- * announcement the spinner's `loadingMessage` did — it renders as visually-hidden
- * text in a `role="status"` node, so the message is still announced and still
- * findable by `getByText`.
+ * The row shape is known before the inventory resolves, so loading shows a row
+ * `Skeleton` rather than a spinner; its `label` renders as visually-hidden text
+ * in a `role="status"` node, so the message is still announced.
  *
- * ## Selection
- *
- * A thin Select-all/Deselect-all control line sits above the list, drawn only
- * once there is a list to act on. `onSelectAll` is a request, not a resolved
- * outcome — the tab owns the basket's refusal reporting through the same
- * dismissible `AlertMessage` it already shows for a load failure, because that
- * is the affordance this rung already has for saying a batch changed nothing.
+ * A Select-all/Deselect-all control line sits above the list, drawn only once
+ * there is a list to act on. `onSelectAll` is a request, not a resolved outcome:
+ * the tab reports the basket's refusal through its own `AlertMessage`.
  */
 import React, { memo } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -64,14 +58,12 @@ export interface AppsListPanelProps {
 
 /**
  * The scrollable applications list and its two mutually-exclusive empty states:
- * "no applications loaded" (offering a reload) when the inventory is empty, and
- * "no applications match" (offering a filter reset) when filtering excluded
- * everything.
+ * "no applications loaded" (offering a reload) and "no applications match"
+ * (offering a filter reset).
  *
- * `memo`ised on a default shallow prop compare, which holds because every prop the
- * tab passes is either a primitive, a `useMemo`d array, or a `useCallback`ed handler.
- * Without it, a whole org's worth of rows re-rendered on every search keystroke —
- * the toolbar's `searchQuery` state lives in the same component as this list.
+ * `memo`ised on the default shallow compare — the toolbar's `searchQuery` state
+ * lives in the same component as this list, so without it every keystroke
+ * re-renders a whole org's worth of rows.
  */
 const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel({
   loading,

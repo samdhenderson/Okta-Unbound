@@ -2,36 +2,20 @@
  * @module sidepanel/hooks/useRefreshSubject
  * @description Who the app's one refresh control is currently pointed at.
  *
- * ADR-0069 puts a single refresh in the top bar and gives it one rule: **its
- * subject is whatever the panel is showing**. On a list rung
- * that is the list; on a detail rung it is that entity's cache keys plus a
- * re-run of the loads the rung performs on open. Nothing about that varies by
- * tab, which is why the control is declared once in the chrome rather than nine
- * times in nine headers.
+ * The app has one refresh control, in the top bar, and its subject is whatever
+ * the panel is showing. Only the rung knows what "again" means for itself, so
+ * the rung registers it through {@link useRefreshSubject} and the chrome reads
+ * the current registration through {@link useCurrentRefreshSubject}.
  *
- * The rung is the only thing that knows what "again" means for itself, so the
- * rung supplies it — through {@link useRefreshSubject} — and the chrome reads
- * whichever registration is current through {@link useCurrentRefreshSubject}.
+ * A module store rather than a context: the control lives in `ContextBar`, which
+ * `App` renders as a sibling of every tab, so a provider inside `App`'s tree
+ * could not be read by `App`'s own body. This is the shape
+ * `sidepanel/cache/entityCache` already uses for panel-wide session state.
  *
- * ## Why a module store rather than a context
- *
- * The control lives in `ContextBar`, which `App` renders as a **sibling** of
- * every tab: a provider mounted inside `App`'s tree could not be read by `App`'s
- * own body, and hoisting one above `App` would make the shell's single most
- * visible control invisible to any test or story that renders `App` bare. A
- * module store has neither problem, and it is the shape `sidepanel/cache/entityCache`
- * already uses for panel-wide, session-scoped state. There is exactly one side
- * panel per browser profile, so a singleton is not a shortcut here.
- *
- * ## The stack, and why the *last* registration wins
- *
- * Tabs stay mounted (ADR-0018), so several rungs exist at once and a hidden one
- * must never claim the control. Every caller gates its registration on the same
- * `isActive` its fetches are gated on, so in practice at most one is registered.
- * The registry keeps a stack regardless and reports the most recent entry,
- * because the one case that legitimately nests is a list rung and the detail
- * rung pushed over it: the deeper registration is the one on screen, and popping
- * it must restore the list's rather than leave the control unsubjected.
+ * Registrations form a stack and the most recent wins, because a detail rung
+ * legitimately nests over a list rung and popping it must restore the list's
+ * subject. Callers gate registration on the same `isActive` their fetches use,
+ * so a hidden rung never claims the control.
  *
  * Nothing here logs, and a subject carries a display name only — never an id.
  */
@@ -43,12 +27,9 @@ export interface RefreshSubject {
    * What the control is pointed at, in the reader's words — `Payments Team`,
    * `the apps list`.
    *
-   * Used **only** to build the control's tooltip and accessible name
-   * (`Refresh Payments Team`). It is never rendered as visible label text, a
-   * badge or a count in the chrome band: naming the browsed entity in the band
-   * that describes the *live Okta tab* is the ADR-0032 §1 convergence, and the
-   * deictic alternative (`Refresh this group`) is ambiguous in exactly the state
-   * — live tab and browsed entity differ — that the band exists to serve.
+   * Used **only** for the control's tooltip and accessible name
+   * (`Refresh Payments Team`), never as visible label text in the chrome band:
+   * that band describes the live Okta tab, not the entity being browsed.
    */
   name: string;
   /** Re-read whatever the rung is showing. Fired on press; never called on its own. */
@@ -84,7 +65,7 @@ function republish(): void {
     snapshot = { name: entry.name, run: () => entry.runRef.current() };
   } else {
     // Same rung, same name: keep the identity so consumers memoized on the
-    // subject do not re-render. `runRef` already carries the fresh closure.
+    // subject do not re-render.
     return;
   }
   for (const listener of listeners) listener();
@@ -113,9 +94,8 @@ function getSnapshot(): RefreshSubject | null {
  *   Pass `null` to register nothing (a rung with no answer yet).
  * @param run - Re-read whatever this rung is showing.
  * @param enabled - Whether this rung is the one on screen. Gate it on the same
- *   `isActive` the rung's fetches are gated on (ADR-0018) — a hidden tab that
- *   owns the refresh control would re-read data nobody is looking at. Defaults
- *   to `true`.
+ *   `isActive` the rung's fetches are gated on, or a hidden tab re-reads data
+ *   nobody is looking at. Defaults to `true`.
  *
  * @example
  * ```ts
@@ -143,9 +123,8 @@ export function useRefreshSubject(name: string | null, run: () => void, enabled 
 /**
  * The subject the app-level refresh control is currently pointed at.
  *
- * @returns The current subject, or `null` when no rung has claimed the control —
- *   in which case a press is the context re-probe alone, which is what the
- *   control did on every rung before ADR-0069.
+ * @returns The current subject, or `null` when no rung has claimed the control,
+ *   in which case a press is the context re-probe alone.
  */
 export function useCurrentRefreshSubject(): RefreshSubject | null {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -154,9 +133,8 @@ export function useCurrentRefreshSubject(): RefreshSubject | null {
 /**
  * Compose the app-level refresh press: the context half and the data half.
  *
- * They are deliberately independent. Re-probing page context says nothing
- * about whether the roster on screen is current, so both halves always run
- * on every press (ADR-0069 §2).
+ * The two halves are independent: re-probing page context says nothing about
+ * whether the roster on screen is current, so both halves run on every press.
  *
  * @param refetchPageContext - The page-context engine's `refetch`.
  * @returns `subjectName` for the control's accessible name (`null` when no rung

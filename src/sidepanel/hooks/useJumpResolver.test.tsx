@@ -1,13 +1,10 @@
 /**
  * Tests for useJumpResolver — the Home tab's jump bar.
  *
- * The subject here is the **request-cost contract**, not the rendering: no
- * request under three characters, no request at all for an id until Enter, zero
- * requests when the local org snapshot can answer, and no request wasted on an
- * id a complete snapshot has already ruled out. Those four rules are the reason
- * the tab exists in this shape, so each gets a test that counts calls.
- *
- * All ids are fake, per the repo's no-secrets rule.
+ * The subject is the **request-cost contract**: no request under three
+ * characters, none for an id until Enter, none when the local org snapshot can
+ * answer, and none wasted on an id a complete snapshot has ruled out. Each gets
+ * a test that counts calls.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -173,7 +170,7 @@ describe('useJumpResolver', () => {
 
     it('falls through to one request when the snapshot cannot say', async () => {
       // 'unknown' is the incomplete-walk case: rows exist but the walk did not
-      // finish, so a miss is not evidence of absence (ADR-0040 §7).
+      // finish, so a miss is not evidence of absence.
       const index = makeIndex({ group: { status: 'unknown' } });
       const fetchGroup = vi.fn(async () => ({
         kind: 'group' as const,
@@ -197,7 +194,7 @@ describe('useJumpResolver', () => {
         name: 'Ada Lovelace',
         secondary: 'ada@example.com',
       }));
-      // A real index answers 'unknown' for every user id (ADR-0040 §5).
+      // A real index answers 'unknown' for every user id.
       const { result } = setup({ index: makeIndex(), fetchUser });
 
       act(() => result.current.setQuery(USER_ID));

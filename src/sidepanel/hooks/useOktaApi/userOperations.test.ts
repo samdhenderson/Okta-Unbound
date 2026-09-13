@@ -1,12 +1,9 @@
 /**
  * Unit tests for the per-user read + lifecycle operations.
  *
- * Each operation is driven through a fully-mocked `CoreApi` (see `makeCore`), so we
- * assert both the request shape passed to `makeApiRequest` (endpoint/method/body/
- * priority) and the transformed result — including the error/`success:false`
- * branches. Behavior is pinned as-is; no production source is changed.
- *
- * Fixtures use only fake placeholders (`00uFAKE…`, `example.okta.com`) per CLAUDE.md.
+ * Each operation is driven through a fully-mocked `CoreApi` (see `makeCore`), so
+ * both the request shape passed to `makeApiRequest` and the transformed result —
+ * including the error/`success:false` branches — are asserted.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createUserOperations } from './userOperations';
@@ -105,9 +102,9 @@ describe('getUserApps', () => {
     const core = makeCore({ makeApiRequest: vi.fn().mockResolvedValue({ success: false }) });
     const { getUserApps } = createUserOperations(core);
 
-    // Previously characterized as "returns []", which made a transport failure
-    // indistinguishable from a user with no apps. The rows collected so far still
-    // come back; `complete: false` is what says they are not the whole answer.
+    // A transport failure must not be indistinguishable from a user with no
+    // apps: the rows collected still come back, and `complete: false` says they
+    // are not the whole answer.
     expect(await getUserApps('00uFAKE1')).toEqual({ apps: [], complete: false });
   });
 
@@ -176,9 +173,8 @@ describe('batchGetUserDetails', () => {
     expect(map.size).toBe(1);
   });
 
-  // The batch now runs through coreApi.runOperation (ADR-0009), which makes it
-  // cancellable: a cancel mid-run resolves with the users loaded so far rather
-  // than throwing or losing them.
+  // The batch runs through coreApi.runOperation, so a cancel mid-run resolves
+  // with the users loaded so far rather than throwing or losing them.
   it('returns the partially-loaded map when the run is cancelled midway', async () => {
     const runOperation = vi.fn(
       async (_name: string, items: unknown[], task: (item: unknown, index: number) => unknown) => {
@@ -422,8 +418,8 @@ describe('getUserApps boundary validation', () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({
         success: true,
-        // The second row lacks the required `id` — the lenient list parser
-        // (ADR-0006) drops it rather than failing the whole fetch.
+        // The second row lacks the required `id`, so the lenient list parser
+        // drops it rather than failing the whole fetch.
         data: [{ id: '0oaFAKE1', label: 'App One' }, { label: 'No Id App' }],
         headers: {},
       }),
@@ -440,10 +436,10 @@ describe('getUserApps boundary validation', () => {
 });
 
 /**
- * Phase 4.1: the app-assignment `scope` (direct vs group-granted) rides along on
- * the app list Okta already returns, via `expand=user/{userId}` on the SAME
- * `/api/v1/apps?filter=user.id eq …` endpoint — so it must cost zero extra
- * requests, and a missing or malformed embed must never cost us an app.
+ * The app-assignment `scope` (direct vs group-granted) rides on the app list
+ * Okta already returns, via `expand=user/{userId}` on the same
+ * `/api/v1/apps?filter=user.id eq …` endpoint: it must cost zero extra requests,
+ * and a missing or malformed embed must never cost an app.
  */
 describe('getUserApps assignment scope', () => {
   /** A single successful page with no next link. */
@@ -485,10 +481,8 @@ describe('getUserApps assignment scope', () => {
 
     const { apps } = await getUserApps('00uFAKE1');
 
-    // Two pages → exactly two calls, identical to the un-expanded walk asserted by
-    // the "walks Link pagination and flattens id + label/name/id fallback" case
-    // above (same endpoint, same page size, same cursor follow). `expand` adds
-    // fields to each page, never a request.
+    // Two pages → exactly two calls, identical to the un-expanded walk asserted
+    // above. `expand` adds fields to each page, never a request.
     expect(makeApiRequest).toHaveBeenCalledTimes(2);
     expect(apps).toEqual([
       { id: '0oaFAKE1', label: 'One', scope: 'USER', isProfileSource: false },
@@ -528,8 +522,8 @@ describe('getUserApps assignment scope', () => {
 
     const { apps } = await getUserApps('00uFAKE1');
 
-    // The app must NOT be dropped: under-reporting a user's access is far worse
-    // than a missing scope (ADR-0006 degrades, it does not fail closed).
+    // The app must NOT be dropped: under-reporting a user's access is worse than
+    // a missing scope.
     expect(apps).toHaveLength(1);
     expect(apps[0]).toEqual({
       id: '0oaFAKE1',
@@ -581,11 +575,11 @@ describe('getUserApps assignment scope', () => {
 });
 
 /**
- * Task A4: name the group that grants an app, on load, for **zero** extra
- * requests. The grant group rides the SAME `expand=user/{userId}` response the
- * `scope` is read from, so these cases pin that the field is populated from the
- * embed, that a hostile or malformed link never becomes an answer, and that a
- * `USER` scope and a grant group can coexist on one row.
+ * Naming the group that grants an app, for **zero** extra requests: the grant
+ * group rides the same `expand=user/{userId}` response `scope` is read from.
+ * These pin that the field comes from the embed, that a hostile or malformed
+ * link never becomes an answer, and that a `USER` scope and a grant group can
+ * coexist on one row.
  */
 describe('getUserApps grant group', () => {
   /** A single successful page with no next link. */
@@ -623,10 +617,9 @@ describe('getUserApps grant group', () => {
 
   /*
    * The app row's `features` is what the profile-editability gate resolves a
-   * `PROFILE_MASTER` attribute against (ADR-0037). Like `scope` and
-   * `grantGroupId` it rides the page this walk already fetches, so the pin here
-   * is on the read, not on a request count — and paired, because a reader that
-   * hard-coded `false` would satisfy half of it.
+   * `PROFILE_MASTER` attribute against. It rides the page this walk already
+   * fetches, so the pin is on the read, paired so a reader that hard-coded
+   * `false` cannot satisfy it.
    */
   it('reads PROFILE_MASTERING off features without issuing a request per app', async () => {
     const makeApiRequest = vi.fn().mockResolvedValue(

@@ -1,31 +1,16 @@
 /**
  * @module sidepanel/contexts/NavigationContext
- * @description Cross-entity navigation: "take me to that rule / group / user / app".
+ * @description Cross-entity navigation — "take me to that rule / group / user /
+ * app" — published to the whole tree so linking costs nothing at any depth.
  *
- * The jump handlers already existed — `App` has held `handleNavigateToRule`,
- * `handleNavigateToGroup` and `handleNavigateToUser` for a while, and the
- * receiving tabs already consume `selectedRuleId` / `selectedGroupId` /
- * `selectedUserId`. What was missing is a way to *reach* them: they were
- * prop-drilled ad hoc, so the Apps and Policies tabs received none at all, the
- * Users tab never received `onNavigateToGroup`, and `RuleCard`'s "then add to
- * groups" chips stayed inert text because threading a callback that far down was
- * more work than the chip was worth. A context makes the cost of linking zero at
- * any depth.
+ * Absence is a first-class answer: {@link useEntityNavigation} never throws
+ * without a provider, and a provider may omit a handler for a type it cannot
+ * reach. Both surface through {@link EntityNavigation.canNavigateTo}, which lets
+ * `EntityLink` render plain text rather than a dead control — some names have no
+ * navigable target at all, such as a rule's `isMemberOfGroupName("sales")`, which
+ * carries a name and no id.
  *
- * ## Absence is a first-class answer
- *
- * {@link useEntityNavigation} never throws when no provider is mounted, and a
- * provider may deliberately omit a handler for an entity type it cannot reach
- * yet. Both cases surface through {@link EntityNavigation.canNavigateTo}, which
- * is what lets `EntityLink` degrade to plain text instead of rendering a control
- * that does nothing. That matters beyond convenience: some names in this app
- * genuinely have no navigable target — a rule condition's
- * `isMemberOfGroupName("sales")` carries a name and no id, and one name can match
- * an Okta group *and* a Workday group — so "not linkable" has to be an expressible
- * state rather than a bug.
- *
- * Ids here are opaque Okta identifiers (`0pr…`, `00g…`, `00u…`, `0oa…`). Nothing
- * in this module logs them.
+ * Nothing in this module logs the ids it carries.
  */
 import React, { createContext, useContext, useMemo, type ReactNode } from 'react';
 
@@ -55,9 +40,9 @@ export interface EntityNavigation {
 }
 
 /**
- * The value used when no provider is mounted: nothing is reachable, and
- * `navigateTo` is inert. Frozen at module scope so consumers memoized on the
- * context value do not re-render when a provider-less tree re-renders.
+ * The value used when no provider is mounted: nothing is reachable and
+ * `navigateTo` is inert. At module scope so consumers memoized on the context
+ * value do not re-render when a provider-less tree re-renders.
  */
 const NO_NAVIGATION: EntityNavigation = {
   navigateTo: () => {},
@@ -77,16 +62,7 @@ export interface NavigationProviderProps {
   children: ReactNode;
 }
 
-/**
- * Publishes the app's cross-entity jump handlers to the whole tree.
- *
- * @example
- * ```tsx
- * <NavigationProvider handlers={{ rule: handleNavigateToRule, group: handleNavigateToGroup }}>
- *   <App />
- * </NavigationProvider>
- * ```
- */
+/** Publishes the app's cross-entity jump handlers to the whole tree. */
 export const NavigationProvider: React.FC<NavigationProviderProps> = ({ handlers, children }) => {
   const value = useMemo<EntityNavigation>(
     () => ({
@@ -100,12 +76,8 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({ handlers
 };
 
 /**
- * Access cross-entity navigation.
- *
- * Never throws: outside a {@link NavigationProvider} it reports every entity kind
- * as unreachable, so a component rendered in a story or a unit test needs no
- * wrapper and still renders its non-navigating fallback.
- *
- * @returns The navigation surface; inert when no provider is mounted.
+ * Access cross-entity navigation. Never throws: outside a
+ * {@link NavigationProvider} every entity kind reports as unreachable, so a
+ * component in a story or unit test needs no wrapper.
  */
 export const useEntityNavigation = (): EntityNavigation => useContext(NavigationContext);

@@ -197,11 +197,8 @@ describe('AuthPoliciesTab', () => {
 
     expect(api.listPolicies).not.toHaveBeenCalled();
 
-    // Retargeted from the header's "Load Policies" button, which ADR-0069 §4
-    // moved into the app-level control in the top chrome. The empty state keeps
-    // its own load prompt — that is where an initial load belongs — so the
-    // behaviour pinned here (no tab, no fetch, and the reason said out loud) is
-    // unchanged and simply reached from the one remaining control.
+    // Driven from the empty state's own load prompt, the tab's only remaining
+    // load affordance: no tab, no fetch, and the reason said out loud.
     await user.click(screen.getByRole('button', { name: 'Reload Policies' }));
     await waitFor(() => expect(screen.getByText('No Okta tab connected')).toBeInTheDocument());
     expect(api.listPolicies).not.toHaveBeenCalled();

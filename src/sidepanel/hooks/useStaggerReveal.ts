@@ -2,16 +2,11 @@
  * @module sidepanel/hooks/useStaggerReveal
  * @description Reveals `.rise-in-stagger` rows as they scroll into view.
  *
- * The plain CSS stagger animates every child on mount: the first eight step in at
- * 24ms intervals and the rest fire together at zero delay. In a side panel showing
- * roughly nine rows that reads as "only the top of the list animates" — everything
- * below the fold finishes its entrance off-screen and is already static by the time
- * you scroll to it. Lists here also page in batches of 50 behind an
- * `IntersectionObserver`, so most rows are never on screen when they mount.
- *
- * This hook takes over: rows hold until they first intersect the viewport, then
- * cascade in the order they appear. It only engages once the observer is actually
- * constructed — see {@link useStaggerReveal} for why that ordering matters.
+ * The plain CSS stagger animates every child on mount, so rows below the fold
+ * finish their entrance off-screen and are static by the time you scroll to them.
+ * This hook holds rows until they first intersect the viewport, then cascades them
+ * in the order they appear. It engages only once the observer is constructed — see
+ * {@link useStaggerReveal}.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useReducedMotion } from './useReducedMotion';
@@ -20,19 +15,12 @@ import { useReducedMotion } from './useReducedMotion';
 const STEP_MS = 24;
 
 /**
- * Longest a whole cascade may run, hand-kept in sync with `--dur-travel` (320ms)
- * in `tailwind.css` — the same mirrored-constant arrangement `Modal`'s `EXIT_MS`
- * and `useCountUp`'s duration use, since jsdom never parses the stylesheet and a
- * custom property cannot be read back at runtime.
+ * Longest a whole cascade may run, hand-kept in sync with `--dur-travel` (320ms) in
+ * `tailwind.css`, since jsdom never parses the stylesheet.
  *
- * The budget is on the *total*, not on a row count. A fixed step cap (say, eight
- * rows) is really a guess about how many rows fit on screen, and that guess is
- * wrong on any display it wasn't tuned for: a 900px-tall panel shows about nine
- * rows, a large high-resolution monitor shows several times that, and every row
- * past the cap would share one delay and pop together — the exact thing the
- * cascade exists to avoid. Budgeting the total instead lets the step shrink as
- * the batch grows, so every row still arrives in sequence and the last one lands
- * at a predictable moment regardless of viewport size.
+ * The budget is on the total, not on a row count: a fixed step cap is a guess about
+ * how many rows fit on screen, and every row past it would share one delay and pop
+ * together. Budgeting the total lets the step shrink as the batch grows.
  */
 const CASCADE_BUDGET_MS = 320;
 
@@ -43,26 +31,15 @@ const CASCADE_BUDGET_MS = 320;
  * Children are revealed once and never re-animated, so scrolling back up doesn't
  * replay the list.
  *
- * ## Why a callback ref and not a `RefObject`
+ * A callback ref, not a `RefObject`: a stagger container is rendered conditionally,
+ * so on the commit where the consumer mounts a ref object's `.current` is still
+ * `null` and the effect bails — and its stable identity means the effect never
+ * re-runs. A callback ref puts the element in state, which is a real dependency.
  *
- * This hook used to take a `useRef` object and read `.current` inside its effect.
- * That silently did nothing in every list in this app. A list's stagger container
- * is rendered conditionally — `{rows.length > 0 && …}`, inside a `ScrollableList`
- * that returns early while loading or empty — so on the commit where the consumer
- * mounts, `.current` is still `null` and the effect bails. Nothing ever brings it
- * back: a `useRef` object has stable identity, so the dependency array never
- * changes and the effect never re-runs. Every list fell back to the eight-child
- * CSS stagger, which is exactly the symptom this hook was written to cure.
- *
- * A callback ref fixes it structurally rather than by convention: the element
- * lands in state, state is a real dependency, and the effect runs on the commit
- * that mounts the container — whenever that happens to be.
- *
- * **Failure is safe by construction.** The container is only marked
- * `data-stagger-reveal="on"` — the attribute the CSS keys its hold on — *after* the
- * `IntersectionObserver` exists. If the API is missing, the effect never runs, or
- * the user prefers reduced motion, the attribute is absent and rows fall back to
- * the plain on-mount CSS stagger. There is no path where a row is left invisible.
+ * Failure is safe: the container is marked `data-stagger-reveal="on"` — the
+ * attribute the CSS keys its hold on — only after the `IntersectionObserver`
+ * exists. Missing API, unrun effect or reduced motion all leave the attribute
+ * absent and fall back to the plain CSS stagger. No path leaves a row invisible.
  *
  * @param enabled - Set false to leave the CSS stagger in charge. Defaults to true.
  * @returns A ref callback to place on the `.rise-in-stagger` element.

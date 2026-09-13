@@ -5,9 +5,8 @@
  * An {@link EntityExport} fully describes one exportable Okta entity — where to
  * fetch it, how to validate each row, which columns are available, how it is
  * scoped, and how to deep-link a row back into the Okta Admin Console. The engine
- * ({@link module:sidepanel/hooks/useOktaApi/exportEngine}) and the Export tab are
- * 100% descriptor-driven: **adding a new export means writing a descriptor, not a
- * pipeline.** No entity-specific code lives in the engine or the UI.
+ * and the Export tab are 100% descriptor-driven: adding a new export means
+ * writing a descriptor, not touching a pipeline.
  *
  * @see {@link module:sidepanel/export/registry} for how descriptors are assembled.
  */
@@ -23,8 +22,8 @@ export type ColumnGroup = 'base' | 'profile' | 'custom';
 
 /**
  * A CSV cell value the engine can serialize. Mirrors the cell type accepted by
- * {@link module:shared/utils/csvUtils.generateCSV} so column formatters can return
- * a value directly without an extra coercion step.
+ * {@link module:shared/utils/csvUtils.generateCSV}, so a column formatter can
+ * return a value directly.
  */
 export type CellValue = string | number | boolean | null | undefined;
 
@@ -46,14 +45,13 @@ export interface ExportColumn<Row> {
    * Pull the raw value for this column from a validated row.
    *
    * Declared as a method (not an arrow property) so `ExportColumn<Specific>` stays
-   * assignable to `ExportColumn<unknown>` — the descriptor registry is a
-   * heterogeneous collection, which requires bivariant parameter checking here.
+   * assignable to `ExportColumn<unknown>`: the registry is a heterogeneous
+   * collection, which needs bivariant parameter checking here.
    */
   accessor(row: Row): unknown;
   /**
    * Optional formatter turning the raw value into the final CSV cell. Defaults to
-   * a safe string coercion (`null`/`undefined` → `''`). Use for dates
-   * (`formatDateForCSV`), booleans (`'Yes'`/`'No'`), or arrays (`join`).
+   * a safe string coercion (`null`/`undefined` → `''`).
    */
   format?(value: unknown, row: Row): CellValue;
   /** Optional tooltip shown on the picker chip. */
@@ -64,7 +62,7 @@ export interface ExportColumn<Row> {
 export interface EntityContextOption {
   /** The entity's Okta id, used to build the list endpoint. */
   id: string;
-  /** Human-readable label shown in the dropdown and used in the export filename. */
+  /** Label shown in the dropdown and used in the export filename. */
   label: string;
   /** Optional secondary line (e.g. group type). */
   sublabel?: string;
@@ -74,8 +72,8 @@ export interface EntityContextOption {
  * How an entity is scoped before its rows are fetched.
  *
  * - `whole-org` — export everything (all users, all apps); no picker.
- * - `search-to-select` — the admin first picks a parent entity (a group, an app)
- *   via off-page search, and the list endpoint is built from that entity's id.
+ * - `search-to-select` — the admin first picks a parent entity via off-page
+ *   search, and the list endpoint is built from that entity's id.
  */
 export type EntityContextMode =
   | { kind: 'whole-org' }
@@ -90,11 +88,10 @@ export type EntityContextMode =
     };
 
 /**
- * Raw filter-box passthrough configuration (approved UX default Q3).
+ * Raw filter-box passthrough configuration.
  *
  * The engine appends the admin's raw expression as the named query parameter on a
- * same-origin authenticated GET — no injection surface beyond what the admin can
- * already do in Okta's own API.
+ * same-origin authenticated GET.
  */
 export type FilterSupport =
   | { kind: 'none' }
@@ -116,11 +113,9 @@ export type FilterSupport =
  * What a snapshot-sourced descriptor produced: the rows, and the verdict on
  * whether they may be published at all.
  *
- * The resolution is not advisory. `status: 'unavailable'` (equivalently
- * `value === null`) means **there is no export** — not an empty CSV and not a
- * partial one — and the source returns no rows in that state, so an
- * `unavailable` verdict cannot leak a list of names even if a caller ignored it
- * (ADR-0065, "The honesty rules travel with the rows").
+ * The resolution is not advisory. `status: 'unavailable'` means there is no
+ * export — not an empty CSV and not a partial one — and the source returns no
+ * rows in that state, so the verdict cannot leak names even if a caller ignores it.
  *
  * @typeParam Row - The row shape this descriptor's columns read.
  */
@@ -129,23 +124,19 @@ export interface SnapshotRows<Row> {
   rows: Row[];
   /**
    * The {@link module:sidepanel/components/home/orgFigures.resolveCount} verdict
-   * over the collections behind these rows. One function, two surfaces — Home's
-   * row and this export apply the identical rule.
+   * over the collections behind these rows — the same rule Home's row applies.
    */
   resolution: CountResolution;
-  /** Snapshot rows dropped for failing schema validation (ADR-0065 §4). */
+  /** Snapshot rows dropped for failing schema validation. */
   dropped: number;
 }
 
 /**
- * Where a descriptor's rows come from.
+ * Where a descriptor's rows come from. **Absent means `{ kind: 'endpoint' }`.**
  *
- * **Absent means `{ kind: 'endpoint' }`.** Row acquisition is an explicit arm on
- * {@link EntityExport} rather than a new {@link EntityContextMode}, because
- * `context` answers *what is this export scoped to* and drives a picker, while
- * this answers *where do the rows arrive from*. They are orthogonal: a future
- * snapshot-sourced export scoped to one app needs both axes at once, and folding
- * them into one union would make that unexpressible (ADR-0065 §1).
+ * Row acquisition is a separate axis from {@link EntityContextMode}: `context`
+ * answers what the export is scoped to and drives a picker, this answers where
+ * the rows arrive from, and one export can need both.
  *
  * @typeParam Row - The row shape this descriptor's columns read.
  */
@@ -162,21 +153,17 @@ export type EntityRowSource<Row> =
        * completeness `note`.
        *
        * The engine appends this column whenever the resolution is `partial`,
-       * **even if the reader deselected it**: the incompleteness of the answer
-       * is not a column preference, and a CSV outlives the screen that would
-       * have caveated it.
+       * even if the reader deselected it: the incompleteness of the answer is
+       * not a column preference, and a CSV outlives the screen that would have
+       * caveated it.
        */
       completenessColumnId: string;
       /**
        * Join the rows out of the snapshot, synchronously.
        *
        * Read-only by construction — {@link module:sidepanel/export/snapshot.OrgSnapshotView}
-       * exposes no `sync`. Declared as a method (not an arrow property) for the
-       * same bivariance reason as {@link ExportColumn.accessor}: the registry is
-       * a heterogeneous collection of `EntityExport<unknown>`.
-       *
-       * @param snapshot - The already-mounted collections.
-       * @returns The rows and the verdict over them.
+       * exposes no `sync`. Declared as a method for the same bivariance reason as
+       * {@link ExportColumn.accessor}.
        */
       read(snapshot: OrgSnapshotView): SnapshotRows<Row>;
     };
@@ -186,21 +173,15 @@ export interface IdLinkify<Row = unknown> {
   /** The `columnCatalog` column id whose cell is rendered as the link. */
   idColumnId: string;
   /**
-   * Build the deep-link target from the **raw row**, not from the projected
-   * cell.
+   * Build the deep-link target from the **raw row**, not from the projected cell.
    *
-   * The row is the source because a target is not always one field: an app's
-   * Admin Console route is `/admin/app/{name}/instance/{id}`, and `name` is a
-   * second column the reader may well have disabled. Reading the row keeps the
-   * link working regardless of which columns are enabled, and keeps
-   * {@link IdLinkify.idColumnId} to its one job — saying which cell carries the
-   * link.
+   * A target is not always one field — an app's route is
+   * `/admin/app/{name}/instance/{id}`, and `name` may be a disabled column — so
+   * reading the row keeps the link working whichever columns are enabled.
    *
-   * Declared as a method (not an arrow property) for the same bivariance reason
-   * as {@link ExportColumn.accessor}: the registry is a heterogeneous collection
-   * of `EntityExport<unknown>`.
+   * Declared as a method for the same bivariance reason as
+   * {@link ExportColumn.accessor}.
    *
-   * @param row - The validated row.
    * @returns The target, or `null` when this row has nothing to link to.
    */
   target(row: Row): OktaAdminTarget | null;
@@ -225,11 +206,7 @@ export interface EntityExport<Row = unknown> {
   /** How the entity is scoped before fetching. */
   context: EntityContextMode;
 
-  /**
-   * Where the rows come from. **Omit for a list endpoint** — absent is
-   * `{ kind: 'endpoint' }`, which is why widening this contract changed no
-   * existing descriptor (ADR-0065).
-   */
+  /** Where the rows come from. Omit for a list endpoint. */
   source?: EntityRowSource<Row>;
 
   /**

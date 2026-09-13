@@ -2,22 +2,16 @@
  * @module sidepanel/hooks/useAddGroupMember
  * @description Add-member modal state machine for the Group Detail view's Members section.
  *
- * The group-side mirror of {@link useAddToGroup}: here the group is the fixed side
- * and the user is the variable side being searched for, rather than the other way
- * around. Owns the modal's open state, the chosen user, and the add-in-flight flag,
- * layered on top of the existing, already-working search mechanism
- * ({@link useDebouncedUserSearch}, filtered to exclude the group's current roster) —
- * that mechanism is reused as-is, not reimplemented. On a successful add it clears
- * the search and calls `onAdded` so the caller can fold the new member into its
- * roster; failures surface through `onResult` as a `danger` result message. The
- * caller owns the result banner and the roster itself.
+ * The group-side mirror of {@link useAddToGroup}: the group is fixed and the user
+ * is searched for. Owns the modal's open state, the chosen user, and the
+ * add-in-flight flag on top of {@link useDebouncedUserSearch}, filtered to exclude
+ * the group's current roster. A successful add clears the search and calls
+ * `onAdded`; failures surface through `onResult` as a `danger` result message. The
+ * caller owns the result banner and the roster.
  *
- * {@link UseAddGroupMemberReturn.addMemberDirect} runs the same mutation as
- * `confirmAddMember` for an explicit user with no modal/selection state involved,
- * so {@link sidepanel/components/groups/detail/useGroupMembersSection.useGroupMembersSection}'s
- * inline add-on-select flow can compose this hook for the mutation instead of
- * duplicating the Okta write — the write and the search filtering each live in
- * exactly one place, shared by both the modal flow here and the inline flow there.
+ * {@link UseAddGroupMemberReturn.addMemberDirect} runs the same mutation for an
+ * explicit user with no modal or selection state, so the inline add-on-select flow
+ * in `useGroupMembersSection` shares this one Okta write.
  */
 
 import { useCallback, useMemo, useState } from 'react';

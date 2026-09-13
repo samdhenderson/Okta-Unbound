@@ -1,29 +1,23 @@
 /**
  * @module sidepanel/components/shared/StretchedButton
- * @description Invisible full-bleed button that makes an enclosing card or row activatable.
+ * @description Invisible full-bleed button that makes an enclosing card or row
+ * activatable — the "stretched link" pattern, as a real `<button>`.
  *
- * The "stretched link" pattern, as a real `<button>`. It solves the problem of
- * "clicking the row opens it" without either of the usual bad answers:
+ * It renders an empty, absolutely-positioned button covering its positioned
+ * ancestor and sitting behind the card's own controls, so content stays plain
+ * content and nothing is nested inside a button.
  *
- * - **Not** `role="button"` on a `<div>` — that has to re-implement Enter/Space,
- *   focus and disabled semantics by hand.
- * - **Not** wrapping the card's content in a `<button>` — headings, meters and
- *   nested controls are not valid button content, and nesting a control inside a
- *   button is an axe `nested-interactive` violation.
+ * The layout contract:
  *
- * Instead it renders an empty, absolutely-positioned button that covers its
- * positioned ancestor, sitting *behind* the card's own controls. Content stays
- * plain content, and the button carries its own accessible name.
+ * - The intended click target must be a positioned ancestor (`relative`); scope
+ *   that ancestor to the clickable region.
+ * - Sibling controls must be `relative z-10`, or they sit under the overlay and
+ *   become unclickable.
+ * - `label` is the same for every card in a list, so pass `describedBy` pointing at
+ *   the element naming *this* card.
  *
- * ## Contract
- *
- * - The intended click target must be a positioned ancestor (`relative`); the
- *   button stretches to it, so scope that ancestor to the clickable region.
- * - Sibling controls (checkboxes, icon buttons, links) must be `relative z-10`
- *   or they sit under the overlay and become unclickable.
- * - `label` is the accessible name and is the same for every card in a list, so
- *   pass `describedBy` pointing at the element that names *this* card — screen
- *   readers then announce "Open details, Engineering".
+ * The overlay paints nothing, so instead of the shared `.press` scale it takes a
+ * faint `--color-neutral-900` wash on `:active`.
  *
  * @example
  * ```tsx
@@ -35,15 +29,6 @@
  *   </div>
  * </div>
  * ```
- *
- * ## Response motion (ADR-0046)
- *
- * The overlay paints nothing, so the shared `.press` scale — built for a surface
- * with a visible box to depress — would be a no-op here. Instead the button
- * itself gains a faint `--color-neutral-900` wash on `:active`, a "state layer"
- * over the whole card rather than a transform on an invisible one; it eases in and
- * out over `--dur-instant` and, like `.press`, fires only on the user's own
- * pointer-down.
  */
 import React from 'react';
 
@@ -59,15 +44,10 @@ interface StretchedButtonProps {
    */
   describedBy?: string;
   /**
-   * For a card whose whole surface is the **disclosure trigger** — reflected as
-   * `aria-expanded`. Pair with {@link StretchedButtonProps.controls}.
-   *
-   * Same contract `IconButton` already carries, deliberately: the alternative
-   * for an expandable card is either a `<div onClick>` (which has to
-   * re-implement Enter/Space and announces nothing) or a chevron button beside a
-   * separately-clickable card, which offers assistive tech two controls for one
-   * action. Scope the overlay to the *header* region — a stretched trigger over
-   * the whole card would also fire on clicks inside what it just opened.
+   * For a card whose surface is the disclosure trigger — reflected as
+   * `aria-expanded`. Pair with {@link StretchedButtonProps.controls}, and scope the
+   * overlay to the header region: a trigger over the whole card also fires on
+   * clicks inside what it just opened.
    */
   expanded?: boolean;
   /** `id` of the region this button shows/hides — reflected as `aria-controls`. */

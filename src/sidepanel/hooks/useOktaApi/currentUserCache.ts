@@ -3,18 +3,14 @@
  * @description Per-tab TTL cache for the signed-in admin identity resolved via
  * `/api/v1/users/me`.
  *
- * Every audited operation and export resolves the acting admin for audit
- * attribution; without a cache that is one `/users/me` round-trip per
- * operation. The admin identity of a connected Okta tab is effectively static
- * over minutes, so entries live for {@link CURRENT_USER_TTL_MS} and expire
- * naturally — there is no explicit invalidation. Keyed by tab id because
- * different tabs can hold different Okta sessions (different orgs/admins).
+ * Entries live for {@link CURRENT_USER_TTL_MS} and expire naturally — there is
+ * no explicit invalidation. Keyed by tab id, because different tabs can hold
+ * different Okta sessions.
  *
  * Only the parsed identity (email + id) is stored — no tokens, no session
- * material, and nothing is persisted; the cache is module-level memory only.
- * **Only a resolved identity is ever cached**: a lookup that could not name an
- * admin must not be pinned to the tab for the length of the TTL, because every
- * audited operation in that window would inherit the same non-answer.
+ * material, nothing persisted. **Only a resolved identity is ever cached**: a
+ * lookup that could not name an admin would otherwise be pinned to the tab for
+ * the TTL and mislabel every audited operation in that window.
  */
 
 /** An admin the `/users/me` lookup positively identified. */
@@ -30,10 +26,9 @@ export interface ResolvedActor {
 /**
  * The signed-in admin, or an explicit statement that we could not tell.
  *
- * Callers must switch on `kind` — there is deliberately no placeholder email,
- * so a failed lookup can never be mistaken for a real identity in an audit
- * entry, a CSV cell, or a log line. The `unavailable` variant records which
- * path produced the non-answer:
+ * Switch on `kind` — there is no placeholder email, so a failed lookup can never
+ * be mistaken for a real identity in an audit entry, a CSV cell, or a log line.
+ * The `unavailable` variant records which path produced the non-answer:
  *
  * - `threw` — the `/users/me` request itself failed (transport/cancellation).
  * - `failed` — Okta answered, but not with a successful payload.
@@ -72,9 +67,8 @@ export function cacheCurrentUser(tabId: number, value: ResolvedActor): void {
 }
 
 /**
- * Empty the cache. The module-level Map would otherwise leak a cached admin
- * identity between tests — the global test setup calls this after each test
- * (same pattern as `resetEntityCache`).
+ * Empty the cache. The global test setup calls this after each test, so the
+ * module-level Map cannot leak a cached admin identity between them.
  */
 export function resetCurrentUserCache(): void {
   cache.clear();

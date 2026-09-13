@@ -2,24 +2,15 @@
  * Tests for useActionOverflow.
  *
  * jsdom implements neither `ResizeObserver` nor layout, so both are faked: the
- * observer so the hook can arm at all and so a "resize" can be driven one report
- * at a time, and every rect/`clientWidth` the hook reads so there is a geometry
- * to measure. The DOM here mirrors `ActionBar`'s — sentinel, band, row, cluster,
- * probe — because the hook navigates it structurally (the row is the band's
- * first non-probe child, the cluster's parent is the row) and a flatter fixture
- * would not exercise that.
+ * observer so the hook can arm and so a "resize" can be driven one report at a
+ * time, and every rect/`clientWidth` the hook reads so there is a geometry to
+ * measure. The DOM here mirrors `ActionBar`'s — sentinel, band, row, cluster,
+ * probe — because the hook navigates it structurally.
  *
- * What is pinned is the part that cannot be pinned by `actionBarFit.test.ts`:
- * the rules that keep a *hidden* rung from committing garbage, the loop guard,
- * which element each published variable lands on, and that the previous split is
- * threaded back in so the deadband spans successive resizes.
- *
- * Two cases were removed under ADR-0022 when the resting strip became a
- * full-width card: `--bar-content-measured` and `--dock-more-travel` no longer
- * exist to be published, so "measures the pill from the widest right edge" had no
- * subject left. Nothing they covered went uncovered — the surviving case still
- * pins that `--dock-offset` lands on the parent and `--bar-bleed` on the band,
- * which is the only part of the publishing that a reviewer cannot see is wrong.
+ * What is pinned is what `actionBarFit.test.ts` cannot pin: the rules that keep a
+ * hidden rung from committing garbage, the loop guard, which element each published
+ * variable lands on, and that the previous split is threaded back in so the deadband
+ * spans successive resizes.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
@@ -294,11 +285,9 @@ describe('useActionOverflow', () => {
     });
 
     it('reads nothing at all while hidden, so the cache stays empty', () => {
-      // The abort happens *before* the probe is consulted. That matters because
-      // the probe is the one thing in the band that might still report a stale
-      // non-zero width, and a width cached from a hidden rung is indistinguishable
-      // from a real one forever after. Observable here as: the strip still has to
-      // ask for a probe when it comes back, because it never learned anything.
+      // The abort happens *before* the probe is consulted: a width cached from a
+      // hidden rung is indistinguishable from a real one forever after. Observable
+      // as the strip still asking for a probe when it comes back.
       const fixture = makeFixture({ width: 0 });
       const { result } = mount(fixture);
 
@@ -383,10 +372,8 @@ describe('useActionOverflow', () => {
 
   describe('the published variables', () => {
     it('puts --dock-offset on the parent and --bar-bleed on the band', () => {
-      // The sentinel reads `--dock-offset` and it is the band's *sibling*, so a
-      // value set on the band is invisible to it and the merge finishes early —
-      // silently. This assertion is the only thing standing between that bug and
-      // a reviewer's eye.
+      // The sentinel reads `--dock-offset` and is the band's *sibling*, so a value
+      // set on the band is invisible to it and the merge finishes early, silently.
       // Row children sit at 32/140/248 (100 wide) with the cluster at 356 (50
       // wide), inside a band at x=24 that is 500 wide.
       const fixture = makeFixture({ width: 500 });
@@ -405,13 +392,10 @@ describe('useActionOverflow', () => {
     });
 
     it('publishes the untransformed offset when an ancestor is mid-transform (D-044)', () => {
-      // The Groups rung mounts inside a wrapper running `animate-push-in`
-      // (`transform: translateX(16%)` on its first frame), and this hook's
-      // first pass can land mid-animation. `getBoundingClientRect` reports the
-      // *transformed* box, so a rect-based bleed would briefly include a slice
-      // of that translate on top of the real gutter. `offsetLeft` is a
-      // layout-time value the transform never touches, so the hook reads the
-      // offset chain instead — stubbed here since jsdom does not implement it.
+      // The Groups rung mounts inside a wrapper running `animate-push-in`, and this
+      // hook's first pass can land mid-animation. `getBoundingClientRect` reports the
+      // transformed box, so the hook reads the `offsetLeft` chain instead — a
+      // layout-time value the transform never touches, stubbed here for jsdom.
       const fixture = makeFixture({ width: 500 });
 
       Object.defineProperty(fixture.band, 'offsetLeft', { value: 24, configurable: true });
@@ -433,14 +417,11 @@ describe('useActionOverflow', () => {
     });
 
     it('keeps --dock-offset a layout gap once the band has stuck', () => {
-      // The regression. `bandRect.top - sentinelRect.top` is the rung step while
-      // the strip is in flow and is *how far you have scrolled* once it sticks:
-      // the sentinel keeps travelling and the band does not. Any re-publish
-      // while docked — ticking a row, opening the tier, dragging the panel,
-      // returning to a scrolled rung — used to write that scroll offset into the
-      // sentinel's `view-timeline-inset`, which puts the merge's finish line
-      // that far below the parking line. The strip then pins as an unmerged
-      // floating card, and stays that way: nothing re-publishes at the top.
+      // `bandRect.top - sentinelRect.top` is the rung step while the strip is in
+      // flow and is *how far you have scrolled* once it sticks, since the sentinel
+      // keeps travelling and the band does not. Writing that into the sentinel's
+      // `view-timeline-inset` puts the merge's finish line below the parking line,
+      // and nothing re-publishes at the top to correct it.
       const fixture = makeFixture({ width: 500 });
       mount(fixture);
       expect(fixture.parent.style.getPropertyValue('--dock-offset')).toBe('24px');
@@ -496,10 +477,8 @@ describe('useActionOverflow', () => {
 
   describe('focus recovery', () => {
     it('hands focus to More when the focused action goes behind a closed tier', () => {
-      // The tier is held closed with `inert`, so an overflowing action does not
-      // merely move — it stops being focusable and the browser drops focus to
-      // <body> without a word. On a drag that is a keyboard user losing their
-      // place mid-gesture.
+      // The tier is held closed with `inert`, so an overflowing action stops being
+      // focusable and the browser drops focus to <body> without a word.
       const fixture = makeFixture({ width: 332 });
       const { result } = mount(fixture);
       expect(result.current.inBar).toBe(3);

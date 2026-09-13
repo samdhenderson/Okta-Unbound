@@ -8,8 +8,7 @@
  * this component is presentational plus a local "name" field.
  *
  * Housed in a {@link CollapsibleSection}, open by default only once a preset
- * exists — presets are a power-user feature most admins never touch on their
- * first export, so it stays out of the way until it is relevant.
+ * exists.
  */
 import React, { useState } from 'react';
 import { CollapsibleSection, Select, Input, Button } from '../shared';
@@ -31,9 +30,7 @@ interface PresetControlsProps {
   canSave: boolean;
 }
 
-/**
- * Renders the apply / save / delete preset affordances for the current entity.
- */
+/** Renders the apply / save / delete preset affordances for the current entity. */
 const PresetControls: React.FC<PresetControlsProps> = ({
   presets,
   activePresetId,

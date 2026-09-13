@@ -1,35 +1,15 @@
 /**
- * The rule inventory a memberships **cache hit** ends up holding.
+ * The rule inventory a memberships cache hit ends up holding.
  *
  * `loadMemberships` serves a cached analysis through an early return that skips
- * the fetcher entirely. The inventory is per-hook-instance state written by that
- * fetcher, so the cache-hit path used to leave it unset forever — and every
- * downstream "why does this user not have that group" answer degraded into "the
- * rules targeting this group could not be loaded", a failure that never happened.
+ * the fetcher, and the inventory is per-hook-instance state that fetcher writes.
+ * Two things are pinned:
  *
- * Two things are pinned here:
- *
- * 1. An inventory already in hand is adopted with **no** request at all — the
- *    entity cache and the org snapshot are both local reads, so a cache hit
- *    still costs nothing.
- * 2. Nothing in hand no longer ends the story. The path asks for the rules
- *    listing and publishes what the attempt returned.
- *
- * RETARGETED twice. First for D-029b: "already in hand" used to mean the
- * `shared/rulesCache` storage slot and now means the background-owned org
- * snapshot's `rules` collection (which store answers is pinned by
- * `useUserMemberships.ruleSource.test.tsx`).
- *
- * Then for the certainty ladder's third rung. The second case used to assert
- * that nothing in hand left the inventory `unresolved`, on the reasoning that
- * this path is forbidden from fetching and `unresolved` is the honest answer for
- * an attempt nobody made. Both halves were true and the outcome was still wrong:
- * nothing else on this path ever resolved the state, so a user opened from a
- * warm memberships cache with a cold snapshot reported "not computed" for every
- * membership, permanently, on a fully-loaded screen. The assertion is retargeted
- * to the new boundary rather than relaxed — the fetch is now expected, and its
- * result is what gets published. `unresolved` surviving an attempt would be the
- * bug now.
+ * 1. An inventory already in hand — the org snapshot's `rules` collection — is
+ *    adopted with no request at all, since that is a local read.
+ * 2. Nothing in hand does not end the story: the path asks for the rules listing
+ *    and publishes what the attempt returned. `unresolved` surviving an attempt
+ *    would be a bug, since it reports "not computed" on a fully-loaded screen.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -106,11 +86,9 @@ const rawRule: OktaGroupRule = {
 const rule = formatRuleForDisplay(rawRule, undefined, detectConflicts([rawRule]));
 
 /**
- * Seed the org snapshot's `rules` collection as a completed walk would.
- *
- * The snapshot is IndexedDB the background already filled, so it can be served
- * without any content-script traffic — which is what makes adopt-on-cache-hit
- * legal.
+ * Seed the org snapshot's `rules` collection as a completed walk would. The
+ * snapshot is IndexedDB the background already filled, so it is served with no
+ * content-script traffic.
  */
 const primeSnapshotRules = (rawRules: OktaGroupRule[]): void => {
   const rows = new Map<string, unknown>(

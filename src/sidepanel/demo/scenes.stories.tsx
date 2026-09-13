@@ -4,15 +4,12 @@
  * These are **stages, not tests**. Each export seeds the demo org, mounts the
  * whole side panel, and stops. Nothing here clicks anything: the walking lives
  * in `.storybook/scripts/capture/walks/`, driven from Playwright by
- * `capture/capture.mjs`. See ADR-0043 for why the split, and ADR-0045 for why
- * the walk is now all that Playwright does.
+ * `capture/capture.mjs`.
  *
  * That split is not stylistic. A `play` function cannot scroll a wheel or
- * resize a viewport, and both are load-bearing here — `useStaggerReveal` only
- * cascades rows that actually cross the viewport, and the ActionBar's overflow
- * ladder only re-splits when the panel width really changes. A `play` also
- * blocks Storybook's ready signal behind `waitForAnimations`, which a
- * scroll-driven `.dock-band` holds open for its full five-second ceiling.
+ * resize a viewport, and both are load-bearing here; a `play` also blocks
+ * Storybook's ready signal behind `waitForAnimations`, which a scroll-driven
+ * `.dock-band` holds open for its full five-second ceiling. **Never add one.**
  *
  * Every scene therefore carries:
  * - `motion: 'on'` — the preview decorator suppresses all animation otherwise,
@@ -210,12 +207,9 @@ export const GroupDrilldown: Story = {
 };
 
 /**
- * Scene 2 — preview what a rule is currently holding up.
- *
- * The count of members held by the rule alone is computed by the app's real
- * `summarizeRuleImpact` over the demo memberships, so the number on screen is
- * derived, not written. Deactivating removes none of them (D-052); the panel's
- * copy says so.
+ * Scene 2 — preview what a rule is currently holding up. The count of members held by
+ * the rule alone comes from the app's real `summarizeRuleImpact` over the demo
+ * memberships, so the number on screen is derived, not written.
  */
 export const RuleImpact: Story = {
   beforeEach: async () => {
@@ -224,21 +218,13 @@ export const RuleImpact: Story = {
 };
 
 /**
- * Scene 3 — MFA coverage across a group, one request per member.
+ * Scene 3 — MFA coverage across a group, one request per member. `scanGroupMfa` is
+ * genuinely one `GET /api/v1/users/{id}/factors` per member, so the progress bar is
+ * reporting on work an administrator actually waits for.
  *
- * Replaces an earlier bulk-membership scene that drove the ActivityBar by hand
- * over a surface where nothing was being written. This one is the real thing:
- * `scanGroupMfa` is genuinely one `GET /api/v1/users/{id}/factors` per member,
- * the single job in this app that no query parameter can collapse, and
- * therefore the one place the scheduler's progress bar is reporting on work an
- * administrator actually waits for.
- *
- * The numbers are derived end to end. Factors come from
- * {@link module:sidepanel/demo/factors}, which computes them from each user's
- * own status, employee type and department; the panel then summarizes them with
- * the same `summarizeFactors` a live org would go through. So when the coverage
- * line says how many members have no second factor, that count is a consequence
- * of the org, and filtering the roster to those people returns exactly them.
+ * The numbers are derived end to end: factors come from each user's own status,
+ * employee type and department, and the panel summarizes them with the same
+ * `summarizeFactors` a live org would go through.
  */
 export const MfaCoverage: Story = {
   beforeEach: async () => {
@@ -288,12 +274,8 @@ export const UserComparison: Story = {
 };
 
 /**
- * Scene 5 — why one of the pair has access and the other does not.
- *
- * The same stage as {@link UserComparison}: the film script runs the compare
- * flow as a prologue and this scene's argument starts where that one's ends. It
- * is a separate story rather than a second choreography over the same one
- * because `SCENES` is keyed by story id, and a scene is a stage.
+ * Scene 5 — why one of the pair has access and the other does not. The same stage as
+ * {@link UserComparison}, kept separate because `SCENES` is keyed by story id.
  */
 export const AccessCauses: Story = {
   beforeEach: async () => {
@@ -331,22 +313,11 @@ export const ActionBarShowcase: Story = {
 };
 
 /**
- * The Home tab's working set, seeded so **Pinned** and **Recent** both arrive
- * with rows rather than the tab's own empty-state copy.
- *
- * Reuses the same hero entities the other scenes already made interesting —
- * {@link DEMO_HERO_GROUP_ID} (Engineering - All) and the
- * {@link DEMO_COMPARISON_PAIR} — so a jump-bar id lookup for one of these rows
- * resolves against data the panel already has opinions about, rather than
- * against an entity invented for this scene alone. `Sales - All` fills out the
- * fourth row so neither list is a single entry.
- *
- * Deliberately respects {@link WorkingSetRef}'s actual shape: `kind`, `id`,
- * `name`, an optional `lastPane`, and `lastSeenAt` — no email, no status, no
- * membership, matching what `workingSetStore`'s own module header says this
- * storage is allowed to hold. One row omits `lastPane` on purpose, so the row
- * exercises `WorkingSetRow`'s fallback to the bare kind label rather than
- * `<Kind> · left on <pane>` on every row.
+ * The Home tab's working set, seeded so **Pinned** and **Recent** both arrive with rows
+ * rather than the tab's empty-state copy. It reuses the hero entities the other scenes
+ * already made interesting, and holds only what {@link WorkingSetRef} allows: `kind`,
+ * `id`, `name`, an optional `lastPane`, `lastSeenAt`. One row omits `lastPane` so the
+ * row's fallback to the bare kind label is exercised too.
  */
 function homeWorkingSetSeed(): {
   version: 1;
@@ -402,13 +373,9 @@ function homeWorkingSetSeed(): {
 }
 
 /**
- * Scene 6 — the Home tab: search the org, pick up where you left off, and see
- * what needs fixing.
- *
- * The jump bar, the org findings and the reports card all read the org
- * snapshot the same way the other scenes' tabs do, so this stage needs nothing
- * bespoke for them — `stage()` already seeds it. The one thing no other scene
- * seeds is the working set, so this one does, via {@link homeWorkingSetSeed}.
+ * Scene 6 — the Home tab: search the org, pick up where you left off, and see what
+ * needs fixing. `stage()` seeds the org snapshot the jump bar and reports read; the one
+ * thing no other scene seeds is the working set, via {@link homeWorkingSetSeed}.
  */
 export const Home: Story = {
   beforeEach: async () => {

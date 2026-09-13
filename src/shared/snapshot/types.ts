@@ -1,18 +1,15 @@
 /**
  * @module shared/snapshot/types
- * @description Shapes for the background-owned org snapshot (ADR-0040).
+ * @description Shapes for the background-owned org snapshot.
  *
  * Kept separate from the store so the sync engine, the panel read path and the
- * store's own tests can share one vocabulary without importing IndexedDB code.
+ * store's own tests share one vocabulary without importing IndexedDB code.
  */
 
 /**
- * The collections the snapshot holds.
- *
- * Deliberately does **not** include group membership: it is the largest and most
- * personal collection in an org, and the questions ADR-0040 exists to answer are
- * served by counts (`expand=stats`) rather than by member lists. Adding it is a
- * separate decision with its own retention argument.
+ * The collections the snapshot holds. Group membership is **not** among them:
+ * it is the largest and most personal collection in an org, and the snapshot's
+ * questions are served by counts (`expand=stats`) instead.
  */
 export type SnapshotCollection = 'groups' | 'apps' | 'rules' | 'appGroups';
 
@@ -25,12 +22,9 @@ export const SNAPSHOT_COLLECTIONS: readonly SnapshotCollection[] = [
 ] as const;
 
 /**
- * One stored entity.
- *
- * The Okta entity is nested under `entity` rather than spread across the record so
- * that a field named `id` or `origin` in a future Okta payload can never collide
- * with the compound key. `entity` holds the **zod-parsed** row (ADR-0006), never a
- * raw response body.
+ * One stored entity. The Okta payload is nested under `entity` rather than
+ * spread, so an Okta field named `id` or `origin` can never collide with the
+ * compound key. `entity` holds the zod-parsed row, never a raw response body.
  */
 export interface SnapshotRecord<T = unknown> {
   /** Org origin this row belongs to, e.g. `https://example.okta.com`. */
@@ -44,8 +38,8 @@ export interface SnapshotRecord<T = unknown> {
 }
 
 /**
- * Per-`(origin, collection)` sync bookkeeping — the record that decides which of
- * ADR-0040's three sync modes may run next.
+ * Per-`(origin, collection)` sync bookkeeping — the record that decides which
+ * sync mode may run next.
  */
 export interface SyncMeta {
   /** Org origin. */
@@ -69,7 +63,7 @@ export interface SyncMeta {
   watermark: string | null;
   /**
    * The row count Okta last reported via `x-total-count`, or `null` when it has
-   * never been observed. `null` is **unknown**, never zero (ADR-0040 §7).
+   * never been observed. `null` is **unknown**, never zero.
    */
   itemCount: number | null;
   /**
@@ -78,96 +72,66 @@ export interface SyncMeta {
    */
   cursor: string | null;
   /**
-   * Epoch millis the in-progress full walk began, or `null` when none is.
-   *
-   * This is the **mark** half of the walk's mark-and-sweep reconciliation: every
-   * row a walk writes is stamped with this value, and on completion every row
-   * older than it is swept, because a full walk returns every row the org still
-   * has. A resumed walk reuses the same value, which is what makes resuming
-   * correct without having to remember which ids earlier pages returned.
+   * Epoch millis the in-progress full walk began, or `null` when none is. The
+   * **mark** half of mark-and-sweep: every row the walk writes is stamped with
+   * it, and on completion every older row is swept. A resumed walk reuses the
+   * same value, so resuming needs no memory of which ids earlier pages returned.
    */
   walkStartedAt: number | null;
   /**
    * Whether this org honours `search=lastUpdated gt`. `null` means not yet
-   * probed; `false` means the org full-walks from here on (ADR-0040 §4).
+   * probed; `false` means the org full-walks from here on.
    */
   deltaSupported: boolean | null;
   /**
    * Whether the last walk finished. A partial snapshot must never be served as
-   * the whole org (ADR-0040 §7), so readers check this rather than assuming.
+   * the whole org, so readers check this rather than assuming.
    */
   complete: boolean;
   /**
    * The failing page's HTTP status from this collection's most recent sync
-   * attempt (`WalkOutcome.status`, D-068), or `null` when that attempt
-   * succeeded or reported no status.
+   * attempt (`WalkOutcome.status`), or `null` when that attempt succeeded or
+   * reported no status.
    *
-   * Overwritten on **every** sync attempt, success or failure — never merged
-   * or left stale. A collection that failed with 403 an hour ago and has since
-   * synced cleanly must not go on claiming a permission problem: the panel's
-   * `unavailableNote` (`components/home/orgFigures.ts`) reads this to name a
-   * 401/403 specifically, and a stale value here would be a wrong claim to an
-   * admin, not just an outdated one.
+   * Overwritten on **every** sync attempt, success or failure — never merged or
+   * left stale, because `components/home/orgFigures.ts` reads it to name a
+   * 401/403 to an admin.
    */
   status: number | null;
   /**
    * The `CollectionSpec.parseVersion` the stored rows were last **completely**
-   * walked at, or absent when that is not knowable (ADR-0066).
+   * walked at, or absent when that is not knowable. It records what the walk
+   * asked Okta for and what it did with the answer — never the database layout
+   * (`DB_VERSION`) and never what a reader does with a row it has. A mismatch
+   * makes the next sync attempt a full walk, once; rows stay readable meanwhile.
    *
-   * It records what the walk asked Okta for and what it did with the answer —
-   * never the database layout (that is `DB_VERSION`, which does not move for
-   * this) and never what a reader does with a row it already has. A mismatch
-   * against the current spec makes the next sync attempt for this collection a
-   * full walk, once; the rows are neither deleted nor hidden while it runs.
+   * **`undefined` means the same as `null`: not knowable, treated as a
+   * mismatch.** Read it through `readParseVersion`, so the two spellings of "no
+   * version" collapse in one place.
    *
-   * **Optional, and `undefined` means the same as `null`: not knowable, treated
-   * as a mismatch.** Every record written before ADR-0066 landed genuinely
-   * lacks the field, so the type models its absence rather than pretending a
-   * value was stored. Version 0 is not knowable retroactively, so those orgs get
-   * exactly one upgrade walk per collection on the release that adopts this.
-   * Read it through `readParseVersion` rather than directly, so the two
-   * spellings of "no version" collapse in one place.
-   *
-   * Written **only when a walk completes**, alongside {@link complete} and
-   * {@link lastFullWalkAt}. An interrupted walk must not mark itself upgraded:
-   * half a collection at the new version is exactly the state ADR-0066 exists to
-   * make impossible.
+   * Written **only when a walk completes**: half a collection at the new version
+   * would be indistinguishable from a whole one.
    */
   parseVersion?: number | null;
   /**
    * For a **sharded** collection, the shard keys already walked under the
-   * current {@link walkStartedAt} mark.
-   *
-   * A sharded walk is N independent walks — one per app, for `appGroups` — so
-   * `cursor` cannot express its progress: there is no single next-page URL. This
-   * is the resume unit instead. An interruption costs at most the shards in
-   * flight rather than all N, and a resumed walk re-uses the same mark so its
-   * sweep still covers what the earlier shards wrote.
-   *
-   * Empty for every single-URL collection, which resume by `cursor`.
+   * current {@link walkStartedAt} mark. A sharded walk is N independent walks
+   * with no single next-page URL, so the shard is the resume unit instead of
+   * `cursor`. Empty for every single-URL collection.
    */
   completedShards: string[];
 }
 
 /**
- * The verdict of a drift check.
- *
- * `unknown` exists because a missing `x-total-count` is an absence of evidence,
- * not evidence of agreement — collapsing it into `in-sync` would let a snapshot
- * that has silently diverged go unchecked forever.
+ * The verdict of a drift check. `unknown` is distinct from `in-sync` because a
+ * missing `x-total-count` is an absence of evidence, not evidence of agreement.
  */
 export type DriftVerdict = 'in-sync' | 'drifted' | 'unknown';
 
 /**
  * Separator between a shard key and an entity id in a sharded collection's
- * storage key.
- *
- * Defined here rather than at either end because both the sync engine (which
- * composes the key) and the panel read path (which takes it apart to recover
- * which app an assignment belongs to) depend on the same grammar. Two copies of
- * a key format is one copy too many.
- *
- * `::` cannot occur inside an Okta id — they are alphanumeric — so the split is
+ * storage key, shared by the sync engine that composes it and the read path
+ * that takes it apart. `::` cannot occur inside an Okta id, so the split is
  * unambiguous.
  */
 export const SHARD_KEY_SEPARATOR = '::';
@@ -175,9 +139,7 @@ export const SHARD_KEY_SEPARATOR = '::';
 /**
  * Recover the shard and entity halves of a sharded collection's storage key.
  *
- * @param id - A stored record's id.
- * @returns The two halves, or `null` when the id is not a sharded key — which
- * is the honest answer for every single-URL collection's rows.
+ * @returns The two halves, or `null` when the id is not a sharded key.
  */
 export function splitShardedId(id: string): { shardKey: string; entityId: string } | null {
   const at = id.indexOf(SHARD_KEY_SEPARATOR);

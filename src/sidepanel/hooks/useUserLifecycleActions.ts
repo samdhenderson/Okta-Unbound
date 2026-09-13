@@ -53,13 +53,7 @@ const SUCCESS_MESSAGES: Record<LifecycleAction, string> = {
   resetPassword: 'Password reset email sent successfully.',
 };
 
-/**
- * Hook backing the Users tab's lifecycle actions and their confirmation modal.
- *
- * @param options - See {@link UseUserLifecycleActionsOptions}.
- * @returns The pending-action state (for the confirm modal), `isLifecycleLoading`,
- *   and `confirmLifecycleAction` to execute the armed action.
- */
+/** Hook backing the Users tab's lifecycle actions and their confirmation modal. */
 export function useUserLifecycleActions({
   targetTabId,
   selectedUser,
@@ -78,7 +72,7 @@ export function useUserLifecycleActions({
   const confirmLifecycleAction = useCallback(async () => {
     if (!selectedUser || !pendingLifecycleAction) return;
 
-    // Capture before clearing so success message lookup still works
+    // Capture before clearing, so the success-message lookup still works.
     const action = pendingLifecycleAction;
     setIsLifecycleLoading(true);
     setPendingLifecycleAction(null);
@@ -97,7 +91,7 @@ export function useUserLifecycleActions({
       if (result.success) {
         onResult({ text: SUCCESS_MESSAGES[action], type: 'success' });
 
-        // Refresh user status cheaply without reloading memberships
+        // Refresh the user's status cheaply, without reloading memberships.
         if (action !== 'resetPassword') {
           const refreshed = await getUserById(selectedUser.id);
           if (refreshed) {

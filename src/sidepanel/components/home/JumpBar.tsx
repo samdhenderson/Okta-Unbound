@@ -3,41 +3,20 @@
  * @description The Home tab's first region: one input that resolves an id or
  * searches names and emails.
  *
- * Presentational. All of the behaviour — the three-character floor, the
- * no-request-until-Enter rule for ids, snapshot-first resolution — belongs to
- * {@link module:sidepanel/hooks/useJumpResolver}, and this component renders
- * whatever that hook is currently reporting.
+ * Presentational — the three-character floor, the no-request-until-Enter rule
+ * for ids, and snapshot-first resolution all belong to
+ * {@link module:sidepanel/hooks/useJumpResolver}.
  *
- * ## The footnote is a fact, not a slogan
+ * After an id resolves, the footnote states what it actually cost: `0 requests`
+ * when the local org snapshot answered, `1 request` when Okta had to.
  *
- * After an id resolves, the footnote states what it actually cost — `0 requests`
- * when the local org snapshot answered, `1 request` when Okta had to. The design
- * specified a fixed "1 request"; the snapshot makes that untrue about half the
- * time, and a cost line that is sometimes wrong is worse than none.
+ * The results list renders whenever the resolver is holding rows, not only in
+ * `results` mode, so a refining search does not unmount and replay the stagger.
+ * The id-cost footnote is not held — it is a claim about a finished resolution.
  *
- * ## Results are held across a refining search
- *
- * The list is rendered whenever the resolver is holding rows — not only in
- * `results` mode. A committed search leaves that mode while it runs, and
- * unmounting the list on that transition is what made refining a query flash:
- * the rows vanished, `.rise-in-stagger` replayed, and the panel visibly rebuilt
- * itself for a query still being typed. The spinner in the field's trailing slot
- * already says a newer answer is on the way; the older answer stays until it is
- * replaced. The id-cost footnote is not held — it is a claim about a finished
- * resolution, so it hides the moment one is superseded.
- *
- * ## No `PageHeader`, and no helper line
- *
- * Home deliberately has no page header — one could only say "Home" — so this bar
- * is the first thing in the scroller.
- *
- * It carried a line under it explaining the two behaviours ("ids resolve
- * exactly · names and emails search the org"). That line was removed: it sat
- * between the field and its results, pushing the working set and the org
- * findings down the panel to explain a distinction the placeholder now states
- * and the bar demonstrates on first use. Nothing is lost that the reader needed
- * *before* typing — an id still resolves on Enter, a name still searches, and
- * the cost footnote still reports what a resolution actually spent.
+ * Home has no `PageHeader` (one could only say "Home"), so this bar is the first
+ * thing in the scroller, and there is no helper line under it: the placeholder
+ * states the distinction the bar demonstrates on first use.
  */
 import React, { useRef } from 'react';
 import { IconButton, Input, LoadingSpinner } from '../shared';
@@ -77,11 +56,9 @@ const JumpBar: React.FC<JumpBarProps> = ({
   const isBusy = jump.mode === 'searching' || jump.mode === 'resolving';
 
   // Rows survive a refining search. `mode` leaves `results` the moment a new
-  // query is committed, and unmounting the list on that transition is what makes
-  // a refined search flash: the answers vanish, the stagger replays, and the
-  // reader watches the panel rebuild itself for a query they are still typing.
-  // The spinner in the trailing slot already says a newer answer is coming, so
-  // the older one stays put until it is replaced.
+  // query is committed, and unmounting the list there makes the answers vanish
+  // and the stagger replay mid-query. The spinner already says a newer answer is
+  // coming, so the older one stays until it is replaced.
   const showResults = jump.results.length > 0 && (jump.mode === 'results' || isBusy);
 
   const handleClear = () => {

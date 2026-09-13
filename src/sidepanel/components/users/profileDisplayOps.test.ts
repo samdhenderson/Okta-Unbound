@@ -14,14 +14,11 @@ import type { ProfileDisplayConfig } from '../../../shared/storage/profileDispla
 import type { AttributeDescriptor } from './profileAttributes';
 
 /**
- * Unit tests for the profile-display transforms, retargeted from
- * `ProfileDisplayModal.test.tsx` when the modal was replaced by inline editing:
- * the placement, boundary, delete, rename, add and whole-map assertions all
- * describe these functions now, not a dialog.
+ * Unit tests for the profile-display transforms.
  *
  * The fixture is deliberately *interleaved* — the two Identity attributes are
- * separated in `attrOrder` by an uncategorized one — so a move that stepped to
- * the flat-array neighbour instead of the section neighbour cannot pass.
+ * separated in `attrOrder` by an uncategorized one — so a move that stepped to the
+ * flat-array neighbour instead of the section neighbour cannot pass.
  */
 const attribute = (
   name: string,

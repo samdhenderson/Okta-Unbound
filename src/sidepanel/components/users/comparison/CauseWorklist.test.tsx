@@ -6,15 +6,12 @@ import type { AccessCause, UndeterminedReason } from './accessCause';
 import type { LeafClauseNode } from '../../../../shared/rules/explainExpression';
 
 /**
- * Phase 3.7 — the cause worklist.
+ * The cause worklist. Fixtures are hand-built rather than produced by
+ * `classifyAccessCauses`, because the view is what is under test.
  *
- * Fixtures are hand-built rather than produced by `classifyAccessCauses`: the view
- * is what is under test, and the classifier is a separate seam that currently
- * returns `cannot-determine` for everything.
- *
- * The load-bearing property pinned below is that **`cannot-determine` never folds
- * into another group, is never hidden, and is never styled as a failure** — not
- * even as a single row beside a large one.
+ * The load-bearing property pinned below: **`cannot-determine` never folds into
+ * another group, is never hidden, and is never styled as a failure** — not even as
+ * a single row beside a large one.
  */
 
 const failing = (
@@ -185,9 +182,8 @@ describe('CauseWorklist — rows', () => {
 
     expect(screen.getByText('1 failing clause')).toBeInTheDocument();
     expect(screen.getByText('user.department == "Platform"')).toBeInTheDocument();
-    // The row now renders through `ClauseLedgerClause`, which surfaces the
-    // attribute read as a `path → value` line rather than a "Resolved value:"
-    // caption — the same evidence, in the ledger's own shape.
+    // The row renders through `ClauseLedgerClause`, which surfaces the attribute
+    // read as a `path → value` line.
     expect(screen.getByText('user.department')).toBeInTheDocument();
     expect(screen.getByText('"Support"')).toBeInTheDocument();
   });

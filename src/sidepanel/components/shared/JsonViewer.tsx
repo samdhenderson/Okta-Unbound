@@ -1,16 +1,13 @@
 /**
  * @module sidepanel/components/shared/JsonViewer
- * @description Response viewer with a Shape/Redacted/Raw switcher, built for the API Explorer.
+ * @description Response viewer with a Shape/Redacted/Raw switcher, built for the
+ * API Explorer.
  *
- * A pure presentational component: it owns only which view is active, never how
- * the redacted or shape data was produced — the caller (`useApiExplorer`) computes
- * `redacted`/`shape` up front via `redact.ts`/`shapeInference.ts` and hands them in
- * alongside the untouched `raw` value.
+ * Presentational: it owns only which view is active. The caller (`useApiExplorer`)
+ * computes `redacted`/`shape` via `redact.ts`/`shapeInference.ts`.
  *
- * Opens on **Shape** (the values-free view) rather than Redacted or Raw, since it
- * is the one view immune to any gap in the pattern-based redaction — the safer
- * default for a tool whose purpose is preparing data to leave the extension. Raw
- * carries an explicit warning strip so it never gets mistaken for the redacted view.
+ * Opens on Shape, the values-free view immune to any gap in pattern-based
+ * redaction. Raw carries a warning strip so it is never mistaken for Redacted.
  */
 import React, { useState } from 'react';
 import Tabs from './Tabs';

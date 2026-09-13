@@ -24,9 +24,8 @@ describe('oktaIdKind', () => {
   });
 
   it('does not lowercase — Okta ids are case-sensitive', () => {
-    // Same id with the body case flipped is a *different* id, not the same one.
-    // Both are shape-valid, so both classify; the point is that neither is
-    // normalised into the other.
+    // Same id with the body case flipped is a *different* id: both are shape-valid,
+    // and neither is normalised into the other.
     const upper = fakeId('00g');
     const lower = upper.slice(0, 3) + upper.slice(3).toLowerCase();
     expect(oktaIdKind(upper)).toBe('group');
@@ -70,11 +69,9 @@ describe('oktaIdKind', () => {
 
 describe('agreement with the redaction prefix table', () => {
   // `redact.ts` keeps its own prefix table, for the opposite purpose: hiding ids
-  // rather than reaching them. The two lists deliberately differ — redaction
-  // covers kinds this app cannot browse, and this module covers `0pr`, which
-  // redaction does not. What must NOT drift is the id *shape* both assume, and
-  // the classification of the prefixes they share. Asserted behaviourally so
-  // neither module has to import the other.
+  // rather than reaching them. The two lists differ by design; what must NOT drift
+  // is the id *shape* both assume and the classification of shared prefixes.
+  // Asserted behaviourally so neither module imports the other.
 
   it.each(['00g', '00u', '0oa'])(
     'treats %s as an id in the same shape redaction recognises',
@@ -86,9 +83,8 @@ describe('agreement with the redaction prefix table', () => {
   );
 
   it('documents the one prefix redaction does not cover', () => {
-    // Group rule ids are reachable but not redacted. That is not a leak — the
-    // logging rule permits identifiers — but if `redact.ts` ever gains `0pr`,
-    // this expectation flips and the reader is told to reconcile the two tables.
+    // Group rule ids are reachable but not redacted (the logging rule permits
+    // identifiers). If `redact.ts` gains `0pr`, this expectation flips.
     const ruleId = fakeId('0pr');
     expect(oktaIdKind(ruleId)).toBe('rule');
     expect(redactJson({ id: ruleId }).redactedCount).toBe(0);

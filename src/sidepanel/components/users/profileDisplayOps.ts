@@ -3,31 +3,13 @@
  * @description Every edit the inline profile-display editor can make, expressed as
  * a pure transform from one {@link ProfileDisplayConfig} to the next.
  *
- * Pure and I/O-free, like its neighbour
- * {@link module:sidepanel/components/users/profileAttributeBlocks}: no React, no
- * DOM, nothing persisted. The editor owns a draft config and calls these; the
- * components stay dumb, and the interesting rules stay testable in one file.
- *
- * Two invariants earn this module its existence.
- *
- * **A map patch is always whole.** `useProfileDisplayConfig`'s `mergeRecord` takes
- * every *known* attribute from the patch alone, so a one-key `assign` or `hidden`
- * patch does not update one attribute — it un-files every other one. Every
- * transform here emits the complete map via {@link completeAssign} /
- * {@link completeHidden}, which is the only way a call site can be prevented from
- * re-introducing that bug.
- *
- * **`attrOrder` is partitioned in section order.** The stored order is one flat
- * array while the pane renders sections, so a naive index into it steps over
- * attributes belonging to other categories. Rather than teach every caller to
- * index within a section, the transforms that can disturb placement rewrite
- * `attrOrder` as the concatenation of each section's members in
- * {@link sectionOrder} order — after which the flat array and the render agree by
- * construction.
- *
- * Security: category names, attribute names and attribute values are untrusted
- * tenant data and frequently PII. Nothing here logs, and nothing leaves this
- * module but the config the caller passed in, transformed.
+ * Two invariants earn this module its existence. **A map patch is always whole**:
+ * `useProfileDisplayConfig`'s `mergeRecord` takes every known attribute from the
+ * patch alone, so a one-key patch un-files every other attribute — hence
+ * {@link completeAssign} / {@link completeHidden}. **`attrOrder` is partitioned in
+ * section order**: the stored order is one flat array while the pane renders
+ * sections, so every transform that can disturb placement rewrites `attrOrder` as
+ * the concatenation of each section's members in {@link sectionOrder} order.
  */
 import type {
   ProfileDisplayCategory,
@@ -48,15 +30,9 @@ export type AttributeStep = 'up' | 'down' | 'prev-section' | 'next-section';
 
 /**
  * Derive a stable kebab-case key from an admin-typed category name, keeping it
- * unique against the keys already in use.
- *
- * Keys are derived rather than randomised so the same name yields the same key
- * on any machine — which is what makes a story or a test able to assert on the
- * emitted patch at all. A name with no key-safe characters (e.g. one written
- * entirely in a non-Latin script) falls back to a positional key.
- *
- * @param name - The name the admin typed.
- * @param taken - Keys already used by existing categories.
+ * unique against `taken`. Derived rather than randomised so the same name yields
+ * the same key on any machine; a name with no key-safe characters falls back to a
+ * positional key.
  */
 export function categoryKeyFor(name: string, taken: ReadonlySet<string>): string {
   const slug =
@@ -85,11 +61,8 @@ function resolveTarget(config: ProfileDisplayConfig, key: string): string {
 
 /**
  * Every attribute name once, in the admin's order — the configured order first,
- * then anything the org has grown since the config was written.
- *
- * Mirrors `buildAttributeBlocks`: an attribute the config never placed is
- * appended rather than dropped, so the repartitioned `attrOrder` covers exactly
- * the attributes that exist.
+ * then anything the org has grown since. Mirrors `buildAttributeBlocks`: an
+ * unplaced attribute is appended rather than dropped.
  */
 function orderedNames(
   config: ProfileDisplayConfig,
@@ -107,7 +80,6 @@ function orderedNames(
 /**
  * Rewrite `attrOrder` as each section's members, concatenated in section order.
  *
- * @param config - The config whose `assign`/`categories` are already final.
  * @param names - Every attribute name once, in the order to preserve *within* a
  *   section.
  */
@@ -123,18 +95,12 @@ function partition(config: ProfileDisplayConfig, names: readonly string[]): stri
 }
 
 /**
- * The complete attribute-to-category map, covering every attribute on the
- * profile.
- *
+ * The complete attribute-to-category map, covering every attribute on the profile.
  * Whole rather than partial because the store merges a record patch by taking
- * every *known* attribute from the patch alone: a one-key map does not leave the
- * others alone, it un-files them. Assignments to a category that no longer exists
- * resolve to {@link UNCATEGORIZED}, matching what the pane already renders.
+ * every known attribute from the patch alone. An assignment to a category that no
+ * longer exists resolves to {@link UNCATEGORIZED}.
  *
- * @param attributes - Every attribute on this profile — the set the map must cover.
- * @param config - The config the current assignments are read from.
  * @param overrides - Placements to apply on top, keyed by attribute name.
- * @returns A map with one entry per attribute in `attributes`.
  */
 export function completeAssign(
   attributes: readonly AttributeDescriptor[],
@@ -152,15 +118,10 @@ export function completeAssign(
 
 /**
  * The complete attribute-to-hidden map, covering every attribute on the profile —
- * including the visible ones, written explicitly as `false`.
+ * including the visible ones, written explicitly as `false`. Same merge trap as
+ * {@link completeAssign}.
  *
- * Same merge trap as {@link completeAssign}: a patch naming only the attribute
- * just toggled would make every other attribute visible again.
- *
- * @param attributes - Every attribute on this profile — the set the map must cover.
- * @param config - The config the current visibility is read from.
  * @param overrides - Visibility to apply on top, keyed by attribute name.
- * @returns A map with one entry per attribute in `attributes`.
  */
 export function completeHidden(
   attributes: readonly AttributeDescriptor[],
@@ -177,15 +138,9 @@ export function completeHidden(
 }
 
 /**
- * The sections the editor renders, in order: the admin's categories, then
- * Uncategorized.
- *
+ * The sections the editor renders: the admin's categories, then Uncategorized.
  * Uncategorized is appended rather than stored so it can never be renamed,
- * reordered, or deleted — it is the block that guarantees no attribute can drop
- * out of sight.
- *
- * @param config - The config being edited.
- * @returns Categories in their configured order, with the Uncategorized section last.
+ * reordered, or deleted.
  */
 export function sectionOrder(config: ProfileDisplayConfig): ReadonlyArray<ProfileDisplayCategory> {
   return [...config.categories, { key: UNCATEGORIZED, name: UNCATEGORIZED_LABEL }];
@@ -194,12 +149,9 @@ export function sectionOrder(config: ProfileDisplayConfig): ReadonlyArray<Profil
 /**
  * The attribute names filed under one section, in the admin's order.
  *
- * @param config - The config being read.
- * @param key - A category key, or {@link UNCATEGORIZED}.
  * @returns `attrOrder` filtered to that section. An attribute with no assignment,
  *   or one filed under a since-deleted category, counts as Uncategorized — the
- *   same fallback `buildAttributeBlocks` applies, so the editor and the pane
- *   never disagree about where a row lives.
+ *   same fallback `buildAttributeBlocks` applies.
  */
 export function namesInSection(config: ProfileDisplayConfig, key: string): string[] {
   const section = resolveTarget(config, key);
@@ -207,11 +159,9 @@ export function namesInSection(config: ProfileDisplayConfig, key: string): strin
 }
 
 /**
- * Where an attribute sits *within its own section*, which is the only position an
- * admin can see and the only one an announcement can honestly quote.
+ * Where an attribute sits *within its own section* — the only position an admin
+ * can see, and so the only one an announcement may quote.
  *
- * @param config - The config being read.
- * @param name - The attribute's Okta name.
  * @returns The zero-based index in its section, or `-1` when `attrOrder` does not
  *   mention the attribute.
  */
@@ -221,20 +171,13 @@ export function indexOfAttribute(config: ProfileDisplayConfig, name: string): nu
 
 /**
  * Move one attribute into a section at a given position — the single transform
- * behind both a pointer drop and a keyboard move.
+ * behind both a pointer drop and a keyboard move. Emits the whole `assign` map
+ * and repartitions `attrOrder`.
  *
- * Emits the whole `assign` map, and rewrites `attrOrder` as the concatenation of
- * every section's members in {@link sectionOrder} order, so the flat array can
- * never disagree with what is rendered.
- *
- * @param config - The config being edited.
- * @param attributes - Every attribute on this profile — the set `assign` must cover.
- * @param name - The attribute's Okta name.
- * @param targetKey - The destination category key, or {@link UNCATEGORIZED}. A key
- *   that names no existing category lands the attribute in Uncategorized.
- * @param index - The destination position within that section, clamped to the
- *   section's bounds once the attribute has been lifted out of its old place.
- * @returns A new config. The input is never mutated.
+ * @param targetKey - The destination category key. One that names no existing
+ *   category lands the attribute in Uncategorized.
+ * @param index - The destination position within that section, clamped once the
+ *   attribute has been lifted out of its old place.
  */
 export function placeAttribute(
   config: ProfileDisplayConfig,
@@ -263,14 +206,8 @@ export function placeAttribute(
 /**
  * Move one attribute by a single keyboard step.
  *
- * @param config - The config being edited.
- * @param attributes - Every attribute on this profile — the set `assign` must cover.
- * @param name - The attribute's Okta name.
- * @param direction - Which step to take (see {@link AttributeStep}).
  * @returns A new config, or **the same config object** when the step has nowhere
- *   to go — the first row of the first section pressing `up`, the last of the
- *   last pressing `down`. A no-op is returned unchanged rather than as an equal
- *   copy so a caller can tell "moved" from "at the edge" without diffing.
+ *   to go, so a caller can tell "moved" from "at the edge" without diffing.
  */
 export function stepAttribute(
   config: ProfileDisplayConfig,
@@ -331,12 +268,10 @@ export function stepAttribute(
 /**
  * Move one category to a new position in the section list.
  *
- * @param config - The config being edited.
- * @param key - The category's stable key.
  * @param index - Destination index among the categories, clamped. Uncategorized is
  *   not in that list and stays pinned last.
- * @returns A new config with `attrOrder` repartitioned into the new section order.
- *   Unchanged when `key` names no category.
+ * @returns A new config with `attrOrder` repartitioned. Unchanged when `key` names
+ *   no category.
  */
 export function moveCategory(
   config: ProfileDisplayConfig,
@@ -355,14 +290,9 @@ export function moveCategory(
 }
 
 /**
- * Rename one category.
+ * Rename one category. The key is left alone: every `assign` entry points at it,
+ * so re-deriving it would orphan the category's membership.
  *
- * The key is deliberately left alone: it is what every `assign` entry points at,
- * so a rename that re-derived it would orphan the category's whole membership.
- *
- * @param config - The config being edited.
- * @param key - The category's stable key.
- * @param name - The new admin-facing label.
  * @returns A new config. Unchanged when `key` names no category.
  */
 export function renameCategory(
@@ -380,12 +310,9 @@ export function renameCategory(
 }
 
 /**
- * Append a new, empty category.
+ * Append a new, empty category, keyed by {@link categoryKeyFor}.
  *
- * @param config - The config being edited.
  * @param name - The name the admin typed; trimmed. An empty name adds nothing.
- * @returns A new config whose last category carries a key derived by
- *   {@link categoryKeyFor} and unique against the existing ones.
  */
 export function addCategory(config: ProfileDisplayConfig, name: string): ProfileDisplayConfig {
   const label = name.trim();
@@ -398,19 +325,13 @@ export function addCategory(config: ProfileDisplayConfig, name: string): Profile
 }
 
 /**
- * Delete one category, returning its attributes to Uncategorized.
+ * Delete one category, returning its attributes to Uncategorized. `hidden` is not
+ * touched, so the delete stays reversible: every attribute it held is still on
+ * screen, one block further down.
  *
- * `hidden` is not touched, and that is the load-bearing half: a category that took
- * its attributes off the profile with it would be a destructive action wearing an
- * editing action's clothes. Deleting a category is a reversible act — every
- * attribute it held is still on screen, one block further down.
- *
- * @param config - The config being edited.
- * @param attributes - Every attribute on this profile — the set `assign` must cover.
- * @param key - The category's stable key.
- * @returns A new config with the category gone, a whole `assign` map in which its
- *   members read {@link UNCATEGORIZED}, and `attrOrder` repartitioned. Unchanged
- *   when `key` names no category.
+ * @returns A new config with the category gone, its members reading
+ *   {@link UNCATEGORIZED}, and `attrOrder` repartitioned. Unchanged when `key`
+ *   names no category.
  */
 export function deleteCategory(
   config: ProfileDisplayConfig,
@@ -433,12 +354,8 @@ export function deleteCategory(
 /**
  * Flip one attribute's visibility in the profile pane.
  *
- * @param config - The config being edited.
- * @param attributes - Every attribute on this profile — the set `hidden` must cover.
- * @param name - The attribute's Okta name.
- * @returns A new config carrying the whole `hidden` map. Placement is untouched:
- *   a hidden attribute keeps its row in the editor, because an attribute you
- *   cannot find is an attribute you cannot bring back.
+ * @returns A new config carrying the whole `hidden` map. Placement is untouched —
+ *   a hidden attribute keeps its row in the editor so it can be brought back.
  */
 export function toggleHidden(
   config: ProfileDisplayConfig,

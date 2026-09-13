@@ -2,25 +2,16 @@
  * @module sidepanel/components/rules/RulesListPanel
  * @description The Rules tab's list region: loading, empty, and populated states.
  *
- * Wraps a {@link ScrollableList} of {@link RuleCard}s and picks the right empty state:
- * "no rules loaded" vs. "nothing matches the search/filter". The populated list is
- * staggered in via `.rise-in-stagger`, the same reveal `AppsListPanel` uses.
+ * Wraps a {@link ScrollableList} of {@link RuleCard}s and picks the right empty
+ * state — "no rules loaded" vs. "nothing matches the search/filter". The
+ * populated list is staggered in via `.rise-in-stagger`. Each card opens the
+ * rule's own rung, whose verbs live on that rung's `ActionBar`.
  *
- * Each card opens the rule's own rung. It used to carry four write verbs inside a
- * disclosure instead; those are the rung's `ActionBar` now (ADR-0030 §2, ADR-0039), so
- * this panel brokers one callback where it brokered four.
- *
- * Loading draws a row `Skeleton`, not a spinner. This reverses an earlier call
- * here that a rule card is "variable-height, so there is no honest placeholder to
- * draw" — that was wrong about its own component. Cards always load **collapsed**,
- * and a collapsed {@link RuleCard} is a fixed `p-4` header (status dot, title,
- * subtitle, chevron); the variable height only appears once a user expands one,
- * which cannot happen before the list exists. `variant="row" size="lg"` is that
- * header's shape.
- *
- * `Skeleton`'s `label` carries the announcement `loadingMessage` used to, as
- * visually-hidden text in a `role="status"` node, so the deep-link variant
- * ("Loading requested rule…") is still announced and still findable by `getByText`.
+ * Loading draws a row `Skeleton`, not a spinner: cards always load **collapsed**,
+ * and a collapsed {@link RuleCard} is a fixed `p-4` header, which is what
+ * `variant="row" size="lg"` draws. `Skeleton`'s `label` carries the
+ * announcement in a `role="status"` node, so the deep-link variant ("Loading
+ * requested rule…") is still announced and findable by `getByText`.
  *
  * `selectedRuleIds`/`onToggleSelect` are brokered straight to each `RuleCard`. The
  * caller (`RulesTab`) owns `useRungSelection('rule', rules, …)` against the **full**

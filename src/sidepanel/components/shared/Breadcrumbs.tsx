@@ -1,14 +1,11 @@
 /**
  * @module sidepanel/components/shared/Breadcrumbs
- * @description Breadcrumb trail for in-tab sub-navigation — the display half of `useViewStack`.
+ * @description Breadcrumb trail for in-tab sub-navigation — the display half of
+ * `useViewStack`.
  *
- * Renders an ordered `nav > ol` of crumbs separated by a chevron. Every crumb
- * except the last is an actionable link back up the trail; the last is the current
- * view and is rendered as plain text carrying `aria-current="page"`.
- *
- * Shapes exactly to the `trail` returned by
- * {@link sidepanel/hooks/useViewStack.useViewStack}, so a tab shell can pass it
- * straight through — but it takes a plain item list, so any caller can use it.
+ * Every crumb but the last is a link back up the trail; the last is the current
+ * view, rendered as text with `aria-current="page"`. The item shape matches the
+ * `trail` from {@link sidepanel/hooks/useViewStack.useViewStack}.
  */
 import React from 'react';
 import Icon from '../shared/Icon';

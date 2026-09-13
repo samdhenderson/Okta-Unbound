@@ -2,9 +2,8 @@
  * @module sidepanel/components/groups/GroupListItemSignal
  * @description The one-line signal region of a group row: source meter, member count, facts.
  *
- * The row's redesign folded the old three-item metrics strip (members / rules /
- * dates) into this single line, so the numbers live *inside* the state encoding
- * rather than beside it. It carries, in order:
+ * The numbers live *inside* the state encoding rather than beside it. The line
+ * carries, in order:
  *
  * 1. the compact member-source meter — rendered **only** when a breakdown has
  *    already been computed elsewhere (see

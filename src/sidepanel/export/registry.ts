@@ -3,15 +3,12 @@
  * @description Auto-assembles the available {@link EntityExport} descriptors.
  *
  * Every module under `./descriptors/` that default-exports an
- * {@link EntityExport} (whole-org), an array of them, or a `(deps) => …` factory
- * (search-to-select) is registered automatically via `import.meta.glob`.
- * **Adding an export is adding one descriptor file — nothing here changes**, which
- * keeps the fan-out conflict-free (no shared registry edit).
+ * {@link EntityExport}, an array of them, or a `(deps) => …` factory is
+ * registered automatically via `import.meta.glob`. Adding an export is adding
+ * one descriptor file — nothing here changes.
  *
- * The array form exists for sibling descriptors that share a row shape and a
- * join — the three snapshot-sourced reports (ADR-0065) — so they can live in one
- * file instead of three that only re-export each other. It changes nothing for
- * the eleven endpoint descriptors, which still default-export one object each.
+ * The array form is for sibling descriptors that share a row shape and a join,
+ * so they can live in one file.
  */
 
 import type { EntityExport } from './types';
@@ -50,11 +47,8 @@ export function buildRegistry(deps: ExportApiDeps): Record<string, EntityExport>
 }
 
 /**
- * Descriptors for rendering the entity hub, sorted by display name for a stable
- * order independent of filesystem glob ordering.
- *
- * @param registry - The map returned by {@link buildRegistry}.
- * @returns Descriptors sorted by `displayName`.
+ * Descriptors for the entity hub, sorted by display name so the order does not
+ * depend on filesystem glob ordering.
  */
 export function listDescriptors(registry: Record<string, EntityExport>): EntityExport[] {
   return Object.values(registry).sort((a, b) => a.displayName.localeCompare(b.displayName));

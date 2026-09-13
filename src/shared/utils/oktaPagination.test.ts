@@ -38,8 +38,7 @@ describe('OKTA_PAGE_SIZE', () => {
   });
 });
 
-// Behavior-parity cases for parseNextLink, mirroring the original
-// useOktaApi/utilities.test.ts coverage against the moved implementation.
+// parseNextLink: Link-header parsing.
 describe('parseNextLink', () => {
   it('returns null when the header is missing', () => {
     expect(parseNextLink()).toBeNull();
@@ -74,8 +73,7 @@ describe('parseNextLink', () => {
   });
 });
 
-// Behavior-parity cases for the guarded nextPageUrl, mirroring the original
-// useOktaApi/utilities.test.ts coverage against the moved implementation.
+// nextPageUrl: the termination guard.
 describe('nextPageUrl', () => {
   const cur = '/api/v1/groups/rules?limit=200';
   const nextHeader =
@@ -265,9 +263,9 @@ describe('fetchAllPages', () => {
   });
 
   // Okta drops the admin console's private `expand=group-rules` from its
-  // rel="next" link, so page 2+ would arrive without the embed. `preserveParams`
-  // re-applies it. It is opt-in precisely so the other ten fetchAllPages call
-  // sites keep issuing byte-identical URLs.
+  // rel="next" link, so page 2+ would arrive without the embed.
+  // `preserveParams` re-applies it, opt-in so every other call site keeps
+  // issuing byte-identical URLs.
   describe('preserveParams', () => {
     const firstUrl = '/api/v1/groups/00gFAKE1/users?limit=200&expand=group-rules';
     const droppedNext = '/api/v1/groups/00gFAKE1/users?limit=200&after=cursor2';
@@ -326,9 +324,8 @@ describe('fetchAllPages', () => {
       expect(request).toHaveBeenNthCalledWith(2, page2Url);
     });
 
-    // The blast-radius guard for the other ten fetchAllPages call sites: they
-    // omit the option, so every URL they issue must be exactly what Okta handed
-    // back, byte for byte.
+    // Call sites that omit the option must issue exactly what Okta handed back,
+    // byte for byte.
     it('leaves URLs byte-for-byte unchanged for callers that omit the option', async () => {
       const opaqueNext = '/api/v1/users?limit=200&after=a%2Bb%3D&filter=status+eq+%22ACTIVE%22';
       const routes = {

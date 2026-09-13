@@ -1,13 +1,7 @@
 /**
  * @module content/userHandlers
- * @description User-oriented message handlers for the content script.
- *
- * Covers resolving the current user's info (API-first with page-scrape fallback).
- * Every network call routes through the same-origin fetch primitive; user records
- * are zod-validated at the boundary.
- *
- * @see `content/apiRequest` for the transport primitive.
- * @see `content/index` for message routing.
+ * @description Resolves the current page's user, API-first with a page-scrape
+ * fallback for the name. Records are zod-validated at the boundary.
  */
 
 import type { MessageResponse, UserInfo, UserStatus } from '../shared/types';
@@ -46,14 +40,12 @@ export async function handleGetUserInfo(): Promise<MessageResponse<UserInfo>> {
     let userEmail: string | undefined;
     let userStatus: UserStatus | undefined;
 
-    // Fetch user details from API (prioritize API over page scraping)
     log.debug('Fetching user details from API');
     try {
       const response = await handleMakeApiRequest(`/api/v1/users/${userId}`, 'GET');
       if (response.success) {
         const user = parseOkta(oktaUserSchema, response.data, 'GET /api/v1/users/{id}');
         const profile = user.profile;
-        // Use API data for the full name (firstName + lastName)
         userName = `${profile.firstName || ''} ${profile.lastName || ''}`.trim();
         userEmail = profile.email;
         userStatus = user.status;
@@ -67,7 +59,6 @@ export async function handleGetUserInfo(): Promise<MessageResponse<UserInfo>> {
       log.warn('Failed to fetch user details from API', e);
     }
 
-    // Fallback to page scraping if API didn't provide a name
     if (!userName) {
       userName = extractUserNameFromPage() || undefined;
       log.debug('Extracted userName from page (fallback)', { found: Boolean(userName) });

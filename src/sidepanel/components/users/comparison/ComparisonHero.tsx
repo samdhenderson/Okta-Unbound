@@ -2,26 +2,14 @@
  * @module sidepanel/components/users/comparison/ComparisonHero
  * @description Compact header naming both users, with their overall Jaccard match as a standard overlap bar.
  *
- * ## Why this is a bar and not a split screen
+ * The percentage uses the same full-width `h-2 rounded-full` track every other
+ * proportion in the extension does, rather than a split screen: at side-panel
+ * width two `1fr` columns cannot hold an avatar, a label, a name and an email.
+ * The bar is `aria-hidden` because it duplicates the percentage rendered as text
+ * above it, so nothing is conveyed by width or colour alone.
  *
- * The first cut laid the two users out as a `grid-cols-[1fr_auto_1fr]` split screen
- * with the match percentage in a chip between them. In a side panel each `1fr`
- * column is roughly 150px, which is not enough for an avatar plus a label plus a
- * name plus an email — so the chip was pushed out of the panel and the two sides
- * overflowed instead of truncating.
- *
- * The percentage is now rendered in the idiom every other proportion in this
- * extension already uses — a full-width `h-2 rounded-full` track with a filled
- * span (`ComparisonOverviewTab.ProportionStack`, `members/AttributeFacet`'s spread
- * bar) — which has no minimum width to fight over and reads the same as the bars
- * beside it on the Overview tab.
- *
- * The bar itself is `aria-hidden`: it duplicates the percentage rendered as text
- * immediately above it, so nothing here is conveyed by width or colour alone.
- *
- * Display names and emails are end-user-controllable Okta data. They are rendered
- * as React text (escaped), truncate rather than overflow, and carry the untruncated
- * value on `title`; nothing here is logged.
+ * Display names and emails are untrusted Okta data: escaped React text,
+ * truncated rather than overflowing, full value on `title`, never logged.
  */
 import React from 'react';
 import { initialsOf, hueFromId } from '../../../../shared/utils/userDisplay';
@@ -42,10 +30,9 @@ interface ComparisonHeroProps {
   /** Overall similarity as a whole percent (0–100), shown as the bar's fill. */
   similarity: number;
   /**
-   * What the percentage actually covers, when that is less than everything —
-   * `"groups only"` while the app half could not be read. Appended to the `Match`
-   * label so the qualifier travels with the number rather than sitting elsewhere
-   * on the page; omitted, the label reads plain `Match`.
+   * What the percentage covers when that is less than everything — `"groups
+   * only"` while the app half could not be read. Appended to the `Match` label so
+   * the qualifier travels with the number; omitted, the label reads `Match`.
    */
   scopeNote?: string;
   /** When true, renders placeholder glyphs instead of the match percentage. */
@@ -55,8 +42,6 @@ interface ComparisonHeroProps {
 /**
  * Comparison header: both users on one line, then the overall match as a labelled
  * percentage over a standard overlap bar.
- *
- * @param props - See {@link ComparisonHeroProps}.
  */
 const ComparisonHero: React.FC<ComparisonHeroProps> = ({
   contextUser,
@@ -81,11 +66,10 @@ const ComparisonHero: React.FC<ComparisonHeroProps> = ({
         {isLoading ? '· ·' : scopeNote ? `Match · ${scopeNote}` : 'Match'}
       </span>
       {/*
-        The percentage cannot be allowed to decide how much width the label beside
-        it gets (D-053a). It reserves its widest state (`100%`) so the loading
-        placeholder occupies the same box as the value, it is `shrink-0` so it is
-        never the side that gives, and it is `tabular-nums` so `11%` and `88%` are
-        the same width as each other.
+        The percentage must not decide how much width the label beside it gets. It
+        reserves its widest state (`100%`) so the loading placeholder occupies the
+        same box, is `shrink-0` so it never gives, and is `tabular-nums` so `11%`
+        and `88%` are the same width.
       */}
       <StableWidth reserve="100%" align="end" className="shrink-0">
         <span
@@ -115,13 +99,9 @@ const ComparisonHero: React.FC<ComparisonHeroProps> = ({
 
 /**
  * One user: a per-user gradient avatar (hue derived from the user id) plus the
- * side's label and display name. Mirrored when `align` is `right`.
- *
- * The email is deliberately not given its own line — at side-panel width it
- * truncated to a few useless characters — but stays reachable as the name's
- * `title`, which is also what recovers a truncated name.
- *
- * The `hsl()` avatar gradient is a documented dynamic-color raw-style exception.
+ * side's label and display name. Mirrored when `align` is `right`. The email
+ * rides on the name's `title` rather than taking a line that would truncate to
+ * nothing. The `hsl()` gradient is the dynamic-colour raw-style exception.
  */
 const UserSide: React.FC<{
   user: OktaUser;

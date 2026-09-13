@@ -3,17 +3,11 @@
  * @description The Home tab's second region: what you pinned, and what you were
  * just looking at.
  *
- * ## The empty state is the point, not a fallback
- *
- * A cold panel has nothing pinned and nothing recent, and the obvious move is to
- * render nothing at all. That is wrong here: the pin lives in the corner of a
- * detail header, which is a place nobody looks until they know something is
- * there. So an empty **Pinned** list holds its space and says how to fill it —
- * the section is the only surface that can teach the affordance, and it can only
- * do that by existing before it has content.
- *
- * **Recent** is different. It fills itself the first time you open anything, so
- * it needs no instructions and is simply absent until it has rows.
+ * An empty **Pinned** list holds its space and says how to fill it, because the
+ * pin lives in the corner of a detail header where nobody looks until they know
+ * it is there — this section is the only surface that can teach the affordance.
+ * **Recent** fills itself the first time you open anything, so it is simply
+ * absent until it has rows.
  */
 import React from 'react';
 import Eyebrow from '../shared/Eyebrow';

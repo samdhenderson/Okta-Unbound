@@ -2,8 +2,6 @@
  * @module sidepanel/components/shared/OpenInOktaLink
  * @description Shared "Open in Okta" deep link into the Admin Console for an entity.
  *
- * A single, consistent affordance replacing the three ad-hoc Okta links that used
- * to live in the context banner, group overview footer, and user profile card.
  * Renders nothing when the org origin (or any part of the target) is unknown, so
  * callers can drop it in unconditionally. The target is an
  * {@link module:shared/utils/oktaUrl.OktaAdminTarget}, which is what forces an
@@ -40,12 +38,6 @@ const sizeClasses: Record<'sm' | 'md', string> = {
  * Renders a bordered "Open in Okta" link that opens the entity's Admin Console
  * page in a new tab. Returns `null` when the target URL cannot be built — a
  * missing origin or id, or, for an app, a missing app type key.
- *
- * @example
- * ```tsx
- * <OpenInOktaLink oktaOrigin={oktaOrigin} target={{ type: 'group', id: groupId }} />
- * <OpenInOktaLink oktaOrigin={oktaOrigin} target={{ type: 'app', id: app.id, name: app.name }} />
- * ```
  */
 const OpenInOktaLink: React.FC<OpenInOktaLinkProps> = ({
   oktaOrigin,

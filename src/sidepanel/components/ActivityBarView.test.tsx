@@ -1,14 +1,12 @@
 /**
  * Tests for ActivityBarView — the pure presentation of the unified activity bar.
  *
- * This bar replaces the two overlapping bottom bars (scheduler status + operation
- * progress). The tests pin the properties the redesign is meant to guarantee:
+ * The properties pinned here:
  *  - a SINGLE bar with a slim persistent idle state,
- *  - STABLE layout — the identity cluster, the standing slot and the action area are
- *    always in the DOM, so values appearing/disappearing never reflows the row (the
- *    old jank),
- *  - one Cancel affordance that is enabled exactly when there is something to cancel
- *    (an active operation or a non-empty queue) and reflects the cancelling state.
+ *  - STABLE layout — the identity cluster, the standing slot and the action area
+ *    are always in the DOM, so appearing values never reflow the row,
+ *  - one Cancel affordance, enabled exactly when there is something to cancel (an
+ *    active operation or a non-empty queue) and reflecting the cancelling state.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
@@ -62,10 +60,9 @@ describe('ActivityBarView', () => {
   it('renders a single slim bar when idle: status only, no operation', () => {
     renderView(idleView());
     expect(screen.getByTestId('activity-status-label')).toHaveTextContent('Ready');
-    // The standing slot is mounted even with nothing to say. The org-wide
-    // `remaining/limit` pair that used to sit here is gone: one number standing
-    // in for a per-family quantity is the confusion ADR-0059 exists to end, and
-    // every lane in the rack now draws its own (ADR-0072).
+    // The standing slot is mounted even with nothing to say. There is no org-wide
+    // `remaining/limit` pair: the quantity is per-family, and every lane in the
+    // rack draws its own.
     expect(screen.getByTestId('activity-standing')).toBeInTheDocument();
     // No operation name / progress when idle.
     expect(screen.queryByTestId('activity-operation-name')).not.toBeInTheDocument();
@@ -138,11 +135,9 @@ describe('ActivityBarView', () => {
         opFailed: 2,
       }),
     );
-    // A failure is the one thing in this cluster a reader has to act on, so it
-    // survives. `done` was `current / total` restated, and `active` was a
-    // scheduler-internal changing several times a second that every lane in the
-    // rack already draws — the same argument that removed the "Active" tile
-    // before it (ADR-0072).
+    // A failure is the one thing in this cluster a reader has to act on, so it is
+    // the only count kept: `done` restates `current / total`, and `active` is a
+    // scheduler-internal every lane in the rack already draws.
     expect(screen.getByTestId('activity-failed')).toHaveTextContent('2 failed');
     expect(screen.getByTestId('activity-progress-counter')).toHaveTextContent('20 / 30');
     expect(screen.queryByTestId('activity-op-breakdown')).not.toBeInTheDocument();
@@ -156,9 +151,8 @@ describe('ActivityBarView', () => {
   });
 
   it('carries the queue depth on the lane that owns it, not as one org-wide figure', () => {
-    // Retargeted from the `Queue` slot. A single queue number could not say
-    // *which* family was backed up, which is the question the rack answers — so
-    // the depth now lives on the lane whose budget it will spend.
+    // A single queue number cannot say *which* family is backed up, so the depth
+    // lives on the lane whose budget it will spend.
     renderView(
       idleView({
         queueLength: 7,
@@ -223,9 +217,8 @@ describe('ActivityBarView', () => {
   });
 
   it('flags a low rate-limit budget in a word, on the lane that is low', () => {
-    // Retargeted from the org-wide `Rate` slot's `data-low`. Colour is never the
-    // carrier: a red figure is indistinguishable from a black one to a share of
-    // readers, and headroom running out is the one thing here worth acting on.
+    // Colour is never the carrier: a red figure is indistinguishable from a black
+    // one to a share of readers, and headroom running out is worth acting on.
     renderView(
       idleView({
         buckets: [
@@ -270,10 +263,8 @@ describe('ActivityBarView', () => {
     expect(actions).toHaveTextContent(/cancel/i);
   });
 
-  // The bar used to hide this toggle above 640px, on the reasoning that a wide
-  // panel has room for the full row. Room is not consent: the band is docked over
-  // the content at every width, so the way to give the space back is offered at
-  // every width too.
+  // The band is docked over the content at every width, so the way to give the
+  // space back is offered at every width too.
   it('offers the collapse toggle with no width or prop gating it', () => {
     render(<ActivityBarView view={idleView()} onCancel={vi.fn()} onToggleCollapse={vi.fn()} />);
     expect(screen.getByRole('button', { name: /hide extra activity stats/i })).toBeInTheDocument();
@@ -299,7 +290,7 @@ describe('ActivityBarView', () => {
       expect(screen.getByTestId('activity-processed-compact')).toHaveTextContent('118');
       expect(screen.getByTestId('activity-processed-compact')).toHaveTextContent('3 failed');
       // …but the expanded header's clusters are not rendered in the condensed
-      // layout, which is a single line by contract (ADR-0008).
+      // layout, which is a single line by contract.
       expect(screen.queryByTestId('activity-standing')).not.toBeInTheDocument();
       expect(screen.queryByTestId('activity-status-label')).not.toBeInTheDocument();
       expect(screen.queryByTestId('activity-buckets')).not.toBeInTheDocument();
@@ -377,11 +368,10 @@ describe('ActivityBarView', () => {
 });
 
 /**
- * The bucket section is the one thing in the bar whose height depends on org
- * state, so it is the one place the ADR-0008 no-reflow contract could newly be
- * broken. These pin the rule at the bar level: a scheduler that has seen nothing
- * costs nothing, and once it has seen something every bucket it tracks gets a
- * lane — no filter, no cap, nothing summarised away (ADR-0072).
+ * The bucket section is the one part of the bar whose height depends on org state,
+ * so it is where the no-reflow contract could break. A scheduler that has seen
+ * nothing costs nothing, and once it has seen something every bucket it tracks
+ * gets a lane — no filter, no cap, nothing summarised away.
  */
 describe('per-bucket headroom', () => {
   const NOW = FIXED_NOW;
@@ -401,7 +391,7 @@ describe('per-bucket headroom', () => {
   }
 
   it('adds no bucket section at all when the scheduler has seen nothing', () => {
-    // An idle bar is exactly as slim as it was before ADR-0060.
+    // An idle bar stays slim.
     render(<ActivityBarView view={idleView()} onCancel={vi.fn()} />);
 
     expect(screen.queryByTestId('activity-buckets')).not.toBeInTheDocument();
@@ -493,9 +483,8 @@ describe('per-bucket headroom', () => {
   });
 
   it('draws no per-bucket lanes when condensed, and draws them when expanded', () => {
-    // Bars are expanded-only. A lane a few pixels wide is not a smaller version
-    // of the rack, it is an unreadable one — so the condensed tree omits them
-    // entirely rather than shrinking them.
+    // Bars are expanded-only: the condensed tree omits lanes entirely rather than
+    // shrinking them to an unreadable width.
     const view = idleView({
       buckets: [
         bucket({ bucket: '/api/v1/users', queued: 20, lastActiveAt: FIXED_NOW - 1_000 }),
@@ -513,9 +502,8 @@ describe('per-bucket headroom', () => {
 });
 
 /**
- * The ledger and the timeline. Both are conditional sections, and both are
- * conditional for the same reason: an idle bar must render at exactly the height
- * it renders today (ADR-0008).
+ * The ledger and the timeline. Both are conditional for the same reason: an idle
+ * bar must render at exactly the height it renders today.
  */
 describe('ActivityBarView operation ledger', () => {
   function bucket(overrides: { bucket: string } & Partial<ActivityView['buckets'][number]>) {

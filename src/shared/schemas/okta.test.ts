@@ -528,13 +528,10 @@ describe('isProfileSourceApp (features on oktaAppListItemSchema)', () => {
   });
 
   /*
-   * The shape that produced the bug, reduced from a real Custom Identity Source
-   * row (fake ids). `signOnMode` is `null` — an identity source has no sign-on
-   * mode — and the field was `z.string().optional()`, which accepts `undefined`
-   * and rejects `null`. `parseOktaList` drops a row that fails validation, so
-   * the org's own profile source vanished from every user's app list: the Apps
-   * pane lost an app, and the editability gate lost the only fact that locks a
-   * `PROFILE_MASTER` attribute. ADR-0037.
+   * A Custom Identity Source row (fake ids). `signOnMode` is `null` — an identity
+   * source has no sign-on mode — and `parseOktaList` drops a row that fails
+   * validation, so a strict field here would vanish the org's own profile source
+   * from every user's app list.
    */
   it('keeps an identity-source app whose signOnMode is null, and reads it as a source', () => {
     const identitySource = {
@@ -745,11 +742,9 @@ describe('extractAppGrantGroupId (_embedded.user._links.group.href)', () => {
   });
 });
 
-// D-085: Okta's `GroupRuleStatus` has three values, not two. The schema admitted
-// only `ACTIVE | INACTIVE`, so once D-065 put every rules walk behind it, an
-// `INVALID` rule — Okta's own signal that a rule references something that no
-// longer exists — failed validation and was dropped with only a count in a debug
-// warning. `INVALID` is the one status a rules surface most needs to show.
+// Okta's `GroupRuleStatus` has three values, not two. `INVALID` — Okta's signal
+// that a rule references something that no longer exists — must validate, or
+// every rules walk silently drops the one status a rules surface most needs.
 describe('oktaGroupRuleSchema status vocabulary (D-085)', () => {
   /** A minimal rules row, with the status under test. */
   const ruleWith = (status: string) => ({

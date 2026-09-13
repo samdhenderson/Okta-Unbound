@@ -2,14 +2,11 @@
  * @module sidepanel/components/users/profileDisplayStoryFixture
  * @description The one profile every customize-mode story and test is built on.
  *
- * Shared rather than copied because the fixture is *deliberately interleaved* —
- * the two Identity attributes are separated in `attrOrder` by an uncategorized
- * one — so a reorder that swapped with the visual neighbour instead of the
- * section neighbour cannot pass anywhere. A per-file copy would drift out of
- * that shape within a change or two.
+ * The fixture is deliberately interleaved — the two Identity attributes are
+ * separated in `attrOrder` by an uncategorized one — so a reorder that swapped
+ * with the visual neighbour instead of the section neighbour cannot pass.
  *
- * Security: every value here is a placeholder. No real org URL, id, or address
- * appears in this repo, including in fixtures.
+ * Every value here is a placeholder; no real org URL, id, or address appears.
  */
 import {
   DEFAULT_PROFILE_DISPLAY_CONFIG,

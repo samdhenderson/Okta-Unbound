@@ -3,30 +3,15 @@
  * @description The key to the bucket rack's lanes: what each fill, dash and
  * hatch on a track means.
  *
- * ## Why a legend, when every lane already says it in words
+ * A lane's label line names the state of *that* lane; the legend names the
+ * vocabulary once, so six lanes can be read by shape in one look. It also
+ * carries the one thing no single lane can say — that a pale tail is headroom,
+ * not absence.
  *
- * Because those two channels do different jobs. A lane's label line names the
- * state of *that* lane — "4 running · 61 queued" — and it is what makes the rack
- * readable with the patterns ignored entirely. The legend names the *vocabulary*,
- * once, so a reader can learn the track's grammar and then read six lanes by
- * shape at a glance instead of six label lines in sequence. Comparing families is
- * the whole reason the rack exists (ADR-0059); a legend is what makes the
- * comparison happen in one look rather than six.
- *
- * It also carries the one thing no single lane can say: that a pale tail is
- * *headroom*, not absence. A track drawn against remaining budget has a
- * meaningful empty part, and nothing in a lane's own words explains that.
- *
- * ## What the swatches are and are not
- *
- * Each swatch is `aria-hidden`; the text beside it carries the meaning. So the
- * legend costs a screen-reader user nothing and tells them nothing they are
- * missing — every magnitude it keys is already in each lane's accessible name.
- * It is decoration in the accessibility tree and information in the visual one,
- * which is the correct split for a key.
+ * Each swatch is `aria-hidden` and the text beside it carries the meaning, since
+ * every magnitude it keys is already in each lane's accessible name.
  *
  * @see `./hatches` — the patterns this names.
- * @see `ADR-0072` — the lane grammar being keyed.
  */
 import React from 'react';
 import { COOLDOWN_HATCH, QUEUED_DASHES, UNKNOWN_HATCH } from './hatches';
@@ -51,11 +36,8 @@ const Key: React.FC<{
 );
 
 /**
- * Render the rack's key.
- *
- * Wraps rather than scrolls: on a narrow panel it becomes two short rows, which
- * costs a few pixels once, where a horizontal scroller would hide half the
- * vocabulary behind a gesture nobody knows to make.
+ * Render the rack's key. Wraps rather than scrolls: on a narrow panel it becomes
+ * two short rows, where a horizontal scroller would hide half the vocabulary.
  */
 const RackLegend: React.FC = () => (
   <div

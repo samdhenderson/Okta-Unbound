@@ -2,16 +2,12 @@
  * @module shared/snapshot/orgSnapshotStore.test
  * @description Unit tests for the IndexedDB-backed org snapshot.
  *
- * `fake-indexeddb` is not a dependency of this repo, so `idb`'s `openDB` is
- * mocked with a Map-backed stub implementing exactly the surface the store uses
- * — the approach `presetStore.test.ts` and `profileDisplayStore.test.ts` already
- * take. The store is deliberately written against a small surface
- * (`get`/`put`/`delete`/`getAllFromIndex`/`getAllKeysFromIndex`/`transaction`)
- * partly so this fake can stay honest.
+ * `fake-indexeddb` is not a dependency here, so `idb`'s `openDB` is mocked with
+ * a Map-backed stub implementing exactly the surface the store uses.
  *
- * What these pin is the store's own contract: origin isolation, upsert-by-id,
- * `patchMeta` merging rather than resetting, and the fire-and-forget degradation
- * that turns a broken database into a live fetch rather than a broken panel.
+ * These pin the store's contract: origin isolation, upsert-by-id, `patchMeta`
+ * merging rather than resetting, and the degradation that turns a broken
+ * database into a live fetch rather than a broken panel.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { SyncMeta } from './types';
@@ -194,16 +190,15 @@ describe('sync meta', () => {
     });
   });
 
-  it('round-trips the parse version a completed walk recorded (ADR-0066)', async () => {
+  it('round-trips the parse version a completed walk recorded', async () => {
     await orgSnapshotStore.patchMeta('groups', ORIGIN, { complete: true, parseVersion: 4 });
 
     expect((await orgSnapshotStore.getMeta('groups', ORIGIN)).parseVersion).toBe(4);
   });
 
   it('reads a record written before the parse version existed as carrying none', async () => {
-    // The population in the field today. `getMeta` must not invent a version for
-    // it: absent means *not knowable*, which `snapshotSync` resolves with one
-    // upgrade walk rather than by trusting rows written under an older question.
+    // `getMeta` must not invent a version: absent means not knowable, which
+    // `snapshotSync` resolves with one upgrade walk.
     tables.set(
       'syncMeta',
       new Map([

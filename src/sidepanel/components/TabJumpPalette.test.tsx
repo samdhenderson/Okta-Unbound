@@ -1,28 +1,21 @@
 /**
  * Tests for the ⌘K jump-to palette and the shell-owned shortcut behind it.
  *
- * Two contracts are pinned here:
+ * Three contracts are pinned here:
  *
- * 1. **The palette navigates.** It filters the nine top-level sections by
- *    label, tells you which one you are already on, and hands the chosen id back
- *    through the same `onTabChange` path the icon rail uses before closing.
- * 2. **The keyboard model is roving focus, not a combobox.** The shared `Input`
- *    exposes no `role`/`aria-activedescendant` passthrough, so the palette moves
- *    real focus onto real `<button>` rows instead: Down leaves the field, Up/Down
- *    move within the list, Up off the top returns to the field, and exactly one
- *    row is in the tab order at a time.
+ * 1. **The palette navigates.** It filters the top-level sections by label and
+ *    hands the chosen id back through `onTabChange` before closing.
+ * 2. **The keyboard model is roving focus, not a combobox.** Real focus moves
+ *    onto real `<button>` rows: Down leaves the field, Up/Down move within the
+ *    list, Up off the top returns to the field, and exactly one row is in the
+ *    tab order at a time.
+ * 3. **The entity half is layered on, not merged in.** Sections keep filtering
+ *    synchronously while org results arrive on the container's schedule, both
+ *    live in one flat roving-focus list, and the sections-only palette behaves
+ *    as it did before entity search existed.
  *
- * 3. **The entity half is layered on, not merged in.** Section rows keep
- *    filtering synchronously while org results arrive on the container's
- *    schedule, both live in one flat roving-focus list, and the sections-only
- *    palette — every prop below `onSelect` omitted — behaves exactly as it did
- *    before entity search existed. That last property is why every assertion in
- *    blocks 1 and 2 is unchanged.
- *
- * The shortcut itself is exercised through a harness that wires
- * `useCommandPalette` the way `App` does, because the listener's whole reason for
- * living in the shell is that it must be registered exactly once (ADR-0018 keeps
- * every tab mounted).
+ * The shortcut is exercised through a harness that wires `useCommandPalette`
+ * the way `App` does: the listener must be registered exactly once.
  */
 import React, { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -176,12 +169,8 @@ describe('TabJumpPalette', () => {
   });
 
   describe('keyboard model (roving focus)', () => {
-    // CHARACTERIZED, and moved here from `UserComparisonModal.test.tsx` when that
-    // modal was deleted with the Overview tab. It pinned the same outcome on the
-    // modal this palette replaced, and this is where the behaviour actually
-    // matters: `TabJumpPalette` defers its focus by a tick *because* of it, and a
-    // future "simplify" that passes `autoFocus` to the field instead would put
-    // the caret on Close.
+    // `TabJumpPalette` defers its focus by a tick because of this; passing
+    // `autoFocus` to the field instead would leave the caret on Close.
     it('CHARACTERIZED: shared Modal takes focus first, on the synchronous commit', () => {
       renderPalette();
 
@@ -197,10 +186,8 @@ describe('TabJumpPalette', () => {
       await waitFor(() => expect(field()).toHaveFocus());
     });
 
-    // Addressed by position in TAB_DEFS rather than by tab name: the subject is
-    // the roving-focus model, not which sections happen to exist. Naming rows
-    // pinned the registry's contents to this file, so adding or removing a tab
-    // broke a keyboard test that has nothing to do with either.
+    // Addressed by position in TAB_DEFS rather than by name: the subject is the
+    // roving-focus model, not which sections happen to exist.
     it('moves focus into the list on ArrowDown and back to the field on ArrowUp', async () => {
       renderPalette();
       await waitFor(() => expect(field()).toHaveFocus());
@@ -380,8 +367,7 @@ describe('TabJumpPalette entity search', () => {
   it('renders entity rows under their section headings, after the sections', () => {
     renderWithEntities();
 
-    // Sections keep their place at the top: the palette is still primarily a
-    // jump-to, and the org search is layered under it.
+    // Sections keep their place at the top; org search is layered under them.
     expect(rows()[0]).toHaveTextContent('Home');
     expect(screen.getByText('Groups', { selector: 'li' })).toBeInTheDocument();
     expect(screen.getByText('Users', { selector: 'li' })).toBeInTheDocument();
@@ -405,7 +391,7 @@ describe('TabJumpPalette entity search', () => {
     await waitFor(() => expect(field()).toHaveFocus());
 
     // Down once per section lands on the last one; once more crosses into the
-    // org results. The boundary is the whole point — the two halves are one list.
+    // org results. The two halves are one list.
     await userEvent.keyboard('{ArrowDown}'.repeat(TAB_DEFS.length));
     expect(row(TAB_DEFS[TAB_DEFS.length - 1].label)).toHaveFocus();
 
@@ -441,7 +427,7 @@ describe('TabJumpPalette entity search', () => {
     renderWithEntities();
 
     // Append-only: the sections clause is byte-identical to the sections-only
-    // palette's, which is what keeps the existing assertions above green.
+    // palette's.
     expect(announcement()).toHaveTextContent(`${TAB_DEFS.length} sections available, 2 results`);
   });
 
@@ -492,17 +478,16 @@ describe('TabJumpPalette entity search', () => {
   it('gives an unreachable kind a working Okta link instead of a dead row', () => {
     renderWithEntities({ canReach: () => false, oktaOrigin: 'https://example.okta.com' });
 
-    // Not a disabled row: a control that exists only to refuse is worse than no
-    // control (ADR-0039), so an unreachable kind gets a real route out instead.
+    // Not a disabled row: an unreachable kind gets a real route out instead.
     const links = screen.getAllByRole('link', { name: /Okta/i });
     expect(links).toHaveLength(ENTITY_RESULTS.length);
     for (const link of links) {
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
       expect(link.getAttribute('href')).toMatch(/^https:\/\/example\.okta\.com\//);
     }
-    // And no row claims a destination it cannot reach. (Matched on the label the
-    // reachable form sets, not on loose text — the Okta link's own title says
-    // "Open this group in the Okta Admin Console" and would match a laxer regex.)
+    // No row claims a destination it cannot reach. Matched on the label the
+    // reachable form sets, not loose text — the Okta link's own title would
+    // match a laxer regex.
     expect(rows().some((el) => /\u2014 open in /.test(el.getAttribute('aria-label') ?? ''))).toBe(
       false,
     );
@@ -514,8 +499,7 @@ describe('TabJumpPalette entity search', () => {
 
     await userEvent.type(field(), 'rul');
 
-    // One call per keystroke — the debounce is the resolver's job, not the
-    // palette's, and sections must not wait for it.
+    // One call per keystroke — debouncing is the resolver's job.
     expect(onEntityQueryChange).toHaveBeenLastCalledWith('rul');
     expect(row('Rules')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Groups$/ })).not.toBeInTheDocument();

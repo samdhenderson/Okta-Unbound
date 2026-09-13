@@ -15,41 +15,24 @@
  * membership list should flash once, and {@link UseUsersTabStateReturn.confirmAddToGroup}
  * wraps the modal's confirm so that group is captured before the modal resets itself.
  *
- * {@link App} hides the Users tab rather than unmounting it, so the tab must be
- * inert while hidden: `isActive` is threaded into the three things here that can
- * reach Okta without a click — live user-page detection, the user-search debounce
- * and the Add-to-Group type-ahead (ADR-0018). The user-search debounce is also
- * gated on `nav.isRoot`, so a query typed just before pushing a rung cannot land
- * after the push and clear the user that rung is showing.
+ * {@link App} hides the Users tab rather than unmounting it, so `isActive` is
+ * threaded into the three things here that can reach Okta without a click: live
+ * user-page detection, the user-search debounce and the Add-to-Group type-ahead.
+ * The search debounce is also gated on `nav.isRoot`, so a query typed just
+ * before pushing a rung cannot land after the push and clear that rung's user.
  *
- * ## The detail rung's panes
+ * Two concerns are composed one level out and surfaced as a single field each.
+ * `panes` is {@link sidepanel/hooks/useUserDetailPanes.useUserDetailPanes} —
+ * which of the rung's three panes is on screen, and the loads gated on it — and
+ * `profileEdit` is
+ * {@link sidepanel/hooks/useUsersTabProfileEdit.useUsersTabProfileEdit}, the
+ * draft, the blast-radius prediction and the undo. This file keeps the lift:
+ * `setSelectedUser` is handed in as `onUserUpdated`, because there is no `user`
+ * cache key and the object Okta returns after a save has nowhere else to land.
  *
- * Which of the rung's three panes (Groups / Apps / Profile) is on screen — and
- * the apps and profile-schema loads gated on it — live in
- * {@link sidepanel/hooks/useUserDetailPanes.useUserDetailPanes}, surfaced here as
- * `panes`. It is a separate hook rather than more fields on this one because the
- * pane's own filters and disclosures stay local to their pane; only `pane`
- * itself is read by anything outside the card (the tiered `ActionBar` and the
- * header's apps metric).
- *
- * ## Profile editing
- *
- * Three more hooks hang off the Profile pane — the draft, the blast-radius
- * prediction and the one undo the panel executes — and they are composed one
- * level out in
- * {@link sidepanel/hooks/useUsersTabProfileEdit.useUsersTabProfileEdit} so this
- * file gains a single `profileEdit` field instead of three state machines. What
- * it *does* keep is the lift: `setSelectedUser` is handed in as `onUserUpdated`,
- * because there is no `user` cache key and the object Okta returns after a save
- * has nowhere else to land.
- *
- * ## Sub-navigation
- *
- * The hook also owns the tab's {@link sidepanel/hooks/useViewStack.useViewStack}
- * stack, whose one pushed view is the user comparison (ADR-0016). "Compare" is a
- * push rather than a modal open, so `isCompareOpen` is now derived from the stack
- * (`!nav.isRoot`) and the cross-tab deep link resets the stack before loading its
- * user — a pushed view would otherwise hide the profile that deep link is for.
+ * It also owns the tab's {@link sidepanel/hooks/useViewStack.useViewStack}
+ * stack, whose one pushed view is the user comparison, so `isCompareOpen` is
+ * derived from the stack and a cross-tab deep link resets it before loading.
  */
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -98,14 +81,8 @@ export interface UseUsersTabStateOptions {
 }
 
 /**
- * One pushed view of the Users tab's stack.
- *
- * Two rungs, in this order: a user's **detail** page, and a **comparison**
- * anchored on that user. The detail page used to render inline under the search
- * box, which left the tab with two navigation models at once — a real stack for
- * the comparison, and nothing at all for the page you were actually reading. The
- * header could not name the user you had open, and there was no back affordance
- * (ADR-0030; the Groups tab has drilled in this way since ADR-0016).
+ * One pushed view of the Users tab's stack: a user's **detail** page, then a
+ * **comparison** anchored on that user.
  */
 export type UsersViewEntry =
   | {
@@ -141,13 +118,9 @@ export interface UseUsersTabStateReturn {
   resultMessage: AlertMessageData | null;
   /**
    * The result banner's inline action, when the outcome offers one — today only
-   * the `Undo` after a confirmed profile save.
-   *
-   * Held beside the message rather than inside it, but **only ever written
-   * together with it**: every publisher goes through one setter that clears the
-   * action, so a lifecycle result can never inherit the previous save's Undo
-   * button. There is no toast primitive in this panel; `AlertMessage`'s own
-   * action slot is where an inline verb belongs.
+   * the `Undo` after a confirmed profile save. Written only together with the
+   * message, through one setter that clears it, so a lifecycle result cannot
+   * inherit the previous save's Undo button.
    */
   resultAction: AlertAction | null;
   /** Dismisses the result banner and its action. */
@@ -171,11 +144,9 @@ export interface UseUsersTabStateReturn {
   /** Whether a comparison is the view on screen (the stack's second rung). */
   isCompareOpen: boolean;
   /**
-   * Asks Okta which rules manage one of the selected user's memberships
-   * (ADR-0031). `undefined` when there is no selected user or no connected tab,
-   * which is what hides the per-row "Prove it" action rather than offering one
-   * that cannot work.
-   *
+   * Asks Okta which rules manage one of the selected user's memberships.
+   * `undefined` when there is no selected user or no connected tab, which hides
+   * the per-row "Prove it" action rather than offering one that cannot work.
    * One request per call, so it is only ever invoked from that press.
    */
   proveMembershipSource?: (groupId: string) => Promise<MemberRuleAttribution>;
@@ -195,10 +166,8 @@ export interface UseUsersTabStateReturn {
   addToGroup: ReturnType<typeof useAddToGroup>;
   /**
    * The detail rung's three panes: which one is on screen, and the apps and
-   * profile data each of them loads on first entry. Lives in its own hook
-   * ({@link sidepanel/hooks/useUserDetailPanes.useUserDetailPanes}) because
-   * `pane` is the only piece of that state the rung's neighbours read — the
-   * tiered `ActionBar` and the header's apps metric.
+   * profile data each loads on first entry
+   * ({@link sidepanel/hooks/useUserDetailPanes.useUserDetailPanes}).
    */
   panes: UseUserDetailPanesReturn;
   /**
@@ -209,15 +178,10 @@ export interface UseUsersTabStateReturn {
    */
   profileEdit: UserProfileEditing;
   /**
-   * Publishes a profile save made *outside* the Profile pane — today, the
-   * Compare rung's left column, which edits this same `selectedUser`.
-   *
-   * The same lift {@link UseUsersTabStateReturn.profileEdit} performs
-   * internally, exposed because the Compare rung sits beside the detail rung
-   * rather than inside it. There is no `user` cache key, so a save that is not
-   * lifted leaves every surface showing values Okta no longer holds; that is
-   * also why the Compare view refuses to edit its left column at all when this
-   * is not supplied.
+   * Publishes a profile save made *outside* the Profile pane — today the Compare
+   * rung's left column, which edits this same `selectedUser`. There is no `user`
+   * cache key, so an unlifted save leaves every surface showing values Okta no
+   * longer holds; the Compare view refuses to edit that column without this.
    */
   applySelectedUserUpdate: (user: OktaUser) => void;
   /**
@@ -244,12 +208,7 @@ const viewCrumbLabel = (entry: UsersViewEntry): string =>
 /** Stable breadcrumb key: the same user can appear on both rungs at once. */
 const viewCrumbKey = (entry: UsersViewEntry): string => `${entry.kind}-${entry.userId}`;
 
-/**
- * Hook owning all Users-tab state and the hook wiring between its features.
- *
- * @param options - See {@link UseUsersTabStateOptions}.
- * @returns Everything {@link UsersTab} renders: see {@link UseUsersTabStateReturn}.
- */
+/** Hook owning all Users-tab state and the wiring between its feature hooks. */
 export function useUsersTabState({
   targetTabId,
   selectedUserId,
@@ -261,29 +220,24 @@ export function useUsersTabState({
   const [isLoadingMemberships, setIsLoadingMemberships] = useState(false);
   const [selectedUser, setSelectedUser] = useState<OktaUser | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The banner and its inline action are two pieces of state with one writer.
-  // Every publisher — lifecycle, add-to-group, profile save — goes through
-  // `publishResult`, which clears the action unless the caller passes a new one;
-  // otherwise a suspend result would arrive still wearing the previous save's
-  // Undo button, which would then put values back into a profile nobody was
-  // looking at.
+  // The banner and its inline action are two pieces of state with one writer:
+  // every publisher goes through `publishResult`, which clears the action unless
+  // the caller passes a new one.
   const [resultMessage, setResultMessage] = useState<AlertMessageData | null>(null);
   const [resultAction, setResultAction] = useState<AlertAction | null>(null);
   const publishResult = useCallback((message: AlertMessageData, action?: AlertAction) => {
     setResultMessage(message);
     setResultAction(action ?? null);
   }, []);
-  // Id of the group most recently added via the Add-to-Group modal, so its row in
-  // GroupMembershipsList can play a one-shot success flash (`animate-affirm-flash`)
-  // instead of the confirmation only showing in the banner above the fold.
-  // `pendingAddGroupIdRef` is set synchronously at confirm-click time (before the
-  // modal's own state resets), and read once the add resolves successfully.
+  // Id of the group most recently added, so its row can play a one-shot success
+  // flash. `pendingAddGroupIdRef` is set synchronously at confirm-click time,
+  // before the modal resets its own state, and read once the add resolves.
   const [recentlyAddedGroupId, setRecentlyAddedGroupId] = useState<string | null>(null);
   const pendingAddGroupIdRef = useRef<string | null>(null);
 
-  // Sub-navigation (ADR-0016): the search + profile body stays mounted (hidden) and
-  // the comparison renders as its sibling, so the selected user, their analysed
-  // memberships and the search box all survive a push→pop round trip.
+  // The search + profile body stays mounted (hidden) and the comparison renders
+  // as its sibling, so the selected user, their memberships and the search box
+  // all survive a push→pop round trip.
   const nav = useViewStack<UsersViewEntry>({
     rootLabel: 'User Search',
     getLabel: viewCrumbLabel,
@@ -294,10 +248,9 @@ export function useUsersTabState({
   const isDetailOpen = currentView === 'detail';
   const isCompareOpen = currentView === 'compare';
 
-  // Membership loading + attribution lives in the shared hook (also used by
-  // UserOverview / user comparison). The orchestrator keeps owning the merged
-  // `error` banner and the `isLoadingMemberships` flag via the hook's callbacks,
-  // so last-write-wins across search / auto-load / lifecycle is preserved.
+  // Membership loading + attribution lives in the shared hook; the orchestrator
+  // keeps the merged `error` banner and the `isLoadingMemberships` flag through
+  // its callbacks.
   const { memberships, rules, loadMemberships, clearMemberships } = useUserMemberships({
     targetTabId,
     oktaOrigin,
@@ -305,21 +258,17 @@ export function useUsersTabState({
     onLoadingChange: setIsLoadingMemberships,
   });
 
-  // Debounced user search. The raw `searchUsers` read path (a §8-preserved
-  // scheduler bypass) lives in the hook; a fresh search clears the selected user
-  // and its memberships via `onSearchStart` and reports failures through the tab's
-  // single merged `error` channel.
+  // Debounced user search. A fresh search clears the selected user and its
+  // memberships via `onSearchStart`, and reports failures through the tab's one
+  // merged `error` channel.
   const onSearchStart = useCallback(() => {
     setSelectedUser(null);
     clearMemberships();
   }, [clearMemberships]);
 
-  // Gated on `nav.isRoot` as well as `isActive`: the search box is hidden (not
-  // unmounted) once a rung is pushed, but a keystroke typed just before the push
-  // still leaves the 600ms debounce armed. Left gated on `isActive` alone, that
-  // debounce fires `onSearchStart` after the push and silently clears the very
-  // user whose detail/comparison rung is now on screen. Mirrors the comparison
-  // rung's own `searchEnabled` gate below.
+  // Gated on `nav.isRoot` as well as `isActive`: the search box is hidden, not
+  // unmounted, once a rung is pushed, so a keystroke typed just before the push
+  // would otherwise fire `onSearchStart` after it and clear that rung's user.
   const { searchQuery, setSearchQuery, searchResults, setSearchResults, isSearching } =
     useUsersTabSearch({
       targetTabId,
@@ -329,16 +278,11 @@ export function useUsersTabState({
     });
 
   /**
-   * Put the stack on `user`'s detail rung — **idempotently**.
-   *
-   * The guard is load-bearing, not defensive: a membership reload after an
-   * Add-to-Group re-selects the same user, and the comparison copies a group and
-   * re-selects too. Without it every one of those would push a second detail rung
-   * and stack duplicate breadcrumbs behind the reader.
-   *
-   * Held in a ref rather than read off `nav.currentEntry` so the callback keeps a
-   * stable identity (`useViewStack` documents why reading `currentEntry` in a
-   * callback is a trap), and cleared whenever the stack returns to root.
+   * Put the stack on `user`'s detail rung — **idempotently**. A membership
+   * reload and the comparison's group copy both re-select the same user, and
+   * without the guard each would push a duplicate rung. Held in a ref rather
+   * than read off `nav.currentEntry`, which `useViewStack` documents as a trap,
+   * and cleared whenever the stack returns to root.
    */
   const detailUserIdRef = useRef<string | null>(null);
   const { push: pushView } = nav;
@@ -369,10 +313,8 @@ export function useUsersTabState({
     [targetTabId, loadMemberships, showUserDetail],
   );
 
-  // After adding the user to a group their memberships have changed — drop the
-  // cached analysis so the reload reflects the new group, then flash the row for
-  // the group that was just added (captured in `pendingAddGroupIdRef` at
-  // confirm-click time, before the Add-to-Group modal resets its own state).
+  // Memberships have changed, so drop the cached analysis before reloading, then
+  // flash the row for the group captured in `pendingAddGroupIdRef`.
   const handleUserAddedToGroup = useCallback(
     async (user: OktaUser) => {
       invalidate(cacheKeys.userMemberships(user.id));
@@ -383,9 +325,8 @@ export function useUsersTabState({
   );
 
   // `animate-affirm-flash`'s final keyframe holds `border-color: transparent`
-  // (fill-mode `both`), which would permanently override the row's normal border
-  // once applied — clear the flash after its one-shot duration so the class comes
-  // back off and the row's ordinary border takes over again.
+  // under fill-mode `both`, so the class must come back off after its one-shot
+  // duration or the row's normal border stays overridden.
   useEffect(() => {
     if (!recentlyAddedGroupId) return;
     // Mirrors `--dur-tell` (500ms), the `animate-affirm-flash` duration in
@@ -395,19 +336,14 @@ export function useUsersTabState({
     return () => window.clearTimeout(timer);
   }, [recentlyAddedGroupId]);
 
-  // Compare-modal refresh: after a group is copied onto the selected user, drop the
-  // cached analysis and reload their memberships in place. Crucially this does NOT
-  // touch `selectedUser` or the modal's open state, so adding a group never closes
-  // the comparison or resets the tab — you can keep adding.
   /**
    * Drop the cached analysis for one user and load it again from their *current*
-   * profile.
+   * profile, without touching `selectedUser` or the view stack — so copying a
+   * group from the comparison never closes it.
    *
-   * Takes the user rather than reading `selectedUser`, because the caller that
-   * needs it most has just changed the profile: a profile write's reload has to
-   * classify against the attributes it wrote, and `selectedUser` is whatever the
-   * render this callback was created in closed over. Same id, older attributes,
-   * and the rules are evaluated against the attributes.
+   * Takes the user rather than reading `selectedUser`, because a profile write's
+   * reload must classify against the attributes it just wrote and
+   * `selectedUser` is whatever this callback's render closed over.
    */
   const refreshMembershipsFor = useCallback(
     (user: OktaUser) => {
@@ -422,9 +358,7 @@ export function useUsersTabState({
     refreshMembershipsFor(selectedUser);
   }, [selectedUser, refreshMembershipsFor]);
 
-  // Load the user detected on the page — only when the banner's Load button is
-  // clicked. The raw `getUserDetails` read path (a §8-preserved scheduler bypass)
-  // lives in the hook; orchestrator writes go through these callbacks.
+  // Load the user detected on the page, only on an explicit press.
   const onResetSearch = useCallback(() => {
     setSearchResults([]);
     setSearchQuery('');
@@ -450,9 +384,8 @@ export function useUsersTabState({
     onResetSearch,
   });
 
-  // Fulfil a one-shot `selectedUserId` request (e.g. Overview's "View all groups")
-  // exactly once — load that user + memberships, then clear the request so it can
-  // fire again for a repeat navigation.
+  // Fulfil a one-shot `selectedUserId` request exactly once, then clear it so a
+  // repeat navigation can fire again.
   const requestedUserRef = useRef<string | null>(null);
   const { reset: resetNav } = nav;
   useEffect(() => {
@@ -469,19 +402,8 @@ export function useUsersTabState({
     onUserSelected?.();
   }, [selectedUserId, loadUserById, onUserSelected, resetNav]);
 
-  /*
-    The detected-user banner used to live here: a row inside the tab body offering
-    to load whichever user the admin console had open. It is gone, generalised
-    into the masthead's handoff offer (`useEntityHandoff`), which asks the same
-    question for every detectable kind and costs no row. Accepting it sets
-    `selectedUserId`, which the deep-link effect above already fulfils through
-    `loadUserById` — the exact call the banner's Load button made. Its
-    per-id dismissal moved with it, unchanged in scope.
-  */
-
-  // Clear search and reset to initial state. Also pops the view stack: clearing the
-  // selected user unmounts the comparison's host, and a pushed view with no host
-  // would render an empty screen behind a back button.
+  // Clearing the selected user unmounts the comparison's host, so the stack is
+  // popped too rather than leaving a pushed view with nothing behind it.
   const clearSearch = useCallback(() => {
     setSearchQuery('');
     setSearchResults([]);
@@ -494,8 +416,7 @@ export function useUsersTabState({
     resetNav();
   }, [setSearchQuery, setSearchResults, clearMemberships, resetNav]);
 
-  // Lifecycle actions (suspend / unsuspend / reset password) behind the confirm
-  // modal. The hook owns its own scheduler slice; the orchestrator keeps the result
+  // Lifecycle actions behind the confirm modal. The orchestrator keeps the result
   // banner and patches the selected user's status in place after a refresh.
   const onUserStatusRefresh = useCallback((status: OktaUser['status']) => {
     setSelectedUser((prev) => (prev ? { ...prev, status } : prev));
@@ -508,9 +429,8 @@ export function useUsersTabState({
     onUserStatusRefresh,
   });
 
-  // Add-to-Group modal: debounced group type-ahead + the add itself. The hook owns
-  // its own scheduler slice; on success it refreshes memberships via handleSelectUser
-  // and reports failures through the tab's result banner.
+  // Add-to-Group modal: debounced group type-ahead plus the add. On success it
+  // refreshes memberships; failures go to the tab's result banner.
   const addToGroup = useAddToGroup({
     targetTabId,
     selectedUser,
@@ -520,8 +440,7 @@ export function useUsersTabState({
   });
 
   // Captures the group being confirmed BEFORE the modal resets its own
-  // `selectedGroup` state, so `handleUserAddedToGroup` (fired only on success)
-  // knows which row to flash even after the modal has already closed.
+  // `selectedGroup`, so the success handler knows which row to flash.
   const { selectedGroup, confirmAddToGroup: confirmAddToGroupInner } = addToGroup;
   const confirmAddToGroup = useCallback(() => {
     pendingAddGroupIdRef.current = selectedGroup?.id ?? null;
@@ -534,8 +453,8 @@ export function useUsersTabState({
     setResultAction(null);
   }, []);
 
-  // §8: this orchestrator owns one scheduler-routed read of its own — the
-  // per-membership proof, which needs both the selected user and a live tab.
+  // The one read this orchestrator owns: the per-membership proof, which needs
+  // both a selected user and a live tab.
   const { getMembershipRuleProof } = useOktaApi({ targetTabId: targetTabId ?? null });
   const proveMembershipSource = useMemo(
     () =>
@@ -545,9 +464,8 @@ export function useUsersTabState({
     [selectedUser, targetTabId, getMembershipRuleProof],
   );
 
-  // The detail rung's panes. Both of its loads are gated on their own pane and on
-  // `isActive`, so opening a user pays for Groups only and a hidden tab pays for
-  // nothing (ADR-0018).
+  // The detail rung's panes. Both loads are gated on their own pane and on
+  // `isActive`, so opening a user pays for Groups only.
   const panes = useUserDetailPanes({
     user: selectedUser,
     targetTabId,
@@ -557,14 +475,10 @@ export function useUsersTabState({
     enabled: isActive,
   });
 
-  // Profile editing, composed one hook further out so this file does not grow
-  // three more state machines. `enabled` is the pane gate as well as the tab
-  // gate: a draft is never begun, and a write is never sent, from a pane nobody
-  // is looking at (ADR-0018).
-  //
-  // `setSelectedUser` is the lift the whole flow turns on. There is no `user`
-  // cache key, so the object Okta returns has nowhere else to land and the pane
-  // would keep rendering the values the save just replaced.
+  // `enabled` is the pane gate as well as the tab gate: no draft is begun and no
+  // write is sent from a pane nobody is looking at. `setSelectedUser` is the
+  // lift — there is no `user` cache key, so the object Okta returns after a save
+  // has nowhere else to land.
   const profileEdit = useUsersTabProfileEdit({
     user: selectedUser,
     attributes: panes.attributes,

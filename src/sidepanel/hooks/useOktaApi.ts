@@ -41,17 +41,15 @@ import { createRuleWriteOperations } from './useOktaApi/ruleWrites';
  * wrapped so they toggle `isLoading` and can be aborted via `cancelOperation`.
  *
  * @remarks
- * The options (see `UseOktaApiOptions`) scope every operation to
- * `targetTabId`'s content script and wire the result/progress callbacks. The
- * optional `oktaOrigin` scopes the operations that read the org snapshot
- * imperatively (currently rule impact); omitting it costs those a fetch rather
- * than changing what they answer.
- * `onResult` reports user-facing messages as a single `{ message, type }` object
- * (see `OperationResult`) — the object shape is deliberate: a positional
- * `(message, type)` signature accepts a one-argument handler, which silently drops
- * `type`. Both `onResult` and `onProgress` must be stable
- * (`useCallback`) — they are memo dependencies, so an unstable value defeats the
- * memoization and gives every returned function a new identity each render.
+ * The options (see `UseOktaApiOptions`) scope every operation to `targetTabId`'s
+ * content script and wire the result/progress callbacks. The optional `oktaOrigin`
+ * scopes the operations that read the org snapshot imperatively; omitting it costs
+ * those a fetch rather than changing what they answer.
+ *
+ * `onResult` reports messages as one `{ message, type }` object, so a one-argument
+ * handler cannot silently drop `type`. Both `onResult` and `onProgress` must be
+ * stable (`useCallback`): they are memo dependencies, and an unstable value gives
+ * every returned function a new identity each render.
  *
  * @returns A memoized object of run state (`isLoading`, `isCancelled`,
  *   `cancelOperation`) plus the core, group, user, export, push-group and
@@ -131,11 +129,9 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
     [],
   );
 
-  // Every operation object below is memoized. Without this, each render rebuilds
-  // coreApi and all nine operation objects, so every function this hook returns has
-  // a fresh identity on every render — and any effect that lists one in its deps
-  // re-runs forever. Callers must pass stable onResult/onProgress (useCallback) or
-  // these memos are defeated.
+  // Every operation object below is memoized: without it each render rebuilds
+  // coreApi and all nine, so any effect listing one in its deps re-runs forever.
+  // Callers must pass stable onResult/onProgress or these memos are defeated.
   const coreApi = useMemo(
     () =>
       createCoreApi(targetTabId, checkCancelled, resetCancellation, progressBridge, {
@@ -213,13 +209,10 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
 
       // Core API
       makeApiRequest: coreApi.makeApiRequest,
-      // The reusable "many calls, one tracked operation" wiring (ADR-0009):
-      // start → live counts in the ActivityBar → cancel → complete. Exposed so a
-      // side-panel hook whose fan-out is linear in list length can pay its cost
-      // *visibly* rather than as a silent background burst — `useUserApps`'s
-      // granting-group fallback is the first such caller. Reach for it only when
-      // the work is genuinely a batch; a single request still goes through
-      // `makeApiRequest`.
+      // The reusable "many calls, one tracked operation" wiring: start → live
+      // counts in the ActivityBar → cancel → complete. Use it when a fan-out is
+      // linear in list length, so its cost is paid visibly; a single request still
+      // goes through `makeApiRequest`.
       runOperation: coreApi.runOperation,
       // Audit attribution for side-panel hooks that write their own
       // `AuditLogEntry`. One validated, per-tab-cached `/api/v1/users/me`
@@ -229,8 +222,8 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
 
       // Group operations
       getAllGroupMembers: groupMemberOps.getAllGroupMembers,
-      // One call, one membership, asked only when a reader presses "Prove it"
-      // (ADR-0031). Never run for a list: it is linear in group count.
+      // One call, one membership, asked only when a reader presses "Prove it".
+      // Never run for a list: it is linear in group count.
       getMembershipRuleProof: groupMemberOps.getMembershipRuleProof,
       removeUserFromGroup: groupMemberOps.removeUserFromGroup,
       removeUserFromGroups: groupMemberOps.removeUserFromGroups,
@@ -272,8 +265,8 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       getAppById: appOps.getAppById,
       getAppAssignmentCounts: appOps.getAppAssignmentCounts,
       // Fallback for naming an app's granting group when the
-      // `expand=user/{userId}` embed named none. Linear in app count, so
-      // gate it behind an explicit per-row action, never a list load (ADR-0031).
+      // `expand=user/{userId}` embed named none. Linear in app count, so gate it
+      // behind an explicit per-row action, never a list load.
       getAppGroupAssignments: appOps.getAppGroupAssignments,
 
       // Auth policy operations (read-only: Auth Policies tab)
@@ -295,7 +288,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // Rule impact preview (read-only)
       captureRuleImpact: ruleImpactOps.captureRuleImpact,
 
-      // Rule consolidation writes (A4)
+      // Rule consolidation writes
       getRawGroupRule: ruleWriteOps.getRawGroupRule,
       createGroupRule: ruleWriteOps.createGroupRule,
       deleteGroupRule: ruleWriteOps.deleteGroupRule,

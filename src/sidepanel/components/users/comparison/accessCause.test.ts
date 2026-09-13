@@ -41,13 +41,9 @@ const group = (id = GROUP_ID, name = 'VPN Access'): OktaGroup => ({
 /**
  * A membership of the COMPARED user — the access the context user is missing.
  *
- * Defaults to RULE_BASED/exact because the remedy now follows the **provenance**
- * before any rule is assessed: a group the compared user was added to by hand is
- * `manual-add` however many rules target it, since no rule granted the access
- * there is nothing for an attribute fix to reproduce. So a test about what a
- * targeting rule does to the *context* user must first establish that a rule is
- * what grants it. Tests about a hand-added membership use
- * {@link directMembership}, which states that explicitly.
+ * Defaults to RULE_BASED/exact because the remedy follows the **provenance** before
+ * any rule is assessed: a hand-added membership is `manual-add` however many rules
+ * target it. Tests about a hand-added membership use {@link directMembership}.
  */
 const membership = (over: Partial<GroupMembership> = {}): GroupMembership => ({
   group: group(),
@@ -277,13 +273,10 @@ describe('classifyAccessCauses', () => {
     });
 
     /**
-     * The mixed case, and the whole reason `summary.result` is consulted instead
-     * of the clause rows being counted.
-     *
-     * `&&`: Kleene conjunction proves the whole condition false the moment one
-     * operand is false, unevaluable sibling or not. The verdict is KNOWABLE, so
-     * the failing clause really is the blocker and naming it sends the admin
-     * somewhere useful.
+     * The mixed case, and the reason `summary.result` is consulted instead of the
+     * clause rows being counted. `&&`: Kleene conjunction proves the whole
+     * condition false the moment one operand is false, so the verdict is knowable
+     * and the failing clause really is the blocker.
      */
     it('MIXED, &&: a proven no-match verdict yields blocked-by-attribute with ONLY the fail row', () => {
       const cause = one([
@@ -299,10 +292,9 @@ describe('classifyAccessCauses', () => {
     });
 
     /**
-     * `||`: the same two rows, and the opposite honest answer. The unevaluable
-     * arm may yet be true, so the whole-condition verdict is `unevaluable` — and
-     * counting rows ("one clause failed!") would blame a department that may not
-     * be the problem at all.
+     * `||`: the same two rows, the opposite answer. The unevaluable arm may yet be
+     * true, so the whole-condition verdict is `unevaluable`; counting rows would
+     * blame a department that may not be the problem.
      */
     it('MIXED, ||: an unevaluable verdict yields cannot-determine and NO failing clauses', () => {
       const cause = one([

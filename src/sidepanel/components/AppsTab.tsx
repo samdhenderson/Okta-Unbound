@@ -45,9 +45,8 @@ export interface AppsTabProps {
   /** Okta org origin used to build deep links to app admin pages. */
   oktaOrigin?: string;
   /**
-   * Whether this is the selected top-level tab. The tab stays mounted while
-   * hidden, so the one-per-connected-tab inventory auto-load is deferred until it
-   * is shown rather than firing in the background. Defaults to `true`.
+   * Whether this is the selected top-level tab. The tab stays mounted while hidden,
+   * so the inventory auto-load is deferred until it is shown. Defaults to `true`.
    */
   isActive?: boolean;
   /**
@@ -59,9 +58,8 @@ export interface AppsTabProps {
   /** Invoked once {@link AppsTabProps.listView} has been applied. */
   onListViewConsumed?: () => void;
   /**
-   * A single app to arrive at, deep-linked from elsewhere in the panel (the ⌘K
-   * palette, an `EntityLink`). This tab is a flat filtered inventory with no
-   * detail rung, so arriving at an app means arriving with the list filtered to
+   * A single app to arrive at, deep-linked from elsewhere in the panel. This tab has
+   * no detail rung, so arriving at an app means arriving with the list filtered to
    * it. Applied once, then cleared via {@link AppsTabProps.onAppSelected}.
    */
   selectedAppId?: string | null;
@@ -110,10 +108,8 @@ const AppsTab: React.FC<AppsTabProps> = ({
     enabled: isActive,
   });
 
-  // Records, not rows: which app an assignment belongs to lives in the storage
-  // key (`${appId}::${groupId}`), because Okta returns only the assigned group's
-  // id. Same read `useGroupsLoader` does, so the collection is already mounted
-  // for this org and this costs no extra request.
+  // Records, not rows: which app an assignment belongs to lives in the storage key
+  // (`${appId}::${groupId}`), because Okta returns only the assigned group's id.
   const { records: assignmentRecords } = useOrgSnapshot<OktaAppGroupAssignment>(
     'appGroups',
     oktaOrigin,
@@ -167,10 +163,9 @@ const AppsTab: React.FC<AppsTabProps> = ({
   }, [replaceSelection, filteredApps]);
 
   // A pre-filtered view requested from the Home card. Both axes are set on every
-  // request — the one the card asked for, and the other one back to "All" — so
-  // arriving here always shows exactly the population the figure counted, never
-  // that population minus whatever was left selected last time. The search box
-  // is cleared for the same reason.
+  // request — the one the card asked for, and the other back to "All" — so arriving
+  // here shows exactly the population the figure counted. The search box is cleared
+  // for the same reason.
   const listViewHandledRef = useRef<AppsListView | null>(null);
   useEffect(() => {
     if (!listView) {
@@ -185,19 +180,11 @@ const AppsTab: React.FC<AppsTabProps> = ({
     onListViewConsumed?.();
   }, [listView, onListViewConsumed]);
 
-  // Arriving at one app: filter the inventory down to it, clearing the other
-  // axes for the same reason `listView` does — you should see exactly the thing
-  // you asked for, not that thing minus whatever was selected last time.
-  //
-  // Deliberately keyed on the app's *label*, not its id: the search box is what
-  // the reader can see and edit, so the filter they land on is one they can
-  // widen by pressing backspace. An id typed into a name search would match
-  // nothing and read as "that app is gone".
-  //
-  // An id the inventory does not contain leaves the list alone rather than
-  // filtering it to empty. The inventory is the org snapshot, which may still be
-  // walking — an absence here is not evidence the app does not exist (ADR-0040
-  // §7), and an empty list presented as truth is exactly that claim.
+  // Arriving at one app: filter the inventory down to it, clearing the other axes.
+  // Keyed on the app's *label*, not its id, so the filter the reader lands on is one
+  // they can widen by pressing backspace. An id the inventory does not contain leaves
+  // the list alone rather than filtering it to empty — the snapshot may still be
+  // walking, so an absence here is not evidence the app does not exist.
   const selectedAppHandledRef = useRef<string | null>(null);
   useEffect(() => {
     if (!selectedAppId) {
@@ -243,12 +230,8 @@ const AppsTab: React.FC<AppsTabProps> = ({
     void loadApps(true);
   }, [loadApps]);
 
-  // The rung's answer to the app-level refresh control (ADR-0069 §2/§4). This
-  // used to be a `PageHeader.actions` Button — the slot ADR-0030 §2 exists to
-  // empty, holding the rung's single most-pressed control. The list panel keeps
-  // its own reload prompt, which is where an initial load belongs. Gated on
-  // `isActive` like every other fetch here: a hidden tab must not own the
-  // refresh (ADR-0018).
+  // The rung's answer to the app-level refresh control. Gated on `isActive` like
+  // every other fetch here: a hidden tab must not own the refresh.
   useRefreshSubject('the apps list', reloadApps, isActive);
 
   return (

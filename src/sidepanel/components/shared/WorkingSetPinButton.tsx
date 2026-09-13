@@ -1,22 +1,13 @@
 /**
  * @module sidepanel/components/shared/WorkingSetPinButton
- * @description The pin that keeps an entity on the Home tab.
+ * @description The pin that keeps an entity on the Home tab — icon only, in the
+ * bottom-right corner of {@link PageHeader}.
  *
- * Icon only, in the bottom-right corner of {@link PageHeader}. It carries no
- * visible label on purpose: the header's job is to describe the entity, and a
- * worded button competing with the title would make a small, optional
- * convenience look like the page's main verb.
+ * Its accessible name names the destination (*Pin to Home*, never bare *Pin*),
+ * because `ContextBar`'s **Pin** is a different control meaning "freeze the panel
+ * on the detected Okta page".
  *
- * ## The other pin
- *
- * `ContextBar` already has a control called **Pin**, and it means something
- * else — freeze the panel on the detected Okta page. Two identically-worded
- * controls in one panel would be a real confusion, so this one never says the
- * word on screen, and its accessible name says where the thing goes rather than
- * what happens to it: *Pin to Home*, not *Pin*.
- *
- * A toggle, so it reports `aria-pressed` rather than swapping between two
- * buttons — a screen-reader user hears the state, not a relabelled control.
+ * A toggle, so it reports `aria-pressed` rather than swapping between two buttons.
  */
 import React from 'react';
 import Icon from './Icon';

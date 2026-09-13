@@ -5,10 +5,9 @@
  * A two-state toggle button that reflects its state as `aria-pressed`. For
  * icon-only buttons use `IconButton`; for text CTAs use `Button`.
  *
- * Carries the shared `.press` class (response motion, ADR-0046) — a `scale(.955)`
- * depress on `:active` — plus `active:brightness-90` for a third, darker
- * background step beyond hover, and a focus ring matching `Button`/`IconButton`
- * (this primitive previously had neither).
+ * Carries the shared `.press` class plus `active:brightness-90` for a third,
+ * darker background step beyond hover, and a focus ring matching
+ * `Button`/`IconButton`.
  */
 import React from 'react';
 
@@ -25,18 +24,7 @@ interface FilterPillProps {
   inactiveClassName?: string;
 }
 
-/**
- * A small pill/toggle used inside filter panels: solid primary when active,
- * neutral outline when inactive. Reflects its state as `aria-pressed`.
- * For icon-only buttons use `IconButton`; for text CTAs use `Button`.
- *
- * @example
- * ```tsx
- * <FilterPill active={showActiveOnly} onClick={() => setShowActiveOnly((v) => !v)}>
- *   Active only
- * </FilterPill>
- * ```
- */
+/** A small pill/toggle used inside filter panels. Reflects its state as `aria-pressed`. */
 const FilterPill: React.FC<FilterPillProps> = ({
   active,
   onClick,

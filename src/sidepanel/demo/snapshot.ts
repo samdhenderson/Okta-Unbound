@@ -2,19 +2,15 @@
  * @module sidepanel/demo/snapshot
  * @description The demo org's groups, rules, apps and app-group assignments.
  *
- * Everything here is authored in the **raw Okta response shape**, not in the
- * app's view models. That is deliberate: the Groups tab reads these rows out of
- * IndexedDB and maps them itself (`groupSummary.toGroupSummary`,
- * `ruleUtils.formatRuleForDisplay`, `groupRuleIndex.annotateGroupsWithRuleCounts`).
- * Authoring raw means the demo exercises the real mappers, so what gets filmed
- * is the actual render path rather than a hand-faked approximation of it.
+ * Authored in the **raw Okta response shape**, not the app's view models, so
+ * the Groups tab runs its real mappers (`groupSummary.toGroupSummary`,
+ * `ruleUtils.formatRuleForDisplay`, `groupRuleIndex.annotateGroupsWithRuleCounts`)
+ * over them.
  *
- * Member counts are **computed from {@link module:sidepanel/demo/memberships}**
- * rather than invented, so a group that says 84 members and the rule that feeds
- * it agree with each other on camera. Since ADR-0052 they are also computed at
- * *read* time rather than at module load, because a profile write re-derives
- * every rule-fed membership and a headcount frozen at import would go quietly
- * wrong the moment one lands. Read groups through {@link currentGroups}.
+ * Member counts are computed from {@link module:sidepanel/demo/memberships} at
+ * *read* time, because a profile write re-derives every rule-fed membership and
+ * a headcount frozen at import would go quietly wrong. Read groups through
+ * {@link currentGroups}.
  */
 import type { OktaGroupRule } from '../../shared/types';
 import type { OktaAppGroupAssignment, OktaAppListItem } from '../../shared/schemas/okta';
@@ -26,12 +22,8 @@ import { demoRevision } from './state';
 /**
  * Build one raw group, minus its headcount.
  *
- * The member count is **not** a parameter and is deliberately **not stamped
- * here** either. It is derived from {@link module:sidepanel/demo/memberships},
- * which re-derives whenever the org is written to (ADR-0052), so a count baked
- * in at module load would be right exactly until the first profile edit and
- * silently wrong afterwards. {@link currentGroups} stamps it at read time
- * instead, which is why these templates carry no `_embedded` at all: a stale
+ * These templates carry no `_embedded` at all; {@link currentGroups} stamps the
+ * count at read time from {@link module:sidepanel/demo/memberships}. A stale
  * count is invisible, an absent one is not.
  *
  * @param n - Ordinal, which becomes the `00gFAKE…` id.
@@ -48,15 +40,9 @@ function group(
     type?: RawOktaGroup['type'];
     source?: { id: string; name: string };
     /**
-     * Days since the roster last changed. Defaults to a value near
-     * `lastUpdated`, which is the ordinary case — most groups are edited and
-     * filled in the same era.
-     *
-     * Set it explicitly to build the case the two clocks exist to tell apart: a
-     * group whose profile was edited last week but whose membership has not moved
-     * in years reads as fresh on `lastUpdated` and dormant on this one. Without at
-     * least one such fixture the distinction is untestable and invisible in the
-     * demo.
+     * Days since the roster last changed. Defaults near `lastUpdated`. Set it
+     * explicitly to build a group whose profile was edited last week but whose
+     * membership has not moved in years — the case the two clocks tell apart.
      */
     membershipDaysAgo?: number;
   } = {},
@@ -75,12 +61,9 @@ function group(
 }
 
 /**
- * The org's groups.
- *
- * A deliberate mix of shapes so the list has something to say at every row:
- * department groups that a rule feeds, hand-managed privileged groups, an
- * app-sourced group with a `source` (which renders a provenance badge), and a
- * built-in.
+ * The org's groups — a mix of shapes so the list has something to say at every
+ * row: rule-fed department groups, hand-managed privileged groups, an
+ * app-sourced group with a `source`, and a built-in.
  */
 const groupTemplates: readonly RawOktaGroup[] = [
   group(GROUP.everyone, 'Everyone', 'All users in your organization', { type: 'BUILT_IN' }),
@@ -94,12 +77,9 @@ const groupTemplates: readonly RawOktaGroup[] = [
   group(GROUP.security, 'Security - All', 'Rule-assigned by department'),
   group(GROUP.data, 'Data - All', 'Rule-assigned by department'),
   group(GROUP.legal, 'Legal - All', 'Rule-assigned by department'),
-  // The case the two clocks exist to tell apart, and deliberately the org's most
-  // privileged group: the quarterly review keeps editing the description, so
-  // `lastUpdated` is always days old and the group reads as well-tended — while
-  // nobody has actually joined or left it in over three years. On the profile
-  // clock alone it is invisible; on the membership clock it is the first thing an
-  // access review should look at.
+  // The case the two clocks tell apart, on the org's most privileged group: the
+  // quarterly review keeps editing the description, so `lastUpdated` is days
+  // old, while nobody has joined or left in over three years.
   group(
     GROUP.awsProdAdmin,
     'AWS Prod - Admin',
@@ -196,19 +176,14 @@ function rule(
 }
 
 /**
- * The org's group rules.
- *
- * Written as real Okta Expression Language, including the two-clause and
- * `String.stringContains` forms, so the rule cards render the same structure
- * they would against a live org. Rule 3 deliberately overlaps rule 2's
+ * The org's group rules, in real Okta Expression Language so the rule cards
+ * render the structure they would against a live org. Rule 3 overlaps rule 2's
  * population — that overlap is what the rule-impact scene previews.
  *
  * **This list and `memberships.RULE_FED` are one list stated twice**, and
- * `demoRuleCoverage.test.ts` holds them to it: every rule-fed group either
- * declares its predicate here, verbatim, or carries a written exemption naming
- * the invisible maintainer that fills it instead (`Everyone`, `Workday - All
- * Workers`). Adding a predicate to `RULE_FED` without adding its rule here fails
- * that test by name.
+ * `demoRuleCoverage.test.ts` holds them to it: every rule-fed group declares
+ * its predicate here verbatim, or carries an exemption naming the invisible
+ * maintainer that fills it instead.
  */
 export const demoRules: OktaGroupRule[] = [
   rule(1, 'Everyone → VPN', 'user.status == "ACTIVE"', [fakeId('00g', 14)]),
@@ -241,9 +216,8 @@ export const demoRules: OktaGroupRule[] = [
     [fakeId('00g', 21)],
     'INACTIVE',
   ),
-  // Rules 10-21 close the gap `demoRuleCoverage.test.ts` now guards: every
-  // remaining department and office group was fed by a predicate the org never
-  // declared, so the panel could see the membership and not the reason for it.
+  // Rules 10-21 declare the predicate behind every remaining department and
+  // office group, so the panel can see the reason for each membership.
   rule(10, 'Customer Success by department', 'user.department == "Customer Success"', [
     fakeId('00g', 4),
   ]),
@@ -257,14 +231,12 @@ export const demoRules: OktaGroupRule[] = [
   rule(18, 'Seattle office', 'user.city == "Seattle"', [fakeId('00g', 26)]),
   rule(19, 'Austin office', 'user.city == "Austin"', [fakeId('00g', 27)]),
   rule(20, 'Sydney office', 'user.city == "Sydney"', [fakeId('00g', 28)]),
-  // The third group the Users chapter's blast radius could not name. Its
-  // membership always was `user.department == "Engineering"`; only the
-  // declaration was missing, so correcting a department moved a group the
-  // preview had no way to predict.
+  // The third group the Users chapter's blast radius names: its membership is
+  // `user.department == "Engineering"`, so a department correction moves it.
   rule(21, 'Engineering → Datadog', 'user.department == "Engineering"', [fakeId('00g', 34)]),
-  // The org's one group-membership rule. A condition that asks about another
-  // group cannot be answered from the profile, only from the user's group list —
-  // so this row is what proves the evaluation is given one. See `RULE_FED`.
+  // The org's one group-membership rule: a condition that asks about another
+  // group can only be answered from the user's group list, so this row proves
+  // the evaluation is given one.
   rule(
     22,
     'Regional contractors → Contractors - All',
@@ -282,9 +254,8 @@ export const demoRules: OktaGroupRule[] = [
  * @param signOnMode - e.g. `SAML_2_0`.
  * @param status - `ACTIVE` unless the scene wants a deactivated row.
  * @param features - The provisioning features Okta reports for this app
- * instance, e.g. `['GROUP_PUSH', 'IMPORT_NEW_USERS']`. Omitted by default, the
- * way most demo apps carry no `features` field at all; pass it only for the
- * apps the scene needs {@link isGroupPushApp} to recognize.
+ * instance, e.g. `['GROUP_PUSH', 'IMPORT_NEW_USERS']`. Omitted by default; pass
+ * it for the apps the scene needs {@link isGroupPushApp} to recognize.
  */
 function app(
   n: number,
@@ -327,9 +298,8 @@ export const demoApps: OktaAppListItem[] = [
 /**
  * Group assignments per app, stored under the sharded `appId::groupId` key the
  * snapshot uses for `appGroups` (see `shared/snapshot/types.SHARD_KEY_SEPARATOR`).
- *
- * These are what produce the push-mapping badges on a group row, so the set is
- * kept small and pointed rather than exhaustive.
+ * These produce the push-mapping badges on a group row, so the set is small and
+ * pointed rather than exhaustive.
  */
 export const demoAppGroups: readonly { appId: string; assignment: OktaAppGroupAssignment }[] = [
   {
@@ -363,10 +333,8 @@ export const demoAppGroups: readonly { appId: string; assignment: OktaAppGroupAs
 ];
 
 /**
- * How many groups the org has. Constant, and safe to read without deriving.
- *
- * Separate from {@link currentGroups} so `seedDemoSnapshot` can state an
- * `itemCount` without forcing a membership derivation it does not need.
+ * How many groups the org has. Separate from {@link currentGroups} so
+ * `seedDemoSnapshot` can state an `itemCount` without forcing a derivation.
  */
 export const DEMO_GROUP_COUNT = groupTemplates.length;
 
@@ -388,11 +356,7 @@ function stamp(): void {
 
 /**
  * The org's groups as they stand now, each carrying its real current headcount.
- *
- * A function rather than the constant it used to be. The org can be written to
- * (ADR-0052), a write re-derives every rule-fed membership, and a group row is
- * where that change becomes visible to the panel. Callers must not hold the
- * returned array across a write.
+ * Callers must not hold the returned array across a write.
  */
 export function currentGroups(): readonly RawOktaGroup[] {
   stamp();
@@ -406,11 +370,8 @@ export function currentGroupsById(): ReadonlyMap<string, RawOktaGroup> {
 }
 
 /**
- * The group the drilldown scene opens.
- *
- * Pinned so the scene's header, member count and feeding-rule badge are the
- * same on every take. `Engineering - All` is the right choice: it is large
- * enough to cascade, and it is fed by a rule, so its member rows can show the
- * direct-vs-rule provenance the scene exists to demonstrate.
+ * The group the drilldown scene opens, pinned so its header, member count and
+ * feeding-rule badge are the same on every take. `Engineering - All` is large
+ * enough to cascade and rule-fed, so its member rows show both provenances.
  */
 export const DEMO_HERO_GROUP_ID = fakeId('00g', 2);

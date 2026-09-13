@@ -1,27 +1,16 @@
 /**
  * @module content/apiRequest.test
- * @description Unit tests for the content script's fetch primitive, focused on
- * the status every failure now carries (D-007a).
+ * @description Unit tests for the content script's fetch primitive.
  *
- * `handleMakeApiRequest` is the sole producer of the scheduler's
- * `RequestResult`, so it is the only place that can keep the failure arm's
- * promise that `status` is always present. Three failure shapes leave this
- * module without an HTTP response — a rejected same-origin guard, a rejected
- * method, and a `fetch` that threw — and all three must say so with
- * {@link NO_HTTP_STATUS} rather than omitting the field.
- *
- * Also covers the headers a failure carries (D-064): a 429's `X-Rate-Limit-*`
- * headers must survive the `!response.ok` return, since the background
- * `RateLimitDetector` is the only consumer that can act on them.
- *
- * And which headers cross at all (D-087): the bag is an allow-list of the five keys
- * with named consumers, so the suite asserts an EXACT key set (what is absent is the
- * point) and re-runs the two consumers — the rate-limit detector and the paginator —
- * against a narrowed bag to prove the narrowing did not break them.
+ * Three concerns: every failure carries a `status`, using {@link NO_HTTP_STATUS}
+ * when there was no HTTP response (D-007a); a 429's `x-rate-limit-*` headers
+ * survive the `!response.ok` return, since `RateLimitDetector` is the only
+ * consumer that can act on them (D-064); and the forwarded header bag is an exact
+ * allow-list of the five keys with named consumers (D-087), asserted as an exact
+ * key set and re-run through both consumers.
  *
  * Network is stubbed at `globalThis.fetch` rather than via MSW, matching
- * `content/index.test.ts` (MSW is not used in this repo, and a rejecting fetch
- * is not observable through a handler).
+ * `content/index.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { handleMakeApiRequest, isSameOriginPath } from './apiRequest';
@@ -125,12 +114,6 @@ describe('handleMakeApiRequest failure statuses', () => {
 });
 
 describe('forwarded response headers (D-087)', () => {
-  /**
-   * RETARGETED from the pinning case this suite started as, whose assertion read
-   * `expect(result.headers).toHaveProperty('x-okta-request-id')` — it documented the
-   * whole-bag forward that D-087 exists to close. The behavior it pinned is now
-   * asserted in the opposite direction below.
-   */
   it('forwards ONLY the keys a consumer reads, dropping the rest of the bag', async () => {
     fetchMock.mockResolvedValue(
       res({ ok: true }, 200, {
@@ -149,7 +132,7 @@ describe('forwarded response headers (D-087)', () => {
 
     const result = await handleMakeApiRequest('/api/v1/apps');
 
-    // An exact key set, not a superset: the point of the change is what is ABSENT.
+    // An exact key set, not a superset: what is absent is the point.
     expect(Object.keys(result.headers ?? {}).sort()).toEqual([
       'link',
       'x-rate-limit-limit',
@@ -158,7 +141,7 @@ describe('forwarded response headers (D-087)', () => {
       'x-total-count',
     ]);
     // `content-type` is read off the live `Response` inside this module and is
-    // deliberately not forwarded; nothing downstream branches on it.
+    // not forwarded; nothing downstream branches on it.
     expect(result.headers).not.toHaveProperty('content-type');
   });
 

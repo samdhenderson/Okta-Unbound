@@ -156,9 +156,8 @@ describe('findUnmaintainedAppAccess', () => {
   });
 
   it('carries no member count into the finding it returns', () => {
-    // The sort key is an implementation detail of this function. Leaking it
-    // would put a field on the finding type that only one of the two producers
-    // sets, and the row would start branching on its presence.
+    // The sort key stays internal: leaking it would put a field on the finding type
+    // that only one of the two producers sets.
     const [found] = findUnmaintainedAppAccess(
       [group({ id: '00gFAKE1', name: 'Solo', memberCount: 1 })],
       new Set(),
@@ -184,10 +183,9 @@ describe('findRulesWithMissingTargets', () => {
   });
 
   it('suppresses the finding entirely when the group walk did not finish', () => {
-    // The gate, and the reason this join is not a one-liner: the group
-    // collection is read *negatively*, so against a half-read inventory every
-    // rule in the org looks broken. Silence is the only honest answer — not a
-    // hedged wording, and not the subset that happened to be on disk.
+    // The gate: the group collection is read *negatively*, so against a half-read
+    // inventory every rule in the org looks broken. Silence is the only honest
+    // answer — not a hedged wording, and not whatever subset is on disk.
     const found = findRulesWithMissingTargets([rule], new Set(['00gFAKE1']), false);
     expect(found).toEqual([]);
   });
@@ -212,11 +210,10 @@ describe('findRulesWithMissingTargets', () => {
 });
 
 /**
- * The dormant join makes the strongest claim on the Home tab — *nothing wrote
- * to this group* rather than *we see nothing filling it* — so ADR-0067's three
- * bounds are each pinned here: the clock is the anchor and never `now`, the
- * threshold is this report's own, and an `APP_GROUP` is labelled rather than
- * dropped.
+ * The dormant join makes the strongest claim on the Home tab — *nothing wrote to
+ * this group* rather than *we see nothing filling it* — so its three bounds are
+ * each pinned here: the clock is the anchor and never `now`, the threshold is this
+ * report's own, and an `APP_GROUP` is labelled rather than dropped.
  */
 describe('findDormantAccess', () => {
   const DAY = 24 * 60 * 60 * 1000;
@@ -251,9 +248,8 @@ describe('findDormantAccess', () => {
   });
 
   it('labels an app-sourced row rather than dropping it', () => {
-    // ADR-0067 §2: an app group granting access from a dead source directory is
-    // one of the more serious findings here, and excluding it would narrow this
-    // population relative to the report it sits beside.
+    // An app group granting access from a dead source directory is one of the more
+    // serious findings here, so it is labelled rather than excluded.
     const found = findDormantAccess(
       [
         member({
@@ -286,9 +282,9 @@ describe('findDormantAccess', () => {
   });
 
   it('measures from the anchor, never from now', () => {
-    // The whole of ADR-0067 §3 in one case: a group silent for a decade in real
-    // time, read against an anchor taken a week after its last write, is not a
-    // finding. A `Date.now()` clock would report it as dormant with confidence.
+    // A group silent for a decade in real time, read against an anchor taken a week
+    // after its last write, is not a finding. A `Date.now()` clock would report it
+    // as dormant with confidence.
     const found = findDormantAccess(
       [member({ id: '00gFAKE1', lastMembershipUpdated: daysBefore(7) })],
       new Set(),
@@ -370,9 +366,8 @@ describe('the dormant report’s copy', () => {
   });
 
   it('narrows INVISIBLE_MAINTAINERS instead of repeating it', () => {
-    // ADR-0067 §1's rejected-wordings table: pasting the sibling caveat in would
-    // say "anything could be filling this invisibly" under a finding that
-    // specifically rules that out.
+    // Pasting the sibling caveat in would say "anything could be filling this
+    // invisibly" under a finding that specifically rules that out.
     const caveat = dormantAccessCaveat('Aug 1, 2026');
     expect(caveat).not.toContain(INVISIBLE_MAINTAINERS);
     expect(caveat).toContain(DORMANT_MAINTAINERS);

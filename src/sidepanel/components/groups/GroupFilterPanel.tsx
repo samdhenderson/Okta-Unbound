@@ -43,12 +43,9 @@ interface GroupFilterPanelProps {
 
 /**
  * The expandable filter panel: active-filter chips, the type/size/push/rule grid,
- * the push-target-app row, and the sort row. The five filter/toggle groups (type,
- * size, push status, rule, push-target app) route through the shared `FilterPill`, and
- * the sort row through the shared `SortPill` (§3). Two controls stay raw as
- * documented exceptions: the "Clear all" text-link (no shared text-link
- * primitive) and the active-filter chip's close button (a bespoke `rounded-full`
- * chip-remove).
+ * the push-target-app row, and the sort row. Filters route through the shared
+ * `FilterPill` and sorts through `SortPill`. Two controls stay raw as documented
+ * exceptions: the "Clear all" text-link and the chip's close button.
  */
 const GroupFilterPanel: React.FC<GroupFilterPanelProps> = ({
   activeFilterCount,
@@ -250,9 +247,9 @@ const GroupFilterPanel: React.FC<GroupFilterPanelProps> = ({
 );
 
 /**
- * Small chip for showing active filters with remove button. §3 exception: the
- * `rounded-full` chip and its bespoke chip-remove close button (no matching `x`
- * glyph in the Icon registry; IconButton is `rounded-md`, not pixel-neutral here).
+ * Small chip for showing an active filter, with a remove button. A documented
+ * shared-component exception: no matching `x` glyph in the Icon registry, and
+ * `IconButton` is `rounded-md` where this chip is `rounded-full`.
  */
 const FilterChip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (
   <span className="inline-flex items-center gap-1 px-2 py-1 bg-primary-light text-primary-text rounded-full text-xs font-medium border border-primary-highlight">

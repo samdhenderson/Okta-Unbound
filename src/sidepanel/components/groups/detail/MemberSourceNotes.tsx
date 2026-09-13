@@ -3,27 +3,17 @@
  * @description The two things the Members tab's source strip says that a meter
  * cannot: what "indeterminate" actually means, and which rule accounts for whom.
  *
- * Both moved here verbatim from `GroupMembershipSourceSection`, which is deleted.
- * That section's readout is now the strip inside the member explorer
- * ({@link module:sidepanel/components/members/MemberSourceFilterBar}) — a control
- * as well as a readout — but these two are *commentary about this group*, not a
- * split of it, so they do not belong inside a component two surfaces share.
+ * The split itself belongs to the shared member explorer's source strip; these
+ * two are commentary about *this group*, so they stay out of a component two
+ * surfaces share.
  *
- * ## Why the indeterminate note is text and not a tooltip
+ * The indeterminate note is text, not a tooltip. Its segment is members whose
+ * feeding rule's condition the client-side evaluator could not resolve — a limit
+ * of the evaluator, not a failed match — and a correction that only appears on
+ * hover is one most readers never see.
  *
- * The meter's indeterminate segment is members whose feeding rule's condition the
- * client-side evaluator could not resolve. That is a limit of the evaluator,
- * **not** a failed match and not a member who does not belong — so it is spelled
- * out in words next to the strip and points at the surface that breaks the same
- * condition down clause by clause
- * ({@link module:sidepanel/components/shared/ClauseLedger}). Demoting it to a
- * segment `title` would make the correction invisible to anyone not hovering, and
- * ADR-0023 rules tooltip-only content out of tests for exactly that reason.
- *
- * ## Security
- *
- * Rule names are untrusted, end-user-controllable Okta data: rendered as escaped
- * React text, never logged.
+ * Rule names are untrusted Okta data: rendered as escaped React text, never
+ * logged.
  */
 import React, { useState } from 'react';
 import { Button, Modal, ScrollableList } from '../../shared';
@@ -38,10 +28,8 @@ interface IndeterminateNoteProps {
 }
 
 /**
- * Explains the strip's indeterminate slice as unevaluated rather than as a failed
- * match.
- *
- * @param props - See {@link IndeterminateNoteProps}.
+ * Explains the strip's indeterminate slice as unevaluated rather than as a
+ * failed match.
  */
 export const IndeterminateNote: React.FC<IndeterminateNoteProps> = ({ count }) => (
   <p className="text-xs text-neutral-600">
@@ -63,16 +51,10 @@ interface RuleAttributionRowsProps {
 }
 
 /**
- * The rows themselves, shared verbatim between the capped inline list and the
- * reveal that shows every one of them.
- *
- * One renderer rather than two, because the provenance chip is the part that
- * must not diverge: a rule Okta itself attributed and one the client-side
- * heuristic deduced are never drawn with the same weight (ADR-0020), and a
- * second copy of this markup is exactly where that would quietly stop being
- * true for the rules past the cap.
- *
- * @param props - See {@link RuleAttributionRowsProps}.
+ * The rows themselves, shared between the capped inline list and the reveal that
+ * shows every one of them. One renderer rather than two, because the provenance
+ * chip must not diverge: a rule Okta attributed and one the client heuristic
+ * deduced are never drawn with the same weight.
  */
 const RuleAttributionRows: React.FC<RuleAttributionRowsProps> = ({ rows, onNavigateToRule }) => (
   <ul className="space-y-1.5">
@@ -112,27 +94,13 @@ interface RuleAttributionListProps {
 
 /**
  * The "Attributed to" list: one deep-linkable row per feeding rule, each
- * carrying how many members it accounts for.
+ * carrying how many members it accounts for. A deduced row carries a warning
+ * chip naming it an inference, so a guess never reads as a fact.
  *
- * A row that Okta itself attributed and one the client-side heuristic deduced
- * are **not** rendered with the same weight — the deduced row carries a warning
- * chip naming it an inference, so a guess never reads as a fact (ADR-0020).
- *
- * ## Why it stops at three
- *
- * The list was unbounded, and it sits inside the Members tab's filter drawer
- * where it competes with the controls a reader opened the drawer to reach. A
- * group fed by a dozen rules put a dozen rows there, which is a report, not a
- * note. The top three answer "who feeds this group, mostly"; **+N more** opens
- * the rest in a reveal, and the count is stated rather than implied — the tail
- * is deferred, never silently dropped, which is the same rule
- * `memberSourceBuckets` applies to the meter's aggregated segment.
- *
- * The reveal renders {@link RuleAttributionRows}, the same rows with the same
- * chips and the same deep-links, so nothing about a rule past the third is a
- * weaker statement than one above it.
- *
- * @param props - See {@link RuleAttributionListProps}.
+ * It stops at {@link INLINE_RULE_CAP} because it sits in the Members tab's
+ * filter drawer, competing with the controls a reader opened the drawer to
+ * reach. **+N more** states the tail's size and opens it in a reveal rendering
+ * the same rows with the same chips, so the tail is deferred, never dropped.
  */
 export const RuleAttributionList: React.FC<RuleAttributionListProps> = ({
   breakdown,
@@ -145,12 +113,9 @@ export const RuleAttributionList: React.FC<RuleAttributionListProps> = ({
   return (
     <div>
       {/*
-        `h5`, not `h3`. This renders as the explorer drawer's `sourceDetail`,
-        directly under that drawer's `<h4>Source</h4>` — and the outline
-        algorithm reads rank in document order, not DOM nesting, so an `h3` here
-        pops back up to the rank of the list's own "Members" heading and
-        misrepresents a subsection as a peer of the roster. One below its
-        parent section is what it actually is.
+        `h5`, not `h3`: this renders directly under the explorer drawer's
+        `<h4>Source</h4>`, and the outline algorithm reads rank in document
+        order, so an `h3` would make a subsection a peer of the roster heading.
       */}
       <h5 className="text-xs font-medium text-neutral-600">Attributed to</h5>
       {rows.length === 0 ? (
@@ -212,8 +177,6 @@ export interface MemberSourceNotesProps {
 /**
  * Both notes, in the order the strip wants them: the correction first, then the
  * per-rule accounting.
- *
- * @param props - See {@link MemberSourceNotesProps}.
  */
 const MemberSourceNotes: React.FC<MemberSourceNotesProps> = ({ breakdown, onNavigateToRule }) => (
   <div className="space-y-3">

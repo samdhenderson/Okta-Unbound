@@ -3,34 +3,17 @@
  * @description Classifies an Okta entity id by its prefix, for surfaces that
  * resolve a pasted id rather than searching for a name.
  *
- * The Home tab's jump bar exists because an admin usually already has the id:
- * it is in the URL they came from, in a ticket, in a log line. Pasting it should
- * go straight to the entity rather than running a name search that cannot match
- * it. That requires deciding, locally and with no request, *what kind of thing*
- * an id refers to.
+ * Deciding what kind of thing an id refers to happens locally, with no request,
+ * so a pasted id goes straight to its entity instead of running a name search
+ * that cannot match it. Mapping a kind to a *destination tab* is side-panel
+ * knowledge and lives in `sidepanel/components/home/jumpDestinations.ts`;
+ * `src/shared/` must not import `src/sidepanel/`.
  *
- * ## Why this lives in `shared/` and knows nothing about tabs
- *
- * Two surfaces resolve ids — the jump bar and the ⌘K palette — and a third
- * (`shared/utils/redact.ts`) recognises the same prefixes for a completely
- * different reason. Mapping a kind to a *destination tab* is side-panel UI
- * knowledge, so it lives in `sidepanel/components/home/jumpDestinations.ts`.
- * `src/shared/` must not import `src/sidepanel/`, and keeping the split here is
- * what lets both surfaces share one classifier.
- *
- * ## What is deliberately not recognised
- *
- * **Policies.** Okta issues policy ids under at least two prefixes (`00p` and
- * `rst`, as this repo's own `POLICY_ID_PATTERN` already accepts), the prefix
- * varies by policy type, and {@link module:shared/utils/oktaUrl}'s
- * `OktaAdminTarget` has no `policy` member — so there is nowhere correct to
- * send the reader. A wrong guess navigates an admin to the wrong tab, which is
- * worse than falling through to a name search. `aus` (authorization servers) is
- * omitted for the same reason: nothing in this app browses them.
- *
- * An unrecognised candidate is {@link OktaIdKind | `null`}, never a guess. The
- * caller then treats the input as a name or email and searches, which costs one
- * request and is always safe — the deliberate asymmetry of this module.
+ * **Policies and authorization servers are not recognised.** Okta issues policy
+ * ids under several prefixes and `OktaAdminTarget` has no `policy` member, so
+ * there is nowhere correct to send the reader. An unrecognised candidate is
+ * `null`, never a guess: the caller searches by name instead, which costs one
+ * request and is always safe.
  */
 
 /** The entity kinds this app can identify from an id prefix alone. */
@@ -40,13 +23,11 @@ export type OktaIdKind = 'group' | 'user' | 'app' | 'rule';
  * Prefix → entity kind, for the kinds this app can actually navigate to.
  *
  * Every prefix is three characters, which {@link OKTA_ID_BODY_LENGTH} depends
- * on. Kept as a literal map rather than derived from
+ * on. A literal map rather than derived from
  * {@link module:shared/utils/redact}'s table: that one exists to *hide* ids and
- * so covers kinds this app cannot browse (`00p`/`rst` policies, `aus`
- * authorization servers), while this one exists to *reach* them and covers a
- * kind redaction does not (`0pr` group rules). The two overlap; they are not the
- * same list, and collapsing them would drag a security module into a UI concern.
- * `oktaId.test.ts` pins the overlap so they cannot drift apart silently.
+ * covers kinds this app cannot browse, while this one exists to *reach* them
+ * and covers `0pr` group rules, which redaction does not. `oktaId.test.ts` pins
+ * the overlap so the two cannot drift apart silently.
  */
 const ID_PREFIX_KINDS: ReadonlyMap<string, OktaIdKind> = new Map([
   ['00g', 'group' as const],
@@ -59,11 +40,9 @@ const ID_PREFIX_KINDS: ReadonlyMap<string, OktaIdKind> = new Map([
 const OKTA_ID_PREFIX_LENGTH = 3;
 
 /**
- * Characters following the prefix in a generated Okta id.
- *
- * Seventeen, giving a total length of twenty. This matches
- * {@link module:shared/utils/redact}'s `KNOWN_ID_RE`, which documents the same
- * figure as Okta's actual generated-id length.
+ * Characters following the prefix in a generated Okta id: seventeen, for a
+ * total length of twenty, matching {@link module:shared/utils/redact}'s
+ * `KNOWN_ID_RE`.
  */
 const OKTA_ID_BODY_LENGTH = 17;
 
@@ -75,13 +54,10 @@ const OKTA_ID_RE = new RegExp(
 /**
  * Classify a candidate string as an Okta entity id.
  *
- * Surrounding whitespace is trimmed, because the overwhelmingly common way an
- * id reaches this function is a paste. Nothing else is normalised: Okta ids are
- * case-sensitive, so lowercasing one would produce a plausible id that does not
- * exist.
+ * Surrounding whitespace is trimmed, since ids usually arrive pasted. Nothing
+ * else is normalised: Okta ids are case-sensitive, so lowercasing one produces
+ * a plausible id that does not exist.
  *
- * @param candidate - Raw user input — a pasted id, a typed name, an email, or
- * anything else.
  * @returns The entity kind, or `null` when the input is not a well-formed id of
  * a kind this app can reach. `null` is the signal to search by name instead.
  *

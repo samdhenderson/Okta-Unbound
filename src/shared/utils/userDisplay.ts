@@ -10,13 +10,10 @@ import type { OktaUser } from '../types';
  * Display name for an Okta user: "First Last", falling back to login, then email,
  * then the literal `'User'`.
  *
- * NOTE: not yet consolidated with `memberAnalytics.memberFullName`. That helper
- * falls back to `name || login || ''` whereas this one falls back to
- * `name || login || email || 'User'`. A naive swap changes rendered text, so
- * consolidation would need a fallback option on `memberFullName` — deliberately
- * left as-is to preserve current display output.
+ * NOTE: not consolidated with `memberAnalytics.memberFullName`, which falls
+ * back to `name || login || ''` rather than `name || login || email || 'User'`.
+ * A swap would change rendered text.
  *
- * @param user - The Okta user.
  * @returns A non-empty display string.
  */
 export const userDisplayName = (user: OktaUser): string => {
@@ -25,10 +22,9 @@ export const userDisplayName = (user: OktaUser): string => {
 };
 
 /**
- * Two-letter initials for an avatar, derived from first/last name, else the first
- * two characters of login/email, upper-cased.
+ * Two-letter initials for an avatar, derived from first/last name, else the
+ * first two characters of login/email, upper-cased.
  *
- * @param user - The Okta user.
  * @returns Up to two upper-cased characters; `'?'` when no source is available.
  */
 export const initialsOf = (user: OktaUser): string => {
@@ -43,12 +39,9 @@ export const initialsOf = (user: OktaUser): string => {
 
 /**
  * Deterministic hue (0–359) derived from a user id, so avatar colors stay
- * consistent across renders. Uses a `* 31` rolling hash mod 360.
+ * consistent across renders: a `* 31` rolling hash mod 360. The exact arithmetic
+ * is a rendering contract for the avatar gradient — do not "simplify" it.
  *
- * The exact arithmetic is a rendering contract for the avatar gradient — do not
- * "simplify" it.
- *
- * @param id - The Okta user id.
  * @returns An integer hue in the range 0–359.
  */
 export const hueFromId = (id: string): number => {

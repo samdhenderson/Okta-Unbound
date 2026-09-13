@@ -38,8 +38,7 @@ async function fetchAllMembers(
     (url) => coreApi.makeApiRequest(url, { reason: 'Load group members for cleanup' }),
     `/api/v1/groups/${groupId}/users?limit=${OKTA_PAGE_SIZE}`,
     {
-      // Validated at the response boundary (ADR-0006): malformed rows are
-      // dropped leniently by parseOktaList, never thrown on.
+      // Malformed rows are dropped leniently by parseOktaList, never thrown on.
       schema: oktaUserListItemSchema,
       errorMessage: 'Failed to fetch group members',
       onBeforePage: (pageNumber) => {
@@ -79,14 +78,11 @@ export function createGroupCleanupOperations(
    * Remove every `DEPROVISIONED` member from a group.
    *
    * @param groupId - Group to clean up.
-   * @remarks
-   * Refuses to modify `APP_GROUP`-type groups (membership is externally managed).
-   * Paginates all members, filters to `DEPROVISIONED`, and removes them one at a
-   * time with `skipUndoLog` set — logging a single aggregate undo action at the
-   * end via `logBulkRemoveAction`. Aborts the loop on the first `403` (likely a
-   * permissions wall). Honors {@link CoreApi.checkCancelled} between users, streams
-   * progress through the callbacks, and always writes an audit entry (success /
-   * partial / failed) in `finally`.
+   * @remarks Refuses to modify `APP_GROUP` groups (membership is externally
+   * managed). Removals run with `skipUndoLog` set, with one aggregate undo action
+   * logged at the end via `logBulkRemoveAction`. Stops on the first `403` (a
+   * permissions wall), honors {@link CoreApi.checkCancelled}, and always writes an
+   * audit entry (success / partial / failed) in `finally`.
    */
   const removeDeprovisioned = async (groupId: string) => {
     const startTime = Date.now();
@@ -114,7 +110,6 @@ export function createGroupCleanupOperations(
       trackApiCall();
       coreApi.checkCancelled();
 
-      // Check group type
       coreApi.callbacks.onProgress?.(0, 100, 'Checking group type...', apiCallsMade);
       const groupDetails = await coreApi.makeApiRequest(`/api/v1/groups/${groupId}`, {
         reason: 'Check group type before removing deprovisioned users',
@@ -129,7 +124,6 @@ export function createGroupCleanupOperations(
       groupName = groupDetails.data?.profile?.name || 'Unknown Group';
       coreApi.checkCancelled();
 
-      // Fetch all members
       coreApi.callbacks.onProgress?.(0, 100, 'Fetching group members...', apiCallsMade);
       const allMembers = await fetchAllMembers(coreApi, groupId, trackApiCall);
 
@@ -147,10 +141,6 @@ export function createGroupCleanupOperations(
         return;
       }
 
-      // Remove deprovisioned users concurrently through the shared operation runner:
-      // rate-limit-safe (each DELETE still routes through the scheduler), with a live
-      // done/active/failed view and one Cancel. Stops on the first 403 (a permissions
-      // wall), matching the prior sequential behavior.
       const outcome = await coreApi.runOperation(
         'Remove deprovisioned users',
         deprovisionedUsers,
@@ -168,8 +158,8 @@ export function createGroupCleanupOperations(
         {
           stopOnError: (error) => (error as { status?: number }).status === 403,
           message: (p) => `Removing deprovisioned users (${p.completed}/${p.total})`,
-          // One DELETE per deprovisioned member. A 403 wall can end the run
-          // early, so this is the ceiling rather than a prediction of the total.
+          // One DELETE per deprovisioned member; a 403 wall can end the run
+          // early, so this is a ceiling, not a prediction.
           plan: { endpoint: '/api/v1/groups', method: 'DELETE' },
         },
       );

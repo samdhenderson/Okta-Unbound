@@ -39,8 +39,7 @@ describe('getRelativeTime', () => {
   });
 
   it('returns null for an unparseable date (NaN guard)', () => {
-    // The UsersTab-local predecessor returned "NaN years ago" here; the shared
-    // util guards NaN and returns null so callers can fall back to a raw date.
+    // NaN is guarded and returns null, so callers can fall back to a raw date.
     expect(getRelativeTime('not-a-date')).toBeNull();
   });
 

@@ -1,11 +1,9 @@
 /**
  * Unit tests for the org-snapshot card's honesty rules.
  *
- * The subject is **the zero trap**. `rows.length === 0` means three different
- * things — a genuinely empty org, a read that has not happened, and a read that
- * failed — and only the first may be shown as "0". Getting this wrong renders a
- * healthy org an empty inventory, which is the worst thing this card could do,
- * so every branch gets a case.
+ * The subject is **the zero trap**. `count === 0` means three different things —
+ * a genuinely empty org, a read that has not happened, and a read that failed —
+ * and only the first may be shown as "0", so every branch gets a case.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -53,8 +51,7 @@ describe('figureStatus', () => {
 
   it('does not trust `complete` on its own', () => {
     // A collection flagged complete with no walk stamp behind it has not been
-    // walked; believing the flag alone would reintroduce the zero trap through
-    // a different door.
+    // walked; believing the flag alone reintroduces the zero trap.
     expect(figureStatus(source({ lastFullWalkAt: null, count: 0 }))).toBe('unavailable');
   });
 
@@ -95,16 +92,15 @@ describe('buildFigure', () => {
     expect(figure.note).toBe('Groups have not been read yet.');
   });
 
-  it('marks a partial count as a floor rather than a total (ADR-0040 §7)', () => {
+  it('marks a partial count as a floor rather than a total', () => {
     const figure = buildFigure('groups', 'Groups', 'users', source({ complete: false }));
     expect(figure).toMatchObject({ status: 'partial', value: 42 });
     expect(figure.note).toMatch(/At least/);
   });
 
   it('says a read failed without claiming why', () => {
-    // The design specifies a literal 403 line. Status is dropped across four
-    // layers, so claiming a permission problem on what may have been a dropped
-    // connection would be a guess presented as a fact.
+    // With no status carried, claiming a permission problem on what may have
+    // been a dropped connection would be a guess presented as a fact.
     const figure = buildFigure(
       'rules',
       'Rules',
@@ -116,10 +112,8 @@ describe('buildFigure', () => {
   });
 
   it('names the permission problem when the failure status says so (D-068)', () => {
-    // A 403 (or 401) is distinguishable from a 429 or a dropped connection now
-    // that the walk's HTTP status survives into `WalkOutcome` — this is the
-    // curtailed-for-a-known-reason case the generic "did not finish" copy
-    // above still covers for every other status.
+    // The walk's HTTP status survives into `WalkOutcome`, so 401/403 are
+    // distinguishable from a 429 or a dropped connection.
     const figure = buildFigure(
       'rules',
       'Rules',
@@ -136,8 +130,7 @@ describe('buildFigure', () => {
   });
 
   it('does not claim a permission problem for a non-403/401 status', () => {
-    // A 429 stopped the walk too, but that is not evidence of a permissions
-    // problem — reporting it as one would be a stronger, wrong claim.
+    // A 429 stopped the walk too, but is not evidence of a permissions problem.
     const figure = buildFigure(
       'rules',
       'Rules',
@@ -155,7 +148,7 @@ describe('buildFigure', () => {
 
   it('counts a subset when one is passed, keeping the source collection’s status', () => {
     // "Rules paused" is a filter over the rules collection, so it inherits that
-    // collection's trustworthiness rather than being judged on its own count.
+    // collection's trustworthiness.
     const figure = buildFigure('paused', 'Rules paused', 'pause', source({ count: 40 }), 3);
     expect(figure).toMatchObject({ status: 'ok', value: 3 });
   });
@@ -180,10 +173,9 @@ describe('subCountStatus', () => {
   });
 
   it('suppresses the count when a GATE walk did not finish', () => {
-    // The asymmetry, and the reason this function exists. "Groups no rule feeds"
-    // is computed by subtracting the rules that were read, so a rule list
-    // missing half its pages does not under-report — it reports every group
-    // those missing rules fed as unfed. That is a wrong number, not a floor.
+    // "Groups no rule feeds" subtracts the rules that were read, so a rule list
+    // missing half its pages reports every group those rules fed as unfed. That
+    // is a wrong number, not a floor.
     expect(subCountStatus(source(), [source({ complete: false })])).toBe('unavailable');
     expect(
       subCountStatus(source(), [source({ complete: false, lastFullWalkAt: null, count: 0 })]),
@@ -196,18 +188,16 @@ describe('subCountStatus', () => {
   });
 
   it('treats a FLOOR like the counted collection, not like a gate', () => {
-    // The third role, and the one the reports need. "App access no rule
-    // maintains" draws its population out of the app-group assignments, so an
-    // unfinished assignment walk shortens the answer without corrupting it —
-    // the same floor an unfinished groups walk produces, and emphatically not
-    // the suppression a gate would produce.
+    // "App access no rule maintains" draws its population from the app-group
+    // assignments, so an unfinished walk shortens the answer without corrupting
+    // it: a floor, not the suppression a gate produces.
     expect(subCountStatus(source(), [source()], [source({ complete: false })])).toBe('partial');
     expect(subCountStatus(source(), [source()], [source()])).toBe('ok');
   });
 
   it('still suppresses when a floor was never read at all', () => {
-    // A floor may be short. It may not be absent: with nothing read there is no
-    // population to have drawn from, so the count is not a floor, it is nothing.
+    // A floor may be short but not absent: with nothing read there is no
+    // population to have drawn from.
     expect(
       subCountStatus(source(), [], [source({ complete: false, lastFullWalkAt: null, count: 0 })]),
     ).toBe('unavailable');
@@ -240,8 +230,7 @@ describe('buildSubCount', () => {
 
   it('agrees with its denominator when there is exactly one of them', () => {
     // I-024: the note is the only sentence on the card whose noun follows a
-    // count, and it read "of 1 applications" on any org with a single app —
-    // the Home tab being the first surface an admin sees.
+    // count, and it read "of 1 applications" on any org with a single app.
     const one = buildSubCount({
       ...base,
       counted: named({ count: 1 }, 'applications'),
@@ -259,9 +248,8 @@ describe('buildSubCount', () => {
   });
 
   it('takes a stated singular over the derived one, for a noun derivation would mangle', () => {
-    // The escape hatch that keeps `NamedSource` additive: `noun` stays the
-    // plural every other branch speaks in, and an irregular collection names
-    // its own singular rather than accepting `policie`.
+    // `noun` stays the plural every other branch speaks in, and an irregular
+    // collection names its own singular rather than accepting `policie`.
     const irregular = buildSubCount({
       ...base,
       counted: { ...named({ count: 1 }, 'authentication policies'), singular: 'auth policy' },
@@ -271,10 +259,9 @@ describe('buildSubCount', () => {
   });
 
   it('leaves the three count-free sentences plural, whatever the count', () => {
-    // The other three branches speak about the collection, not about a number,
-    // and one of them carries a plural verb ("have not been read"). Pluralising
-    // on the count here would produce "Needs group rule, which have not been
-    // read." Pinned because the fix above is one branch away from it.
+    // The other branches speak about the collection, not a number, and carry a
+    // plural verb: pluralising on the count would produce "Needs group rule,
+    // which have not been read."
     const single = { count: 1 } as const;
     expect(buildSubCount({ ...base, counted: named({ ...single, complete: false }) }).note).toBe(
       'At least — the last read of groups did not finish.',
@@ -302,10 +289,9 @@ describe('buildSubCount', () => {
   });
 
   it('withholds the number rather than shipping a wrong one, and names the gap', () => {
-    // `value: null` is what makes the card render a row with an em dash instead
-    // of a control — a link into a list that would disagree with the figure is
-    // the dead control ADR-0039 bans, wearing a different hat. And the note
-    // names the collection that is missing: "needs group rules" points
+    // `value: null` makes the card render an em dash instead of a control: a
+    // link into a list that would disagree with the figure is a dead control.
+    // The note names the missing collection, because "needs group rules" points
     // somewhere different from "groups have not been read".
     const suppressed = buildSubCount({
       ...base,
@@ -320,11 +306,9 @@ describe('buildSubCount', () => {
   });
 
   it('never publishes 0 as a stand-in for unknown, whatever the subtraction produced', () => {
-    // The zero trap, at the one place it is most tempting: a gate that never
-    // finished makes the *join* produce a small number — here, none at all —
-    // and rendering that as `0` would tell an admin "nothing to fix" on the
-    // strength of a collection nobody read. `null` is the only honest answer,
-    // and the card renders it as an em dash on a row that is not a control.
+    // A gate that never finished makes the join produce a small number — here,
+    // none at all — and rendering that as `0` would say "nothing to fix" on the
+    // strength of a collection nobody read.
     for (const count of [0, 31]) {
       const suppressed = buildSubCount({
         ...base,
@@ -354,8 +338,7 @@ describe('buildSubCount', () => {
 
   it('names the collection that actually fell short, which may be a floor', () => {
     // With a floor in play the short collection is not always the counted one,
-    // and quoting the wrong name would send a reader to refresh something that
-    // is already current.
+    // and the wrong name sends a reader to refresh something already current.
     const floor = buildSubCount({
       ...base,
       floors: [named({ complete: false }, 'app group assignments')],

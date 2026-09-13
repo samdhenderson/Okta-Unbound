@@ -24,11 +24,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'A single expandable, read-only row in the Applications list.\n\n' +
-          'Collapsed it shows the display label, status badge, sign-on mode, app key, and ' +
-          'created date. Expanding reveals the ids/dates, an "Open in Okta" deep link built ' +
-          'from the validated org origin, and — fetched lazily only once the row is open, ' +
-          "then cached by app id — the app's user/group assignment counts.",
+          'Collapsed it shows the display label, status badge, sign-on mode, app key and ' +
+          'created date. Expanding reveals the ids and dates, an "Open in Okta" deep link ' +
+          "built from the validated org origin, and the app's assignment counts — fetched " +
+          'only once the row is open, then cached by app id.',
       },
     },
   },
@@ -65,12 +64,7 @@ type Story = StoryObj<typeof meta>;
 /** An active SAML app with a full set of metadata. */
 export const Default: Story = {};
 
-/**
- * Expanded — the detail grid, the copyable application id, and the lazily-fetched
- * assignment counts. The copy control is named after the app *and* its id
- * (`Copy application id for Salesforce (0oaFAKE0001)`) because several rows can
- * be open at once and two apps can share a display label (I-010).
- */
+/** Expanded — the detail grid, the copyable id, and the lazily-fetched assignment counts. */
 export const Expanded: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -86,16 +80,7 @@ export const Expanded: Story = {
   },
 };
 
-/**
- * Two rows sharing a display label, different ids — legitimate in Okta (e.g. two
- * app instances both labelled "Salesforce"). The copy control folds the id in, so
- * the two stay distinguishable by accessible name alone (I-010). The
- * Expand/Collapse control names the app but stops there (D-103) — which fixes
- * the every-row ambiguity a bare "Expand" had, and leaves this rarer
- * same-label case for `D-107` to disambiguate conditionally. Both toggles
- * below therefore still read "Expand Salesforce"; that is the current
- * contract, asserted deliberately rather than by accident.
- */
+/** Two app instances sharing a display label: the copy control folds the id into its accessible name, so they stay distinguishable. */
 export const DuplicateLabelsStayDistinguishable: Story = {
   render: (args) => (
     <div className="space-y-2">

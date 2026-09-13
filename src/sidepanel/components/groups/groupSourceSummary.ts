@@ -2,24 +2,16 @@
  * @module sidepanel/components/groups/groupSourceSummary
  * @description Pure derivation of everything a compact group row renders.
  *
- * {@link GroupListItem} is a dense row rendered a few hundred times in a long
- * list, so every decision it makes — which badge, which identity line, which
- * facts, and what the member-source meter is allowed to claim — is computed here
- * instead of inline in JSX. The module is pure and I/O-free: it never fetches,
- * and it cannot, which is the structural guarantee that the list does not
- * trigger a paginated member read per row.
+ * {@link GroupListItem} is a dense row rendered a few hundred times, so every
+ * decision it makes is computed here rather than inline in JSX. Pure and
+ * I/O-free — it never fetches, and cannot, which is the structural guarantee
+ * that the list does not trigger a paginated member read per row.
  *
- * Three honesty rules are encoded here rather than left to the caller:
- *
- * 1. **The two rule relationships stay distinct.** "Fed by N rules"
- *    (`ruleCount` — rules that assign users *into* the group) and "Used in N
- *    rules" (`usedInRuleCount` — rules that merely reference the group in a
- *    condition) are separate facts. The old row summed them into one "N rules"
- *    badge, which conflated a membership source with a membership test.
- * 2. **`usedInRuleCount` is `undefined` until the rules payload is known.** That
- *    is *unknown*, not zero, so the fact is omitted rather than rendered as 0.
- * 3. **The meter only claims what has been computed.** A breakdown is supplied
- *    only when one is already in the session cache; otherwise the row says so.
+ * Three honesty rules are encoded here rather than left to the caller: "Fed by N
+ * rules" (rules that assign *into* the group) and "Used in N rules" (rules that
+ * reference it in a condition) stay distinct facts; an `undefined`
+ * `usedInRuleCount` is *unknown*, so the fact is omitted rather than shown as 0;
+ * and the meter claims only what is already in the session cache.
  */
 
 import type { GroupSummary, GroupType } from '../../../shared/types';
@@ -32,13 +24,9 @@ import {
 
 /**
  * How many rules the compact row meter names before the tail aggregates into
- * `Other rules`.
- *
- * The detail view's meter is the full-width one and gets the chart ramp's six
- * stops; the row's bar is 56px, where a seventh sliver would be indistinguishable
- * from a rendering artifact. Three named rules plus an aggregated tail is the
- * most it can encode legibly — and the row's *text* is coarser still (see
- * {@link describeMemberSource}).
+ * `Other rules`. The row's bar is 56px wide, where a fourth sliver would be
+ * indistinguishable from a rendering artifact; the detail view's full-width
+ * meter gets the chart ramp's six stops instead.
  */
 export const COMPACT_RULE_SEGMENTS = 3;
 
@@ -131,7 +119,6 @@ const plural = (n: number): string => (n === 1 ? '' : 's');
 /**
  * The badge for an Okta group type.
  *
- * @param type - The group's Okta type.
  * @returns Its label plus token classes; falls back to the built-in badge for an
  *   unrecognized type rather than rendering nothing.
  */
@@ -140,15 +127,9 @@ export function groupTypeBadge(type: GroupType): GroupTypeBadge {
 }
 
 /**
- * The identity line under the group name.
- *
- * Okta group descriptions are user-authored and frequently blank, so a blank one
- * falls back to the group id rather than leaving a hole in the row: the id is the
- * other thing that identifies a group, it keeps row heights uniform for scanning,
- * and it saves expanding the row to copy it.
- *
- * @param group - The group being rendered.
- * @returns The text, which of the two it is, and a tooltip.
+ * The identity line under the group name. Okta descriptions are user-authored
+ * and frequently blank, so a blank one falls back to the group id rather than
+ * leaving a hole that makes row heights uneven.
  */
 export function groupIdentityLine(group: GroupSummary): GroupIdentityLine {
   const description = group.description?.trim();
@@ -159,7 +140,6 @@ export function groupIdentityLine(group: GroupSummary): GroupIdentityLine {
 /**
  * The exact, free facts about a group's rule and push relationships.
  *
- * @param group - The group being rendered.
  * @returns Zero to three facts. "Fed by" and "Used in" are never merged, and
  *   `usedInRuleCount: undefined` (rules not loaded yet) yields no fact at all.
  */
@@ -203,18 +183,14 @@ export function groupRowFacts(group: GroupSummary): GroupRowFact[] {
 /**
  * What the row may claim about the group's member sources.
  *
- * The bar and the text deliberately carry **different resolutions**. The bar
- * draws up to {@link COMPACT_RULE_SEGMENTS} per-rule segments, because colour is
- * free in a 56px strip. The one-line summary beside it collapses back to the
- * coarse `Rule-managed / Manual / Indeterminate` triple, because rule names are
- * unbounded in length and a list row is not: naming rules there would push the
- * member count and the rule facts off the line. The full per-segment detail —
- * every rule, its count and what put a member there — is in the row's tooltip.
+ * The bar and the text carry different resolutions: the bar draws up to
+ * {@link COMPACT_RULE_SEGMENTS} per-rule segments, while the one-line summary
+ * collapses to the coarse `Rule-managed / Manual / Indeterminate` triple, since
+ * rule names are unbounded in length and a list row is not. Full per-segment
+ * detail lives in the row's tooltip.
  *
- * @param memberCount - The group's exact member count.
  * @param breakdown - An already-computed split, or `null` when none is cached.
  *   Callers must never fetch one to satisfy this argument from a list row.
- * @returns The meter state: empty group, not-yet-computed, or computed segments.
  */
 export function describeMemberSource(
   memberCount: number,
@@ -260,10 +236,8 @@ export function describeMemberSource(
 /**
  * Derive the whole compact row model for one group.
  *
- * @param group - The group to render.
  * @param breakdown - A member-source split already present in the session cache,
  *   or `null`. Never fetched on the row's behalf.
- * @returns The {@link GroupRowModel} the row renders directly.
  */
 export function summarizeGroupRow(
   group: GroupSummary,

@@ -8,19 +8,15 @@
 import type { GroupSummary } from '../../../shared/types';
 import { parseRegexQuery } from '../../../shared/utils/regexQuery';
 
-// Promoted to shared/utils/regexQuery so other searchable lists can reuse it;
-// re-exported here so existing consumers (and groupFilters.test.ts) stay put.
+// Re-exported for consumers that reach for it through this module.
 export { parseRegexQuery } from '../../../shared/utils/regexQuery';
 
 /**
  * Field the groups list can be sorted by.
  *
- * `lastUpdated` and `lastMembershipUpdated` are two different clocks and sorting
- * by the wrong one answers a different question: the former moves on a rename,
- * the latter when the roster changes. Sorting happens locally rather than through
- * Okta's `sortBy` because Okta accepts `sortBy` only alongside `search`, and
- * group `search` has no ordering operators — the range and the ordering cannot be
- * asked for in the same call.
+ * `lastUpdated` moves on a rename; `lastMembershipUpdated` moves when the roster
+ * changes. Sorting happens locally because Okta accepts `sortBy` only alongside
+ * `search`, and group `search` has no ordering operators.
  */
 export type SortField = 'name' | 'memberCount' | 'lastUpdated' | 'lastMembershipUpdated';
 /** Push-status filter (`''` = all). */
@@ -28,11 +24,9 @@ export type PushFilter = '' | 'pushed' | 'not_pushed';
 /**
  * Rule-attribution filter (`''` = all).
  *
- * `unruled` is the interesting one, and the reason this axis exists: a group no
- * rule assigns anyone to is a group whose membership is maintained by hand, and
- * it will drift as people change roles. It does **not** mean unused — Okta
- * Workflows, SCIM, and direct API calls all add members without a group rule,
- * and none of them are visible from here.
+ * `unruled` means no rule assigns anyone to the group, so its membership is
+ * maintained by hand. It does **not** mean unused: Workflows, SCIM, and direct
+ * API calls all add members without a group rule and are invisible from here.
  */
 export type RuleFilter = '' | 'ruled' | 'unruled';
 
@@ -52,8 +46,7 @@ export interface GroupFilterState {
  * Whether a group matches the search query, across name / description / id.
  *
  * A slash-wrapped query (`/pattern/flags`) is matched as a regex; anything else is
- * a case-insensitive substring match (the long-standing behavior). An empty query
- * matches everything.
+ * a case-insensitive substring match. An empty query matches everything.
  *
  * @param group - The group to test.
  * @param query - The raw search text.

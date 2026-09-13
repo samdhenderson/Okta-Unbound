@@ -7,9 +7,6 @@
  * that target shared groups on overlapping attributes, shapes raw rules into the
  * {@link FormattedRule} display model, and provides search/relative-time helpers.
  * All functions are side-effect free.
- *
- * @see {@link detectConflicts}
- * @see {@link formatRuleForDisplay}
  */
 import type { OktaGroupRule, RuleConflict, FormattedRule, GroupRuleStatus } from '../shared/types';
 
@@ -17,24 +14,11 @@ import type { OktaGroupRule, RuleConflict, FormattedRule, GroupRuleStatus } from
  * Read a rule's condition expression as a string, or `''` when it does not have
  * one this extension can work with.
  *
- * `conditions.expression.value` is typed `string` on {@link OktaGroupRule}, but
- * the type is a *claim about* an Okta response, not a check of one — and the
- * field is end-user-controllable (`docs/security.md`). The helpers below are
- * exported and take a bare {@link OktaGroupRule}, so nothing in their signature
- * requires a caller to have parsed that row at a zod boundary; the guard holds
- * regardless of who calls, rather than resting on an audit of today's callers
- * (D-055, D-088). Every rules path in `src/` does validate as of D-065, which
- * makes the guard belt-and-braces — not removable.
- *
- * Every caller formats a whole page inside a `.map`, so an unguarded string
- * operation on one malformed row throws out of the map and costs the entire
- * rules surface. A non-string value therefore degrades to the same "no
- * expression" state a missing one already produces — one field lost, never a
- * thrown error (`CONVENTIONS.md`, "never throw on a missing selector").
- *
- * Exported so the one other place that reads the same field —
- * `fetchGroupRulesRequest`'s `groupIdsReferencedBy`, which scans it for embedded
- * group ids — shares this guard instead of carrying a fourth copy of it (D-066).
+ * The field is end-user-controllable and its `string` type is a claim about an
+ * Okta response, not a check of one; nothing in this signature requires the
+ * caller to have parsed the row at a zod boundary. Callers format whole pages
+ * inside a `.map`, so a non-string degrades to the same "no expression" state a
+ * missing one produces rather than throwing out of the map.
  *
  * @param rule - The rule whose condition expression to read.
  * @returns The expression text, or `''` when it is absent or not a string.
@@ -46,16 +30,8 @@ export function expressionText(rule: OktaGroupRule): string {
 
 /**
  * The user ids a rule explicitly excludes, read defensively for the same reason
- * {@link expressionText} is: `conditions.people.users.exclude` is typed
- * `string[]` on {@link OktaGroupRule}, but the type is a claim about an Okta
- * response rather than a check of one, and not every caller formats rules that
- * came through a zod boundary.
+ * {@link expressionText} is.
  *
- * A non-array, or an array holding anything other than strings, degrades to the
- * rows that *are* strings — never a throw out of the caller's `.map`, which
- * would cost the whole rules surface for one bad row.
- *
- * @param rule - The rule whose exclusion list to read.
  * @returns The excluded user ids, possibly empty.
  */
 function excludedUserIdsOf(rule: OktaGroupRule): string[] {
@@ -63,14 +39,9 @@ function excludedUserIdsOf(rule: OktaGroupRule): string[] {
 }
 
 /**
- * The group ids a rule excludes — `conditions.people.groups.exclude`.
+ * The group ids a rule excludes — `conditions.people.groups.exclude`. The twin
+ * of {@link excludedUserIdsOf}, read just as defensively.
  *
- * The twin of {@link excludedUserIdsOf}, and it had no formatted carrier at all
- * until now: the field was typed on `RuleConditions` and read by nothing, so a
- * user inside an excluded group was still credited to the rule that excludes
- * them. Same defensive read, same reason (D-048's twin).
- *
- * @param rule - The rule whose exclusion list to read.
  * @returns The excluded group ids, possibly empty.
  */
 function excludedGroupIdsOf(rule: OktaGroupRule): string[] {
@@ -78,19 +49,16 @@ function excludedGroupIdsOf(rule: OktaGroupRule): string[] {
 }
 
 /**
- * Narrow an untrusted `exclude` list to the ids that really are strings.
- *
- * A non-array, or an array holding anything else, degrades to the rows that *are*
- * strings — never a throw out of the caller's `.map`, which would cost the whole
- * rules surface for one bad row.
+ * Narrow an untrusted `exclude` list to the ids that really are strings. A
+ * non-array degrades to `[]` rather than throwing out of a caller's `.map`.
  */
 function stringIdsOf(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
 }
 
 /**
- * Extract user attributes from rule expression
- * e.g., "user.department == 'Engineering'" -> ["department"]
+ * Extract the user attributes a rule's expression references, e.g.
+ * `user.department == 'Engineering'` → `['department']`.
  */
 export function extractUserAttributes(rule: OktaGroupRule): string[] {
   const attributes = new Set<string>();
@@ -107,7 +75,7 @@ export function extractUserAttributes(rule: OktaGroupRule): string[] {
 }
 
 /**
- * Check if two rules assign to the same group(s)
+ * The group ids both rules assign to.
  */
 export function assignToSameGroups(rule1: OktaGroupRule, rule2: OktaGroupRule): string[] {
   const groups1 = rule1.actions?.assignUserToGroups?.groupIds || [];
@@ -117,7 +85,8 @@ export function assignToSameGroups(rule1: OktaGroupRule, rule2: OktaGroupRule): 
 }
 
 /**
- * Check if two rules have overlapping user attribute conditions
+ * A conflict between two active rules that share a target group and reference a
+ * common user attribute, or `null` when they do not.
  */
 export function checkRuleOverlap(rule1: OktaGroupRule, rule2: OktaGroupRule): RuleConflict | null {
   // Only check active rules
@@ -154,7 +123,7 @@ export function checkRuleOverlap(rule1: OktaGroupRule, rule2: OktaGroupRule): Ru
 }
 
 /**
- * Detect all conflicts between rules
+ * Every pairwise conflict among the given rules.
  */
 export function detectConflicts(rules: OktaGroupRule[]): RuleConflict[] {
   const conflicts: RuleConflict[] = [];
@@ -178,16 +147,11 @@ export function detectConflicts(rules: OktaGroupRule[]): RuleConflict[] {
  * @param rule - The raw Okta group rule to format.
  * @param currentGroupId - When provided, flags whether the rule targets this group.
  * @param conflicts - Pre-computed conflicts to attribute back to this rule.
- * @remarks Carries the rule's exclusion list forward as
- * {@link FormattedRule.excludedUserIds}: this shape is the only one the
- * user-path membership classifier ever sees, so an exclusion dropped here is an
- * excluded user attributed to the rule that excludes them (D-048).
- * @remarks Never throws on a malformed condition expression. A
- * `conditions.expression.value` that is not a string — which an unvalidated
- * caller can hand over, since the field is end-user-controllable — degrades to
- * the same `'No condition specified'` display a missing expression produces,
- * with no extracted attributes. Callers format whole pages in a `.map`, so a
- * throw here would cost the entire rules surface for one bad row (D-055).
+ * @remarks Carries the rule's exclusion lists forward; this shape is the only
+ * one the membership classifier sees, so an exclusion dropped here becomes an
+ * excluded user credited to the rule that excludes them. Never throws on a
+ * malformed condition expression: a non-string value degrades to
+ * `'No condition specified'` with no extracted attributes.
  */
 export function formatRuleForDisplay(
   rule: OktaGroupRule,
@@ -255,7 +219,7 @@ export function timeAgo(isoString: string): string {
 }
 
 /**
- * Filter rules by search query
+ * The rules whose name, id, condition, or attributes match the query.
  */
 export function filterRules(rules: FormattedRule[], query: string): FormattedRule[] {
   if (!query || query.trim() === '') {
@@ -280,8 +244,7 @@ export function filterRules(rules: FormattedRule[], query: string): FormattedRul
  *
  * Plain data, not JSX, so `shared/` stays free of a `components/` import: the
  * `variant` is a subset of the shared `BadgeVariant` vocabulary and drops
- * straight into `<Badge variant={…}>` with no mapping layer. Status words follow
- * ADR-0002 — `danger`, never `error`.
+ * straight into `<Badge variant={…}>` with no mapping layer.
  */
 export interface RuleStatusBadge {
   /** The label to render. */
@@ -295,13 +258,9 @@ export interface RuleStatusBadge {
 /**
  * Mark a rule's lifecycle status.
  *
- * The switch is exhaustive over {@link GroupRuleStatus} on purpose (D-085): the
- * old `status === 'ACTIVE' ? success : neutral` ternary rendered `INVALID` as an
- * `INACTIVE` lookalike, which reads as "an admin paused this" when what Okta is
- * actually reporting is "this rule no longer evaluates". `INVALID` therefore
- * gets its own `danger` **Broken** mark, visibly distinct from a pause. Adding a
- * fourth status to the union makes this a compile error rather than a silent
- * default — which is the point.
+ * The switch is exhaustive over {@link GroupRuleStatus} so a fourth status is a
+ * compile error, not a silent default. `INVALID` ("no longer evaluates") gets
+ * its own `danger` mark rather than reading as an admin-applied pause.
  *
  * @param status - The rule's status exactly as Okta reported it.
  * @returns The label, treatment and tooltip for the status mark.

@@ -4,53 +4,24 @@
  * fetch behind it — so a group id embedded in a rule condition is never read to
  * an admin as a bare id.
  *
- * ## Why a hook and not another map
+ * Every surface that prints rule condition text resolves names here, so the four
+ * that once held their own id→name lookups cannot give four answers to one
+ * question. The ladder, cheapest first:
  *
- * Four surfaces print rule condition text, and each had built its own id→name
- * lookup out of whatever it happened to be holding:
+ * 1. Names the caller already holds, passed in as `known` — live rows, always
+ *    preferred over a walked snapshot.
+ * 2. The org snapshot, through `loadCachedGroupIndex`: one IndexedDB read, no API
+ *    traffic, every group the background has walked.
+ * 3. `GET /api/v1/groups/{id}`, once per id, only for ids a surface asked about.
  *
- * - `ClauseLedger` built one from **the user's own memberships**, so the one
- *   group the reader most needs named — a prerequisite they are *missing* — was
- *   the one group it could never name.
- * - `GroupRulesSection` read `FormattedRule.allGroupNamesMap`, which the group
- *   rung's own loader never populates, so the resolver there was always absent.
- * - `RuleDetailView` kept a private id-shaped tokeniser and the same map.
- * - `BlastRadiusRuleRow` printed the expression through a bare `<code>` with no
- *   resolver at all, while the hook rendering it held the whole org's names.
+ * Rung 3 fires from {@link GroupNameResolution.request}, which a rendering surface
+ * calls for the ids it is about to print — never over a whole rule corpus, which
+ * would be hundreds of wasted calls. In-flight requests are deduped by id and
+ * results are cached under {@link cacheKeys.groupName} at `TTL_LONG`.
  *
- * Four lookups, four different answers to one question. This is the one.
- *
- * ## The ladder, cheapest first
- *
- * 1. **Names the caller already holds** — a user's memberships, a comparison's
- *    two membership lists. Passed in as `known`; always preferred, because they
- *    are live rows rather than a walked snapshot.
- * 2. **The org snapshot**, through `loadCachedGroupIndex`. One IndexedDB read,
- *    no API traffic, and it names every group the background has walked.
- * 3. **`GET /api/v1/groups/{id}`**, once per id, only for ids a surface has
- *    actually asked about. This is the rung that did not exist, and its absence
- *    is why a cold snapshot meant raw ids everywhere.
- *
- * ## The fetch is bounded by what is on screen
- *
- * Rung 3 fires from {@link GroupNameResolution.request}, which a rendering
- * surface calls for the ids it is about to print — never over a rule corpus.
- * `fetchGroupRulesRequest` warns against a per-referenced-group fan-out for
- * exactly the right reason: naming every id in every rule in the org is hundreds
- * of wasted calls. Naming the four ids in the condition an admin is reading is
- * four, once, for the session.
- *
- * In-flight requests are deduped by id and results are held in the entity cache
- * under {@link cacheKeys.groupName} at `TTL_LONG`, so two surfaces asking about
- * the same id cost one call between them.
- *
- * ## Security
- *
- * Group names are end-user-controllable Okta data. They are returned as plain
- * strings for React to escape and are **never logged**; only ids and counts
- * reach the logger. The id is interpolated into a path, so it is checked against
- * Okta's id shape first — a value from a tenant-authored rule expression must
- * not be able to steer a request.
+ * Group names are tenant data: returned as plain strings for React to escape, and
+ * never logged. The id is interpolated into a path, so it is checked against Okta's
+ * id shape first.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadCachedGroupIndex } from './fetchGroupRulesRequest';
@@ -63,24 +34,18 @@ import type { GroupNameResolver } from '../components/shared';
 const log = createLogger('useGroupNameResolver');
 
 /**
- * An Okta group id, in full.
- *
- * The value reaching {@link GroupNameResolution.request} comes out of a rule
- * expression — tenant-authored text — and goes into a request path. Anything
- * that is not shaped like a group id is not looked up, so a crafted literal
- * cannot reach an endpoint of its author's choosing. `fetchGroupRulesRequest`
- * applies the same shape when it scans expressions for ids.
+ * An Okta group id, in full. The value reaching
+ * {@link GroupNameResolution.request} comes from tenant-authored rule text and goes
+ * into a request path, so anything not shaped like a group id is never looked up.
  */
 const GROUP_ID_SHAPE = /^00g[a-zA-Z0-9]{17}$/;
 
 /** What {@link useGroupNameResolver} hands a rendering surface. */
 export interface GroupNameResolution {
   /**
-   * Names one group id, or returns `undefined` when nothing known names it yet.
-   *
-   * **Stable across renders** while the underlying names are unchanged, because
-   * `RuleExpressionText` memoises its tokenisation on this function's identity —
-   * a resolver rebuilt per render makes that memo decoration (`I-037`).
+   * Names one group id, or `undefined` when nothing known names it yet. Stable
+   * across renders while the underlying names are unchanged: `RuleExpressionText`
+   * memoises its tokenisation on this function's identity (`I-037`).
    */
   resolveGroupName: GroupNameResolver;
   /**
@@ -108,9 +73,8 @@ export interface UseGroupNameResolverOptions {
    */
   known?: ReadonlyMap<string, string>;
   /**
-   * Whether this surface is on screen. A hidden tab stays mounted (`isActive`
-   * gating is the house rule), and a hidden tab must not read the snapshot or
-   * issue a fetch.
+   * Whether this surface is on screen. A hidden tab stays mounted, and must not
+   * read the snapshot or issue a fetch.
    */
   enabled?: boolean;
 }
@@ -183,7 +147,7 @@ export function useGroupNameResolver({
         void getGroupById(groupId)
           .then((group) => {
             // `getGroupById` falls back to the id when a group carries no name,
-            // which would badge an id as its own name. Nothing is better.
+            // which would badge an id as its own name.
             if (!group || group.name === groupId) {
               unnameable.current.add(groupId);
               return;
@@ -192,9 +156,8 @@ export function useGroupNameResolver({
             setResolved((current) => new Map(current).set(groupId, group.name));
           })
           .catch(() => {
-            // `getGroupById` already swallows and logs its own failures; this is
-            // the belt for a rejection it did not. A group that could not be
-            // named is simply not named.
+            // `getGroupById` swallows and logs its own failures; this catches a
+            // rejection it did not. A group that could not be named is not named.
             unnameable.current.add(groupId);
           })
           .finally(() => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import ContextBar from './ContextBar';
+import Button from './shared/Button';
 import { selectionStore } from '../selection/selectionStore';
 
 /**
@@ -17,10 +18,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'One line of top chrome: what the live Okta tab is on, plus Refresh.\n\n' +
-          "One line of chrome: a hue-coded connection *wire* along the panel's top edge, the live tab's entity name, and the global Refresh control. It sits outside the panel's scroller and is therefore always on screen, which is why it carries no wordmark and no id chip — see the module note for what each of those was cut for. The wire costs no layout height at rest and thickens into a labelled strip with a real Reconnect control when the connection is down. Notable states: resolving (`Loading`) and a connection/context failure (`ErrorState`). Presentational — refresh behaviour is owned by the caller (App).\n\n" +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), ' +
-          '[Shared utilities](?path=/docs/internals-shared-utilities--docs)',
+          "One line of top chrome: a hue-coded connection wire along the panel's top edge, the " +
+          "live Okta tab's entity name, and the session-chrome controls (the Selection count, " +
+          'then Refresh). The wire costs no layout height at rest and thickens into a labelled ' +
+          'strip with a real Reconnect control when the connection is down.\n\n' +
+          'It describes the **live tab**, never what the panel is browsing — the browsed ' +
+          "entity's name reaches Refresh's accessible name and tooltip only. Presentational: " +
+          'refresh and selection behaviour belong to the caller.',
       },
     },
   },
@@ -66,14 +70,8 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * The refresh control **names its subject** — the rung on screen supplies it
- * through `useRefreshSubject` — but only in the tooltip and the accessible name.
- *
- * The band's own readout describes the *live Okta tab*, which may be on a
- * different entity entirely; printing the browsed entity's name here as label
- * text, a badge or a count is the ADR-0032 §1 convergence. So the play function
- * asserts both halves: the control is reachable by that name, and the name
- * appears nowhere a reader can see it.
+ * The refresh control names its subject in its tooltip and accessible name only — the
+ * band's visible readout stays about the live Okta tab, which may be a different entity.
  */
 export const RefreshNamesItsSubject: Story = {
   args: {
@@ -141,33 +139,29 @@ export const ErrorState: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(args.onReconnect).toHaveBeenCalled();
 
-    // Hue is not the only carrier (ADR-0061): the strip states it in words.
+    // Hue is not the only carrier: the strip states it in words.
     await expect(canvas.getByText('Not connected to the Okta tab')).toBeInTheDocument();
   },
 };
 
 /**
- * Refresh is in the same pixel whether the connection is healthy or down.
- * Nothing about the failure state is allowed to move it: the recovery control
- * lives in the band *above* the row, and the identity region to its left is
- * what absorbs the change. A control that changes identity under the reader's
- * pointer at the moment something goes wrong is the failure this composition
- * exists to avoid.
+ * Refresh keeps its place whether the connection is healthy or down: the recovery
+ * control lives in the band above the row, and the identity region absorbs the
+ * change.
  */
 export const ControlsDoNotMoveOnFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // Present and named identically in the healthy state rendered here;
-    // `ErrorState` above renders the same control beside a Reconnect that has
-    // been added in a different band rather than in its row. Position itself
-    // is not assertable in this runner — see the story description.
+    // `ErrorState` renders the same control beside a Reconnect added in a
+    // different band. Position itself is not assertable in this runner.
     await expect(canvas.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
   },
 };
 
 /**
- * With no tab to reconnect to, the strip states the status and offers nothing —
- * an action known to be impossible is omitted, not shipped disabled (ADR-0039).
+ * With no tab to reconnect to, the strip states the status and offers nothing — an
+ * action known to be impossible is omitted, not shipped disabled.
  */
 export const ErrorWithNoTabToReconnect: Story = {
   args: {
@@ -183,14 +177,8 @@ export const ErrorWithNoTabToReconnect: Story = {
 };
 
 /**
- * The handoff offer: the live Okta tab is on something the panel can open.
- *
- * The identity region **morphs** into the offer rather than a banner appearing:
- * the region already names this entity, so the offer is that same name made
- * pressable. Refresh is `shrink-0` in a trailing group and does not move —
- * everything the offer adds is absorbed by the truncating `flex-1` region to
- * its left. This replaces the Users tab's detected-user banner, which asked
- * the same question for one kind and spent a whole row of the tab body doing it.
+ * The handoff offer: the identity region morphs into a pressable version of the name
+ * it already shows, and Refresh does not move.
  */
 export const HandoffGroup: Story = {
   args: {
@@ -209,7 +197,7 @@ export const HandoffGroup: Story = {
   },
 };
 
-/** The user case — the one the deleted `DetectedUserBanner` used to serve alone. */
+/** The user case. */
 export const HandoffUser: Story = {
   args: {
     pageType: 'user',
@@ -230,14 +218,8 @@ export const HandoffApp: Story = {
 };
 
 /**
- * The offer's full life: it appears, declining hides it for **that entity**, and
+ * The offer's full life: it appears, declining hides it for that entity only, and
  * pointing the live Okta tab at a different one brings it back.
- *
- * Both halves matter and neither is optional. An offer that stays dismissed
- * forever is a dead feature; one that returns for the same entity is a nag. The
- * dismissal record is one Okta id held in React state for the session — nothing
- * is written to `chrome.storage`, which is plaintext, and a durable log of which
- * people an admin looked at and declined has no business being there.
  */
 export const HandoffDismissAndReturn: Story = {
   render: function HandoffLifecycle(args) {
@@ -253,13 +235,13 @@ export const HandoffDismissAndReturn: Story = {
           onDismissHandoff={() => setDismissedId(live.id)}
         />
         {/* Stands in for the reader navigating the live Okta tab. */}
-        <button
-          type="button"
+        <Button
+          size="sm"
+          className="m-2"
           onClick={() => setLive({ id: '00gFAKE0002', name: 'Finance Team' })}
-          className="m-2 underline"
         >
           Move the live tab
-        </button>
+        </Button>
       </div>
     );
   },
@@ -284,10 +266,8 @@ export const HandoffDismissAndReturn: Story = {
 };
 
 /**
- * Nothing to hand over: an admin console page carries no entity at all. The
- * region falls back to its plain readout rather than to a control that would
- * only refuse (ADR-0039). `PageType`'s `admin` and `unknown` have no
- * `EntityType`, which is the guard `useEntityHandoff` holds.
+ * Nothing to hand over: an admin console page carries no entity, so the region falls
+ * back to its plain readout rather than a control that would only refuse.
  */
 export const HandoffAbsentOnAdminPage: Story = {
   args: {
@@ -304,16 +284,10 @@ export const HandoffAbsentOnAdminPage: Story = {
 };
 
 /**
- * Session chrome, both members (ADR-0005). The Selection count is the second
- * thing in this band whose subject is neither the live Okta tab nor the rung
- * being browsed, and it sits **left** of Refresh for one reason: its label
- * changes on every tick anywhere in the panel, and Refresh must not move when it
- * does. Selection grows leftward and out of flow over the identity region, so
- * the row does not reflow and the band does not gain height.
- *
- * Position is not assertable in this runner — it loads no CSS — so what this
- * story pins is the part that *is*: both controls present, and Refresh's
- * accessible name unchanged by the presence of a count beside it.
+ * Session chrome, both members (ADR-0005). The Selection count sits left of
+ * Refresh and grows leftward out of flow, so a label that changes on every tick
+ * never moves Refresh. Position is not assertable in this runner, so this story
+ * pins what is: both controls present, and Refresh's name unchanged beside a count.
  */
 export const SessionChrome: Story = {
   args: { onOpenSelection: fn() },
@@ -327,29 +301,24 @@ export const SessionChrome: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     // The whole breakdown is in the accessible name at rest, so the hover
-    // expansion only ever reveals a convenience — never the only route to a fact.
+    // expansion reveals a convenience, never the only route to a fact.
     await expect(
       canvas.getByRole('button', { name: '2 users and 1 group selected' }),
     ).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
 
-    // Pressing it opens the surface — the handler is wired, not decorative.
-    //
-    // Note what this does NOT prove: the hover breakdown is drawn *over* this
-    // button, so if that panel ever took pointer events the control would swallow
-    // its own click. This runner loads no CSS, so the panel has no position here
-    // and the click lands regardless. That one is a manual check in the loaded
-    // extension; what is enforced in code is the permanent `pointer-events-none`
-    // on the panel itself.
+    // Not proven here: the hover breakdown is drawn over this button, so a panel
+    // that took pointer events would swallow the click. This runner loads no CSS,
+    // so the click lands regardless; what code enforces is the panel's permanent
+    // `pointer-events-none`.
     await userEvent.click(canvas.getByRole('button', { name: '2 users and 1 group selected' }));
     await expect(args.onOpenSelection).toHaveBeenCalledTimes(1);
   },
 };
 
 /**
- * Nothing ticked: the count is **absent, not `(0)`**. A verb with nothing to act
- * on is omitted (`docs/claims.md`), and Refresh is alone in the trailing group
- * exactly as it was before selection existed.
+ * Nothing ticked: the count is **absent, not `(0)`** (`docs/claims.md`), and Refresh
+ * is alone in the trailing group.
  */
 export const SessionChromeWithEmptyBasket: Story = {
   args: { onOpenSelection: fn() },

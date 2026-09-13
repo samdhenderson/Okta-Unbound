@@ -1,10 +1,6 @@
 /**
- * Tests for the activity bar's time-remaining estimate.
- *
- * The subject is a single claim: the bar may not present a guess as a fact. So
- * the interesting cases are the two ends — a gate the scheduler already knows
- * about must widen the upper bound, and an absent throughput sample must render
- * as words rather than as an optimistic number.
+ * Tests for the activity bar's time-remaining estimate: a known gate widens the
+ * upper bound, and an absent throughput sample renders as words, not a number.
  */
 import { describe, it, expect } from 'vitest';
 import { estimateEta, longestArmedGateMs, MIN_SAMPLES } from './activityEta';

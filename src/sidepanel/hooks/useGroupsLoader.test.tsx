@@ -1,37 +1,26 @@
 /**
- * Tests for `useGroupsLoader` after ADR-0040.
+ * Tests for `useGroupsLoader`, which reads the org snapshot rather than running the load
+ * itself. Four behaviours follow from that and are pinned here:
  *
- * The hook stopped *running* the load and started *reading* it, so this suite
- * pins the four behaviours that move as a consequence:
- *
- * - a seeded org paints with no request at all (the warm path);
- * - a cold org repaints per page, driven by the background's `snapshotUpdated`
- *   broadcast rather than by one resolve at the end of the walk;
- * - push mappings arrive *after* the list, and patch rows in;
+ * - a seeded org paints with no request at all;
+ * - a cold org repaints per page, driven by the background's `snapshotUpdated` broadcast
+ *   rather than by one resolve at the end of the walk;
  * - a read that resolves for an org the panel has already left is dropped;
- * - a plain load takes the cheapest honest mode and only Refresh forces a walk.
- *
- * That last one is the replacement for the "stale wins" race
- * `GroupsTab.test.tsx` used to pin: it asserts the fix rather than the defect.
+ * - a plain load takes the cheapest honest mode, and only Refresh forces a walk.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useGroupsLoader } from './useGroupsLoader';
 
-// ---------------------------------------------------------------------------
-// IndexedDB fake
-// ---------------------------------------------------------------------------
-// jsdom has no IndexedDB and `fake-indexeddb` is not a dependency, so `idb` is
-// faked with a Map, as `shared/snapshot/orgSnapshotStore.test.ts` does. The
-// extra `gate` is what makes the superseded-org case constructible: it holds a
-// collection read open until the test lets it resolve.
+// jsdom has no IndexedDB and `fake-indexeddb` is not a dependency, so `idb` is faked
+// with a Map, as `shared/snapshot/orgSnapshotStore.test.ts` does. The `gate` is what
+// makes the superseded-org case constructible: it holds a read open until released.
 const { fakeDB, idbTables, gate } = await vi.hoisted(async () => {
   const { createFakeIdb } = await import('@/test/factories/idb');
   const { fakeDB: baseDB, tables: idbTables } = createFakeIdb();
-  // Held by ORIGIN, not by a flag the test can clear before the read even
-  // reaches the store — the whole case depends on one org's read still being in
-  // flight when the panel has moved to another.
+  // Held by origin, not by a flag the test can clear before the read reaches the store:
+  // the case depends on one org's read still being in flight after the panel moved on.
   const gate = { origin: null as string | null, waited: Promise.resolve(), release: () => {} };
   const fakeDB = {
     ...baseDB,
@@ -45,9 +34,6 @@ const { fakeDB, idbTables, gate } = await vi.hoisted(async () => {
 
 vi.mock('idb', () => ({ openDB: vi.fn(async () => fakeDB) }));
 
-// ---------------------------------------------------------------------------
-// chrome mocks
-// ---------------------------------------------------------------------------
 const runtimeSendMessage = vi.fn();
 const listeners = new Set<(msg: any) => void>();
 
@@ -118,11 +104,9 @@ function harness(over: Record<string, any> = {}) {
 }
 
 /**
- * Seed app-group assignments, as a completed fan-out walk leaves them.
- *
- * Keyed `${appId}::${groupId}` rather than by the row's own id, because Okta
- * returns the assigned *group's* id on an assignment — the app it belongs to
- * exists only in the key (ADR-0040, `APP_GROUPS_SPEC`).
+ * Seed app-group assignments, as a completed fan-out walk leaves them. Keyed
+ * `${appId}::${groupId}` rather than by the row's own id, because Okta returns the
+ * assigned *group's* id on an assignment — the app exists only in the key.
  */
 function seedAssignments(
   entries: Array<{ appId: string; groupId: string; name?: string }>,
@@ -227,11 +211,8 @@ describe('useGroupsLoader', () => {
     expect(result.current.groups[0]?.hasRules).toBe(true);
   });
 
-  // RETARGETED. This used to pin "the row lands first, unenriched, and mappings
-  // patch in afterwards" — the deferred pass, which cost ~40 requests on every
-  // panel open. The background walks app-group assignments now, so there is no
-  // second phase to arrive late; the property worth pinning is the stronger one
-  // that replaced it.
+  // The background walks app-group assignments, so there is no deferred enrichment
+  // phase to arrive late: the row and its mappings land together.
   it('shows push mappings from the snapshot without asking Okta for anything', async () => {
     seed('groups', [rawGroup({ id: 'g1', type: 'APP_GROUP', source: { id: 'app1' } })]);
     seed('apps', [{ id: 'app1', label: 'Slack' }]);
@@ -290,10 +271,9 @@ describe('useGroupsLoader', () => {
     const { options } = harness();
     const { result } = renderHook(() => useGroupsLoader(options as any));
 
-    // "Load All Groups" and the empty-state CTA mean *get me the groups*. Forcing
-    // there made the delta and drift modes unreachable from the only flow that
-    // loads this tab, so a warm org re-walked every page it already had — the
-    // whole cost ADR-0040 exists to remove.
+    // "Load All Groups" and the empty-state CTA mean *get me the groups*, not *re-walk
+    // the org*: forcing there would make the delta and drift modes unreachable from the
+    // only flow that loads this tab.
     await act(async () => {
       await result.current.loadAllGroups();
     });
@@ -317,7 +297,7 @@ describe('useGroupsLoader', () => {
       await result.current.loadAllGroups();
     });
 
-    // ADR-0018: the tab stays mounted when hidden, so the fetch is gated instead.
+    // The tab stays mounted when hidden, so the fetch is gated instead.
     expect(runtimeSendMessage).not.toHaveBeenCalled();
   });
 

@@ -4,38 +4,20 @@
  * large-group confirmation gate, for
  * {@link module:sidepanel/components/groups/detail/GroupInsightsPane}.
  *
- * Purely presentational — the caller owns `useMemberMfaScan` and passes its state
- * and controls through.
+ * Purely presentational — the caller owns `useMemberMfaScan` and passes its
+ * state and controls through.
  *
- * ## Why this is two cards and not one bar
+ * **Two cards, because the two questions have different shapes.** Enrollment
+ * (`none`/`single`/`multiple`) is a real partition that sums to the scanned
+ * count, which earns it a bar and a set of signals. The factor-type tally is
+ * not — a member holding Okta Verify and SMS is counted in both rows — so it
+ * gets no bar and says so in words rather than leaving a reader to discover
+ * arithmetic that does not close.
  *
- * The scan makes one API call per member and used to report a single sentence:
- * "N of M members have no MFA factor enrolled". That sentence is still here — it
- * is the section's collapsed summary, written by the pane — but it was the whole
- * of what a per-member scan bought, and everything else the scan learned was
- * either thrown away or duplicated in a second section.
- *
- * The obvious fix, one card in the {@link AttributeHealthCard} shape over
- * {@link module:sidepanel/components/members/memberAnalytics.computeMfaBreakdown},
- * is not available: those rows **overlap**. A member holding Okta Verify and SMS
- * is counted in `multiple` and again in each `has:` row, so the rows sum past the
- * group and a spread bar drawn over them would be a picture of a partition that
- * is not one. So the two questions get separated, and each is rendered in the
- * shape that is honest for it:
- *
- * 1. **Enrollment** — a real partition (`none` / `single` / `multiple`) that sums
- *    to the scanned count, which is what earns it a bar and a set of signals.
- * 2. **Factor types** — the `has:` tally, which is not a partition and therefore
- *    gets **no bar**. It says so in words rather than leaving a reader to work it
- *    out from arithmetic that does not close.
- *
- * ## The denominator is the scan, not the group
- *
- * Every figure on both cards is over the members the scan actually reached. A
- * cancelled scan has learned nothing about the members it never got to, and
- * dividing by the roster would report their absence as coverage. When the two
- * differ, the `partial-scan` signal says so on the card itself rather than
- * leaving it to be inferred from a count.
+ * **The denominator is the scan, not the group.** A cancelled scan has learned
+ * nothing about the members it never reached, and dividing by the roster would
+ * report their absence as coverage. The `partial-scan` signal says so on the
+ * card when the two differ.
  */
 import React, { useMemo } from 'react';
 import {
@@ -63,12 +45,9 @@ import { mfaScanNeedsConfirm } from '../../../hooks/useMemberMfaScan';
 import type { OktaUser, MemberMfaResult, MfaScanStatus } from '../../../../shared/types';
 
 /**
- * Badge treatment per signal.
- *
- * `unprotected` is the only `warning`: it is the only signal that says something
- * is *wrong*. A thin single factor is `neutral` because it is a fact about how
- * the group is covered rather than a fault, and `partial-scan` is `neutral`
- * because it describes this card's own scope, not the group's.
+ * Badge treatment per signal. `unprotected` is the only `warning`, because it is
+ * the only signal that says something is wrong; `single-factor` is a fact about
+ * coverage and `partial-scan` describes this card's own scope.
  */
 const SIGNAL_VARIANT: Record<MfaSignalKind, BadgeVariant> = {
   unprotected: 'warning',
@@ -91,13 +70,10 @@ export interface GroupMfaCoverageSectionProps {
   /** Dismiss the MFA scan's confirmation gate. */
   onCancelConfirm: () => void;
   /**
-   * Applies one bucket or factor type as a member filter and moves to the Members
-   * tab.
-   *
-   * **Omit and the rows render inert** rather than offering a jump nothing can
-   * honour. The cards themselves still render either way — unlike a grid made
-   * entirely of value clicks (ADR-0039), these carry a bar, badges and counts
-   * that are worth reading with no destination wired.
+   * Applies one bucket or factor type as a member filter and moves to the
+   * Members tab. Omit it and the rows render inert rather than offering a jump
+   * nothing can honour; the cards still render, since their bar, badges and
+   * counts are worth reading with no destination wired.
    */
   onFilterMembers?: (filter: MemberFilter) => void;
 }
@@ -137,9 +113,8 @@ const DistributionRow: React.FC<{
         as="button"
         density="compact"
         onClick={onSelect}
-        // The row names its destination *and* its filter before it is taken —
-        // this list leaves the tab, and a reader should not discover that
-        // mid-navigation.
+        // Names its destination and its filter before it is taken: this list
+        // leaves the tab.
         ariaLabel={`Open Members filtered by ${row.label} — ${row.count.toLocaleString()} of ${denominator}`}
       >
         {line}
@@ -190,9 +165,8 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
     [members, mfaResults],
   );
 
-  // Reported only once the scan has run to completion. A scan still in flight has
-  // a partial map, and a card built on it would restate its own figures every few
-  // hundred milliseconds as results land.
+  // Reported only once the scan has run to completion: a card built on an
+  // in-flight partial map would restate its figures as each result lands.
   const reported = scanStatus === 'complete' && enrollment !== null && factorTypes !== null;
   const scannedLabel = enrollment ? `${enrollment.scanned.toLocaleString()} scanned` : '';
 
@@ -200,8 +174,8 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* `min-w-0 flex-1`, so the paragraph is a sized column rather than a
-            plain flex item that re-wraps every time the button's label changes
-            length (D-053d). */}
+            flex item that re-wraps as the button's label changes length
+            (`D-053d`). */}
         <p className="min-w-0 flex-1 text-sm text-neutral-600">
           {reported
             ? `Scanned ${enrollment.scanned.toLocaleString()} of ${enrollment.total.toLocaleString()} members.`
@@ -260,9 +234,8 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
               </>
             }
           >
-            {/* All three buckets are named even when one is empty: "nobody is
-              here" is an answer worth stating in words, and a bucket that
-              vanished would read as a bucket that was never measured. */}
+            {/* All three buckets are named even when one is empty: a bucket
+              that vanished would read as one that was never measured. */}
             <ul className="space-y-1">
               {enrollment.rows.map((row) => (
                 <DistributionRow
@@ -307,9 +280,8 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
                 </ul>
               ) : undefined
             }
-            /* No bar. A member can hold several of these, so the counts do not
-               partition the group and there is no whole for a proportion bar to
-               be a proportion *of*. */
+            /* No bar: a member can hold several of these, so there is no whole
+               for a proportion bar to be a proportion *of*. */
             headline={
               <p className="text-xs text-neutral-600">
                 {factorTypes.length === 0

@@ -3,33 +3,15 @@
  * @description Loads what membership in a group actually grants: the apps it is
  * assigned to, and the admin roles it carries for every member.
  *
- * The Group Detail view already answers *where members come from*
- * ({@link sidepanel/hooks/useGroupSource.useGroupSource}) and *what rules touch
- * it* ({@link sidepanel/hooks/useGroupRuleReferences.useGroupRuleReferences}), but
- * never *what membership does* — this hook is the third axis, sibling in shape to
- * both: gated on `isActive` via {@link useOwedLoad} exactly like
- * {@link sidepanel/hooks/useGroupRuleReferences.useGroupRuleReferences}
- * (ADR-0018/0026, no hidden tab may issue API traffic).
+ * Two requests per open — `GET /api/v1/groups/{id}/apps?limit=200` and
+ * `GET /api/v1/groups/{id}/roles` — gated on `isActive` via {@link useOwedLoad}
+ * so a hidden tab issues no API traffic. Read-only.
  *
- * Cost: exactly two requests per open — `GET /api/v1/groups/{id}/apps?limit=200`
- * and `GET /api/v1/groups/{id}/roles` — both walked with
- * {@link fetchAllPages} rather than a hand-rolled `Link` loop, though in practice
- * neither endpoint returns more than one page for a single group. Read-only.
- *
- * ## Why the two axes have different failure shapes
- *
- * `GET /api/v1/groups/{id}/apps` is a routine list read: a failure is
- * surfaced as a real error (`appsStatus: 'error'`), because it answers the
- * primary question this hook exists for.
- *
- * `GET /api/v1/groups/{id}/roles` **commonly 403s for a non-super-admin
- * session** — that is an expected permission gap, not a failure, so it never
- * fails the view. It degrades to `rolesStatus: 'unavailable'`, which the caller
- * renders as a *hidden* subsection rather than an alert. That is deliberately
- * distinct from `rolesStatus: 'available'` with an empty list — a confirmed
- * "this group carries no admin role" — because collapsing "couldn't read" into
- * "no roles" would misreport a permission gap as a confirmed absence of admin
- * access.
+ * The two axes fail differently. An apps failure is a real error
+ * (`appsStatus: 'error'`). A roles failure is usually a `403` for a
+ * non-super-admin session, so it degrades to `rolesStatus: 'unavailable'` and
+ * the caller hides the subsection — distinct from `'available'` with an empty
+ * list, which is a confirmed "this group carries no admin role".
  */
 
 import { useCallback, useRef, useState } from 'react';
@@ -47,8 +29,8 @@ const log = createLogger('useGroupAccessGrants');
  * One app this group is assigned to, reduced to what the view shows.
  *
  * Validated leniently against {@link oktaAppListItemSchema} — only `id` is
- * required, per ADR-0006 — so an app row missing every optional field still
- * renders (with an id-derived fallback label) instead of vanishing.
+ * required — so an app row missing every optional field still renders (with an
+ * id-derived fallback label) instead of vanishing.
  */
 export interface AppGrant {
   /** Okta app id, used for the {@link EntityLink} deep link into the Apps tab. */
@@ -57,19 +39,14 @@ export interface AppGrant {
   label: string;
   /**
    * The app's Okta `name` — the app *type* key (`oidc_client`, `salesforce`),
-   * not the display label. Carried because the Admin Console's app route is
+   * not the display label. The Admin Console's app route is
    * `/admin/app/{name}/instance/{id}`, so the id alone cannot open the app.
    * Absent means the org reported no name and the link is withheld.
    */
   name?: string;
   /**
    * Okta lifecycle status (`ACTIVE`, `INACTIVE`, …), when the row reported one.
-   *
-   * Optional because `oktaAppListItemSchema` catches every field past the id:
-   * a row Okta sends an unexpected value for degrades to "not reported" rather
-   * than being dropped, which would cost the caller a whole application. So
-   * absent here is genuinely unknown, and a consumer must render nothing rather
-   * than an "Unknown" badge.
+   * Absent is genuinely unknown — render nothing, not an "Unknown" badge.
    */
   status?: string;
   /** Sign-on mode, when the row reported one. Same optionality contract as {@link status}. */
@@ -81,11 +58,9 @@ export interface AppGrant {
 /**
  * One admin role granted to every member of this group.
  *
- * Deliberately does **not** carry a resource scope: `GET
- * /api/v1/groups/{id}/roles` reports the role type but not which apps or
- * groups it applies to, so there is nothing accurate to attach here. The
- * caller must render this as "a role is granted," never as a fully-resolved
- * permission — see the module doc.
+ * Carries no resource scope: `GET /api/v1/groups/{id}/roles` reports the role
+ * type but not which apps or groups it applies to. Render this as "a role is
+ * granted", never as a fully-resolved permission.
  */
 export interface RoleGrant {
   /** Okta role assignment id. Not a navigable entity — roles have no detail view. */
@@ -100,18 +75,14 @@ export interface RoleGrant {
  * - `'loading'` — the request is in flight.
  * - `'available'` — the read succeeded; `roles` is the confirmed (possibly
  *   empty) list.
- * - `'unavailable'` — the read failed (most commonly a `403` for a
- *   non-super-admin session). `roles` is `[]`, but that is **not** the same
- *   claim as `'available'` with an empty list — see the module doc.
+ * - `'unavailable'` — the read failed (most commonly a `403`). `roles` is `[]`,
+ *   which is **not** the same claim as `'available'` with an empty list.
  */
 export type RolesReadStatus = 'loading' | 'available' | 'unavailable';
 
 /**
- * Lenient row schema for `GET /api/v1/groups/{id}/roles` (ADR-0006). Only `id`
- * is required; `label` and `type` are optional and unknown fields
- * `.passthrough()`, following the {@link oktaAppListItemSchema} precedent —
- * Okta's role-assignment payload is not a stable contract this view should
- * depend on beyond the two fields it actually reads.
+ * Lenient row schema for `GET /api/v1/groups/{id}/roles`: only `id` is
+ * required, and unknown fields pass through.
  */
 const oktaGroupRoleRowSchema = z
   .object({
@@ -135,27 +106,14 @@ export interface UseGroupAccessGrantsReturn {
   rolesStatus: RolesReadStatus;
   /**
    * Re-run both reads for the group currently held, ignoring the once-per-input
-   * latch that governs the automatic load.
-   *
-   * The **only** re-run this hook exposes, deliberately (ADR-0069 §7): a hook
-   * with two ways to re-fetch the same axis is how the two axes drift. The
-   * app-level refresh control is its caller; nothing re-runs on its own.
-   *
-   * Both axes return to their loading status immediately, so a caller rendering
-   * a spinner from `appsStatus`/`rolesStatus` shows one for the whole re-read
-   * rather than leaving the previous answer looking current.
+   * latch that governs the automatic load. The only re-run this hook exposes;
+   * nothing re-runs on its own. Both axes return to their loading status
+   * immediately.
    */
   reload: () => void;
 }
 
-/**
- * Reduce a validated app-list row to what the view renders.
- *
- * Keeps the three descriptive fields `oktaAppListItemSchema` was already
- * validating and this function used to discard. They cost nothing — the same
- * response carried them — and they are what lets the Access tab render an app
- * row rather than a chip.
- */
+/** Reduce a validated app-list row to what the view renders. */
 function toAppGrant(app: {
   id: string;
   label?: string;
@@ -273,10 +231,8 @@ export function useGroupAccessGrants(
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
-        // Degrade to hidden rather than failing the view: a 403 here is an
-        // expected outcome for a non-super-admin session, not an exceptional
-        // one, so this logs at debug rather than error. Identifier only —
-        // never the response body.
+        // A 403 here is expected for a non-super-admin session, so this logs at
+        // debug and degrades to hidden. Identifier only — never the response body.
         log.debug('Group admin-roles read unavailable (degrading to hidden)', {
           groupId,
           message: err instanceof Error ? err.message : String(err),

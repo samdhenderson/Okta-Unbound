@@ -22,10 +22,9 @@ interface ComparisonOverviewTabProps {
   /** Display name for the compared user. */
   comparedName: string;
   /**
-   * Bucketed group memberships (only-compared / shared / only-context). Only the
-   * three lengths are read here — the memberships' provenance is the Groups
-   * tab's business — but the prop takes the real {@link GroupBuckets} so this
-   * card cannot drift from what `bucketGroups` produces.
+   * Bucketed group memberships. Only the three lengths are read here, but the
+   * prop takes the real {@link GroupBuckets} so the card cannot drift from what
+   * `bucketGroups` produces.
    */
   groupBuckets: GroupBuckets;
   /** Bucketed app assignments (only-compared / shared / only-context). */
@@ -34,9 +33,8 @@ interface ComparisonOverviewTabProps {
   groupSimilarity: number;
   /**
    * App overlap as a whole percent (0–100), or `null` when the app assignments
-   * could not be fully read — an overlap ratio over a list of unknown length is
-   * not a low percentage, it is not a percentage. The card says so instead of
-   * rendering one.
+   * could not be fully read: a ratio over a list of unknown length is not a
+   * percentage at all, so the card says so instead of rendering one.
    */
   appSimilarity: number | null;
   /** Jumps to the Groups detail tab. */
@@ -176,8 +174,7 @@ const OverviewCard: React.FC<OverviewCardProps> = ({
           <h4 className="text-sm font-semibold text-neutral-900">{heading}</h4>
         </div>
         {/* `.press`: a chromeless text link with no other pointer-down feedback.
-            Awaiting a shared `TextLink` primitive (docs/components.md) — this is
-            one of its three named future consumers. */}
+            Awaiting a shared `TextLink` primitive (docs/components.md). */}
         <button
           onClick={onJump}
           className="press flex items-center gap-1 rounded-sm text-xs font-semibold text-primary-text hover:text-primary-dark"

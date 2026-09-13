@@ -35,12 +35,9 @@ export interface UndoAction {
   status: 'completed' | 'undone' | 'failed' | 'partial';
   /**
    * The entry recording the write that undid this one. Set together with
-   * `status: 'undone'`.
-   *
-   * The pairing is stored in *both* directions — here, and on the undoing
-   * entry's `metadata.undoOfActionId` — because either side can be evicted by
-   * the 50-entry cap independently, and a row that says "Undone" should be able
-   * to point at the write that did it for as long as that write survives.
+   * `status: 'undone'`. The pairing is stored in both directions (see
+   * `metadata.undoOfActionId`) because either side can be evicted independently
+   * by the history cap.
    */
   undoneByActionId?: string;
 }
@@ -128,9 +125,9 @@ export interface RetiredRuleSnapshot {
 }
 
 /**
- * Metadata for a rule consolidation (A4): a new rule was created carrying the
- * union of target groups, and one or more source rules were retired (deleted).
- * The retired rules' definitions are captured so prior state can be restored.
+ * Metadata for a rule consolidation: a new rule carrying the union of target
+ * groups was created and one or more source rules were deleted. Their
+ * definitions are captured so prior state can be restored.
  */
 export interface ConsolidateRuleMetadata {
   type: 'CONSOLIDATE_RULE';
@@ -157,11 +154,10 @@ export type CaptureOmission = 'too-large' | 'too-many';
  * One attribute changed by a profile write, with enough prior state to put it
  * back.
  *
- * **Values here are tenant PII in plaintext `chrome.storage.local`**, so the
- * capture is bounded on both axes and an over-cap value is dropped *entirely*
- * rather than truncated. A truncated prefix is still PII with none of the
- * utility, and restoring a truncated value would silently corrupt the attribute
- * — so `omitted` marks the change unrestorable instead. Never log these fields.
+ * Values here are tenant PII in plaintext `chrome.storage.local`: the capture is
+ * bounded on both axes, an over-cap value is dropped entirely rather than
+ * truncated (`omitted` then marks the change unrestorable), and these fields are
+ * never logged.
  */
 export interface CapturedAttribute {
   /** The attribute's bare Okta name. */
@@ -169,9 +165,9 @@ export interface CapturedAttribute {
   /** Its human label at capture time. */
   label: string;
   /**
-   * The value before the write, stringified by `toDisplay`. **Absent** whenever
-   * `omitted` is set — deliberately not an empty string, which would be
-   * indistinguishable from a genuinely empty prior value.
+   * The value before the write, stringified by `toDisplay`. Absent whenever
+   * `omitted` is set — not an empty string, which would be indistinguishable
+   * from a genuinely empty prior value.
    */
   beforeDisplay?: string;
   /** The untouched prior value, for the restoring write. Absent when `omitted` is set. */
@@ -185,10 +181,8 @@ export interface CapturedAttribute {
 }
 
 /**
- * Metadata for a user profile write.
- *
- * Carries prior state so undo can *restore* rather than merely record — the
- * requirement `docs/rockstar-parity-plan.md` places on every new write endpoint.
+ * Metadata for a user profile write, carrying prior state so undo can restore
+ * rather than merely record.
  */
 export interface UpdateUserProfileMetadata {
   type: 'UPDATE_USER_PROFILE';
@@ -200,11 +194,9 @@ export interface UpdateUserProfileMetadata {
   /** Every attribute the write touched, in the order the modal listed them. */
   changes: CapturedAttribute[];
   /**
-   * Set when this entry *is* an undo of an earlier one, naming that entry.
-   *
-   * Undo is a forward write, not a rollback — Okta has no rollback — so it earns
-   * its own history entry rather than erasing the original. This is the link
-   * between the two.
+   * Set when this entry *is* an undo of an earlier one, naming that entry. Undo
+   * is a forward write, so it gets its own entry rather than erasing the
+   * original.
    */
   undoOfActionId?: string;
 }

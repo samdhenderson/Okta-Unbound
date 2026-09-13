@@ -1,11 +1,10 @@
 /**
  * Tests for event-driven queue draining.
  *
- * The scheduler must not be limited to one dispatch per 50ms tick: scheduling a
- * request kicks the drain directly (the interval is only a fallback), and a
- * drain fills every free `maxConcurrent` slot in one pass. The rate-limit gates
- * (cooldown / approaching-limit) are re-evaluated per dispatch so an event-driven
- * drain can never blow past them.
+ * Scheduling a request kicks the drain directly (the interval is only a
+ * fallback), and one drain fills every free `maxConcurrent` slot. The rate-limit
+ * gates are re-evaluated per dispatch, so an event-driven drain can never blow
+ * past them.
  *
  * All cases run under fake timers: nothing here may depend on the 50ms interval
  * actually ticking. The schedule-time drain is deferred by one microtask (so a
@@ -55,8 +54,7 @@ describe('ApiScheduler event-driven drain', () => {
       void scheduler.scheduleRequest(`/api/v1/users/u${i}`, 'GET', undefined, 1).catch(() => {});
     }
 
-    // Flush microtasks only — the timers never advance, so under the old
-    // one-dispatch-per-tick loop at most one request could have gone out.
+    // Flush microtasks only — the timers never advance.
     await Promise.resolve();
 
     expect(apiCallCount()).toBe(5);

@@ -1,11 +1,9 @@
 /**
  * Regression test for the cache-hit loading lifecycle in useUserMemberships.
  *
- * A caller (the Users tab's detected-user / "View all groups" load) flips the
- * loading flag on *before* invoking loadMemberships. When the analysis is already
- * cached, loadMemberships returns early — and it must still clear the loading flag,
- * otherwise the caller's spinner stays stuck on forever ("loads forever, nothing
- * populates"). This pins that the early return reports loading:false.
+ * Callers flip the loading flag on before invoking `loadMemberships`, so the
+ * cached early-return path must still report `loading: false` or the caller's
+ * spinner never clears.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
@@ -14,8 +12,7 @@ import { setEntry, resetEntityCache } from '../cache/entityCache';
 import type { OktaUser } from '../../shared/types';
 
 // D-051: the load's catch must log a narrowed string, never the raw caught
-// error object — logger.ts's `error` level always emits, including in
-// production, so a future throw site's payload/PII would otherwise ship.
+// error object — `logger.error` always emits, including in production.
 vi.mock('./getUserGroupsRequest', () => ({
   getUserGroupsRequest: vi.fn().mockRejectedValue(new Error('boundary validation failed')),
 }));

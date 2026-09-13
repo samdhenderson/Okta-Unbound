@@ -8,7 +8,6 @@
  * Also re-exports the commonly used variant/data types.
  */
 
-// Shared UI components following Overview tab design standards
 export { default as Button } from './Button';
 export { default as IconButton } from './IconButton';
 export { default as StretchedButton } from './StretchedButton';

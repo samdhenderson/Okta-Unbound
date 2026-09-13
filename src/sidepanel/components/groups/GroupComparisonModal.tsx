@@ -245,7 +245,6 @@ const GroupComparisonModal: React.FC<GroupComparisonModalProps> = ({
                               </td>
                             );
                           }
-                          // Compute pairwise overlap from cache
                           const rowMembers = memberCache.get(rowGroup.id);
                           const colMembers = memberCache.get(colGroup.id);
                           let overlap = 0;

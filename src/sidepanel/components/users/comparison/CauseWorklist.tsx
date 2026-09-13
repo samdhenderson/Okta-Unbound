@@ -2,34 +2,21 @@
  * @module sidepanel/components/users/comparison/CauseWorklist
  * @description The comparison's access differences, grouped by what an admin would DO about them.
  *
- * A pure view over {@link module:sidepanel/components/users/comparison/accessCause}:
- * it renders {@link AccessCause} rows grouped by {@link AccessRemedy} via
- * `groupCausesByRemedy`, and owns the *copy* the classifier deliberately does not
- * carry (that module emits codes, never sentences). No I/O, no logging.
+ * A pure view over `accessCause`: it renders {@link AccessCause} rows grouped by
+ * {@link AccessRemedy}, and owns the copy the classifier does not carry (that
+ * module emits codes, never sentences). No I/O, no logging.
  *
- * ## `cannot-determine` is a first-class group
+ * `cannot-determine` gets its own visible group even at one row, in the
+ * **neutral** palette — not `danger` (nothing resolved to false) and not
+ * `warning` (nothing is known to be wrong). It is never folded into another
+ * remedy.
  *
- * It is never folded into another remedy, never hidden because it is short, and
- * never styled as a failure. It gets its own visible group even at one row, with
- * the **neutral** palette — not `danger` (nothing resolved to false) and not
- * `warning` (nothing is wrong; we simply could not tell). Merging it into
- * `blocked-by-attribute` would tell an admin to go change a profile value that was
- * never the problem. Each row turns its `undeterminedReason` code into a sentence
- * that says *why* — see
- * {@link module:sidepanel/components/users/comparison/CauseWorklistRow}, which
- * carries the row-level copy and keeps both files under the ~300-line bar.
+ * Three empty states, never conflated: `causes` absent is "not computed",
+ * `causes` empty is "computed, nothing to explain", and a remedy group with zero
+ * rows is simply not rendered.
  *
- * ## Three empty states, never conflated
- *
- * 1. `causes` **absent** — not computed. Nothing has been ruled out.
- * 2. `causes` present but **empty** — computed, and there is nothing to explain.
- * 3. A remedy group with zero rows — simply not rendered.
- *
- * ## Security
- *
- * Group names, rule names and `resolvedValue` are untrusted, end-user-controllable
- * tenant data and PII. They are rendered through React's escaping — never
- * `dangerouslySetInnerHTML` — and are **never logged**; this component logs nothing.
+ * Group names, rule names and resolved values are untrusted tenant data and PII:
+ * rendered through React's escaping, never logged.
  */
 import React from 'react';
 import Icon, { type IconType } from '../../shared/Icon';
@@ -53,11 +40,8 @@ interface RemedyPresentation {
 }
 
 /**
- * Remedy → presentation.
- *
- * `cannot-determine` deliberately maps to the **neutral** palette, mirroring
- * `ClauseLedger`'s `not-evaluated` treatment: it is not a `danger` and not a
- * `warning`, because nothing here is known to be wrong.
+ * Remedy → presentation. `cannot-determine` maps to the neutral palette,
+ * mirroring `ClauseLedger`'s `not-evaluated` treatment.
  */
 const remedyPresentation: Record<AccessRemedy, RemedyPresentation> = {
   'blocked-by-attribute': {
@@ -150,10 +134,8 @@ interface CauseWorklistProps {
 }
 
 /**
- * The access worklist: every difference the compared user has and the context user
- * lacks, grouped by the action that would close it.
- *
- * @param props - See {@link CauseWorklistProps}.
+ * The access worklist: every difference the compared user has and the context
+ * user lacks, grouped by the action that would close it.
  */
 const CauseWorklist: React.FC<CauseWorklistProps> = ({
   causes,
@@ -262,12 +244,9 @@ const RemedyGroup: React.FC<RemedyGroupProps> = ({
           </h5>
           <p className="mt-0.5 text-xs text-neutral-700">{presentation.description}</p>
         </div>
-        {/*
-          The badge arrives with the causes, and its width then moves with the
-          digit count and the singular/plural swap — all of which used to come out
-          of the wrapping description beside it (D-053c). Its slot is reserved from
-          first render at the widest form this list can reach.
-        */}
+        {/* The badge's width moves with the digit count and the singular/plural
+            swap, which would otherwise come out of the wrapping description
+            beside it. Its slot is reserved at the widest form. */}
         <StableWidth
           reserve={
             <span className="rounded-md border px-2 py-0.5 text-xs font-medium">

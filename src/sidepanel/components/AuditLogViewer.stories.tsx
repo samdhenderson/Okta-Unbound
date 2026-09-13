@@ -149,10 +149,11 @@ const meta = {
     docs: {
       description: {
         component:
-          'The recorded action history, read from `chrome.storage` and live-refreshed while the tab is active.\n\n' +
-          'Each entry is an `AuditLogRow` — a real disclosure with `aria-expanded`, not the `cursor-pointer` `<div>` this viewer used to render — and a profile write whose prior values were captured also carries an **Undo**, confirmed through `AuditLogUndoModal`. Undo is a forward write, so it can be refused on drift or fail outright; both keep the dialog open and explain themselves there. A resolved outcome (restored, already undone, not undoable) is reported in an inline alert above the list.\n\n' +
-          'Clear History goes through the shared `Modal` rather than a native `confirm()`, which is what gives it a focus trap, focus restore and Escape. The `chrome.storage` listener is gated on `isActive`: a hidden tab registers no shared listener and re-reads when it comes back (ADR-0018).\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), [Storage & cache](?path=/docs/internals-storage-cache--docs)',
+          'The recorded action history, read from `chrome.storage` and live-refreshed while the ' +
+          'tab is active. A profile write whose prior values were captured carries an **Undo**, ' +
+          'confirmed through `AuditLogUndoModal`; every other shape states its outcome instead.\n\n' +
+          'Undo is a forward write, so it can be refused on drift or fail outright — both keep ' +
+          'the dialog open and explain themselves there.',
       },
     },
   },
@@ -168,8 +169,7 @@ const meta = {
       description: "Tab hosting the live Okta session an undo's restoring write is scoped to.",
     },
     isActive: {
-      description:
-        'Whether the History tab is visible. Gates the `chrome.storage` listener (ADR-0018).',
+      description: 'Whether the History tab is visible. Gates the `chrome.storage` listener.',
     },
   },
 } satisfies Meta<typeof AuditLogViewer>;
@@ -177,10 +177,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * A history spanning every recorded shape. Only the completed profile write
- * offers an Undo; the undone and unconfirmed entries wear their outcome instead.
- */
+/** Every recorded shape at once; only the completed profile write offers an Undo. */
 export const Populated: Story = {
   beforeEach: seedHistory(mixedHistory),
   play: async ({ canvasElement }) => {
@@ -192,10 +189,7 @@ export const Populated: Story = {
   },
 };
 
-/**
- * Verbose mode off by default: a request log is recorded, but stays hidden
- * until the admin opts in — the count strip and list show only actions.
- */
+/** Verbose off by default: the request log is recorded but hidden until the admin opts in. */
 export const VerboseModeOff: Story = {
   beforeEach: seedAll(
     [profileUpdate],
@@ -208,10 +202,7 @@ export const VerboseModeOff: Story = {
   },
 };
 
-/**
- * Toggling Verbose merges the request log into the same chronological list —
- * a large batch collapses to one row rather than one per request.
- */
+/** Toggling Verbose merges the request log in — a large batch collapses to one row. */
 export const VerboseModeOn: Story = {
   beforeEach: seedAll(
     [profileUpdate],
@@ -235,10 +226,7 @@ export const Empty: Story = {
   },
 };
 
-/**
- * A profile write, opened. The disclosure is a real button, so this is the
- * keyboard path as well as the pointer one.
- */
+/** A profile write, opened from its disclosure button. */
 export const ProfileUpdate: Story = {
   beforeEach: seedHistory([profileUpdate]),
   play: async ({ canvasElement }) => {
@@ -256,10 +244,7 @@ export const ProfileUpdate: Story = {
   },
 };
 
-/**
- * An entry that has already been undone. The reason it offers no second restore
- * is a sentence in the body, not a disabled button.
- */
+/** Already undone: the reason there is no second restore is a sentence, not a disabled button. */
 export const Undone: Story = {
   beforeEach: seedHistory([undoneEntry]),
   play: async ({ canvasElement }) => {
@@ -269,11 +254,7 @@ export const Undone: Story = {
   },
 };
 
-/**
- * A write whose outcome Okta never confirmed. It is never offered a restore:
- * we cannot know which values it actually set, so we cannot know what to put
- * back.
- */
+/** A write Okta never confirmed — no restore, because we do not know what it set. */
 export const OutcomeUnknown: Story = {
   beforeEach: seedHistory([partialEntry]),
   play: async ({ canvasElement }) => {
@@ -283,10 +264,7 @@ export const OutcomeUnknown: Story = {
   },
 };
 
-/**
- * Undo opens a confirmation rather than writing: the restore is a new write to
- * Okta, and the dialog is where that is said.
- */
+/** Undo opens a confirmation rather than writing — the restore is itself a write. */
 export const UndoConfirmation: Story = {
   beforeEach: seedHistory([profileUpdate]),
   play: async ({ canvasElement }) => {
@@ -297,11 +275,7 @@ export const UndoConfirmation: Story = {
   },
 };
 
-/**
- * Clear History is destructive and irreversible, so it is confirmed in the
- * shared `Modal` — which is what brings the focus trap and Escape the native
- * `confirm()` it replaced could not offer.
- */
+/** Clear History is irreversible, so it confirms in the shared `Modal`. */
 export const ClearHistoryConfirm: Story = {
   beforeEach: seedHistory(mixedHistory),
   play: async ({ canvasElement }) => {
@@ -313,10 +287,7 @@ export const ClearHistoryConfirm: Story = {
   },
 };
 
-/**
- * The 360px floor, where the count strip, the badges and the row controls all
- * compete for one width.
- */
+/** The 360px floor, where the count strip, badges and row controls share one width. */
 export const Compact: Story = {
   beforeEach: seedHistory(mixedHistory),
   parameters: { viewport: { value: 'sidepanelCompact' } },

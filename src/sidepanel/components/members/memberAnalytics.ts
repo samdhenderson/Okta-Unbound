@@ -9,8 +9,8 @@ import type { OktaUser, MemberMfaResult } from '../../../shared/types';
 
 /**
  * A member facet: the special 'mfa' or 'status' dimensions, or any profile
- * attribute key discovered on the members themselves. Kept as a broad string so
- * the composition report can surface arbitrary (including custom) Okta attributes.
+ * attribute key discovered on the members. A broad string so arbitrary (custom)
+ * Okta attributes can be surfaced.
  */
 export type Dimension = string;
 
@@ -55,32 +55,21 @@ export const DIMENSION_TITLES: Record<string, string> = {
 };
 
 /**
- * Profile attributes whose value is an identity/PII field or intrinsically unique
- * per person (names, emails, phone numbers, IDs). Their "spread" carries no signal,
- * so they are never offered as a composition facet.
- */
-/**
- * Dimension names the filter grammar has already claimed, and which profile
- * attribute discovery must therefore never materialise as a facet.
- *
- * `Dimension` is a bare `string`, so a discovered attribute and a built-in
- * dimension are indistinguishable once they are in a {@link MemberFilter}. An
- * org with a custom profile attribute literally named `source` would otherwise
- * produce a facet whose filters collide with the membership-source pills —
- * selecting one would silently filter by the other. `status` had the same hole
- * before `source` existed; it is closed here too rather than left as the next
- * person's surprise.
- *
- * Note `status` is *also* a legitimate dimension (`getMemberDimensionValue`
- * special-cases it to the account status). Reserving it removes only the
- * duplicate *profile* attribute of the same name, which is exactly the
- * ambiguous case — where one bare name means two things, the built-in wins.
+ * Dimension names the filter grammar has claimed; attribute discovery never
+ * materialises a facet for them. `Dimension` is a bare `string`, so a custom
+ * profile attribute named `source` would otherwise produce filters that collide
+ * with the built-in dimension of the same name. Where one name means two things,
+ * the built-in wins.
  */
 export const RESERVED_DIMENSIONS = new Set<string>(['mfa', 'status', 'source']);
 
 /** The dimension a membership-source filter uses. */
 export const SOURCE_DIMENSION = 'source';
 
+/**
+ * Identity/PII and intrinsically per-person attributes. Their spread carries no
+ * signal, so they are never offered as a composition facet.
+ */
 export const EXCLUDED_ATTRIBUTES = new Set<string>([
   'login',
   'email',
@@ -149,6 +138,7 @@ export const NONE_VALUE = '__none__';
 /** Sentinel value for the aggregated "Other" tail row (not clickable). */
 export const OTHER_VALUE = '__other__';
 
+/** One row of a value distribution. */
 export interface BreakdownRow {
   value: string; // canonical value used for filtering (NONE_VALUE / OTHER_VALUE for sentinels)
   label: string; // display label
@@ -156,6 +146,7 @@ export interface BreakdownRow {
   pct: number; // 0-100 of total members
 }
 
+/** One selected facet value. */
 export interface MemberFilter {
   dimension: Dimension;
   value: string;
@@ -285,22 +276,15 @@ export interface AttributeSummary {
   fillRate: number; // 0-100, populated / total
   rows: BreakdownRow[]; // top values (+ "Other" / "(none)") for the summary bar
   /**
-   * Values that differ from another value **only** in case or whitespace, found
-   * over the attribute's *full* value map — see {@link nearDuplicateValues}.
-   *
-   * It is carried on the summary rather than derived from {@link
-   * AttributeSummary.rows} because `rows` is already truncated by the time a card
-   * sees it, and the tail is exactly where a mis-spelled duplicate hides:
-   * `engineering` with three members sits behind `Engineering` with nine hundred.
-   * Computing it during the discovery pass, where the whole map is in hand, costs
-   * one extra walk of the distinct values and no extra walk of the roster.
-   *
-   * Optional because a hand-built summary (a story, a fixture) has no full map;
+   * Values differing from another only in case or whitespace, computed over the
+   * attribute's *full* value map (not the truncated `rows`, where the tail hides
+   * the duplicates). Optional: a hand-built summary has no full map, and
    * {@link attributeDriftValues} falls back to the named rows for those.
    */
   driftValues?: readonly string[];
 }
 
+/** Tuning knobs for {@link discoverAttributeBreakdowns}. */
 export interface DiscoverOptions {
   /** Named values kept per attribute before the rest collapse into "Other". */
   maxRows?: number;
@@ -474,15 +458,9 @@ export function getObservedFactorLabels(mfaResults: Map<string, MemberMfaResult>
 /**
  * The MFA enrollment partition: every scanned member in exactly one bucket.
  *
- * Distinct from {@link computeMfaBreakdown}, and deliberately so. That function's
- * rows **overlap** — a member holding two factors is counted in `multiple` and
- * again in one `has:` row per factor they hold, so the rows sum to more than the
- * group. That is the right shape for a filter list, where each row is an
- * independent predicate, and the wrong one for anything that draws a proportion:
- * a spread bar over those rows would be a picture of a partition that is not one.
- *
- * These three buckets are mutually exclusive and sum to {@link
- * MfaEnrollmentSummary.scanned}, which is what earns them a bar.
+ * Unlike {@link computeMfaBreakdown}, whose rows overlap and sum past the group,
+ * these three buckets are mutually exclusive and sum to
+ * {@link MfaEnrollmentSummary.scanned} — so a proportion bar may be drawn over them.
  */
 export interface MfaEnrollmentSummary {
   /** Members a scan result exists for. The denominator every `pct` here uses. */
@@ -491,10 +469,8 @@ export interface MfaEnrollmentSummary {
   total: number;
   /**
    * The buckets — `none`, `single`, `multiple` — in that order. Percentages are
-   * over {@link MfaEnrollmentSummary.scanned}, never over the roster: a scan that
-   * was cancelled half way through has not learned anything about the members it
-   * never reached, and dividing by the roster would quietly report their absence
-   * as coverage.
+   * over {@link MfaEnrollmentSummary.scanned}, never over the roster: a cancelled
+   * scan learned nothing about the members it never reached.
    */
   rows: BreakdownRow[];
 }
@@ -545,9 +521,9 @@ export function computeMfaEnrollment(
 export type MfaSignalKind = 'unprotected' | 'single-factor' | 'partial-scan';
 
 /**
- * One reason the MFA coverage card is worth reading, in a form a badge can
- * render. Same contract as {@link AttributeSignal}: the text is a self-contained
- * phrase, never a bare number, and colour is never the only carrier.
+ * One reason the MFA coverage card is worth reading, in a form a badge can render.
+ * Same contract as {@link AttributeSignal}: `label` is a self-contained phrase,
+ * never a bare number.
  */
 export interface MfaSignal {
   /** Which signal this is. Mapped to a badge variant at the call site. */
@@ -559,14 +535,9 @@ export interface MfaSignal {
 }
 
 /**
- * The signals an enrollment partition carries.
+ * The signals an enrollment partition carries. `partial-scan` makes the card's
+ * denominator visible: every figure is over `scanned`, not the roster.
  *
- * `partial-scan` is not decoration. Every number on the card is over `scanned`,
- * so a reader who assumes the denominator is the group would read an incomplete
- * scan as a complete one; the badge is what makes the card's own scope visible
- * rather than something you have to infer from a count.
- *
- * @param summary - The enrollment partition from {@link computeMfaEnrollment}.
  * @returns The signals, strongest first. Empty is an answer — a fully scanned,
  *   fully multi-factor group has nothing flagged.
  */
@@ -605,13 +576,9 @@ export function mfaSignals(summary: MfaEnrollmentSummary): MfaSignal[] {
 /**
  * How many scanned members hold each observed factor type, most common first.
  *
- * **Not a partition, by construction.** A member holding Okta Verify and SMS
- * appears in both rows, so these counts sum past the group and no proportion bar
- * may be drawn over them — the card that renders this says so in words rather
- * than leaving a reader to work it out from arithmetic that does not close.
+ * **Not a partition:** a member holding two factors appears in both rows, so the
+ * counts sum past the group and no proportion bar may be drawn over them.
  *
- * @param members - The group's roster.
- * @param mfaResults - Per-member scan results, or `null` before a scan has run.
  * @returns One row per observed factor label with `pct` over the scanned count,
  *   or `null` when no scan has run. An empty array is a different answer: the
  *   scan ran and nobody holds a factor.
@@ -697,16 +664,9 @@ export function filterMembers(
     for (const [dimension, values] of byDimension) {
       if (dimension === SOURCE_DIMENSION) {
         // Set membership, not a predicate: `otherRules` folds an arbitrary set
-        // of rules together and a predicate would have to be told which ones.
-        // OR within the dimension, like any other facet.
-        //
-        // With no index this matches **nothing**, deliberately. The state should
-        // be unreachable — source pills only render once the analysis has run —
-        // but the safe direction for an unevaluable constraint is to satisfy no
-        // one rather than everyone. Matching everything would leave a pill
-        // looking active while changing nothing, which is a false statement
-        // about what the reader is looking at; an empty list is visibly wrong
-        // and says so.
+        // of rules together. OR within the dimension, like any other facet.
+        // With no index this matches nothing: an unevaluable constraint must
+        // satisfy no one, so the pill cannot look active while changing nothing.
         if (!sourceBuckets) return false;
         const inAny = Array.from(values).some((value) => sourceBuckets.get(value)?.has(member.id));
         if (!inAny) return false;
@@ -775,11 +735,8 @@ export function sortMembers(
 
 /**
  * Share of the dominant value at or above which an attribute is treated as
- * having a house style worth diverging from.
- *
- * Below it there is no standard: an attribute split 40/35/25 across three
- * departments is a legitimate spread, and calling the 25% one an outlier would
- * be nonsense.
+ * having a house style worth diverging from. Below it there is no standard —
+ * a 40/35/25 split is a legitimate spread, not an outlier.
  */
 export const OUTLIER_DOMINANT_SHARE = 60;
 
@@ -791,33 +748,21 @@ export const OUTLIER_MAX_SHARE = 10;
 
 /**
  * The values in one attribute's distribution that look like drift rather than
- * spread: a handful of people whose value diverges from an otherwise dominant
- * house style — `Engineering` in 94 rows and `engineering` in 3.
+ * spread — `Engineering` in 94 rows and `engineering` in 3.
  *
- * Deliberately conservative, because a false positive here accuses a correct
- * record of being wrong:
+ * Conservative by design: a dominant value must exist
+ * ({@link OUTLIER_DOMINANT_SHARE}), and blanks, the `Other` aggregate, and the
+ * dominant value itself are never flagged.
  *
- * - **A dominant value must exist** ({@link OUTLIER_DOMINANT_SHARE}). Without
- *   one there is no standard to diverge from, and a genuine three-way split
- *   would otherwise report its smallest arm as an error.
- * - **Blanks are never outliers.** An empty attribute is a different problem
- *   with a different fix, and the card already states the fill rate.
- * - **The `Other` bucket is never an outlier.** It is an aggregate of values the
- *   report did not name, so it cannot be one value that is wrong.
- * - **The dominant value itself is never an outlier**, even in the degenerate
- *   case where it is also below the small-share threshold.
- *
- * @param summary - One attribute's precomputed distribution.
- * @returns The canonical values that look like drift, in the order they appear
- * in the report. Empty when nothing qualifies — which is the common case.
+ * @returns The canonical values that look like drift, in report order. Empty
+ * when nothing qualifies — the common case.
  */
 export function outlierValues(summary: AttributeSummary): string[] {
   const real = summary.rows.filter((row) => row.value !== NONE_VALUE && row.value !== OTHER_VALUE);
   if (real.length < 2) return [];
 
-  // Shares are of *all* members, blanks included; the comparison here is against
-  // the populated rows only, so a half-blank attribute is not disqualified from
-  // having a house style among the people who do have a value.
+  // Row `pct` is over all members, blanks included; shares here are over the
+  // populated rows, so a half-blank attribute can still have a house style.
   const populated = summary.populated;
   if (populated === 0) return [];
 
@@ -831,18 +776,10 @@ export function outlierValues(summary: AttributeSummary): string[] {
     .map((row) => row.value);
 }
 
-/* -------------------------------------------------------------------------- *
- * Attribute ranking — which attribute is worth reading first
- * -------------------------------------------------------------------------- */
-
 /**
- * Weight of the drift signal: two or more values that differ only in case or
- * whitespace.
- *
- * The heaviest of the three because it is the only one that names something
- * *wrong*. A hidden tail and a rule dependency are both facts about an
- * attribute; near-duplicates are one value spelled two ways, which silently
- * splits a rule's population.
+ * Weight of the drift signal: two or more values differing only in case or
+ * whitespace. The heaviest of the three — it is the only one that names
+ * something wrong, and it silently splits a rule's population.
  */
 export const DRIFT_WEIGHT = 4;
 
@@ -853,36 +790,25 @@ export const DRIFT_WEIGHT = 4;
 export const TAIL_WEIGHT = 2;
 
 /**
- * Weight of the rule-coupling signal.
- *
- * Deliberately the lightest. Coupling says an attribute is load-bearing
- * *today*, which is why it breaks ties — but an attribute with drift outranks
- * one that merely feeds a rule, because the drift is what will break the rule.
- * This replaces the old rule-referenced-first partition, under which an
- * immaculate rule-fed attribute sorted above a mis-spelled one nobody had
- * written a rule against yet.
+ * Weight of the rule-coupling signal. The lightest: coupling says an attribute
+ * is load-bearing today and so breaks ties, but drift outranks it because drift
+ * is what breaks the rule.
  */
 export const RULE_WEIGHT = 1;
 
 /**
- * Share of the whole roster (percent) at or above which the folded-away tail is
- * a signal rather than a footnote.
- *
- * Twenty percent is where "the named values describe this group" stops being
- * true: below it the named rows still account for four members in five.
+ * Share of the roster (percent) at or above which the folded-away tail is a
+ * signal rather than a footnote — the point where the named rows stop
+ * describing the group.
  */
 export const TAIL_SHARE_THRESHOLD = 20;
 
 /**
  * Fold a raw attribute value to the form near-duplicate detection compares on:
- * trimmed, lower-cased, internal whitespace runs collapsed to a single space.
+ * trimmed, lower-cased, whitespace runs collapsed. Nothing else — punctuation,
+ * abbreviation and spelling are not normalized, because only a human can say
+ * whether `Eng` and `Engineering` are the same team.
  *
- * Deliberately nothing else. Punctuation, abbreviation and spelling are **not**
- * normalized away — `Eng` and `Engineering` may well be the same team, but only
- * a human can say so, whereas `Engineering ` and `engineering` cannot be
- * anything but one value entered twice.
- *
- * @param raw - A value label exactly as Okta returned it.
  * @returns The comparison key. Never shown to a reader — the original spelling is.
  */
 export function normalizeAttributeValue(raw: string): string {
@@ -893,19 +819,12 @@ export function normalizeAttributeValue(raw: string): string {
  * The values in a set that differ from another value **only** in case or
  * whitespace — `Engineering`, `engineering` and `ENGINEERING` in one group.
  *
- * A different, cheaper and more honest claim than {@link outlierValues}. That
- * function needs a dominant value at {@link OUTLIER_DOMINANT_SHARE} and can only
- * see the rows a summary named, so it cannot spot `engineering` sitting inside
- * the folded-away tail behind `Engineering` — exactly the case the Insights pane
- * exists to catch. This one makes no claim about which spelling is *right*, and
- * holds at any distribution shape.
- *
- * Blank values are skipped: a missing value is a fill-rate problem, not a
- * spelling one, and every blank would otherwise collide with every other blank.
+ * Unlike {@link outlierValues} this needs no dominant value and holds at any
+ * distribution shape, but makes no claim about which spelling is right. Blanks
+ * are skipped: a missing value is a fill-rate problem, not a spelling one.
  *
  * @param labels - Every distinct value label for one attribute.
  * @returns The colliding labels, grouped by collision, in first-seen order.
- * Empty when every value stands on its own — the common case.
  */
 export function nearDuplicateValues(labels: Iterable<string>): string[] {
   const groups = new Map<string, string[]>();
@@ -915,8 +834,8 @@ export function nearDuplicateValues(labels: Iterable<string>): string[] {
     const group = groups.get(key);
     if (!group) {
       groups.set(key, [label]);
-      // The exact same spelling handed in twice is one value, not two — a caller
-      // iterating rows rather than a map must not get a false positive.
+      // The same spelling handed in twice is one value: a caller iterating rows
+      // rather than a map must not get a false positive.
     } else if (!group.includes(label)) {
       group.push(label);
     }
@@ -934,10 +853,8 @@ export type AttributeSignalKind = 'drift' | 'tail' | 'rule';
 
 /**
  * One reason an attribute ranks where it does, in a form a badge can render.
- *
- * The badge text is a **phrase, never a bare number**: a collapsed card still has
- * to show why it sorted where it did, and `3` on its own explains nothing.
- * Colour is never the only carrier — every signal reads as words first.
+ * `label` is a phrase, never a bare number, so a collapsed card still explains
+ * its own position; colour is never the only carrier.
  */
 export interface AttributeSignal {
   /** Which signal this is. Mapped to a badge variant at the call site. */
@@ -952,15 +869,10 @@ export interface AttributeSignal {
 
 /**
  * How many members sit in the values a summary folded into its aggregated
- * `Other` row.
+ * `Other` row. Read off the summary so it agrees with the bar the card draws;
+ * blanks can be folded in, which is the right answer for "how much of this
+ * group the named rows do not describe".
  *
- * Read off the summary rather than recomputed, so it agrees with the bar the
- * card actually draws. Note that {@link discoverAttributeBreakdowns} ranks the
- * blank bucket alongside real values, so a mostly-blank attribute can fold
- * blanks into this count — which is the right answer for "how much of this group
- * the named rows do not describe".
- *
- * @param summary - One attribute's precomputed distribution.
  * @returns The tail's member count; `0` when nothing was folded away.
  */
 export function attributeTailCount(summary: AttributeSummary): number {
@@ -968,15 +880,10 @@ export function attributeTailCount(summary: AttributeSummary): number {
 }
 
 /**
- * An attribute's near-duplicate values, preferring the authoritative set
- * {@link discoverAttributeBreakdowns} computed over the **full** value map.
- *
- * Falls back to the named rows for a hand-built summary (a story, a fixture).
- * That is a weaker answer — it cannot see the tail — but never a wrong one:
- * everything it flags is still a genuine collision.
- *
- * @param summary - One attribute's precomputed distribution.
- * @returns The colliding value labels.
+ * An attribute's near-duplicate values, preferring the set
+ * {@link discoverAttributeBreakdowns} computed over the full value map. Falls
+ * back to the named rows for a hand-built summary — weaker, since it cannot see
+ * the tail, but never wrong.
  */
 export function attributeDriftValues(summary: AttributeSummary): string[] {
   if (summary.driftValues) return [...summary.driftValues];
@@ -1046,16 +953,11 @@ export interface RankedAttribute {
 
 /**
  * Rank discovered attributes by how much they want reading: score descending,
- * **stable** within a score.
- *
- * Stability is the point of the second half. `discoverAttributeBreakdowns`
- * already orders by "common organizational attributes first, then fill rate";
- * scoring re-orders across that ordering without discarding it, so two equally
- * unremarkable attributes keep the sensible order they arrived in.
+ * stable within a score, so two equally unremarkable attributes keep the
+ * discovery order `discoverAttributeBreakdowns` gave them.
  *
  * @param summaries - Discovered attributes, in discovery order.
  * @param ruleCountFor - How many feeding rules reference a given attribute key.
- * @returns One entry per summary, ranked.
  */
 export function rankAttributes(
   summaries: readonly AttributeSummary[],

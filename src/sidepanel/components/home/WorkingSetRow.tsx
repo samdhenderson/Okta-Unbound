@@ -39,24 +39,21 @@ export interface WorkingSetRowProps {
 const WorkingSetRow: React.FC<WorkingSetRowProps> = ({ entry, onOpen, pinned, onDrop }) => {
   const nameId = useId();
 
-  // The design's worked example reads `Rule · left on Attributes`, which cannot
-  // be built — the Rules tab has no view stack and no panes. A rung that did not
-  // report a pane shows its kind alone rather than an invented location.
+  // A rung that did not report a pane shows its kind alone rather than an
+  // invented location — the Rules tab has no view stack and no panes.
   const secondary = entry.lastPane
     ? `${KIND_LABEL[entry.kind]} · left on ${entry.lastPane}`
     : KIND_LABEL[entry.kind];
 
-  // Omitted for anything seen today: on a list you were just browsing, "today"
-  // on every row is a column of noise that distinguishes nothing.
+  // Omitted for anything seen today: "today" on every row distinguishes
+  // nothing.
   const seen = getRelativeTime(new Date(entry.lastSeenAt).toISOString());
   const age = seen && seen !== 'today' ? ` · ${seen}` : '';
 
   return (
-    // No `.press` here: `StretchedButton` itself now carries the response
-    // layer's press feedback (ADR-0046) — a faint state-layer wash on its own
-    // `:active`, since the overlay is invisible and has no box to depress the
-    // way `ListRow`'s own `.press` scale assumes. `ListRow` deliberately
-    // excludes it for the same reason on any row activated this way.
+    // No `.press` here: `StretchedButton` carries press feedback on its own
+    // `:active`, since the overlay is invisible and has no box for `ListRow`'s
+    // `.press` scale to read on.
     <ListRow density="compact" className="relative">
       <StretchedButton
         label={`Open ${KIND_LABEL[entry.kind].toLowerCase()}`}

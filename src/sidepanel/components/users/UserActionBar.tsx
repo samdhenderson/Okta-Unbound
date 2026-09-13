@@ -3,47 +3,25 @@
  * @description The user-detail rung's action strip — which of a user's verbs are
  * one press away, and which are two.
  *
- * Every verb whose object is the whole user belongs on this strip (ADR-0030), but
- * a flat row of them claimed they were all equal and they are not. *Add group*
- * and *Compare* are the verbs you reach for while reading someone's page, and the
- * worst either can do is add a membership you can remove again. Suspending an
- * account or resetting its password changes who that person is to the org between
- * one press and the next, and there is no symmetric press to take it back. So the
- * account-state verbs ({@link UserLifecycleActions}) go in the strip's disclosure
- * tier, one press behind **More**, and the everyday two stay in the row. That
- * asymmetry — not the number of buttons — is why this strip has a second tier.
+ * Every verb whose object is the whole user belongs on this strip. *Add group* and
+ * *Compare* stay in the row: the worst either can do is add a membership you can
+ * remove again. The account-state verbs ({@link UserLifecycleActions}) change who
+ * a person is to the org with no symmetric undo, so they sit in the disclosure
+ * tier, one press behind **More**. That asymmetry, not the number of buttons, is
+ * why the strip has a second tier.
  *
- * `ActionBar` owns the tier itself: the **More** control, the region it opens and
- * that region's `aria-controls` target. This component only decides what goes on
- * each side of it, which is why there is no disclosure button in the code below.
+ * `ActionBar` owns the tier itself — the **More** control, the region it opens and
+ * that region's `aria-controls` target — so there is no disclosure button below.
+ * The tier is `ActionBar`'s `expansion` slot, inside the strip, growing it
+ * downward.
  *
- * *Add group* leads and is the `primary` variant; *Compare* follows and overflows
- * first. Comparing is a lookup, adding is the thing an admin came here to do. The
- * label is *Add group*, not "Add to Group": at the 360px panel floor both verbs
- * plus **More** only seat if the first one is short, and the object is already
- * named by the header above the strip.
+ * *Add group* leads as `primary`; *Compare* overflows first. The label is *Add
+ * group*, not "Add to Group": at the 360px floor both verbs plus **More** only
+ * seat if the first is short, and the header already names the object.
  *
- * The tier is `ActionBar`'s `expansion` slot, so it lives *inside* the strip and
- * grows it downward. It was a sibling of the strip first, on the reasoning that a
- * sticky element cannot grow a second row without moving the buttons above it —
- * wrong, because sticky pins the box's top edge and a row added at the bottom
- * grows away from them. What the sibling version produced was a second card
- * arriving in the page flow rather than out of the control that summoned it, plus
- * a `display: contents` wrapper to keep the two glued that then swallowed the
- * rung's `space-y-6` step and butted the detail card against the strip.
- *
- * ## What is not here
- *
- * **Export.** The design called for an Export button "scoped to this user", but
- * the Export tab has no user-scoped descriptor: `users` is `whole-org`, and the
- * three `search-to-select` descriptors take a group or an app as their context,
- * never a user. Shipping the button would mean either inventing a descriptor or
- * shipping a control that does nothing, and a dead control is worse than an
- * absent one. It returns when a `user-groups` / `user-apps` descriptor exists.
- *
- * **Clear sessions.** Likewise: `useUserLifecycleActions` implements
- * `suspend | unsuspend | resetPassword` and nothing else, and this component is
- * a view over that state machine, not a place to add a fourth Okta write.
+ * Not here: **Export**, because the Export tab has no user-scoped descriptor, and
+ * **Clear sessions**, because `useUserLifecycleActions` implements
+ * `suspend | unsuspend | resetPassword` and nothing else.
  */
 import React from 'react';
 import { ActionBar, type ActionDescriptor } from '../shared';
@@ -61,9 +39,8 @@ export interface UserActionBarProps {
   /** Opens the Add-to-Group modal. */
   onAddToGroup: () => void;
   /**
-   * True while the user's memberships are loading. Both row verbs need them
-   * — a comparison of an unloaded left-hand side is meaningless, and adding to a
-   * group would not know which groups the user is already in — so both disable.
+   * True while the user's memberships are loading. Both row verbs need them, so
+   * both disable.
    */
   isLoadingMemberships: boolean;
   /** Whether the disclosure tier is showing. Owned by the tab, so it collapses on a rung change. */
@@ -90,21 +67,6 @@ export interface UserActionBarProps {
 /**
  * The user-detail rung's action strip: the everyday verbs in the row, the
  * account-state verbs behind **More**.
- *
- * @param props - See {@link UserActionBarProps}.
- *
- * @example
- * ```tsx
- * <UserActionBar
- *   user={selectedUser}
- *   onCompare={openCompare}
- *   onAddToGroup={addToGroup.openModal}
- *   isLoadingMemberships={isLoadingMemberships}
- *   tierOpen={manageOpen}
- *   onTierOpenChange={setManageOpen}
- *   {...lifecycleProps}
- * />
- * ```
  */
 const UserActionBar: React.FC<UserActionBarProps> = ({
   user,
@@ -121,8 +83,7 @@ const UserActionBar: React.FC<UserActionBarProps> = ({
   sticky = true,
 }) => {
   // Declaration order is reading order and overflow order both: `primary` pins
-  // `Add group` in the row, and `Compare` is the first thing to move behind
-  // **More** when the panel tightens.
+  // `Add group` in the row, and `Compare` overflows first.
   const actions: ActionDescriptor[] = [
     {
       id: 'add-to-group',

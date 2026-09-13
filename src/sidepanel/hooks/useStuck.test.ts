@@ -103,8 +103,8 @@ describe('useStuck', () => {
   });
 
   it('observes nothing while disabled', () => {
-    // A hidden panel is `display: none`, so its sentinel never intersects — left observing,
-    // it would report a permanently pinned header (ADR-0018).
+    // A hidden panel is `display: none`, so its sentinel never intersects — left
+    // observing, it would report a permanently pinned header.
     const { result } = setup(44, false);
 
     expect(armed).toHaveLength(0);

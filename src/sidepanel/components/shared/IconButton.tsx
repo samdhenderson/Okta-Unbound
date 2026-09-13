@@ -7,9 +7,8 @@
  * `controls` (`aria-expanded` + `aria-controls`). For text CTAs use `Button`; for
  * filter chips use `FilterPill`.
  *
- * Carries the shared `.press` class (response motion, ADR-0046) plus
- * `active:brightness-90` for a third, darker background step beyond hover — see
- * `Button`'s module docs for why a filter stands in for a colour token here.
+ * Carries the shared `.press` class plus `active:brightness-90` for a third,
+ * darker background step beyond hover.
  */
 import React from 'react';
 
@@ -32,11 +31,7 @@ interface IconButtonProps {
   title?: string;
   /** For toggle buttons — reflected as `aria-pressed`. */
   active?: boolean;
-  /**
-   * For disclosure triggers — reflected as `aria-expanded`. Pair with
-   * {@link IconButtonProps.controls} so assistive tech can reach the region the
-   * button opens.
-   */
+  /** For disclosure triggers — reflected as `aria-expanded`. Pair with {@link IconButtonProps.controls}. */
   expanded?: boolean;
   /** `id` of the region this button shows/hides — reflected as `aria-controls`. */
   controls?: string;
@@ -72,23 +67,8 @@ const sizeClasses: Record<IconButtonSize, string> = {
 };
 
 /**
- * Icon-only button primitive for feature components (close, remove, clear, expand).
- * Requires a `label` for accessibility. For chunky text CTAs use `Button`;
- * for filter chips use `FilterPill`.
- *
- * @example
- * ```tsx
- * <IconButton label="Remove" variant="danger" onClick={() => onRemove(item)}>
- *   <Icon type="trash" />
- * </IconButton>
- * ```
- *
- * @example As a disclosure trigger
- * ```tsx
- * <IconButton label={open ? 'Collapse' : 'Expand'} expanded={open} controls={panelId}>
- *   <Icon type="chevron-right" />
- * </IconButton>
- * ```
+ * Icon-only button primitive for feature components. Requires a `label` for
+ * accessibility. For text CTAs use `Button`; for filter chips use `FilterPill`.
  */
 const IconButton: React.FC<IconButtonProps> = ({
   label,

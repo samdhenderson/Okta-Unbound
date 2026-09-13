@@ -1,38 +1,18 @@
 /**
  * Guardrail: the group-source analysis must never fan out per member.
  *
- * `useGroupSource.analyzeMembers` answers "manual vs rule-managed" from exactly
- * two inputs — one paginated member listing and the org-wide rules payload — so
- * its scheduler cost is `ceil(N / OKTA_PAGE_SIZE)` plus a constant, and the
- * constant must stay constant as N grows. This pins that shape so a later
- * change (an Okta `expand` parameter on the member read, a member cache in front
- * of it) is provably free of new per-member traffic.
+ * `useGroupSource.analyzeMembers` answers "manual vs rule-managed" from one paginated
+ * member listing and the org-wide rules payload, so its scheduler cost is
+ * `ceil(N / OKTA_PAGE_SIZE)` plus a constant. This pins that shape.
  *
- * Counting happens at the **scheduler/transport boundary** — the
+ * Counting happens at the scheduler/transport boundary — the
  * `chrome.runtime.sendMessage({ action: 'scheduleApiRequest' })` that
- * `coreApi.makeApiRequest` posts to the background `ApiScheduler` — not at
- * `fetch`. That is the boundary the ADRs care about: bypassing the scheduler is
- * itself the violation, so a request that never reaches this mock is a bug, not
- * a saving. (Same counting technique as
- * `useOktaApi/core.makeApiRequest.test.ts`'s `scheduleCallCount`.)
+ * `coreApi.makeApiRequest` posts — not at `fetch`: bypassing the scheduler is itself
+ * the violation, so a request that never reaches this mock is a bug, not a saving.
  *
- * Precedents this test generalizes:
- * - `useOktaApi/ruleImpact.ts:7-9` and `:131-133` — "no per-member API calls";
- *   the "who loses access" answer comes from rules metadata plus the members
- *   already fetched.
- * - `useUserMemberships.ts:143-146` — membership analysis matches on ids,
- *   expressions and attributes only, so the per-referenced-group name fan-out is
- *   deliberately skipped.
- * - `fetchGroupRulesRequest.test.ts:85-86` — "Never fans out to resolve the
- *   unknown id."
- *
- * The one sanctioned fan-out in the app — `MemberExplorer.tsx:334-337`'s MFA
- * scan, "roughly one API call per member" — is gated behind an explicit
- * confirmation modal that states the cost. That is the bar any future fan-out
- * has to clear; nothing on this path may fan out silently.
- *
- * Fixtures use only fake placeholders (`00gFAKE…`, `00uFAKE…`, `example.com`)
- * per CLAUDE.md.
+ * The one sanctioned fan-out in the app, `MemberExplorer`'s MFA scan, is gated behind
+ * a confirmation modal that states the cost. That is the bar any future fan-out clears;
+ * nothing on this path may fan out silently.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -112,20 +92,15 @@ function memberPage(url: string, total: number) {
 }
 
 /**
- * Install a stateful `chrome.storage.local` stub plus a scheduler transport that
- * serves the org rules listing and `memberCount` members.
- *
- * The storage stub is stateful on purpose: `RulesCache` really does write back
- * the org-wide rules payload it fetches, so a no-op storage mock would invent a
- * second rules read that production never makes.
+ * Install a stateful `chrome.storage.local` stub plus a scheduler transport that serves
+ * the org rules listing and `memberCount` members. The storage stub is stateful because
+ * `RulesCache` writes back the payload it fetches; a no-op mock would invent a second
+ * rules read production never makes.
  */
 function installHarness(memberCount: number) {
-  // Reset first: a test that runs two cycles must count each one on its own.
-  // That now includes the module-level entity cache, which banks the member walk
-  // under `['groupMembers', groupId]` — without this reset a second cycle in the
-  // same test would be served the FIRST cycle's member list (see the warm-cache
-  // case below, which opts into that behaviour deliberately). The global
-  // `afterEach` in `src/test/setup.ts` only resets it between tests.
+  // Reset first: a test that runs two cycles must count each one on its own. That
+  // includes the module-level entity cache, which banks the member walk under
+  // `['groupMembers', groupId]`; the global `afterEach` only resets it between tests.
   resetEntityCache();
   runtimeSendMessage.mockReset();
   storageGet.mockReset();
@@ -188,14 +163,9 @@ async function runOpenAndAnalyze(memberCount: number): Promise<string[]> {
 }
 
 /**
- * The non-member term, measured (not guessed) against the current code.
- *
- * Derivation: `open()` calls `getGroupRulesForGroup`, which misses the cold
- * `RulesCache` and issues ONE paginated `/api/v1/groups/rules?limit=200`
- * listing for the whole org, then writes it back. `analyzeMembers()` calls
- * `getGroupRulesForGroup` again, and that second read is served entirely from
- * the now-warm cache — zero requests. So the constant is 1 for the whole cycle,
- * regardless of how many members or rules the org has.
+ * The non-member term. `open()` misses the cold `RulesCache` and issues one paginated
+ * org-wide rules listing, then writes it back; `analyzeMembers()` reads that warm cache
+ * for zero requests. One per cycle, whatever N is.
  */
 const RULES_LISTING_REQUESTS = 1;
 
@@ -204,9 +174,8 @@ beforeEach(() => {
   storageGet.mockReset();
   storageSet.mockReset();
   storageRemove.mockReset();
-  // A 2000-member walk emits several debug lines per member (membershipAnalysis,
-  // entityCache); silence the dev-only levels so the run stays readable. warn and
-  // error still surface.
+  // A 2000-member walk emits several debug lines per member; silence the dev-only
+  // levels so the run stays readable. warn and error still surface.
   vi.spyOn(console, 'debug').mockImplementation(() => {});
   vi.spyOn(console, 'info').mockImplementation(() => {});
 });
@@ -232,9 +201,7 @@ describe('useGroupSource scheduler cost', () => {
     },
   );
 
-  // The load-bearing assertion. It holds no matter what the absolute numbers
-  // become: only a term that grows with N can break it, which is exactly the
-  // per-member fan-out this file exists to forbid.
+  // The load-bearing assertion: only a term that grows with N can break it.
   it('scales ONLY with the member page count — the non-member term is constant in N', async () => {
     const small = (await runOpenAndAnalyze(50)).length;
     const large = (await runOpenAndAnalyze(2000)).length;
@@ -247,8 +214,7 @@ describe('useGroupSource scheduler cost', () => {
     async (memberCount) => {
       const endpoints = await runOpenAndAnalyze(memberCount);
 
-      // The fan-out shape: one GET per member (`/api/v1/users/{id}`, or
-      // `/api/v1/users/{id}/groups`). It must never appear on this path.
+      // The fan-out shape: one GET per member. It must never appear on this path.
       expect(endpoints.filter((e) => /^\/api\/v1\/users\//.test(e))).toEqual([]);
     },
   );
@@ -291,10 +257,8 @@ describe('useGroupSource entity-cache reuse', () => {
 
   it('costs ZERO member requests when ["groupMembers", id] is already banked', async () => {
     installHarness(MEMBER_COUNT);
-    // Bank the member list exactly as any earlier consumer would — the same key
-    // and the same `OktaUser[]` shape `useGroupMembersCache.fetchMembers` and
-    // `GroupOverview` write. Re-opening this group's analysis must then read
-    // memory, not re-walk every page.
+    // Bank the member list exactly as an earlier consumer would, under the same key
+    // and shape. Re-opening the analysis must then read memory, not re-walk the pages.
     const banked = Array.from({ length: MEMBER_COUNT }, (_, i) => makeMember(i));
     setEntry(['groupMembers', GROUP_ID], banked);
 
@@ -322,14 +286,9 @@ describe('useGroupSource entity-cache reuse', () => {
 });
 
 /**
- * `resummarize` corrects the split after a membership write **without touching
- * Okta**, which is the only reason it can be called on every add/remove.
- *
- * It exists because `breakdown` is React state: the cache invalidation that rides
- * every membership write fixes the *next* read, but the meter rendered directly
- * above the Members section would keep showing pre-mutation counts for as long as
- * the view stayed mounted. The rules from the last analysis are still in hand and
- * `summarizeMemberSources` is pure, so the honest answer costs nothing.
+ * `resummarize` corrects the split after a membership write without touching Okta,
+ * which is why it can be called on every add/remove. `breakdown` is React state, so the
+ * cache invalidation that rides a write only fixes the *next* read.
  */
 describe('useGroupSource.resummarize', () => {
   it('re-splits a changed roster without scheduling a single request', async () => {

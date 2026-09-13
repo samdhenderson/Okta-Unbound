@@ -2,40 +2,21 @@
  * @module sidepanel/export/orgReportSource
  * @description The snapshot join behind Home's reports, as an export row source.
  *
- * One question over rows the org snapshot already holds, so an export from here
- * costs **zero requests** (ADR-0065 §3). Nothing in this module fetches, syncs,
- * or tops up: it is handed an
+ * An export from here costs zero requests: nothing in this module fetches, syncs,
+ * or tops up — it is handed an
  * {@link module:sidepanel/export/snapshot.OrgSnapshotView}, which exposes no
- * `sync` to call.
+ * `sync`. The joins are
+ * {@link module:sidepanel/components/groups/ruleOrphans}'s, uncapped, and the
+ * publish verdict is
+ * {@link module:sidepanel/components/home/homeReports.resolveReportCount} — the
+ * same function Home calls. A report whose gate was not read yields no rows.
  *
- * ## Nothing here re-decides an honesty rule
- *
- * The joins are
- * {@link module:sidepanel/components/groups/ruleOrphans}'s, unchanged and
- * uncapped — `REPORT_PREVIEW_LIMIT` is a Home *presentation* rule and does not
- * follow the rows anywhere, which is the whole point of the export. The verdict
- * on whether a number may be published is
- * {@link module:sidepanel/components/home/homeReports.resolveReportCount},
- * the same function `buildReport` calls, with the identical
- * `counted` / `gates` / `floors` roles `useHomeReports` declares. A report whose
- * gate was not read yields **no rows**, not a short list.
- *
- * ## Every row is re-validated, because disk is not trust
- *
- * Snapshot rows are cached Okta responses sitting in plaintext IndexedDB, and a
- * round-trip through disk makes none of them trustworthy (ADR-0006,
- * ADR-0065 §4). So the join parses them in memory with the same `parseOktaList`
- * path the wire uses, dropping and counting malformed rows identically. Group
- * names and app labels are end-user-authored; they reach the CSV only through
- * `escapeCSV`, and they never reach the logger.
- *
- * ## The caveat is a cell, not chrome
- *
- * Both the caveat and the completeness note ride on every row rather than
- * sitting in a `#`-prefixed preamble: a preamble is not RFC 4180, and it is the
- * first thing discarded when someone sorts, filters, or pastes a subset into a
- * ticket. ADR-0067 §5 permits exporting the dormant-access findings *because*
- * the claim travels with the rows.
+ * Snapshot rows are cached Okta responses from plaintext IndexedDB, so the join
+ * re-validates them in memory with `parseOktaList`, dropping and counting
+ * malformed rows. Tenant-authored names reach the CSV only through `escapeCSV`
+ * and never reach the logger. The caveat and the completeness note ride on every
+ * row rather than a `#`-prefixed preamble, which is not RFC 4180 and is the
+ * first thing lost when the file is sorted or pasted into a ticket.
  */
 
 import { z } from 'zod';
@@ -65,10 +46,8 @@ import type { SnapshotRows } from './types';
 /**
  * One exported finding.
  *
- * Five flat cells, and the last two are not decoration. `caveat` is constant
- * across the file and states what the join cannot see; `completeness` is the
- * resolution's own note and is blank unless the answer is a floor. A CSV that
- * drops either one reads as a delete list the moment it lands in a spreadsheet.
+ * `caveat` and `completeness` are load-bearing cells, not decoration: without
+ * them the file reads as a delete list the moment it lands in a spreadsheet.
  */
 export const reportRowSchema = z.object({
   /** Okta group id — the deep-link target. */
@@ -87,23 +66,17 @@ export const reportRowSchema = z.object({
 export type ReportRow = z.infer<typeof reportRowSchema>;
 
 /**
- * The `columnCatalog` id of the completeness column.
- *
- * Named once and referenced by every report descriptor's
- * {@link module:sidepanel/export/types.EntityRowSource} so the id the engine
- * force-appends on a `partial` resolution cannot drift from the id the catalog
- * declares.
+ * The `columnCatalog` id of the completeness column. Named once so the id the
+ * engine force-appends on a `partial` resolution cannot drift from the catalog's.
  */
 export const COMPLETENESS_COLUMN_ID = 'completeness';
 
 /**
- * Only the fields these joins read, validated. Everything else passes through
- * untouched and unread.
+ * Only the fields these joins read, validated; everything else passes through.
  *
- * Every optional field is `.nullish().catch(undefined)` on the
- * {@link module:shared/schemas/okta.oktaAppListItemSchema} precedent: a row that
- * fails validation is *dropped*, so an unexpected `null` on a field this join
- * only reads defensively would cost the report a whole group.
+ * Optional fields are `.nullish().catch(undefined)` because a failing row is
+ * dropped — an unexpected `null` on a defensively read field would otherwise
+ * cost the report a whole group.
  */
 const snapshotGroupSchema = z
   .object({
@@ -179,12 +152,8 @@ interface JoinInputs {
 /**
  * Validate and project the snapshot into the shape the joins take.
  *
- * The `?? 0` and `|| id` fallbacks match `toGroupSummary` exactly, so a group
- * named in an exported row is named the same way on the tab that row deep-links
- * to.
- *
- * @param snapshot - The mounted collections, read-only.
- * @returns The validated join inputs plus the drop count.
+ * The `?? 0` and `|| id` fallbacks match `toGroupSummary`, so a group named in
+ * an exported row is named the same way on the tab the row deep-links to.
  */
 export function readJoinInputs(snapshot: OrgSnapshotView): JoinInputs {
   const rawGroups = snapshot.groups.rows;
@@ -240,23 +209,14 @@ export function readJoinInputs(snapshot: OrgSnapshotView): JoinInputs {
 }
 
 /**
- * Turn findings plus a verdict into export rows.
+ * Turn findings plus a verdict into export rows. Two rules are enforced here
+ * rather than trusted to callers:
  *
- * Two rules are enforced here rather than trusted to callers:
- *
- * - **`value === null` yields no rows.** Not an empty CSV — no export at all;
- *   the tab renders the sentence instead of a Download control. The findings
- *   were computed from whatever rows happened to be on disk, and a collection
- *   that cannot support a count cannot support a list of names either.
- * - **A `partial` verdict writes its own note onto every row.** The cell is the
- *   resolution's `note`, never a descriptor-authored sentence: the note names
- *   *which* collection fell short, and a hand-written string could not.
- *
- * @param findings - The join's output, uncapped.
- * @param caveat - What this report cannot see.
- * @param resolution - The verdict from `resolveReportCount`.
- * @param dropped - Snapshot rows dropped in validation.
- * @returns The rows, the verdict, and the drop count.
+ * - `value === null` yields no rows at all — the tab renders the sentence
+ *   instead of a Download control.
+ * - A `partial` verdict writes the resolution's own `note` onto every row,
+ *   never a descriptor-authored sentence, because the note names which
+ *   collection fell short.
  */
 function toSnapshotRows(
   findings: readonly GroupFinding[],
@@ -281,13 +241,8 @@ function toSnapshotRows(
 /**
  * *Empty groups nothing fills*, as export rows.
  *
- * Both other collections are read to **exclude** groups, so both are gates: a
- * half-read rule list would report the groups its missing pages fed as
- * unfilled, and a half-read assignment list would report a group holding an app
- * open as carrying no access at all.
- *
- * @param snapshot - The mounted collections.
- * @returns Rows and verdict.
+ * Rules and assignments are read to exclude groups, so both are gates: a
+ * half-read list would report filled groups as unfilled.
  */
 export function readGroupCleanupRows(snapshot: OrgSnapshotView): SnapshotRows<ReportRow> {
   const input = readJoinInputs(snapshot);
@@ -303,13 +258,8 @@ export function readGroupCleanupRows(snapshot: OrgSnapshotView): SnapshotRows<Re
 /**
  * *App access no rule maintains*, as export rows.
  *
- * The population comes *out of* the assignments, so an unfinished assignment
- * walk shortens this list without corrupting it — a floor, and every row says
- * "at least". The app inventory rides along because it supplies the names.
- * Rules stay a gate: they are subtracted.
- *
- * @param snapshot - The mounted collections.
- * @returns Rows and verdict.
+ * The population comes out of the assignments, so an unfinished assignment walk
+ * shortens the list without corrupting it — a floor. Rules stay a gate.
  */
 export function readUnmaintainedAppAccessRows(snapshot: OrgSnapshotView): SnapshotRows<ReportRow> {
   const input = readJoinInputs(snapshot);
@@ -326,22 +276,13 @@ export function readUnmaintainedAppAccessRows(snapshot: OrgSnapshotView): Snapsh
 /**
  * *App access with no membership change in N months*, as export rows.
  *
- * The strongest claim the panel makes, and ADR-0067 bounds it. Two things carry
- * over verbatim from the Home row rather than being restated: the clock is the
- * **anchor** — the last complete group read, never `Date.now()` — and a missing
- * or stale anchor **suppresses** the report outright rather than softening its
- * wording, which here means no rows and no Download control.
+ * Two rules carry over from the Home row: the clock is the anchor — the last
+ * complete group read, never `Date.now()` — and a missing or stale anchor
+ * suppresses the report outright, meaning no rows and no Download control. The
+ * caveat rides along as a cell on every row.
  *
- * ADR-0067 §5 permits this export specifically because
- * {@link module:sidepanel/components/groups/ruleOrphans.dormantAccessCaveat}
- * rides along as a cell on every row. Read-only egress is not a mutating verb;
- * a caveat stripped by the trip would make it one.
- *
- * @param snapshot - The mounted collections.
- * @param now - Injected clock, for testability. Decides only whether the anchor
- * is fresh enough to certify anything; every dormancy interval is measured
- * against the anchor itself (ADR-0067 §3).
- * @returns Rows and verdict.
+ * @param now - Injected clock. Decides only whether the anchor is fresh enough
+ * to certify anything; dormancy intervals are measured against the anchor.
  */
 export function readDormantAccessRows(
   snapshot: OrgSnapshotView,

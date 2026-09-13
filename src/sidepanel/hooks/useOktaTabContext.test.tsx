@@ -46,14 +46,9 @@ function mockOktaTab(responder: (action: string) => SendResponse, tabs?: unknown
 
 /**
  * The composition `App` runs: one engine, narrowed to the group on screen.
- *
- * RETARGETED (ADR-0058). `useGroupContext` no longer starts a probe of its own — it
- * is a selector over the single `useOktaPageContext` engine — so every case below
- * that used it as the vehicle for exercising the shared engine now drives it
- * through the engine it selects over. Each assertion is carried across unchanged:
- * the same probe responses still yield the same `groupInfo`, `connectionStatus`,
- * `error`, `targetTabId` and `oktaOrigin`, and the same listener/latch/backoff
- * machinery is under test. Nothing was thinned.
+ * `useGroupContext` starts no probe of its own — it is a selector over the single
+ * `useOktaPageContext` engine — so these cases drive the engine and assert the
+ * narrowed result, along with its listener, latch and backoff machinery.
  */
 const useGroupContextEngine = () => useGroupContext(useOktaPageContext());
 
@@ -165,11 +160,9 @@ describe('useOktaTabContext (via context hooks)', () => {
   });
 
   it('reports pageType "unknown" — never "admin" — when the probe never landed', async () => {
-    // ADR-0058's behaviour change, and the reason the two failure semantics stay
-    // two fields. `admin` is the *successful* answer "an admin console page that
-    // carries no entity"; claiming it for a probe that learnt nothing let a dead
-    // content script render a masthead indistinguishable from a healthy landing
-    // page. A failed probe now says it knows nothing.
+    // Why the two failure semantics stay two fields: `admin` is the successful
+    // answer "an admin console page carrying no entity", so a probe that learnt
+    // nothing must not claim it. A failed probe says it knows nothing.
     vi.useFakeTimers();
     try {
       (chrome as unknown as { windows: unknown }).windows = {
@@ -198,9 +191,9 @@ describe('useOktaTabContext (via context hooks)', () => {
   });
 
   it('narrows the one engine to null on a non-group page, keeping tab + origin', async () => {
-    // The whole of `useGroupContext` after ADR-0058: a selector, not a probe. The
-    // group is dropped because the page is a user page, while the transport state
-    // every feature tab consumes comes straight through.
+    // `useGroupContext` is a selector, not a probe: the group is dropped because
+    // the page is a user page, while the transport state every feature tab consumes
+    // comes straight through.
     mockOktaTab((action) => {
       if (action === 'getUserInfo')
         return { success: true, data: { userId: '00u1', userName: 'Jane Doe' } };
@@ -422,13 +415,9 @@ describe('useOktaTabContext reload recovery', () => {
     });
 
     expect(sendCount()).toBe(afterFirstAttempt);
-    // The failure this guards is React's "state update on an unmounted component"
-    // — a retry timer firing after teardown. React 19 (this repo pins ^19.2.0)
-    // deleted that warning's text outright in favour of the act() one, so the old
-    // `/not wrapped in act|unmounted component/i` alternation could only ever
-    // match on its first half: the second described a warning no installed React
-    // can emit. Naming only the message that can actually fire makes the
-    // assertion say what it checks; it does not narrow what it catches. (D-022)
+    // Guards a retry timer firing after teardown. React 19 deleted the
+    // "unmounted component" warning in favour of the act() one, so only the act()
+    // message can actually fire and only it is named here. (D-022)
     expect(
       consoleError.mock.calls.filter(([first]) => /not wrapped in act/i.test(String(first))),
     ).toEqual([]);
@@ -437,18 +426,10 @@ describe('useOktaTabContext reload recovery', () => {
 });
 
 /**
- * The masthead's feed, after the Overview tab was removed.
- *
- * `App` used to pass `activeTab === 'overview' && !isPinned` here, which was
- * correct only while the one consumer of the detection *was* that tab. The
- * `ContextBar` masthead renders above the rail on every tab, so it is ungated by
- * tab — and these cases are what stop it drifting back.
- *
- * `App` passes nothing at all. A masthead control that froze the panel on one
- * entity once looked like an `enabled: false`, but the single engine also carries
- * connection health, which a frozen masthead must keep reporting; that control has
- * since been retired outright. `enabled` remains the engine's own dual-axis gate
- * (ADR-0026) and is fixed here on its own terms.
+ * The masthead's feed. `ContextBar` renders above the rail on every tab, so the
+ * detection is ungated by tab, and `App` passes no `enabled` at all — no caller
+ * disables the feed. `enabled` remains the engine's own dual-axis gate, fixed
+ * here on its own terms.
  */
 describe('useOktaPageContext enablement', () => {
   const groupResponder = (action: string): SendResponse =>
@@ -474,8 +455,8 @@ describe('useOktaPageContext enablement', () => {
   }
 
   it('re-detects on navigation while enabled, whatever tab is on screen', async () => {
-    // The whole point of the re-gate: the bar must not go stale because the
-    // reader is looking at Groups rather than at Home.
+    // The bar must not go stale because the reader is looking at Groups rather
+    // than at Home.
     mockOktaTab(groupResponder);
     const { result } = renderHook(() => useOktaPageContext(true));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -486,10 +467,7 @@ describe('useOktaPageContext enablement', () => {
   });
 
   it('stays inert once disabled', async () => {
-    // RETARGETED (ADR-0058): the case was written as "stays inert once pinned",
-    // when `App` passed `!isPinned` here. No caller disables the feed any more, so
-    // what this fixes is the engine's own contract: once disabled, a navigation
-    // must not move it. Same transition (detect, then disable), same assertion.
+    // The engine's own contract: once disabled, a navigation must not move it.
     mockOktaTab(groupResponder);
     const { result, rerender } = renderHook(
       ({ enabled }: { enabled: boolean }) => useOktaPageContext(enabled),
@@ -505,8 +483,8 @@ describe('useOktaPageContext enablement', () => {
   });
 
   it('stays inert while the panel is hidden, even though it is always enabled', async () => {
-    // ADR-0026's gate, on the hook that is now always-on. Always-enabled must
-    // not mean always-probing: a side panel nobody is looking at costs nothing.
+    // Always-enabled must not mean always-probing: a side panel nobody is looking
+    // at costs nothing.
     mockOktaTab(groupResponder);
     const { result } = renderHook(() => useOktaPageContext(true));
     await waitFor(() => expect(result.current.isLoading).toBe(false));

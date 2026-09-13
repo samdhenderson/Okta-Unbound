@@ -3,58 +3,29 @@
  * @description Per-member "why is this person in this group?", for surfaces
  * that show people rather than tallies.
  *
- * {@link module:shared/membership/groupSource.summarizeMemberSources} answers
- * the same question in aggregate: it classifies every member and then keeps only
- * the counters. That is the right shape for a meter and the wrong shape for a
- * list — a row has to name the rule that put *this* person here, and a filter
- * has to know which people are in the bucket a reader just clicked.
+ * {@link module:shared/membership/groupSource.summarizeMemberSources} answers the
+ * same question in aggregate and keeps only the counters — the right shape for a
+ * meter, the wrong one for a list. This module keeps the verdicts, sharing
+ * `memberSourceVerdict` with the summary so the meter's segment counts and a
+ * filtered list's contents cannot disagree about who is in which bucket.
  *
- * This module keeps the verdicts. It shares
- * {@link module:shared/membership/groupSource.memberSourceVerdict} with the
- * summary, so the meter's segment counts and the filtered list's contents cannot
- * disagree about who is in which bucket.
+ * No request is issued here and none is needed: the roster is already fetched with
+ * `?expand=group-rules`, and `_embedded` survives validation and the entity cache,
+ * so {@link readEmbeddedGroupRules} reads Okta's attribution straight back out.
+ * A Group Detail row therefore gets Okta's answer for free where the User Detail
+ * row must spend a request — `GET /api/v1/users/{id}/groups` carries no embed.
  *
- * ## Costs nothing extra to ask
+ * The output is a `GroupMembership` because the whole explanation stack already
+ * consumes one, so a group-side row explains a membership with the same words, and
+ * the same hedging, as a user-side one. Unlike the summary, this runs the
+ * client-side heuristic for every member even where Okta answered: Okta names
+ * rules without describing them, and a clause-by-clause row needs the evaluable
+ * rule. Provenance is attached additively by {@link withMembershipProvenance}.
  *
- * Every input is already in hand. The roster is fetched with
- * `?expand=group-rules` (`useOktaApi/groupMembers.getAllGroupMembers`), the
- * member schema is `.passthrough()` and `_embedded` is declared `z.unknown()`,
- * so Okta's own attribution survives validation *and* the entity cache.
- * {@link readEmbeddedGroupRules} reads it back out. **No request is issued
- * here, and none is needed.**
- *
- * A consequence worth stating, because it looks like an inconsistency and is
- * not: a Group Detail member row can say "Okta confirms: added by rule X" for
- * free, where the equivalent User Detail row must spend an ADR-0031 request to
- * say the same thing. `GET /api/v1/users/{id}/groups` carries no embed; the
- * group-side listing does. That asymmetry is ADR-0020's contract, made visible.
- *
- * ## Why a `GroupMembership` and not a type of its own
- *
- * The whole explanation stack already consumes one — `membershipSourceLine`,
- * `membershipVerdict`/`membershipBucket`, `MembershipRuleEvidence` and its
- * `ClauseLedger`, `MembershipProofAction`. A parallel vocabulary for the same
- * facts is the exact failure `shared/membership/sourceLine` was written to fix,
- * where a surface rendered nothing at all for three of six cases because it had
- * its own idea of the shape. Reuse means a group-side row explains a membership
- * with the same words, and the same hedging, as a user-side one.
- *
- * Unlike the summary, this **does** run the client-side heuristic for every
- * member even where Okta answered: Okta names rules, it does not describe them,
- * and a row that explains a membership clause by clause needs the evaluable
- * rule, not a bare reference. Provenance is then attached additively by
- * {@link withMembershipProvenance}, so a row holds both answers and can say
- * which is which.
- *
- * ## What this deliberately does not decide
- *
- * `otherRules` — the meter's aggregated tail — is **presentation**, not a fact
- * about a member. Which rules get their own segment depends on how wide the
- * meter is (`toMemberSourceSegments`' `maxRules`), so a member's bucket here is
- * always their *natural* one: their sole rule's `rule:<id>`, or `multiRule`,
- * `unattributed`, `ruleBased`, `direct`. A surface that aggregates a tail
- * resolves `otherRules` by unioning the `rule:<id>` sets it folded together —
- * it knows which those were; this module cannot.
+ * `otherRules` — the meter's aggregated tail — is presentation, not a fact about a
+ * member, so a member's bucket here is always their natural one: their sole rule's
+ * `rule:<id>`, or `multiRule`, `unattributed`, `ruleBased`, `direct`. A surface
+ * that aggregates a tail unions the `rule:<id>` sets it folded together.
  */
 import type { GroupMembership, GroupType, MembershipRule, OktaGroup, OktaUser } from '../types';
 import type { MemberSourceBucketKey } from '../../sidepanel/components/groups/memberSourceBuckets';
@@ -84,20 +55,17 @@ export interface MemberSourceIndex {
   /** Every member's classification, keyed by user id. */
   byUserId: ReadonlyMap<string, MemberSourceClassification>;
   /**
-   * The members in each natural bucket, keyed by bucket. Set membership rather
-   * than a predicate: `otherRules` folds an arbitrary set of rules together, and
-   * a predicate would have to be told which — a lookup just answers.
+   * The members in each natural bucket, keyed by bucket. Sets rather than a
+   * predicate: `otherRules` folds an arbitrary set of rules together.
    */
   userIdsByBucket: ReadonlyMap<MemberSourceBucketKey, ReadonlySet<string>>;
 }
 
 /**
- * Which bucket a verdict puts a member in, naturally — before any
- * presentation-level aggregation of the tail.
- *
- * Order matters and mirrors the meter's own: a sole rule owns the member; else
- * a multi-rule member is its own bucket; else a deduced member is
- * indeterminate; else they are rule-managed with no single rule to name.
+ * Which bucket a verdict puts a member in, before any presentation-level
+ * aggregation of the tail. Order mirrors the meter's: a sole rule owns the member;
+ * else multi-rule; else deduced/indeterminate; else rule-managed with no single
+ * rule to name.
  */
 function bucketOf(verdict: MemberSourceVerdict): MemberSourceBucketKey {
   if (verdict.kind === 'direct') return 'direct';
@@ -108,11 +76,9 @@ function bucketOf(verdict: MemberSourceVerdict): MemberSourceBucketKey {
 }
 
 /**
- * Classify one member's membership of one group.
- *
- * Pure — no API calls. Runs the client-side heuristic unconditionally (see the
- * module docs on why a row needs the evaluable rule even when Okta answered),
- * then attaches Okta's answer as provenance where there was one.
+ * Classify one member's membership of one group. Pure — no API calls. Runs the
+ * client-side heuristic unconditionally, then attaches Okta's answer as provenance
+ * where there was one.
  *
  * @param group - The group being explained (id/name/type).
  * @param member - The member row, ideally as fetched with `expand=group-rules`
@@ -139,8 +105,8 @@ export function classifyMemberSource(
 
   return {
     userId: member.id,
-    // Additive, and `unknown` attaches nothing — a silent or absent embed must
-    // not leave a membership looking like it was proven.
+    // Additive, and `unknown` attaches nothing, so a silent or absent embed
+    // cannot leave a membership looking proven.
     membership: withMembershipProvenance(heuristic, answer),
     verdict,
     bucket: bucketOf(verdict),
@@ -148,12 +114,9 @@ export function classifyMemberSource(
 }
 
 /**
- * Classify every member of a group, and index them by user and by bucket.
- *
- * Pure — no API calls; every input is already in the entity cache. Cost is one
- * heuristic classification per member, the same order as the fallback path
- * `summarizeMemberSources` already pays in an org that does not honour
- * `expand=group-rules`.
+ * Classify every member of a group, and index them by user and by bucket. Pure —
+ * every input is already in the entity cache, at one heuristic classification per
+ * member.
  *
  * @param group - The group being explained (id/name/type).
  * @param members - The group's current members.

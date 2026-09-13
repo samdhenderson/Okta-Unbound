@@ -2,30 +2,20 @@
  * @module sidepanel/components/shared/Tabs
  * @description Accessible tab bar with `underline` and `rail` variants.
  *
- * Renders the tab strip only — callers own the panels and toggle them on the
- * active key. Implements the ARIA tablist pattern (`role="tablist"`/`role="tab"`,
- * `aria-selected`, roving `tabindex`) with Left/Right/Home/End keyboard
- * navigation and automatic activation. Prefer this over hand-rolling tab bars: a
- * hand-rolled `role="tablist"` reliably ships the ARIA attributes and skips the
- * keyboard handling, which is a keyboard user reaching a strip they cannot move
- * inside.
+ * Renders the tab strip only — callers own the panels and toggle them on the active
+ * key. Implements the ARIA tablist pattern (`role="tablist"`/`role="tab"`,
+ * `aria-selected`, roving `tabindex`) with Left/Right/Home/End keyboard navigation
+ * and automatic activation.
  *
- * A tab may carry an `icon` (rendered before its label in every variant) and a
- * `count` badge, whose zero can be suppressed for a count that reports a
- * *finding* rather than a size (`countDisplay`).
+ * A tab may carry an `icon` and a `count` badge, whose zero can be suppressed for a
+ * count reporting a finding rather than a size (`countDisplay`).
  *
  * The `rail` variant is the side panel's top-level navigation: inactive tabs are
- * icon-only and the active tab's label unfurls (`grid-template-columns: 0fr → 1fr`),
- * which is what lets nine sections fit a panel the user can drag down to 360px. It
- * shares the tablist semantics, roving tabindex and keyboard handling verbatim; only
- * the container classes, the tab classes and the button children differ. Its overflow
- * affordances are measured by {@link sidepanel/hooks/useTabRail.useTabRail}, and its
- * slide and label unfurl are **sequenced** — see that hook's header.
- *
- * Its states are read from Odyssey, not invented: active is `Tabs`' 2px underline
- * plus `TypographyColorAction` text at `TypographyWeightBodyBold` and never a filled
- * block (that is `SideNav`'s, for a vertical rail); the hover wash and the inset
- * focus ring are `SideNav`'s.
+ * icon-only and the active tab's label unfurls, which is what lets nine sections fit
+ * a panel draggable down to 360px. It shares the tablist semantics, roving tabindex
+ * and keyboard handling verbatim. Its overflow affordances are measured by
+ * {@link sidepanel/hooks/useTabRail.useTabRail}, and its slide and label unfurl are
+ * sequenced — see that hook's header.
  */
 import React, { useRef } from 'react';
 import Icon, { type IconType } from '../shared/Icon';
@@ -44,31 +34,27 @@ export interface TabItem {
    * is currently unfurled.
    *
    * @remarks Because `aria-label` overrides an element's contents, a rail tab's
-   * `count` badge is **not** part of its accessible name. If counts are ever
-   * shown on the rail, the label passed to `aria-label` must become
-   * `` `${label}, ${count}` `` so screen-reader users hear the badge too.
+   * `count` badge is **not** part of its accessible name. If counts are ever shown
+   * on the rail, the `aria-label` must become `` `${label}, ${count}` ``.
    */
   label: string;
   /** Optional count rendered as a small badge after the label. */
   count?: number;
   /**
-   * How a `count` of `0` is presented. `always` (the default) badges it, which
-   * is right for a count that states a size — "0 groups" is an answer. `nonzero`
-   * suppresses the badge instead, for a count that states a **finding** —
-   * "0 differences" is nothing to report, not a fact worth a pill.
+   * How a `count` of `0` is presented. `always` (the default) badges it, right for a
+   * count stating a size. `nonzero` suppresses the badge, for a count stating a
+   * finding — "0 differences" is nothing to report.
    *
-   * Under `nonzero` the badge's slot is also held open at two digits from first
-   * render ({@link StableWidth}), because such a count typically arrives with a
-   * fetch: without the reservation the badge landing on three tabs at once
-   * shoves each label sideways (ADR-0044, `D-053e`).
+   * Under `nonzero` the badge's slot is held open at two digits from first render
+   * ({@link StableWidth}); such a count arrives with a fetch, and without the
+   * reservation three badges landing at once shove three labels sideways (`D-053e`).
    */
   countDisplay?: TabCountDisplay;
   /**
-   * Glyph from the shared {@link IconType} registry, rendered before the label
-   * in every variant. Only `rail` treats it specially: there the icon is the
-   * whole target until the tab is selected and its label unfurls, so a rail tab
-   * without an icon falls back to a permanently visible label rather than
-   * rendering as an empty target.
+   * Glyph from the shared {@link IconType} registry, rendered before the label in
+   * every variant. Under `rail` the icon is the whole target until the tab is
+   * selected, so a rail tab without one keeps a permanently visible label rather
+   * than rendering as an empty target.
    */
   icon?: IconType;
 }
@@ -104,15 +90,14 @@ interface TabsProps {
 const HEADING_FONT = { fontFamily: 'var(--font-heading)' };
 
 /**
- * Container classes per variant. The rail hides its scrollbar (a visible one
- * eats vertical space in a 360px panel) and carries `mask-image` edge fades
- * keyed off the `data-overflow` attribute, so scrolling never writes a style.
- * `black`/`transparent` in those gradients are mask alpha stops, not colors.
+ * Container classes per variant. The rail hides its scrollbar and carries
+ * `mask-image` edge fades keyed off the `data-overflow` attribute, so scrolling
+ * never writes a style; `black`/`transparent` there are mask alpha stops, not
+ * colors.
  *
- * The rail deliberately has **no border of its own** — it was bordered above (by
- * `ContextBar`) *and* below, which detached it from both neighbours. It is one band
- * of the top-chrome slab now and `TabNavigation`'s `<nav>` carries the slab's single
- * closing rule; `underline` keeps its border, which is the indicator's own track.
+ * The rail has no border of its own — it is one band of the top-chrome slab, and
+ * `TabNavigation`'s `<nav>` carries that slab's single closing rule. `underline`
+ * keeps its border, which is the indicator's own track.
  */
 const listClassesByVariant: Record<TabsVariant, string> = {
   underline:
@@ -126,11 +111,10 @@ const listClassesByVariant: Record<TabsVariant, string> = {
 };
 
 /**
- * Shared by both variants' tab buttons. Weight and focus are deliberately *not* here:
- * the rail follows Odyssey's navigation recipe (body weight inactive, bold active; an
- * inset ring), `underline` the panel's own (uniform `font-semibold`; an outset ring).
- * Folding either in would make one override the other, and Tailwind class order in a
- * template string does not decide which wins.
+ * Shared by both variants' tab buttons. Weight and focus are not here: the rail uses
+ * an inset ring with body/bold weights, `underline` an outset ring with uniform
+ * `font-semibold`, and Tailwind class order in a template string does not decide
+ * which of two conflicting utilities wins.
  */
 const TAB_BASE = 'relative flex items-center text-xs focus-visible:outline-none';
 
@@ -138,10 +122,9 @@ const TAB_BASE = 'relative flex items-center text-xs focus-visible:outline-none'
 const RING_FOCUS = 'focus-visible:ring-2 focus-visible:ring-primary';
 
 /**
- * The count pill, shared by every variant; only its colours vary. `text-xs`
- * rather than an off-scale `text-[10px]`, and `tabular-nums` so a count that
- * ticks does not twitch inside its own box — the half of ADR-0044's convention
- * {@link StableWidth} cannot do for it.
+ * The count pill, shared by every variant; only its colours vary. `tabular-nums` so
+ * a ticking count does not twitch inside its own box — the half {@link StableWidth}
+ * cannot do for it.
  */
 const BADGE_BASE =
   'inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums leading-none';
@@ -185,20 +168,13 @@ const Tabs: React.FC<TabsProps> = ({
     reducedMotion,
   });
 
-  // The roving anchor: the one tab in the page's tab order.
+  // The roving anchor: the one tab in the page's tab order. Normally the selected
+  // tab, falling back to the first when `activeKey` matches nothing here — a real
+  // state, since the rail has no seat for the rail-hidden sections. Without the
+  // fallback every tab carries `tabIndex={-1}` and the whole tablist drops out of
+  // the tab order.
   //
-  // Normally that is the selected tab. It falls back to the first tab when
-  // `activeKey` matches nothing in this strip, which is a real state rather than
-  // a bug — the panel's rail deliberately has no seat for the rail-hidden
-  // sections (ADR-0063), so standing on one selects none of its tabs. Without
-  // the fallback every tab would carry `tabIndex={-1}` and **the whole tablist
-  // would drop out of the tab order**, leaving a keyboard user on such a section
-  // with no way to Tab back into the nav. WAI-ARIA's tabs pattern requires
-  // exactly one tab stop; this keeps that true when nothing is selected.
-  //
-  // `aria-selected` is deliberately *not* forced to match: the anchor is
-  // focusable, not selected, and claiming otherwise would announce a tab the
-  // reader is not on.
+  // `aria-selected` is not forced to match: the anchor is focusable, not selected.
   const activeIndex = tabs.findIndex((tab) => tab.key === activeKey);
   const anchorIndex = activeIndex === -1 ? 0 : activeIndex;
 
@@ -246,12 +222,10 @@ const Tabs: React.FC<TabsProps> = ({
       {tabs.map((tab, index) => {
         const active = tab.key === activeKey;
 
-        // Same padding as `underline` — the rail is a sibling of it, not its own
+        // Same padding as `underline`: the rail is a sibling of it, not its own
         // sizing system, and the wider target matters where an inactive tab is a bare
-        // 16px icon. `rounded-md` all round now that the item sits on no border (6px
-        // is Odyssey's `BorderRadiusMain`), and active text is `--color-primary-text`
-        // (`TypographyColorAction`) — `--color-primary` is the fill hue, which on this
-        // rail means the underline and nothing else.
+        // 16px icon. Active text is `--color-primary-text`; `--color-primary` is the
+        // fill hue, which on this rail means the underline and nothing else.
         const railClasses = `${TAB_BASE} shrink-0 rounded-md px-3 py-2.5 transition-colors duration-(--dur-instant) focus-visible:inset-ring-2 focus-visible:inset-ring-primary ${
           active
             ? 'text-primary-text font-semibold'
@@ -270,11 +244,10 @@ const Tabs: React.FC<TabsProps> = ({
           ? 'bg-primary-light text-primary-text'
           : 'bg-neutral-100 text-neutral-600';
 
-        // A `nonzero` count with nothing to report renders no pill — but the slot
-        // stays, because such a count lands with a fetch and three badges arriving
-        // at once would otherwise shove three labels sideways in one frame
-        // (ADR-0044, `D-053e`). Two digits are reserved rather than the current
-        // value, so a badge that lands as `12` does not widen a slot measured at `0`.
+        // A `nonzero` count with nothing to report renders no pill, but the slot
+        // stays: such a count lands with a fetch, and three badges arriving at once
+        // would shove three labels sideways in one frame (`D-053e`). Two digits are
+        // reserved, so a badge landing as `12` does not widen a slot measured at `0`.
         const pillClasses = `${BADGE_BASE} ${badgeClasses}`;
         const badge =
           tab.count === undefined ? null : tab.countDisplay === 'nonzero' ? (
@@ -298,10 +271,9 @@ const Tabs: React.FC<TabsProps> = ({
             type="button"
             role="tab"
             aria-selected={active}
-            // Derived from `tab.label` rather than a separate prop so the visible
-            // label and the accessible name cannot drift, and so an icon-only tab
-            // still has a name for `button-name`. The tooltip below is *additive* —
-            // it describes, the `aria-label` names.
+            // Derived from `tab.label` so the visible label and the accessible name
+            // cannot drift, and an icon-only tab still has a name. The tooltip below
+            // describes; this names.
             aria-label={isRail ? tab.label : undefined}
             tabIndex={index === anchorIndex ? 0 : -1}
             onClick={() => onChange(tab.key)}
@@ -316,12 +288,11 @@ const Tabs: React.FC<TabsProps> = ({
                   <Icon type={tab.icon} size="sm" />
                 </span>
                 {/* Label unfurl: a 0fr → 1fr grid column animates to the label's
-                    intrinsic width with no measurement and no `display` toggle. The
-                    `--dur-move` delay is phase 2 of `useTabRail`'s sequence — it holds
-                    the strip still while the underline slides, and both the collapsing
-                    and the unfurling label carry it so they cross over together.
-                    Dropped under reduced motion: the CSS freeze zeroes the duration
-                    but not the delay, leaving a label 220ms late. */}
+                    intrinsic width with no measurement. The `--dur-move` delay is
+                    phase 2 of `useTabRail`'s sequence, carried by both the collapsing
+                    and the unfurling label so they cross over together. Dropped under
+                    reduced motion, where the CSS freeze zeroes the duration but not
+                    the delay and would leave a label 220ms late. */}
                 <span
                   className={`grid transition-[grid-template-columns] duration-(--dur-move) ease-standard ${
                     reducedMotion ? '' : 'delay-(--dur-move)'
@@ -334,8 +305,7 @@ const Tabs: React.FC<TabsProps> = ({
               </>
             ) : (
               <>
-                {/* Decorative in every variant but `rail`: the label is right beside
-                    it, so announcing the glyph would only repeat the tab's name. */}
+                {/* Decorative: the label is right beside it. */}
                 {tab.icon && (
                   <span aria-hidden="true" className="flex shrink-0 items-center">
                     <Icon type={tab.icon} size="sm" />
@@ -348,10 +318,9 @@ const Tabs: React.FC<TabsProps> = ({
           </button>
         );
 
-        // Only the rail collapses a tab to a glyph, so only it needs a chip naming
-        // one. `Tooltip` renders no wrapper of its own, which keeps these buttons
-        // direct children of the tablist — an intervening `<span>` would break
-        // `aria-required-children`.
+        // Only the rail collapses a tab to a glyph, so only it needs a naming chip.
+        // `Tooltip` renders no wrapper, keeping these buttons direct children of the
+        // tablist — an intervening `<span>` would break `aria-required-children`.
         return isRail ? (
           <Tooltip key={tab.key} label={tab.label}>
             {renderTab}
@@ -362,12 +331,10 @@ const Tabs: React.FC<TabsProps> = ({
       })}
       {isRail && (
         // Inside the scrolling track, so it travels with the tabs and never needs
-        // re-measuring on scroll. The transition applies *only* while `sliding` —
+        // re-measuring on scroll. The transition applies only while `sliding` —
         // phase 1, when the labels' delay holds the strip still. Outside it the
-        // geometry tracks a live reflow frame by frame, where a transition would lag
-        // behind rather than describe it (the failure ADR-0028 avoided by never
-        // transitioning at all). `--ease-glide` overshoots gently: over this short a
-        // distance, right under the pointer, `--ease-affirm` reads as a wobble.
+        // geometry tracks a live reflow frame by frame, which a transition would lag
+        // behind rather than describe.
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-primary ${

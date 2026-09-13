@@ -2,32 +2,16 @@
  * @module sidepanel/hooks/useGroupComparison
  * @description The Group Detail rung's "compare with another group" state machine.
  *
- * Comparing groups is **not** a new feature — `GroupComparisonModal` and
- * `api.compareGroups` already do the overlap analysis, and the Groups list opens
- * them by ticking two to five rows. A detail page has no rows to tick, so the
- * only thing missing was a way to name the second operand. That is all this hook
- * owns: the picker's open state, its type-ahead, the chosen group, and the
- * member cache the comparison fills as it reads.
+ * `GroupComparisonModal` and `api.compareGroups` already do the overlap
+ * analysis; this hook names the second operand. It owns the picker's open state,
+ * its type-ahead, the chosen group, and the member cache the comparison fills.
  *
- * ## Why the live search rather than `searchGroups`
- *
- * `GroupComparisonModal` reads `memberCount` off every group handed to it — the
- * per-group "unique / shared" split is computed against it. `searchGroups` (the
- * type-ahead behind Add-to-Group) returns `{id, name, description, type}` and no
- * count, so a picker built on it would report the chosen group as `0 members`
- * and its shared count as a negative number. {@link useGroupLiveSearch} issues
- * the `expand=stats` request the Groups tab's live search already uses and maps
- * straight to `GroupSummary`, so the operand arrives complete.
- *
- * ## Two dialogs, one nullable discriminant
- *
- * `comparedWith` is both "which comparison" and "is there one" — the rule
- * `UserDetailPanel` states for its own two dialogs — so the result modal cannot
- * be open against a group nobody picked.
- *
- * The search is gated on the picker being open *and* the tab being visible
- * (ADR-0018): this rung stays mounted, and a standing query must not re-fire
- * from behind a closed dialog.
+ * The picker uses {@link useGroupLiveSearch}, not `searchGroups`: the modal
+ * computes its unique/shared split from `memberCount`, and only the
+ * `expand=stats` live search returns one. `comparedWith` is both "which
+ * comparison" and "is there one", so the result modal cannot be open against a
+ * group nobody picked. The search is gated on the picker being open *and* the
+ * tab being visible, since this rung stays mounted.
  */
 import { useCallback, useState } from 'react';
 import { useGroupLiveSearch } from './useGroupLiveSearch';
@@ -77,10 +61,9 @@ export interface UseGroupComparisonReturn {
   /** Close the comparison. */
   closeComparison: () => void;
   /**
-   * Member cache for the comparison. Starts empty; `compareGroups` fills it as
-   * it reads and `GroupComparisonModal` reads it back for the pairwise matrix.
-   * Created once and mutated in place; its identity never changes, so nothing
-   * re-renders off it.
+   * Member cache for the comparison. `compareGroups` fills it as it reads and
+   * `GroupComparisonModal` reads it back for the pairwise matrix. Mutated in
+   * place; its identity never changes, so nothing re-renders off it.
    */
   memberCache: Map<string, OktaUser[]>;
 }
@@ -88,10 +71,6 @@ export interface UseGroupComparisonReturn {
 /**
  * Owns the Group Detail rung's group-comparison flow: the picker, its
  * type-ahead, and the chosen operand.
- *
- * @param options - See {@link UseGroupComparisonOptions}.
- * @returns The picker state and type-ahead controls, the confirmed operand, and
- *   the member cache to hand `GroupComparisonModal`.
  */
 export function useGroupComparison({
   group,
@@ -102,10 +81,8 @@ export function useGroupComparison({
   const [selected, setSelected] = useState<GroupSummary | null>(null);
   const [comparedWith, setComparedWith] = useState<GroupSummary | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
-  // A lazy `useState` initializer, not a `useRef`: the Map is created once and
-  // mutated in place, and reading a ref during render to return it is exactly
-  // what `react-hooks/refs` forbids. Its identity never changes, so nothing
-  // re-renders off it.
+  // A lazy `useState` initializer, not a `useRef`: reading a ref during render
+  // to return it is what `react-hooks/refs` forbids.
   const [memberCache] = useState(() => new Map<string, OktaUser[]>());
 
   const { liveSearchQuery, setLiveSearchQuery, liveSearchResults, isLiveSearching } =

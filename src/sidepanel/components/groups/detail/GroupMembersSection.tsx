@@ -4,74 +4,29 @@
  * this page's gated read, plus a confirm-gated per-row remove.
  *
  * One gate, one read. `useGroupSource`'s member analysis fetches the roster and
- * classifies it in the same pass, so listing the members and explaining where they
- * came from cost exactly one opt-in paginated read between them. Before it has
- * run, this renders a gated prompt rather than an empty list — an empty list would
- * read as "this group has no members," which is not the same unresolved fact as
- * "not read yet."
+ * classifies it in the same pass. Before it has run, this renders a gated prompt
+ * rather than an empty list — an empty list would read as "this group has no
+ * members", which is not the same fact as "not read yet".
  *
- * ## Why there is one card here and not two
- *
- * There used to be a `GroupMembershipSourceSection` above this one: its own card,
- * its own `Analyze` button, its own idle/loading/error ladder — all driven by the
- * *same* `useGroupSource` state this section reads. Two gates for one read meant a
- * reader could load the roster and still be looking at an un-analyzed meter, and
- * the duplicate ladder is why six of that component's cases were copies of six of
- * this one's.
- *
- * Its readout is now the strip inside the explorer, where it is a filter as well
- * as a chart; its two pieces of commentary — the indeterminate correction and the
- * per-rule accounting — moved to {@link MemberSourceNotes} and render under that
- * strip. Nothing it said was dropped.
- *
- * ## What this component is now
- *
- * A **gate**, and nothing else. It used to hand-roll its own roster: a private
- * two-line row, a hard `DISPLAY_CAP = 200` slice, and a sentence pointing at Export
- * for the rest. Meanwhile `members/MemberExplorer` — search, faceted filters, MFA
- * scanning, composition reports, windowed paging, sorting — was already mounted one
- * tab over on the Overview, and already imported from this folder in three other
- * places. So the roster is the explorer, and what stays here is the part the
- * explorer must not learn:
- *
- * - **The `SourceStatus` ladder.** That vocabulary belongs to `useGroupSource`.
- *   Teaching a component two surfaces share about one surface's loading hook is how
- *   a shared component stops being shareable.
- * - **The read-only reason**, below.
- * - **The remove confirmation**, because the modal outlives the row that opened it.
- *
- * The 200-row cap is gone, not relaxed: `MemberList` mounts a page at a time and
- * grows on scroll, so DOM size is capped by the viewport rather than by a number
- * that silently hid members 201 and up.
- *
- * Adding a member does not live here — it's the action bar's
- * {@link module:sidepanel/components/groups/detail/GroupActionBar}
- * "Add" button, which opens
- * {@link module:sidepanel/components/groups/detail/AddGroupMemberModal.AddGroupMemberModal}
- * (ADR-0039). This section used to carry its own inline add search field; it was
- * removed once the modal shipped, so there is exactly one add affordance rather
- * than two.
+ * The roster itself is `members/MemberExplorer`. What stays here is the part the
+ * shared explorer must not learn: the `SourceStatus` ladder (that vocabulary
+ * belongs to `useGroupSource`), the read-only reason below, and the remove
+ * confirmation, whose modal outlives the row that opened it. Adding a member is
+ * the action bar's job, not this section's.
  *
  * Presentational: the caller owns
  * {@link sidepanel/components/groups/detail/useGroupMembersSection.useGroupMembersSection}
- * and passes its state through, so every mutation state (the remove confirm,
- * in-flight/error flags) lives outside this component.
+ * and passes its state through, so every mutation state lives outside this
+ * component.
  *
- * ## Why `APP_GROUP` and `BUILT_IN` are read-only here
+ * **`APP_GROUP` and `BUILT_IN` are read-only.** Okta rejects a direct membership
+ * write on both — one is imported from the app that owns the group, the other is
+ * managed by Okta. Rather than let a write fail at the API, the per-row remove
+ * control is withheld entirely and replaced with a one-line explanation.
  *
- * Okta rejects a direct membership write on both — `APP_GROUP` membership is
- * imported from the app that owns the group (`useOktaApi/groupCleanup.ts` already
- * refuses to touch one), and `BUILT_IN` groups (e.g. Everyone) are managed by Okta
- * itself. Rather than let a write fail at the API and surface a raw error, the
- * per-row remove control is **not rendered at all** — `onRemoveMember` is simply
- * withheld from the explorer (ADR-0039) — and replaced with a one-line explanation
- * of why. That sentence is the actual value here, since "why can't I edit this
- * group?" is the question a reader would otherwise have to guess at from a disabled
- * button with no tooltip.
- *
- * Deliberately silent on whether a rule re-adds a removed member: the API
- * reference's claim that it does is unverified, and the Admin Console reportedly
- * writes a rule exclusion instead. Neither sentence ships until one is confirmed.
+ * Silent on whether a rule re-adds a removed member: the API reference's claim
+ * that it does is unverified, and the Admin Console reportedly writes a rule
+ * exclusion instead. Neither sentence ships until one is confirmed.
  */
 import React, { useMemo } from 'react';
 import { AlertMessage, Button, DetailSection, EmptyState, Modal, Skeleton } from '../../shared';
@@ -131,13 +86,10 @@ export interface GroupMembersSectionProps {
   /** Deep-links a contributing rule in the Rules tab. */
   onNavigateToRule?: (ruleId: string) => void;
   /**
-   * Asks Okta which rules manage one member's membership (ADR-0031) — one API
-   * call, from a click on an already-open row only. Absent (no live Okta tab) ⇒
-   * no row offers the action.
-   *
-   * Most rows never need it here: `expand=group-rules` hands Okta's own
-   * attribution back with the roster for free (ADR-0020), so only members whose
-   * embed left the answer unknown are offered the request.
+   * Asks Okta which rules manage one member's membership — one API call, from a
+   * click on an already-open row only. Absent ⇒ no row offers the action. Most
+   * rows never need it: `expand=group-rules` already returns Okta's own
+   * attribution with the roster.
    */
   onProveMemberSource?: (userId: string) => Promise<MemberRuleAttribution>;
 
@@ -160,8 +112,8 @@ export interface GroupMembersSectionProps {
   removeStatus: MemberWriteStatus;
   removeError: string | null;
   /**
-   * Moves to this group's Insights tab, where the composition reports now live.
-   * Absent ⇒ the explorer draws no pointer at all (ADR-0039).
+   * Moves to this group's Insights tab, where the composition reports live.
+   * Absent ⇒ the explorer draws no pointer at all.
    */
   onOpenInsights?: () => void;
   /**
@@ -207,9 +159,8 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
   const readOnlyReason = READ_ONLY_REASON[groupType];
 
   /*
-    Index *and* breakdown, or neither. The explorer draws the meter from the
-    segments and resolves its pills through the index; one without the other would
-    either be a meter nothing can filter or a filter with nothing to label it.
+    Index *and* breakdown, or neither: one without the other is either a meter
+    nothing can filter or a filter with nothing to label it.
   */
   const memberSource = useMemo<MemberSourceContext | undefined>(() => {
     if (!breakdown || !memberSourceIndex) return undefined;
@@ -229,9 +180,8 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
   );
 
   return (
-    /* Untitled: the tab is already labelled "Members", and a card headed
-       "Members" inside it is the tab-level echo of ADR-0032's *the header
-       describes the entity; the body must not repeat it*. */
+    /* Untitled: the tab is already labelled "Members", and the body must not
+       repeat what the header above it says. */
     <DetailSection
       actions={
         status === 'idle' && hasMembers ? (
@@ -284,7 +234,7 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
           onProveMemberSource={proveMemberSource}
           onOpenInsights={onOpenInsights}
           pendingFilter={pendingFilter}
-          /* Withheld, not disabled, on the read-only group types (ADR-0039). */
+          /* Withheld, not disabled, on the read-only group types. */
           onRemoveMember={readOnlyReason ? undefined : onRequestRemove}
         />
       )}

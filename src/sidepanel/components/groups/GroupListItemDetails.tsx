@@ -12,14 +12,9 @@
  *
  * Nothing here fetches. Every field is already on the loaded {@link GroupSummary}.
  *
- * ## A push target is named, or its name is stated as missing
- *
- * A mapping's `appName` is optional, and this panel used to fall back to printing
- * `appId` in the name's own slot — an opaque `0oa…` that read as though it *were*
- * the app's name. Named mappings now go through the shared `EntityLink` (which
- * opens the app and copies its id); un-named ones say so, beside the raw id in the
- * identifier register (I-003). Neither path fetches: the name is used if the group
- * load already had it, and invented otherwise never.
+ * A push mapping's `appName` is optional: named mappings go through the shared
+ * `EntityLink` (opens the app, copies its id); un-named ones say the name is
+ * missing, beside the raw id in the identifier register (I-003).
  */
 import React from 'react';
 import { CopyButton, EntityLink } from '../shared';

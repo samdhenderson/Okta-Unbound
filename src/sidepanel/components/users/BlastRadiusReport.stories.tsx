@@ -132,32 +132,21 @@ const meta = {
     docs: {
       description: {
         component:
-          '**A report an admin opts into, and it costs zero API calls.** The engine behind it is pure and ' +
-          'synchronous — it reads the user, the draft, the complete membership list and the rule inventory ' +
-          'the panel already holds. Nothing here fetches, and nothing recomputes on a keystroke.\n\n' +
-          '**Three statuses, three different things to say.** `not-computed` renders *nothing* — the parent ' +
-          'owns the button that asks, and a report that renders before it was asked for is a report an admin ' +
-          'will read as an answer. `unavailable` says the org’s group rules could not be loaded, so no ' +
-          'prediction is possible — emphatically **not** “no changes”; collapsing an inability into a ' +
-          'negative is the one move ADR-0020 forbids and the one this surface is most tempted by. `computed` ' +
-          'renders the report, and a computed report with zero effects says so explicitly.\n\n' +
-          '**Two views of one answer.** *Groups* is the consequence, *Rules* is the cause. The pills switch ' +
-          'between them; nothing is recomputed by the switch. The rules view keeps the unaffected rules as a ' +
-          'count rather than dropping them, because “and 2 rules are unaffected” is a fact about how much of ' +
-          'the org was examined.\n\n' +
-          '**Second-order effects are named, not resolved.** Gaining or losing a group can flip an ' +
-          '`isMemberOf*` clause in some other rule. The engine makes a single pass and then says how many ' +
-          'rules could cascade, because iterating would consume a *likely* as a fact and leave no vocabulary ' +
-          'to carry the accumulated doubt.\n\n' +
-          'Related internals: `shared/membership/blastRadius`, `sidepanel/hooks/useBlastRadius`.',
+          'What a profile edit is predicted to do to a user’s group access. The engine ' +
+          'behind it is pure and synchronous — it reads the user, the draft, the membership ' +
+          'list and the rule inventory the panel already holds — so the report costs zero API ' +
+          'calls and recomputes on nothing.\n\n' +
+          'Three statuses say three different things: `not-computed` renders nothing, because ' +
+          'the parent owns the button that asks; `unavailable` says the rule inventory could ' +
+          'not be loaded, so no prediction is possible, which is never the same as "no ' +
+          'changes"; `computed` renders the report, and a computed report with zero effects ' +
+          'says so explicitly. The Groups and Rules pills are two views of the one answer — ' +
+          'nothing is recomputed by the switch.',
       },
     },
   },
   argTypes: {
-    report: {
-      description:
-        'The report from `useBlastRadius`. Every string on it — group names, rule names, condition expressions — is untrusted tenant data.',
-    },
+    report: { description: 'The report from `useBlastRadius`. Every string on it is untrusted.' },
     className: { description: 'Layout and spacing classes on the outer container.' },
   },
   args: { report: COMPUTED },
@@ -166,10 +155,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * The groups view: what access is gained, what is lost, and what the engine
- * declined to call — the third with equal standing and a stated reason.
- */
+/** The groups view: access gained, access lost, and what the engine declined to call. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -218,10 +204,7 @@ export const RulesView: Story = {
   },
 };
 
-/**
- * The rule inventory could not be loaded. This is a finding in its own right, and
- * it is not "no changes" — nothing at all can be predicted.
- */
+/** The rule inventory could not be loaded: a finding in its own right, and not "no changes". */
 export const Unavailable: Story = {
   args: { report: EMPTY('unavailable') },
   play: async ({ canvasElement }) => {
@@ -244,10 +227,7 @@ export const NoEffects: Story = {
   },
 };
 
-/**
- * Nobody has asked yet, so the report renders nothing at all — a parent may mount
- * it unconditionally beside its own Analyze button.
- */
+/** Nobody has asked yet, so the report renders nothing at all. */
 export const NotComputed: Story = {
   args: { report: EMPTY('not-computed') },
   play: async ({ canvasElement }) => {
@@ -255,23 +235,12 @@ export const NotComputed: Story = {
   },
 };
 
-/**
- * The 360px floor. The pills wrap before a count is lost, and the row interiors
- * wrap rather than truncating a group name or a condition.
- */
+/** The 360px floor: the pills wrap before a count is lost. */
 export const Compact: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
 };
 
-/**
- * The cascade disclosure, opened. Unlike the row stories — where the report owns
- * `expanded` and the row only reports a toggle — here the component owns the
- * state, so this is the genuine `false` → `true` flip.
- *
- * It also pins that the one-hop caveat appears **once**: the detail now lives on
- * the row that owns it, so a global count beside it would be the same sentence in
- * a second shape.
- */
+/** The cascade disclosure, opened — and the one-hop caveat appearing exactly once. */
 export const OpeningACascade: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -287,11 +256,7 @@ export const OpeningACascade: Story = {
   },
 };
 
-/**
- * An open panel survives the pill switch. That is why `expanded` is owned by the
- * report rather than each row: the switch unmounts every row, so local state
- * would silently collapse what the admin opened.
- */
+/** An open panel survives the pill switch, because `expanded` is owned by the report. */
 export const CascadeSurvivesTheViewSwitch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

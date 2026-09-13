@@ -33,9 +33,9 @@ interface UseAddToGroupOptions {
   /** Called with the user after a successful add so the caller can reload memberships. */
   onAdded: (user: OktaUser) => Promise<void> | void;
   /**
-   * Whether the Users tab is the visible one. The tab (and this modal's state)
-   * stays mounted while hidden, so the type-ahead is suspended rather than
-   * re-running a standing query when `targetTabId` changes. Defaults to `true`.
+   * Whether the Users tab is the visible one. The tab and this modal's state stay
+   * mounted while hidden, so the type-ahead is suspended rather than re-running a
+   * standing query when `targetTabId` changes. Defaults to `true`.
    */
   enabled?: boolean;
 }
@@ -59,14 +59,7 @@ interface UseAddToGroupReturn {
   confirmAddToGroup: () => Promise<void>;
 }
 
-/**
- * Hook backing the Users tab's Add-to-Group modal.
- *
- * @param options - See {@link UseAddToGroupOptions}.
- * @returns The modal's open state, the debounced group type-ahead state and
- *   selection controls, `isAddingToGroup`, and `openModal` / `closeModal` /
- *   `confirmAddToGroup`.
- */
+/** Hook backing the Users tab's Add-to-Group modal. */
 export function useAddToGroup({
   targetTabId,
   selectedUser,
@@ -163,7 +156,7 @@ export function useAddToGroup({
 
       if (result.success) {
         closeModal();
-        // Refresh memberships so the new group appears immediately
+        // Refresh memberships so the new group appears immediately.
         await onAdded(selectedUser);
       } else {
         onResult({

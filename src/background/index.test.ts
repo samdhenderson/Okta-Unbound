@@ -1,26 +1,15 @@
 /**
- * Message-passing security tests for the background service worker
- * (`src/background/index.ts`).
+ * Message-passing security tests for the background service worker: foreign
+ * senders are ignored, and scheduler-control and tab-state actions are rejected
+ * when they originate from a tab rather than an extension page.
  *
- * These pin the sender-authentication guards:
- *  - foreign senders (`sender.id !== chrome.runtime.id`) are ignored outright;
- *  - scheduler-control and tab-state actions are rejected when they originate
- *    from a tab / content-script context (`sender.tab` set), and only accepted
- *    from an extension page (the side panel, which has no `sender.tab`).
- *
- * Harness notes:
- * - The worker registers its `chrome.runtime.onMessage` listener at IMPORT time,
- *   so the module is (re-)imported after `vi.resetModules()` and the listener is
- *   captured from the addListener mock.
- * - `ApiScheduler` and `TabStateManager` are mocked so we can assert that a
- *   rejected message never reaches them.
+ * The worker registers its `onMessage` listener at import time, so the module is
+ * re-imported after `vi.resetModules()` and the listener captured from the
+ * addListener mock. `ApiScheduler` and `TabStateManager` are mocked so a rejected
+ * message can be shown never to reach them.
  */
 
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-
-// ============================================================================
-// Module mocks
-// ============================================================================
 
 // Shared scheduler instance methods, inspectable from the tests.
 const schedulerMethods = {
@@ -62,10 +51,6 @@ vi.mock('../shared/storage/auditStore', () => ({
     clearOldLogs: vi.fn(async () => undefined),
   },
 }));
-
-// ============================================================================
-// Harness
-// ============================================================================
 
 type Listener = (
   request: { action: string; [key: string]: unknown },
@@ -120,8 +105,8 @@ beforeEach(async () => {
     action: { onClicked: { addListener: vi.fn() } },
     contextMenus: { create: vi.fn(), onClicked: { addListener: vi.fn() } },
     alarms: { create: vi.fn(), onAlarm: { addListener: vi.fn() } },
-    // The org snapshot's trigger policy registers a tab listener at module load
-    // (ADR-0040); its behaviour is pinned in `snapshotScheduler.test.ts`.
+    // The snapshot trigger policy registers a tab listener at module load; its
+    // behaviour is pinned in `snapshotScheduler.test.ts`.
     tabs: { onUpdated: { addListener: vi.fn() }, query: vi.fn(async () => []) },
     storage: { sync: { set: vi.fn() } },
     notifications: { create: vi.fn() },
@@ -130,10 +115,6 @@ beforeEach(async () => {
 
   await loadBackground();
 });
-
-// ============================================================================
-// Foreign sender authentication
-// ============================================================================
 
 describe('sender authentication', () => {
   it('ignores a message whose sender.id differs from chrome.runtime.id', () => {
@@ -146,10 +127,6 @@ describe('sender authentication', () => {
     expect(schedulerMethods.getState).not.toHaveBeenCalled();
   });
 });
-
-// ============================================================================
-// "Not from tabs" guard — scheduler control + tab state
-// ============================================================================
 
 describe('rejects tab-originated privileged actions', () => {
   it('rejects a tab-originated pauseScheduler and never pauses the scheduler', () => {
@@ -193,10 +170,6 @@ describe('rejects tab-originated privileged actions', () => {
   });
 });
 
-// ============================================================================
-// Legitimate side-panel calls still work
-// ============================================================================
-
 describe('tab state cleanup alarm', () => {
   it('creates the hourly tabStateCleanup alarm at startup', () => {
     expect(chrome.alarms.create).toHaveBeenCalledWith('tabStateCleanup', {
@@ -236,10 +209,6 @@ describe('accepts side-panel (no sender.tab) calls', () => {
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 });
-
-// ============================================================================
-// scheduleApiRequest's optional `reason` (verbose request audit log)
-// ============================================================================
 
 describe('scheduleApiRequest reason validation', () => {
   it('forwards a valid reason through to the scheduler', () => {
@@ -316,10 +285,6 @@ describe('scheduleApiRequest reason validation', () => {
   });
 });
 
-// ============================================================================
-// updateOperationPlan (the declared-request ledger)
-// ============================================================================
-
 describe('updateOperationPlan', () => {
   const declare = (overrides: Record<string, unknown> = {}) => ({
     action: 'updateOperationPlan',
@@ -344,8 +309,7 @@ describe('updateOperationPlan', () => {
   });
 
   it('rejects a tab-originated plan update and never touches the scheduler', () => {
-    // Same posture as scheduleApiRequest: a content script must never be able to
-    // author what the side panel's own activity bar reports.
+    // Same posture as scheduleApiRequest.
     const { sendResponse } = send(declare(), CONTENT_SCRIPT);
 
     expect(sendResponse).toHaveBeenCalledWith({
@@ -478,10 +442,6 @@ describe('updateOperationPlan', () => {
     expect(sendResponse).toHaveBeenCalledWith({ success: true, dropped: 4 });
   });
 });
-
-// ============================================================================
-// scheduleApiRequest's optional planId
-// ============================================================================
 
 describe('scheduleApiRequest planId', () => {
   it('forwards a planId through to the scheduler', () => {

@@ -23,9 +23,7 @@ interface SortPillProps<T extends string> {
 }
 
 /**
- * A sort-field toggle rendered as a {@link FilterPill}. When its `field` is the
- * `activeField`, the pill is filled and shows a caret that points up (ascending)
- * or down (descending).
+ * A sort-field toggle rendered as a {@link FilterPill}.
  *
  * @example
  * ```tsx

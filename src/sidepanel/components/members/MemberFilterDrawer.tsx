@@ -2,44 +2,19 @@
  * @module sidepanel/components/members/MemberFilterDrawer
  * @description Everything the member explorer can filter by, behind one disclosure.
  *
- * The Members tab used to stack seven surfaces above its first member row: a
- * load ladder, the membership-source strip, that strip's notes, search plus a
- * Filters toggle, the filter panel that toggle opened, the composition reports,
- * and the list header. A reader who opened the tab to see members saw controls.
+ * Holds, in the order a reader asks for it: the membership **source** meter and
+ * this group's commentary, then {@link MemberFilterPanel} (status, MFA factors,
+ * sort), then {@link AttributeFilterList}, then a pointer to Insights.
  *
- * This is the drawer half of the replacement. One control line stays visible
- * ({@link MemberExplorer}); every remaining control lives here and is reached by
- * one keystroke on a single, properly-named trigger.
+ * `.disclose` is the shared height animation. The contents **stay mounted**, so a
+ * factor mode survives closing and reopening the drawer, and the region is
+ * `inert` while closed so its controls leave both the tab order and the
+ * accessible tree. `tailwind.css` flattens the transition for reduced motion
+ * globally, so there is no second motion path here.
  *
- * ## What it holds, in the order a reader asks for it
- *
- * 1. **Source** — where these members came from, as a meter that is also a
- *    filter, with this group's own commentary under it.
- * 2. **Status, MFA factors, sort** — {@link MemberFilterPanel}, unchanged but for
- *    its chips, which moved up to the visible line.
- * 3. **Profile attributes** — {@link AttributeFilterList}: one row per discovered
- *    attribute, each a route into the shared value reveal.
- * 4. **A pointer to Insights**, where the composition reports now live.
- *
- * ## The disclosure
- *
- * `.disclose` is the shared height animation (`grid-template-rows` 0fr to 1fr,
- * no JS measurement), the same mechanism `CollapsibleSection` and every
- * expandable row use. Two properties matter here specifically:
- *
- * - **The contents stay mounted.** A reader who sets a factor mode, closes the
- *   drawer to look at the list, and reopens it finds the panel exactly as they
- *   left it — no state is lifted or re-derived to achieve that.
- * - **`inert` while closed**, so every control inside leaves the tab order *and*
- *   the accessible tree. A `hidden` class gets the first half only.
- *
- * Reduced motion needs nothing here: `tailwind.css` flattens the transition
- * globally for `prefers-reduced-motion` and for `[data-motion='off']`, so there
- * is no second motion path in this file to keep in sync.
- *
- * The trigger is `FilterToggle` with `controls` set to this region's `id`, which
- * makes it announce `aria-expanded`/`aria-controls` rather than `aria-pressed` —
- * a region that opens, not a setting that is on.
+ * The trigger is `FilterToggle` with `controls` set to this region's `id`, so it
+ * announces `aria-expanded`/`aria-controls` — a region that opens, not a setting
+ * that is on.
  */
 import React from 'react';
 import { Button } from '../shared';
@@ -91,11 +66,7 @@ export interface MemberFilterDrawerProps {
   onOpenInsights?: () => void;
 }
 
-/**
- * The member explorer's filter controls, as one disclosed region.
- *
- * @param props - See {@link MemberFilterDrawerProps}.
- */
+/** The member explorer's filter controls, as one disclosed region. */
 const MemberFilterDrawer: React.FC<MemberFilterDrawerProps> = ({
   id,
   open,
@@ -156,9 +127,8 @@ const MemberFilterDrawer: React.FC<MemberFilterDrawerProps> = ({
         />
 
         {/* An attribute is a route to a value, not a report: picking one opens
-            the same reveal the Insights tab uses, over that attribute's full
-            distribution, and picking a value there filters the list. There is
-            deliberately no second picker — see `AttributeFilterList`. */}
+            the same reveal the Insights tab uses, and picking a value there
+            filters the list. */}
         <div className="space-y-1.5">
           <h4 className="text-xs font-medium text-neutral-600">Profile attributes</h4>
           <AttributeFilterList
@@ -168,10 +138,9 @@ const MemberFilterDrawer: React.FC<MemberFilterDrawerProps> = ({
           />
         </div>
 
-        {/* The composition reports moved to Insights: they are analysis, not a
-            member control. A pointer stays because the reader who wanted them
-            looked for them on this tab. Omitted rather than drawn dead when the
-            caller cannot honour it (ADR-0039). */}
+        {/* The composition reports live on Insights: analysis, not a member
+            control. A pointer stays, and is omitted rather than drawn dead when
+            the caller cannot honour it. */}
         {onOpenInsights && (
           <div className="space-y-1.5">
             <p className="text-xs text-neutral-500">

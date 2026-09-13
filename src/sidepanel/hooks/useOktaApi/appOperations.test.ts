@@ -8,7 +8,6 @@
  * Also covers the Applications-tab reads: `getAppById` (the four `AppLookup`
  * outcomes), `getAppAssignmentCounts`, and the `getAppGroupAssignments` fallback
  * (pagination, `[]` vs `null`, lenient rows).
- * Fixtures use fake placeholders (`0oaFAKE…`) per CLAUDE.md.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createAppOperations } from './appOperations';
@@ -91,21 +90,14 @@ describe('searchApps', () => {
   });
 });
 
-// REMOVED (ADR-0022, "the subject was deleted"): the three `getAllApps` cases —
-// Link-header pagination, lenient row dropping, and throwing on a failed page —
-// went with the operation itself. ADR-0040 moved the app inventory to the
-// background-owned snapshot, and `shared/snapshot/snapshotSync.test.ts` pins the
-// same three properties on the walk that replaced it: pages accumulate, malformed
-// rows drop rather than fail the walk, and a failed page leaves the collection
-// marked incomplete instead of passing a prefix off as the org.
+// The three `getAllApps` cases went with the operation itself: the app
+// inventory moved to the background-owned snapshot, and
+// `shared/snapshot/snapshotSync.test.ts` pins the same three properties there.
 
 /**
- * `getAppById` used to answer `OktaAppListItem | null`, which made "Okta says
- * there is no such app" and "we never got an answer" the same value — a
- * throttled or unauthenticated lookup rendered as an authoritative absence.
- * These cases pin the four outcomes that replaced it (D-007a); the three that
- * previously asserted `toBeNull()` are the same three scenarios, re-pointed at
- * the answer each one now gives.
+ * The four `AppLookup` outcomes. "Okta says there is no such app" and "we never
+ * got an answer" must never be the same value — a throttled or unauthenticated
+ * lookup rendering as an authoritative absence is the defect (`D-007a`).
  */
 describe('getAppById', () => {
   it('returns the validated entity when Okta answers', async () => {
@@ -148,8 +140,7 @@ describe('getAppById', () => {
     });
     const { getAppById } = createAppOperations(core);
 
-    // The defect this item names: 429 used to be indistinguishable from a
-    // deleted app, so a throttled jump reported the app did not exist.
+    // A 429 must stay distinguishable from a deleted app.
     expect(await getAppById('0oaFAKE1')).toEqual({ kind: 'failed', status: 429 });
   });
 
@@ -191,7 +182,7 @@ describe('getAppById', () => {
     const core = makeCore({ makeApiRequest: vi.fn().mockRejectedValue(new Error('network')) });
     const { getAppById } = createAppOperations(core);
 
-    // Still never throws — the contract that changed is the return, not that.
+    // Never throws.
     expect(await getAppById('0oaFAKE1')).toEqual({ kind: 'failed', status: NO_HTTP_STATUS });
   });
 });
@@ -268,10 +259,8 @@ describe('getAppAssignmentCounts', () => {
   });
 
   /**
-   * The `x-total-count` probe. The cases above all answer with `headers: {}`,
-   * so they already pin the fallback half — an org that withholds the header
-   * behaves exactly as it did before the probe existed. These pin the half that
-   * saves the requests, and the boundary between them.
+   * The `x-total-count` probe. The cases above answer with `headers: {}` and so
+   * pin the fallback half; these pin the probe half and the boundary between.
    */
   describe('x-total-count probe', () => {
     /** A transport that answers the two `limit=1` probes with the given headers. */
@@ -293,8 +282,7 @@ describe('getAppAssignmentCounts', () => {
       const { getAppAssignmentCounts } = createAppOperations(makeCore({ makeApiRequest }));
 
       expect(await getAppAssignmentCounts('0oaFAKE1')).toEqual({ users: 9814, groups: 12 });
-      // Two requests total: the walk this replaced would have been 50 for the
-      // users collection alone.
+      // Two requests total, against 50 for a full walk of the users collection.
       expect(makeApiRequest).toHaveBeenCalledTimes(2);
       expect(makeApiRequest.mock.calls.map((call) => call[0])).toEqual([
         '/api/v1/apps/0oaFAKE1/users?limit=1',
@@ -404,8 +392,7 @@ describe('getAppGroupAssignments', () => {
     });
     const { getAppGroupAssignments } = createAppOperations(core);
 
-    // "No groups assigned" is an answer; conflating it with "no answer" is the
-    // defect ADR-0020 exists to prevent.
+    // "No groups assigned" is an answer; it must not conflate with "no answer".
     expect(await getAppGroupAssignments('0oaFAKEapp000001')).toEqual([]);
   });
 

@@ -42,10 +42,8 @@ beforeEach(() => {
 });
 
 describe('mfaScanNeedsConfirm', () => {
-  // The comparison is `>`, not `>=`: a roster of exactly MFA_AUTO_THRESHOLD
-  // scans without a gate. Both surfaces that render the gate branch on this
-  // predicate, so pinning the boundary here is what stops the two from
-  // disagreeing about which side of it 500 falls on.
+  // The comparison is `>`, not `>=`: a roster of exactly MFA_AUTO_THRESHOLD scans
+  // without a gate. Both surfaces that render the gate branch on this predicate.
   it('is false at and below the threshold, true above it', () => {
     expect(mfaScanNeedsConfirm(0)).toBe(false);
     expect(mfaScanNeedsConfirm(MFA_AUTO_THRESHOLD - 1)).toBe(false);

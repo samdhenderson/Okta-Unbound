@@ -2,21 +2,15 @@
  * @module sidepanel/components/groups/groupIdentity
  * @description Turns a group into the header's identity descriptor.
  *
- * The one place a group's header vocabulary is decided — its type label, its badge colour,
- * how its member count reads, and which of Okta's facts are known well enough to show.
- * Replaces two divergent copies of that decision: the `typeBadges` map in the former
- * `GroupIdentitySection` and the `groupTypeBadgeVariant` / `groupTypeBadgeText` pair in
- * `GroupsTab`, which coloured the same three types through two separate palettes.
+ * The one place a group's header vocabulary is decided — its type label, its badge
+ * colour, how its member count reads, and which of Okta's facts are known well
+ * enough to show. Pure by design: a `GroupSummary` in, plain data out, no JSX and
+ * no `oktaOrigin`.
  *
- * Pure by design: a `GroupSummary` in, plain data out, no JSX and no `oktaOrigin`. That is
- * what lets the badge choice, the pluralisation and the omission rules be unit-tested
- * without rendering.
- *
- * The type mark itself is demoted to a dot-marked `status` fact in the identity rows rather
- * than the header's loud trailing badge — none of the three group types is `danger`, so a
- * group descriptor never populates {@link EntityIdentityDescriptor.badge} today, but the
- * check is written generically against the variant rather than hard-coded to "never", so a
- * future group type Okta ships as genuinely alarming would still earn the loud treatment.
+ * The type mark is a dot-marked `status` fact in the identity rows, not the loud
+ * trailing badge: no current group type is `danger`, so a group descriptor never
+ * populates {@link EntityIdentityDescriptor.badge} — but the check is written
+ * against the variant, so a future alarming type would earn the loud treatment.
  */
 import type { GroupSummary, GroupType } from '../../../shared/types';
 import type {
@@ -28,11 +22,9 @@ import type { BadgeVariant } from '../shared/Badge';
 import { formatDateShort, getRelativeTime } from '../../../shared/utils/dateFormat';
 
 /**
- * Badge label and treatment per Okta group type.
- *
- * `warning` on an app group reads as a *category* here, not a severity — it is the token
- * that stays legible next to `primary` without claiming something is wrong. Same reasoning
- * as `ContextBar`'s per-entity dot colours.
+ * Badge label and treatment per Okta group type. `warning` on an app group reads as
+ * a *category*, not a severity — it is the token that stays legible next to
+ * `primary` without claiming something is wrong.
  */
 const TYPE_BADGES: Record<GroupType, { text: string; variant: BadgeVariant }> = {
   OKTA_GROUP: { text: 'Okta group', variant: 'primary' },
@@ -109,12 +101,9 @@ export function groupIdentity(group: GroupSummary): EntityIdentityDescriptor {
   }
   if (group.lastUpdated) {
     // Relative rather than absolute: the exact timestamp lives in the About
-    // section below, and recency is what is read at a glance.
-    //
-    // Labelled "Profile" rather than the bare "Updated" this used to say, because
-    // that is all `lastUpdated` covers on a group — a rename or a description
-    // edit. It does NOT answer "has anyone touched this lately?", which is the
-    // question an admin actually asks; the membership chip below answers that.
+    // section below, and recency is what is read at a glance. Labelled "Profile"
+    // because that is all `lastUpdated` covers on a group — a rename or a
+    // description edit; the membership chip below answers the other question.
     const relative = getRelativeTime(group.lastUpdated.toISOString());
     timestamps.push({
       kind: 'text',

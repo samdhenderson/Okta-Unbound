@@ -1,17 +1,13 @@
 /**
  * Level-gated logger — the single sanctioned logging surface.
  *
- * Rules (see docs/development.md):
- * - Never use raw `console.*` in committed code; use this logger.
- * - Never log secrets or payloads: no XSRF tokens, no request/response bodies,
- *   no user PII. Log identifiers and outcomes, not contents.
+ * **Never log secrets or payloads**: no XSRF tokens, no request/response bodies,
+ * no user PII. Identifiers and outcomes only.
  *
  * `debug`/`info` are silenced in production builds; `warn`/`error` always emit.
- * `import.meta.env.DEV` is provided by Vite in every bundled context (side panel,
- * background, content script).
+ * `import.meta.env.DEV` is provided by Vite in every bundled context.
  *
  * @example
- * import { createLogger } from '@/shared/utils/logger';
  * const log = createLogger('Background');
  * log.info('Extension updated', { from: previousVersion, to: version });
  *
@@ -31,8 +27,8 @@ const isDev = (() => {
 })();
 
 /**
- * A scoped logging surface. `debug`/`info` emit only in dev builds; `warn`/`error`
- * always emit. Each method accepts arbitrary args (subject to the no-secrets rule).
+ * A scoped logging surface. `debug`/`info` emit only in dev builds;
+ * `warn`/`error` always emit.
  */
 export interface Logger {
   debug: (...args: LogArgs) => void;

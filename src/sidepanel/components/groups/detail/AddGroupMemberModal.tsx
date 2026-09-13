@@ -2,20 +2,13 @@
  * @module sidepanel/components/groups/detail/AddGroupMemberModal
  * @description Presentational Add-member modal for the Group Detail view.
  *
- * The group-side mirror of `AddToGroupModal.tsx` (Users tab): a pure view over
- * the {@link useAddGroupMember} state machine — a debounced user type-ahead
- * (shared `SearchDropdown`), the chosen-user chip it renders in its selected
- * state, and the confirm/cancel footer built from the shared `Button` and
- * `Modal` primitives.
- * All state (the query, the debounced search, the add-in-flight flag) lives in
- * the hook; this component only renders it and forwards user intent through
- * callbacks. A failed *search* ({@link AddGroupMemberModalProps.addSearchError})
- * and a failed *add* ({@link AddGroupMemberModalProps.addMemberError}) render as
- * two distinct inline alerts — the hook's `onResult` only ever reports the
- * latter, so the caller passes it straight through rather than this component
- * inferring one from the other. The search error rides `SearchDropdown`'s own
- * `error` slot (it belongs to the field); the add error stays here, below the
- * picker, because it describes the pending action rather than the search.
+ * The group-side mirror of `AddToGroupModal.tsx`: a pure view over the
+ * {@link useAddGroupMember} state machine, which owns all state.
+ *
+ * A failed *search* and a failed *add* render as two distinct inline alerts. The
+ * search error rides `SearchDropdown`'s own `error` slot because it belongs to
+ * the field; the add error sits below the picker because it describes the
+ * pending action.
  */
 import React from 'react';
 import { AlertMessage, Button, Modal, SearchDropdown } from '../../shared';

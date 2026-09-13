@@ -3,39 +3,18 @@
  * @description Accessible modal dialog — the canonical overlay for all pop-up UI.
  *
  * Provides `role="dialog"` + `aria-modal`, a Tab focus-trap, autofocus into the
- * panel, focus restoration on close, and Escape / overlay-click to dismiss.
- * Always use this rather than a bespoke overlay. See docs/ux-guidelines.md.
+ * panel, focus restoration on close, and Escape / overlay-click to dismiss. See
+ * docs/ux-guidelines.md.
  *
  * Closing is animated: the panel is held in the DOM for one exit animation after
- * `isOpen` flips false, but is removed from the accessible tree (`aria-hidden` +
- * `inert`) for that whole window, so nothing can be queried, focused, or clicked
- * on a modal that is on its way out.
+ * `isOpen` flips false, but is `aria-hidden` + `inert` for that whole window, so
+ * nothing on a modal on its way out can be queried, focused, or clicked.
  *
- * ## Where the overlay renders, and the z-index ladder
- *
- * The panel's fixed bands stack in this order (all in the root stacking context):
- *
- * | Band                       | z-index |
- * | -------------------------- | ------- |
- * | `PageHeader` (sticky)      | `z-20`  |
- * | `ActionBar` (sticky)       | `z-30`  |
- * | `TabNavigation` rail       | `z-40`  |
- * | `ActivityBar` / this modal | `z-50`  |
- *
- * The modal and the `ActivityBar` share the top band, so **DOM order decides**
- * which of the two paints on top. The `ActivityBar` is a `fixed bottom-0 z-50`
- * band, and every tab panel that hosts a modal used to precede it inside the app's
- * scroll root — so the bar painted over the bottom of any open modal, footer
- * action buttons included (D-009).
- *
- * The overlay therefore renders through a portal into the app shell's **modal
- * layer** ({@link MODAL_LAYER_ID}) — a node the shell mounts *after* the scroll
- * root. A modal is then never subject to an ancestor's DOM order, stacking
- * context, `overflow` or `transform`, whichever tab it was opened from, so a
- * fifteenth modal cannot reintroduce the bug. When no layer is declared — an
- * isolated component test or a Storybook story, where the modal is the only thing
- * on the page — the overlay renders in place, so canvas-scoped queries and the
- * story's axe run still see it.
+ * The overlay renders through a portal into the app shell's modal layer
+ * ({@link MODAL_LAYER_ID}), a node mounted after the scroll root, so no ancestor's
+ * DOM order, stacking context, `overflow` or `transform` can affect it — it shares
+ * `z-50` with the `ActivityBar`, where DOM order decides what paints on top. With
+ * no layer declared (a component test or a story) the overlay renders in place.
  */
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -70,9 +49,8 @@ const sizeClasses = {
 
 /**
  * `id` of the app shell's modal layer: the node every {@link Modal} overlay is
- * portalled into. Mounted by `App` as a sibling *after* the scroll root, so an
- * overlay always paints above the equally-ranked `ActivityBar` (see the module
- * header's z-index ladder). Nothing else may render into it.
+ * portalled into. Mounted by `App` after the scroll root, so an overlay always
+ * paints above the equally-ranked `ActivityBar`. Nothing else may render into it.
  */
 export const MODAL_LAYER_ID = 'okta-unbound-modal-layer';
 
@@ -81,28 +59,23 @@ const FOCUSABLE =
 
 /**
  * Upper bound on the exit hold, in milliseconds. Mirrors `--dur-quick` (140ms),
- * the duration of the `animate-panel-out` / `animate-overlay-out` exit defined in
- * `tailwind.css` — keep the two in step if that token moves.
+ * the `animate-panel-out` / `animate-overlay-out` duration in `tailwind.css` —
+ * keep the two in step if that token moves.
  *
- * This is only a fallback: the hold is normally released by the panel's own
- * `animationend`/`transitionend`. It exists because those events never arrive if
- * the animation is interrupted, the panel is display-none'd by an ancestor, or
- * the environment doesn't run animations at all (jsdom). The duration is not read
- * back from `getComputedStyle().transitionDuration` — jsdom returns `''`.
+ * A fallback only: the hold is normally released by the panel's own
+ * `animationend`/`transitionend`, which never arrive if the animation is
+ * interrupted, an ancestor display-none's the panel, or the environment runs no
+ * animations (jsdom, where `getComputedStyle().transitionDuration` is `''`).
  */
 const EXIT_MS = 140;
 
 /**
- * Accessible modal dialog. Provides `role="dialog"` + `aria-modal`, closes on
- * Escape or overlay click, traps Tab focus within the panel, and restores focus
- * to the previously-focused element on close. See docs/ux-guidelines.md.
+ * Accessible modal dialog.
  *
- * The panel animates in on open and out on close. The exit is a JS mount-hold:
- * the panel stays in the DOM until its exit animation ends (or {@link EXIT_MS}
- * elapses), but is `aria-hidden` + `inert` for that window, and focus returns to
- * the trigger immediately — never at the end of the animation. Under
- * `prefers-reduced-motion: reduce` the hold is skipped and the panel unmounts
- * synchronously.
+ * The exit is a JS mount-hold: the panel stays in the DOM until its exit animation
+ * ends (or {@link EXIT_MS} elapses), `aria-hidden` + `inert` for that window, while
+ * focus returns to the trigger immediately. Under `prefers-reduced-motion: reduce`
+ * the hold is skipped and the panel unmounts synchronously.
  *
  * @example
  * ```tsx
@@ -125,14 +98,9 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
   // Mount-hold state machine. `present` keeps the panel in the DOM for one exit
   // animation after `isOpen` goes false; `closing` marks that window.
   //
-  // Both are derived during render (React's "adjusting state when a prop changes"
-  // pattern) rather than in an effect, and `present` is lazily seeded from
-  // `isOpen`. Two things depend on that:
-  //   - a modal rendered with `isOpen` already true has its panel in the *first*
-  //     commit, so the focus effect below finds it (an effect-driven `present`
-  //     would put the panel one commit late and focus would never enter);
-  //   - a modal rendered with `isOpen` false renders nothing at all, never a
-  //     transient panel.
+  // Derived during render rather than in an effect, and `present` is lazily seeded
+  // from `isOpen`, so a modal opened from the start has its panel in the first
+  // commit (the focus effect below needs it there) and a closed one renders nothing.
   const [present, setPresent] = useState(isOpen);
   const [closing, setClosing] = useState(false);
   const [prevOpen, setPrevOpen] = useState(isOpen);
@@ -181,9 +149,8 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
   }, [closing, onClose]);
 
   // Remember the trigger, autofocus into the modal, and restore focus on close.
-  // Deliberately keyed on `isOpen`, not `present`: focus must return to the
-  // trigger the instant the modal is dismissed, not `EXIT_MS` later, or a
-  // keyboard user is stranded in a dead zone for the length of the animation.
+  // Keyed on `isOpen`, not `present`: focus returns to the trigger the instant the
+  // modal is dismissed, not `EXIT_MS` later.
   useEffect(() => {
     if (!isOpen) return;
     previouslyFocused.current = document.activeElement as HTMLElement | null;
@@ -242,9 +209,8 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        // While closing, the panel is pixels only: out of the accessible tree, out
-        // of the tab order, and unclickable. Consumers (and their tests) can treat
-        // `isOpen === false` as "the dialog is gone" the moment it flips.
+        // While closing the panel is pixels only, so `isOpen === false` means "the
+        // dialog is gone" the moment it flips.
         aria-hidden={closing || undefined}
         inert={closing || undefined}
         tabIndex={-1}
@@ -255,7 +221,6 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
         onKeyDown={handleKeyDown}
         style={{ fontFamily: 'var(--font-primary)' }}
       >
-        {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 shrink-0">
           <h3 id={titleId} className="text-lg font-semibold text-neutral-900">
             {title}
@@ -269,10 +234,8 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
           </button>
         </div>
 
-        {/* Content */}
         <div className="px-6 py-4 flex-1 min-h-0 overflow-y-auto scrollable-list">{children}</div>
 
-        {/* Footer */}
         {footer && (
           <div className="flex items-center justify-end gap-3 px-6 py-4 bg-neutral-50 rounded-b-md border-t border-neutral-200 shrink-0">
             {footer}
@@ -282,12 +245,9 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
     </div>
   );
 
-  // Resolved here, on the render that actually shows the overlay, rather than
-  // latched when the component mounts: nearly every Modal instance mounts closed
-  // during the shell's first commit — before the layer node exists — and only
-  // reaches this line later, when the user opens it. A read-only lookup of a
-  // shell-owned node that lives for the life of the panel, so it is stable for as
-  // long as the overlay is on screen (no re-parenting mid-life).
+  // Resolved on the render that shows the overlay, not latched at mount: nearly
+  // every Modal mounts closed during the shell's first commit, before the layer
+  // node exists.
   const layer = document.getElementById(MODAL_LAYER_ID);
   return layer ? createPortal(overlay, layer) : overlay;
 };

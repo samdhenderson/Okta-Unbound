@@ -4,27 +4,13 @@
  * "Raw expression" toggle — the tenant's own EL text in a recessed well, plus the
  * whole-expression resolved value underneath it.
  *
- * ## The footer never rounds "cannot tell" to `false`
+ * An unevaluable expression's footer states the reason sentence in place of a
+ * value; it never prints `false`. An absent `result` — a caller with no user in
+ * scope — renders no footer row at all, which is a different fact from
+ * "unevaluable" and gets no placeholder.
  *
- * {@link RawExpressionWellProps.result} is the same three-valued
- * {@link module:shared/ruleEvaluator.RuleMatchResult} every other verdict in this
- * codebase reads from — `docs/claims.md`'s rule that `unevaluable` is never
- * rounded to `no-match`. An unevaluable expression's footer states the reason
- * sentence in place of a value; it never prints `false` for a condition nobody
- * could evaluate.
- *
- * `result` is itself optional, for a caller with no user in scope to evaluate
- * against at all — `RuleDetailView`, browsing a rule with nobody picked. That is
- * a different fact than "unevaluable": there the whole-expression verdict was
- * attempted and came back without an answer; here no evaluation was attempted,
- * so there is no verdict of any kind to report. The well renders the same either
- * way; the footer row is simply absent — never a placeholder, never a dash.
- *
- * ## Security
- *
- * `expression` is untrusted, end-user-controllable Okta rule text. Rendered
- * through {@link RuleExpressionText}'s escaping, never `dangerouslySetInnerHTML`.
- * This module logs nothing.
+ * `expression` is untrusted Okta rule text, rendered through
+ * {@link RuleExpressionText}'s escaping and never logged.
  */
 import React from 'react';
 import RuleExpressionText, { type GroupNameResolver } from './RuleExpressionText';
@@ -36,12 +22,10 @@ export interface RawExpressionWellProps {
   /** The rule's condition expression, exactly as `ClauseLedger` was given it. **Untrusted.** */
   expression: string;
   /**
-   * The authoritative whole-expression verdict — the same value
-   * {@link module:shared/rules/explainExpression.RuleExplanationSummary.result}
-   * carries. Drives the footer; never derived by re-reading the tree.
-   *
-   * Omitted when the caller has no user to evaluate against — the footer then
-   * renders nothing at all, not a placeholder, since there is no verdict to state.
+   * The authoritative whole-expression verdict, as carried by
+   * {@link module:shared/rules/explainExpression.RuleExplanationSummary.result}.
+   * Drives the footer; never derived by re-reading the tree. Omit when there is no
+   * user to evaluate against — the footer then renders nothing.
    */
   result?: RuleMatchResult;
   /** Names group ids inside the expression; absent, ids stay in their raw quoted form. */

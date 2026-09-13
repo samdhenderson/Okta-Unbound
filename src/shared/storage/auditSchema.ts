@@ -2,33 +2,21 @@
  * @module shared/storage/auditSchema
  * @description Zod schema for an audit-trail row as read back out of IndexedDB.
  *
- * ADR-0006 validates *Okta* responses at the content-script boundary because
- * they are attacker-controllable. IndexedDB read-back is a different boundary
- * but the same failure mode one storage layer down (`D-043`): the database is
- * plaintext, long-lived, and readable/writable by anyone with devtools, and a
- * row can also predate the current shape — `D-032` already documented rows
- * written before `actorResolution` existed. Nothing stopped a row whose
- * `actorResolution` (or any other field) had been altered to a value that
- * merely *types* as correct from reaching a caller that branches on it.
+ * IndexedDB read-back is a validation boundary (`D-043`): the database is
+ * plaintext, long-lived, writable by anyone with devtools, and a row can
+ * predate the current shape.
  *
- * **Drop vs. degrade, decided per field, not for the row as a whole:**
+ * **Drop vs. degrade is decided per field, not per row:**
  *
- * - `actorResolution` is the one field the type already models as legacy-absent
- *   (`PersistedAuditLogEntry.actorResolution?`). A row carrying a garbage value
- *   there degrades that single field to `undefined` — the same "attribution
- *   unknown" state a genuinely pre-`D-013a` row reports — rather than losing an
- *   otherwise-intact audit entry over one cosmetic field. Inventing a
- *   replacement value (coercing to `'resolved'` or `'unavailable'`) would
- *   attach a claim nobody made, which is exactly what `D-032` ruled out.
- * - Every other field is required by {@link PersistedAuditLogEntry} and feeds
- *   either display (`groupName`, `performedBy`) or arithmetic a caller trusts
- *   (`details.apiRequestCount` summed in `getStats`, `affectedUsers.length`,
- *   sorting by `timestamp`). A row that fails validation on any of these is not
- *   safely presentable evidence — showing a wrong count or an unparsable date
- *   is worse than omitting the row — so the **whole row is dropped**. Dropping
- *   evidence from an audit log is itself a problem, so a drop is never silent:
- *   {@link parsePersistedAuditRows} logs a single counts-only warning (never the
- *   row, never a field value — audit rows carry actor emails and entity names).
+ * - `actorResolution` is the one field the type models as legacy-absent
+ *   (`PersistedAuditLogEntry.actorResolution?`), so a garbage value there
+ *   degrades to `undefined` — the same "attribution unknown" a pre-`D-013a` row
+ *   reports — rather than losing an otherwise-intact entry. Coercing it to
+ *   `'resolved'` or `'unavailable'` would attach a claim nobody made (`D-032`).
+ * - Every other field is required and feeds display or arithmetic a caller
+ *   trusts, so a row failing any of them is **dropped whole**. A drop is never
+ *   silent: {@link parsePersistedAuditRows} logs one counts-only warning, never
+ *   the row or a field value, since audit rows carry actor emails and names.
  */
 
 import { z } from 'zod';
@@ -53,10 +41,8 @@ const auditResultSchema = z.enum(['success', 'partial', 'failed']);
 const actorResolutionSchema = z.enum(['resolved', 'unavailable']);
 
 /**
- * A `Date` value that is actually a valid instant. `getHistory` sorts and
- * range-filters on this field, so a value that survived as something other
- * than a real `Date` (or as an Invalid Date, e.g. `new Date('garbage')`) is
- * rejected here rather than silently sorting first/last.
+ * A `Date` that is a valid instant. `getHistory` sorts and range-filters on this
+ * field, so an Invalid Date is rejected rather than silently sorting first/last.
  */
 const timestampSchema = z
   .date()

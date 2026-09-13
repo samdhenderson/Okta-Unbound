@@ -22,12 +22,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'Dependency-free list of horizontal proportion bars for a value distribution.\n\n' +
-          'Each row is a clickable filter toggle that highlights when its value is an ' +
-          'active member-list filter; the aggregated "Other" row is clickable only when an ' +
-          '`onShowOther` handler is supplied, revealing a "View →" affordance. Bars are ' +
-          'plain divs sized by percentage using existing color tokens. With no rows it ' +
-          'falls back to an empty-state message (`emptyMessage`, default "No data").',
+          'Dependency-free list of horizontal proportion bars for a value distribution. Each row is a clickable filter toggle that highlights when its value is an active member-list filter; the aggregated "Other" row is clickable only when `onShowOther` is supplied.\n\n' +
+          '`rowIntent` decides what a row promises: `toggle` keeps `aria-pressed`, while `navigate` drops it and names the destination, because a row that leaves is not a toggle.',
       },
     },
   },
@@ -41,8 +37,7 @@ const meta = {
       description: 'Called when the aggregated "Other" row is clicked, to reveal its values.',
     },
     rowIntent: {
-      description:
-        'What a value row does: `toggle` a facet on the list beside it, or `navigate` away to the Members tab.',
+      description: 'Whether a value row toggles a facet or navigates to the Members tab.',
     },
     emptyMessage: { description: 'Optional empty-state message when there are no rows.' },
   },
@@ -58,6 +53,14 @@ type Story = StoryObj<typeof meta>;
 
 /** Standard distribution with a "(none)" and an aggregated "Other" row. */
 export const Default: Story = {};
+
+/** Activating a value row reports that row for toggling. */
+export const TogglingAValue: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /Engineering/ }));
+    await expect(args.onRowClick).toHaveBeenCalledWith(sampleRows[0]);
+  },
+};
 
 /** No rows at all — falls back to the empty-state message. */
 export const Empty: Story = {
@@ -77,22 +80,19 @@ export const WithActiveRow: Story = {
 /** The aggregated "Other" row becomes clickable and reveals a "View →" affordance. */
 export const WithExpandableOther: Story = {
   args: { onShowOther: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /Other \(4 values\)/ }));
+    await expect(args.onShowOther).toHaveBeenCalled();
+    // The aggregate is not a facet, so it never claims a pressed state.
+    await expect(canvas.getByRole('button', { name: /Other \(4 values\)/ })).not.toHaveAttribute(
+      'aria-pressed',
+    );
+  },
 };
 
 /**
- * A row that **leaves** says so before it is clicked.
- *
- * On the Insights tab this report is not sitting above the list it filters:
- * activating a row switches to Members and applies the filter there. A reader
- * who expected the toggle behaviour would simply find themselves somewhere else,
- * so in `navigate` intent every row carries its destination — "Filter Members →"
- * visibly on the row, and the whole sentence, including the value and how many
- * members it covers, in the accessible name.
- *
- * Deliberately not a confirm dialog: applying a filter is read-only and
- * symmetrically undone, and a modal in front of every value would make the
- * reveal unusable. `aria-pressed` is dropped too — the row is no longer a
- * toggle, and announcing a pressed state for a navigation would be a lie.
+ * A row that leaves says so before it is clicked: in `navigate` intent the destination
+ * is on the row and in its accessible name, and `aria-pressed` is dropped.
  */
 export const NavigatesToMembers: Story = {
   args: { rowIntent: 'navigate' },

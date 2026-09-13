@@ -6,16 +6,12 @@ import type { ParityRow } from './comparison/comparisonAnalytics';
 import type { GroupMembership, MembershipRule, OktaUser } from '../../../shared/types';
 
 /**
- * Phase 3.6 — the comparison carries provenance all the way to the row model.
+ * The comparison carries provenance all the way to the row model.
  *
- * `ComparisonDiffTab` does not yet *render* provenance (that is 3.7), so a DOM
- * assertion could not tell a carried membership from a discarded one. This suite
- * therefore stubs the diff tab and inspects the props it is handed — the exact
- * point at which the old code had already thrown `membershipType`, `rules` and
- * `attribution` away.
- *
- * It also pins the other half of the contract: the **apps** branch of the same
- * shared component still receives bare `{ id, label }` rows.
+ * The diff tab is stubbed and the props it is handed are inspected, because this
+ * is the seam where `membershipType`, `rules` and `attribution` would be dropped.
+ * The other half of the contract is pinned too: the **apps** branch of the same
+ * shared component receives bare `{ id, label }` rows.
  */
 
 /** Every props object `ComparisonDiffTab` was rendered with, in render order. */
@@ -28,7 +24,7 @@ vi.mock('./comparison/ComparisonDiffTab', () => ({
   },
 }));
 
-// ----------------------------------------------------------------- fixtures
+// Fixtures.
 
 const contextUser: OktaUser = {
   id: 'ctx-1',
@@ -155,11 +151,9 @@ function renderDiffTab(over: Partial<UserComparisonState> = {}): Record<string, 
 }
 
 /**
- * The rows the diff tab was handed, filtered to the side that used to be a
- * bucket. `ComparisonDiffTab` now takes ONE union list of {@link ParityRow}s
- * instead of three arrays, so the old `comparedItems`/`sharedItems`/
- * `contextItems` props are read back out of `rows` here. This is an accessor
- * change: every assertion below still asserts exactly what it did before.
+ * The rows the diff tab was handed, filtered to one side. `ComparisonDiffTab`
+ * takes one union list of {@link ParityRow}s, so a per-side view is read back
+ * out of `rows` here.
  */
 const bucket = (props: Record<string, unknown>, key: string): ParityRow[] => {
   const rows = props.rows as ParityRow[];
@@ -171,8 +165,6 @@ const bucket = (props: Record<string, unknown>, key: string): ParityRow[] => {
 beforeEach(() => {
   diffTabProps.length = 0;
 });
-
-// ================================================================== tests
 
 describe('UserComparisonView — groups tab provenance', () => {
   it('hands every bucket rows that still carry membershipType, rules and attribution', () => {
@@ -194,8 +186,8 @@ describe('UserComparisonView — groups tab provenance', () => {
     const [context] = bucket(props, 'contextItems');
     expect(context.membership).toBe(ambiguousMembership);
     expect(context.membership?.attribution).toBe('ambiguous');
-    // The whole candidate set arrives — 3.7 must be able to see that two rules
-    // are in play before deciding it may name neither.
+    // The whole candidate set arrives: the renderer has to see that two rules are
+    // in play before deciding it may name neither.
     expect(context.membership?.rules.map((r) => r.id)).toEqual([
       '0prFAKErule00002',
       '0prFAKErule00003',
@@ -219,8 +211,7 @@ describe('UserComparisonView — groups tab provenance', () => {
     const props = renderDiffTab();
 
     expect(props.noun).toBe('group');
-    // `renderAction` split into two directional props when the row became
-    // symmetric; both copy directions are still offered.
+    // Both copy directions are offered, one directional prop each.
     expect(typeof props.renderContextAction).toBe('function');
     expect(typeof props.renderComparedAction).toBe('function');
   });

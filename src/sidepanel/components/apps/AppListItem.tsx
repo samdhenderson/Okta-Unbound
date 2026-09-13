@@ -7,20 +7,12 @@
  * lazily, only once opened — the app's user/group assignment counts, plus an
  * "Open in Okta" deep link. Memoised so unaffected rows skip re-render.
  *
- * The card itself is a {@link sidepanel/components/shared/ListRow} at
- * `comfortable` density — this row owns its interior only, never its chrome
- * (ADR-0029).
+ * The card is a {@link sidepanel/components/shared/ListRow} at `comfortable`
+ * density — this row owns its interior only, never its chrome.
  *
- * ## The checkbox costs this row nothing
- *
- * The row's expand toggle is a mouse-only `onClick` on a plain `<div>` — never a
- * real interactive element (no role, no keyboard route; see the comment beside
- * it) — so there is no `nested-interactive` risk in adding a checkbox beside it.
- * Hidden at rest and revealed on hover or `:focus-within` through the shared
- * {@link module:sidepanel/components/shared/revealOnHover} string, and drawn
- * unconditionally while ticked, or a selection would fade out from under the
- * reader as they scrolled. `onToggleSelect` absent ⇒ no checkbox at all
- * (ADR-0039).
+ * The select checkbox is hidden at rest and revealed on hover or `:focus-within`
+ * through the shared `REVEAL_ON_HOVER` string, and drawn unconditionally while
+ * ticked. No `onToggleSelect` means no checkbox at all.
  */
 import React, { memo, useCallback, useId, useState } from 'react';
 import {
@@ -40,7 +32,7 @@ import type { OktaAppListItem } from '../../../shared/schemas/okta';
 import { formatDate, formatDateShort } from '../../../shared/utils/dateFormat';
 import { appDisplayLabel, appStatusVariant, type AppStatusVariant } from './appFilters';
 
-/** Badge token classes per status variant (`danger`, never `error` — ADR-0002). */
+/** Badge token classes per status variant. */
 const STATUS_BADGE: Record<AppStatusVariant, string> = {
   success: 'bg-success-light text-success-text border-success-light',
   danger: 'bg-danger-light text-danger-text border-danger-light',
@@ -54,11 +46,10 @@ export interface AppListItemProps {
   /** Okta org origin, enabling the "Open in Okta" deep link when present. */
   oktaOrigin?: string;
   /**
-   * Loads this app's assignment counts. Called only once the row is expanded,
-   * and cached by app id. Must be stable — it is a memo dependency of the row's
-   * query. Two requests where the org sends `x-total-count`, one per 200
-   * assignments where it does not; either way it is not free, which is why it
-   * waits for the disclosure.
+   * Loads this app's assignment counts, only once the row is expanded, cached by
+   * app id. Must be stable — it is a memo dependency of the row's query. The
+   * read costs one request per 200 assignments where the org omits
+   * `x-total-count`, which is why it waits for the disclosure.
    */
   fetchAssignmentCounts?: (appId: string) => Promise<AppAssignmentCounts | null>;
   /**
@@ -66,11 +57,7 @@ export interface AppListItemProps {
    * `ListRow state="selected"` and keeps its checkbox visible at rest.
    */
   selected?: boolean;
-  /**
-   * Tick or untick this app, called with its id. **Omitted means no checkbox is
-   * rendered at all** — a surface that assembles no cohort draws no control for
-   * one (ADR-0039).
-   */
+  /** Tick or untick this app, called with its id. Omitted means no checkbox. */
   onToggleSelect?: (appId: string) => void;
 }
 
@@ -80,10 +67,9 @@ const AssignmentCounts: React.FC<{
   enabled: boolean;
   fetchAssignmentCounts: (appId: string) => Promise<AppAssignmentCounts | null>;
 }> = ({ appId, enabled, fetchAssignmentCounts }) => {
-  // Same key, same shape as the app Overview's own counts read
-  // (`useAppOverviewData`): both screens are mounted at once (ADR-0018), so sharing
-  // one entry means whichever the user reaches first warms the other — and, unlike
-  // the two-shapes-one-key arrangement this replaced, neither can corrupt the other.
+  // Same key and shape as the app Overview's counts read (`useAppOverviewData`):
+  // both screens are mounted at once, so whichever the user reaches first warms
+  // the other.
   const { data, isLoading, error } = useEntityQuery<AppAssignmentCounts | null>(
     cacheKeys.appAssignmentCounts(appId),
     () => fetchAssignmentCounts(appId),
@@ -127,31 +113,23 @@ const AppListItem: React.FC<AppListItemProps> = memo(
 
     return (
       /*
-        `ListRow` owns the card's border, radius, hover and padding (ADR-0029).
-        The padding boundary is the reason this row passes `body` rather than
-        putting the disclose panel in `children`: with `body` the density padding
-        moves off the card and onto a wrapper around the header only, so the
-        panel keeps its own `px-4 pb-4 pt-2` and its separator still runs edge to
-        edge. `ListRow` also supplies `overflow-hidden` in that mode, so a body
-        animating from `0fr` clips against the rounded corners. Only `group/item`
-        and `relative` stay in `className` — layout and behaviour, not chrome.
+        `ListRow` owns the card's border, radius, hover and padding. The disclose
+        panel goes in `body` so the density padding wraps the header only and the
+        panel's separator runs edge to edge; `body` also supplies
+        `overflow-hidden`, so a body animating from `0fr` clips to the corners.
       */
       <ListRow
         density="comfortable"
         state={selected ? 'selected' : 'default'}
         dataAttributes={{ 'data-app-id': app.id }}
-        // `group/row` is the marker `REVEAL_ON_HOVER`'s variants are scoped to;
-        // `group/item` is this row's own pre-existing hover marker for its title
-        // colour. Two named groups on one element is a supported Tailwind shape.
+        // `group/row` scopes `REVEAL_ON_HOVER`; `group/item` is this row's own
+        // hover marker for its title colour.
         className="group/item group/row relative"
         body={
           /*
-            `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the
-            body collapses to zero height with no JS measurement and stays mounted
-            while closed (held out of the tab order and accessible tree via
-            `inert`) rather than unmounting — `AssignmentCounts`' own
-            `enabled={expanded}` gate is what keeps its fetch from firing until
-            the row is actually opened.
+            `.disclose` animates `grid-template-rows` 0fr→1fr, so the body stays
+            mounted while closed, held out of the tab order by `inert`.
+            `AssignmentCounts`' `enabled={expanded}` gate is what defers the fetch.
           */
           <div
             id={detailsId}
@@ -167,19 +145,10 @@ const AppListItem: React.FC<AppListItemProps> = memo(
                       Application ID
                     </div>
                     {/*
-                      The shared `CopyableId` owns the identifier recipe — the
-                      `font-mono text-xs text-neutral-500` contract plus a ghost
-                      copy control — replacing the `break-all` id text that had
-                      no copy affordance at all. `w-full` gives the wrapper the
-                      cell's full width rather than shrink-to-fit, so the
-                      20-character app id lays out on one line and its
-                      `truncate` never actually bites.
-
-                      The label names the app and folds the id in (I-010):
-                      several rows can be expanded at once, so a screenful of
-                      controls all called "Copy application id" would not say
-                      copy *which* — and two apps can legitimately share a
-                      display label, so the name alone is not always enough.
+                      `w-full` gives the wrapper the cell's full width rather than
+                      shrink-to-fit, so the app id lays out on one line. The label
+                      folds the id in: several rows can be open at once, and two
+                      apps can share a display label.
                     */}
                     <CopyableId
                       value={app.id}
@@ -188,12 +157,7 @@ const AppListItem: React.FC<AppListItemProps> = memo(
                     />
                   </div>
 
-                  {/*
-                    No "Sign-on mode" tile here: once expanded, the collapsed
-                    header's badge (below, still visible above this grid) already
-                    states it. Restating it in a tile would be the same fact twice
-                    on screen at once for zero new information.
-                  */}
+                  {/* No "Sign-on mode" tile: the header badge above already states it. */}
                   {app.created && (
                     <div className="p-2 bg-neutral-50 rounded-md border border-neutral-200">
                       <div className="text-xs font-medium text-neutral-600 mb-0.5">Created</div>
@@ -234,8 +198,7 @@ const AppListItem: React.FC<AppListItemProps> = memo(
         <div className="flex items-start gap-3">
           {/*
             Hidden at rest and revealed on hover or keyboard focus — except while
-            ticked, when it stays drawn unconditionally, or a pick would vanish
-            out from under the reader as they scrolled.
+            ticked, when it stays drawn unconditionally.
           */}
           {onToggleSelect && (
             <div className={`flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}>
@@ -247,9 +210,8 @@ const AppListItem: React.FC<AppListItemProps> = memo(
             </div>
           )}
           {/*
-            No keyboard affordance on this body — activation is available on the
-            adjacent Expand/Collapse `IconButton`, and giving the row itself one
-            means a `StretchedButton` overlay. Deliberately out of scope here.
+            No keyboard affordance on this body — activation lives on the adjacent
+            Expand/Collapse `IconButton`.
           */}
           <div className="press-subtle flex-1 min-w-0 cursor-pointer" onClick={toggleExpanded}>
             <div className="flex items-start justify-between gap-3">
@@ -274,14 +236,8 @@ const AppListItem: React.FC<AppListItemProps> = memo(
 
               <div className="flex items-center gap-1 shrink-0">
                 <IconButton
-                  // Names the app, and deliberately stops there (D-103). A bare
-                  // "Expand" is ambiguous on *every* row, which is a real defect
-                  // worth the words; the id is not appended because two apps
-                  // sharing a display label is rare and every row would pay for
-                  // it — the same trade that keeps ids out of `EntityLink`'s
-                  // chip. Disambiguating only the rows that actually collide is
-                  // `D-107`. The copy control below still carries the id,
-                  // because the id is what that control copies.
+                  // Names the app and stops there; disambiguating the rows that
+                  // actually share a display label is `D-107`.
                   label={expanded ? `Collapse ${label}` : `Expand ${label}`}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -292,10 +248,7 @@ const AppListItem: React.FC<AppListItemProps> = memo(
                   expanded={expanded}
                   controls={detailsId}
                 >
-                  {/*
-                    The registry glyph, rotated rather than swapped for a
-                    `chevron-down`: the rotation is what animates the open/close.
-                  */}
+                  {/* Rotated rather than swapped for a `chevron-down`: the rotation animates. */}
                   <Icon
                     type="chevron-right"
                     size="sm"

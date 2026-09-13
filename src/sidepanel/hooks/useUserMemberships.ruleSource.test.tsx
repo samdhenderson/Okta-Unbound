@@ -1,36 +1,20 @@
 /**
  * @module sidepanel/hooks/useUserMemberships.ruleSource.test
- * @description Where the rule inventory behind "why is this user in this group"
- * comes from (D-029b).
+ * @description Where the rule inventory behind "why is this user in this group" comes
+ * from (D-029b): the background-owned org snapshot, the same collection every other
+ * rule-derived surface reads.
  *
- * The hook used to read `shared/rulesCache`, a `chrome.storage.local` slot with
- * its own five-minute TTL, while every other rule-derived surface reads the
- * background-owned org snapshot. Two stores, one screen, and up to five minutes
- * of legal disagreement that nothing detected and nothing showed.
- *
- * Two kinds of case below, deliberately:
- *
- * - **Characterisation.** When the two stores agree, the inventory is the
- *   derived display shape — `detectConflicts` once, then `formatRuleForDisplay`
- *   per raw row, with no `currentGroupId` because the inventory is org-wide.
- *   These pin the *output*, not the source, so they passed before the migration
- *   and after it, which is what makes them evidence the fix changed only what it
- *   claimed to.
- * - **Disagreement.** When the two stores hold different rules, the snapshot —
- *   the collection the background walks and every other surface reads — is the
- *   answer. These are the cases that fail on the old code.
- *
- * Fixtures use fake placeholders only (`0prFAKE…`, `00gFAKE…`, `00uFAKE…`,
- * `example.okta.com`) per CLAUDE.md.
+ * Two kinds of case. **Characterisation**: when the legacy `chrome.storage.local` slot
+ * and the snapshot agree, the inventory is the derived display shape — `detectConflicts`
+ * once, then `formatRuleForDisplay` per raw row, with no `currentGroupId` because the
+ * inventory is org-wide. **Disagreement**: when the two hold different rules, the
+ * snapshot is the answer.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
-// ---------------------------------------------------------------------------
-// IndexedDB fake
-// ---------------------------------------------------------------------------
-// jsdom has no IndexedDB and `fake-indexeddb` is not a dependency, so `idb` is
-// faked with a Map, exactly as `shared/snapshot/orgSnapshotStore.test.ts` does.
+// jsdom has no IndexedDB and `fake-indexeddb` is not a dependency, so `idb` is faked
+// with a Map, as `shared/snapshot/orgSnapshotStore.test.ts` does.
 const { fakeDB, idbTables } = vi.hoisted(() => {
   const idbTables = new Map<string, Map<string, unknown>>();
   const keyOf = (key: unknown) => (Array.isArray(key) ? key.join('::') : String(key));
@@ -104,12 +88,9 @@ const staleRawRule: OktaGroupRule = {
 };
 
 /**
- * The display shape a raw inventory derives to.
- *
- * The same two calls `useGroupsLoader` makes: conflicts detected once across the
- * whole inventory, then each row formatted with no `currentGroupId` (the
- * inventory is org-wide, so one group's `affectsCurrentGroup` flag would be
- * wrong for every other consumer).
+ * The display shape a raw inventory derives to — the same two calls `useGroupsLoader`
+ * makes: conflicts detected once across the inventory, then each row formatted with no
+ * `currentGroupId`, which would be wrong for every other consumer of an org-wide list.
  */
 const derive = (rawRules: OktaGroupRule[]): FormattedRule[] => {
   const conflicts = detectConflicts(rawRules);
@@ -235,9 +216,9 @@ describe('useUserMemberships when the two rule stores disagree', () => {
 
 describe('useUserMemberships when the snapshot cannot answer', () => {
   it('lists the rules when the org has no completed walk', async () => {
-    // A mid-walk snapshot is a prefix of the org, not the org (ADR-0040 §7): a
-    // rule missing from it makes its target group look untargeted, which the
-    // classifier reports as a confident "added by hand". So it is not served.
+    // A mid-walk snapshot is a prefix of the org, not the org: a rule missing from it
+    // makes its target group look untargeted, which the classifier would report as a
+    // confident "added by hand". So it is not served.
     primeSnapshotRules([currentRawRule], false);
     vi.mocked(fetchGroupRulesRequest).mockResolvedValue({
       success: true,

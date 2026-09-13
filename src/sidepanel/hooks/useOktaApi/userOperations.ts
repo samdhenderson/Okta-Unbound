@@ -29,10 +29,9 @@ export interface UserAppAssignment {
   label: string;
   /**
    * The app's Okta `name` — the app *type* key (`oidc_client`, `salesforce`),
-   * not the display label. Carried because the Admin Console's app route is
-   * `/admin/app/{name}/instance/{id}`: without it no "Open in Okta" link can be
-   * built. Absent when the org did not report one, in which case the link is
-   * withheld rather than guessed.
+   * not the display label. The Admin Console route is
+   * `/admin/app/{name}/instance/{id}`, so without it no "Open in Okta" link can
+   * be built; absent when the org reported none, and the link is then withheld.
    */
   name?: string;
   /** How the assignment was granted, when Okta reported it. */
@@ -41,50 +40,32 @@ export interface UserAppAssignment {
    * Id of the group Okta named as the source of this assignment, when it named
    * one (`_embedded.user._links.group.href` on the expanded app row).
    *
-   * `undefined` means **Okta named no group here** — it is not a claim that no
-   * group path exists, and must never be rendered as "assigned directly"
-   * (ADR-0020: a silent or failed lookup is never an attribution). Nor is it the
+   * `undefined` means **Okta named no group here** — not that no group path
+   * exists, and never to be rendered as "assigned directly". It is also not the
    * complement of {@link UserAppAssignment.scope}: Okta reports one scope per
-   * app-user and prefers `'USER'`, so a row can legitimately carry both
-   * `scope: 'USER'` and a `grantGroupId`.
-   *
-   * Costs no extra request — it rides the same `expand=user/{userId}` response
-   * the scope is read from. When it is absent and a reader wants an answer, the
-   * fallback is `appOperations.getAppGroupAssignments`, behind an explicit
-   * action (ADR-0031).
+   * app-user and prefers `'USER'`, so a row can carry both `scope: 'USER'` and a
+   * `grantGroupId`. Costs no extra request — it rides the same
+   * `expand=user/{userId}` response the scope is read from; the fallback when it
+   * is absent is `appOperations.getAppGroupAssignments`.
    */
   grantGroupId?: string;
   /**
    * Whether Okta reports this app as a **profile source** (`features` contains
-   * `PROFILE_MASTERING`).
+   * `PROFILE_MASTERING`). The per-user half of the profile-attribute editability
+   * gate — see `sidepanel/components/users/profileEditability`.
    *
-   * This is the per-user half of the profile-attribute editability gate: an
-   * attribute whose schema says it follows the org's profile-source order is
-   * owned by Okta — and editable — for a user attached to no profile source.
-   * See `sidepanel/components/users/profileEditability`.
-   *
-   * `false` covers both "Okta listed features and this is not one of them" and
-   * "Okta named no features at all". The two are not distinguished here because
-   * the gate never *unlocks* on this field alone — an app list that has not
-   * completed keeps every mastered attribute locked regardless, so a `false` we
-   * are unsure of cannot open anything.
-   *
-   * Costs no extra request: it rides the same app rows `scope` and
-   * `grantGroupId` are read from.
+   * `false` covers both "listed features, not one of them" and "named no
+   * features". The gate never unlocks on this field alone, so the two need not
+   * be distinguished. Costs no extra request.
    */
   isProfileSource: boolean;
 }
 
 /**
  * The outcome of listing a user's apps: the assignments **and** whether the walk
- * that produced them finished.
- *
- * This is an object rather than a bare array on purpose. The walk accumulates
- * page-by-page and a failure part-way through still leaves real rows in hand, so
- * returning just the array makes "Okta returned nothing" and "we never got an
- * answer" the same value — and the caller renders a transport failure as *zero
- * apps*, which is a confident, wrong statement about someone's access. Carrying
- * `complete` alongside the rows makes the difference impossible to drop silently.
+ * that produced them finished. A part-way failure still leaves real rows in
+ * hand, so a bare array would make "Okta returned nothing" and "we never got an
+ * answer" the same value.
  */
 export interface UserAppsResult {
   /** Every assignment collected — all of them when `complete`, otherwise a prefix. */
@@ -130,29 +111,21 @@ export function createUserOperations(coreApi: CoreApi) {
    * List all apps assigned to a user (id + display label + assignment scope).
    *
    * @param userId - User whose apps to list.
-   * @returns A {@link UserAppsResult}: the assignments collected across all pages,
-   * plus `complete` saying whether the walk finished. A failed or part-way-failed
-   * walk resolves with `complete: false` and whatever was collected — it never
-   * rejects, and it never reports a failure as an empty list. Each entry carries
-   * an optional {@link AppAssignmentScope}: `'USER'` when the user **has a direct
-   * assignment** to the app, `'GROUP'` when the assignment comes from a group, and
-   * `undefined` when Okta did not report one. Okta reports a single scope per
-   * app-user and prefers `'USER'` when both paths exist, so `'USER'` must never be
-   * rendered as "direct only".
+   * @returns A {@link UserAppsResult}. A failed or part-way-failed walk resolves
+   * with `complete: false` and whatever was collected — it never rejects, and
+   * never reports a failure as an empty list. Each entry carries an optional
+   * {@link AppAssignmentScope}; Okta reports one scope per app-user and prefers
+   * `'USER'` when both paths exist, so `'USER'` must never be rendered as
+   * "direct only".
    * @remarks Reflects effective assignments (direct + via group) from the apps
    * filter endpoint, following `Link` pagination (200 per page).
    *
-   * The scope costs **no extra requests**: `expand=user/{userId}` asks this same
-   * list endpoint (not `appLinks`, which does not support `expand`) to embed the
-   * app-user object under `_embedded.user` on each row, so the walk is byte-for-byte
-   * the same number of calls it was without it. A missing or malformed embed leaves
-   * `scope` undefined and never drops the app (ADR-0006).
-   *
-   * Pages 2+ are re-issued from Okta's own `rel="next"` cursor, so they carry the
-   * embed only if Okta echoes `expand` back on that link (it does for `expand=stats`
-   * on `/api/v1/groups` — see `groupDiscovery.test.ts`). If it ever stops, the only
-   * consequence is `scope: undefined` past page 1 — apps are never lost — so this
-   * deliberately does not rewrite the cursor URL.
+   * `expand=user/{userId}` embeds the app-user object on each row at no extra
+   * request (`appLinks` does not support `expand`). A missing or malformed embed
+   * leaves `scope` undefined and never drops the app. Pages 2+ are re-issued from
+   * Okta's `rel="next"` cursor, which carries the embed only if Okta echoes
+   * `expand` back; if it stops, the consequence is `scope: undefined` past page 1
+   * and no lost apps, so the cursor URL is not rewritten.
    */
   const getUserApps = async (userId: string): Promise<UserAppsResult> => {
     const apps: UserAppAssignment[] = [];
@@ -164,8 +137,7 @@ export function createUserOperations(coreApi: CoreApi) {
         (url) => coreApi.makeApiRequest(url, { reason: 'Load user app assignments' }),
         `/api/v1/apps?filter=user.id+eq+"${userId}"&limit=${OKTA_PAGE_SIZE}&expand=user/${userId}`,
         {
-          // Validated at the response boundary (ADR-0006): malformed rows are
-          // dropped leniently by parseOktaList, never thrown on.
+          // Malformed rows are dropped leniently by parseOktaList, never thrown on.
           schema: oktaAppListItemSchema,
           onPage: (page) => {
             for (const app of page) {
@@ -173,19 +145,14 @@ export function createUserOperations(coreApi: CoreApi) {
                 id: app.id,
                 label: app.label || app.name || app.id,
                 name: app.name,
-                // Read defensively off the untyped `_embedded`: any shape that is
-                // not a recognizable app-user yields undefined, so the app is still
-                // listed with its scope simply unknown.
+                // Any shape that is not a recognizable app-user yields undefined,
+                // so the app is still listed with its scope unknown.
                 scope: extractAppAssignmentScope(app._embedded),
-                // Same embed, same page, same request: the group Okta credits
-                // for the assignment, validated on read (a segment that is not
-                // a well-formed group id yields undefined rather than flowing
-                // into a later request path). Still zero extra requests.
+                // Validated on read: a segment that is not a well-formed group id
+                // yields undefined rather than flowing into a later request path.
                 grantGroupId: extractAppGrantGroupId(app._embedded),
-                // Read off the row itself rather than the embed: `features` is a
-                // property of the app instance, not of this user's assignment to
-                // it. Still the same request — this is what the Okta admin
-                // console reads to show a user's profile source.
+                // Off the row, not the embed: `features` belongs to the app
+                // instance, not to this user's assignment to it.
                 isProfileSource: isProfileSourceApp(app.features),
               });
             }
@@ -205,12 +172,11 @@ export function createUserOperations(coreApi: CoreApi) {
    *
    * @param userIds - Users to load.
    * @param onProgress - Called with `(processed, total)` every third settled user
-   * and at completion — the cadence of the old batch-of-3 implementation.
+   * and at completion.
    * @returns Map of userId → {@link OktaUser}; ids that fail to load are omitted.
-   * @remarks Runs through {@link CoreApi.runOperation} (ADR-0009): each `GET` is
-   * a `low`-priority scheduler request so it never starves interactive work, with
-   * a live activity view and cancellation (a cancel returns the partial map).
-   * A per-user fetch failure is logged and its id omitted, never thrown.
+   * @remarks Runs through {@link CoreApi.runOperation} at `low` priority so it
+   * never starves interactive work. A cancel returns the partial map; a per-user
+   * failure is logged and its id omitted, never thrown.
    */
   const batchGetUserDetails = async (
     userIds: string[],
@@ -218,7 +184,6 @@ export function createUserOperations(coreApi: CoreApi) {
   ): Promise<Map<string, OktaUser>> => {
     const userDetailsMap = new Map<string, OktaUser>();
     const total = userIds.length;
-    // Report cadence preserved from the old lockstep batches of 3.
     const reportInterval = 3;
     let processed = 0;
 
@@ -261,12 +226,10 @@ export function createUserOperations(coreApi: CoreApi) {
    * @param userIds - Users to scan.
    * @param onProgress - Called after each batch with `(processed, total)`.
    * @returns Map of userId → {@link MemberMfaResult} (summarized via {@link summarizeFactors}).
-   * @remarks Costs one API call per user (`GET /api/v1/users/{id}/factors`). Runs
-   * through the shared operation runner at `low` priority (like
-   * `batchGetUserDetails`) to avoid starving interactive requests. The response is
-   * validated with {@link oktaFactorSchema} via {@link parseOktaList} (ADR-0006): a
-   * malformed factor row is dropped, never thrown on, and a non-array response
-   * degrades to zero factors for that user — same as a fetch failure.
+   * @remarks Costs one API call per user (`GET /api/v1/users/{id}/factors`), run
+   * through {@link CoreApi.runOperation} at `low` priority. Responses are
+   * validated with {@link oktaFactorSchema}: a malformed row is dropped and a
+   * non-array response degrades to zero factors, same as a fetch failure.
    */
   const scanGroupMfa = async (
     userIds: string[],
@@ -274,10 +237,6 @@ export function createUserOperations(coreApi: CoreApi) {
   ): Promise<Map<string, MemberMfaResult>> => {
     const resultMap = new Map<string, MemberMfaResult>();
 
-    // Scan through the shared operation runner: rate-limit-safe (each factor GET is
-    // a `low`-priority scheduler request so it never starves interactive work), with
-    // a live done/active view and cancellation. A per-user fetch failure summarizes
-    // as "no factors" rather than aborting the scan.
     await coreApi.runOperation(
       'MFA scan',
       userIds,
@@ -295,11 +254,9 @@ export function createUserOperations(coreApi: CoreApi) {
             rawFactors,
             `GET /api/v1/users/${userId}/factors`,
           );
-          // Narrow the validated (optional-field) rows to the domain `OktaFactor`
-          // shape — defaulting an absent sub-field to `''` matches the `|| ''`
-          // fallbacks `isActiveMfaFactor`/`factorLabel` already apply, so a row
-          // missing `factorType`/`provider`/`status` still summarizes as an
-          // unrecognized factor rather than being dropped.
+          // Defaulting an absent sub-field to `''` matches the fallbacks
+          // `isActiveMfaFactor`/`factorLabel` apply, so an incomplete row
+          // summarizes as an unrecognized factor rather than being dropped.
           const factors: OktaFactor[] = validated.map((f) => ({
             id: f.id ?? '',
             factorType: f.factorType ?? '',
@@ -314,8 +271,7 @@ export function createUserOperations(coreApi: CoreApi) {
       },
       {
         message: (p) => `Scanned ${p.completed}/${p.total} members`,
-        // One /factors call per member — the linear cost ADR-0031 insists is
-        // deliberate, now priced on screen while it is being spent.
+        // One /factors call per member; priced on screen while it is spent.
         plan: { endpoint: '/api/v1/users', method: 'GET' },
       },
     );
@@ -368,7 +324,6 @@ export function createUserOperations(coreApi: CoreApi) {
     }
 
     try {
-      // Use Okta's search API with the q parameter for flexible search
       const response = await coreApi.makeApiRequest(
         `/api/v1/users?q=${encodeURIComponent(query)}&limit=20`,
         { reason: 'Search users' },

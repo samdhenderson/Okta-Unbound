@@ -1,15 +1,12 @@
 /**
  * Plan-accuracy tests: does what an operation *declared* match what it *spent*?
  *
- * This is the suite that stops estimates rotting. Asserting that a plan was
- * declared proves only that the wiring exists; a refactor that adds a page to a
- * walk or a request to a fan-out would leave such a test green while the bar
- * quietly began lying. So these drive each operation through a known number of
- * pages and compare the settled estimate against the requests actually issued.
+ * Asserting that a plan was declared proves only that the wiring exists, so each
+ * case drives an operation through a known number of pages and compares the
+ * settled estimate against the requests actually issued.
  *
- * The plan ledger is advisory (ADR-0060 §2), so each case also pins the other
- * half of that promise: the operation returns exactly what it returned before,
- * whatever the plan said.
+ * The plan ledger is advisory, so each case also pins the other half: the
+ * operation returns the same result whatever the plan said.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createExportEngineOperations } from './exportEngine';

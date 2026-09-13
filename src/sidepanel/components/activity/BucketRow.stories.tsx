@@ -3,13 +3,9 @@ import BucketRow from './BucketRow';
 import type { BucketState } from '@/shared/scheduler/types';
 
 /**
- * One lane of the activity bar's bucket **rack**.
- *
- * Okta enforces quotas per endpoint family, so `/api/v1/apps` can be exhausted
- * while `/api/v1/groups` sits untouched (ADR-0059). Every family gets the same
- * lane geometry — a label line naming the family and its counts, above a
- * full-width track drawn against that family's *remaining* budget — so the rack
- * stays scannable down its columns.
+ * One lane of the activity bar's bucket rack. Okta enforces quotas per endpoint
+ * family, so every family gets the same lane geometry: a label line naming the
+ * family and its counts, above a track drawn against that family's remaining budget.
  */
 const meta = {
   title: 'Sidepanel/Activity/BucketRow',
@@ -20,19 +16,15 @@ const meta = {
     docs: {
       description: {
         component:
-          'One lane of the bucket rack.\n\n' +
-          '**The track is the budget, not the shape of the work** (ADR-0072). Its denominator is `remaining`: running requests fill from the left in solid indigo, queued and planned work continues as a dashed extension, and the pale tail is the headroom that will still be there once this work drains. When the declared work exceeds the remaining budget the track saturates and the tail disappears — which says *this will not fit*, before the cooldown says it for you. The fill used to be a share of the current work instead, which meant the track read 100% full whether four requests were running against an untouched quota or four hundred against an exhausted one.\n\n' +
-          'No lane prints a `remaining/limit` pair. The exact figures are on the track’s accessible name, where they inform without competing with the shape the track exists to show.\n\n' +
-          'A gated lane is **hatched** and says `cooling down · 24s`; a low lane carries a literal `low` badge; queued work is separated from running work by pattern *axis* rather than by tint. Nothing depends on hue, every magnitude drawn is also stated in words, and every pattern is static — there is no motion to suppress under `prefers-reduced-motion`.\n\n' +
-          'Two of the four forms draw **no scale at all**. A bucket the scheduler is *remembering* (ADR-0070) draws an empty track and says **at rest**; a bucket Okta has not reported on draws a faint hatch and says only its counts. What is retained after a bucket’s work drains is the lane’s existence, never a number — so a memory can never pass for a reading, and a lane with no denominator never invents one. With `lastActiveAt` at `null` the worker was evicted, and the lane says "at rest" and nothing more rather than fabricating a timestamp.',
+          'One lane of the bucket rack. The track is the budget, not the shape of the work: its denominator is `remaining`, running requests fill solid, queued and planned work continues dashed, and the pale tail is the headroom left once this work drains. Declared work past the remaining budget saturates the track and removes the tail.\n\n' +
+          'A lane with no denominator never invents one — a remembered bucket draws an empty track and says **at rest**, and a bucket Okta has not reported on draws a faint hatch and states only its counts. Every magnitude drawn is also stated in words, nothing depends on hue, and every pattern is static.',
       },
     },
   },
   argTypes: {
     bucket: { description: 'The bucket state as published by the scheduler.' },
     lowThresholdPercent: {
-      description:
-        'The org-learned percentage at which the scheduler backs off. Passed in so the row colours at the line the scheduler acts on, not one of its own.',
+      description: 'The org-learned percentage at which the scheduler backs off.',
     },
     now: { description: 'Shared clock tick in epoch ms, so every countdown in the bar agrees.' },
   },
@@ -67,7 +59,7 @@ export const Healthy: Story = {
   },
 };
 
-/** Work declared but not yet enqueued, drawn as a dashed claim on the remaining budget (ADR-0060). */
+/** Work declared but not yet enqueued, drawn as a dashed claim on the remaining budget. */
 export const PlannedWork: Story = {
   args: {
     bucket: bucket({ bucket: '/api/v1/users', remaining: 380, planned: 812 }),
@@ -116,11 +108,7 @@ export const Cooling: Story = {
   },
 };
 
-/**
- * The picture the redesign exists to produce: 240 requests queued against 60
- * remaining. The track saturates, the pale tail is gone, and the lane says the
- * work will not fit before the cooldown does.
- */
+/** 240 requests queued against 60 remaining: the track saturates and the tail is gone. */
 export const WorkExceedsBudget: Story = {
   args: {
     bucket: bucket({ bucket: '/api/v1/users', limit: 600, remaining: 60, active: 4, queued: 240 }),
@@ -129,10 +117,7 @@ export const WorkExceedsBudget: Story = {
   },
 };
 
-/**
- * Remembered after its work drained: an empty lane, the words **at rest**, an
- * age in words, and no budget figure.
- */
+/** Remembered after its work drained: an empty lane, the words “at rest”, and no budget figure. */
 export const AtRest: Story = {
   args: {
     bucket: bucket({
@@ -147,11 +132,7 @@ export const AtRest: Story = {
   },
 };
 
-/**
- * The same lane after a service-worker eviction. `lastActiveAt` is `null`, so
- * there is no timestamp to show and none is fabricated — the activity a
- * timestamp would describe did not survive the suspension either.
- */
+/** The same lane after a service-worker eviction: `lastActiveAt` is `null`, so no timestamp is fabricated. */
 export const AtRestWorkerEvicted: Story = {
   args: {
     bucket: bucket({
@@ -165,11 +146,7 @@ export const AtRestWorkerEvicted: Story = {
   },
 };
 
-/**
- * Okta has sent no headers for this family, so there is no denominator and the
- * track draws no scale — a faint hatch, and the counts in words. Unknown, not
- * empty and not exhausted.
- */
+/** No headers for this family, so no denominator and no scale — a faint hatch and the counts in words. */
 export const NotReported: Story = {
   args: {
     bucket: bucket({

@@ -9,9 +9,8 @@ const ASSIGNS = 'Assigns members into this group';
 const REFERENCES = 'References this group in a condition';
 
 /**
- * Both lists take the full `FormattedRule` now — the shape `RuleCard` renders and
- * the shape both producing hooks already held. The fixture grew accordingly; no
- * assertion below depends on the added fields except where stated.
+ * Both lists take the full `FormattedRule` — the shape `RuleCard` renders. No
+ * assertion below depends on the extra fields except where stated.
  */
 const rule = (
   over: Partial<FormattedRule> & Pick<FormattedRule, 'id' | 'name'>,
@@ -78,13 +77,10 @@ describe('GroupRulesSection', () => {
   });
 
   /*
-    Companion to the assertion above, added with the strip's *Create feeding
-    rule* verb (I-013). The empty state is the most natural place to grow a
-    second copy of that verb, and it must not: creating a rule has no symmetric
-    undo, so ADR-0039 §2 puts it in the action strip's disclosure tier behind a
-    confirm `Modal`, not inline in a section that wires no write at all. This
-    section still states the fact and offers no control for it — the same rule
-    "renders no write verb it cannot perform" pins for Activate/Deactivate.
+    The empty state must not grow a second copy of the strip's *Create feeding
+    rule* verb (I-013): creating a rule has no symmetric undo, so it belongs in
+    the action strip's disclosure tier behind a confirm `Modal`, not inline in a
+    section that wires no write at all.
   */
   it('states the empty fact without growing a create control of its own', () => {
     render(<GroupRulesSection {...base} assigningRules={[]} referencingRules={[]} />);
@@ -120,12 +116,8 @@ describe('GroupRulesSection', () => {
   });
 
   /*
-    RETARGETED, twice over. The deep link was once the whole row; then it became a
-    secondary control inside the card's disclosure; now the row is the jump again —
-    but it lands on the rule's own **detail rung** rather than on a list scrolled to
-    a collapsed card. Same handler, same argument, and the same title string, which
-    is why this assertion survives the move unchanged: the row states where the
-    press goes, because it leaves this tab to get there.
+    The row is the jump, and it lands on the rule's own detail rung. The row states
+    where the press goes, because it leaves this tab to get there.
   */
   it('deep-links a rule by pressing its row', async () => {
     const onNavigateToRule = vi.fn();
@@ -143,15 +135,9 @@ describe('GroupRulesSection', () => {
   });
 
   /*
-    RETARGETED, and narrowed on purpose. This used to open the card's disclosure and
-    assert the raw condition *expression* was on the page — the point being that
-    "what does the rule say?" did not need a navigation to answer.
-
-    The disclosure is gone: the rule's full body is the Rules tab's detail rung now,
-    because four write verbs flex-wrapped inside a list row's disclosure is the exact
-    ADR-0030 §2 failure that rung exists to fix. What survives here is the row's own
-    summary — the condition in human-readable form, with no interaction needed. The
-    expression itself is covered where it now lives, in `rules/RuleDetailView.test.tsx`.
+    The row's own summary — the condition in human-readable form, with no
+    interaction needed. The rule's full body lives on the Rules tab's detail rung
+    and is covered by `rules/RuleDetailView.test.tsx`.
   */
   it("shows each rule's condition on the row, with nothing to open first", () => {
     render(<GroupRulesSection {...base} />);
@@ -160,18 +146,9 @@ describe('GroupRulesSection', () => {
   });
 
   /*
-    ADR-0039: this section cannot activate or deactivate a rule, so it must render no
-    control that would — not a disabled one, and not one that swallows the click. The
-    verbs live on the rule's rung now, which makes this structurally true rather than
-    conditionally true; it is asserted anyway, because "the row renders no verbs" is
-    the property, not "the verbs happen to be elsewhere today".
-
-    REMOVED alongside it: `offers the Okta deep link only when an org origin is known`.
-    Its subject is deleted — the card has no "View in Okta" control, and this section no
-    longer takes an `oktaOrigin` to feed one. Okta has no per-rule route at all, so that
-    link was always the org's rules list; it is stated as such on the detail rung, and
-    covered by `rules/RuleDetailView.test.tsx`'s
-    `does not claim the Okta link opens this rule`.
+    This section cannot activate or deactivate a rule, so it renders no control that
+    would — not a disabled one, and not one that swallows the click. "The row renders
+    no verbs" is the property, not "the verbs happen to be elsewhere today".
   */
   it('renders no write verb it cannot perform', () => {
     render(<GroupRulesSection {...base} onNavigateToRule={vi.fn()} />);
@@ -182,15 +159,10 @@ describe('GroupRulesSection', () => {
   });
 
   /*
-    RESTORED (I-031). The suite gave this assertion up when the card's disclosure went, and
-    the loss was the point of the item: the one question this section exists to answer —
-    what does that rule actually say? — could only be answered by leaving the tab.
-
-    It is back as a read-only `When` line under the row, so the assertion is stronger than
-    the one it replaces: no disclosure to open, no navigation, and the *expression* (not the
-    row's human-readable summary) is on screen. The two strings differ deliberately —
-    `user.department == "Engineering"` is the expression, `department == "Engineering"` the
-    summary — so this cannot pass on the row's own text.
+    The read-only `When` line under the row: no disclosure to open, no navigation,
+    and the *expression* on screen. The two strings differ deliberately —
+    `user.department == "Engineering"` is the expression, `department ==
+    "Engineering"` the summary — so this cannot pass on the row's own text.
   */
   it('states the condition expression in place, with no press and no tab change', () => {
     const onNavigateToRule = vi.fn();
@@ -202,10 +174,9 @@ describe('GroupRulesSection', () => {
   });
 
   /*
-    The line reuses the shared `RuleExpressionText` rather than printing raw text, which is
-    what makes a group id inside a condition readable as the group. Asserted on the *named*
-    output so a regression to plain text — or to a local clone that never learned the
-    resolver — fails here.
+    The line reuses the shared `RuleExpressionText`, which is what makes a group id
+    inside a condition readable as the group. Asserted on the *named* output so a
+    regression to plain text fails here.
   */
   it('resolves a group id inside the condition to its name', () => {
     render(
@@ -227,7 +198,7 @@ describe('GroupRulesSection', () => {
     expect(references.queryByText(/00gFAKE1/)).not.toBeInTheDocument();
   });
 
-  /* The inline answer must not grow a control the section cannot back (ADR-0039). */
+  /* The inline answer must not grow a control the section cannot back. */
   it('adds no control alongside the inline condition', () => {
     render(<GroupRulesSection {...base} />);
 

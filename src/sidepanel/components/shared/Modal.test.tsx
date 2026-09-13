@@ -21,19 +21,13 @@ function mountShell() {
 }
 
 /**
- * D-016. `Modal` has two render branches: it portals its overlay into the shell's
- * modal layer when one is declared, and renders in place when none is. `App` always
- * mounts the layer, so the portal branch is the one that ships — yet the a11y
- * contract (dialog role, `aria-modal`, Tab trap, Escape, focus restore, and the
- * `aria-hidden`/`inert` exit window) used to be asserted only against the fallback.
- *
- * The describes below are therefore parametrised over both configurations. Every
- * case covering one of those six properties also carries an `expectBranch`
- * assertion, so a regression that collapsed the two branches into one could not
- * let the portal configuration keep passing vacuously. The remaining cases here
- * pin exit *mechanics* rather than the a11y contract (which listener unmounts the
- * panel, and when); they run on both branches but do not re-assert placement,
- * because the cases above already pin it for the configuration they share.
+ * `Modal` has two render branches: it portals its overlay into the shell's modal
+ * layer when one is declared, and renders in place when none is. The describes
+ * below are parametrised over both. Every case covering the a11y contract
+ * (dialog role, `aria-modal`, Tab trap, Escape, focus restore, exit window) also
+ * carries an `expectBranch` assertion, so a regression collapsing the branches
+ * could not let the portal configuration pass vacuously. The exit-mechanics
+ * cases run on both branches without re-asserting placement.
  */
 interface MountResult {
   /** The node `render` mounted into — the shell's scroll root in the portal case. */
@@ -266,14 +260,10 @@ describe.each(configurations)('Modal exit transition ($name)', ({ mount, expectB
 });
 
 /**
- * D-009. `ActivityBar` is a `fixed bottom-0 z-50` band and `Modal`'s overlay is
- * `fixed inset-0 z-50` — the same rung of the ladder, so whichever comes later in
- * the document paints on top. Every tab panel that hosts a modal sits *before* the
- * bar inside the app's scroll root, so the bar covered open modals' footer actions.
- *
- * The property under test is therefore document position, not any class or style:
- * the overlay must leave the scroll root for the shell's modal layer, which is
- * mounted after it.
+ * `ActivityBar` is a `fixed bottom-0 z-50` band and `Modal`'s overlay is
+ * `fixed inset-0 z-50`, so whichever comes later in the document paints on top.
+ * The property under test is document position: the overlay must leave the
+ * scroll root for the shell's modal layer, which is mounted after it.
  */
 describe('Modal stacking', () => {
   /** A modal followed by the activity bar — the order every tab panel produces. */

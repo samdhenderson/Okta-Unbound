@@ -249,18 +249,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'The two-user comparison surface itself, independent of how it is shown.\n\n' +
-          'Purely presentational: every piece of state (search, load, bucketing, similarity, ' +
-          'optimistic group-copy) is owned by `useUserComparison` and handed in whole as the ' +
-          '`comparison` prop. The hook is instantiated by the **host**, not here, so that the ' +
-          "host can keep the comparison alive while its surface is hidden — the hook's reset " +
-          'effect, not an unmount, is what clears a finished comparison.\n\n' +
-          "One host renders this today: `UserComparisonPanel`, the Users tab's pushed view " +
-          '(ADR-0016). There were two until the Overview tab was retired with its dialog, which ' +
-          'is why "Change user" is rendered here rather than by a host — a dialog has a footer ' +
-          'to put it in and a pushed view does not.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), ' +
-          '[Types](?path=/docs/internals-types--docs)',
+          'The two-user comparison surface, independent of how it is shown.\n\n' +
+          'Purely presentational: every piece of state — search, load, bucketing, similarity, optimistic group-copy — is owned by `useUserComparison` and handed in whole as the `comparison` prop. The host instantiates that hook, so a comparison survives its surface being hidden.',
       },
     },
   },
@@ -308,12 +298,8 @@ export const GroupsTab: Story = {
 
 /**
  * Phase 2, Apps tab: the same diff shape with no copy affordance, plus each row's
- * assignment source.
- *
- * `Direct` means Okta reports a direct assignment — **not** that no group also
- * grants the app; Okta returns one scope per app-user. A row Okta reported no
- * scope for says "Source unknown", and a shared row says "Source not compared",
- * because the buckets carry only the compared user's scope for it.
+ * assignment source. `Direct` is the scope Okta reports, not a claim that no group
+ * also grants the app.
  */
 export const AppsTab: Story = {
   args: { comparison: loaded({ activeTab: 'apps' }) },
@@ -329,12 +315,7 @@ export const LoadError: Story = {
   args: { comparison: loaded({ loadError: 'Failed to load memberships' }) },
 };
 
-/**
- * A failed app read is **advisory, not blocking**: the group half loaded, so the
- * tabs stay and a `warning` alert caveats them. The app card reports "overlap
- * unavailable" rather than 0%, and the hero's headline says it covers groups only
- * — because averaging in an app score of zero would silently halve it.
- */
+/** A failed app read is advisory: the tabs stay, the app card reports "overlap unavailable" rather than 0%, and the headline says it covers groups only. */
 export const AppsIncomplete: Story = {
   args: {
     comparison: loaded({
@@ -370,10 +351,7 @@ export const AddError: Story = {
   },
 };
 
-/**
- * A copy in flight. The lock is deliberately **global**, not per-row: every Add
- * button disables while one request is outstanding.
- */
+/** A copy in flight: the lock is global, so every Add button disables while one request is outstanding. */
 export const CopyInFlight: Story = {
   args: {
     comparison: loaded({ activeTab: 'groups', addingGroupId: gOnlyCompared.group.id }),
@@ -401,17 +379,9 @@ const withAttributes = (over: Partial<UserComparisonState> = {}): UserComparison
   });
 
 /**
- * Phase 2, Attributes tab: what is *different about these two people*.
- *
- * All five verdicts are on screen at once — `differs`, `onlyContext`,
- * `onlyCompared`, `same` and `bothEmpty` — which is the only view where the two
- * value cells, the `— not set` non-answer and the marker column can be judged
- * against each other. The list opens on the differences, so the play function
- * switches it to **All**.
- *
- * `Department` carries a `1 rule` chip: a currently-granting rule reads it, which
- * is what makes an attribute diff an access explanation rather than trivia.
- * `Contact & locale` is configured but empty, and correctly does not appear.
+ * Phase 2, Attributes tab, switched to **All** so all five verdicts are on screen
+ * at once. `Department` carries a `1 rule` chip, and a configured category nothing
+ * landed in is dropped rather than rendered empty.
  */
 export const AttributesTab: Story = {
   args: { comparison: withAttributes() },
@@ -428,12 +398,9 @@ export const AttributesTab: Story = {
 };
 
 /**
- * The honesty requirement: an attribute the display config hides, which the two
- * users actually **differ** on, is counted and disclosed rather than dropped — a
- * compare that silently omitted the one difference explaining an access gap would
- * be worse than no compare at all.
- *
- * The play function reveals it and checks the row arrives marked as hidden.
+ * An attribute the display config hides but the two users differ on is counted and
+ * disclosed rather than dropped; the play function reveals it and checks it arrives
+ * marked as hidden.
  */
 export const AttributesHiddenDifferences: Story = {
   args: { comparison: withAttributes() },
@@ -475,10 +442,8 @@ export const AttributesFilteredToNothing: Story = {
 };
 
 /**
- * The compact side panel. Two value cells plus a marker at 360px is exactly where
- * this layout breaks: the values wrap rather than truncate (two values differing
- * only in their tails must not be able to render identically), and the tab bar
- * takes a second row rather than clipping "Attributes".
+ * The compact side panel: values wrap rather than truncate, so two values differing
+ * only in their tails can never render identically.
  */
 export const AttributesCompactPanel: Story = {
   args: { comparison: withAttributes() },

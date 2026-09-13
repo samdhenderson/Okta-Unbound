@@ -24,8 +24,7 @@ interface SelectionChipsProps<T> {
 }
 
 /**
- * Displays a list of selected items as removable chips/tags.
- * Used for multi-select interfaces.
+ * Selected items as removable chips.
  *
  * @example
  * ```tsx

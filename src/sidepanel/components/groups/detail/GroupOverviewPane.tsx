@@ -10,30 +10,20 @@
  * {@link sidepanel/hooks/useGroupAccessGrants.useGroupAccessGrants} — this pane
  * issues no fetch of its own.
  *
- * Two rules this pane exists to enforce (see the Group Detail rework plan and
- * `designDocs/Groups Tab Rework/README.md`):
+ * Two rules this pane exists to enforce:
  *
- * - **A tile never restates a fact `PageHeader` already carries** — name, id,
- *   member count, rule count and timestamps live there (ADR-0032). Every tile
- *   headline is a *derived* claim ("83% of members come from 4 rules"), never
- *   a bare count already on the header.
- * - **A fact that hasn't loaded is omitted, never rendered as a zero or a
- *   dash.** Membership source (see {@link GroupMembersSection}) may
- *   still be genuinely `'idle'` — a group over `GroupDetailView`'s
- *   `AUTO_LOAD_MEMBER_CAP`, or no Okta tab connected — in which case its tile
- *   is the one call-to-action on this pane, never a number. Once the analysis
- *   is under way (`'loading'`) or has failed (`'error'`), the tile renders
- *   nothing rather than inviting a click on work that's already running or
- *   already failed. Access grants and rule counts load automatically (not
- *   user-gated) and follow the same "absent until resolved" rule for the same
- *   reason — there is nothing for a reader to press before then, so a
- *   call-to-action would be false invitation. The app-push tile follows the
- *   same "never a zero-card" rule as {@link GroupPushSection}: rendered only
- *   when the group carries at least one mapping.
+ * - **A tile never restates a fact `PageHeader` already carries.** Every
+ *   headline is a *derived* claim ("83% of members come from 4 rules"), never a
+ *   bare count already above.
+ * - **A fact that has not loaded is omitted, never rendered as a zero or a
+ *   dash.** A genuinely `'idle'` membership source makes its tile this pane's
+ *   one call-to-action; `'loading'` and `'error'` render nothing rather than
+ *   inviting a click on work already running or already failed. The other tiles
+ *   load automatically, so they have no idle state to invite through. The
+ *   app-push tile renders only when the group carries at least one mapping.
  *
- * Every tile is a real `<button>` — the whole tile is the drill-in target,
- * not a card with a link buried inside — routing through `onNavigate` to the
- * tab that answers the claim.
+ * Every tile is a real `<button>`, so the whole tile is the drill-in target,
+ * routing through `onNavigate` to the tab that answers the claim.
  */
 import React from 'react';
 import Icon, { type IconType } from '../../shared/Icon';
@@ -48,10 +38,9 @@ type OverviewTarget = 'members' | 'access' | 'rules';
 /** Props for {@link GroupOverviewPane}. */
 interface GroupOverviewPaneProps {
   /** The group being described. Only `pushMappings` is read here — every other
-   * identity fact lives in `PageHeader` per ADR-0032. */
+   * identity fact lives in `PageHeader`. */
   group: GroupSummary;
-  /** The manual-vs-rule membership split, once the gated analysis has run —
-   * the same data {@link GroupMembersSection}'s source strip renders. */
+  /** The manual-vs-rule membership split, once the gated analysis has run. */
   breakdown: MemberSourceBreakdown | null;
   /** Status of the gated member-source analysis. */
   memberStatus: SourceStatus;
@@ -96,20 +85,17 @@ interface VerdictTileProps {
 
 /**
  * One clickable verdict tile: an uppercase label, a derived-claim headline,
- * optional supporting detail, and a chevron affordance. A real `<button>` so
- * the entire tile — not a link inside it — is the drill-in target, matching
- * the design doc's restrained chrome (1px border, no shadow).
+ * optional supporting detail, and a chevron. A real `<button>`, so the entire
+ * tile is the drill-in target.
  */
 const VerdictTile: React.FC<VerdictTileProps> = ({ label, icon, headline, detail, onClick }) => (
   <button
     type="button"
     onClick={onClick}
     /*
-      `press press-subtle lift` (ADR-0046): the tile is a full-width, clickable
-      card, so it earns both the row-weight press scale (a button-weight 0.955
-      would lurch across a target this wide) and the interactive-card hover
-      elevation — `.press`'s own transition already covers the border-color
-      hover step this used to hand-roll, so that utility trio is gone.
+      `press press-subtle lift`: a full-width clickable card earns the row-weight
+      press scale (a button-weight one would lurch across a target this wide)
+      plus the interactive-card hover elevation.
     */
     className="press press-subtle lift flex w-full items-start gap-3 rounded-md border border-neutral-200 bg-white p-(--sp-card) text-left hover:border-neutral-300"
   >
@@ -137,12 +123,9 @@ const MembershipSourceTile: React.FC<{
   memberStatus: SourceStatus;
   onClick: () => void;
 }> = ({ breakdown, memberStatus, onClick }) => {
-  // `idle` is the only status genuinely inviting a click — an over-cap group,
-  // or no Okta tab connected. `loading`/`error` render nothing, exactly like
-  // `AccessGrantsTile`/`RuleRelationshipsTile` below: a typical group's
-  // analysis now auto-fires on open (see `GroupDetailView`'s
-  // `AUTO_LOAD_MEMBER_CAP`), so showing this CTA for `loading` would invite a
-  // click on an analysis already running in the background.
+  // `idle` is the only status genuinely inviting a click — an over-cap group, or
+  // no Okta tab connected. A typical group's analysis auto-fires on open, so a
+  // CTA under `loading` would invite a click on work already in flight.
   if (memberStatus === 'idle') {
     return (
       <VerdictTile
@@ -237,10 +220,9 @@ const RuleRelationshipsTile: React.FC<{
 };
 
 /**
- * The "app push" tile — rendered only when the group carries at least one
- * push mapping. `undefined` (never synced) and `[]` (confirmed none) both
- * omit the tile; a group that isn't pushed anywhere gets no card at all,
- * never a "0 mappings" one, per the plan's explicit rule.
+ * The "app push" tile — rendered only when the group carries at least one push
+ * mapping. `undefined` (never synced) and `[]` (confirmed none) both omit it;
+ * there is never a "0 mappings" card.
  */
 const AppPushTile: React.FC<{ group: GroupSummary; onClick: () => void }> = ({
   group,

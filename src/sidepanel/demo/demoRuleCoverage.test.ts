@@ -2,28 +2,17 @@
  * @module sidepanel/demo/demoRuleCoverage.test
  * @description The demo org's predicates and its declared rules are one list.
  *
- * `memberships.RULE_FED` fills a group by applying a predicate; `snapshot.demoRules`
- * declares the rules an admin can see. Those had drifted to twenty-three
- * predicates against nine rules, and the gap was invisible because nothing ever
- * evaluated a rule — the panel read the derived membership, and the reel worked
- * around the groups whose membership had no stated reason.
- *
- * This suite is the thing that evaluates them. It holds three properties:
+ * `memberships.RULE_FED` fills a group by applying a predicate;
+ * `snapshot.demoRules` declares the rules an admin can see. This suite evaluates
+ * them against each other and holds three properties:
  *
  * 1. Every rule-fed group either declares its predicate as a rule, verbatim, or
  *    carries a written exemption naming the invisible maintainer that fills it.
- * 2. No rule feeds a group that has no predicate — the drift's other direction.
+ * 2. No rule feeds a group that has no predicate.
  * 3. Running the declared expression through `shared/ruleEvaluator` over the org
  *    selects **exactly** the members the predicate derived. A rule whose
  *    condition does not reproduce the membership is worse than a missing rule,
  *    because the evaluator will then confidently disagree with the fixture.
- *
- * Property 3 carried one written-down exception, `EVALUATOR_CANNOT_REPRODUCE`,
- * for the VPN group: its predicate is `user.status == "ACTIVE"`, and the
- * evaluator resolved `user.*` against the profile only, so `status` came back
- * absent, absent came back `null`, and the rule confidently selected nobody in an
- * org where it selects everybody (D-114). Both halves of that are fixed, the
- * exception is gone, and the ordinary equality check below covers the group.
  */
 import { describe, expect, it } from 'vitest';
 import { tryEvaluateRuleExpression, type RuleGroupContext } from '../../shared/ruleEvaluator';
@@ -93,12 +82,10 @@ describe('every rule-fed demo group states its reason', () => {
 });
 
 /**
- * Every user's complete group list, in the shape `isMemberOf*` matches against.
- *
- * Built once, from the derived memberships — which is the same thing the panel
- * hands the evaluator at runtime, and the thing it used to omit. `isMemberOf*`
- * is two-valued over the list it is given (ADR-0021), so a partial list here
- * would not weaken the assertion below, it would invert it.
+ * Every user's complete group list, in the shape `isMemberOf*` matches against,
+ * built from the derived memberships — the same thing the panel hands the
+ * evaluator at runtime. `isMemberOf*` is two-valued over the list it is given,
+ * so a partial list here would invert the assertion below rather than weaken it.
  */
 const groupContextByUser = ((): ReadonlyMap<string, RuleGroupContext> => {
   const byUser = new Map<string, { id: string; name: string }[]>();

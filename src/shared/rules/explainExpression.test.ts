@@ -3,11 +3,7 @@
  *
  * The load-bearing property, asserted from several directions below: a clause is
  * `fail` ONLY when the evaluator resolved it to boolean `false`. Everything it
- * could not resolve is `not-evaluated` with a reason code. Reporting "couldn't
- * parse" as "didn't match" would be a worse bug than the bare "no match" this
- * module replaces — an administrator acts on these rows.
- *
- * Fixtures use obviously fake placeholders only.
+ * could not resolve is `not-evaluated` with a reason code.
  */
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import {
@@ -46,16 +42,9 @@ const user: OktaUser = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Reading the tree as requirements.
-//
-// This suite was written against a flat `clauses` list that no longer exists;
-// every assertion below was retargeted onto the tree, which is now the only
-// projection. The three helpers are the whole of that mapping: a top-level
-// requirement is a child of the root AND (or the root itself), which is exactly
-// what the flat list held, and `rowOf` strips the two fields a leaf carries that
-// a row never did, so the whole-object assertions still read as they did.
-// ---------------------------------------------------------------------------
+// Reading the tree as requirements: a top-level requirement is a child of the
+// root AND (or the root itself), and `rowOf` strips the two fields only a tree
+// node carries.
 
 /**
  * The condition's top-level requirements: the conjuncts of the root, with a
@@ -99,11 +88,9 @@ function leavesOf(node: ClauseTreeNode): readonly LeafClauseNode[] {
 }
 
 /**
- * A leaf's clause facts, without the two fields only a tree node carries.
- *
- * Built field by field rather than by rest-destructuring so that an optional
- * field genuinely absent on the node stays absent here — `toEqual` would
- * otherwise be comparing against a key the row never had.
+ * A leaf's clause facts, without the two fields only a tree node carries. Built
+ * field by field rather than by rest-destructuring so an optional field genuinely
+ * absent on the node stays absent here.
  */
 function rowOf(node: LeafClauseNode): Omit<LeafClauseNode, 'node' | 'reads'> {
   return {
@@ -194,10 +181,9 @@ describe('clauses that need group context', () => {
       'not-evaluated',
       'pass',
     ]);
-    // The rule-level verdict is conservative by design (pinned behaviour): the
-    // grammar gate rejects the whole expression before the Kleene walk can use
-    // the matching operand. The clause rows are exactly what makes that
-    // tolerable — the admin still sees which half of the rule holds.
+    // The rule-level verdict is conservative: the grammar gate rejects the whole
+    // expression before the Kleene walk can use the matching operand. The clause
+    // rows still show which half of the rule holds.
     expect(summary.result).toEqual({ outcome: 'unevaluable', reasonCode: 'group-membership-fn' });
   });
 });
@@ -273,8 +259,7 @@ describe('clauses the grammar gate rejects', () => {
       name: 'a function outside the allow-list',
       // `String.replaceFirst` takes a regular expression in the language Okta's
       // EL is built on, so the evaluator refuses it rather than approximating it
-      // as a literal replace. `String.substring` used to stand here and is now
-      // implemented.
+      // as a literal replace.
       expression: 'String.replaceFirst(user.email, "a", "b") == "ada"',
       expressionText: 'String.replaceFirst(user.email, "a", "b") == "ada"',
       reasonCode: 'unknown-fn',
@@ -350,14 +335,13 @@ describe('nesting, parentheses and negation', () => {
       user,
     );
 
-    // Two REQUIREMENTS, not three clauses. This used to flatten to three, which
-    // stated that the user had to be in Engineering AND in Sales.
+    // Two REQUIREMENTS, not three clauses: flattening would state that the user
+    // had to be in Engineering AND in Sales.
     expect(requirements(tree)).toHaveLength(2);
     expect(leafAt(tree, 1).expressionText).toBe('user.city == "Berlin"');
     expect(requirements(tree).map(statusOf)).toEqual(['pass', 'fail']);
 
-    // The detail the flattening used to provide is still here, one level down —
-    // as the OR group's children, which is where it lives now.
+    // The per-alternative detail lives one level down, as the OR group's children.
     expect(groupAt(tree, 0).children.map((alt) => leafOf(alt).expressionText)).toEqual([
       'user.department == "Engineering"',
       'user.department == "Sales"',
@@ -432,11 +416,8 @@ describe('nesting, parentheses and negation', () => {
   });
 
   it('reads present-and-null and absent as the same value, because Okta cannot tell them apart', () => {
-    // Okta reports "no value" by omitting the attribute, so both states are the
-    // same fact and both compare (ADR-0004). The reading this test used to pin —
-    // absent as unreadable — is now guarded where it actually mattered: a
-    // top-level field resolves off the user root (D-114), covered in
-    // `ruleEvaluator.test.ts`.
+    // Okta reports "no value" by omitting the attribute, so absent and explicit
+    // `null` are the same fact and both compare (ADR-0004).
     const present = leafOf(explainRuleExpression('user.nullable == null', user).tree);
     expect(present.resolvedValue).toBeNull();
     expect(present.status).toBe('pass');
@@ -609,10 +590,8 @@ describe('expressions that never become clauses', () => {
 
 describe('bounded output', () => {
   it('caps clause rows and says so', () => {
-    // Attributes the fixture actually carries: the subject is truncation and the
-    // whole-expression verdict, and reading three absent attributes would make
-    // every clause `not-evaluated` and the verdict `unevaluable` for reasons
-    // that have nothing to do with the cap.
+    // Attributes the fixture actually carries: reading absent ones would make every
+    // clause `not-evaluated` for reasons that have nothing to do with the cap.
     const { tree, summary } = explainRuleExpression(
       'user.department == "1" && user.title == "2" && user.city == "3"',
       user,
@@ -640,9 +619,7 @@ describe('bounded output', () => {
   });
 });
 
-// ===========================================================================
 // The non-negotiable property, stated once as a table.
-// ===========================================================================
 describe('an unresolvable clause is never a failure', () => {
   const unevaluable = [
     'isMemberOfGroup("00gFAKE0000000000000")',
@@ -669,8 +646,8 @@ describe('an unresolvable clause is never a failure', () => {
   it.each(unevaluable)('never reports %s as fail', (expression) => {
     const { tree, summary } = explainRuleExpression(expression, user);
 
-    // Every leaf, not merely the top-level requirements: the tree reaches inside
-    // an OR group, so this table now holds one level deeper than it could.
+    // Every leaf, not merely the top-level requirements: the table reaches inside
+    // OR groups too.
     for (const clause of leavesOf(tree)) {
       if (clause.status === 'not-evaluated') {
         expect(clause.reasonCode).toBeDefined();
@@ -699,13 +676,10 @@ describe('an unresolvable clause is never a failure', () => {
   });
 });
 
-// ===========================================================================
-// Parse reuse. `explainExpression` imports jsep for TYPES only, so it cannot
-// parse; it goes through `ruleEvaluator`'s memoised parser. Observed the same
-// way the memo's own tests observe it: `parseExpression` emits exactly one
-// `parse-error` debug line per REAL parse attempt that throws, and nothing on a
-// cache hit. A second parser (or a memo bypass) would show up as extra lines.
-// ===========================================================================
+// Parse reuse. `explainExpression` imports jsep for TYPES only and parses through
+// `ruleEvaluator`'s memoised parser, observed by the one `parse-error` debug line
+// each real (non-cached) failing parse emits: a second parser or a memo bypass
+// shows up as extra lines.
 describe('parse reuse', () => {
   let debugSpy: MockInstance;
 
@@ -831,13 +805,9 @@ describe('conditional expressions are a single clause', () => {
   });
 });
 
-// ===========================================================================
-// The exact read set — a correctness input, not a label
-// ===========================================================================
-// `blastRadius` decides whether a profile edit can possibly move a rule's verdict
-// by comparing this set against the drafted keys. A miss would claim an edit
-// cannot reach a rule it does reach, so the two failure directions are pinned
-// separately: a name that must be found, and a shape that must refuse to answer.
+// The exact read set — a correctness input, not a label. `blastRadius` compares it
+// against the drafted keys, so both failure directions are pinned separately: a
+// name that must be found, and a shape that must refuse to answer.
 describe('userAttributeNamesRead', () => {
   it('reads the dotted and computed forms as the same attribute name', () => {
     expect(userAttributeNamesRead('user.department == "Eng"')).toEqual(new Set(['department']));

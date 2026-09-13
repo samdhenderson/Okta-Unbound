@@ -47,8 +47,7 @@ describe('useOwedLoad', () => {
   });
 
   it('does not re-run on a bare hide/show with the identity unchanged', () => {
-    // The quieter of the two bugs: gating on `ready` alone turns every tab revisit
-    // into a refetch.
+    // Gating on `ready` alone turns every tab revisit into a refetch.
     const run = vi.fn();
     const { rerender } = renderLatch(run, { id: 'a', ready: true });
     expect(run).toHaveBeenCalledTimes(1);
@@ -66,8 +65,8 @@ describe('useOwedLoad', () => {
   });
 
   it('skips a round trip when the identity returns to one already paid for', () => {
-    // This is where the comparison idiom beats the boolean `owedRef` it replaces:
-    // a boolean only knows "something is owed" and would re-run for `a`.
+    // The comparison idiom distinguishes *which* input is owed; a boolean latch
+    // knows only "something is owed" and would re-run for `a`.
     const run = vi.fn();
     const { rerender } = renderLatch(run, { id: 'a', ready: true });
     expect(run).toHaveBeenCalledTimes(1);

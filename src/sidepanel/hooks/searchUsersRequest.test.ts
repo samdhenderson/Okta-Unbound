@@ -1,14 +1,10 @@
 /**
- * Tests for the multi-strategy scheduler-routed user search (§8).
+ * Tests for the multi-strategy scheduler-routed user search.
  *
- * Pins the 1–3 request fallback ported from the old content-script `searchUsers`
- * handler: `q=` first, then `search=`, then an email `filter=` only when the query
- * looks like an email and nothing matched. Every request runs at `interactive`
- * priority.
- *
- * Strategy 2 sends a SCIM expression, not the bare query — the ported handler's
- * `search=<term>` was a malformed filter Okta rejects, which left `q=`'s per-field
- * prefix match as the only name-aware strategy.
+ * Pins the 1–3 request fallback: `q=` first, then a SCIM `search=` expression
+ * (not the bare query, which Okta rejects as a malformed filter), then an email
+ * `filter=` only when the query looks like an email and nothing matched. Every
+ * request runs at `interactive` priority.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { searchUsersRequest } from './searchUsersRequest';

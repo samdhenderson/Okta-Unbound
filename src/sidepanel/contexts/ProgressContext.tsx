@@ -1,28 +1,8 @@
 /**
  * @module sidepanel/contexts/ProgressContext
- * @description React context for managing progress state across bulk operations in the application.
- * Provides centralized progress tracking with support for operation names, progress percentages,
- * API call counting, and cancellation capabilities.
- *
- * @example
- * ```tsx
- * // Wrap your app with the provider
- * <ProgressProvider>
- *   <App />
- * </ProgressProvider>
- *
- * // Use in any component
- * const { startProgress, updateProgress, completeProgress } = useProgress();
- *
- * const handleBulkOperation = async () => {
- *   startProgress('Removing Users', 'Starting operation...', 100, true);
- *   for (let i = 0; i < items.length; i++) {
- *     await processItem(items[i]);
- *     updateProgress(i + 1, items.length, `Processing ${i + 1}/${items.length}`);
- *   }
- *   completeProgress();
- * };
- * ```
+ * @description Centralized progress tracking for bulk operations: operation name,
+ * counts, API-call tally, and the shared cancellation token operation loops check
+ * between iterations.
  */
 
 import React, {
@@ -37,26 +17,21 @@ import React, {
 import { createCancellation } from '../../shared/scheduler/cancellation';
 import type { BatchProgress } from '../../shared/scheduler/runBatch';
 
-/**
- * @interface ProgressState
- * @description Represents the current state of an ongoing operation
- * @property {boolean} isLoading - Whether an operation is currently in progress
- * @property {number} current - Current progress value (e.g., items processed)
- * @property {number} total - Total progress value (e.g., total items)
- * @property {string} message - Human-readable status message
- * @property {string} [operationName] - Name of the current operation (e.g., "Removing Users")
- * @property {number} [apiCalls] - Number of API calls made during the operation
- * @property {number} [startTime] - Timestamp when the operation started (for duration calculation)
- * @property {boolean} [canCancel] - Whether the operation can be cancelled by the user
- */
+/** The current state of an ongoing operation. */
 export interface ProgressState {
   isLoading: boolean;
+  /** Items processed so far. */
   current: number;
   total: number;
+  /** Human-readable status message. */
   message: string;
+  /** e.g. "Removing Users". */
   operationName?: string;
+  /** API calls made during the operation. */
   apiCalls?: number;
+  /** Epoch millis the operation started, for the duration readout. */
   startTime?: number;
+  /** Whether the user may cancel. */
   canCancel?: boolean;
   /** True from the moment the user cancels until the operation unwinds. */
   isCancelling?: boolean;
@@ -68,23 +43,17 @@ export interface ProgressState {
   failed?: number;
 }
 
-/**
- * @interface ProgressContextType
- * @description Context value providing progress state and control methods
- * @property {ProgressState} progress - Current progress state
- * @property {Function} startProgress - Initiate a new progress-tracked operation
- * @property {Function} updateProgress - Update progress of the current operation
- * @property {Function} incrementApiCalls - Increment the API call counter
- * @property {Function} completeProgress - Mark the current operation as complete and reset state
- */
+/** Progress state plus the controls that drive it. */
 interface ProgressContextType {
   progress: ProgressState;
+  /** Begin a new progress-tracked operation, resetting any prior cancellation. */
   startProgress: (
     operationName: string,
     message: string,
     total?: number,
     canCancel?: boolean,
   ) => void;
+  /** Update the current operation's counts and message. */
   updateProgress: (current: number, total?: number, message?: string, apiCalls?: number) => void;
   /**
    * Report a batch operation's live counts (total / completed / active / failed).
@@ -92,12 +61,12 @@ interface ProgressContextType {
    */
   updateBatch: (progress: BatchProgress, message?: string) => void;
   incrementApiCalls: () => void;
+  /** Mark the operation complete and reset state. */
   completeProgress: () => void;
   /**
-   * Cancel the current operation: trip the shared cancellation token (so operation
-   * loops stop between iterations via {@link ProgressContextType.throwIfCancelled})
-   * and flag `isCancelling` for the UI. Callers that also own the request queue
-   * (the Activity Bar) drain it separately.
+   * Trip the shared cancellation token, so operation loops stop between iterations
+   * via {@link ProgressContextType.throwIfCancelled}, and flag `isCancelling` for
+   * the UI. Callers that own the request queue drain it separately.
    */
   cancel: () => void;
   /**
@@ -106,9 +75,9 @@ interface ProgressContextType {
    */
   throwIfCancelled: () => void;
   /**
-   * Clear a prior cancel so the next operation runs. `startProgress`/
-   * `completeProgress` already reset; call this directly from operation entry
-   * points that don't drive the global progress bar (e.g. bulk ops).
+   * Clear a prior cancel so the next operation runs. `startProgress` and
+   * `completeProgress` already reset; call this from operation entry points that
+   * do not drive the global progress bar.
    */
   resetCancellation: () => void;
   /** Whether the current operation has been cancelled. */
@@ -117,17 +86,7 @@ interface ProgressContextType {
 
 const ProgressContext = createContext<ProgressContextType | undefined>(undefined);
 
-/**
- * Progress Provider Component
- *
- * @function ProgressProvider
- * @description Provides progress tracking state and methods to child components.
- * Should wrap the application or feature area where progress tracking is needed.
- *
- * @param {Object} props
- * @param {ReactNode} props.children - Child components to receive progress context
- * @returns {JSX.Element} Provider component
- */
+/** Provides progress tracking state and controls to the subtree. */
 export const ProgressProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [progress, setProgress] = useState<ProgressState>({
     isLoading: false,
@@ -136,9 +95,9 @@ export const ProgressProvider: React.FC<{ children: ReactNode }> = ({ children }
     message: '',
   });
 
-  // One cancellation token per provider. Held in a ref so the control callbacks
-  // below keep stable identities (useOktaApi threads throwIfCancelled into a
-  // memoized transport), while start/complete reset it for each new operation.
+  // One cancellation token per provider, held in a ref so the control callbacks
+  // keep stable identities — `useOktaApi` threads `throwIfCancelled` into a
+  // memoized transport.
   const cancellationRef = useRef(createCancellation());
   const [isCancelled, setIsCancelled] = useState(false);
 
@@ -212,7 +171,6 @@ export const ProgressProvider: React.FC<{ children: ReactNode }> = ({ children }
     });
   }, []);
 
-  // Stable across renders — cancellationRef never changes identity.
   const cancel = useCallback(() => {
     cancellationRef.current.cancel();
     setIsCancelled(true);
@@ -260,24 +218,9 @@ export const ProgressProvider: React.FC<{ children: ReactNode }> = ({ children }
 };
 
 /**
- * Hook to access progress context
+ * Access progress state and controls.
  *
- * @function useProgress
- * @description Custom hook to access progress state and control methods.
- * Must be used within a ProgressProvider.
- *
- * @returns {ProgressContextType} Progress context value with state and methods
- * @throws {Error} If used outside of ProgressProvider
- *
- * @example
- * ```tsx
- * const { progress, startProgress, updateProgress } = useProgress();
- *
- * // Check if loading
- * if (progress.isLoading) {
- *   console.log(`${progress.operationName}: ${progress.current}/${progress.total}`);
- * }
- * ```
+ * @throws If called outside a {@link ProgressProvider}.
  */
 export const useProgress = (): ProgressContextType => {
   const context = useContext(ProgressContext);
@@ -288,14 +231,9 @@ export const useProgress = (): ProgressContextType => {
 };
 
 /**
- * Access the progress context if one is mounted, else `undefined`.
- *
- * Unlike {@link useProgress} this never throws, so utilities that only *optionally*
- * participate in global progress/cancellation (e.g. `useOktaApi`, which falls back
- * to a local cancellation token) can call it safely outside a
- * {@link ProgressProvider}.
- *
- * @returns The `ProgressContextType`, or `undefined` when no provider is present.
+ * Access the progress context if one is mounted, else `undefined`. Never throws,
+ * so utilities that only optionally participate in global progress — `useOktaApi`
+ * falls back to a local cancellation token — can call it outside a provider.
  */
 export const useProgressOptional = (): ProgressContextType | undefined =>
   useContext(ProgressContext);

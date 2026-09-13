@@ -3,11 +3,10 @@
  * @description Search input for the member list, with a leading icon and a clear button.
  *
  * A thin controlled wrapper over the shared Input; the parent
- * (`MemberExplorer`) owns the value and debounces it before filtering. The
- * clear button is composed through `Input`'s `trailing`/`trailingInteractive`
- * slot rather than layered on top of the field as a separate sibling — that
- * routing is what lets the shared primitive suppress the browser's own
- * `type="search"` cancel-button and avoid a double clear affordance.
+ * (`MemberExplorer`) owns the value and debounces it before filtering. The clear
+ * button goes through `Input`'s `trailing`/`trailingInteractive` slot, which is
+ * what lets the primitive suppress the browser's own `type="search"` cancel
+ * button and avoid a double clear affordance.
  */
 import React from 'react';
 import Input from '../shared/Input';

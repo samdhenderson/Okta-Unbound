@@ -1,14 +1,10 @@
 /**
- * Tests for the org rate-limit threshold probe.
+ * Tests for the org rate-limit threshold probe: one request per org per browser
+ * session, a 403 leaving the configured default in place, and a memoised answer
+ * re-applied after a worker suspension rather than re-asked.
  *
- * The behaviours that matter in the field are all about *not* costing anything
- * and *not* breaking anything: one request per org per browser session, a 403
- * (the ordinary answer for an admin who is not a Super Admin) leaving the
- * configured default exactly where it was, and a memoised answer being
- * re-applied after an MV3 worker suspension rather than re-asked.
- *
- * `ApiScheduler` is faked to its two used methods so these assert the probe's
- * own decisions rather than the scheduler's queueing.
+ * `ApiScheduler` is faked to its two used methods so these assert the probe's own
+ * decisions rather than the scheduler's queueing.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ensureRateLimitThreshold, resetRateLimitThresholdMemo } from './rateLimitThreshold';
@@ -93,8 +89,7 @@ describe('ensureRateLimitThreshold', () => {
 
     expect(setMinRemainingThreshold).not.toHaveBeenCalled();
 
-    // Re-probing per request would spend a request each time to learn the same
-    // thing; the next browser session asks again.
+    // The next browser session asks again.
     ensureRateLimitThreshold(scheduler(), TAB_ID);
     await settle();
     expect(scheduleRequest).toHaveBeenCalledTimes(1);
@@ -129,8 +124,8 @@ describe('ensureRateLimitThreshold', () => {
     await settle();
     expect(scheduleRequest).toHaveBeenCalledTimes(1);
 
-    // An MV3 worker that suspended and woke has a fresh scheduler holding the
-    // configured default again — the memo has to re-apply, not merely suppress.
+    // A worker that suspended and woke has a fresh scheduler holding the
+    // configured default — the memo has to re-apply, not merely suppress.
     setMinRemainingThreshold.mockClear();
     resetRateLimitThresholdMemo(); // clears only the in-flight set, not storage
     ensureRateLimitThreshold(scheduler(), TAB_ID);
@@ -167,10 +162,9 @@ describe('ensureRateLimitThreshold', () => {
   it('never rejects, so an inbound request is never failed by it', async () => {
     scheduleRequest.mockRejectedValue(new Error('boom'));
 
-    // Returns void synchronously — the message handler cannot await it and so
-    // cannot be failed by it. The rejected probe inside is swallowed rather than
-    // orphaned, which vitest enforces for us: an unhandled rejection surfacing
-    // from this file after `settle()` fails the run.
+    // Returns void synchronously, so the message handler cannot be failed by it.
+    // The rejected probe inside is swallowed rather than orphaned; an unhandled
+    // rejection surfacing after `settle()` would fail the run.
     expect(ensureRateLimitThreshold(scheduler(), TAB_ID)).toBeUndefined();
     await settle();
 

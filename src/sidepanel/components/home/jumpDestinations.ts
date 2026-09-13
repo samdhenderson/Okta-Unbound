@@ -3,34 +3,17 @@
  * @description Where each resolvable entity kind sends the reader, and what the
  * row says it will do.
  *
- * The Home tab's jump bar mixes result kinds in one list — a group, the rules
- * that feed it, the user you searched for. A row that does not say where it
- * goes is a guess, so **every result row names its destination on the right
- * edge** (`Groups ›`, `Rules ›`). This module is the mapping behind that label.
+ * The jump bar mixes result kinds in one list, so **every result row names its
+ * destination on the right edge** (`Groups ›`, `Rules ›`). The label is read
+ * from {@link module:sidepanel/tabs}' `TAB_DEFS` rather than written down here,
+ * so a renamed tab cannot leave the rail and the jump row disagreeing.
  *
- * It is the side-panel half of a deliberate split. {@link module:shared/utils/oktaId}
- * classifies an id and knows nothing about tabs, so `src/shared/` stays free of
- * `src/sidepanel/` imports and the ⌘K palette can reuse the classifier. Naming a
- * *destination* is UI knowledge, so it lives here.
- *
- * ## The label is not written down here
- *
- * It is read from {@link module:sidepanel/tabs}' `TAB_DEFS`, the same array the
- * icon rail renders. Writing `'Groups'` in this file would create a second
- * source of truth for a tab's name, and the two would drift the first time a tab
- * was renamed — the rail would say one thing and the jump row another.
- *
- * ## Reachability is decided at render time, not here
- *
- * This table says which tab *owns* a kind. Whether the app can currently open
- * that tab at a specific entity is
- * {@link module:sidepanel/contexts/NavigationContext}'s `canNavigateTo`, which
- * is per-build. Every kind has a handler as of ADR-0062, so it answers `true`
- * for all five today — but a caller still asks both: this module for the
- * destination, the context for whether it is reachable, and degrades the row to
- * an "Open in Okta" link when it is not. Keeping the two apart is what stopped
- * this file from encoding a claim that went stale the moment `app` and `policy`
- * were wired.
+ * The side-panel half of a split: {@link module:shared/utils/oktaId} classifies
+ * an id and knows nothing about tabs, so `src/shared/` stays free of
+ * `src/sidepanel/` imports. This table says which tab *owns* a kind; whether
+ * that tab can currently be opened at a specific entity is
+ * {@link module:sidepanel/contexts/NavigationContext}'s `canNavigateTo`, and a
+ * caller asks both.
  */
 import type { JumpKind, JumpResult } from '../../hooks/useJumpResolver';
 import type { OktaAdminTarget } from '../../../shared/utils/oktaUrl';
@@ -40,14 +23,9 @@ import type { IconType } from '../shared/Icon';
 
 /**
  * Compile-time proof that every {@link JumpKind} is a navigable
- * {@link EntityType}.
- *
- * The two unions are declared independently — one describes what the panel can
- * search for, the other what it can navigate to — and they happen to share
- * spellings. This assignment fails to compile if that stops being true, which is
- * cheaper than discovering it as a silently unreachable row. It is also what
- * made widening `JumpKind` with `policy` safe rather than a guess: `EntityType`
- * already carried `'policy'`, so the proof held on the first compile.
+ * {@link EntityType}. The two unions are declared independently — one is what
+ * the panel can search for, the other what it can navigate to — so this
+ * assignment fails to compile if their spellings diverge.
  */
 const KIND_TO_ENTITY_TYPE: Record<JumpKind, EntityType> = {
   group: 'group',
@@ -67,11 +45,9 @@ export const DESTINATION_TAB: Readonly<Record<JumpKind, TabType>> = {
 };
 
 /**
- * Glyph shown at the head of a jump result row, from the fixed
- * {@link module:sidepanel/components/shared/Icon} registry.
- *
- * These match the rail's own glyphs for the destination tabs, so a row and the
- * tab it opens look like the same place.
+ * Glyph shown at the head of a jump result row, from the
+ * {@link module:sidepanel/components/shared/Icon} registry. These match the
+ * rail's glyphs, so a row and the tab it opens look like the same place.
  */
 export const KIND_ICON: Readonly<Record<JumpKind, IconType>> = {
   group: 'users',
@@ -95,9 +71,8 @@ export const KIND_ICON: Readonly<Record<JumpKind, IconType>> = {
  */
 export function destinationLabel(kind: JumpKind): string {
   const tab = DESTINATION_TAB[kind];
-  // TAB_DEFS is the rail's source of truth and always contains every TabType;
-  // the fallback exists only so a future tab removal degrades to something
-  // readable instead of `undefined`.
+  // TAB_DEFS always contains every TabType; the fallback exists so a future tab
+  // removal degrades to something readable instead of `undefined`.
   return TAB_DEFS.find((def) => def.id === tab)?.label ?? tab;
 }
 
@@ -118,15 +93,13 @@ export function navigationTarget(kind: JumpKind): EntityType {
 /**
  * The Admin Console deep-link target for a resolved row, when one exists.
  *
- * Both palettes degrade an unreachable row to an Okta link rather than a control
- * that only refuses (ADR-0039), and both used to keep their own kind → link-type
- * table. One table is what stops the two from disagreeing — which they would
- * have, because an app link needs a field neither table carried: the app *type*
- * key (`JumpResult.appName`), without which `/admin/app/{name}/instance/{id}`
- * cannot be built.
+ * One table for both palettes, which degrade an unreachable row to an Okta link
+ * rather than a control that only refuses. An app link additionally needs the
+ * app *type* key (`JumpResult.appName`) to build
+ * `/admin/app/{name}/instance/{id}`.
  *
  * `rule` and `policy` return `null`: the Admin Console has no single-entity
- * route for either, and a fabricated one is worse than no link.
+ * route for either.
  *
  * @param result - The resolved row.
  * @returns The target to hand {@link module:shared/utils/oktaUrl.oktaAdminEntityUrl},

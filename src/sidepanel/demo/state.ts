@@ -3,44 +3,19 @@
  * @description The demo org's mutable half: profile edits applied on top of the
  * frozen seed.
  *
- * The reel's Users chapter has to end on a fix landing. An admin corrects a
- * mis-typed `department`, and the group rule that reads it then applies. Nothing
- * about that is filmable against a dataset that is built once and never changes,
- * so this module is where the org stops being a constant.
+ * {@link module:sidepanel/demo/users}'s `demoUsers` stays a deterministic array
+ * built once from a seeded PRNG. Writes accumulate here as a map of per-user
+ * profile patches, and a reader asks for the merged view — so the seed stays
+ * diffable, reset is a `.clear()`, and with no patches applied the merged view
+ * is the seed array itself by identity.
  *
- * ## A patch overlay, not a mutated seed
- *
- * {@link module:sidepanel/demo/users}'s `demoUsers` stays exactly what it was: a
- * deterministic array built once from a seeded PRNG, byte-identical on every run.
- * Writes accumulate here instead, as a map of per-user profile patches, and a
- * reader asks for the merged view.
- *
- * Three things follow from that, and all three are the reason it is a map rather
- * than an in-place edit:
- *
- * - **The seed stays diffable.** A reviewer reading `users.ts` sees the org as
- *   authored, not as some take left it.
- * - **Reset is a `.clear()`**, so a scene that re-mounts between takes is honestly
- *   back where it started rather than approximately so. A demo that carries the
- *   last take's edits into this one produces footage that cannot be reproduced,
- *   and nothing about that looks like an error.
- * - **The untouched path costs nothing.** With no patches applied, the merged
- *   view is the seed array itself, by identity, so every scene that does not
- *   write is exactly as cheap as it was before this module existed.
- *
- * ## The revision counter is the invalidation signal
- *
+ * {@link revision} is the invalidation signal:
  * {@link module:sidepanel/demo/memberships} re-derives every rule-fed group when
- * a profile changes, and it needs to know when to bother. A counter is enough:
- * it is monotonic, it is cheap to compare, and it cannot get out of step with the
- * data the way a boolean dirty flag can when two writes land back to back.
+ * a profile changes, and a monotonic counter cannot get out of step the way a
+ * boolean dirty flag can when two writes land back to back.
  *
- * ## Nothing here ships
- *
- * This module is imported only by the other `demo/` modules and by
- * `scenes.stories.tsx`. Rollup follows the manifest entry graph and nothing there
- * reaches it, so it is not in the extension. It lives under `src` so that tsc,
- * eslint and knip still see it (ADR-0043).
+ * Nothing here ships. Rollup follows the manifest entry graph and nothing there
+ * reaches this module; it lives under `src` so tsc, eslint and knip still see it.
  */
 import type { OktaUser } from '../../shared/types';
 import { demoUsers } from './users';
@@ -71,12 +46,9 @@ function rebuild(): void {
           if (!patch) return user;
           return {
             ...user,
-            // A real `POST /api/v1/users/{id}` moves this, and the panel shows
-            // it. Deliberately the wall clock rather than the dataset's frozen
-            // anchor: every other date in this org is anchored so that two takes
-            // filmed a week apart agree, but this one is produced by an action
-            // the viewer just watched, and freezing it would have the panel
-            // report a live edit as having happened a month ago.
+            // The wall clock, not the dataset's frozen anchor: this date is
+            // produced by an action the viewer just watched, and freezing it
+            // would report a live edit as having happened a month ago.
             lastUpdated: new Date().toISOString(),
             profile: { ...user.profile, ...patch },
           };
@@ -86,10 +58,8 @@ function rebuild(): void {
 }
 
 /**
- * How many writes have been applied.
- *
- * Consumers memoise against this rather than against the user array, whose
- * identity is deliberately stable on the untouched path.
+ * How many writes have been applied. Consumers memoise against this rather than
+ * against the user array, whose identity is stable on the untouched path.
  */
 export function demoRevision(): number {
   return revision;
@@ -111,10 +81,9 @@ export function applyProfilePatch(userId: string, patch: DemoProfilePatch): void
 }
 
 /**
- * Drop every write, returning the org to its authored state.
- *
- * Called from a scene's `beforeEach` alongside the other resets. A take that
- * inherited the previous take's edits would film an org nobody can reproduce.
+ * Drop every write, returning the org to its authored state. Called from a
+ * scene's `beforeEach`: a take that inherited the last take's edits would film
+ * an org nobody can reproduce.
  */
 export function resetDemoWrites(): void {
   if (patches.size === 0) return;

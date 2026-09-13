@@ -3,7 +3,6 @@
  * @description Barrel for the Users feature components (search, profile, memberships, comparison).
  */
 
-// User-related components
 export { default as UserSearchBar } from './UserSearchBar';
 export { default as UserSearchResults } from './UserSearchResults';
 export { default as UserSearchPanel } from './UserSearchPanel';

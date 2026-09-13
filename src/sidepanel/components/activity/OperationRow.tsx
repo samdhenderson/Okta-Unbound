@@ -4,12 +4,9 @@
  * how much of its request budget it has spent, which buckets it is drawing from,
  * and a control that stops it without stopping anything else.
  *
- * The progress bar above can only ever describe one operation, because it tracks
- * a single foreground loop. The scheduler's ledger has no such limit — a
- * background export and a foreground search are two plans side by side — so this
- * row is how the second, third and fourth become visible at all.
- *
- * @see `ADR-0060` — the declared-work ledger these rows render.
+ * The progress bar above tracks a single foreground loop; the scheduler's ledger
+ * has no such limit, so this row is how a second or third concurrent plan
+ * becomes visible at all.
  */
 import React from 'react';
 import type { PlanSummary } from '@/shared/scheduler/plan';
@@ -31,11 +28,8 @@ function bucketLabel(bucket: string): string {
 }
 
 /**
- * The distinct buckets an operation draws from, in declaration order.
- *
- * Which buckets an operation touches is the thing that explains *why* it is
- * slow: a plan waiting on an exhausted `/api/v1/users` is stalled for a reason
- * the bucket rows below already show.
+ * The distinct buckets an operation draws from, in declaration order — which is
+ * what explains why it is slow, against the bucket rows below.
  */
 export function operationBuckets(operation: PlanSummary): string[] {
   const seen = new Set<string>();
@@ -44,12 +38,8 @@ export function operationBuckets(operation: PlanSummary): string[] {
 }
 
 /**
- * How the budget reads: `12 / 50`, and just the spent count when nothing has
- * been estimated at all.
- *
- * The row states the declared total plainly. A floor and a fact are rendered
- * identically — the number shown is the estimate the scheduler currently holds,
- * without a qualifier attached to it.
+ * How the budget reads: `12 / 50`, or just the spent count when nothing has been
+ * estimated. The declared total is stated plainly, with no qualifier.
  */
 export function budgetLabel(operation: PlanSummary): string {
   if (operation.estimated === null) return `${operation.spent}`;

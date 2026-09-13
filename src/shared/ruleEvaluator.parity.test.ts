@@ -5,19 +5,12 @@
  * `tryEvaluateRuleExpression` and of the grammar gate for a broad matrix of
  * expressions, without asserting anything about how those outcomes are reached.
  *
- * Why it exists: the shared-AST refactor — parse each expression ONCE and share
- * the tree between the grammar gate and the evaluation walk, behind a bounded
- * parse memo — had to prove it changed no outcome. It has since landed, and the
- * table now guards the result: `tryEvaluateRuleExpression` is the API membership
- * attribution depends on, so a red row here is a semantic regression in the one
- * place a wrong answer becomes a wrong access decision.
+ * `tryEvaluateRuleExpression` is the API membership attribution depends on, so a
+ * red row here is a semantic regression in the one place a wrong answer becomes a
+ * wrong access decision.
  *
- * Table 2 reached the gate through `canEvaluateClientSide` until ADR-0025 retired
- * that wrapper; it now goes through `parseRuleExpression` + `checkRuleNodeSupport`,
- * which is the same walk over the same memoised parse.
- *
- * It deliberately overlaps `ruleEvaluator.test.ts` in places: that file documents
- * intent case-by-case, this one is an exhaustive table.
+ * It overlaps `ruleEvaluator.test.ts` in places: that file documents intent
+ * case-by-case, this one is an exhaustive table.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -31,11 +24,9 @@ import {
 import type { OktaUser } from './types';
 
 /**
- * The whole-expression grammar gate, rebuilt from the two live entry points that
- * replaced the retired `canEvaluateClientSide` wrapper (ADR-0025).
- *
- * `checkRuleNodeSupport(ast, {})` runs the identical allow-list walk on the
- * identical memoised parse, so every row of table 2 keeps its meaning.
+ * The whole-expression grammar gate, composed from the two live entry points:
+ * `checkRuleNodeSupport(ast, {})` runs the same allow-list walk on the same
+ * memoised parse the evaluator uses.
  */
 const gateAccepts = (expression: string): boolean => {
   const parsed = parseRuleExpression(expression);
@@ -150,11 +141,10 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
     expected: 'no-match',
   },
   {
-    // An attribute this profile does not carry *is* `null` — that is the only way
-    // Okta reports "no value" (ADR-0004) — so it compares rather than declining.
-    // The reading these rows used to pin is what the `user.status` row below now
-    // guards on its own: a top-level field resolves off the user root, and reading
-    // it off the profile is what answered `no-match` for a whole org (D-114).
+    // An attribute this profile does not carry *is* `null` — the only way Okta
+    // reports "no value" (ADR-0004) — so it compares rather than declining. The
+    // `user.status` row below guards the other half: a top-level field resolves
+    // off the user root, not the profile.
     name: 'absent attribute compares equal to null',
     expression: 'user.division == null',
     expected: 'match',
@@ -1229,8 +1219,8 @@ describe('ruleEvaluator parity — grammar gate table', () => {
 //
 // The tables above evaluate every row WITHOUT a group list, where all seven
 // `isMemberOf*` calls are `group-membership-fn`. `isMemberOfGroupNameRegex` is
-// the one whose with-context answer can itself be a decline (ADR-0002), so it
-// gets its own table: gate and outcome are pinned together, both ways round.
+// the one whose with-context answer can itself be a decline, so it gets its own
+// table: gate and outcome are pinned together, both ways round.
 // ---------------------------------------------------------------------------
 
 /** The user's complete membership set, as the group-context option requires. */

@@ -4,33 +4,15 @@
  * rate-limit family drawn as a label line above a full-width track, where the
  * track is that family's *remaining rate-limit budget*.
  *
- * Okta enforces quotas per endpoint family, so "the rate limit" was never one
- * number — `/api/v1/apps` can be exhausted while `/api/v1/groups` sits untouched
- * (ADR-0059). Stacking the families as lanes of identical geometry is what makes
- * them comparable at a glance; a column of differently-shaped cards is not.
+ * Okta enforces quotas per endpoint family, so lanes of identical geometry are
+ * what make the families comparable at a glance. The track's denominator is
+ * `remaining`, never `limit`: running requests fill from the left, queued and
+ * planned work continues as a dashed extension, and the pale tail is the
+ * headroom left once this work drains. Work that exceeds the budget saturates
+ * the track and the tail disappears.
  *
- * ## The track is the budget, not the shape of the work
- *
- * This is the whole point of the lane, and it is the thing an earlier build got
- * backwards (ADR-0072). The fill used to be `n / (active + queued + planned)` —
- * a composition of the *current work*, which meant the track read 100% full
- * whenever anything was running, whether that was four requests against an
- * untouched quota or four hundred against an exhausted one. Headroom, the only
- * quantity a reader can act on, appeared as text riding on the bar.
- *
- * Now the denominator is `remaining`. Running requests fill from the left in
- * solid indigo, queued and planned work continues as a dashed extension, and the
- * pale tail is the headroom that will still be there once this work drains. When
- * the declared work exceeds the remaining budget the track saturates and the
- * tail disappears — which is exactly the picture worth having, because it says
- * *this will not fit*, before the cooldown says it for you.
- *
- * ## A memory must never pass for a reading
- *
- * ADR-0070 keeps a bucket's lane alive for ten minutes after its work drains and
- * retains **only the lane's existence** — a remembered-idle bucket reports true
- * zero counts and a `null` budget. So there are four mutually exclusive forms
- * here, and two of them draw no scale at all:
+ * A remembered-idle bucket reports true zero counts and a `null` budget, so the
+ * lane has four mutually exclusive forms and two of them draw no scale at all:
  *
  * | Form                    | Track                              | Words                         |
  * | ----------------------- | ---------------------------------- | ----------------------------- |
@@ -39,21 +21,9 @@
  * | working, budget unknown | {@link UNKNOWN_HATCH}, whole       | `2 running · 8 queued`        |
  * | at rest                 | empty                              | `at rest · 40s ago`           |
  *
- * No lane ever prints a `remaining/limit` pair. The track carries the budget;
- * the exact figures are on the track's accessible name, where they inform
- * without competing with the shape.
- *
- * ## Colour is not the carrier
- *
- * A gated lane is hatched *and* carries a countdown in words; a low lane carries
- * a literal `low` badge; queued work is separated from running work by pattern
- * axis rather than by tint; and every magnitude on the track is also stated in
- * words on the label line. Nothing here needs hue to be legible, and every
- * pattern is static — one form, no reduced-motion variant.
- *
- * @see `ADR-0060` — the per-bucket state this renders.
- * @see `ADR-0070` — remembered buckets and `lastActiveAt`.
- * @see `ADR-0072` — why the denominator is `remaining`.
+ * No lane prints a `remaining/limit` pair; the exact figures sit on the track's
+ * accessible name. Nothing here needs hue to be legible — every magnitude the
+ * track draws is also stated in words, and every pattern is static.
  */
 import React from 'react';
 import type { BucketState } from '@/shared/scheduler/types';
@@ -65,9 +35,9 @@ export interface BucketRowProps {
   /** The bucket state as published by the scheduler. */
   bucket: BucketState;
   /**
-   * The remaining-percentage at or below which the scheduler starts backing off,
-   * learned from the org's own setting. Passed in rather than hardcoded so the
-   * lane's "low" treatment marks the line the scheduler actually acts on.
+   * The remaining-percentage at or below which the scheduler backs off, learned
+   * from the org's own setting, so the lane's "low" treatment marks the line the
+   * scheduler acts on.
    */
   lowThresholdPercent: number;
   /** Milliseconds since the epoch, supplied by the bar's clock so every lane ticks together. */
@@ -89,16 +59,14 @@ function countdown(ms: number): string {
 /**
  * How long ago something happened, coarsely.
  *
- * @param ms - Elapsed milliseconds. Negative input — clock skew across the
- * worker boundary — reads as `just now` rather than as a negative age, and a
- * non-finite input reads as `recently` rather than as `NaN`.
+ * @param ms - Elapsed milliseconds. Negative input (clock skew across the
+ * worker boundary) reads as `just now`; non-finite input reads as `recently`.
  * @returns A label such as `2m ago`.
  */
 export function sinceLabel(ms: number): string {
-  // `Math.max(0, NaN)` is NaN, so the clamp below does not catch a non-finite
-  // input on its own — every comparison after it is false and the function
-  // falls through to the hours branch, printing `NaNh ago`. Belt and braces
-  // with {@link activeAt}: that guards the timestamp, this guards the clock.
+  // `Math.max(0, NaN)` is NaN, so the clamp below cannot catch a non-finite
+  // input: every later comparison is false and the hours branch prints
+  // `NaNh ago`.
   if (!Number.isFinite(ms)) return 'recently';
   const seconds = Math.max(0, Math.floor(ms / 1000));
   if (seconds < 10) return 'just now';
@@ -110,10 +78,8 @@ export function sinceLabel(ms: number): string {
 
 /**
  * How much of this bucket's quota is left, as a percentage — or `null` when Okta
- * has not reported on it.
- *
- * `null` is not zero. An unobserved bucket has an unknown budget, and colouring
- * it as exhausted would be a lie the user might act on.
+ * has not reported on it. `null` is not zero: an unobserved bucket has an
+ * unknown budget, and colouring it as exhausted would be a claim.
  */
 export function headroomPercent(bucket: BucketState): number | null {
   if (bucket.limit === null || bucket.limit <= 0 || bucket.remaining === null) return null;
@@ -121,21 +87,12 @@ export function headroomPercent(bucket: BucketState): number | null {
 }
 
 /**
- * Whether this bucket carries an activity timestamp we can actually subtract.
+ * Whether this bucket carries an activity timestamp that can be subtracted.
  *
- * `BucketState.lastActiveAt` is typed `number | null`, so in this repo the only
- * two cases are a number and `null`. The value crosses the service-worker
- * boundary to get here, though, and a `!== null` test treats a **missing** field
- * as a present one: `undefined !== null` is `true`, `now - undefined` is `NaN`,
- * and the lane renders `last active NaNh ago`. That is what a panel running
- * ahead of a not-yet-restarted worker produces, and it is the shape any future
- * rename of the field would produce too.
- *
- * So the check is "is this a finite number", not "is this not null". A bucket
- * whose timestamp cannot be read says `at rest` and stops — the same answer as
- * one that never had a timestamp, and the same principle as the rest of this
- * lane: **a memory must never be able to pass for a reading**, and neither may
- * a broken one.
+ * The check is "is this a finite number", not "is this not null": the value
+ * crosses the service-worker boundary, and a **missing** field passes
+ * `!== null`, making `now - undefined` render as `last active NaNh ago`. A
+ * bucket whose timestamp cannot be read says `at rest` and stops.
  */
 export function activeAt(bucket: BucketState): number | null {
   return typeof bucket.lastActiveAt === 'number' && Number.isFinite(bucket.lastActiveAt)
@@ -146,11 +103,8 @@ export function activeAt(bucket: BucketState): number | null {
 /**
  * The denominator the track is drawn against, or `null` when there is none.
  *
- * Deliberately `remaining` and not `limit`: the question a reader is asking of
- * this lane is "will the work I have queued fit in what is left", and scaling to
- * the full quota would answer a different one. A non-positive or unreadable
- * remainder yields `null` — an exhausted bucket has no room to draw work
- * against, and drawing it against zero would divide by it.
+ * `remaining`, not `limit`: the lane answers "will the queued work fit in what
+ * is left". A non-positive or unreadable remainder yields `null`.
  */
 export function budgetDenominator(bucket: BucketState): number | null {
   const { remaining } = bucket;
@@ -165,11 +119,9 @@ export type LaneForm = 'gated' | 'working' | 'unmeasured' | 'at-rest';
  * Widths of the two drawn segments, as CSS percentage strings.
  *
  * Clamped so the pair can never exceed the track: work that overruns the
- * remaining budget saturates the lane and leaves no pale tail, which is the
- * lane's way of saying the declared work does not fit. Returned as strings
- * because they are applied as inline styles — which is also what makes them
- * assertable, since the story runner loads no CSS and a Tailwind class would be
- * invisible to it.
+ * remaining budget saturates the lane and leaves no pale tail. Strings because
+ * they are applied as inline styles, which also makes them assertable in a
+ * story runner that loads no CSS.
  */
 export function laneWidths(
   bucket: BucketState,
@@ -211,8 +163,8 @@ const BucketRow: React.FC<BucketRowProps> = ({ bucket, lowThresholdPercent, now 
   const activeSince = activeAt(bucket);
   const label = bucketLabel(bucket.bucket);
 
-  // The words. Every magnitude the track draws is also stated here, so the lane
-  // is readable with the patterns ignored entirely.
+  // Every magnitude the track draws is also stated here, so the lane is
+  // readable with the patterns ignored entirely.
   const words =
     form === 'gated'
       ? `cooling down · ${countdown(gatedFor)}`
@@ -226,10 +178,9 @@ const BucketRow: React.FC<BucketRowProps> = ({ bucket, lowThresholdPercent, now 
             .filter(Boolean)
             .join(' · ');
 
-  // The exact figures live on the track's accessible name rather than on the
-  // lane, so precision is available without a `480/600` pair competing with the
-  // shape the track exists to show. "not reported" is never a resurrected
-  // reading: a bucket whose window has expired reads exactly like one Okta has
+  // The exact figures live on the track's accessible name, so precision is
+  // available without a `480/600` pair competing with the track's shape. A
+  // bucket whose window has expired reads as "not reported", like one Okta has
   // never spoken about.
   const budgetPhrase =
     bucket.limit === null || bucket.remaining === null

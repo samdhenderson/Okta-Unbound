@@ -3,41 +3,20 @@
  * @description The searchers and fetchers {@link module:sidepanel/hooks/useJumpResolver}
  * runs on — built once, in one place, for every surface that resolves an entity.
  *
- * Two surfaces ask the org the same question: the Home tab's jump bar and the
- * ⌘K palette. They ask it differently — Home is a landing affordance you type
- * into, the palette is a keyboard route you summon over whatever you were
- * doing — but "find me the group called `eng`" has exactly one right answer, and
- * a second implementation of it would drift on the details that matter: which
- * field is the display name, what a rule's status line says, whether a throttled
- * app lookup counts as an absence.
+ * {@link UseEntitySearchSourcesOptions.kinds} is an allow-list: each surface states
+ * what it searches, so adding a kind for the palette does not silently widen the Home
+ * jump bar's fan-out.
  *
- * ## The allow-list is the point
+ * Rules and apps are matched locally against the org snapshot at zero requests. Apps
+ * fall back to Okta's `q=` search while their collection's walk is unfinished, because
+ * a partial snapshot must never read as an absence. Users are never in the snapshot, so
+ * a user search is always live. Policies walk the whole `ACCESS_POLICY` list once,
+ * behind the Policies tab's cache key.
  *
- * {@link UseEntitySearchSourcesOptions.kinds} is not a convenience. Without it
- * this hook would hand every caller every leg, and the day the palette gained
- * apps, rules and policies, Home's jump bar would silently start fanning out
- * over five endpoints per settle instead of two — a cost nobody asked for, in a
- * file nobody edited. Each surface states what it searches, and only that.
- *
- * ## Local first, live only where it has to be
- *
- * Groups, rules and apps are already in the org snapshot (ADR-0040), so rules
- * and apps are matched by {@link OrgEntityIndex.searchByName} at **zero
- * requests**. Apps fall back to Okta's `q=` search when their collection's walk
- * has not finished, because a partial snapshot must never be read as an absence.
- * Users are deliberately not stored at all (ADR-0040 §5), so a user search is
- * always live. Policies are live too, but only once: the whole `ACCESS_POLICY`
- * list is walked behind the Policies tab's own cache key, so whichever surface
- * asks first pays, and every later search filters what is already in hand.
- *
- * ## Stability
- *
- * `searchers` is memoized because `useJumpResolver` depends on its identity —
- * see that module's contract. **Callers must pass a module-level constant for
- * `kinds`**; an inline array literal is a fresh reference every render and
- * defeats the memo, turning one search per settle into one search per render of
- * the host component. `fetchers` needs no such guarantee: it is only ever
- * reached from `submit`, an event handler.
+ * `searchers` is memoized because `useJumpResolver` depends on its identity. **Callers
+ * must pass a module-level constant for `kinds`**; an inline array literal defeats the
+ * memo and turns one search per settle into one per render. `fetchers` needs no such
+ * guarantee — it is only reached from `submit`, an event handler.
  */
 import { useMemo } from 'react';
 import { useEntityNavigation } from '../contexts/NavigationContext';
@@ -53,11 +32,8 @@ import type { OktaPolicyListItem } from '../../shared/schemas/okta';
 import type { OktaPolicyType } from './useOktaApi/policyOperations';
 
 /**
- * The slice of {@link module:sidepanel/hooks/useOktaApi} this hook reads.
- *
- * Declared structurally rather than as the facade's own type so a test can pass
- * eight functions instead of standing up the whole client, and so adding a
- * searcher is visibly a change to this contract.
+ * The slice of {@link module:sidepanel/hooks/useOktaApi} this hook reads. Declared
+ * structurally so a test can pass eight functions instead of the whole client.
  */
 export interface EntitySearchApi {
   /** Type-ahead group search (`q=`). */
@@ -75,10 +51,8 @@ export interface EntitySearchApi {
     }>
   >;
   /**
-   * Type-ahead app search (`q=`), used only when the snapshot cannot answer.
-   *
-   * `name` is the app *type* key, not the label: a row the surface cannot
-   * navigate to is offered as an Admin Console link instead, and that route is
+   * Type-ahead app search (`q=`), used only when the snapshot cannot answer. `name` is
+   * the app *type* key, not the label — the Admin Console route is
    * `/admin/app/{name}/instance/{id}`.
    */
   searchApps: (query: string) => Promise<Array<{ id: string; label: string; name?: string }>>;
@@ -104,12 +78,9 @@ export interface EntitySearchApi {
     | { kind: 'failed'; status: number }
   >;
   /**
-   * By-id rule lookup.
-   *
-   * `status` is required and typed to the union, not `string | undefined`: the one
-   * supplier parses the response with `oktaGroupRuleSchema`, so a rule that reaches
-   * here has a status Okta stated. That is what lets the row's label be decided by an
-   * exhaustive switch with no "unknown status" arm to invent a word for (D-085).
+   * By-id rule lookup. `status` is required and typed to the union: the one supplier
+   * parses the response with `oktaGroupRuleSchema`, so the row's label can be decided
+   * by an exhaustive switch with no "unknown status" arm (D-085).
    */
   getRawGroupRule: (
     id: string,
@@ -138,11 +109,8 @@ export interface EntitySearchSources {
 }
 
 /**
- * Most policy rows one search returns.
- *
- * The same 20 the live `q=` searches cap at, applied here by hand because the
- * filtering is local: without it a one-letter-over-the-floor query could return
- * every policy in the org and bury the other sections.
+ * Most policy rows one search returns. Matches the live `q=` searches' cap, applied by
+ * hand because the filtering is local.
  */
 const POLICY_RESULT_LIMIT = 20;
 
@@ -154,16 +122,12 @@ function userName(user: { firstName?: string; lastName?: string; login: string }
 /**
  * Build the searchers and fetchers for one entity-resolving surface.
  *
- * @param options - See {@link UseEntitySearchSourcesOptions}.
- * @returns See {@link EntitySearchSources}.
- *
  * @example
  * ```ts
  * // Module scope — an inline literal here would defeat the memo.
  * const HOME_JUMP_KINDS = ['group', 'user'] as const;
  *
  * const { searchers, fetchers } = useEntitySearchSources({ api, index, kinds: HOME_JUMP_KINDS });
- * const jump = useJumpResolver({ index, searchers, fetchers, enabled: isActive });
  * ```
  */
 export function useEntitySearchSources({
@@ -179,9 +143,8 @@ export function useEntitySearchSources({
   const searchers = useMemo(() => {
     const built: Partial<Record<JumpKind, (query: string) => Promise<JumpResult[]>>> = {};
 
-    // Both gates, ANDed: the surface has to want the kind, and the build has to
-    // be able to open it. Searching for something that cannot be pressed
-    // produces a row that only refuses — ADR-0039's "no verb without a wire".
+    // Both gates, ANDed: the surface has to want the kind, and the build has to be
+    // able to open it. A row that cannot be pressed is a row that only refuses.
     const wants = (kind: JumpKind) =>
       kinds.includes(kind) && nav.canNavigateTo(navigationTarget(kind));
 
@@ -214,10 +177,8 @@ export function useEntitySearchSources({
     if (wants('app')) {
       built.app = async (query) => {
         const local = searchByName('app', query);
-        // A finished walk is the whole app inventory, so asking Okta as well
-        // would spend a request to be told what is already on screen. An
-        // unfinished one cannot be trusted to be missing nothing, so it is
-        // topped up rather than presented as the answer.
+        // A finished walk is the whole app inventory; an unfinished one cannot be
+        // trusted to be missing nothing, so it is topped up rather than published.
         if (isAuthoritative('app')) return local;
         const seen = new Set(local.map((row) => row.id));
         const live = (await searchApps(query))
@@ -229,10 +190,9 @@ export function useEntitySearchSources({
 
     if (wants('policy')) {
       built.policy = async (query) => {
-        // `/api/v1/policies` takes no `q=`, so the only way to search a policy
-        // name is to hold the list. Read through the Policies tab's own cache
-        // key so the walk is paid at most once a session by whichever surface
-        // asks first, and `getOrFetch` coalesces two surfaces asking at once.
+        // `/api/v1/policies` takes no `q=`, so searching a policy name means holding
+        // the list. Read through the Policies tab's cache key so the walk is paid
+        // once a session; `getOrFetch` coalesces two surfaces asking at once.
         const policies = await getOrFetch<OktaPolicyListItem[]>(POLICIES_CACHE_KEY, () =>
           listPolicies(AUTH_POLICY_TYPE),
         );
@@ -278,11 +238,9 @@ export function useEntitySearchSources({
         ? { kind: 'user', id: user.id, name: userName(user), secondary: user.email || user.login }
         : null;
     },
-    // The only fetcher that can tell "Okta says no such app" apart from "we
-    // never got an answer" (`AppLookup`, D-007a). `null` here means the caller
-    // reports an authoritative absence, so only a real 404 may return it —
-    // a throttled or unauthenticated lookup throws instead, and `useJumpResolver`
-    // renders it as the error it is rather than as a missing app.
+    // The only fetcher that tells "Okta says no such app" apart from "we never got an
+    // answer" (`AppLookup`, D-007a). `null` is an authoritative absence, so only a real
+    // 404 returns it; a throttled or unauthenticated lookup throws instead.
     app: async (id) => {
       const lookup = await getAppById(id);
       switch (lookup.kind) {
@@ -298,10 +256,8 @@ export function useEntitySearchSources({
         case 'session-expired':
           throw new Error('Your Okta session has expired. Sign in again on the Okta tab.');
         case 'failed':
-          // Deliberately not "could not reach Okta": this arm also covers 403 and
-          // 429, where Okta answered and the answer was no. Say only what is true
-          // of every arm — the lookup did not complete — rather than asserting a
-          // connectivity failure that did not happen.
+          // Not "could not reach Okta": this arm also covers 403 and 429, where Okta
+          // answered. Say only what is true of every arm — the lookup did not complete.
           throw new Error('Could not look that app up. Try again.');
       }
     },
@@ -312,8 +268,8 @@ export function useEntitySearchSources({
             kind: 'rule',
             id: rule.id,
             name: rule.name || rule.id,
-            // Exhaustive over the status union, so an INVALID rule reads
-            // *Broken* rather than defaulting into *Active* (D-085).
+            // Exhaustive over the status union, so an INVALID rule reads *Broken*
+            // rather than defaulting into *Active* (D-085).
             secondary: ruleSearchSecondary(rule.status),
           }
         : null;

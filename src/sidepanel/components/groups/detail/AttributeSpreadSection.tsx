@@ -3,27 +3,13 @@
  * @description The Insights tab's ranked stack of attribute cards, and the gate
  * in front of the roster it needs.
  *
- * Split out of {@link module:sidepanel/components/groups/detail/GroupInsightsPane}
- * once ranking joined the load gate in one section: the pane owns the three
- * sections and the one reveal modal, and this owns which card is worth reading
- * first.
+ * Rule coupling ranks but never partitions: {@link rankAttributes} weights
+ * near-duplicate spellings 4, a hidden tail carrying a fifth of the group 2, and
+ * rule coupling 1, so an attribute spelled two ways outranks an immaculate one
+ * that merely feeds a rule.
  *
- * ## Rule coupling ranks, it does not partition
- *
- * {@link rankAttributes} orders by three signals — near-duplicate spellings
- * (weight 4), a hidden tail carrying a fifth of the group or more (2), and rule
- * coupling (1). Coupling is deliberately the lightest. An attribute spelled two
- * ways outranks an immaculate one that merely feeds a rule, because the drift is
- * what will break the rule; the partition this replaced sorted the mis-spelled
- * attribute *last*, precisely because nobody had written a rule against it yet.
- *
- * ## One anatomy on both sides of the split
- *
- * Attributes with no signal still render, in the identical card, under a
- * **Nothing flagged** rule. The rule is a label on the *order*, not a second
- * card shape: a reader learns one anatomy and reads the stack top to bottom, and
- * nothing about the quiet attributes is asserted beyond "today, nothing here is
- * worth your attention".
+ * Attributes with no signal render in the identical card under a **Nothing
+ * flagged** rule — a label on the *order*, not a second card shape.
  */
 import React, { useId, useMemo } from 'react';
 import { AlertMessage, Button, DetailSection, Eyebrow, LoadingSpinner } from '../../shared';

@@ -1,42 +1,18 @@
 /**
  * @module sidepanel/components/shared/InsightCard
  * @description The anatomy every card on an insights surface shares: a name, the
- * badges saying why it ranks where it does, a headline that reads without a
- * click, and one disclosure holding the detail.
+ * badges saying why it ranks where it does, a headline that reads without a click,
+ * and one disclosure holding the detail.
  *
- * Extracted from `AttributeHealthCard`, which was the only card with this shape
- * until the MFA coverage scan grew from one sentence into a pair of reports. The
- * two now describe different subjects with the same anatomy, which is the point:
- * a reader learns one card and reads the whole surface with it.
- *
- * ## One anatomy, ranked
- *
- * Severity is carried by **order** and by **badges**, never by giving a flagged
- * card a different shape. A second card shape for "bad" ones would mean a reader
- * learns two layouts and then has to diff them; it also quietly asserts that the
- * quiet ones are a different kind of thing, when the only difference is that
- * today nothing is wrong with them.
- *
- * ## The badges survive the collapse
- *
- * `badges` render in **both** stages. A collapsed card that hid its reasons would
- * leave the ranking looking arbitrary: the reader sees an order with no visible
- * cause and has to open cards to find out why. Each badge should be a phrase
- * rather than a bare number, and none of them should depend on its colour to be
- * understood.
- *
- * ## The disclosure is a real control
+ * Severity is carried by order and by badges, never by giving a flagged card a
+ * different shape. Badges render in both stages, so a collapsed card still shows
+ * why it ranks where it does.
  *
  * The header is covered by a {@link StretchedButton} carrying `aria-expanded` and
- * `aria-controls` — a real `<button>`, focusable, Enter/Space operable. The
- * overlay is scoped to the header, not the whole card, so clicking inside the
- * body it just opened does not collapse it. The body stays mounted and `inert`
- * while collapsed, so nothing inside it resets when a reader folds the card.
- *
- * The control's name carries its **subject**, not just its verb: a surface
- * renders a grid of these, and `aria-describedby` is a description rather than a
- * name — so without the subject every card's control would be called the same
- * thing in a list of names.
+ * `aria-controls`; the overlay is scoped to the header, not the whole card, so a
+ * click inside the opened body does not collapse it. The body stays mounted and
+ * `inert` while collapsed, so folding a card resets nothing. The control's name
+ * carries its subject, since a surface renders a grid of these.
  */
 import React, { useId, useState } from 'react';
 import ListRow from './ListRow';
@@ -61,9 +37,8 @@ export interface InsightCardProps {
    */
   revealName: string;
   /**
-   * Why this card ranks where it does. Rendered in **every** stage, collapsed
-   * included. Omit when nothing is flagged — an empty strip is an answer, and
-   * renders as no strip rather than as an empty one.
+   * Why this card ranks where it does. Rendered in every stage, collapsed included.
+   * Omit when nothing is flagged — that renders as no strip, not an empty one.
    */
   badges?: React.ReactNode;
   /**
@@ -114,9 +89,8 @@ const InsightCard: React.FC<InsightCardProps> = ({
       headerClassName="relative"
       body={
         // `.disclose` animates `grid-template-rows` 0fr → 1fr with no JS
-        // measurement — and honours reduced motion through the global token
-        // contract rather than a check here. `inert` keeps the closed body out of
-        // the tab order and the accessibility tree.
+        // measurement; `inert` keeps the closed body out of the tab order and the
+        // accessibility tree.
         <div id={bodyId} className="disclose" data-open={expanded} inert={!expanded || undefined}>
           <div>
             <div className="space-y-3 border-t border-neutral-100 px-(--sp-card) pb-(--sp-card) pt-3">
@@ -147,8 +121,8 @@ const InsightCard: React.FC<InsightCardProps> = ({
           />
         </div>
 
-        {/* Stage one keeps the badges. Without them the order the surface put
-          these cards in has no visible cause. */}
+        {/* Kept when collapsed: without them the surface's ordering has no
+            visible cause. */}
         {badges}
 
         {headline}

@@ -2,37 +2,14 @@
  * @module sidepanel/components/users/comparison/ComparisonTabBar
  * @description Tab bar (Overview / Groups / Apps / Attributes) for the comparison surface.
  *
- * ## A description of four tabs, not a second tab bar
+ * A description of four tabs, not a second tab bar: shared {@link Tabs} owns the
+ * roving `tabindex` and Arrow/Home/End behaviour, and these four take its default
+ * `underline` variant with no glyphs, like every other section strip.
  *
- * This was a hand-rolled `role="tablist"` whose container, active and inactive
- * class strings were near-verbatim copies of shared {@link Tabs}. The copy left
- * behind the one part of a tab bar that is not styling: `Tabs` implements roving
- * `tabindex` and Arrow/Home/End, and the fork implemented **no keyboard
- * navigation at all**, so a keyboard user could reach this strip and then not
- * move inside it. What is left here is the description of these four tabs: four
- * labels, and nothing else.
- *
- * ## The same strip the rest of the app uses
- *
- * These four are section navigation over one entity — the same job
- * `UserDetailPanel` and `GroupDetailView` do — so they take `Tabs`' default
- * `underline` variant and, like every other section strip in the panel, carry no
- * glyphs.
- *
- * ## Four labels, no glyphs and no badges — measured against the 360px floor
- *
- * A 360px side panel gives this strip 328px of track. Four labels carrying both
- * a glyph and a reserved two-digit diff badge measured **489px**; dropping the
- * glyphs took it to 401px, still overflowing. Labels alone measure 292px and
- * fit, so all four sections stay reachable without scrolling at the width the
- * panel can actually be dragged to.
- *
- * The diff counts are what paid for it. They are not lost: each tab states its
- * own difference count in its body on arrival, which is where the number is
- * legible next to the items it counts rather than compressed into a pill. That
- * also retires the badge-reservation problem the pills created — three counts
- * landing together when the comparison resolves, shoving three labels sideways
- * in one frame (`D-053e`).
+ * **Labels only, no glyphs and no badges.** A 360px panel gives this strip 328px
+ * of track; four labels with a glyph and a reserved two-digit badge measure
+ * 489px, labels alone 292px. Each tab states its own difference count in its body
+ * instead, where the number sits next to the items it counts.
  */
 import React from 'react';
 import { Tabs } from '../../shared';

@@ -4,29 +4,18 @@
  * draft {@link ProfileDisplayConfig}, the verbs that transform it, and the
  * pointer/keyboard reorder machine that drives them.
  *
- * Three decisions shape this hook.
+ * The draft is local until Done: {@link ProfileDisplayEditorApi.commit} hands the
+ * whole config back, {@link ProfileDisplayEditorApi.cancel} throws it away, and
+ * `Reset to default` acts on the draft too. Nothing persists before Done.
  *
- * **The draft is local until Done.** The configuration modal this replaces wrote
- * live — every click landed in IndexedDB. Here the admin edits a copy:
- * {@link ProfileDisplayEditorApi.commit} hands the whole config back,
- * {@link ProfileDisplayEditorApi.cancel} throws it away, and `Reset to default`
- * acts on the draft too, so it stays undoable until Done.
+ * Every transform lives in `profileDisplayOps`. This hook decides when a move
+ * happens and says what happened; what a move means is a pure function, which is
+ * what makes a pointer drop and an arrow-key press the same edit. Both publish the
+ * same {@link ProfileDisplayEditorApi.announcement} for an `aria-live` region.
  *
- * **Every transform lives in `profileDisplayOps`.** This hook holds no placement
- * rules of its own — it decides *when* a move happens and says what happened;
- * what a move means is a pure function next to the pane. That is also what makes
- * a pointer drop and an arrow-key press provably the same edit.
- *
- * **Reordering is dual-input by construction.** A drag ends in
- * {@link ProfileDisplayEditorApi.place}; a keyboard lift steps through
- * `stepAttribute`/`moveCategory`; both publish the same
- * {@link ProfileDisplayEditorApi.announcement} for an `aria-live` region. A
- * pointer-only reorder would be unusable with a screen reader, and a silent
- * keyboard reorder would be unverifiable with one.
- *
- * Security: category names, attribute names and attribute values are untrusted
- * tenant data and frequently PII. Nothing here logs, and nothing leaves the hook
- * but the config the caller passed in, transformed.
+ * Category names, attribute names and attribute values are untrusted tenant data
+ * and frequently PII: nothing here logs, and nothing leaves the hook but the config
+ * the caller passed in, transformed.
  */
 // `React` as a type-only import, and the DOM event types spelled `globalThis.*`:
 // neither is in the ESLint DOM globals allow-list in `eslint.config.js`.
@@ -262,9 +251,9 @@ export function useProfileDisplayEditor({
   onCommit,
   onCancel,
 }: UseProfileDisplayEditorOptions): ProfileDisplayEditorApi {
-  // Seeded once: the editor mounts when customize mode opens and unmounts when it
-  // closes, so a later change to `config` would be the caller echoing back the
-  // draft it was just handed — re-seeding on it would clobber the edit.
+  // Seeded once: the editor mounts when customize mode opens, so a later change to
+  // `config` is the caller echoing back the draft it was handed, and re-seeding on
+  // it would clobber the edit.
   const [draft, setDraft] = useState<ProfileDisplayConfig>(config);
   const [drag, setDrag] = useState<EditorDrag | null>(null);
   const [dropTarget, setDropTarget] = useState<EditorDropTarget | null>(null);
@@ -272,10 +261,9 @@ export function useProfileDisplayEditor({
   const [announcement, setAnnouncement] = useState('');
   const [isPointerSession, setIsPointerSession] = useState(false);
 
-  // Mirrors, so the window listeners can be attached once per pointer session
-  // instead of being torn down and rebuilt on every pointermove. Written in an
-  // effect rather than during render: a ref is not render state, and the only
-  // readers are event handlers, which run after the effect has flushed.
+  // Mirrors, so the window listeners attach once per pointer session rather than
+  // being rebuilt on every pointermove. Written in an effect, not during render:
+  // the only readers are event handlers, which run after the effect flushes.
   const draftRef = useRef(draft);
   const dragRef = useRef(drag);
   const dropTargetRef = useRef(dropTarget);

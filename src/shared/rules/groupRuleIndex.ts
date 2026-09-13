@@ -11,12 +11,9 @@
  *   to *decide* the rule rather than populated by it. This drives
  *   `usedInRuleCount`.
  *
- * These are deliberately separate: a group referenced in a condition is NOT fed
- * by that rule, so folding the two together would wrongly suppress the orphan
- * signal. This module turns a loaded rule list into per-group tallies
- * for both axes, filling in fields the group mapper leaves at their defaults.
- * Keeping it pure lets the Groups loader attribute rules from the shared
- * {@link RulesCache} without an extra API call.
+ * They stay separate: a group referenced in a condition is NOT fed by that rule, so
+ * folding the two together would suppress the orphan signal. Pure, so the Groups
+ * loader can attribute rules from the shared `RulesCache` with no extra API call.
  *
  * @see {@link countRulesByGroup}
  * @see {@link countReferencedGroups}
@@ -76,9 +73,8 @@ function readStringLiteral(
 
 /**
  * Extract the group ids a condition expression references via its id-taking
- * membership functions. Scans the argument lists quote-aware (rather than
- * substring-matching the raw text) so quoted parentheses/commas can't confuse
- * it; unrelated string literals elsewhere in the expression are ignored.
+ * membership functions. Scans argument lists quote-aware, so quoted
+ * parentheses/commas cannot confuse it and unrelated literals are ignored.
  *
  * @param expression - A rule's raw condition expression (may be empty/undefined).
  * @returns The distinct referenced group ids, in first-seen order.
@@ -153,11 +149,10 @@ export function countReferencedGroups(rules: readonly RuleAttribution[]): Map<st
  * Fill in each group's rule-attribution fields from a loaded rule list.
  *
  * `hasRules`/`ruleCount` reflect only the **assigned-by** (feeding) rules, so the
- * downstream "no feeding rule" orphan signal stays accurate; `usedInRuleCount`
- * separately reflects the **used-in** (referenced-in-condition) rules. Returns a
- * new array of new group objects (never mutates the inputs). A group with no
- * relation gets `0`s — only an *accurate* "no rule feeds this" once the caller
- * actually has the rules loaded, which the loader tracks separately.
+ * orphan signal stays accurate; `usedInRuleCount` reflects the **used-in** ones.
+ * Never mutates the inputs. A group with no relation gets `0`s, which is an
+ * accurate "no rule feeds this" only once the rules are loaded — the loader tracks
+ * that separately.
  *
  * @param groups - The group summaries to annotate.
  * @param rules - The loaded rules (target `groupIds` + `conditionExpression`).

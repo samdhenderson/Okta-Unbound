@@ -3,36 +3,24 @@
  * @description The confirm step for the Group Detail rung's *Create feeding rule* verb.
  *
  * A pure view over {@link module:sidepanel/hooks/useCreateFeedingRule}: the two
- * draft fields (rule name, match expression), the plain-language statement of
- * what a rule does that a second press cannot take back, and the confirm/cancel
- * footer. Every control comes from the shared barrel, and the dialog mechanics —
- * `role="dialog"`, `aria-modal`, focus trap, focus restore, Escape — are the
- * shared `Modal`'s.
+ * draft fields, the plain-language statement of what a second press cannot take
+ * back, and the confirm/cancel footer. The dialog mechanics are the shared
+ * `Modal`'s.
  *
- * ## Three things it says, and why each is there
- *
- * 1. **The consequence.** "A rule grants memberships as it matches, and deleting
- *    it later does not take those memberships back." ADR-0039 asks an
- *    irreversible verb to name what changes and the state it leaves behind, not
- *    to restate its own label.
- * 2. **The mitigation, stated rather than assumed.** Okta creates a rule
- *    `INACTIVE`; nobody is added until it is activated. Leaving that out would
- *    make the consequence read as immediate, which it is not.
- * 3. **What is not predicted.** How many people the rule will place in the group
- *    is *not predicted here*, and the sentence says why (this rung has evaluated
- *    the expression against nobody; Okta decides who matches, applies rules
- *    asynchronously, and honours exclusions this panel cannot see). Under
- *    ADR-0036 a withheld prediction is a peer of an answer and always carries
- *    its reason — a count invented from an inventory we do not hold would be the
- *    assertion that ADR forbids.
+ * Three things it says. **The consequence** — a rule grants memberships as it
+ * matches, and deleting it later does not take them back. **The mitigation** —
+ * Okta creates the rule `INACTIVE`, so nobody is added until it is activated;
+ * without it the consequence reads as immediate. **What is not predicted** — how
+ * many people the rule will place in the group, with the reason stated, because
+ * this panel has evaluated the expression against nobody and Okta honours
+ * exclusions it cannot see.
  *
  * The expression notice is `warning`, never `danger`, and never disables the
  * confirm: this panel parses a documented subset of Okta EL, so "could not read
- * that" is a fact about the panel and not a verdict on the rule (ADR-0017).
+ * that" is a fact about the panel, not a verdict on the rule.
  *
- * On success the dialog does not simply close. It reports the created rule and
- * offers the jump to it, because activating it is a separate, deliberate step
- * and the reader is the one who has to take it.
+ * On success the dialog reports the created rule and offers the jump to it,
+ * because activating it is a separate step the reader has to take.
  */
 import React from 'react';
 import { AlertMessage, Button, Input, Modal, Textarea } from '../../shared';
@@ -71,8 +59,8 @@ export interface CreateFeedingRuleModalProps {
   onConfirm: () => void;
   /**
    * Deep-links the created rule in the Rules tab, where it is activated. Absent
-   * on a surface with no Rules tab to jump to, in which case no jump control is
-   * rendered rather than a dead one (ADR-0039).
+   * on a surface with no Rules tab, where no jump control is rendered rather
+   * than a dead one.
    */
   onNavigateToRule?: (ruleId: string) => void;
 }
@@ -80,8 +68,6 @@ export interface CreateFeedingRuleModalProps {
 /**
  * The create-feeding-rule dialog: draft, consequence, confirm — then the created
  * rule and the way to activate it.
- *
- * @param props - See {@link CreateFeedingRuleModalProps}.
  */
 const CreateFeedingRuleModal: React.FC<CreateFeedingRuleModalProps> = ({
   isOpen,
@@ -179,10 +165,8 @@ const CreateFeedingRuleModal: React.FC<CreateFeedingRuleModalProps> = ({
             <AlertMessage message={{ text: expressionNotice, type: 'warning' }} />
           )}
 
-          {/*
-            The consequence, the mitigation and the withheld prediction, in that
-            order — see the module doc for why each one is here.
-          */}
+          {/* The consequence, the mitigation and the withheld prediction, in
+            that order — see the module doc. */}
           <div className="space-y-(--sp-field) rounded-md border border-neutral-200 p-(--sp-card)">
             <p className="text-xs text-danger-text">
               A rule grants memberships as it matches, and deleting it later does not take those

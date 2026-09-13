@@ -4,70 +4,29 @@
  * user's profile, in the admin's own categories and order, with the rules that
  * read them marked.
  *
- * ## The pane's argument
+ * Attributes are the evidence group rules read to grant access, so a `{n} rules`
+ * chip sits beside any value a currently granting rule consults
+ * (`profileRuleReads`), and the header counts "read by rules that grant access"
+ * beside the plain attribute count.
  *
- * `UserProfileCard`, which this replaces, was a data dump: fixed two-column tiles
- * that truncated the addresses and logins an admin came to read, hid every empty
- * attribute so "does this org even define X?" was unanswerable, and hard-coded
- * its own labels and section names so no two orgs' vocabularies fitted it.
+ * It renders and holds no configuration: `attributes` and `config` arrive as
+ * props, and the save confirmation is mounted by
+ * {@link module:sidepanel/components/users/UserDetailPanel} — `Save` only calls
+ * {@link ProfileEditControls.onSave}.
  *
- * The argument here is different. **Attributes are the evidence group rules read
- * to grant access**, so a `{n} rules` chip sits beside any value a currently
- * granting rule consults (`profileRuleReads`). That chip is what turns a list of
- * strings into an explanation of this person's access — and it is why the header
- * counts "read by rules that grant access" beside the plain attribute count.
- *
- * ## It renders; it does not fetch, and it holds no configuration
- *
- * `attributes` and `config` arrive as props rather than being pulled from
- * `allProfileAttributes` / `useProfileDisplayConfig` inside the component. That
- * keeps the pane pure and story-able, and follows `docs/components.md`'s "list
- * rows derive; they never fetch" — the rung above owns the hooks.
- *
- * The one dialog left in the picture is the save confirmation: `Save` calls
- * {@link ProfileEditControls.onSave}, and {@link
- * module:sidepanel/components/users/UserDetailPanel} mounts the modal. A pane
- * that owned a live-write confirmation could not be rendered in a story without
- * one.
- *
- * ## Three modes, two of them editors
- *
- * Display customization used to be a modal over this pane. It is now
- * `ProfileDisplayEditor`, rendered **here, in place of the section list**, so
- * the categories being dragged are the categories on screen rather than a
- * second copy of them in a dialog. The pane still holds no configuration state:
- * the editor owns a local draft and hands the **whole** config back through
- * {@link ProfileDisplayCustomizeControls.onCommit} on Done, so a Cancel leaves
- * nothing behind and a commit can never be a one-key patch.
- *
- * That makes value-editing and display-customizing mutually exclusive — both
- * take over the same rows — which is why the header omits the gear mid-draft
- * and the Edit button while customizing.
- *
- * ## Editing
+ * Display customization renders `ProfileDisplayEditor` **here, in place of the
+ * section list**. The editor owns a local draft and hands the **whole** config
+ * back through {@link ProfileDisplayCustomizeControls.onCommit} on Done. That
+ * makes value-editing and display-customizing mutually exclusive, since both take
+ * over the same rows.
  *
  * The pane is editable when the rung hands it {@link UserProfilePaneProps.edit}
- * and {@link UserProfilePaneProps.cells}. Neither is state it owns: the draft,
- * the diff and the write all live in
- * {@link module:sidepanel/hooks/useProfileEdit}, and the pane's only
- * contribution is where the controls appear. An attribute with a cell renders
- * its `<dd>` through `ProfileEditCell`; every other attribute renders exactly as
- * it does in read mode.
+ * and {@link UserProfilePaneProps.cells}; the draft, diff and write live in
+ * {@link module:sidepanel/hooks/useProfileEdit}. Grouping lives in
+ * `profileAttributeBlocks`, so this file holds state and chrome only.
  *
- * The grouping itself lives in `profileAttributeBlocks` — a pure module beside
- * this one, mirroring `profileAttributes` and `profileRuleReads` — so this file
- * holds state and chrome only.
- *
- * The filter text and the pill live in local state on purpose. Panes are hidden
- * rather than unmounted (ADR-0016/ADR-0018), so a filter typed here survives a
- * trip to the Groups pane and back without any of it being persisted.
- *
- * ## Security
- *
- * Every value on screen is end-user-controllable tenant data and frequently PII.
- * It is rendered through React's escaping only — `dangerouslySetInnerHTML` and
- * hand-built HTML strings are banned — and **nothing here logs**: not a value,
- * not an attribute name, not a rule name.
+ * Filter text and pill are local state: panes are hidden rather than unmounted, so
+ * a filter typed here survives a trip to another pane and back.
  */
 import React, { useMemo, useState } from 'react';
 import { Badge, EmptyState, Eyebrow, FilterPill, IconButton, Input, Skeleton } from '../shared';
@@ -87,20 +46,14 @@ import type { AttributeEditCell } from '../../hooks/useProfileEdit';
 export interface UserProfilePaneProps {
   /**
    * Every attribute of this user's profile from `allProfileAttributes` — empty
-   * ones included, already filtered for security-sensitive keys. The pane decides
-   * what to *show*; it never decides what exists.
+   * ones included, already filtered for security-sensitive keys.
    */
   attributes: readonly AttributeDescriptor[];
-  /**
-   * The admin's reconciled display configuration from `useProfileDisplayConfig`:
-   * layout, the category list and its order, per-attribute placement, and the
-   * four display toggles.
-   */
+  /** The admin's reconciled display configuration from `useProfileDisplayConfig`. */
   config: ProfileDisplayConfig;
   /**
-   * Attribute Okta name to the names of the rules that read it *and* currently
-   * grant this user access, from `profileRuleReads`. Attributes absent from the
-   * map carry no chip; the map is never expected to hold an empty array.
+   * Attribute Okta name → the names of the rules that read it *and* currently
+   * grant this user access. Attributes absent from the map carry no chip.
    */
   ruleReads: Record<string, string[]>;
   /**
@@ -111,9 +64,8 @@ export interface UserProfilePaneProps {
   /** Render placeholders instead of the list while the profile/schema loads. */
   isLoading?: boolean;
   /**
-   * The pane-level edit verbs and the state deciding which of them show. Absent
-   * on a surface that does not offer editing at all — a story, or a rung with no
-   * connected Okta tab.
+   * The pane-level edit verbs and the state deciding which of them show. Absent on
+   * a surface that does not offer editing at all.
    */
   edit?: ProfileEditControls;
   /**
@@ -132,16 +84,6 @@ function fieldCountLabel(count: number): string {
 /**
  * The user's profile attributes, grouped the way this admin reads profiles, with
  * the rules that read them marked.
- *
- * @example
- * ```tsx
- * <UserProfilePane
- *   attributes={allProfileAttributes(user, schema)}
- *   config={config}
- *   ruleReads={profileRuleReads(rules, user, memberships)}
- *   customize={customizeControls}
- * />
- * ```
  */
 const UserProfilePane: React.FC<UserProfilePaneProps> = ({
   attributes,
@@ -158,11 +100,10 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
   const isCustomizing = customize?.isCustomizing ?? false;
 
   /**
-   * Entering customize mode drops the `Used by rules` pill, and the editor is
-   * never told about it: an editor that can only file the attributes some rule
-   * happens to read would silently refuse to file the rest. The text filter is
-   * carried in, because there it is a *find* — the editor honours it, and says
-   * so by disabling its drag handles while it is set.
+   * Entering customize mode drops the `Used by rules` pill: an editor scoped to
+   * the attributes some rule reads could not file the rest. The text filter is
+   * carried in, where it is a *find* — the editor honours it and disables its drag
+   * handles while it is set.
    */
   const beginCustomizing = (): void => {
     setOnlyRuleRead(false);
@@ -182,8 +123,7 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
     0,
   );
 
-  // Omitted, not disabled, on a surface with no customization wired: an action
-  // that cannot act is not offered.
+  // Omitted, not disabled, on a surface with no customization wired.
   const configureActions = customize
     ? [{ label: 'Configure display', onClick: beginCustomizing, variant: 'secondary' as const }]
     : undefined;
@@ -237,9 +177,8 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
       </div>
 
       {isCustomizing && customize ? (
-        // The whole of customize mode is one component: the pane is at its
-        // ~300-line ceiling (`docs/state-management.md`), and the draft, the
-        // drag machine and the option strip all belong to the editor anyway.
+        // The whole of customize mode is one component: the draft, the drag
+        // machine and the option strip all belong to the editor.
         <ProfileDisplayEditor
           attributes={attributes}
           config={config}

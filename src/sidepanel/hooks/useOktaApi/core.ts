@@ -3,13 +3,9 @@
  * @description Core primitives every operation module builds on: side-panel →
  * content-script messaging and scheduler-routed Okta API requests.
  *
- * @remarks
- * The two transport methods are deliberately different:
- * - `sendMessage` talks directly to the content script (used for messages the
- *   content script handles itself, e.g. streaming a CSV export to download).
- * - `makeApiRequest` routes through the background `ApiScheduler` so every
- *   Okta call is rate-limited and prioritized. All raw Okta API traffic MUST go
- *   through this path — never bypass it with a direct content-script fetch.
+ * `sendMessage` talks directly to the content script; `makeApiRequest` routes
+ * through the background `ApiScheduler`. All raw Okta API traffic MUST go
+ * through `makeApiRequest`.
  */
 
 import type { MessageRequest, MessageResponse, OperationCallbacks } from './types';
@@ -47,14 +43,11 @@ const TRANSIENT_PORT_MAX_RETRIES = 2;
 const TRANSIENT_PORT_RETRY_DELAYS_MS = [250, 500];
 
 /**
- * Is `message` one of the transient MV3 service-worker wakeup failures that a
- * plain re-send can recover from?
+ * Is `message` one of the transient MV3 service-worker wakeup failures a plain
+ * re-send can recover from?
  *
- * @param message - The rejection message from `chrome.runtime.sendMessage`.
- * @returns `true` for a dropped/not-yet-live message port, `false` otherwise.
- * @remarks Deliberately does NOT match `Extension context invalidated` — that
- * means the extension was reloaded underneath the panel, which no retry can fix;
- * it must surface to the caller so the UI can tell the user to reopen the panel.
+ * Does not match `Extension context invalidated` — the extension was reloaded
+ * underneath the panel, which no retry can fix, so it must reach the caller.
  */
 export function isTransientPortError(message: string): boolean {
   const normalized = message.toLowerCase();
@@ -77,12 +70,9 @@ export interface ProgressBridge {
 /**
  * Options for {@link CoreApi.makeApiRequest}.
  *
- * `reason` is required — it is what the verbose request audit log
- * (`shared/requestLog`) shows as "why" a request was made, and every call
- * site in `useOktaApi/*` supplies one so the log has full coverage rather than
- * a partial, unlabeled tail. Inside a {@link CoreApi.runOperation} task, reuse
- * the same `name` passed to `runOperation` — it is already the operation's
- * human label.
+ * `reason` is required: it is the "why" the verbose request log
+ * (`shared/requestLog`) shows. Inside a {@link CoreApi.runOperation} task,
+ * reuse the `name` passed to `runOperation`.
  */
 export interface MakeApiRequestOptions {
   method?: string;
@@ -90,12 +80,7 @@ export interface MakeApiRequestOptions {
   priority?: RequestPriority;
   /** Human-readable "why", e.g. `'Load group members'`. Shown in the History tab's verbose mode. */
   reason: string;
-  /**
-   * The {@link PlanHandle} this request belongs to, when it was issued inside a
-   * {@link CoreApi.withPlan} block. Threaded explicitly rather than ambiently —
-   * the browser has no `AsyncLocalStorage`, and `reason` is already threaded the
-   * same way.
-   */
+  /** The {@link PlanHandle} this request belongs to, inside a {@link CoreApi.withPlan} block. */
   planId?: string;
 }
 
@@ -109,12 +94,11 @@ export interface RunOperationOptions<T> {
   message?: (progress: BatchProgress) => string;
   /**
    * Declare this operation's request budget so the activity bar can show what
-   * the fan-out will cost before it is spent (ADR-0060).
-   *
-   * Supply the endpoint each item will hit — its bucket is what the plan is
-   * keyed by — and, when an item costs more than one request, how many. The
-   * per-item worker receives the resulting `planId` and must pass it in its
-   * {@link MakeApiRequestOptions}, or the requests will run unattributed.
+   * the fan-out costs before it is spent. Supply the endpoint each item hits
+   * (the plan is keyed by its bucket) and, when an item costs more than one
+   * request, how many. The per-item worker receives the resulting `planId` and
+   * must pass it in its {@link MakeApiRequestOptions}, or its requests run
+   * unattributed.
    */
   plan?: {
     endpoint: string;
@@ -124,12 +108,8 @@ export interface RunOperationOptions<T> {
 }
 
 /**
- * Shared transport surface passed into every operation factory.
- *
- * @remarks
- * Bundles the target tab, the two message transports, cancellation check, and
- * progress/result callbacks so the operation modules stay free of Chrome-runtime
- * plumbing.
+ * Shared transport surface passed into every operation factory: the target tab,
+ * the two message transports, the cancellation guard, and progress callbacks.
  */
 export interface CoreApi {
   /** Content-script tab currently connected to an Okta session, or `null` when disconnected. */
@@ -144,9 +124,7 @@ export interface CoreApi {
   makeApiRequest: (endpoint: string, options: MakeApiRequestOptions) => Promise<RequestResult>;
   /**
    * Resolve the signed-in admin (for audit attribution) as a discriminated
-   * {@link Actor}: either `kind: 'resolved'` with a real email/id, or
-   * `kind: 'unavailable'` with the reason it could not be determined. There is
-   * no placeholder identity — callers must branch on `kind`.
+   * {@link Actor}. There is no placeholder identity — branch on `kind`.
    */
   getCurrentUser: () => Promise<Actor>;
   /** Throws if the caller has requested cancellation; call between iterations in long loops. */
@@ -156,10 +134,10 @@ export interface CoreApi {
   /**
    * Run a list of Okta calls as one tracked, cancellable operation.
    *
-   * Owns the global progress lifecycle (start → live counts → complete) and runs
-   * the work through {@link runBatch} with bounded concurrency and the shared
-   * cancellation guard, so every operation gets the full activity view and one
-   * Cancel. This is the standard way to perform any multi-call read or write.
+   * Owns the progress lifecycle (start → live counts → complete) and runs the
+   * work through {@link runBatch} with bounded concurrency and the shared
+   * cancellation guard. This is the standard way to perform any multi-call
+   * read or write.
    *
    * @param name - Operation label shown in the activity bar.
    * @param items - Work items.
@@ -183,10 +161,7 @@ export interface CoreApi {
    * {@link PlanHandle}: pass `handle.planId` in every request's
    * {@link MakeApiRequestOptions} so the requests are attributed, and call
    * `handle.refine` as pages land so the estimate rises with what is known.
-   *
-   * The plan is always closed, on success, failure, or cancellation. A plan that
-   * outlived its operation would hold a row in the bar promising work nobody is
-   * doing.
+   * The plan is closed on success, failure, and cancellation alike.
    *
    * @param name - Operation label shown in the activity bar.
    * @param legs - One entry per bucket this operation will spend against.
@@ -205,42 +180,29 @@ export interface CoreApi {
 export interface PlanHandle {
   /**
    * Pass this in every {@link MakeApiRequestOptions} inside the block. A request
-   * that omits it still runs — the ledger is advisory — but is not counted
-   * against the operation.
+   * that omits it still runs — the ledger is advisory — but goes uncounted.
    */
   planId: string;
   /**
    * Update one leg's estimate as the operation learns more, e.g. from
    * `refinedWalkEstimate` (`shared/scheduler/planEstimate`) after each page.
-   *
-   * Fire-and-forget: a refinement that fails to reach the background must never
-   * fail the walk it is describing.
+   * Fire-and-forget: a failed refinement never fails the walk it describes.
    */
   refine: (endpoint: string, estimate: PlanEstimate) => void;
+}
+
+/** Mint an opaque plan id; only ever compared, never parsed. */
+function newPlanId(): string {
+  return `plan-${crypto.randomUUID()}`;
 }
 
 /**
  * Build the {@link CoreApi} transport surface for a given Okta tab.
  *
  * @param targetTabId - Content-script tab holding the live Okta session, or `null` if not connected.
- * @param checkCancelled - Cancellation guard threaded through to long-running operations.
- * @param resetCancellation - Clears a prior cancel; operations call it at their start.
- * @param progress - Global progress lifecycle bridge used by {@link CoreApi.runOperation}.
- * @param callbacks - Progress/result callbacks forwarded to operations.
  * @returns The {@link CoreApi} consumed by every `create*Operations` factory.
  * @remarks `sendMessage` and `makeApiRequest` both throw if `targetTabId` is `null`.
  */
-/**
- * Mint an opaque plan id.
- *
- * Only ever compared, never parsed — `crypto.randomUUID` is available in every
- * MV3 context this runs in, and uniqueness across concurrently open panels is
- * the only property required.
- */
-function newPlanId(): string {
-  return `plan-${crypto.randomUUID()}`;
-}
-
 export function createCoreApi(
   targetTabId: number | null,
   checkCancelled: () => void,
@@ -249,15 +211,14 @@ export function createCoreApi(
   callbacks: OperationCallbacks,
 ): CoreApi {
   /**
-   * Send a message to the content script and await its response.
-   * @remarks Logs only the action name — never the message body, which may carry payloads/PII.
+   * Send a message to the content script and await its response. Logs the
+   * action name only — never the body, which may carry payloads/PII.
    */
   const sendMessage = async <T = unknown>(message: MessageRequest): Promise<MessageResponse<T>> => {
     if (!targetTabId) {
       throw new Error('No target tab ID - not connected to Okta page');
     }
 
-    // Log the action only — never the message body (may contain payloads).
     log.debug('Sending message', { action: message.action });
     const response = await chrome.tabs.sendMessage(targetTabId, message);
     log.debug('Received response', { action: message.action, success: response?.success });
@@ -266,19 +227,13 @@ export function createCoreApi(
   };
 
   /**
-   * Enqueue an Okta API request through the background scheduler.
-   * @remarks Routes via `chrome.runtime` `scheduleApiRequest` so the scheduler
-   * enforces rate limits and honors `priority`. Only the path (query stripped)
-   * is logged, never the body.
+   * Enqueue an Okta API request through the background scheduler, which enforces
+   * rate limits and honors `priority`. Only the path (query stripped) is logged.
    *
-   * The MV3 service worker suspends when idle, so a send that races its
-   * suspension/wakeup rejects with a dropped message port. Those rejections are
-   * retried up to {@link TRANSIENT_PORT_MAX_RETRIES} times (see
-   * {@link isTransientPortError}) — but **only for GET**. A port error is
-   * ambiguous about whether the scheduled request already executed, so a
-   * non-GET (write) is never re-enqueued: a double-execute is worse than a
-   * surfaced failure. Any other rejection, and the final retry's, propagates
-   * unchanged so caller error UX is untouched.
+   * A send that races the MV3 worker's suspension rejects with a dropped message
+   * port; those are retried up to {@link TRANSIENT_PORT_MAX_RETRIES} times, but
+   * **only for GET** — a port error does not say whether the request already
+   * executed, so a write is never re-enqueued. Every other rejection propagates.
    */
   const makeApiRequest = async (
     endpoint: string,
@@ -296,14 +251,13 @@ export function createCoreApi(
       priority,
     });
 
-    // Reads are safely repeatable; writes are not (see the doc comment above).
+    // Reads are safely repeatable; writes are not.
     const retryable = method.toUpperCase() === 'GET';
     let response: RequestResult;
     let attempt = 0;
 
     for (;;) {
       try {
-        // Route through the background scheduler for rate limit control
         response = await chrome.runtime.sendMessage({
           action: 'scheduleApiRequest',
           endpoint,
@@ -341,14 +295,9 @@ export function createCoreApi(
   /**
    * Resolve the signed-in admin via `/api/v1/users/me`, for audit attribution.
    *
-   * Served from a per-tab TTL cache when fresh (see `currentUserCache`) so
-   * back-to-back audited operations don't re-hit the endpoint. **Only a
-   * `kind: 'resolved'` actor is cached** — an unavailable actor would otherwise
-   * be pinned to the tab for the whole TTL and mislabel every audited operation
-   * in that window; leaving it uncached means the next call retries.
-   *
-   * @returns A {@link Actor}: the admin's email and id when known, otherwise
-   *   `kind: 'unavailable'` with the reason. Never a placeholder identity.
+   * Served from a per-tab TTL cache when fresh (see `currentUserCache`). **Only
+   * a `kind: 'resolved'` actor is cached** — caching an unavailable actor would
+   * pin it for the whole TTL and mislabel every audited operation in that window.
    */
   const getCurrentUser = async (): Promise<Actor> => {
     if (targetTabId !== null) {
@@ -363,18 +312,14 @@ export function createCoreApi(
       if (!response.success || !response.data) {
         return { kind: 'unavailable', reason: 'failed' };
       }
-      // Validate at the boundary (ADR-0006) rather than reading `any` off the
-      // raw payload; anything that is not an object with a string email is
-      // simply not an identity we can attribute an operation to.
+      // Validate at the boundary rather than reading `any` off the raw payload.
       const parsed = currentUserSchema.safeParse(response.data);
       const email = parsed.success ? parsed.data.profile?.email : undefined;
       if (!parsed.success || !email) {
-        // A profile with no email cannot be attributed to anyone — and must not
-        // be cached, or one empty profile mislabels the whole TTL window.
         return { kind: 'unavailable', reason: 'no-email' };
       }
-      // Cache the parsed identity (never the raw response). Attribution keys off
-      // the email; `id` is best-effort and empty if Okta omitted it.
+      // Cache the parsed identity, never the raw response. `id` is best-effort
+      // and empty if Okta omitted it.
       const actor: ResolvedActor = { kind: 'resolved', email, id: parsed.data.id ?? '' };
       if (targetTabId !== null) {
         cacheCurrentUser(targetTabId, actor);
@@ -387,15 +332,9 @@ export function createCoreApi(
   };
 
   /**
-   * Run `items` through `task` as one tracked, cancellable operation. See
-   * {@link CoreApi.runOperation}.
-   */
-  /**
-   * Post an `updateOperationPlan` message, swallowing any failure.
-   *
-   * The ledger is advisory (ADR-0060 §2), so a message that cannot be delivered
-   * — an MV3 worker mid-suspension, most often — must degrade the display and
-   * never the operation. Nothing here is awaited by a caller for that reason.
+   * Post an `updateOperationPlan` message, swallowing any failure. The ledger is
+   * advisory, so an undeliverable update degrades the display, never the
+   * operation — which is why nothing here is awaited.
    */
   const postPlanUpdate = (message: OperationPlanUpdate): void => {
     void chrome.runtime.sendMessage({ action: 'updateOperationPlan', ...message }).catch(() => {
@@ -422,7 +361,7 @@ export function createCoreApi(
     try {
       return await run(handle);
     } finally {
-      // Closed on every path. A plan that outlived its operation would hold a
+      // Closed on every path: a plan that outlived its operation would hold a
       // row in the bar promising work nobody is doing.
       postPlanUpdate({ op: 'complete', planId });
     }
@@ -449,8 +388,8 @@ export function createCoreApi(
       const plan = options.plan;
       if (!plan) return await drive();
 
-      // A fan-out's cost is exact by construction: the item list is in hand, so
-      // the request count is items × requests-per-item with nothing estimated.
+      // A fan-out's cost is exact: the item list is in hand, so the request
+      // count is items × requests-per-item with nothing estimated.
       return await withPlan(
         name,
         [

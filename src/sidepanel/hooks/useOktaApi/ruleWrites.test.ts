@@ -1,15 +1,14 @@
 /**
  * Tests for the group-rule write operations factory.
  *
- * These pin the request shape (endpoint / method / body) each operation sends
- * through the scheduler path, plus the transformed result on success, on
- * `success: false`, and on a zod-validation failure at the boundary (ADR-0006).
+ * These pin the request shape (endpoint / method / body) each operation sends,
+ * plus the transformed result on success, on `success: false`, and on a
+ * validation failure at the boundary.
  *
- * They also pin this layer's one non-transport effect (ADR-0064): a write that
- * reaches Okta drops the org-wide rules snapshot, and a write that does not
- * leaves it alone. `RulesCache` is `chrome.storage`-backed, so it is mocked here
- * the way the hook suites that used to own this assertion mocked it — what is
- * pinned is the invalidation call, not the storage.
+ * They also pin this layer's one non-transport effect: a write that reaches Okta
+ * drops the org-wide rules snapshot, and a write that does not leaves it alone.
+ * `RulesCache` is mocked, so what is pinned is the invalidation call, not the
+ * storage.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRuleWriteOperations } from './ruleWrites';
@@ -245,11 +244,8 @@ describe('deactivateGroupRule', () => {
 });
 
 /*
-  ADR-0064 moved rule-cache invalidation out of the three calling hooks and under
-  the write itself, so that a rule write cannot silently skip it. These assertions
-  are the retargeted versions of the ones `useCreateFeedingRule` and
-  `useRuleConsolidation` used to own (`D-089`), plus the activate/deactivate pair
-  nobody owned at all (`D-095`).
+  Rule-cache invalidation lives under the write itself rather than in the calling
+  hooks, so a rule write cannot silently skip it (`D-089`, `D-095`).
 */
 describe('rule-write cache invalidation', () => {
   /** A core whose single request resolves to `response`. */
@@ -275,10 +271,8 @@ describe('rule-write cache invalidation', () => {
   });
 
   /*
-    The rule exists in Okta even though we could not read the response, so the
-    snapshot is a rule short regardless of what this call returns. This is also
-    what makes the consolidation flow's abort path safe (`D-089`): invalidation
-    happens with the create, before the activate step that can abort the run.
+    The rule exists in Okta even though the response was unreadable, so the
+    snapshot is a rule short regardless of what this call returns.
   */
   it('drops the snapshot for a created rule whose response failed validation', async () => {
     const ops = createRuleWriteOperations(

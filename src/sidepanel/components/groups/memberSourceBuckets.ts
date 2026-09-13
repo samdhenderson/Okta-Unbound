@@ -3,43 +3,22 @@
  * @description Folds a {@link MemberSourceBreakdown} into ordered display buckets for the meter.
  *
  * Pure and I/O-free so the meter stays a dumb renderer: this module owns the
- * bucket order, the labels, the token classes and the percentage maths. It sits
- * one level above `detail/` because both the full-size meter in the Group Detail
- * view and the compact meter in the group list row project their breakdown
- * through it — one bucket definition, two renderers.
+ * bucket order, labels, token classes and percentage maths. It sits above
+ * `detail/` because both the full-size meter and the compact row meter project
+ * through it.
  *
- * ## Why `ruleBased` is not rendered as-is
+ * **`ruleBased` is not rendered as-is.** {@link MemberSourceBreakdown} carries
+ * `unattributed` as a *subset* of `ruleBased` (`direct + ruleBased === total`,
+ * `unattributed <= ruleBased`), so the confirmed bucket is
+ * `ruleBased - unattributed`. Summing the raw fields would double-count every
+ * indeterminate member.
  *
- * {@link MemberSourceBreakdown} carries `unattributed` as a **subset of
- * `ruleBased`**, not a fourth disjoint bucket — its invariants are
- * `direct + ruleBased === total` and `unattributed <= ruleBased`. A member is
- * `unattributed` when at least one feeding rule's condition could not be
- * evaluated client-side, so the classifier fell back to a heuristic and
- * "rule-managed" is inferred rather than confirmed.
- *
- * The meter shows three *mutually exclusive* segments, so the confirmed bucket
- * is `ruleBased - unattributed`. Summing the raw fields instead would
- * double-count every indeterminate member — inflating the analyzed total above
- * `total` and shrinking every segment's share of the track.
- *
- * ## Three projections, one breakdown
- *
- * - {@link toMemberSourceBuckets} — the **coarse** three (`Rule-managed` /
- *   `Manual` / `Indeterminate`). Still the right shape for a one-line text
- *   summary, where naming every rule would not fit.
- * - {@link toMemberSourceSegments} — the **per-rule** segment set: one segment
- *   per rule that solely explains members, an aggregated `Other rules` tail, a
- *   `Matched by 2+ rules` segment, then the same `Rule-managed` remainder,
- *   `Manual` and `Indeterminate`. Exclusivity is guaranteed by construction (see
- *   the function), so the segments still sum to the analyzed member count.
- * - {@link toRuleAttributionRows} — the "Attributed to" list, which keeps
- *   `byRule`'s attribution counts but marks each rule as Okta-attributed (a
- *   fact) or client-inferred (a deduction).
- *
- * Per-rule segment colours come from the sanctioned chart ramp
- * ({@link module:sidepanel/theme/chartPalette}) — the ramp's length is the hard
- * cap on individually-named rules, and anything past it aggregates into `Other
- * rules` **with its dropped-rule count stated**, never silently truncated.
+ * Three projections: {@link toMemberSourceBuckets} (coarse three),
+ * {@link toMemberSourceSegments} (one per attributing rule) and
+ * {@link toRuleAttributionRows} (the "Attributed to" list). Per-rule colours
+ * come from {@link module:sidepanel/theme/chartPalette}; the ramp's length caps
+ * how many rules are named, and the tail aggregates with its dropped count
+ * stated rather than being truncated silently.
  */
 
 import type { MemberSourceBreakdown } from '../../../shared/membership/groupSource';
@@ -135,23 +114,16 @@ const BUCKET_ORDER: ('ruleBased' | 'direct' | 'unattributed')[] = [
 
 /**
  * Which meter bucket a single membership's {@link MembershipAttribution} lands
- * in — the mapping that decides whether a classification is drawn as a confident
- * answer or as an unconfirmed one.
+ * in: whether a classification is drawn as a confident answer or an unconfirmed
+ * one.
  *
- * **This table is the enforcement device for the union.** `MembershipAttribution`
- * had exactly one consumer that branched on it and no exhaustive switch
- * anywhere, so widening the union used to produce *zero* compiler errors and a
- * brand-new guess would have silently rendered as confident blue "Rule-managed".
- * A `Record` keyed by the union (checked via `satisfies`, which keeps the literal
- * value types so the {@link BUCKET_META} lookup below stays total) makes a new
- * member a compile error right here, at the point where someone has to decide
- * how honest the new answer is.
- *
- * Only `exact` — a proven classification — may map to `ruleBased`. Every guessing
- * class maps to `unattributed`, the warning-toned "Indeterminate" bucket.
+ * Keyed by the union via `satisfies`, so widening `MembershipAttribution` is a
+ * compile error here — at the point where someone has to decide how honest the
+ * new answer is. Only `exact` may map to `ruleBased`; every guessing class maps
+ * to `unattributed`.
  *
  * @see `shared/utils/membershipAnalysis.ATTRIBUTION_SEMANTICS` — the sibling
- * exhaustive table, in the shared layer, that the group aggregation uses.
+ * exhaustive table the group aggregation uses.
  */
 export const ATTRIBUTION_BUCKET = {
   exact: 'ruleBased',
@@ -167,12 +139,8 @@ export interface AttributionBucketDescription extends MemberSourceBucketMeta {
 
 /**
  * Describe one membership's attribution the way the meter's legend does, so a
- * per-membership surface (a row badge, a tooltip) and the aggregate meter cannot
- * drift into telling the user two different stories about the same evidence.
- *
- * @param attribution - The classification's attribution label.
- * @returns The bucket key it belongs to plus that bucket's label, description
- *   and Odyssey token classes.
+ * per-membership badge and the aggregate meter cannot tell two different stories
+ * about the same evidence.
  */
 export function describeAttribution(
   attribution: MembershipAttribution,
@@ -183,10 +151,8 @@ export function describeAttribution(
 
 /**
  * The hard cap on individually-named rule segments: the chart ramp's length.
- *
- * A seventh rule would have no colour of its own, and clamping it onto the
- * lightest stop (as `AttributeFacet` does) would make two rules look like one —
- * so the tail aggregates into `Other rules` instead.
+ * Past it, two rules would share a colour, so the tail aggregates into `Other
+ * rules` instead.
  */
 export const MAX_RULE_SEGMENTS = INDIGO_RAMP.length;
 
@@ -222,19 +188,17 @@ function splitRuleBased(breakdown: MemberSourceBreakdown): {
 
 /**
  * Project a breakdown onto the meter's three coarse, mutually-exclusive buckets.
+ * For surfaces where a per-rule breakdown would not fit; the bar itself uses
+ * {@link toMemberSourceSegments}.
  *
- * Always returns all three buckets in a stable order so the meter's legend does
- * not reflow between groups; callers drop empty buckets from the bar themselves.
- * Percentages are computed against the sum of the buckets (not
- * `breakdown.total`), so the segments always fill the track exactly even when a
- * caller supplies counts that disagree with the reported total.
+ * All three are always returned, in a stable order, so the legend does not
+ * reflow between groups. Percentages are computed against the sum of the buckets
+ * rather than `breakdown.total`, so segments fill the track exactly even when a
+ * caller's counts disagree with the reported total.
  *
- * Use this where a per-rule breakdown would not fit — the compact row's one-line
- * text summary. The bar itself uses {@link toMemberSourceSegments}.
- *
- * @param breakdown - The analyzed manual-vs-rule split, in which `unattributed`
- *   is a subset of `ruleBased` (see the module header).
- * @returns The three exclusive buckets, `ruleBased` → `direct` → `unattributed`.
+ * @param breakdown - The analyzed split, in which `unattributed` is a subset of
+ *   `ruleBased` (see the module header).
+ * @returns `ruleBased` → `direct` → `unattributed`.
  */
 export function toMemberSourceBuckets(breakdown: MemberSourceBreakdown): MemberSourceBucket[] {
   const { confirmed, indeterminate } = splitRuleBased(breakdown);
@@ -252,9 +216,8 @@ export function toMemberSourceBuckets(breakdown: MemberSourceBreakdown): MemberS
 export interface MemberSourceSegmentOptions {
   /**
    * How many rules may get their own segment before the rest aggregate into
-   * `Other rules`. Defaults to — and is capped at — {@link MAX_RULE_SEGMENTS},
-   * the chart ramp's length. The compact row meter passes a smaller number
-   * because it is 56px wide.
+   * `Other rules`. Defaults to and is capped at {@link MAX_RULE_SEGMENTS}; the
+   * 56px-wide row meter passes a smaller number.
    */
   maxRules?: number;
 }
@@ -268,16 +231,13 @@ export interface MemberSourceSegmentOptions {
  * named rule explains) → `Manual` → `Indeterminate`.
  *
  * **Exclusivity is guaranteed by construction, not by trusting the input.** The
- * rule-managed members (`ruleBased - unattributed`) are a fixed budget that the
- * segments draw down in order; whatever is left over becomes the `Rule-managed`
- * remainder. So the segments always sum to `direct + ruleBased` and always fill
- * the track exactly, even if a caller hands over `byRuleMembers` counts that
- * exceed the members available.
+ * rule-managed members are a fixed budget the segments draw down in order, so
+ * they always sum to `direct + ruleBased` even if `byRuleMembers` counts exceed
+ * the members available.
  *
- * A rule that solely explains **zero** members gets no segment at all — an empty
- * slice is noise, not information. A breakdown with no `byRuleMembers` at all
- * (never computed) degrades to exactly {@link toMemberSourceBuckets}'s three
- * coarse buckets rather than claiming nothing is explained.
+ * A rule that solely explains zero members gets no segment. A breakdown with no
+ * `byRuleMembers` degrades to {@link toMemberSourceBuckets}'s three coarse
+ * buckets rather than claiming nothing is explained.
  *
  * @param breakdown - The analyzed split.
  * @param options - Segment-count budget; see {@link MemberSourceSegmentOptions}.
@@ -403,15 +363,13 @@ const PROVENANCE_META: Record<
 /**
  * Project a breakdown onto the "Attributed to" list rows.
  *
- * Keeps {@link MemberSourceBreakdown.byRule}'s attribution counts — the honest
- * answer to "how many members does this rule account for?", including members
- * two rules share — and adds the provenance chip that keeps a client-side guess
- * from reading like one of Okta's own facts.
+ * Keeps {@link MemberSourceBreakdown.byRule}'s attribution counts, including
+ * members two rules share, and adds the provenance chip that keeps a
+ * client-side guess from reading like one of Okta's own facts.
  *
- * @param breakdown - The analyzed split.
- * @returns One row per rule, in `byRule` order. Rows carry no provenance at all
- *   when the breakdown predates per-rule provenance, rather than defaulting to a
- *   claim in either direction.
+ * @returns One row per rule, in `byRule` order. A row carries no provenance at
+ *   all when the breakdown never recorded it, rather than defaulting to a claim
+ *   in either direction.
  */
 export function toRuleAttributionRows(breakdown: MemberSourceBreakdown): RuleAttributionRow[] {
   const counts = new Map((breakdown.byRuleMembers ?? []).map((rule) => [rule.ruleId, rule]));

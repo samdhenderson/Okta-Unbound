@@ -5,65 +5,29 @@
  * Owns the explorer's client-side state — debounced search, sort
  * field/direction, and the paged visible window — and derives the
  * filtered/sorted list via the pure helpers in `memberAnalytics`. The facet
- * filter set is the exception: it lives in
- * {@link module:sidepanel/hooks/useMemberFilters}, because it is the one piece
- * of this state a neighbouring surface has a reason to reach. MFA scan results
- * are owned by the caller and passed in.
+ * filter set is the exception: it lives in `hooks/useMemberFilters`, because it
+ * is the one piece a neighbouring surface has a reason to reach. MFA scan
+ * results are owned by the caller and passed in.
  *
- * ## One control line, one drawer
- *
- * The tab this mounts on used to stack seven surfaces above its first member
- * row: the load ladder, the membership-source strip, that strip's notes, search
- * plus a Filters toggle, the panel that toggle opened, the composition reports,
- * and the list header. Somebody who opened it to see members saw controls.
- *
- * What is left above the roster is **one band**: search and the drawer trigger,
- * the active filters as chips, and how much of the roster survived them beside
- * the one verb that acts on that surviving set. Every remaining control is in
- * {@link module:sidepanel/components/members/MemberFilterDrawer}. The chips are
- * on the line rather than inside the drawer on purpose — a filter you cannot see
- * is worse than a control you cannot reach.
- *
- * The composition reports are not here at all any more; they are a distribution
- * of the roster rather than a control over it, and they live on the Insights tab
- * ({@link module:sidepanel/components/groups/detail/GroupInsightsPane}), with a
- * pointer from inside the drawer.
- *
- * ## Selection: the cohort source the bulk editor was waiting for
+ * Exactly one band sits above the roster: search plus the drawer trigger, the
+ * active filters as chips, and how much of the roster survived them beside the
+ * verb that acts on that set. Every other control is in `MemberFilterDrawer`;
+ * the composition reports live on the Insights tab.
  *
  * Rows carry a checkbox, backed by the panel-wide basket through
- * {@link module:sidepanel/selection/useRungSelection}. `docs/features-plan.md`
- * names *the filtered set on screen* as the bulk attribute editor's primary
- * cohort source, and this is that screen: everyone in Marketing whose title
- * drifted is a search, two facets and a Select-all away.
+ * {@link module:sidepanel/selection/useRungSelection}. Two lists are in play and they
+ * are not interchangeable: **resolution** happens against `members`, the full roster, so
+ * a pick survives every filter change; **Select-all** acts on `sorted`, the filtered
+ * cohort, because narrowing the list is how the reader says who they mean. The basket is
+ * keyed by `{kind, id}`, so a tick here is the same entry as the same person ticked on the
+ * Users rung — `Deselect all` empties the whole user partition, and Select-all replaces
+ * rather than adds. Both controls say so in their `title`.
  *
- * Two lists are in play and they are not interchangeable. **Resolution** happens
- * against `members`, the group's full roster, so a pick survives every filter
- * change — that is `useRungSelection`'s documented invariant, and handing it
- * `sorted` would drop a pick the instant its row was filtered out.
- * **Select-all** acts on `sorted`, the filtered cohort, because narrowing the
- * list *is* how the reader says who they mean.
- *
- * The basket is keyed by `{kind, id}`, so ticking someone here is the same entry
- * as ticking that person on the Users rung. `Deselect all` therefore empties the
- * whole user partition rather than just this roster's share of it, and
- * Select-all *replaces* rather than adds — both controls say so in their `title`.
- *
- * ## Optional props are absences, not degradations
- *
- * Every prop beyond the minimum is **optional, and its absence is a correct
- * rendering** rather than a fallback, so a surface that cannot supply one never
- * costs the reader a dead control:
- *
- * - No `memberSource` ⇒ no meter, no source pills. A caller that never loads
- *   feeding rules has nothing to classify by, and labelling an unclassified
- *   roster "Manual" would manufacture a fact
- *   (`users/GroupMembershipsList` states the same rule for the sibling case).
- * - No `onRemoveMember` ⇒ rows render no remove control. Never a disabled one
- *   (ADR-0039).
- * - No `onOpenInsights` ⇒ no pointer to Insights.
- * - No `pendingFilter` ⇒ the explorer is fully uncontrolled, which is what every
- *   surface but the Insights jump wants.
+ * Every prop beyond the minimum is optional and its absence is a correct rendering, never
+ * a degraded one: no `memberSource` ⇒ no meter and no source pills, because labelling an
+ * unclassified roster "Manual" would manufacture a fact; no `onRemoveMember` ⇒ no remove
+ * control, never a disabled one; no `onOpenInsights` ⇒ no pointer to Insights; no
+ * `pendingFilter` ⇒ the explorer is fully uncontrolled.
  */
 import React, { useCallback, useId, useMemo, useState } from 'react';
 import type { OktaUser, MemberMfaResult, MfaScanStatus } from '../../../shared/types';
@@ -103,10 +67,9 @@ interface MemberExplorerProps {
   /** The group's full member set (the explorer filters/sorts locally). */
   members: OktaUser[];
   /**
-   * True while the member set is being re-fetched behind an already-rendered
-   * explorer (after a bulk removal, or a retry). The rows below are stale, so the
-   * list swaps to skeleton placeholders rather than showing figures that are about
-   * to change. Defaults to `false`.
+   * True while the member set is re-fetched behind an already-rendered explorer.
+   * The rows are stale, so the list swaps to skeletons rather than showing
+   * figures about to change.
    */
   isReloading?: boolean;
   /** Per-member MFA scan results, or null before a scan has run. */
@@ -121,55 +84,40 @@ interface MemberExplorerProps {
   onCancelConfirm: () => void;
   /** Okta org origin for member Admin Console links (null when unknown). */
   oktaOrigin?: string | null;
-  /**
-   * Per-member membership source. Absent ⇒ no meter and no source pills — see
-   * the module doc for why that is a correct rendering, not a fallback.
-   */
+  /** Per-member membership source. Absent ⇒ no meter and no source pills. */
   memberSource?: MemberSourceContext;
   /**
-   * Commentary about *this* group's split, rendered directly under the source
-   * strip — the indeterminate correction and the per-rule accounting. Owned by
-   * the caller because it is about one group, not about how a roster is faceted;
-   * see `groups/detail/MemberSourceNotes`. Ignored when `memberSource` is absent,
-   * since there is no strip for it to sit under.
+   * Commentary about *this* group's split, rendered under the source strip.
+   * Owned by the caller because it is about one group, not about how a roster is
+   * faceted. Ignored when `memberSource` is absent.
    */
   sourceDetail?: React.ReactNode;
-  /**
-   * Request removal of a member from the group. Absent ⇒ rows render no remove
-   * control (ADR-0039: an unimplemented verb is omitted, not shipped `disabled`).
-   */
+  /** Request removal of a member. Absent ⇒ rows render no remove control. */
   onRemoveMember?: (user: OktaUser) => void;
   /**
-   * Asks Okta which rules manage one member's membership (ADR-0031). Absent ⇒ no
-   * row offers the action.
+   * Asks Okta which rules manage one member's membership. Absent ⇒ no row offers
+   * the action.
    *
    * **One API call per member**, so it is invoked from a click on an already-open
    * row only — never for the list, and never on mount. Rows whose roster embed
-   * already carried Okta's answer never offer it at all; see
-   * {@link MemberRow}.
+   * already carried Okta's answer never offer it.
    */
   onProveMemberSource?: (
     membership: GroupMembership,
     userId: string,
   ) => Promise<MemberRuleAttribution>;
   /**
-   * Moves to the group's Insights tab, where the composition reports now live.
-   * Absent ⇒ no pointer is drawn, because a surface with no way to reach
-   * Insights should not claim there is one (ADR-0039).
+   * Moves to the group's Insights tab, where the composition reports live.
+   * Absent ⇒ no pointer is drawn.
    */
   onOpenInsights?: () => void;
   /**
    * A filter a neighbouring surface is asking to have applied — the Insights
    * tab's attribute reveal handing a value over.
    *
-   * A **request**, not a controlled value: it is applied once, when the object
-   * reference changes, and the reader is then free to remove the chip it
-   * produced. Consumers with nothing to hand over omit it and the explorer
-   * stays fully uncontrolled. See
-   * {@link module:sidepanel/hooks/useMemberFilters} for why it is neither an
-   * `initialFilters` (the tab is already mounted when the jump happens) nor a
-   * `filters`/`onChange` pair (every other consumer would have to own state it
-   * does not care about).
+   * A **request**, not a controlled value: applied once, when the object
+   * reference changes, after which the reader may remove the chip it produced.
+   * Omit it and the explorer stays fully uncontrolled.
    */
   pendingFilter?: MemberFilter | null;
 }
@@ -210,11 +158,6 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
 }) => {
   const drawerId = useId();
   const [query, setQuery] = useState('');
-  /*
-    The filter set is the one piece of this component's state a neighbouring
-    surface has a reason to reach, so it is the piece that lives in a hook —
-    see `hooks/useMemberFilters` for the grammar it owns.
-  */
   const memberFilters = useMemberFilters({ pendingFilter });
   const { filters } = memberFilters;
   const [visibleCount, setVisibleCount] = useState(PAGE);
@@ -248,14 +191,10 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
   const factorLabels = useMemo(() => getObservedFactorLabels(mfaResults), [mfaResults]);
 
   /*
-    Resolve the meter's aggregated tail.
-
-    `memberSourceIndex` deliberately assigns nobody to `otherRules`: which rules
-    get folded into it depends on how many named segments the meter drew, which is
-    presentation and not a fact about a member. The surface that did the
-    aggregating is the one that can resolve it — so the `rule:<id>` buckets the
-    segments did *not* name are unioned here into the `otherRules` key the pill
-    filters on. Everything else passes through untouched.
+    Resolve the meter's aggregated tail. `memberSourceIndex` assigns nobody to
+    `otherRules` because which rules fold into it depends on how many segments
+    the meter drew — presentation, not a fact about a member. So the `rule:<id>`
+    buckets the segments did not name are unioned here.
   */
   const sourceBuckets = useMemo(() => {
     if (!memberSource) return null;
@@ -366,19 +305,9 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
   return (
     <div className="space-y-(--sp-rung)">
       {/*
-        The control line — one band, and the only one above the roster.
-
-        Row one is the two things a reader reaches for without thinking: the
-        search field, and the trigger for everything else. Row two is what is
-        currently filtering the list, stated in chips, because a filter you
-        cannot see is worse than a control you cannot reach. Row three is how
-        much of the roster survived it, beside the one verb that operates on
-        that surviving set.
-
-        Everything else — the membership-source strip and its notes, the
-        status/MFA/sort controls, the routes into each profile attribute — is in
-        the drawer below. Somebody who opened the Members tab came to see
-        members.
+        The control line — one band, and the only one above the roster: search
+        and the drawer trigger, the active filters as chips, then how much of
+        the roster survived beside the verb that acts on that set.
       */}
       <div className="space-y-(--sp-field)">
         <div className="flex gap-(--sp-field)">
@@ -404,11 +333,9 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
           <h3 className="text-sm font-semibold text-neutral-900">
             Members
             {/*
-              Both parts from first paint — `250 of 250` rather than `250` that
-              becomes `47 of 250` the moment a filter applies. The heading sits in
-              a `justify-between` row, so the old form grew in place and pushed
-              the Copy button beside it (D-053f). `tabular-nums` keeps it still as
-              the digits themselves change.
+              Both parts from first paint — `250 of 250`, never a bare `250` that
+              grows into `47 of 250` and pushes the Copy button beside it in this
+              `justify-between` row. `tabular-nums` holds it still as digits change.
             */}
             <span className="ml-2 text-xs font-normal tabular-nums text-neutral-500">
               {sorted.length.toLocaleString()} of {members.length.toLocaleString()}

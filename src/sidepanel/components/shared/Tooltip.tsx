@@ -14,33 +14,26 @@
  * visible text still needs its own `aria-label` — the chip is a second, richer
  * affordance for sighted pointer and keyboard users, not the accessible name.
  *
- * ## Why a render prop and not a wrapper element
- *
- * The first consumer is the icon rail, whose buttons are `role="tab"` inside a
- * `role="tablist"`. A positioning `<span>` between the two breaks the tablist's
- * ownership of its tabs and fails axe's `aria-required-children`. So `Tooltip`
- * renders **no wrapper at all**: it hands a bag of props to the trigger the caller
- * renders, and puts the chip in a portal on `document.body`. That also keeps the
- * chip out of any ancestor's `overflow: hidden` — the rail is a scroll container.
+ * It renders **no wrapper element at all** — a positioning `<span>` between a
+ * `role="tablist"` and its tabs fails axe's `aria-required-children` — so it
+ * hands a bag of props to the trigger the caller renders and portals the chip to
+ * `document.body`, which also escapes any ancestor's `overflow: hidden`.
  */
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 /**
- * Hover-intent threshold in milliseconds, mirroring `--dur-hover-intent` in
- * `tailwind.css` (400ms). Hardcoded for the same reason `useCountUp`'s
- * `COUNT_UP_MS` mirrors `--dur-tell`: this is a `setTimeout`, not a transition, and
- * the token cannot be read back at runtime in every environment this code runs in —
- * jsdom parses no stylesheet, so `getComputedStyle().getPropertyValue()` returns
- * `''`. Keep the two in step by hand.
+ * Hover-intent threshold in milliseconds, hand-kept in step with
+ * `--dur-hover-intent` in `tailwind.css`. This is a `setTimeout`, not a
+ * transition, and jsdom parses no stylesheet, so the token cannot be read back.
  */
 const HOVER_INTENT_MS = 400;
 
 /**
- * Minimum gap between the chip and the viewport edge, in pixels. A tooltip is
- * centred under its trigger, and the rail's first and last tabs sit within half a
- * chip of the panel edge at 360px — without this clamp the chip would hang off it.
+ * Minimum gap between the chip and the viewport edge, in pixels. A chip is
+ * centred under its trigger, so without this clamp an edge trigger's chip hangs
+ * off the panel at 360px.
  */
 const EDGE_GUTTER = 4;
 
@@ -93,7 +86,6 @@ interface ChipAnchor {
 /**
  * Describe a control with a small dark chip on hover and on focus.
  *
- * @param props - See {@link TooltipProps}.
  * @returns The caller's trigger, plus the chip portalled to `document.body` while
  * it is open.
  *
@@ -127,12 +119,10 @@ const Tooltip: React.FC<TooltipProps> = ({ label, disabled = false, children }) 
     [disabled],
   );
 
-  // The hover-intent threshold, as state plus an effect rather than a `setTimeout`
-  // held in a ref. Two reasons, and only one of them is the lint rule that forbids
-  // handing ref-reading callbacks to a render prop: the effect's own cleanup already
-  // cancels a pending open when the pointer moves on, when the tooltip closes, and
-  // when the trigger unmounts mid-hover — three cases a hand-managed timer has to
-  // remember separately, and the third of which is the one that leaks.
+  // The hover-intent threshold as state plus an effect, not a ref-held
+  // `setTimeout`: the effect's cleanup already cancels a pending open when the
+  // pointer moves on, when the tooltip closes, and when the trigger unmounts
+  // mid-hover — the last of which is the case a hand-managed timer leaks.
   useEffect(() => {
     if (!pending) return;
     const timer = window.setTimeout(() => {
@@ -145,9 +135,8 @@ const Tooltip: React.FC<TooltipProps> = ({ label, disabled = false, children }) 
   }, [pending]);
 
   // Escape dismisses, and any scroll or resize that could move the trigger closes
-  // rather than re-following it — a chip that chases a scrolling strip reads as a
-  // bug, and a stale one is worse. `capture: true` is what catches the rail's own
-  // horizontal scroll, which does not bubble.
+  // rather than re-following it. `capture: true` catches the rail's own horizontal
+  // scroll, which does not bubble.
   useEffect(() => {
     if (!anchor) return;
     // `globalThis.`-qualified because eslint's `no-undef` runs off the explicit
@@ -191,13 +180,11 @@ const Tooltip: React.FC<TooltipProps> = ({ label, disabled = false, children }) 
   };
 
   const chip = anchor ? (
-    // Two elements, not one: the outer holds the centring `translateX`, the inner the
-    // entrance animation. `animate-rise-in` sets `transform` outright, so a single
-    // element would drop the centring for the length of the animation and the chip
-    // would slide in from half its own width to the right.
-    //
-    // `pointer-events-none` so the chip can never sit between the pointer and the
-    // trigger it describes and flicker itself closed.
+    // Two elements: the outer holds the centring `translateX`, the inner the
+    // entrance animation, because `animate-rise-in` sets `transform` outright and
+    // would otherwise drop the centring for the animation's duration.
+    // `pointer-events-none` so the chip cannot sit between the pointer and the
+    // trigger and flicker itself closed.
     <div
       className="pointer-events-none fixed z-50 mt-1.5 -translate-x-1/2"
       style={{ left: anchor.centre, top: anchor.bottom }}

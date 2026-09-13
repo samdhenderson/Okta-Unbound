@@ -31,11 +31,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'A single Okta group rule as a list row: name, status, the badges that say how it relates to the group you arrived from, and its condition in human-readable form.\n\n' +
-          '**It used to be the detail view.** The card carried an expandable body holding the condition expression, the referenced attributes, the target groups, the conflicts and the metadata — and, flex-wrapped at the bottom, four write verbs. That body is [RuleDetailView](?path=/docs/rules-ruledetailview--docs) now, under a real `ActionBar`: ADR-0030 §2 is explicit that verbs whose object is the whole entity do not belong inside a section of a card.\n\n' +
-          "**Pressing the row opens it, through a `StretchedButton`.** An invisible full-bleed `<button>` rather than a click handler on a `<div>`, so Enter/Space, focus and disabled semantics come for free and the row's heading stays a heading. Its accessible name is the same on every row, so it points at *this* row's name via `aria-describedby`.\n\n" +
-          '**The status is stated in text, not hue.** It was a coloured dot with no label — the one fact the row most needed to carry, available only to a reader who could see the colour and knew the convention.\n\n' +
-          '**Related internals:** [ListRow](?path=/docs/shared-listrow--docs), [StretchedButton](?path=/docs/shared-stretchedbutton--docs)',
+          'A single Okta group rule as a list row: name, status, the badges that say how it relates to the group you arrived from, and its condition in human-readable form. The rule detail lives on its own rung, in `RuleDetailView`.\n\n' +
+          "Pressing anywhere on the row opens it, through a `StretchedButton` whose accessible name is identical on every row — so it points at *this* row's name via `aria-describedby`.",
       },
     },
   },
@@ -45,8 +42,7 @@ const meta = {
       description: "Open this rule's detail rung. Wired by the Rules tab, which has one to push.",
     },
     onOpenInRulesTab: {
-      description:
-        'Jump to this rule on the Rules tab. Wired by surfaces showing a rule somewhere else, whose own view stack has no rule rung to push.',
+      description: 'Jump to this rule on the Rules tab, for surfaces with no rule rung to push.',
     },
     isHighlighted: {
       description: 'When true, the row flashes once on arrival (deep-link target).',
@@ -77,11 +73,7 @@ export const Default: Story = {
   },
 };
 
-/**
- * The row names the rule it opens. `label` is identical on every row in a list, so the
- * overlay is described by this row's own heading — a reader hears "Open rule, Engineering
- * – Auto-assign by department" rather than fifty controls called the same thing.
- */
+/** The row's open control is described by this row's own heading, not just the shared label. */
 export const NamesTheRuleItOpens: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -101,12 +93,8 @@ export const Inactive: Story = {
 };
 
 /**
- * **Broken.** Okta reports `INVALID` when a rule can no longer be evaluated — most often
- * because a group its expression or its assignment names has been deleted. It places
- * nobody, exactly like a paused rule, but nobody chose it: it is a fault to go and fix,
- * so it takes a `danger` mark reading **Broken** rather than the neutral pill `INACTIVE`
- * gets. Sitting next to {@link Inactive} in this file is the point — the two must not be
- * mistakable for one another at a glance (D-085).
+ * `INVALID` — the rule can no longer be evaluated, so it takes a `danger` mark reading
+ * **Broken** rather than the neutral `INACTIVE` pill a deliberately paused rule gets.
  */
 export const Broken: Story = {
   args: { rule: { ...baseRule, status: 'INVALID' } },
@@ -144,14 +132,9 @@ export const WithConflicts: Story = {
 };
 
 /**
- * A rule assigning into a group the org no longer has (D-061).
- *
- * Okta does not validate `actions.assignUserToGroups.groupIds` against the group
- * inventory on read, so the rule still lists the id, still reports `ACTIVE`, and adds
- * nobody — and from this list it looked exactly like a working rule. The badge is only
- * ever rendered off a **completed** group walk: `missingGroupIds` is `undefined` until the
- * inventory can support the negative read, so an unfinished walk shows nothing rather than
- * calling every rule in the org broken.
+ * A rule assigning into a group the org no longer has. The badge is rendered only off a
+ * completed group walk — `missingGroupIds` stays `undefined` until the inventory can
+ * support the negative read.
  */
 export const MissingTargetGroup: Story = {
   args: { rule: { ...baseRule, missingGroupIds: ['00g9z8y7x6w5v4u3t2s1'] } },
@@ -160,9 +143,7 @@ export const MissingTargetGroup: Story = {
   },
 };
 
-/**
- * Two gone at once — the badge counts rather than repeating itself.
- */
+/** Two gone at once — the badge counts rather than repeating itself. */
 export const SeveralMissingTargetGroups: Story = {
   args: {
     rule: { ...baseRule, missingGroupIds: ['00g9z8y7x6w5v4u3t2s1', '00g1122334455667788a'] },
@@ -172,10 +153,7 @@ export const SeveralMissingTargetGroups: Story = {
   },
 };
 
-/**
- * The Group Detail rules section's wiring: the press leaves this tab, so the control says
- * where it lands rather than promising a detail view that opens in place.
- */
+/** The Group Detail wiring: the press leaves this tab, so the control says where it lands. */
 export const OpensInTheRulesTab: Story = {
   args: { onOpenRule: undefined, onOpenInRulesTab: fn() },
   play: async ({ args, canvasElement }) => {
@@ -185,10 +163,7 @@ export const OpensInTheRulesTab: Story = {
   },
 };
 
-/**
- * Neither handler wired: the row is inert *by design*, and renders no affordance — no
- * chevron, no overlay, nothing that looks pressable and is not (ADR-0039).
- */
+/** Neither handler wired: the row is inert by design and renders nothing that looks pressable. */
 export const NotOpenable: Story = {
   args: { onOpenRule: undefined },
   play: async ({ canvasElement }) => {

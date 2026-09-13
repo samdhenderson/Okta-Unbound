@@ -174,9 +174,9 @@ describe('CurrentGroupRuleRelations', () => {
   });
 
   it('marks an INVALID rule Broken, never Inactive (D-085)', () => {
-    // Okta's third status, `INVALID`, means the rule can no longer be
-    // evaluated (typically a referenced group was deleted) — nobody chose
-    // that, so it must never read as a deliberate pause.
+    // `INVALID` means the rule can no longer be evaluated (typically a
+    // referenced group was deleted). Nobody chose that, so it must never read as
+    // a deliberate pause.
     renderPanel({
       rules: [
         rule({ id: 'r-broken', name: 'Broken Rule', status: 'INVALID', groupIds: [CURRENT_GROUP] }),

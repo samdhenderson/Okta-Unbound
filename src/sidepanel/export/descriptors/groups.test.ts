@@ -37,9 +37,8 @@ describe('groups descriptor', () => {
   });
 
   it('emits lastMembershipUpdated as its own column, distinct from lastUpdated', () => {
-    // Two clocks, two columns: `lastUpdated` moves on a rename, this one when the
-    // roster changes. An access review reads the second, so a column that silently
-    // reported the first would be worse than no column at all.
+    // Two clocks: `lastUpdated` moves on a rename, this one when the roster
+    // changes. An access review reads the second.
     const row = {
       id: '00gFAKE3',
       profile: { name: 'AWS Prod - Admin' },

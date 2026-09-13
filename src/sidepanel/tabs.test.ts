@@ -8,9 +8,8 @@ import { RAIL_TAB_DEFS, TAB_DEFS, migrateLegacyTabId, type TabType } from './tab
 
 describe('migrateLegacyTabId', () => {
   it.each<[string, TabType]>([
-    // `'overview'` joined this list when the Overview tab was removed. It was
-    // the panel's landing tab for most of this extension's life, so it is the
-    // id most likely to be sitting in an existing install's storage.
+    // `'overview'` is the id most likely to be sitting in an existing install's
+    // storage, having been the landing tab before it was removed.
     ['overview', 'home'],
     ['dashboard', 'home'],
     ['operations', 'home'],
@@ -20,9 +19,8 @@ describe('migrateLegacyTabId', () => {
     expect(migrateLegacyTabId(legacy)).toBe(expected);
   });
 
-  // `'apps'` used to be a retired id migrated to `'overview'`. The Applications
-  // tab now exists, so it is a real tab id and must pass through untouched — a
-  // saved `'apps'` selection restores the Applications tab.
+  // `'apps'` is a real tab id and must pass through untouched — a saved `'apps'`
+  // selection restores the Applications tab.
   it('passes the no-longer-retired apps id through', () => {
     expect(migrateLegacyTabId('apps')).toBe('apps');
   });
@@ -60,10 +58,8 @@ describe('RAIL_TAB_DEFS', () => {
     const hidden = TAB_DEFS.filter((def) => def.railHidden).map((def) => def.id);
 
     // Named, not counted: which sections lose their glyph is the decision, and a
-    // count would let a future tab quietly join them. Explorer and History are
-    // ADR-0063's pair; Selection is a deliberate third, reached from
-    // `ContextBar`'s count rather than only from ⌘K (ADR-0005). Adding a fourth
-    // has to be written down here, which is the point of the list.
+    // count would let a future tab quietly join them. Selection is reached from
+    // `ContextBar`'s count rather than only from ⌘K (ADR-0005).
     expect(hidden).toEqual(['explorer', 'history', 'selection']);
     for (const id of hidden) {
       expect(railIds).not.toContain(id);
@@ -71,9 +67,8 @@ describe('RAIL_TAB_DEFS', () => {
   });
 
   it('leaves a rail-hidden section a real, restorable tab', () => {
-    // Keyboard-only, not unreachable. The ⌘K palette enumerates TAB_DEFS, and a
-    // user last on History still lands on History when the panel reopens — so
-    // losing a rail seat must not touch the id, the migration, or persistence.
+    // Keyboard-only, not unreachable: the ⌘K palette enumerates TAB_DEFS, so losing
+    // a rail seat must not touch the id, the migration, or persistence.
     for (const id of ['explorer', 'history'] as TabType[]) {
       expect(TAB_DEFS.some((def) => def.id === id)).toBe(true);
       expect(migrateLegacyTabId(id)).toBe(id);

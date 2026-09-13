@@ -2,48 +2,21 @@
  * @module sidepanel/demo/memberships
  * @description Who is in which demo group — derived, never asserted.
  *
- * Every rule-fed group's membership is computed by **applying the same
- * predicate the group's rule expresses**. So when the Engineering rule says
- * `user.department == "Engineering"` and the group row says 84 members, the
- * group really does hold exactly those 84 people, and a member row that claims
- * a rule-based provenance is telling the truth.
+ * Every rule-fed group's membership is computed by applying the same predicate
+ * the group's rule expresses, so a member row claiming rule-based provenance is
+ * telling the truth. Derivation is continuous: membership is re-derived over
+ * {@link currentUsers} whenever {@link module:sidepanel/demo/state} reports a
+ * write, not once at import.
  *
- * That coherence is the point. The drilldown scene expands a member row to show
- * *why* someone is a member; if memberships were hand-listed and counts were
- * hand-typed, the scene would be filming a lie that happens to look right.
+ * {@link HAND_MANAGED} groups are the carve-out. They have no predicate, so
+ * their sample is taken once and held for the life of the page; re-sampling
+ * would reshuffle six unrelated groups on camera. Freezing a predicate-less
+ * sample is not the same as hand-listing a membership — if a scene needs a
+ * rule-fed outcome, change the predicate or the user, never write an id into a
+ * list.
  *
- * ## Derivation is now continuous, not once at module load
- *
- * The reel's Users chapter ends on an admin correcting a mis-typed `department`
- * and the rule that reads it then applying, so the org has to be able to change
- * (ADR-0052). Rule-fed membership is therefore re-derived whenever
- * {@link module:sidepanel/demo/state} reports a write, over
- * {@link currentUsers} rather than over the frozen seed.
- *
- * That strengthens the property this module was built around rather than
- * weakening it. "Membership is computed from the rule's own predicate" used to
- * be true of one snapshot taken at import; it is now true continuously, which is
- * exactly what makes the payoff honest: nobody adds Priya to `Engineering - All`
- * when her department is fixed, the predicate simply starts matching her.
- *
- * ## The hand-managed carve-out, and the line it must not be read across
- *
- * {@link HAND_MANAGED} groups are sampled once and then hold their id list for
- * the life of the page. They have **no predicate** — that is what makes them
- * hand-managed, and it is the contrast the drilldown scene needs against the
- * rule-fed rows. Re-sampling them on every write would reshuffle six unrelated
- * groups on camera because a seeded draw over a changed eligible pool lands
- * somewhere else, which is motion nobody asked for and cannot explain.
- *
- * Freezing the sample of a group that has no predicate is **not** the same thing
- * as hand-listing a membership to make a shot work, and the distinction is
- * load-bearing: the first is the only way to model a group a human curates, the
- * second is banned. If a scene needs a rule-fed outcome, change the predicate or
- * change the user - never write an id into a list.
- *
- * Import order is `org → users → state → memberships → snapshot`. This module
- * must not import from `./snapshot`, or the graph gains a cycle
- * (`npm run knip:circular`).
+ * Import order is `org → users → state → memberships → snapshot`; this module
+ * must not import from `./snapshot` or the graph gains a cycle.
  */
 import type { OktaUser } from '../../shared/types';
 import { EMEA_COUNTRIES, SeededRandom, fakeId } from './org';
@@ -51,10 +24,8 @@ import { currentUsers, demoRevision } from './state';
 import { demoUsers } from './users';
 
 /**
- * Group ordinals, named.
- *
- * The ordinal is the id: group `n` is `00gFAKE000n`. Kept here rather than in
- * `snapshot.ts` so this module can key memberships without importing it.
+ * Group ordinals, named. The ordinal is the id: group `n` is `00gFAKE000n`.
+ * Kept here so this module can key memberships without importing `snapshot.ts`.
  */
 export const GROUP = {
   everyone: 1,
@@ -125,11 +96,10 @@ const attr = (user: OktaUser, key: string): string => String(user.profile[key] ?
 /**
  * One rule-fed group: the predicate that fills it, and the rule that declares it.
  *
- * `expression` is the **exact** Okta Expression Language string `demoRules` must
- * carry for this group, so the fixture states its rules once and
- * `demoRuleCoverage.test.ts` can prove the two halves are the same list. A
- * `null` expression is a deliberate exemption and must say who fills the group
- * instead — see {@link RULE_FED}'s note on invisible maintainers.
+ * `expression` is the **exact** Okta Expression Language string `demoRules`
+ * must carry for this group, so `demoRuleCoverage.test.ts` can prove the two
+ * halves are the same list. A `null` expression is an exemption and must name
+ * who fills the group instead.
  */
 type RuleFedGroup = {
   ordinal: number;
@@ -142,28 +112,17 @@ type RuleFedGroup = {
 /**
  * Groups whose membership is a genuine predicate over the profile.
  *
- * Each entry declares the expression the group's rule states, and the predicate
+ * Each entry declares the expression the group's rule states and the predicate
  * that produces the membership; `demoRuleCoverage.test.ts` asserts the rule
- * exists in `snapshot.demoRules` with that exact expression, and — wherever
+ * exists in `snapshot.demoRules` with that exact expression and — wherever
  * `shared/ruleEvaluator` can evaluate it — that evaluating the rule over the org
- * reproduces the derived membership exactly. Before that test existed the two
- * lists had drifted to twenty-three predicates against nine rules, and the gap
- * was invisible until something evaluated the rules rather than the predicates.
+ * reproduces the derived membership.
  *
- * ## Two groups are exempt, on purpose
- *
- * `expression: null` marks a group a predicate fills but **no rule can**. That
- * is not a hole in the fixture, it is the org being realistic: a group can have
- * an invisible maintainer. `Everyone` is Okta's own built-in, and `Workday - All
- * Workers` arrives with the HR import. Both are exactly the population Home's
- * "groups no rule fills" finding is about — a group that is maintained by
- * something the panel cannot see reads identically to one nobody maintains, and
- * that ambiguity is the finding's point. Declaring rules for them to make an
- * assertion pass would flatten the org into "everything is ruled" and delete the
- * condition several chapters exist to show.
- *
- * The exemption is written down here rather than left as a gap, because an
- * exemption nobody can see is how this drifted in the first place.
+ * `expression: null` marks a group a predicate fills but no rule can: `Everyone`
+ * is Okta's built-in and `Workday - All Workers` arrives with the HR import.
+ * Both model the invisible maintainer that Home's "groups no rule fills" finding
+ * is about, so giving them rules would delete the condition several chapters
+ * exist to show.
  */
 const RULE_FED: readonly RuleFedGroup[] = [
   ...DEPARTMENT_GROUPS.map(({ ordinal, department }) => ({
@@ -177,12 +136,8 @@ const RULE_FED: readonly RuleFedGroup[] = [
     expression: `user.city == "${city}"`,
   })),
   {
-    // `user.status` is real Okta EL and the evaluator now reads it: a handful of
-    // top-level user fields resolve from the user root rather than the profile,
-    // and an attribute that is genuinely absent is `unevaluable` rather than
-    // `null`. Before that (D-114) this rule confidently selected nobody in an org
-    // where it selects nearly everybody, and the coverage suite below carried a
-    // written-down exemption for it.
+    // `user.status` resolves from the user root rather than the profile, and a
+    // genuinely absent attribute is `unevaluable` rather than `null` (D-114).
     ordinal: GROUP.vpnUsers,
     predicate: (user) => user.status === 'ACTIVE',
     expression: 'user.status == "ACTIVE"',
@@ -206,16 +161,15 @@ const RULE_FED: readonly RuleFedGroup[] = [
   {
     // The organization clause is a no-op over this org — everyone works for
     // Northwind — so the expression and the predicate select the same people.
-    // It is there because the rule card needs a `String.stringContains` form to
-    // render, and the rule is INACTIVE because the cohort's season ended.
+    // It exists so the rule card has a `String.stringContains` form to render.
     ordinal: GROUP.interns,
     predicate: (user) => attr(user, 'employeeType') === 'INTERN',
     expression:
       'user.employeeType == "INTERN" && String.stringContains(user.organization, "Northwind")',
   },
   {
-    // The hero rule: engineers, minus contractors. Its overlap with the plain
-    // Engineering group is exactly what the impact-preview scene is about.
+    // Engineers, minus contractors. Its overlap with the plain Engineering
+    // group is what the impact-preview scene is about.
     ordinal: GROUP.githubEngineering,
     predicate: (user) =>
       attr(user, 'department') === 'Engineering' && attr(user, 'employeeType') !== 'CONTRACTOR',
@@ -237,14 +191,9 @@ const RULE_FED: readonly RuleFedGroup[] = [
   },
   {
     // The org's one rule that asks about *another group* rather than a profile
-    // attribute. It exists so the coverage suite below evaluates a rule that
-    // cannot be answered from the profile alone: `isMemberOfAnyGroup` is
-    // two-valued over the group list it is handed, so this row is only
-    // reproducible when the evaluation is given the user's memberships — which
-    // is exactly the wiring the memberships pane was missing.
-    //
-    // Equivalent by construction to the union of the two contractor rules, so
-    // the predicate can state the same fact without consulting group membership.
+    // attribute: `isMemberOfAnyGroup` is only reproducible when the evaluation
+    // is handed the user's memberships. Equivalent by construction to the union
+    // of the two contractor rules, so the predicate needs no group lookup.
     ordinal: GROUP.contractorsAll,
     predicate: (user) =>
       attr(user, 'employeeType') === 'CONTRACTOR' &&
@@ -252,9 +201,8 @@ const RULE_FED: readonly RuleFedGroup[] = [
     expression: `isMemberOfAnyGroup("${fakeId('00g', GROUP.contractorsEmea)}", "${fakeId('00g', GROUP.contractorsAmer)}")`,
   },
   {
-    // Was the fixture's loudest inconsistency: a department predicate no rule
-    // expressed, so a department correction moved three groups while the blast
-    // radius could only name two.
+    // A department correction must move this group too, or the blast radius
+    // names fewer groups than it moves.
     ordinal: GROUP.datadogEngineering,
     predicate: (user) => attr(user, 'department') === 'Engineering',
     expression: 'user.department == "Engineering"',
@@ -262,20 +210,15 @@ const RULE_FED: readonly RuleFedGroup[] = [
 ];
 
 /**
- * The rule-fed table, for the coverage test that keeps it honest.
- *
- * Exported for `demoRuleCoverage.test.ts` only. Nothing at runtime should read
- * it — read {@link demoGroupMembers} instead, which is the derived answer.
+ * The rule-fed table, exported for `demoRuleCoverage.test.ts` only. At runtime
+ * read {@link demoGroupMembers}, which is the derived answer.
  */
 export const RULE_FED_GROUPS: readonly RuleFedGroup[] = RULE_FED;
 
 /**
- * Groups nobody's profile implies — the hand-managed ones.
- *
- * Drawn deterministically from an eligible pool so the membership is stable
- * across runs but still looks curated rather than alphabetical. These are the
- * groups whose member rows show a **direct** provenance, which is the contrast
- * the drilldown scene needs against the rule-fed rows.
+ * Groups nobody's profile implies — the hand-managed ones. Drawn
+ * deterministically from an eligible pool so membership is stable across runs
+ * but still looks curated. Their member rows show a **direct** provenance.
  */
 const HAND_MANAGED: readonly {
   ordinal: number;
@@ -333,8 +276,8 @@ const HAND_MANAGED: readonly {
     eligible: (u) => u.status === 'ACTIVE',
   },
   {
-    // Dormancy is a real property of the generated data: nobody is put here who
-    // has actually signed in recently.
+    // Dormancy is a real property of the generated data: nobody who has signed
+    // in recently is put here.
     ordinal: GROUP.dormant,
     size: 29,
     eligible: (u) => {
@@ -346,17 +289,9 @@ const HAND_MANAGED: readonly {
 ];
 
 /**
- * The hand-managed draw, taken once and kept.
- *
- * Sampled from the **seed** rather than from the current users, and never
- * re-sampled. See the module header for why that is not the same act as
- * hand-listing a membership: these groups have no predicate to re-apply, so
- * there is nothing to re-derive, and a seeded draw over a changed eligible pool
- * would simply land somewhere else.
- *
- * It also happens to model the real thing correctly. Correcting somebody's
- * department must not silently put them on the incident-response rota, because
- * in a real org a human decides that.
+ * The hand-managed draw, taken once from the **seed** and never re-sampled —
+ * these groups have no predicate to re-apply. Correcting somebody's department
+ * must not silently put them on the incident-response rota.
  */
 let handManaged: ReadonlyMap<string, readonly string[]> | null = null;
 
@@ -368,8 +303,8 @@ function sampleHandManaged(): ReadonlyMap<string, readonly string[]> {
     const pool = demoUsers.filter(eligible);
     const chosen: string[] = [];
     const taken = new Set<number>();
-    // Sample without replacement, capped by the pool — a demo group must never
-    // claim more members than the org can supply.
+    // Capped by the pool: a group must never claim more members than the org
+    // can supply.
     const target = Math.min(size, pool.length);
     let guard = 0;
     while (chosen.length < target && guard < target * 40) {
@@ -399,10 +334,8 @@ function derive(): void {
   const users = currentUsers();
   const byGroup = new Map<string, readonly string[]>(sampleHandManaged());
 
-  // The only half that re-derives. Every one of these predicates mirrors the
-  // expression of the rule that feeds the group, so a profile edit changes
-  // membership by the same route Okta would: the predicate starts, or stops,
-  // matching.
+  // The only half that re-derives: each predicate mirrors its rule's
+  // expression, so a profile edit changes membership the way Okta would.
   for (const { ordinal, predicate } of RULE_FED) {
     byGroup.set(
       fakeId('00g', ordinal),
@@ -425,11 +358,9 @@ function derive(): void {
 }
 
 /**
- * Group id → the ids of everyone in it, as the org stands now.
- *
- * A function rather than the constant it used to be, because the org can be
- * written to (ADR-0052). Callers must not hold the returned map across a write:
- * read it again instead, which costs a revision comparison when nothing changed.
+ * Group id → the ids of everyone in it, as the org stands now. Callers must not
+ * hold the returned map across a write — call again, which costs a revision
+ * comparison when nothing changed.
  */
 export function demoGroupMembers(): ReadonlyMap<string, readonly string[]> {
   derive();

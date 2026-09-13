@@ -1,10 +1,9 @@
 /**
  * Tests for ApiScheduler.clearQueue cancellation semantics.
  *
- * "Cancel" must actually stop pending work: clearing the queue has to REJECT every
- * dropped request (and every caller coalesced onto it) with OperationCancelledError
- * so the awaiting operation loops unwind, rather than silently dropping the queue
- * and leaving callers hanging while the driver keeps enqueuing the next request.
+ * Clearing the queue must REJECT every dropped request (and every caller
+ * coalesced onto it) with OperationCancelledError, so the awaiting operation
+ * loops unwind rather than hanging.
  *
  * The scheduler is paused before scheduling so requests sit in the queue (never
  * dispatched) and we can assert on the queued → rejected transition deterministically.

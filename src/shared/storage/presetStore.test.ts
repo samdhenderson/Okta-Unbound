@@ -2,13 +2,11 @@
  * @module shared/storage/presetStore.test
  * @description Unit tests for the IndexedDB-backed export preset store.
  *
- * `fake-indexeddb` is not a dependency of this repo, so `idb`'s `openDB` is mocked
- * with a Map-backed in-memory stub implementing the four methods the store uses
- * (`get`/`put`/`delete`/`getAllFromIndex`). This keeps the test hermetic and
- * asserts the store's own logic: id/createdAt/version assignment, entity-scoped
- * newest-first listing, deletion, last-used upsert-by-entityId, and the
- * fire-and-forget contract that swallows DB errors and degrades reads to
- * `[]`/`null`.
+ * `fake-indexeddb` is not a dependency here, so `idb`'s `openDB` is mocked with
+ * a Map-backed stub implementing the four methods the store uses. These pin the
+ * store's own logic: id/createdAt/version assignment, entity-scoped newest-first
+ * listing, deletion, last-used upsert-by-entityId, and the fire-and-forget
+ * contract that swallows DB errors and degrades reads to `[]`/`null`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { ExportPreset, LastUsed } from './presetStore';

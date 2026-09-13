@@ -1,20 +1,13 @@
 /**
- * CHARACTERIZATION TESTS for RulesTab.
+ * CHARACTERIZATION TESTS for RulesTab: the load/cache path, the activate and
+ * deactivate flows and their gates, preview, and the search/filter/empty states.
  *
- * These pin the behavior of RulesTab **as it exists today**, ahead of its §7
- * decomposition, and serve as the pass/fail oracle for that refactor. They drive
- * the real component (and its real hooks) while stubbing the separately-owned
- * `RuleCard` and `RuleImpactModal` so the assertions target RulesTab's
- * orchestration — the load/cache path, the activate flow, the deactivate flow
- * gated behind the impact modal, the preview flow, and the search/filter/empty
- * states — rather than child internals.
+ * `RuleCard` and `RuleImpactModal` are stubbed so assertions target RulesTab's
+ * orchestration; the rule detail rung is not stubbed, because which tier a verb
+ * sits in — and what it takes to fire it — is part of that orchestration.
  *
- * The rule **detail rung** is deliberately not stubbed. Its strip is where the lifecycle
- * verbs live now, and which tier a verb sits in — and what it takes to fire it — is
- * exactly the orchestration these tests exist to pin.
- *
- * Message passing is chrome-based (not fetch), so MSW does not apply; we mock the
- * chrome messaging surface plus the storage-backed cache/tab-state/audit modules.
+ * Message passing is chrome-based (not fetch), so MSW does not apply: the chrome
+ * messaging surface and the storage-backed modules are mocked instead.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -24,17 +17,11 @@ import RulesTab from './RulesTab';
 import { ProgressProvider } from '../contexts/ProgressContext';
 import type { FormattedRule } from '../../shared/types';
 
-// ---------------------------------------------------------------------------
 // Child test doubles — observe the handler contracts RulesTab brokers.
-// ---------------------------------------------------------------------------
 const captured = vi.hoisted(() => ({ impact: {} as Record<string, unknown> }));
 
-/*
-  The card stub brokers one callback where it brokered four. The write verbs are not
-  RuleCard's to offer any more — they are the rule rung's `ActionBar`, which this suite
-  drives for real, because "which verb is where, and what gates it" is now part of the
-  orchestration under test rather than a child's internals.
-*/
+// The card brokers only `onOpenRule`; the write verbs belong to the rung's
+// `ActionBar`, which this suite drives for real.
 vi.mock('./RuleCard', () => ({
   default: (props: {
     rule: FormattedRule;
@@ -90,9 +77,7 @@ vi.mock('../../shared/storage/auditStore', () => ({
   auditStore: { logOperation: vi.fn().mockResolvedValue(undefined) },
 }));
 
-// ---------------------------------------------------------------------------
 // chrome mocks
-// ---------------------------------------------------------------------------
 const tabsSendMessage = vi.fn();
 const runtimeSendMessage = vi.fn();
 
@@ -115,9 +100,7 @@ globalThis.chrome = {
   },
 } as any;
 
-// ---------------------------------------------------------------------------
 // fixtures
-// ---------------------------------------------------------------------------
 function rule(over: Partial<FormattedRule> = {}): FormattedRule {
   return {
     id: 'r1',
@@ -139,10 +122,9 @@ function rule(over: Partial<FormattedRule> = {}): FormattedRule {
 const stats = { total: 2, active: 1, inactive: 1, conflicts: 0 };
 
 /**
- * A RAW Okta group rule (the shape the scheduler read now returns). §8:
- * `fetchGroupRulesRequest` runs in-panel and formats these, so the oracle mocks the
- * raw `/api/v1/groups/rules` response and lets the real helper produce the
- * FormattedRule the (stubbed) RuleCard receives.
+ * A raw Okta group rule. `fetchGroupRulesRequest` runs in-panel and formats these,
+ * so the suite mocks the raw `/api/v1/groups/rules` response and lets the real
+ * helper produce the `FormattedRule` the stubbed `RuleCard` receives.
  */
 function rawRule(over: Record<string, unknown> = {}) {
   return {
@@ -163,7 +145,7 @@ const DEFAULT_RAW_RULES = [
   rawRule({ id: 'r2', name: 'Sales Rule', status: 'INACTIVE' }),
 ];
 
-/** §8: scheduler GETs for the rules read (`/api/v1/groups/rules?limit=200`). */
+/** Scheduler GETs for the rules read (`/api/v1/groups/rules?limit=200`). */
 const rulesFetchCalls = () =>
   runtimeSendMessage.mock.calls.filter((c) =>
     /^\/api\/v1\/groups\/rules/.test(String(c[0]?.endpoint)),
@@ -177,14 +159,8 @@ function renderTab(props: Partial<React.ComponentProps<typeof RulesTab>> = {}) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Reaching the controls the ADR-0051 strip put behind a disclosure.
-//
-// The filter chips and the three analysis panels used to be always-on cards and
-// an always-on toolbar; they are now behind the rules strip's **More** tier and
-// its `Filters` toggle. These helpers are the extra press each assertion needs —
-// no assertion below was relaxed to accommodate the move, only preceded.
-// ---------------------------------------------------------------------------
+// The filter chips and the three analysis panels sit behind the rules strip's
+// **More** tier and its `Filters` toggle; these helpers do the extra press.
 
 /** Open the strip's **More** tier, if it is not already open. */
 async function openMoreTier(): Promise<void> {
@@ -203,29 +179,18 @@ async function openFilters(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
 }
 
-/**
- * Load the rules and push one rule's detail rung — where every write verb now lives.
- *
- * While the rung is up the list rung carries `hidden`, so its own strip leaves the
- * accessible tree and a role query for **More** resolves to the rung's strip
- * unambiguously. `getByTestId` still reaches the hidden cards, which is what the
- * search/filter assertions rely on.
- */
-/**
- * Wait for the rung's own on-open fetch to land.
- *
- * RETARGET (ADR-0069 §6, ADR-0022). Every assertion below used to be preceded by
- * a press of the empty state's *Load Rules* button, because the tab fetched
- * nothing until asked. It now fetches when it is opened — one org-level call,
- * served from `RulesCache` on a repeat — so the press is gone and the wait
- * replaces it. Nothing that was asserted after the press stopped being asserted;
- * only the way the list gets populated changed, and the two tests that pinned
- * *how many* requests that costs still pin exactly one.
- */
+/** Wait for the tab's own on-open fetch to land. */
 async function rulesLoaded(): Promise<void> {
   await waitFor(() => expect(screen.queryByText('No Rules Loaded')).not.toBeInTheDocument());
 }
 
+/**
+ * Load the rules and push one rule's detail rung, where every write verb lives.
+ *
+ * While the rung is up the list rung carries `hidden`, so a role query for **More**
+ * resolves to the rung's strip unambiguously. `getByTestId` still reaches the
+ * hidden cards, which the search/filter assertions rely on.
+ */
 async function openRuleRung(ruleId: string): Promise<void> {
   await rulesLoaded();
   await waitFor(() => expect(screen.getByTestId(`rule-${ruleId}`)).toBeInTheDocument());
@@ -245,34 +210,24 @@ beforeEach(() => {
   loadTabState.mockResolvedValue(null);
   rulesFetchResponse = () => ({ success: true, data: DEFAULT_RAW_RULES });
 
-  // §8: the rules read now routes through the scheduler. useRulesData calls
-  // fetchGroupRulesRequest, which fetches raw rules from /api/v1/groups/rules and
-  // resolves each target group's name from /api/v1/groups/{id}. The scheduler path
-  // also carries captureRuleImpact, the /users/me lookup, and activate/deactivate
-  // mutations — all resolve success/empty so they settle.
+  // The rules read routes through the scheduler: raw rules from
+  // /api/v1/groups/rules, then each target group's name from /api/v1/groups/{id}.
+  // The impact capture, the /users/me lookup and the lifecycle mutations share
+  // that path — all resolve success/empty so they settle.
   runtimeSendMessage.mockImplementation(async (msg: { action?: string; endpoint?: string }) => {
     if (msg.action !== 'scheduleApiRequest') return { success: false };
     if (/^\/api\/v1\/groups\/rules/.test(String(msg.endpoint))) return rulesFetchResponse();
     return { success: true, data: [], headers: {} };
   });
 
-  // RulesTab makes no direct chrome.tabs.sendMessage reads after §8; stub defensively.
+  // RulesTab makes no direct chrome.tabs.sendMessage reads; stub defensively.
   tabsSendMessage.mockResolvedValue({ success: true });
 });
 
 describe('RulesTab characterization', () => {
   /*
-    RETARGETED (ADR-0069 §6). This pinned that the rung showed an empty state
-    until someone pressed Load — the manual gate. The gate is gone: the tab
-    fetches on open. What the empty state is *for* survives and is what is pinned
-    now — a rung with no connected Okta tab has nothing to fetch, and must say so
-    with its own load prompt rather than being a blank panel. That prompt is also
-    the recovery path for a fetch that failed.
-  */
-  /*
-    ADR-0018 is the trap in ADR-0069 §6, and it is worth its own case. Tabs stay
-    mounted, so a fetch written as a plain mount effect fires for this tab while
-    the reader is on Groups, and then fires *nothing* on the actual switch. Both
+    Tabs stay mounted, so a fetch written as a plain mount effect would fire while
+    the reader is on Groups and then fire nothing on the actual switch. Both
     halves are asserted: silence while hidden, and the fetch on arrival.
   */
   it('issues no request while the tab is hidden, and fetches on arrival', async () => {
@@ -307,7 +262,6 @@ describe('RulesTab characterization', () => {
     await rulesLoaded();
 
     await waitFor(() => expect(screen.getByTestId('rule-r1')).toBeInTheDocument());
-    // §8: the rules read now routes through the scheduler.
     expect(rulesFetchCalls()).toHaveLength(1);
     expect(runtimeSendMessage).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -318,8 +272,7 @@ describe('RulesTab characterization', () => {
     expect(screen.getByText('Engineering Rule')).toBeInTheDocument();
     expect(screen.getByText('Sales Rule')).toBeInTheDocument();
 
-    // Stat tiles render their values — one press further in than they used to be,
-    // now that the grid is an analysis panel rather than a permanent card.
+    // Stat tiles render their values, one press in: the grid is an analysis panel.
     await openPanel(/^Stats/);
     expect(
       within(screen.getByText('Total Rules').closest('div')!).getByText('2'),
@@ -338,23 +291,15 @@ describe('RulesTab characterization', () => {
     await rulesLoaded();
 
     await waitFor(() => expect(screen.getByText('Cached Rule')).toBeInTheDocument());
-    // §8: a cache hit must not issue the scheduler rules read.
+    // A cache hit must not issue the scheduler rules read.
     expect(rulesFetchCalls()).toHaveLength(0);
   });
 
   /*
-    RETARGETED, and it pins a deliberate **behaviour change**. This test was called
-    `activates a rule immediately (no confirmation gate)` and it characterized exactly
-    that: a click on the card fired `activateRule` with nothing in between.
-
-    That was wrong, and D-052 is why. Okta's rule engine only ever adds, so activating a
-    rule writes memberships into every target group and pausing it again removes none of
-    them. There is no second press that undoes the first, which is ADR-0039's definition
-    of a verb that needs a confirm. So the verb moved behind **More**, gained a `Modal`
-    that states the consequence in plain language, and the endpoint fires only on confirm.
-
-    The old assertion survives whole — same endpoint, same method, same scheduler path.
-    What is new is everything asserted *before* it: that the press alone writes nothing.
+    Okta's rule engine only ever adds (D-052): activating writes memberships into
+    every target group, and pausing the rule again removes none of them. With no
+    symmetric undo the verb sits behind **More** with a confirm, and the endpoint
+    fires only on confirm.
   */
   it('gates activation behind a confirm that states what cannot be undone', async () => {
     renderTab();
@@ -370,8 +315,7 @@ describe('RulesTab characterization', () => {
       expect.objectContaining({ endpoint: activateEndpoint }),
     );
 
-    // §8: the mutation routes through the scheduler (POST to the lifecycle endpoint)
-    // rather than a direct `activateRule` content-script message.
+    // The mutation routes through the scheduler: POST to the lifecycle endpoint.
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Activate' }),
     );
@@ -404,10 +348,9 @@ describe('RulesTab characterization', () => {
   });
 
   /*
-    RETARGETED only in where the verb is pressed: it left the card's action row for the
-    rung's **More** tier, for the same D-052 reason as activation. Its gate is unchanged
-    — `RuleImpactModal`, which names who is affected rather than describing it, which is
-    why this verb gained no second dialog of its own.
+    Deactivation sits in the rung's **More** tier for the same D-052 reason as
+    activation. Its gate is `RuleImpactModal`, which names who is affected rather
+    than describing it — so the verb needs no second dialog of its own.
   */
   it('gates deactivation behind the impact modal, committing only on confirm', async () => {
     renderTab();
@@ -437,10 +380,8 @@ describe('RulesTab characterization', () => {
   });
 
   /*
-    RETARGETED to the rung's strip. *Preview impact* stays in the **row** — it computes
-    who would stop being attributed and writes nothing — and it is the rung's `primary`,
-    the thing an admin opens a rule's page to do.
-  */
+   *Preview impact* writes nothing, so it stays in the row, as the rung's `primary`.
+   */
   it('opens the impact modal in preview mode (read-only)', async () => {
     renderTab();
     await openRuleRung('r1');
@@ -475,10 +416,8 @@ describe('RulesTab characterization', () => {
   });
 
   it('keeps a broken rule reachable — it is neither active nor hidden (D-085)', async () => {
-    // An INVALID rule is one Okta can no longer evaluate. The chips were
-    // `=== 'ACTIVE'` and `=== 'INACTIVE'`, so it fell through both and became the
-    // one rule on the tab no filter could reach — the rule an admin most needs to
-    // find. It is not active, so it belongs with the rules that are not running.
+    // An INVALID rule is one Okta can no longer evaluate. It is not active, so it
+    // must be reachable through the chip for the rules that are not running.
     rulesFetchResponse = () => ({
       success: true,
       data: [...DEFAULT_RAW_RULES, rawRule({ id: 'r3', name: 'Broken Rule', status: 'INVALID' })],
@@ -497,7 +436,7 @@ describe('RulesTab characterization', () => {
   });
 
   it('surfaces a load failure in the error banner', async () => {
-    // §8: the rules read fails at the scheduler; the helper returns it verbatim.
+    // The rules read fails at the scheduler; the helper returns the error verbatim.
     rulesFetchResponse = () => ({ success: false, error: 'Okta said no' });
     renderTab();
     // No `rulesLoaded()` wait: the on-open fetch is what fails here, so the
@@ -508,15 +447,8 @@ describe('RulesTab characterization', () => {
   });
 
   /*
-    RETARGETED — a deep link **opens the rule's rung** now instead of scrolling the list
-    to its card and flashing it for two seconds.
-
-    Scroll-and-flash was the best a list could do: it put you next to a collapsed row and
-    left you to expand it. The assertion that the tab fetches on its own is unchanged;
-    what it fetches *for* has moved from "highlight the target" to "have the target to
-    push". The rung's presence is asserted through its strip, whose `aria-label` names the
-    rule — a stronger claim than the old `data-highlighted` flag, which only said the
-    card had been told it was the target.
+    A deep link opens the target rule's rung. Its presence is asserted through the
+    strip, whose `aria-label` names the rule.
   */
   it('auto-loads rules when deep-linked to a rule with nothing loaded yet', async () => {
     // Arrive with a cross-tab deep-link (selectedRuleId) but no rules loaded and
@@ -524,22 +456,13 @@ describe('RulesTab characterization', () => {
     renderTab({ selectedRuleId: 'r2' });
 
     await waitFor(() => expect(screen.getByTestId('rule-action-bar')).toBeInTheDocument());
-    // Exactly one cache-first rules read. It is now the rung's own on-open load
-    // rather than a deep-link-specific effect; the deep-link effect was removed
-    // because under the identical readiness condition it only ever fired a
-    // second, concurrent copy of this same request.
+    // Exactly one cache-first rules read: the tab's own on-open load serves the
+    // deep link too, so nothing fires a second concurrent copy of it.
     expect(rulesFetchCalls()).toHaveLength(1);
     expect(screen.getByLabelText('Actions for Sales Rule')).toBeInTheDocument();
   });
 
-  /*
-    RETARGETED, and the behaviour it guarded is now structural. The old test pinned that
-    a restored "active only" filter — which would hide the INACTIVE deep-link target —
-    gets cleared, because a filtered-out card cannot be scrolled to. The rung does not
-    care what the list is filtered to, so the tab no longer clears anything; the
-    *property* the test protects, "a persisted filter cannot swallow a deep link", is
-    asserted the same way and now holds without the workaround.
-  */
+  /* A persisted filter cannot swallow a deep link: the rung ignores the list's filter. */
   it('opens a deep-linked rule that the persisted filter would have hidden', async () => {
     loadTabState.mockResolvedValue({
       cachedRules: [rule(), rule({ id: 'r2', name: 'Sales Rule', status: 'INACTIVE' })],
@@ -559,11 +482,8 @@ describe('RulesTab characterization', () => {
   });
 
   /*
-    RETARGETED with the deep-link path it shares: *View* asked the list to highlight a
-    card, and now asks the tab to open that rule's rung. The route into it is unchanged —
-    the panel sets the same focused-rule id the cross-tab link does — so this keeps
-    covering the wire between the panel and the tab, and now proves it lands somewhere
-    that answers the question the panel raised.
+    *View* sets the same focused-rule id a cross-tab link does, so this covers the
+    wire between the duplicates panel and the tab.
   */
   it('the duplicates panel "View" link opens the rule\'s rung', async () => {
     // The two default fixtures share a condition, so they cluster in the banner.
@@ -572,9 +492,8 @@ describe('RulesTab characterization', () => {
     await waitFor(() => expect(screen.getByTestId('rule-r1')).toBeInTheDocument());
     expect(screen.queryByTestId('rule-action-bar')).not.toBeInTheDocument();
 
-    // Open the panel from the strip, then the cluster, then click View on the first
-    // rule. The panel's own outer collapsible is gone — the strip's `Duplicates (N)`
-    // verb is what holds it closed now (ADR-0061).
+    // Open the panel from the strip's `Duplicates (N)` verb, then the cluster,
+    // then click View on the first rule.
     await openPanel(/^Duplicates/);
     await userEvent.click(screen.getByRole('button', { name: /rules → .* target group/ }));
     // The rule name appears in both the stubbed card and the banner row; pick the
@@ -593,20 +512,15 @@ describe('RulesTab characterization', () => {
 });
 
 /**
- * The "Current Group" chip.
- *
- * The relation is derived at filter time from each rule's own `groupIds`, never
- * from the `affectsCurrentGroup` flag carried on the rule. That flag is only
- * trustworthy on a fresh, group-scoped fetch: the org-wide RulesCache is
- * deliberately formatted without a current group (see `groupDiscovery.ts`), and
- * persisted TabState freezes whatever flag was current when it was written. Both
- * paths are exercised below.
+ * The "Current Group" chip: the relation is derived at filter time from each rule's
+ * `groupIds`, never from the `affectsCurrentGroup` flag. That flag is trustworthy
+ * only on a fresh group-scoped fetch — the org-wide RulesCache is formatted without
+ * a current group, and persisted TabState freezes whatever flag was current.
  */
 describe('RulesTab current-group filter', () => {
   it('scopes to the current group for rules served from the org-wide cache', async () => {
-    // The repro: the cache is warm (a group view populated it), so every rule it
-    // serves carries a falsy affectsCurrentGroup — including r1, which DOES feed
-    // the current group g1.
+    // The cache is warm, so every rule it serves carries a falsy
+    // affectsCurrentGroup — including r1, which does feed the current group g1.
     rulesCacheGet.mockResolvedValue({
       rules: [
         rule({
@@ -639,8 +553,8 @@ describe('RulesTab current-group filter', () => {
   });
 
   it('excludes a rule that does not target the current group, even if flagged', async () => {
-    // r2 carries a stale `affectsCurrentGroup: true` (e.g. persisted while a
-    // different group was current). Membership is decided by groupIds, not the flag.
+    // r2 carries a stale `affectsCurrentGroup: true`; membership is decided by
+    // groupIds, not the flag.
     rulesCacheGet.mockResolvedValue({
       rules: [
         rule({ id: 'r1', name: 'Feeds Current Group', groupIds: ['g0', 'g1'] }),
@@ -668,9 +582,9 @@ describe('RulesTab current-group filter', () => {
   });
 
   it('yields an empty list when the restored filter has no current group', async () => {
-    // A persisted 'current-group' filter can outlive the group that set it: the
-    // chip itself is hidden without a currentGroupId, so the restored filter must
-    // simply match nothing rather than throw or fall back to showing everything.
+    // A persisted 'current-group' filter can outlive the group that set it. The
+    // chip is hidden without a currentGroupId, so the restored filter must match
+    // nothing rather than throw or fall back to showing everything.
     loadTabState.mockResolvedValue({
       cachedRules: [
         rule({ id: 'r1', groupIds: ['g1'], affectsCurrentGroup: true }),
@@ -686,9 +600,8 @@ describe('RulesTab current-group filter', () => {
     await waitFor(() => expect(screen.getByText('No Matching Rules')).toBeInTheDocument());
     expect(screen.queryByTestId('rule-r1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('rule-r2')).not.toBeInTheDocument();
-    // No group detected → no chip to toggle it back off. Asserted with the filter panel
-    // **open**: closed, it is not rendered at all, so the absence would hold whether or
-    // not the chip is conditional and would prove nothing.
+    // No group detected → no chip to toggle it back off. Asserted with the filter
+    // panel open, or the absence would hold vacuously.
     await openFilters();
     expect(screen.getByRole('button', { name: 'All Rules' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Current Group' })).not.toBeInTheDocument();

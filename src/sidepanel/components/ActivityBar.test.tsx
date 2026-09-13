@@ -2,16 +2,10 @@
  * Tests for the ActivityBar container — the collapse wiring and the confirm-gated
  * Cancel path.
  *
- * The pure layout is covered by ActivityBarView.test.tsx; here we exercise the
- * container's own logic: it boots condensed, expands on the chevron, re-collapses
- * on a second click, and routes Cancel through a window.confirm before draining
- * the scheduler queue.
- *
- * The width harness these cases used to open with is gone with the breakpoint it
- * set up. The bar read `window.innerWidth` through `useIsNarrow` and only offered
- * the toggle below 640px; it now offers it at every width, so there is no panel
- * size at which this container behaves differently and nothing for a test to pin
- * a width for.
+ * The pure layout is covered by ActivityBarView.test.tsx; here the container's own
+ * logic: it boots condensed, expands on the chevron, re-collapses on a second
+ * click, and routes Cancel through a window.confirm before draining the scheduler
+ * queue. The toggle is offered at every width, so no case pins a panel width.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
@@ -68,9 +62,7 @@ describe('ActivityBar', () => {
     expect(screen.getByRole('button', { name: /hide extra activity stats/i })).toBeInTheDocument();
   });
 
-  // Replaces 'shows the full row with no collapse toggle on a wide panel', whose
-  // subject was the 640px gate. That gate is gone; what has to hold now is the
-  // round trip — the reader can put the bar back the way it was.
+  // The round trip: the reader can put the bar back the way it was.
   it('re-collapses on a second chevron click', async () => {
     render(<ActivityBar />, { wrapper });
 
@@ -87,8 +79,7 @@ describe('ActivityBar', () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<ActivityBar />, { wrapper });
 
-    // Waits on the precondition these cases actually need — a queue of 6 makes
-    // `canCancel` true — rather than on the `Queue` slot that used to print it.
+    // Waits on the precondition this case needs: a queue of 6 makes `canCancel` true.
     await waitFor(() =>
       expect(
         within(screen.getByTestId('activity-actions')).getByRole('button', { name: /cancel/i }),
@@ -108,8 +99,7 @@ describe('ActivityBar', () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<ActivityBar />, { wrapper });
 
-    // Waits on the precondition these cases actually need — a queue of 6 makes
-    // `canCancel` true — rather than on the `Queue` slot that used to print it.
+    // Waits on the precondition this case needs: a queue of 6 makes `canCancel` true.
     await waitFor(() =>
       expect(
         within(screen.getByTestId('activity-actions')).getByRole('button', { name: /cancel/i }),

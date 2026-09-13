@@ -1,9 +1,8 @@
 /**
  * @module shared/utils/oktaUrl
- * @description Okta URL detection — single source of truth.
- *
- * Replaces the ~15 copy-pasted `url.includes('okta.com') || …` checks across the
- * background, hooks, and components.
+ * @description Okta URL detection and Admin Console deep links — the single
+ * source of truth. Every host check parses a hostname; substring matching on a
+ * URL is banned.
  */
 
 /** Okta domain suffixes the extension operates on (matches manifest host permissions). */
@@ -12,16 +11,12 @@ const OKTA_DOMAINS = ['okta.com', 'oktapreview.com', 'okta-emea.com'] as const;
 /**
  * Whether `url` points at an Okta org (commercial, preview, or EMEA).
  *
- * Parses the URL and matches its **hostname** against the known Okta domains
- * (exact or dot-separated subdomain, e.g. `acme.okta.com`) over HTTPS only.
- * Substring matching is deliberately avoided: `https://okta.com.evil.com/` and
- * `https://evil.com/?q=okta.com` must not pass, because this check gates which
- * tab the extension treats as the authenticated Okta session. Tolerant of
- * `null`/`undefined` so callers can pass `tab.url` directly; unparseable input
- * is not Okta.
+ * Matches the parsed **hostname** (exact or dot-separated subdomain) over HTTPS
+ * only, so `https://okta.com.evil.com/` cannot pass — this check gates which tab
+ * the extension treats as the authenticated Okta session. Nullish and
+ * unparseable input are not Okta, so callers can pass `tab.url` directly.
  *
- * @param url - The URL to test, or nullish.
- * @returns `true` if the URL's hostname is a known Okta domain; `false` otherwise.
+ * @returns `true` if the URL's hostname is a known Okta domain.
  *
  * @example
  * isOktaUrl('https://acme.okta.com/admin'); // => true
@@ -42,13 +37,10 @@ export function isOktaUrl(url: string | null | undefined): boolean {
 }
 
 /**
- * The Okta org origin a URL belongs to.
+ * The Okta org origin a URL belongs to — the key the org snapshot is scoped by.
+ * Same parsing rules as {@link isOktaUrl}, so no caller slices an origin out of
+ * a URL string by hand.
  *
- * The counterpart to {@link isOktaUrl} for callers that need the origin itself —
- * the key the org snapshot is scoped by (ADR-0040). Same parsing rules, so a
- * caller never has to slice an origin out of a URL string by hand.
- *
- * @param url - The URL to read, or nullish.
  * @returns The `https://host` origin when the URL is an Okta org, else `null`.
  *
  * @example
@@ -68,12 +60,9 @@ export function oktaOriginOf(url: string | null | undefined): string | null {
  * What to deep-link to — and, by its members, the only entity kinds that have an
  * Okta Admin Console deep link at all.
  *
- * A union rather than a `(type, id)` pair because the kinds do not take the same
- * inputs: an app's Admin Console route is keyed by the app **type** — its Okta
- * `name`, e.g. `oidc_client` or `salesforce` — as well as its instance id, and
- * the id alone cannot produce a working URL. Modelling that in the type is what
- * stops a caller from building an app link out of the id twice, which is the
- * shape this replaced and which 404'd on every app in the org.
+ * A union rather than a `(type, id)` pair because an app's Admin Console route
+ * is keyed by the app **type** (its Okta `name`, e.g. `oidc_client`) as well as
+ * its instance id, and the id alone cannot produce a working URL.
  */
 export type OktaAdminTarget =
   | { type: 'group'; id: string | null | undefined }
@@ -90,17 +79,12 @@ export type OktaAdminTarget =
     };
 
 /**
- * Build the Okta Admin Console deep link for a single entity.
- *
- * Centralizes the per-entity admin URL shapes that were previously duplicated
- * across the context banner and the overview cards, so every "Open in Okta"
- * affordance targets the same paths.
+ * Build the Okta Admin Console deep link for a single entity, so every "Open in
+ * Okta" affordance targets the same paths.
  *
  * @param origin - The Okta org origin (e.g. `https://acme.okta.com`), or nullish.
- * @param target - The entity to link to — see {@link OktaAdminTarget}.
  * @returns The absolute admin URL, or `null` when any part of the target is
- * missing. Withholding is deliberate: a link that cannot be built correctly is
- * not rendered at all.
+ * missing — a link that cannot be built correctly is not rendered at all.
  *
  * @example
  * oktaAdminEntityUrl('https://acme.okta.com', { type: 'user', id: '00u1' });

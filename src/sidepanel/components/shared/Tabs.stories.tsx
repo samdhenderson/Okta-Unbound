@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
 import Tabs, { type TabItem, type TabsVariant } from './Tabs';
 
 const SECTION_TABS: TabItem[] = [
@@ -10,12 +11,7 @@ const SECTION_TABS: TabItem[] = [
   { key: 'all', label: 'All' },
 ];
 
-/**
- * A strip that carries glyphs and badges only the counts that have something to
- * report. No app surface pairs icons with `underline` today — the comparison
- * strip dropped its glyphs when it moved here — but the capability is real in
- * every variant, so it keeps a story.
- */
+/** A strip carrying glyphs, and badging only the counts that have something to report. */
 const COMPARISON_TABS: TabItem[] = [
   { key: 'overview', label: 'Overview', icon: 'chart' },
   { key: 'groups', label: 'Groups', icon: 'users', count: 3, countDisplay: 'nonzero' },
@@ -28,10 +24,7 @@ const COMPOSITION_TABS: TabItem[] = [
   { key: 'mfa', label: 'MFA factors' },
 ];
 
-/**
- * The side panel's real top-level sections — the rail's reason for existing. Nine of
- * them, mirroring `sidepanel/tabs.ts`; as text labels they need well past 590px.
- */
+/** The side panel's nine top-level sections, mirroring `sidepanel/tabs.ts`. */
 const RAIL_TABS: TabItem[] = [
   { key: 'home', label: 'Home', icon: 'home' },
   { key: 'users', label: 'Users', icon: 'user' },
@@ -54,10 +47,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'Accessible tab bar with `underline` and `rail` variants.\n\n' +
-          'Renders the tab strip only — callers own the panels and toggle them on the active key. Implements the ARIA tablist pattern (`role="tablist"`/`role="tab"`, `aria-selected`, roving `tabindex`) with Left/Right/Home/End keyboard navigation and automatic activation. Tabs may carry an optional count badge.\n\n' +
-          "The `rail` variant is icon-first: inactive tabs show only their glyph and the active tab's label unfurls beside it, so many sections fit a narrow panel. It stays horizontally scrollable with edge fades, scrolls the active tab into view, and slides a 2px underline beneath. Active is Odyssey's `Tabs` marking — `--color-primary-text` at bold weight, no filled block; the hover wash and the inset focus ring are Odyssey's `SideNav`. Every rail tab carries its label as `aria-label` **and** a `Tooltip` naming it on hover and on focus: the label answers “where am I?”, the chip answers “what is this?”.\n\n" +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs)',
+          'Accessible tab bar with `underline` and `rail` variants. It renders the strip only — callers own the panels and toggle them on the active key — and implements the ARIA tablist pattern with roving `tabindex` and Left/Right/Home/End navigation.\n\n' +
+          "The `rail` variant is icon-first: inactive tabs show only their glyph while the active tab's label unfurls beside it, so many sections fit a narrow panel. Every rail tab carries its label as `aria-label` and a tooltip naming it on hover and focus.",
       },
     },
   },
@@ -125,24 +116,14 @@ export const UnderlineCompact: Story = {
   ),
 };
 
-/**
- * **Icons and difference counts.** A tab's `icon` renders before its label in every
- * variant (only `rail` collapses to it), and `countDisplay: 'nonzero'` suppresses a
- * count of `0` — Attributes has nothing to report, so it shows no pill, while its
- * slot stays reserved so a badge landing later moves no label.
- */
+/** A tab's `icon` renders before its label in every variant, and `countDisplay: 'nonzero'` suppresses a count of `0`. */
 export const UnderlineWithIcons: Story = {
   render: () => (
     <ControlledTabs tabs={COMPARISON_TABS} initial="overview" variant="underline" width={480} />
   ),
 };
 
-/**
- * Four bare labels at the width the panel can actually be dragged down to: 292px
- * of strip against 328px of track, so nothing scrolls. The story above — the same
- * four tabs with glyphs and reserved badge slots — measures 489px, which is why
- * the real comparison strip carries neither.
- */
+/** Four bare labels at the narrowest panel width, where the strip still fits its track without scrolling. */
 export const UnderlineCompactPanel: Story = {
   parameters: { layout: 'padded' },
   render: () => (
@@ -155,21 +136,12 @@ export const UnderlineCompactPanel: Story = {
   ),
 };
 
-/**
- * Rail variant — nine sections in a 360px panel. Only the active label is unfurled;
- * click through to watch the next one grow as the previous collapses. Hover or tab
- * onto an icon and its tooltip names it after `--dur-hover-intent`.
- */
+/** Rail variant — nine sections in a 360px panel, with only the active label unfurled. */
 export const Rail: Story = {
   render: () => <ControlledTabs tabs={RAIL_TABS} initial="home" variant="rail" width={360} />,
 };
 
-/**
- * The rail with motion enabled, to review the **sequence**: the underline slides over
- * `--dur-move` on `--ease-glide` across a strip held deliberately still, and only
- * then do the labels cross over. No `play` function — an interaction would race the
- * animation.
- */
+/** The rail with motion enabled, to review the sequence: the underline slides first, then the labels cross over. */
 export const RailMotion: Story = {
   parameters: { motion: 'on' },
   render: () => <ControlledTabs tabs={RAIL_TABS} initial="groups" variant="rail" width={360} />,
@@ -178,4 +150,28 @@ export const RailMotion: Story = {
 /** Rail at a comfortable width, where the whole strip fits and no edge fades. */
 export const RailWide: Story = {
   render: () => <ControlledTabs tabs={RAIL_TABS} initial="history" variant="rail" width={720} />,
+};
+
+/**
+ * The tablist driven from the keyboard: Right and Home move selection and follow
+ * focus, which is the automatic-activation half of the ARIA pattern.
+ */
+export const KeyboardNavigation: Story = {
+  render: () => (
+    <ControlledTabs tabs={SECTION_TABS} initial="account" variant="underline" width={340} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const account = canvas.getByRole('tab', { name: 'Account' });
+    account.focus();
+
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(canvas.getByRole('tab', { name: 'Org' })).toHaveAttribute('aria-selected', 'true');
+
+    await userEvent.keyboard('{Home}');
+    await expect(canvas.getByRole('tab', { name: 'Account' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  },
 };

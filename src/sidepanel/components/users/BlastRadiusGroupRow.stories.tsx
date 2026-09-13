@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import BlastRadiusGroupRow from './BlastRadiusGroupRow';
 import type { GroupEffect } from '../../../shared/membership/blastRadiusTypes';
 
@@ -24,28 +25,13 @@ const meta = {
     docs: {
       description: {
         component:
-          '**The label asserts the prediction.** The marker’s accessible name is `Added` / `Removed`: the row ' +
-          'states what the edit does to the membership rather than qualifying it.\n\n' +
-          '**`Not predicted` is neutral, never `danger`.** It is a peer of the other two kinds, not their ' +
-          'absence: it is emitted only where something *was* implicated and the engine declined to call it, ' +
-          'and it always names why. `ClauseLedger` settled the precedent — a clause this panel declines to ' +
-          'evaluate is *not evaluated*, never *failed* — and colouring a withheld prediction red would restate ' +
-          'in colour exactly what the sentence carefully avoids saying. A removal is `warning` rather than ' +
-          '`danger` for the neighbouring reason: it is a consequence to flag, not a failure that occurred.\n\n' +
-          '**The marker is a status, not a control.** A `role="img"` span carrying its own accessible name — ' +
-          'the pattern `ComparisonAttributeRow`’s `=`/`≠` marker established — because the section `Eyebrow` ' +
-          'above the block is only a label, and a row read out of that context must still say what it means. ' +
-          'The `?` on a withheld row is `membershipVerdict`’s hedge marker, the same one the Groups pane uses.' +
-          '\n\n' +
-          '**A withheld row shows how Okta credits the membership today**, as a `Badge`, because that fact is ' +
-          'what makes “we are not predicting this” legible rather than evasive.\n\n' +
-          'Related internals: `shared/membership/blastRadius`, `sidepanel/hooks/useBlastRadius`.',
+          'What one profile edit is predicted to do to one group’s membership. The marker is a status, not a control: its accessible name is `Added` / `Removed`, so the row asserts the effect rather than qualifying it.\n\n' +
+          '`Not predicted` is a third peer kind, neutral rather than `danger` — it is emitted only where something was implicated and the engine declined to call it, and it always names why and shows how Okta credits the membership today.',
       },
     },
   },
   decorators: [
-    // A row is an `<li>`; ADR-0029's default separator pattern is `space-y-3`
-    // around bordered rows, and an `<li>` outside a list is an axe violation.
+    // A row is an `<li>`, and an `<li>` outside a list is an axe violation.
     (Story) => (
       <ul className="space-y-3">
         <Story />
@@ -55,7 +41,7 @@ const meta = {
   argTypes: {
     effect: {
       description:
-        'One entry from `BlastRadiusReport.groups`. Its `groupName`, `ruleName` and `blockingRuleName` are untrusted tenant data — rendered escaped, never logged.',
+        'One entry from `BlastRadiusReport.groups`; its names are untrusted tenant data.',
     },
   },
   args: {
@@ -87,10 +73,7 @@ export const AddedEffect: Story = {
   },
 };
 
-/**
- * A loss. `warning`, not `danger`: losing access is a consequence to flag, not a
- * failure that has happened.
- */
+/** A loss: `warning`, not `danger`, because it is a consequence to flag rather than a failure that happened. */
 export const RemovedEffect: Story = {
   args: {
     effect: effect({
@@ -110,10 +93,7 @@ export const RemovedEffect: Story = {
   },
 };
 
-/**
- * More than one rule is implicated, so the engine sets no single `ruleName` and
- * the row counts them rather than naming whichever sorted first.
- */
+/** More than one rule is implicated, so the row counts them rather than naming whichever sorted first. */
 export const SeveralRules: Story = {
   args: {
     effect: effect({
@@ -189,10 +169,7 @@ export const NotPredictedAttributionHedged: Story = {
   },
 };
 
-/**
- * The load-bearing one: another rule targeting the group could not be evaluated,
- * so an `unevaluable` is never quietly read as a "no" (ADR-0017, ADR-0020).
- */
+/** Another rule targeting the group could not be evaluated, so an `unevaluable` is never read as a "no". */
 export const NotPredictedRuleUnevaluable: Story = {
   args: {
     effect: effect({
@@ -224,9 +201,8 @@ export const NotPredictedRuleInactive: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Retargeted (D-085): the sentence no longer says "inactive". This reason
-    // fires whenever no candidate rule is ACTIVE, which now includes INVALID,
-    // so the copy names both cases. Same strength, corrected subject.
+    // This reason fires whenever no candidate rule is ACTIVE — which includes
+    // INVALID — so the copy names both cases rather than saying "inactive".
     await expect(canvas.getByText(/deactivated or no longer evaluable/i)).toBeInTheDocument();
     await expect(canvas.queryByText(/rule is inactive/i)).not.toBeInTheDocument();
   },
@@ -251,10 +227,7 @@ export const NotPredictedAppMastered: Story = {
   },
 };
 
-/**
- * The 360px floor. A long group name wraps rather than truncating — the name of
- * the group whose access is about to move is never the thing that gets cut.
- */
+/** The 360px floor: a long group name wraps rather than truncating. */
 export const Compact: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
   args: {
@@ -271,13 +244,10 @@ export const Compact: Story = {
 };
 
 /**
- * Adding this group brings other rules into scope. The trigger carries **no
- * count**: the cascade scan under-reports by design (a negated connective and a
- * declined regex pattern both yield no group references), so a tally would be a
- * completeness claim it cannot back.
- *
- * Controlled by the report rather than the row, because the groups/rules pill
- * switch unmounts every row — local state would silently collapse an open panel.
+ * Adding this group brings other rules into scope. The trigger carries no count —
+ * the cascade scan under-reports by design, so a tally would be a completeness
+ * claim it cannot back — and the disclosure is controlled by the report, so this
+ * story supplies the state itself.
  */
 export const WithCascade: Story = {
   args: {
@@ -306,13 +276,27 @@ export const WithCascade: Story = {
       },
     ],
   },
-  play: async ({ canvasElement, args }) => {
+  render: (args) => {
+    const Harness = () => {
+      const [expanded, setExpanded] = useState(false);
+      return (
+        <BlastRadiusGroupRow
+          {...args}
+          expanded={expanded}
+          onToggle={() => setExpanded((prev) => !prev)}
+        />
+      );
+    };
+    return <Harness />;
+  },
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole('button', { name: /Rules that use this group/ });
 
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    trigger.click();
-    await expect(args.onToggle).toHaveBeenCalledWith('00gFAKE00000000000011');
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByText('Downstream feeder')).toBeInTheDocument();
   },
 };
 
@@ -335,11 +319,7 @@ export const CascadeOpen: Story = {
   },
 };
 
-/**
- * Nothing reads this group, so there is **no trigger at all** — not a disabled
- * one, and never the sentence "no rules use this group". A verb with no wired
- * handler is omitted, and an absence the scan cannot verify is never asserted.
- */
+/** Nothing reads this group, so there is no trigger at all — not a disabled one, and no "no rules" sentence. */
 export const NoCascade: Story = {
   args: {
     effect: effect({

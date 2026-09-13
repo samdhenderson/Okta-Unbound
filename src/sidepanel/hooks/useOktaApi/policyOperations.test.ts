@@ -6,8 +6,7 @@
  * fully-mocked `CoreApi` (never chrome), asserting the request shapes, the
  * default `ACCESS_POLICY` type, `Link`-header pagination follow, lenient
  * boundary validation (malformed rows dropped), the never-throw degrade posture,
- * and the defensive `_links.accessPolicy.href` parsing. Fixtures use fake
- * placeholders (`rstFAKE…`, `0oaFAKE…`) per CLAUDE.md.
+ * and the defensive `_links.accessPolicy.href` parsing.
  */
 import { describe, it, expect, vi } from 'vitest';
 import {

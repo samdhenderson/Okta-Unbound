@@ -46,15 +46,13 @@ interface AuthPoliciesTabProps {
   /** Okta org origin of the connected tab (reserved for future deep links). */
   oktaOrigin?: string | null;
   /**
-   * Whether this is the selected top-level tab. The tab stays mounted while
-   * hidden, so the one-per-connected-tab policy auto-load is deferred until it is
-   * shown rather than firing in the background. Defaults to `true`.
+   * Whether this is the selected top-level tab. The tab stays mounted while hidden,
+   * so the policy auto-load is deferred until it is shown. Defaults to `true`.
    */
   isActive?: boolean;
   /**
-   * A single policy to arrive at, deep-linked from elsewhere in the panel (the
-   * ⌘K palette, an `EntityLink`). This tab is a flat filtered list with no
-   * detail rung, so arriving at a policy means arriving with the list filtered
+   * A single policy to arrive at, deep-linked from elsewhere in the panel. This tab
+   * has no detail rung, so arriving at a policy means arriving with the list filtered
    * to it. Applied once, then cleared via {@link onPolicySelected}.
    */
   selectedPolicyId?: string | null;
@@ -79,13 +77,6 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   // identities (an unstable callback would defeat the facade's memoization).
   const handleError = useCallback((message: string) => setError(message || null), []);
 
-  // `onResult` takes one `OperationResult` object, not `(message, type)`. It used to
-  // be positional, and TypeScript accepts a function that ignores trailing
-  // parameters — so a one-arg `(message) => …` type-checked here and then silently
-  // dropped `type`, rendering an 'info' message as a danger banner. Latent here
-  // rather than live — `getPolicyRules` emits no results today — but it was the same
-  // shape. The object parameter makes that a compile error.
-  //
   // Must be stable: useOktaApi memoizes its operations on this callback's identity.
   const handleResult = useCallback(({ message, type }: OperationResult) => {
     if (type === 'error') setError(message || null);
@@ -97,10 +88,9 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
     onError: handleError,
   });
 
-  // Load once per connected tab on arrival; the header action re-fetches on demand.
-  // Gated on visibility: the tab stays mounted once visited, and the auto-load
-  // re-arms on every new `targetTabId`, so without the gate switching Okta tabs
-  // would re-list every policy from a tab the user is not looking at.
+  // Load once per connected tab on arrival. Gated on visibility: the tab stays
+  // mounted once visited and the auto-load re-arms on every new `targetTabId`, so
+  // without the gate switching Okta tabs would re-list policies unseen.
   useOwedLoad(targetTabId ?? null, isActive, () => {
     void loadPolicies(false);
   });
@@ -110,17 +100,14 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
     [policies, searchQuery],
   );
 
-  /*
-    Resolution runs against `policies`, the full loaded list, never
-    `filteredPolicies` — a pick must survive a search change.
-  */
+  // Resolution runs against `policies`, the full loaded list, never
+  // `filteredPolicies` — a pick must survive a search change.
   const selection = useRungSelection('policy', policies, policyName);
   const { replaceSelection } = selection;
 
   const handleSelectAll = useCallback(() => {
-    // The basket refuses a batch that would cross its cap rather than
-    // truncating it, so the count can never quietly under-report what was
-    // banked — this is the one caller that must not drop the outcome.
+    // The basket refuses an over-cap batch rather than truncating it, so the
+    // count can never quietly under-report what was banked.
     const outcome = replaceSelection(filteredPolicies.map((policy) => policy.id));
     if (outcome.refused > 0) {
       setError(
@@ -129,14 +116,10 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
     }
   }, [replaceSelection, filteredPolicies]);
 
-  // Arriving at one policy: filter the list down to it. Keyed on the policy's
-  // name rather than its id because the search box is the visible filter — a
-  // reader can widen it by pressing backspace, which they could not do with an
-  // id that matches nothing.
-  //
-  // Waits for a non-empty list before consuming: this tab loads on activation
-  // (`useOwedLoad` above), so a jump into a cold tab arrives before the policies
-  // do, and consuming the request against an empty list would silently drop it.
+  // Arriving at one policy: filter the list down to it, keyed on the policy's name
+  // rather than its id so the reader can widen the filter by pressing backspace.
+  // Waits for a non-empty list before consuming: a jump into a cold tab arrives
+  // before the policies do, and consuming against an empty list drops the request.
   const selectedPolicyHandledRef = useRef<string | null>(null);
   useEffect(() => {
     if (!selectedPolicyId) {
@@ -147,9 +130,8 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
     if (policies.length === 0) return;
     selectedPolicyHandledRef.current = selectedPolicyId;
     const match = policies.find((policy) => policy.id === selectedPolicyId);
-    // An unmatched id leaves the list as it is rather than filtering it to
-    // empty — the reader asked to see a policy, and showing them nothing is a
-    // claim this tab cannot support.
+    // An unmatched id leaves the list as it is rather than filtering it to empty:
+    // showing nothing is a claim this tab cannot support.
     if (match?.name) setSearchQuery(match.name);
     onPolicySelected?.();
   }, [selectedPolicyId, policies, onPolicySelected]);
@@ -161,12 +143,9 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   // a fresh arrow on every keystroke in the search box.
   const handleLoad = useCallback(() => void loadPolicies(true), [loadPolicies]);
 
-  // The rung's answer to the app-level refresh control (ADR-0069 §2/§4),
-  // replacing the `PageHeader.actions` Button whose label used to swap between
-  // *Load Policies* and *Refresh* — a state readout for a distinction the reader
-  // never asked about. The chrome control means "again" in every state, and the
-  // empty state below keeps its own load prompt, which is where an initial load
-  // belongs. Gated on `isActive` like every other fetch here.
+  // The rung's answer to the app-level refresh control: it means "again" in every
+  // state, and the empty state below keeps its own initial-load prompt. Gated on
+  // `isActive` like every other fetch here.
   useRefreshSubject('the auth policies list', handleLoad, isActive);
 
   return (

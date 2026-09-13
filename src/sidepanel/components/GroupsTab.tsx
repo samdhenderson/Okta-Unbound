@@ -8,36 +8,21 @@
  * `useGroupMembersCache`) with presentational subcomponents (search bar, filter
  * panel, selection bar, list panel) plus the export and comparison modals.
  *
- * ## Sub-navigation
+ * **Sub-navigation.** The tab owns a
+ * {@link sidepanel/hooks/useViewStack.useViewStack} stack whose one pushed view is
+ * {@link GroupDetailView}. The browse body is hidden rather than unmounted while a
+ * detail view is open, so filters, selection, the loaded window and per-row
+ * expansion survive a push→pop round trip; scroll offset is DOM state that
+ * `display: none` destroys, so it is captured before the push and restored after the
+ * pop. One `PageHeader` stays mounted throughout and swaps its contents.
  *
- * The tab owns a {@link sidepanel/hooks/useViewStack.useViewStack} stack whose
- * first (and currently only) pushed view is {@link GroupDetailView}. The browse
- * body is **hidden rather than unmounted** while a detail view is open and the
- * detail renders as its sibling, so every piece of list state — filters,
- * selection, the loaded window, per-row expansion — survives a push→pop round
- * trip. Scroll offset is DOM state that `display: none` destroys, so it is
- * captured before the push and restored after the pop by
- * {@link sidepanel/hooks/useScrollPreservation.useScrollPreservation}. One
- * `PageHeader` stays mounted throughout and swaps its contents, per ADR-0008's
- * stable-region precedent.
+ * `App` applies the same treatment one level up, so the tab must stay inert while
+ * hidden: `isActive` gates the live-search debounce — the one hook here that can
+ * issue an Okta request without a click — and extends scroll preservation to cover
+ * the tab-level hide as well as the push/pop one.
  *
- * ## Leaving the tab
- *
- * {@link App} applies the same treatment one level up: the tab is hidden, not
- * unmounted, when another top-level tab is selected, so the pushed detail view and
- * everything behind it survive a trip to the Rules tab and back. In exchange the
- * tab must stay inert while hidden — `isActive` gates the live-search debounce (the
- * one hook here that can issue an Okta request without a click) and extends the
- * list's scroll preservation to cover the tab-level hide as well as the push/pop one.
- *
- * ## The detail view's own mutations
- *
- * {@link GroupDetailView} is no longer purely read-only: it owns a page-level
- * "Export members" action (`onExportGroup`, forwarded straight through and left
- * optional here) and a Members section with per-member add/remove. Neither is
- * shell state — both live in the detail view itself (its own hook,
- * `useGroupMembersSection`), since only that view knows a section's load/gate
- * status well enough to mutate it safely.
+ * {@link GroupDetailView} owns its own mutations (the page-level "Export members"
+ * action and per-member add/remove); neither is shell state.
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import PageHeader from './shared/PageHeader';
@@ -78,7 +63,7 @@ interface GroupsTabProps {
   targetTabId: number | null;
   /** Okta org origin used to build deep links to group admin pages. */
   oktaOrigin?: string;
-  /** Deep-link to a rule in the Rules tab (from a group's feeding rules, A2 → B/A4). */
+  /** Deep-link to a rule in the Rules tab, from a group's feeding rules. */
   onNavigateToRule?: (ruleId: string) => void;
   /** Group id to scroll to and highlight when navigated here from the Rules tab. */
   selectedGroupId?: string | null;
@@ -92,13 +77,9 @@ interface GroupsTabProps {
   onGroupSelected?: () => void;
   /**
    * Opens the Export tab pre-scoped to a group's members — the detail view's
-   * page-level "Export members" action (ADR-0030). `App.tsx` wires it, and has
-   * since the prop existed.
-   *
-   * Optional only so a story or a test can mount this tab without an Export
-   * route. Omitting it **omits the action** rather than disabling it (ADR-0039).
-   * This doc used to claim the wiring was missing; ADR-0039 records that the
-   * claim was false in the very commit that made it, and it is corrected here.
+   * page-level "Export members" action. Optional only so a story or a test can mount
+   * this tab without an Export route; omitting it **omits the action** rather than
+   * disabling it.
    */
   onExportGroup?: (groupId: string, groupName: string) => void;
   /**
@@ -109,12 +90,8 @@ interface GroupsTabProps {
   isActive?: boolean;
   /**
    * The panel's one scroller (`App`'s content region). The rung's list scrolls it
-   * rather than a box of its own (ADR-0051 §5), so the offset that has to survive
-   * a push into the detail view lives here — see
-   * {@link sidepanel/hooks/useScrollPreservation.useScrollPreservation}.
-   *
-   * Optional, and a no-op when omitted: a story or a standalone test mounts this
-   * tab with no scroller above it, and there is then nothing to preserve.
+   * rather than a box of its own, so the offset that has to survive a push into the
+   * detail view lives here. A no-op when omitted.
    */
   scrollRootRef?: React.RefObject<HTMLElement | null>;
   /**
@@ -151,16 +128,14 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   listView,
   onListViewConsumed,
 }) => {
-  // Shell-owned state: error has three producers (loader, live search, useOktaApi
-  // onResult) so it stays here; searchMode is read by three hooks so it stays above
-  // them; showFilters and the modal/panel flags are pure UI.
+  // Shell-owned: `error` has three producers (loader, live search, `useOktaApi`
+  // onResult); `searchMode` is read by three hooks; the rest is pure UI state.
   const [error, setError] = useState<string | null>(null);
   const [searchMode, setSearchMode] = useState<'live' | 'cached'>('live');
   const [showFilters, setShowFilters] = useState(false);
 
-  // Read once here (not inside the deep-link effect below) so the effect's own
-  // dependency list — deliberately pruned to avoid unstable-filters-identity churn
-  // — doesn't need to grow just to consume it.
+  // Read once here, not inside the deep-link effect below, so that effect's pruned
+  // dependency list does not have to grow to consume it.
   const reducedMotion = useReducedMotion();
 
   const [showExportModal, setShowExportModal] = useState(false);
@@ -195,8 +170,8 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   // its sibling, so nothing the list accumulated is lost on the way back.
   const detailViewRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  /* `useScrollPreservation` wants a ref; the caller may not have given us one. A
-     stable local stand-in keeps the hook's contract without a conditional call. */
+  // A stable stand-in for a caller that supplied no scroller, so the hook is never
+  // called conditionally.
   const noScroller = useRef<HTMLElement | null>(null);
   // Set when a push was requested *in order to* read one pane: the detail view
   // opens there rather than on its landing tab, and Members additionally runs its
@@ -208,17 +183,11 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     getKey: groupCrumbKey,
     viewRef: detailViewRef,
   });
-  /*
-    Visible only when this tab is selected *and* no detail view is pushed.
-
-    The subject is the panel's shared scroller, not a box of this rung's own — the
-    rung gave that up so its strip could dock (ADR-0051 §5). That scroller is never
-    `display: none`, so the offset is not destroyed the way a hidden box's was;
-    it is *clamped* instead, because the pushed detail view is a different height.
-    Same repair either way, and `TabPanel`'s own preservation of the same node does
-    not collide: that one transitions on a tab switch, this one on a push or pop,
-    and the two never fire in the same commit.
-  */
+  // Visible only when this tab is selected *and* no detail view is pushed. The
+  // subject is the panel's shared scroller, which is never `display: none` — the
+  // offset is clamped rather than destroyed, because the pushed detail view is a
+  // different height. `TabPanel`'s preservation of the same node does not collide:
+  // that one transitions on a tab switch, this one on a push or pop.
   const captureListScroll = useScrollPreservation(
     scrollRootRef ?? noScroller,
     isActive && nav.isRoot,
@@ -232,12 +201,10 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     void loadAllGroups(true);
   }, [loadAllGroups]);
 
-  // The list rung's answer to the app-level refresh control (ADR-0069 §2/§4).
-  // This used to be a `PageHeader.actions` Button beside `Load All Groups` —
-  // the slot ADR-0030 §2 exists to empty. The initial load stays in the header,
-  // because loading a list you have never loaded is not refreshing it; only the
-  // forced re-walk moves. Gated on `isActive` like every other fetch here: a
-  // hidden tab must not own the refresh (ADR-0018).
+  // The list rung's answer to the app-level refresh control. The initial load stays
+  // in the header — loading a list you have never loaded is not refreshing it — and
+  // only the forced re-walk lives here. Gated on `isActive` like every other fetch:
+  // a hidden tab must not own the refresh.
   useRefreshSubject('the groups list', reloadGroups, isActive);
 
   // Re-resolve the pushed group against the live list so a refresh while drilled in
@@ -279,8 +246,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
 
   // Deep-link from the Rules tab: when a group id arrives, switch to cached mode,
   // clear filters/search so it isn't hidden, then scroll to and highlight its row.
-  // If the group isn't in the loaded list yet, trigger a cached load on demand
-  // (mirrors the Rules tab) rather than sitting inert until a manual load.
+  // A group not in the loaded list triggers a cached load on demand.
   const navHandledRef = useRef<string | null>(null);
   const navLoadRef = useRef<string | null>(null);
   useEffect(() => {
@@ -292,10 +258,8 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     if (navHandledRef.current === selectedGroupId) return;
     const target = groups.find((g) => g.id === selectedGroupId);
     if (!target) {
-      // Target isn't in the loaded list (fresh session, live-search mode, or a
-      // never-loaded list). Kick a cached load once so it can appear, then wait
-      // for `groups`/`loading` to update and re-run this effect — mirroring the
-      // Rules tab's load-on-demand deep-link.
+      // Target isn't in the loaded list. Kick a cached load once so it can appear,
+      // then wait for `groups`/`loading` to update and re-run this effect.
       if (!loading && navLoadRef.current !== selectedGroupId) {
         navLoadRef.current = selectedGroupId;
         setSearchMode('cached');
@@ -333,28 +297,19 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
       clearTimeout(scrollT);
       clearTimeout(clearT);
     };
-    // Setters (setSearchMode/filters/onGroupSelected) and loadAllGroups are stable
-    // enough; re-running only on id/groups/loading changes avoids the
-    // unstable-filters-identity churn while still reacting when a load completes.
+    // Re-running only on id/groups/loading avoids churn from `filters`' unstable
+    // identity while still reacting when a load completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGroupId, selectedGroupPane, groups, loading]);
 
-  // A pre-filtered view requested from the Home card.
+  // A pre-filtered view requested from the Home card. Two things have to happen
+  // together or the arrival is a lie: the list must be in cached mode (no local
+  // filter applies to live-search results), and every other axis is cleared, so the
+  // rows on screen are the population the figure counted. The filter panel is not
+  // opened — the toggle's active-filter count already explains the short list.
   //
-  // Two things have to happen together or the arrival is a lie. The list must be
-  // in cached mode — the live search returns Okta's matches for a query, and no
-  // local filter applies to them. And every other axis is cleared, so the rows
-  // on screen are the population the figure counted rather than that population
-  // intersected with whatever was left selected.
-  //
-  // The filter panel is deliberately NOT opened. A reader who pressed a finding
-  // asked for the list, not for the controls that produced it, and arriving on
-  // an expanded panel puts a wall of selects between them and the rows. What
-  // stops the short list being unexplained is the toggle's active-filter count,
-  // which is already on screen and is one press from the panel.
-  //
-  // Groups load on demand, so a request can arrive against an empty list; the
-  // load is kicked once and the filter simply applies to the rows when they land.
+  // Groups load on demand, so a request can arrive against an empty list; the load
+  // is kicked once and the filter applies to the rows when they land.
   const listViewHandledRef = useRef<GroupsListView | null>(null);
   useEffect(() => {
     if (!listView) {
@@ -374,9 +329,8 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
 
     if (groups.length === 0 && !loading) void loadAllGroups();
     onListViewConsumed?.();
-    // `filters` and `nav` are recreated every render; depending on them would
-    // re-run this on every keystroke. The ref above is what makes it once-per
-    // request, exactly as the `selectedGroupId` deep-link below does.
+    // `filters` and `nav` are recreated every render; depending on them would re-run
+    // this on every keystroke. The ref above makes it once per request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listView, groups.length, loading]);
 
@@ -398,11 +352,9 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     );
   }, [filteredGroups]);
 
-  /*
-    The search field and its filter toggle, built once because they render in two
-    different places: inside the strip's `subRow` in cached mode, and on their own
-    in live mode, where there is no selection and so no strip to sit in.
-  */
+  // The search field and its filter toggle, built once because they render in two
+  // places: inside the strip's `subRow` in cached mode, and on their own in live
+  // mode, where there is no selection and so no strip to sit in.
   const searchRow = (
     <div className="flex gap-2">
       <GroupSearchBar
@@ -427,12 +379,10 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
-      {/*
-        One header for the whole tab; its contents swap as views push/pop (ADR-0008).
-        On the detail rung it also *describes* the group — name, type and member count all
-        come from one `groupIdentity()` descriptor, so the detail body below opens on the
-        membership source rather than on a card repeating this title.
-      */}
+      {/* One header for the whole tab; its contents swap as views push/pop. On the
+          detail rung it also *describes* the group — name, type and member count all
+          come from one `groupIdentity()` descriptor, so the body below opens on the
+          membership source rather than on a card repeating this title. */}
       <PageHeader
         title={identity ? identity.name : 'Groups'}
         subtitle={identity ? undefined : 'Browse, search, and manage groups'}
@@ -443,15 +393,10 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
         identityKey={identity?.key}
         identity={identity ? <EntityIdentity rows={identity.rows} /> : undefined}
         badge={
-          /*
-            The selection is NOT here. `PageHeader` describes what you are
-            browsing (ADR-0032), and a badge that flipped from `214 Cached` to
-            `3 Selected` overwrote a durable property of the rung with a
-            transient property of the pointer — so the one statement of what the
-            rung holds disappeared the moment you ticked anything. The count is
-            now stated once, in prose, on `GroupsListPanel`'s own line beneath
-            the list: `Showing 128 of 214 · 3 selected`.
-          */
+          /* The selection is NOT here: `PageHeader` describes what you are browsing,
+             and a badge flipping from `214 Cached` to `3 Selected` would overwrite a
+             durable property of the rung with a transient one. The selection count is
+             stated on `GroupsListPanel`'s own line beneath the list. */
           identity
             ? identity.badge
             : searchMode === 'cached'
@@ -489,40 +434,26 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
-        {/*
-          Hidden, never unmounted: `visibleCount`, per-row `expanded` and the focus
-          target the view stack restores to all live inside this subtree. The class
-          is swapped wholesale (rather than adding `hidden` alongside `flex`) because
-          Tailwind's `flex` would otherwise out-specify the `hidden` display rule.
-        */}
+        {/* Hidden, never unmounted: `visibleCount`, per-row `expanded` and the focus
+            target the view stack restores to all live inside this subtree. The class
+            is swapped wholesale because Tailwind's `flex` would otherwise out-specify
+            the `hidden` display rule. */}
         <div
           className={
             nav.isRoot
               ? // `animate-pop-in` (arrive from the left) only after a real pop — the
-                // tab's first render is not a navigation. Restarting on each pop is
-                // free: the element is coming back from `display: none`, which is
-                // when CSS (re)starts an animation.
+                // tab's first render is not a navigation.
                 //
-                // No fixed height and no nested scroller. This rung used to be a
-                // `h-[calc(100vh-280px)]` flex column over a scrolling list, which
-                // froze the toolbar above it: nothing up there could be `sticky`,
-                // because there was no page scroll for it to stick against, so the
-                // strip sat as a card bolted to the top while every other
-                // `ActionBar` in the app docks and merges into its header. The rung
-                // scrolls the panel's one scroller now (ADR-0051 §5), same as the
-                // Users tab.
+                // No fixed height and no nested scroller: the rung scrolls the panel's
+                // one scroller, which is what lets the toolbar above it be `sticky`.
                 `space-y-(--sp-rung) ${nav.transition === 'pop' ? 'animate-pop-in' : ''}`
               : 'hidden'
           }
         >
-          {/*
-            A direct child of the rung, not of the toolbar group below it, and that
-            is load-bearing rather than tidy: a `sticky` element only travels
-            within its own parent's box, so a strip nested in a short wrapper
-            un-sticks and scrolls away the moment that wrapper is past. Its parent
-            has to be the box the list is in. The `.dock-sentinel` timeline hoists
-            onto this parent too (`:has(> .dock-sentinel)` in `tailwind.css`).
-          */}
+          {/* A direct child of the rung, not of the toolbar group below it: a `sticky`
+              element only travels within its own parent's box, so its parent has to be
+              the box the list is in. The `.dock-sentinel` timeline hoists onto this
+              parent too (`:has(> .dock-sentinel)` in `tailwind.css`). */}
           {searchMode === 'cached' ? (
             <GroupsListActionBar
               search={searchRow}
@@ -581,14 +512,10 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
               />
             )}
 
-            {/*
-              A walk that did not reach its last page leaves a genuine prefix of
-              the org in the snapshot, and those rows are real and worth showing —
-              but a prefix rendered with no caveat reads as the whole org, which
-              is the failure ADR-0040 §7 forbids. Shown whenever the snapshot has
-              rows it cannot vouch for as complete, and it clears itself when a
-              later walk finishes.
-            */}
+            {/* A walk that did not reach its last page leaves a genuine prefix of the
+                org, and a prefix rendered with no caveat reads as the whole org. Shown
+                whenever the snapshot has rows it cannot vouch for as complete; clears
+                itself when a later walk finishes. */}
             {!loader.complete && groups.length > 0 && !loading && (
               <AlertMessage
                 message={{
@@ -621,13 +548,9 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
           />
         </div>
 
-        {/*
-          Pushed detail view — a sibling of the list, never a replacement for it.
-          It arrives from the right on a push and from the left when a deeper view
-          is popped back to it. Decoration only: `useViewStack`'s focus effect runs
-          on this same commit, so focus lands here before the first animated frame
-          (ADR-0016 — a pushed view is not a dialog and must not be gated).
-        */}
+        {/* Pushed detail view — a sibling of the list, never a replacement for it.
+            The animation is decoration only: `useViewStack`'s focus effect runs on
+            this same commit, so focus lands here before the first animated frame. */}
         {detailGroup && (
           <div
             ref={detailViewRef}

@@ -13,10 +13,7 @@ import { formatDateForCSV } from '@/shared/utils/csvUtils';
 import { oktaAppGroupSchema, type OktaAppGroup } from '@/shared/schemas/okta';
 import type { EntityExport } from '../types';
 
-/**
- * The shared lenient app-group assignment schema (ADR-0006 boundary validation).
- * Re-exported here so existing consumers and `appGroups.test.ts` stay put.
- */
+/** The shared lenient app-group assignment schema, re-exported for consumers here. */
 export const appGroupSchema = oktaAppGroupSchema;
 
 /** A validated app-group assignment row (the app's assigned group). */

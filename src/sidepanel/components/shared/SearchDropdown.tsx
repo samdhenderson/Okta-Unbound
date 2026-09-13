@@ -1,25 +1,17 @@
 /**
  * @module sidepanel/components/shared/SearchDropdown
- * @description Generic search input with a live results dropdown and a selected-item summary state.
+ * @description Generic search input with a live results dropdown and a
+ * selected-item summary state.
  *
  * Fully controlled and presentational — the caller owns query state, async
- * searching, and the results array (typically via a search hook). Generic over
- * the result type `T`; `renderResult` / `renderSelected` project each item to UI.
+ * searching, and the results array. Generic over the result type `T`;
+ * `renderResult` / `renderSelected` project each item to UI.
  *
- * ## The results panel is in flow, deliberately — do not make it `absolute`
- *
- * The panel renders as an ordinary block below the field rather than as an
- * overlay anchored to it. It used to be `absolute z-50`, and every consumer that
- * lives inside a {@link module:sidepanel/components/shared/Modal} was clipped by
- * it: the modal body is `overflow-y-auto`, so an absolutely-positioned child is
- * cut at the scroller's padding box — horizontally too, since `overflow-y: auto`
- * computes `overflow-x` to `auto`, not `visible`. No z-index reaches past that,
- * and the overlay is `isolate` besides. In flow, the modal simply grows to fit
- * the panel (and scrolls its body once the panel hits the panel's own
- * `max-h`), which is the same trade `TabJumpPalette` documents for its result
- * list. Consumers therefore must tolerate the content below the field moving
- * down while results are open; in practice each one shows only the selected-item
- * card there, and that card *replaces* the results.
+ * The results panel is an ordinary block in flow, not an `absolute` overlay: a
+ * consumer inside a {@link module:sidepanel/components/shared/Modal} would be
+ * clipped at the modal body's `overflow-y-auto` padding box, which no z-index
+ * reaches past. Consumers must therefore tolerate content below the field moving
+ * down while results are open.
  */
 import React, { useRef } from 'react';
 import AlertMessage from './AlertMessage';
@@ -121,7 +113,6 @@ function SearchDropdown<T>({
 }: SearchDropdownProps<T>) {
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // If an item is selected, show the selected state
   if (selectedItem && renderSelected) {
     return (
       <div className="space-y-1">
@@ -148,16 +139,6 @@ function SearchDropdown<T>({
   return (
     <div className="space-y-1">
       {label && <label className="block text-sm font-medium text-neutral-700">{label}</label>}
-      {/*
-       * `size="md"` is a deliberate tie-break: the pre-migration field was
-       * `py-2.5` (10px), exactly 2px from both `md` (`py-2`, 8px) and `lg`
-       * (`py-3`, 12px). `md` wins because its `pl-10` leading reservation is an
-       * exact match for the original `pl-10`, whereas `lg`'s `pl-11` is not.
-       * The trailing slot below carries the spinner/clear button so the field's
-       * right padding is reserved again (`pr-11` vs. the original `pr-10` — one
-       * step wider, since `size="md"`'s scale is shared with a leading glyph
-       * that doesn't have this field's alternate `sm` bucket to itself).
-       */}
       <Input
         inputRef={inputRef}
         type="text"
@@ -182,19 +163,16 @@ function SearchDropdown<T>({
 
       {error && <AlertMessage message={{ text: error, type: 'danger' }} />}
 
-      {/*
-        Results, in flow (see the module header). The panel keeps its own bounded
-        height and scroller so a 200-hit search cannot outgrow its host; anything
-        past that is the host's to scroll.
-      */}
+      {/* Results, in flow. The panel keeps its own bounded height and scroller so a
+          200-hit search cannot outgrow its host. */}
       {showDropdown && results.length > 0 && (
         <div className="mt-1 bg-white border border-neutral-200 rounded-md shadow-sm max-h-60 overflow-y-auto scrollable-list">
           {results.map((item, index) => (
             <button
               key={getKey ? getKey(item) : index}
               type="button"
-              /* `press press-subtle` (ADR-0046): a wide list row, not a
-                 button-weight target, so it takes the subtle press scale. */
+              /* A wide list row, not a button-weight target, so it takes the
+                 subtle press scale. */
               className="press press-subtle w-full px-4 py-3 text-left hover:bg-neutral-50 border-b border-neutral-100 last:border-b-0 transition-colors"
               onClick={() => onSelect(item)}
             >

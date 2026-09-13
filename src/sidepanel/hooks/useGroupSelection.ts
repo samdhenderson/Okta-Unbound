@@ -21,9 +21,9 @@ import { useRungSelection } from '../selection/useRungSelection';
 const groupName = (group: GroupSummary) => group.name;
 
 /**
- * Owns group selection. `selectedGroups` derives from the full `groups` list (NOT
- * the filtered view), so a selection deliberately survives filtering and live/cached
- * mode switches — hidden picks stay selected. Do not re-scope this to filteredGroups.
+ * Owns group selection. `selectedGroups` derives from the full `groups` list, never
+ * the filtered view, so hidden picks stay selected across filtering and live/cached
+ * mode switches. Do not re-scope this to `filteredGroups`.
  *
  * @param groups - The full group list selected ids are resolved against.
  * @returns `selectedGroupIds`, the resolved `selectedGroups`, and the

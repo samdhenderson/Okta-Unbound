@@ -4,9 +4,7 @@
  * and {@link EntityLink}'s `copyId` control.
  *
  * `IconButton` + `Icon` (`clipboard`/`clipboard-check`) + `useCopyToClipboard` +
- * an accessible-name flip to "Copied!" for ~1.5s — the ghost copy-id recipe,
- * extracted once (D-015) after `EntityLink`'s `copyId` control re-implemented
- * it byte-for-byte alongside `CopyableId`.
+ * an accessible-name flip to "Copied!" for ~1.5s.
  */
 import React from 'react';
 import IconButton from './IconButton';

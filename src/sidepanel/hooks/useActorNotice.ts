@@ -1,21 +1,16 @@
 /**
  * @module sidepanel/hooks/useActorNotice
- * @description Tells the admin, once and non-blockingly, that an audited
- * operation could not name them.
+ * @description Tells the admin, once and non-blockingly, that an audited operation could
+ * not name them.
  *
- * `D-013a`/`D-013b` stopped the audit trail from inventing an identity: an
- * operation whose `getCurrentUser()` lookup comes back `kind: 'unavailable'` is
- * recorded as `performedBy: null` / `actorResolution: 'unavailable'`. `D-013c`
- * closes the loop by telling the admin *at the time*, so the labelled gap is not
- * first discovered months later in a CSV export.
+ * An operation whose `getCurrentUser()` lookup comes back `kind: 'unavailable'` is
+ * recorded as `performedBy: null` / `actorResolution: 'unavailable'` (`D-013a`/`D-013b`);
+ * this says so at the time, rather than leaving the gap to be found months later in a CSV
+ * export (`D-013c`).
  *
- * The notice is deliberately inert: it never blocks, confirms, or aborts the
- * write — refusing a legitimate admin action over a failed metadata lookup is a
- * worse failure than a labelled gap (`D-013`). It renders through the existing
- * shared `AlertMessage` surface as a `warning` (a degraded outcome, not a
- * failure — ADR-0002 status vocabulary), driven by the same
- * `AlertMessageData | null` state pattern the Users tab uses for its result
- * banner.
+ * The notice never blocks, confirms, or aborts the write — refusing a legitimate admin
+ * action over a failed metadata lookup is worse than a labelled gap (`D-013`). It renders
+ * through the shared `AlertMessage` as a `warning`.
  */
 
 import { useCallback, useState } from 'react';
@@ -30,8 +25,8 @@ export const ACTOR_UNAVAILABLE_TEXT =
   "Couldn't confirm your signed-in identity. This action will be recorded without an actor.";
 
 /**
- * The actor-unavailable notice as {@link AlertMessageData}, ready to hand to
- * `AlertMessage`. `warning`, not `danger`: the operation still went through.
+ * The actor-unavailable notice as {@link AlertMessageData}. `warning`, not `danger`: the
+ * operation still went through.
  */
 export const ACTOR_UNAVAILABLE_NOTICE: AlertMessageData = {
   text: ACTOR_UNAVAILABLE_TEXT,
@@ -55,9 +50,6 @@ export interface UseActorNoticeReturn {
 /**
  * Track whether the current operation's actor could be resolved, exposing the
  * admin-facing notice for the unresolved case.
- *
- * @returns `{ actorNotice, noteActor, dismissActorNotice }` — see
- * {@link UseActorNoticeReturn}.
  *
  * @example
  * ```ts

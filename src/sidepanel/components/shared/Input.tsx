@@ -9,23 +9,15 @@
  * search composite never has to re-declare the field's class string. Use over a
  * raw `<input>`; for multi-line use `Textarea`, for choices use `Select`.
  *
- * `type="search"` suppresses the native WebKit cancel-button
- * (`::-webkit-search-cancel-button`) only when `trailingInteractive` is set —
- * i.e. only when the caller says `trailing` holds something clickable (a
- * clear button), not when it holds a merely decorative node (a spinner). A
- * bare `type="search"` field with no custom clear keeps its native × as its
- * only clear affordance; suppressing it there would delete a working control
- * to fix a cosmetic issue that field doesn't have. `MemberSearchBar` routes
- * its clear button through `trailing`/`trailingInteractive` for exactly this
- * reason, rather than layering its own control on top of the field.
+ * `type="search"` suppresses the native WebKit cancel-button only when
+ * `trailingInteractive` is set, so a field whose `trailing` is decorative (a
+ * spinner) keeps the native × as its only clear affordance.
  */
 import React from 'react';
 
 /**
- * Field height/type scale — `sm` ≈ 30px, `md` ≈ 38px, `lg` ≈ 46px.
- *
- * `md` is the default and is the historical rendering of this component;
- * `lg` is the taller field search bars use as the primary control of a view.
+ * Field height/type scale — `sm` ≈ 30px, `md` ≈ 38px (the default), `lg` ≈ 46px
+ * (the taller field a search bar uses as a view's primary control).
  */
 export type InputSize = 'sm' | 'md' | 'lg';
 
@@ -60,12 +52,10 @@ interface InputProps {
    */
   trailing?: React.ReactNode;
   /**
-   * Set when `trailing` holds something the user clicks (a clear button). By
-   * default the slot is `pointer-events-none` so a decorative adornment (a
-   * spinner) can't swallow clicks aimed at the field. Also the signal that
-   * suppresses the native `type="search"` cancel-button, so a field with a
-   * merely decorative `trailing` (a spinner) keeps its native × instead of
-   * losing its only clear affordance.
+   * Set when `trailing` holds something the user clicks. By default the slot is
+   * `pointer-events-none` so a decorative adornment can't swallow clicks aimed
+   * at the field. Also the signal that suppresses the native `type="search"`
+   * cancel-button.
    */
   trailingInteractive?: boolean;
   className?: string;
@@ -83,9 +73,8 @@ interface InputProps {
 }
 
 /**
- * Padding and type scale per size. `sm` mirrors `Button`'s `sm`
- * (`px-3 py-1.5 text-xs`) so a compact field and a compact button line up in the
- * same toolbar row; `md` is the historical rendering and must not change.
+ * Padding and type scale per size. `sm` mirrors `Button`'s `sm` so a compact
+ * field and a compact button line up in the same toolbar row.
  */
 const sizeClasses: Record<InputSize, string> = {
   sm: 'px-3 py-1.5 text-xs', // 30px
@@ -115,10 +104,8 @@ const leadingPaddingClasses: Record<InputSize, string> = {
 };
 
 /**
- * Right padding reserved for `trailing`. One step wider than the leading
- * reservation because the trailing slot carries a hit target rather than a bare
- * glyph — this keeps ≥4px of clearance for the widest thing callers put there
- * (`IconButton size="md"`, 28px) at every size.
+ * Right padding reserved for `trailing` — one step wider than the leading
+ * reservation, keeping ≥4px of clearance for a 28px `IconButton size="md"`.
  */
 const trailingPaddingClasses: Record<InputSize, string> = {
   sm: 'pr-10',
@@ -126,31 +113,7 @@ const trailingPaddingClasses: Record<InputSize, string> = {
   lg: 'pr-12',
 };
 
-/**
- * The shared controlled text input. Prefer this over a hand-rolled `<input>`.
- *
- * @example
- * ```tsx
- * <Input label="Search" type="search" value={query} onChange={setQuery} error={err} />
- * ```
- *
- * @example A search field with both slots filled
- * ```tsx
- * <Input
- *   size="lg"
- *   value={query}
- *   onChange={setQuery}
- *   ariaLabel="Search users"
- *   icon={<Icon type="search" size="sm" />}
- *   trailingInteractive
- *   trailing={
- *     <IconButton label="Clear search" variant="ghost" size="sm" onClick={clear}>
- *       <Icon type="close" size="sm" />
- *     </IconButton>
- *   }
- * />
- * ```
- */
+/** The shared controlled text input. Prefer this over a hand-rolled `<input>`. */
 const Input: React.FC<InputProps> = ({
   value,
   onChange,
@@ -202,12 +165,9 @@ const Input: React.FC<InputProps> = ({
       {label && <label className="block text-sm font-medium text-neutral-700 mb-2">{label}</label>}
       <div className="relative">
         {icon && (
-          // `pointer-events-none` and `aria-hidden` are not optional here: the icon
-          // overlays the field, so without them a click on the glyph misses the
-          // input, and a screen reader announces a decorative shape between the
-          // label and the control. Every hand-rolled search field this primitive
-          // replaced carried both; they were lost in the migration and are restored
-          // here rather than at each call site.
+          // The icon overlays the field, so without `pointer-events-none` a click
+          // on the glyph misses the input, and without `aria-hidden` a screen
+          // reader announces a decorative shape between the label and the control.
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute ${leadingInsetClasses[size]} top-1/2 -translate-y-1/2 text-neutral-400`}

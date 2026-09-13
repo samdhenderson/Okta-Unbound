@@ -2,59 +2,29 @@
  * @module sidepanel/components/users/UserComparisonView
  * @description The two-user comparison surface itself, independent of how it is shown.
  *
- * Purely presentational: every piece of state (search, load, bucketing, similarity,
- * optimistic group-copy) is owned by
- * {@link sidepanel/hooks/useUserComparison.useUserComparison} and handed in whole as
- * {@link UserComparisonViewProps.comparison}. This component only renders the search
- * phase or the hero / tab-bar / overview / diff / attributes subcomponents and
- * forwards intent.
+ * Purely presentational: every piece of state (search, load, bucketing,
+ * similarity, optimistic group-copy) is owned by
+ * {@link sidepanel/hooks/useUserComparison.useUserComparison} and handed in whole
+ * as {@link UserComparisonViewProps.comparison}.
  *
- * The four tabs answer four different questions. Groups and apps are *set*
- * diffs — who holds what. {@link ComparisonAttributesTab} is a *value* diff, and
- * it is the one that usually explains the other two, because the attributes are
- * the evidence group rules read. It feeds no similarity figure: `overallSimilarity`
- * averages exactly two Jaccard terms, and attributes are not access.
+ * Groups and apps are *set* diffs; {@link ComparisonAttributesTab} is a *value*
+ * diff and feeds no similarity figure — `overallSimilarity` averages exactly two
+ * Jaccard terms, and attributes are not access.
  *
- * ## Why the hook lives in the host, not here
+ * The hook lives in the host, not here, so the comparison's state survives while
+ * the surface is hidden and `useUserComparison`'s reset effect — not an unmount —
+ * is what clears it. "Change user" is rendered here for the same reason.
  *
- * The host must keep the comparison's state alive while the surface is hidden, so
- * that `useUserComparison`'s reset effect — not an unmount — is what clears it. The
- * hook is therefore instantiated one level up, in the host.
+ * The Attributes tab is editable for either user, and the save confirmation is
+ * mounted here rather than inside the tab: a tab switch must not unmount a modal
+ * with a write in flight.
  *
- * That shape is not arbitrary. There were two hosts until the Overview tab was
- * retired with its dialog: {@link UserComparisonPanel} (the Users tab's pushed
- * view, ADR-0016) and a dialog, which unmounts its children when closed. A hook
- * called *here* would have had a different lifetime in each.
- *
- * "Change user" is rendered here rather than by the host for the same reason: a
- * dialog has a footer to put it in and a pushed view does not, so the one
- * affordance that had to exist in both lives with the surface it acts on.
- *
- * ## The one write this surface performs
- *
- * The Attributes tab is editable for **either** user, and the confirmation for
- * whichever column is saving is mounted here rather than inside the tab — a tab
- * switch must not be able to unmount a modal with a write in flight. The state
- * behind it is `comparison.attributeEdit`, so this component still owns none of
- * it. The context column stays read-only unless the host gave
- * `useUserComparison` an `onContextUserUpdated` to publish the save through.
- *
- * ## Why `onViewClauses` is not passed to the overview tab
- *
- * {@link ComparisonOverviewTab} accepts an optional `onViewClauses` that would deep-link
- * a worklist row into a full clause checklist. It is left unpassed, which the worklist
- * degrades to cleanly: every row still renders its failing-clause evidence inline and
- * simply offers no jump.
- *
- * Passing it would put an "Open clause checklist" button on **every** row —
- * `CauseWorklistRow` renders the button whenever the callback exists, and that is
- * pinned by its tests. But a `manual-add` row is, by construction, one that **no rule
- * targets at all**, and a rule-less `cannot-determine` row carries no `ruleId` either
- * ({@link AccessCause} names a rule only when exactly one is implicated), so for a
- * whole remedy group there would be no condition to explain and the button would
- * dead-end. Wiring it therefore needs a per-row decision about whether the jump exists
- * plus a clause-detail surface that does not exist yet — a UX change, not the
- * integration this module performs.
+ * {@link ComparisonOverviewTab}'s optional `onViewClauses` is deliberately not
+ * passed. `CauseWorklistRow` renders the jump for every row the callback exists
+ * for, but a `manual-add` row is one no rule targets and a rule-less
+ * `cannot-determine` row carries no `ruleId`, so whole remedy groups would
+ * dead-end. The worklist degrades cleanly: each row still renders its
+ * failing-clause evidence inline.
  */
 import React from 'react';
 import Button from '../shared/Button';
@@ -83,7 +53,7 @@ export interface UserComparisonViewProps {
   /**
    * Okta org origin, for the deep link offered against a group the context user
    * must *leave*. Absent, {@link OpenInOktaLink} renders nothing and the group is
-   * named without an action — which is the correct degradation, not a failure.
+   * named without an action.
    */
   oktaOrigin?: string | null;
 }
@@ -92,8 +62,6 @@ export interface UserComparisonViewProps {
  * Renders the comparison of the context user against a second, searched-for user:
  * shared/unique groups and app assignments, with missing groups copyable in either
  * direction.
- *
- * @param props - See {@link UserComparisonViewProps}.
  */
 const UserComparisonView: React.FC<UserComparisonViewProps> = ({
   contextUser,
@@ -161,9 +129,8 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
             contextName={contextName}
             comparedName={comparedName}
             similarity={overallSimilarity}
-            // Says what the surviving number covers when the app half could not be
-            // read. Without it the headline is a group-overlap figure wearing the
-            // label of an overall match.
+            // Says what the surviving number covers when the app half could not
+            // be read.
             scopeNote={similarityScope === 'groups-only' ? 'groups only' : undefined}
             isLoading={isLoading}
           />
@@ -189,12 +156,9 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
                 />
               )}
 
-              {/* Advisory, not blocking — the group half of the comparison loaded
-                  and is worth showing. Rendered above the tab content rather than
-                  inside the Apps tab so the caveat is visible from the Overview,
-                  which is where the app counts and the match score are read.
-                  Deliberately not dismissible: the numbers it qualifies stay on
-                  screen, so the caveat has to as well. */}
+              {/* Advisory, not blocking, and not dismissible: the numbers it
+                  qualifies stay on screen, so the caveat has to as well. Above the
+                  tab content so it is visible from the Overview too. */}
               {appsIncomplete && (
                 <AlertMessage
                   message={{
@@ -214,16 +178,12 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
                   appSimilarity={appSimilarity}
                   onJumpToGroups={() => setActiveTab('groups')}
                   onJumpToApps={() => setActiveTab('apps')}
-                  // Classified upstream (`useUserComparison`), not here: the
-                  // classification is a memoized derivation of the same buckets,
-                  // and this component stays presentational. `onViewClauses` is
+                  // Classified upstream in `useUserComparison`. `onViewClauses` is
                   // deliberately not passed — see the module header.
                   causes={causes}
                   renderGroupAction={(reference) => {
-                    // A rule names a prerequisite group by id or by name; granting
-                    // it needs a real OktaGroup. The only groups we hold in full
-                    // are the compared user's own — which is the common case, since
-                    // they qualified for the rule this clause belongs to. Anything
+                    // Granting a prerequisite group needs a real OktaGroup, and the
+                    // only ones held in full are the compared user's own. Anything
                     // else is named without an action rather than fetched.
                     const match = groupBuckets.onlyCompared.find((m) =>
                       reference.match === 'id'
@@ -248,15 +208,13 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
                   }}
                   resolveGroupName={resolveGroupName}
                   renderBlockingGroupAction={(reference) => {
-                    // Deliberately NOT a Remove button. Dropping a membership is
-                    // a destructive write on a group this surface never granted,
-                    // and the admin needs the group's own page — its other
-                    // members, its rules, why they are in it — to judge whether
-                    // removing them is right. So: name it, and open it in Okta.
+                    // Not a Remove button: dropping a membership is a destructive
+                    // write on a group this surface never granted, so it is named
+                    // and opened in Okta instead.
                     //
-                    // `matchedGroupName` proves the user is in this group, but
-                    // only an `id` reference carries something linkable; a
-                    // name/prefix match resolves through their own memberships.
+                    // `matchedGroupName` proves the user is in this group, but only
+                    // an `id` reference carries something linkable; a name/prefix
+                    // match resolves through their own memberships.
                     const groupId =
                       reference.match === 'id'
                         ? reference.value
@@ -280,29 +238,24 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
                   contextName={contextName}
                   comparedName={comparedName}
                   // One row per group either user holds, differences first. The
-                  // buckets stay the source of truth — `groupParityRows` only
-                  // reshapes them — so the worklist and this list can never
-                  // disagree about which groups are shared.
+                  // buckets stay the source of truth; `groupParityRows` reshapes.
                   rows={groupParityRows(groupBuckets)}
                   noun="group"
                   emptyText="Neither user is in any groups."
                   renderContextAction={(row, recipientName) => {
                     // Re-find in the LIVE bucket rather than trusting the row:
-                    // after a successful add the group moves to `shared`, the
-                    // find returns undefined, and the cell flips to a check —
-                    // which is the success affordance, in place.
+                    // after a successful add the group moves to `shared` and the
+                    // cell flips to a check in place.
                     const m = groupBuckets.onlyCompared.find((b) => b.group.id === row.id);
-                    // An app masters its own roster; adding a member through the
-                    // group API would be rejected. The row states "Managed by
-                    // app" instead of offering a button that cannot work.
+                    // An app masters its own roster, so a group-API add is
+                    // rejected; the row states "Managed by app" instead.
                     if (!m || m.group.type === 'APP_GROUP') return null;
                     return (
                       <Button
                         size="sm"
                         variant="primary"
                         icon="plus"
-                        // Fills its third, so the cell matches the named cell
-                        // opposite it instead of floating in the middle of it.
+                        // Fills its third, so it matches the cell opposite.
                         fullWidth
                         loading={addingGroupId === m.group.id}
                         // GLOBAL single-flight lock, not a per-row one: a copy
@@ -336,12 +289,8 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
                     );
                   }}
                   renderMeta={(row) => {
-                    // A shared row's membership is ONE user's — the compared
-                    // user's, except for a context-only group optimistically
-                    // copied onto them (see `bucketGroups`). Stating a source
-                    // there would present one user's provenance as if it
-                    // described both, so a shared row says nothing about how the
-                    // group was granted.
+                    // A shared row's membership is ONE user's, so stating a source
+                    // would present one user's provenance as describing both.
                     if (row.inContext && row.inCompared) return null;
                     return <GroupSourceIndicator membership={row.membership} />;
                   }}
@@ -353,20 +302,15 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
                   contextName={contextName}
                   comparedName={comparedName}
                   // Ordered by the pure module (differences first, then the
-                  // config's order, then A–Z) and handed over untouched — the tab
-                  // filters and groups, it never re-sorts.
+                  // config's order, then A–Z); the tab never re-sorts.
                   rows={attributeParity.rows}
-                  // Kept and counted rather than dropped: a compare that silently
-                  // omitted the one differing attribute explaining an access gap
-                  // would be worse than no compare at all.
+                  // Kept and counted rather than dropped.
                   hiddenRows={attributeParity.hiddenRows}
                   hiddenDifferences={attributeParity.hiddenDifferences}
                   config={attributeConfig}
                   ruleReads={attributeRuleReads}
                   // Either user's profile is editable from this tab; the two
-                  // editors are independent, and a column that cannot be edited
-                  // — no host to publish a context-side save, or the surface
-                  // hidden — reports that through its own `canEdit`.
+                  // editors are independent and each reports its own `canEdit`.
                   contextEdit={attributeEdit?.context}
                   comparedEdit={attributeEdit?.compared}
                 />
@@ -378,21 +322,16 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
                   comparedName={comparedName}
                   rows={appParityRows(appBuckets)}
                   noun="app"
-                  // An empty list means two different things. "Neither user is
-                  // assigned any apps" is a finding; when the walk failed, the
-                  // only true statement is that we do not know.
+                  // An empty list is a finding only when the walk completed.
                   emptyText={
                     appsIncomplete
                       ? 'App assignments could not be loaded for this comparison.'
                       : 'Neither user is assigned any apps.'
                   }
-                  // No actions: an app assignment is not copyable from this
-                  // surface, so both sides are read-only and the row is a pure
-                  // parity statement.
+                  // An app assignment is not copyable from this surface.
                   renderMeta={(row) => {
                     // `shared` is derived from the COMPARED user's assignments
-                    // alone (see `bucketApps`), so the only scope in hand for a
-                    // shared row describes one of the two users it is about.
+                    // alone, so a shared row's scope describes only one of them.
                     if (row.inContext && row.inCompared) {
                       return <AppScopeIndicator state="notCompared" />;
                     }
@@ -407,11 +346,8 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
             </>
           )}
 
-          {/* The one confirmation the comparison may be showing, whichever
-              column armed it. Mounted here rather than inside the Attributes tab
-              so it is not unmounted mid-write by a tab switch, and outside the
-              loading/error branches for the same reason. `useComparisonProfileEdit`
-              guarantees at most one. */}
+          {/* Mounted here, outside the loading/error branches, so a tab switch
+              cannot unmount it mid-write. At most one is ever armed. */}
           {attributeEdit?.pendingSave && (
             <ProfileSaveModal
               changes={attributeEdit.pendingSave.changes}

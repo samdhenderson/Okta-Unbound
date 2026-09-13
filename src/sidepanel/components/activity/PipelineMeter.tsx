@@ -3,11 +3,8 @@
  * @description The four-state bar that shows where an operation's requests are:
  * already spent, in flight, queued, or still only planned.
  *
- * Four segments in one track rather than four numbers, because the question a
- * user actually has — "how much of this is still to come?" — is a comparison of
- * magnitudes, and a bar answers that at a glance where four integers do not.
- *
- * @see `ADR-0060` — the declared-work ledger these segments render.
+ * Four segments in one track rather than four numbers, because "how much of this
+ * is still to come?" is a comparison of magnitudes.
  */
 import React from 'react';
 
@@ -27,9 +24,8 @@ export interface PipelineCounts {
 export interface PipelineMeterProps {
   counts: PipelineCounts;
   /**
-   * Accessible description of what the meter shows. Required: the meter is the
-   * only rendering of these numbers in the collapsed-bucket case, so it cannot
-   * be `aria-hidden` decoration.
+   * Accessible description of what the meter shows. Required: in the
+   * collapsed-bucket case this is the only rendering of these numbers.
    */
   label: string;
 }
@@ -46,7 +42,7 @@ function Segment({ fraction, style }: { fraction: number; style: React.CSSProper
  * Render the pipeline meter.
  *
  * An all-zero pipeline renders as an empty track rather than nothing, so a row
- * that gains work does not change height — the no-reflow contract of ADR-0008.
+ * that gains work does not change height.
  *
  * @param props - See {@link PipelineMeterProps}.
  */

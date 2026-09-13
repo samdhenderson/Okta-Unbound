@@ -97,10 +97,10 @@ const AttributeFacet: React.FC<AttributeFacetProps> = ({
           const dimmed = hasActive && !isActive;
           const clickable = row.value !== OTHER_VALUE;
           return (
-            // Raw <button> (§3 data-viz-bar exception): a spread-bar segment sized by flex-grow/count; not restyled.
-            // `.press-subtle` — a bar segment is a cluster of adjacent narrow
-            // targets, the same "much wider than one button" reasoning ADR-0046
-            // gives `ListRow`, so the full `.press` scale would read as a lurch.
+            // Raw <button> (data-viz-bar exception): a spread-bar segment sized
+            // by flex-grow/count. `.press-subtle` because a bar segment is a
+            // cluster of adjacent narrow targets, the same reasoning `ListRow`
+            // uses — the full `.press` scale would read as a lurch.
             <button
               key={row.value}
               type="button"
@@ -123,7 +123,7 @@ const AttributeFacet: React.FC<AttributeFacetProps> = ({
           const isActive = activeValues.has(row.value);
           const clickable = row.value !== OTHER_VALUE;
           return (
-            // Raw <button> (§3 data-viz-legend exception): a chart swatch + label + pct row; FilterPill's pill chrome would change its pixels.
+            // Raw <button> (data-viz-legend exception): a chart swatch + label + pct row; FilterPill's chrome would change its pixels.
             <button
               key={row.value}
               type="button"
@@ -154,7 +154,7 @@ const AttributeFacet: React.FC<AttributeFacetProps> = ({
           );
         })}
         {moreCount > 0 && (
-          // Raw <button> (§3 exception): chromeless 11px "+N more" text-link — no shared text-link primitive; Button's padded 36px CTA chrome would change its pixels.
+          // Raw <button>: a chromeless "+N more" text link — there is no shared text-link primitive, and Button's padded CTA chrome would change its pixels.
           <button
             type="button"
             onClick={onExpand}

@@ -1,25 +1,15 @@
 /**
  * @module sidepanel/cache/useOrgSnapshot
- * @description The panel's read side of the background-owned org snapshot
- * (ADR-0040).
+ * @description The panel's read side of the background-owned org snapshot: it
+ * reads what the background already stored and repaints as more is written.
  *
- * The panel no longer *asks* for a collection and waits — it reads what the
- * background already stored, and repaints as the background writes more. Three
- * behaviours follow, and they are the whole point of the hook:
+ * A warm org paints before any request is issued; a cold org paints per page, as
+ * each `snapshotUpdated` broadcast triggers a re-read; and `complete` reports
+ * whether the last walk finished, so a caller can caveat rather than render a
+ * truncated inventory as the org.
  *
- * - **A warm org paints before a single request is issued.** The first render
- *   after the IndexedDB read shows real rows; there is no request on that path.
- * - **A cold org paints per page.** The background broadcasts `snapshotUpdated`
- *   as each page lands, and this re-reads, so rows appear about a second in
- *   rather than after the whole walk.
- * - **A partial walk is labelled partial.** `complete` reports whether the last
- *   walk finished, so a caller can caveat rather than render a truncated
- *   inventory as the org (ADR-0040 §7).
- *
- * It is deliberately *not* built on {@link module:sidepanel/cache/entityCache}:
- * that cache is in-memory, session-scoped and panel-owned, which is precisely the
- * ownership this replaces. The two coexist — `entityCache` still serves
- * per-entity reads like a group's members.
+ * Not built on {@link module:sidepanel/cache/entityCache}, which is in-memory and
+ * panel-owned. The two coexist — `entityCache` still serves per-entity reads.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,17 +24,15 @@ export interface UseOrgSnapshotResult<T> {
   /** The stored rows for this org and collection; `[]` before the first read. */
   rows: T[];
   /**
-   * The same rows with their storage envelope, for the one collection whose key
-   * carries meaning the entity does not.
-   *
-   * `appGroups` is keyed `${appId}::${groupId}` because Okta returns only the
-   * group's id on an assignment — so which app an assignment belongs to exists
-   * in the key alone. Every other caller wants {@link rows}.
+   * The same rows with their storage envelope, for `appGroups` — keyed
+   * `${appId}::${groupId}`, because Okta returns only the group's id on an
+   * assignment, so the owning app exists in the key alone. Every other caller
+   * wants {@link rows}.
    */
   records: SnapshotRecord<T>[];
   /** `true` until the first IndexedDB read for the current org resolves. */
   isReading: boolean;
-  /** Whether the last walk for this collection finished (ADR-0040 §7). */
+  /** Whether the last walk for this collection finished. */
   complete: boolean;
   /** Epoch millis of the last completed full walk, or `null` when never. */
   lastFullWalkAt: number | null;
@@ -53,24 +41,20 @@ export interface UseOrgSnapshotResult<T> {
   /** Message from the last failed sync, or `null`. */
   error: string | null;
   /**
-   * HTTP status of this collection's most recent sync attempt, from
-   * `SyncMeta.status` — `null` when it succeeded or reported no status.
-   * Read back from the store like {@link complete} and {@link lastFullWalkAt}
-   * rather than held as request-local state, so a collection whose own `sync`
-   * was never called (only one collection's `sync` drives an org-wide walk;
-   * see `useOrgFigures`) still picks up its status once the background writes
-   * it and this hook's broadcast listener re-reads (D-068).
+   * HTTP status of this collection's most recent sync attempt; `null` when it
+   * succeeded or reported no status. Read back from the store rather than held as
+   * request-local state, so a collection whose own `sync` was never called still
+   * picks up its status from the background's write (D-068).
    */
   status: number | null;
   /**
    * Ask the background to sync this org.
    *
-   * @param force - Skip the cheap delta/drift modes and walk the org in full.
-   * What a user-pressed Refresh means; a background top-up leaves it off.
-   * @returns The failure message, or `null` on success. Returned as well as
-   * held in {@link UseOrgSnapshotResult.error} because a caller awaiting the
-   * sync cannot read the post-settle state value — it would still be the render
-   * that started the sync.
+   * @param force - Skip the cheap delta/drift modes and walk the org in full;
+   * what a user-pressed Refresh means.
+   * @returns The failure message, or `null` on success. Returned as well as held
+   * in {@link UseOrgSnapshotResult.error} because a caller awaiting the sync
+   * cannot read the post-settle state value.
    */
   sync: (force?: boolean) => Promise<string | null>;
 }
@@ -78,9 +62,9 @@ export interface UseOrgSnapshotResult<T> {
 /** Options for {@link useOrgSnapshot}. */
 export interface UseOrgSnapshotOptions {
   /**
-   * When `false`, the hook still reads the store and still tracks broadcasts,
-   * but {@link UseOrgSnapshotResult.sync} is a no-op. Used to keep a hidden tab
-   * from driving org-wide traffic nobody is looking at (ADR-0018 / ADR-0026).
+   * When `false`, the hook still reads the store and tracks broadcasts, but
+   * {@link UseOrgSnapshotResult.sync} is a no-op — a hidden tab must not drive
+   * org-wide traffic nobody is looking at.
    */
   enabled?: boolean;
 }
@@ -93,17 +77,12 @@ interface SnapshotUpdatedBroadcast {
 }
 
 /**
- * Read one collection of one org's snapshot, staying live as the background
- * fills it.
+ * Read one collection of one org's snapshot, staying live as the background fills it.
  *
- * @typeParam T - The stored entity type (e.g. a raw Okta group).
- * @param collection - Which collection to read.
  * @param origin - Connected org origin; `null` before it resolves, which reads
  * nothing rather than reading some other org's rows.
  * @param tabId - Live Okta tab the background routes requests through; `null`
  * disables syncing, since the background cannot fetch Okta without one.
- * @param options - See {@link UseOrgSnapshotOptions}.
- * @returns See {@link UseOrgSnapshotResult}.
  */
 export function useOrgSnapshot<T>(
   collection: SnapshotCollection,
@@ -113,8 +92,8 @@ export function useOrgSnapshot<T>(
 ): UseOrgSnapshotResult<T> {
   const { enabled = true } = options;
 
-  // Records are what is held; `rows` is derived from them. Keeping both in state
-  // would be two copies of the org that could disagree by a render.
+  // Records are held; `rows` is derived. Keeping both in state would be two
+  // copies of the org that could disagree by a render.
   const [records, setRecords] = useState<SnapshotRecord<T>[]>([]);
   const [isReading, setIsReading] = useState(false);
   const [complete, setComplete] = useState(false);
@@ -123,9 +102,8 @@ export function useOrgSnapshot<T>(
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<number | null>(null);
 
-  // Guards every async settle against an org change that happened mid-read. A
-  // late resolve must never write one org's rows into another org's render —
-  // the failure `useAppsData` documents for its own cache key.
+  // Guards every async settle against an org change mid-read: a late resolve must
+  // never write one org's rows into another org's render.
   const originRef = useRef(origin);
   originRef.current = origin;
 
@@ -145,15 +123,12 @@ export function useOrgSnapshot<T>(
     setRecords(stored);
     setComplete(meta.complete);
     setLastFullWalkAt(meta.lastFullWalkAt);
-    // Read the same way as `complete`/`lastFullWalkAt` rather than kept as
-    // request-local state (D-068): a collection whose own `sync` was never
-    // called still learns its status once the background writes it and a
-    // `snapshotUpdated` broadcast triggers this re-read.
+    // Read from the store, not held as request-local state, so a collection whose
+    // own `sync` was never called still learns its status (D-068).
     setStatus(meta.status);
   }, [collection, origin]);
 
-  // Seed from the store whenever the org changes. This is the read that makes a
-  // returning visit cost nothing: it paints real rows with no request behind it.
+  // Seed from the store whenever the org changes: real rows, no request.
   useEffect(() => {
     let cancelled = false;
     setIsReading(true);
@@ -204,13 +179,9 @@ export function useOrgSnapshot<T>(
         if (!response?.success) {
           failure = response?.error || 'Failed to load from Okta';
         }
-        // `syncSnapshot` walks the whole org (ADR-0040), so one response
-        // reports every collection's status, not just this hook's own — write
-        // all of them so a collection whose own `sync` is never called (see
-        // `useOrgFigures`'s "one sync, not one per collection") still gets its
-        // status persisted. Every collection present is written, success or
-        // failure, which is what clears a stale failure once a later walk
-        // succeeds (D-068).
+        // `syncSnapshot` walks the whole org, so one response reports every
+        // collection's status. All are written, success or failure, which is what
+        // clears a stale failure once a later walk succeeds (D-068).
         if (response?.outcomes && originRef.current === origin) {
           await Promise.all(
             response.outcomes.map((outcome) =>

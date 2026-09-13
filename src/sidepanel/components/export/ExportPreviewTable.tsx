@@ -2,12 +2,10 @@
  * @module sidepanel/components/export/ExportPreviewTable
  * @description Read-only preview of the first rows an export will produce.
  *
- * Renders the enabled columns as a raw `<table>` inside an `overflow-x-auto`
- * scroller (there is no shared DataTable — this follows the GroupComparisonModal
- * pattern) using the exact projection the engine uses. Shows a summary banner, an
- * optional dropped-rows note, and an info alert when the row cap was hit. When the
- * descriptor declares a `linkify` column, that cell deep-links into the Okta Admin
- * Console.
+ * Renders the enabled columns as a raw `<table>` in an `overflow-x-auto`
+ * scroller, using the exact projection the engine uses, plus a summary banner, a
+ * dropped-rows note, and an alert when the row cap was hit. A descriptor's
+ * `linkify` column deep-links into the Okta Admin Console.
  */
 import React from 'react';
 import { AlertMessage } from '../shared';
@@ -45,10 +43,7 @@ function projectCell(column: ExportColumn<unknown>, row: unknown): string {
   return raw == null ? '' : String(raw);
 }
 
-/**
- * Renders the export preview: summary banner, diagnostics, and the projected
- * first-rows table.
- */
+/** Renders the export preview: summary banner, diagnostics, and the row table. */
 const ExportPreviewTable: React.FC<ExportPreviewTableProps> = ({
   columns,
   rows,

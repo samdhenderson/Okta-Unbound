@@ -2,14 +2,10 @@
  * @module shared/tabState/tabStateManager
  * @description Persists and restores per-tab UI state across side-panel navigation.
  *
- * Stores each tab's state in `chrome.storage.local` under a per-tab key with
- * embedded `_metadata` (version, last-updated, expiry), providing:
- * - Per-tab isolation and TTL-based expiration
- * - Automatic cleanup of stale/versioned-out state
- * - Version-mismatch invalidation as lightweight migration
- *
- * @see {@link TabStateManager}
- * @see `shared/tabState/types`
+ * Each tab's state lives in `chrome.storage.local` under a per-tab key with an
+ * embedded `_metadata` envelope (version, last-updated, expiry). A version
+ * mismatch or a passed expiry clears the record on read — that is the whole
+ * migration story.
  */
 
 import { createLogger } from '../utils/logger';

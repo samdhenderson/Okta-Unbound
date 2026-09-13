@@ -4,59 +4,31 @@
  * blast-radius prediction, the outcome banner, and the one Undo the panel offers
  * inline.
  *
- * A composition hook, not a new state machine. Everything here already exists —
- * {@link module:sidepanel/hooks/useProfileEdit} owns the draft and the write,
- * {@link module:sidepanel/hooks/useBlastRadius} owns the prediction, and
- * {@link module:sidepanel/hooks/useUndoAction} owns the restore. It lives beside
- * {@link module:sidepanel/hooks/useUsersTabState} rather than inside it because
- * that orchestrator is already past 500 lines, and because these three hooks are
- * only ever needed together.
+ * A composition hook: {@link module:sidepanel/hooks/useProfileEdit} owns the draft
+ * and the write, {@link module:sidepanel/hooks/useBlastRadius} the prediction, and
+ * {@link module:sidepanel/hooks/useUndoAction} the restore. Four rules govern how
+ * they fit together.
  *
- * ## The refreshed user must be lifted, or the pane lies
+ * There is no `user` cache key: the selected user is a plain object in
+ * `useUsersTabState`'s React state, so
+ * {@link UseUsersTabProfileEditOptions.onUserUpdated} is the only thing that puts
+ * Okta's answer back where the pane reads it. An undo is a second forward write and
+ * `useUndoAction` returns no user, so a successful undo re-reads once and lifts
+ * that.
  *
- * There is **no `user` cache key** — check `sidepanel/cache/keys.ts`. The
- * selected user is a plain object in `useUsersTabState`'s React state, so
- * invalidating a cache after a successful write does precisely nothing for it.
- * {@link UseUsersTabProfileEditOptions.onUserUpdated} is what puts Okta's answer
- * back where the pane reads it; without that call a save appears to succeed and
- * the profile keeps showing the old value.
+ * A blast-radius report is true only for the draft it was computed from, and a
+ * stale one is indistinguishable on screen from a fresh one, so every change to
+ * `draftPatch` resets it here.
  *
- * The same is true of an undo, which is a *second* forward write. `useUndoAction`
- * does not return the resulting user, so a successful undo re-reads the user once
- * and lifts that. One extra GET on an explicit, deliberate action is cheaper than
- * a pane displaying values that are no longer in the directory.
- *
- * ## A report is retracted the moment the draft moves
- *
- * `useBlastRadius` documents why: a report is true only for the draft it was
- * computed from, and a stale one is indistinguishable on screen from a fresh
- * one — a confident, specific, wrong answer. Every change to `draftPatch` resets
- * it here.
- *
- * ## Three outcomes, and `'unknown'` is never reported as failure
- *
- * A non-GET is never retried (`useOktaApi/core.ts`), so a transport error on a
- * profile write means the write **may have applied**. Saying "failed" would be a
- * false statement about someone's directory, so `'unknown'` becomes a `warning`
- * asking the reader to reload and check — and no Undo is offered, because we do
- * not know there is anything to undo. Only a confirmed `'saved'` gets the Undo
- * affordance.
- *
- * ## Where Undo comes from
- *
- * `confirmSave` records the history entry itself and does not return its id, so
- * the entry is read back from the history immediately afterwards — it is written
- * before `confirmSave` resolves, and `logAction` unshifts, so it is
- * `actions[0]`. The read is guarded on all four things that identify it (type,
- * status, subject, and that it is not itself an undo) rather than trusting
- * position alone, and a miss simply means the banner carries no Undo button.
- *
- * ## Security
+ * A non-GET is never retried, so a transport error means the write may have
+ * applied: `'unknown'` becomes a `warning` asking the reader to reload, with no
+ * Undo offered. Only a confirmed `'saved'` gets the Undo affordance, and its
+ * history entry is read back from `actions[0]` guarded on type, status, subject and
+ * not-itself-an-undo; a miss just means no Undo button.
  *
  * Attribute names, labels, values and the user's name are tenant data and
- * frequently PII. **Nothing in this module logs** — not a name, not a value, not
- * a count. Drift is reported to the reader by attribute *name* only, never by
- * value, matching `useUndoAction`'s own rule.
+ * frequently PII: nothing in this module logs, and drift is reported by attribute
+ * name only.
  */
 
 import { useCallback, useEffect, useMemo } from 'react';
@@ -81,12 +53,9 @@ import { useUndoAction } from './useUndoAction';
 /**
  * Everything the Profile pane needs to be editable, as one bundle —
  * {@link module:sidepanel/components/users/UserDetailPanel}'s `profileEdit` prop.
- *
- * One prop rather than fifteen because the three parts are produced together
- * here and are only correct together: the header's `changeCount` describes the
- * same draft the `cells` hold and the `save` confirmation is about to write.
- * Threading them as loose props would let a caller pass two of the three and
- * produce a Save button that confirms a different edit from the one on screen.
+ * One prop rather than fifteen because the three parts are only correct together:
+ * the header's `changeCount`, the `cells`, and the `save` confirmation all describe
+ * one draft.
  */
 export interface UserProfileEditing {
   /** The pane-level verbs: Edit, or Cancel + Save with a dirty count. */
@@ -107,17 +76,13 @@ function attributeCountLabel(count: number): string {
 }
 
 /**
- * Whether **anything** on this profile can be edited here.
+ * Whether anything on this profile can be edited here.
  *
- * Deliberately a re-application of `attributeEditability` rather than a second
- * rule: the flag that decides whether Edit is offered and the cells that appear
- * once it is pressed must come from the same verdicts, or the panel offers a
- * mode with no controls in it.
- *
- * It also mirrors `useProfileEdit`'s own `indexAttributes` tie-break, which
- * matters because a name can legitimately appear twice (a top-level `status`
- * field beside a custom `status` profile attribute): **the locked verdict wins**,
- * so a name only counts as editable when no descriptor of that name is locked.
+ * A re-application of `attributeEditability`, never a second rule: the flag that
+ * decides whether Edit is offered and the cells that appear once it is pressed must
+ * come from the same verdicts. It mirrors `useProfileEdit`'s `indexAttributes`
+ * tie-break, because a name can legitimately appear twice — the locked verdict
+ * wins.
  *
  * @param attributes - The inventory exactly as the pane renders it.
  * @param user - The user the verdicts are about.
@@ -199,34 +164,23 @@ export interface UseUsersTabProfileEditOptions {
   /**
    * Whether the Profile pane is actually on screen — `isActive && pane ===
    * 'profile'`. `false` blocks entering edit mode and blocks the write, so a
-   * hidden tab never writes to a profile out of view (ADR-0018).
+   * hidden tab never writes to a profile out of view.
    */
   enabled: boolean;
   /** Lifts a refreshed user into the tab's state. See the module header for why this is mandatory. */
   onUserUpdated: (user: OktaUser) => void;
   /**
-   * Re-reads the user's group memberships, because a profile write may have
-   * moved them.
+   * Re-reads the user's group memberships, because a profile write may have moved
+   * them.
    *
-   * `useProfileEdit` already **invalidates** the cached analysis on a confirmed
-   * save, on exactly these grounds: group rules read profile attributes, so a
-   * write to one can add or remove a membership. Invalidating is not enough on
-   * its own. The Groups pane stays mounted (ADR-0018) and holds the analysis it
-   * last loaded, so dropping the cache behind it left the pane showing the
-   * memberships the user had *before* the write until something else happened to
-   * reload them.
+   * `useProfileEdit` invalidates the cached analysis on a confirmed save, but that
+   * is not enough on its own: the Groups pane stays mounted and holds the analysis
+   * it last loaded, so dropping the cache behind it leaves pre-write memberships on
+   * screen after the save modal predicted, by name, which groups would move.
    *
-   * That was worse than a stale number. The save modal's blast-radius report had
-   * just predicted, by name, which groups the edit would move - so the panel
-   * stated the change was coming and then declined to show it arriving.
-   *
-   * **Takes the user the write produced, not the one on screen.** Membership
-   * analysis classifies each group by evaluating the org's rules against the
-   * user's *attributes*, so a reload handed the pre-write user re-fetches the
-   * right groups and then decides none of them are rule-fed - the corrected
-   * `department` is the very thing the rule reads. The visible result is the
-   * group arriving with a `Direct` badge on it, which is a more confident kind
-   * of wrong than the stale list was.
+   * Takes the user the write produced, never the one on screen. Membership analysis
+   * evaluates the org's rules against the user's attributes, so a reload handed the
+   * pre-write user fetches the right groups and then badges them `Direct`.
    */
   onMembershipsChanged: (user: OktaUser) => void;
   /**
@@ -290,10 +244,9 @@ export function useUsersTabProfileEdit({
     groupContext,
   } = blast;
 
-  // A report belongs to exactly one draft. The moment the draft moves the
-  // previous answer stops being about anything on screen, and a stale prediction
-  // is indistinguishable from a fresh one. `draftPatch` is a frozen constant
-  // outside edit mode, so this settles rather than looping.
+  // A report belongs to exactly one draft, and a stale prediction is
+  // indistinguishable from a fresh one. `draftPatch` is a frozen constant outside
+  // edit mode, so this settles rather than looping.
   useEffect(() => {
     resetReport();
   }, [draftPatch, resetReport]);
@@ -305,18 +258,17 @@ export function useUsersTabProfileEdit({
 
   const runUndo = useCallback(
     async (action: UndoAction, userId: string): Promise<void> => {
-      // Replacing the banner immediately is also what withdraws the Undo button:
-      // `AlertAction` has no pending state, and a second press would re-read,
-      // find the values already restored, and report drift.
+      // Replacing the banner withdraws the Undo button: `AlertAction` has no
+      // pending state, and a second press would re-read, find the values already
+      // restored, and report drift.
       onResult({ type: 'info', text: 'Putting the previous values back…' });
 
       const outcome = await undo(action);
 
       switch (outcome.kind) {
         case 'undone': {
-          // `useUndoAction` does not hand back the user its write produced, so
-          // the pane would otherwise keep showing the values that were just
-          // replaced.
+          // `useUndoAction` does not hand back the user its write produced, so the
+          // pane would otherwise keep showing the replaced values.
           const restored = await getUserRaw(userId);
           if (restored) onUserUpdated(restored);
           // An undo is a write like any other and moves membership back. Only
@@ -334,8 +286,7 @@ export function useUsersTabProfileEdit({
           return;
         }
         case 'drifted':
-          // Names only. A value never goes into a message, because a message
-          // eventually reaches a log.
+          // Names only: a value never goes into a message.
           onResult({
             type: 'warning',
             text:
@@ -392,9 +343,9 @@ export function useUsersTabProfileEdit({
 
     const recorded = await recordedSave(saved.id);
     if (!recorded) {
-      // The history did not take the entry (storage full, or capped away). The
-      // save still happened; only the way back is missing, so say the true thing
-      // and offer nothing rather than an Undo that cannot work.
+      // The history did not take the entry (storage full, or capped away). The save
+      // still happened, so say so and offer no Undo rather than one that cannot
+      // work.
       onResult(message);
       return;
     }

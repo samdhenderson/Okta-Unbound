@@ -3,59 +3,31 @@
  * @description Pure derivation of the Access tab's app rows: one display model
  * per assigned app.
  *
- * No React and no I/O, which is the structural guarantee `docs/components.md`
- * §"List rows derive; they never fetch" asks for — scrolling this list cannot
- * start work, because there is nothing here that could. Everything a row shows
- * comes from the app-assignment walk `useGroupAccessGrants` already paid for,
- * plus the push mappings the group load already enriched.
+ * No React and no I/O, so scrolling this list cannot start work. Everything a
+ * row shows comes from the app-assignment walk `useGroupAccessGrants` already
+ * paid for, plus the push mappings the group load enriched.
  *
- * ## Nothing here costs a request
+ * **Absent is not a value.** Every field past the id is optional in the schema
+ * by design, so a row states a fact only when it has one: no status means no
+ * badge, not an "Unknown" badge.
  *
- * The rows used to be `EntityLink` chips carrying a label and an id, and the
- * whole of `GET /api/v1/groups/{id}/apps` beyond those two fields was discarded
- * at the boundary. `oktaAppListItemSchema` was already validating `status`,
- * `signOnMode` and `lastUpdated` on every row; they are simply kept now.
+ * **Push stays three-state.** {@link GroupAppPush} keeps `unknown` (the group
+ * load's push enrichment never ran) apart from `not-pushed` (a loaded fact); an
+ * `unknown` row says nothing about push at all.
  *
- * ## Absent is not a value
- *
- * Every field past the id is optional in the schema **by design** — a caught
- * field degrades to "not reported" rather than costing the caller a whole
- * application (see that schema's note on the `signOnMode: null` regression). So
- * a row states a fact only when it has one: no status means no badge, not an
- * "Unknown" badge; no sign-on mode means no line.
- *
- * ## Push is three-state, and stays three-state
- *
- * `GroupPushSection` distinguishes "not pushed anywhere" (an empty array — a
- * loaded fact) from "push mappings were never loaded" (`undefined` — the group
- * load's enrichment is non-fatal and can be skipped). Folding push into these
- * rows must not flatten that: {@link GroupAppPush} keeps `unknown` and
- * `not-pushed` apart, and a row in the `unknown` state says nothing about push
- * at all rather than implying the app is not pushed to.
- *
- * ## Why `GroupPushSection` survives this
- *
- * Push and assignment are different relations. A group is *pushed to* an app
- * from that app's Push Groups tab, which does not require the group to be
- * assigned to the app — so an app can carry a push mapping and never appear in
- * this list. Folding the section into these rows would silently drop exactly
- * those mappings. The join here is an annotation on the apps that do appear; the
- * section remains the complete account.
- *
- * App labels, group names and sign-on modes are end-user-controllable Okta data.
- * Nothing here is logged, and every consumer renders the result as escaped React
- * text.
+ * `GroupPushSection` is not replaced by this. A group can be pushed to an app it
+ * is not assigned to, so that app never appears in this list — the join here is
+ * an annotation on the apps that do appear; the section remains the complete
+ * account.
  */
 import { appStatusVariant, type AppStatusVariant } from '../apps/appFilters';
 import type { AppGrant } from '../../hooks/useGroupAccessGrants';
 import type { PushGroupMapping } from '../../../shared/types';
 
 /**
- * Whether this group's membership is pushed out to the app, as far as anyone
- * knows.
- *
- * Three states, not a boolean: see the module note. `unknown` is the group
- * load's push enrichment not having run, and must never render as "no".
+ * Whether this group's membership is pushed out to the app. Three states, not a
+ * boolean: `unknown` is the push enrichment not having run, and must never
+ * render as "no".
  */
 export type GroupAppPush =
   | { state: 'unknown' }
@@ -63,9 +35,9 @@ export type GroupAppPush =
   | {
       state: 'pushed';
       /**
-       * The group the push writes into. Required on `PushGroupMapping`, so it is
-       * always carried — but Okta can return it empty, and a consumer must treat
-       * an empty string as "not named" rather than rendering "Writes into .".
+       * The group the push writes into. Always carried, but Okta can return it
+       * empty — a consumer must treat an empty string as "not named" rather than
+       * rendering "Writes into .".
        */
       targetGroupName: string;
       /** Okta's assignment priority. A priority, never a state — see `GroupPushSection`. */
@@ -130,11 +102,8 @@ export function toGroupAppRows(
 /**
  * One app's push state.
  *
- * @param appId - The app.
- * @param pushMappings - The raw mappings, whose `undefined`-ness is the whole
- * point — it is what separates "unknown" from "no".
- * @param byAppId - The prebuilt index.
- * @returns The three-state verdict.
+ * @param pushMappings - The raw mappings, whose `undefined`-ness is what
+ * separates "unknown" from "no".
  */
 function pushStateFor(
   appId: string,

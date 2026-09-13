@@ -1,45 +1,27 @@
 /**
  * @module sidepanel/components/rules/RuleLifecycleActions
- * @description The rule strip's disclosure tier: the verbs that change what the rule does
- * to real memberships, and the confirm each one asks for.
+ * @description The rule strip's disclosure tier: the verbs that change what the
+ * rule does to real memberships, and the confirm each one asks for.
  *
- * The `UserLifecycleActions` shape, applied to a rule. All state lives in the tab
- * (`useRuleLifecycle`, `useRuleConsolidation`, `useRuleImpact`); this renders it and
- * forwards intent.
+ * The `UserLifecycleActions` shape, applied to a rule. All state lives in the
+ * tab (`useRuleLifecycle`, `useRuleConsolidation`, `useRuleImpact`).
  *
- * ## Why *both* lifecycle verbs are in here
+ * Both lifecycle verbs are in the tier because **deactivating a rule removes
+ * nobody** (D-052): Okta's rule engine only ever adds, so activating writes
+ * memberships into every target group and deactivating later leaves those people
+ * unattributed and indistinguishable from a manual add. Neither press undoes the
+ * other, so both sit behind a confirm with what they cost stated beside the
+ * control.
  *
- * On the user rung the asymmetry is obvious — *Add group* is reversible, *Suspend* is not.
- * A rule looks symmetric and is not, and the reason is the fact commit `f30add9` (D-052)
- * pinned:
+ * **Deactivate keeps its existing gate rather than gaining a second one.**
+ * `RuleImpactModal` already names the actual blast radius before the write, so a
+ * generic `Modal` in front of it would be two confirms for one verb.
  *
- * > **Deactivating a rule removes nobody.**
+ * *Add target group* opens the consolidation wizard and still belongs in the
+ * tier: a wizard in front of a verb does not move that verb into the row, and
+ * what this one does is create a replacement rule and retire the original.
  *
- * Okta's rule engine only ever *adds*. So activating a rule writes memberships into every
- * target group, and deactivating it later leaves every one of those people exactly where
- * they are — now unattributed, indistinguishable from a manual add. Neither press undoes
- * the other. Both fail ADR-0039's consequence test, so both start in the tier, behind a
- * confirm, with what they cost stated beside the control rather than only inside the
- * modal it opens.
- *
- * That is a change in behaviour, not only in placement: *Activate Rule* used to fire
- * immediately from the rule card, with no gate at all.
- *
- * **Deactivate keeps its existing gate rather than gaining a second one.** `RuleImpactModal`
- * already computes and shows who stops being attributed to the rule before the write
- * happens (Feature B) — a confirm that names the actual blast radius, which is strictly
- * better than the generic sentence a `Modal` here could offer. Adding another dialog in
- * front of it would be two confirms for one verb.
- *
- * ## Add target group is here too, and a wizard is not a reason for the row
- *
- * *Add target group* opens the consolidation wizard, which previews everything before
- * writing — and still belongs in the tier, because ADR-0051 §2 records getting exactly
- * this wrong once: **a wizard in front of a verb does not move that verb into the row.**
- * The test asks what the verb does, and what this one does is create a replacement rule
- * and retire the original.
- *
- * Security: this component issues nothing and logs nothing.
+ * This component issues nothing and logs nothing.
  */
 import React from 'react';
 import { Button, Eyebrow, Modal } from '../shared';
@@ -52,8 +34,8 @@ export interface RuleLifecycleActionsProps {
   /** True while a confirmed write is in flight (disables the triggers). */
   isLifecycleLoading?: boolean;
   /**
-   * Whether the activation confirm is armed. Owned by the tab so it survives nothing —
-   * it is deliberately transient — and so the modal cannot outlive the rung.
+   * Whether the activation confirm is armed. Owned by the tab, and transient, so
+   * the modal cannot outlive the rung.
    */
   isConfirmingActivate: boolean;
   /** Arm the activation confirm. */
@@ -128,10 +110,10 @@ const RuleLifecycleActions: React.FC<RuleLifecycleActionsProps> = ({
         {onAddTargetGroup && <div className="h-px bg-neutral-200" />}
 
         {/*
-          The lifecycle verb, alone on its row, with what it costs beside it. Only one of
-          the two is ever offered — the other is not a thing you can do to a rule in this
-          state, and a disabled button offering it would be a control with no path to
-          firing (ADR-0039 §3).
+          The lifecycle verb, alone on its row, with what it costs beside it.
+          Only one of the two is ever offered — the other is not a thing you can
+          do to a rule in this state, and a disabled button offering it would be
+          a control with no path to firing.
         */}
         <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
           <span className="text-xs text-danger-text">

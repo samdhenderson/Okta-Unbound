@@ -2,12 +2,10 @@
  * @module sidepanel/export/orgReportSource.test
  * @description Unit tests for the snapshot-sourced report row source.
  *
- * Pins the three things ADR-0065 says must survive the trip out of the panel:
- * the rows are uncapped (no `REPORT_PREVIEW_LIMIT`), the caveat rides on every
- * row, and the `resolveCount` verdict decides whether there is an export at all
- * — a gate that did not finish reading yields **no rows**, not a short list.
- *
- * Ids are fake (`00gFAKE…`, `0oaFAKE…`) throughout.
+ * Pins the three things that must survive the trip out of the panel: the rows
+ * are uncapped, the caveat rides on every row, and the `resolveCount` verdict
+ * decides whether there is an export at all — a gate that did not finish reading
+ * yields no rows, not a short list. Ids are fake throughout.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -181,7 +179,7 @@ describe('readDormantAccessRows', () => {
     appGroups: complete([{ id: '00gFAKE9' }], [{ id: '0oaFAKE1::00gFAKE9' }]),
   });
 
-  it('carries the anchored caveat on every row (ADR-0067 §5)', () => {
+  it('carries the anchored caveat on every row', () => {
     const result = readDormantAccessRows(dormantView, WALK_AT + 2 * DAY);
 
     expect(result.rows).toHaveLength(1);

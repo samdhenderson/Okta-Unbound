@@ -4,15 +4,9 @@
  * it stops being gated* — and, if several buckets are cooling down, in what
  * order they come back.
  *
- * A list of countdowns answers the first question and not the second. Laid out
- * on a shared axis, "users lifts long before apps does" is a glance rather than
- * a subtraction, which is what tells a user whether to wait or to go and do
- * something else.
- *
- * Rendered **only while a gate is armed**, so it costs nothing in the common
- * case and never changes the idle bar's height (ADR-0008).
- *
- * @see `ADR-0060` — the per-bucket state this reads.
+ * Laid out on a shared axis, "users lifts long before apps does" is a glance
+ * rather than a subtraction. Rendered only while a gate is armed, so it never
+ * changes the idle bar's height.
  */
 import React from 'react';
 import type { BucketState } from '@/shared/scheduler/types';

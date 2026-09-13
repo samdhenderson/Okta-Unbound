@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import AppsTab from './AppsTab';
 import { useOktaApi, makeUseOktaApiValue } from '../../../.storybook/mocks/useOktaApi.mock';
 import {
@@ -13,13 +13,9 @@ import type { OktaAppListItem } from '../../shared/schemas/okta';
 const ORIGIN = 'https://example.okta.com';
 
 /**
- * Put an inventory in the org snapshot, the way a completed background walk
- * would (ADR-0040).
- *
- * The tab reads its rows from IndexedDB rather than fetching them, so a story
- * stages its content by writing to the real store — which Storybook, running in
- * a real browser, actually has. Each story starts by clearing the origin, since
- * the store outlives a story the way it outlives a panel session.
+ * Put an inventory in the org snapshot, the way a completed background walk would.
+ * The tab reads its rows from IndexedDB rather than fetching them, so a story stages
+ * content by writing to the real store, clearing the origin first.
  */
 async function seedInventory(apps: OktaAppListItem[]): Promise<void> {
   await orgSnapshotStore.clearOrigin(ORIGIN);
@@ -89,14 +85,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Applications tab shell: browse, search, filter, and sort the org's application inventory.\n\n" +
-          'Read-only by construction — the inventory comes from the background-owned org snapshot ' +
-          '(ADR-0040), and the tab reaches for the API only (lazily, per expanded row) via ' +
-          '`getAppAssignmentCounts`. A failed load surfaces as a dismissible `danger` banner ' +
-          'rather than an empty list presented as complete.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), ' +
-          '[Storage & cache](?path=/docs/internals-storage-cache--docs), ' +
-          '[Scheduler & messaging](?path=/docs/internals-scheduler-messaging--docs)',
+          "Applications tab shell: browse, search, filter and sort the org's application inventory. It is read-only by construction — the rows come from the background-owned org snapshot, and the tab reaches for the API only lazily, per expanded row. A failed load surfaces as a dismissible `danger` banner rather than an empty list presented as complete.",
       },
     },
   },
@@ -129,12 +118,23 @@ type Story = StoryObj<typeof meta>;
 
 /** Four applications loaded — the populated list with its toolbar. */
 export const Default: Story = {
-  // The rows come from IndexedDB, not from a mocked fetch, so this asserts the
-  // seed actually reached the screen. Without it the story would still "pass"
-  // while silently rendering the empty state — which is exactly how the
-  // ADR-0040 retarget could have gone unnoticed.
+  // The rows come from IndexedDB, not a mocked fetch, so this asserts the seed reached
+  // the screen: without it the story would "pass" while rendering the empty state.
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('Salesforce')).toBeInTheDocument();
+  },
+};
+
+/** Searching narrows the inventory to the rows whose label matches. */
+export const Searching: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Salesforce');
+
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search applications' }), 'Workday');
+
+    await expect(await canvas.findByText('Workday HR')).toBeInTheDocument();
+    await expect(canvas.queryByText('Salesforce')).not.toBeInTheDocument();
   },
 };
 

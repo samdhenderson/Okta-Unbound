@@ -2,22 +2,12 @@
  * `useGroupSource` guard branches: the stale-run checks that keep a superseded
  * load from writing state, and `resummarize`'s no-open-group short circuit.
  *
- * Both loads in this hook are fire-and-forget promises whose `.then`/`.catch`
- * can land *after* the user has moved on — reopened the insight for a different
- * group, or closed it outright. `runIdRef` is what makes that safe: `open` and
- * `close` bump it, and every continuation compares the id it captured before
- * touching state. This file pins both sides of each of those comparisons, so a
- * later refactor cannot quietly drop one and reintroduce "closed the modal, then
- * a breakdown appeared".
- *
- * Mocked at the `useOktaApi` facade (docs/testing.md): the loads are handed out
- * as deferreds so a test can decide the exact moment each one settles relative
- * to `open`/`close`. Scheduler-level cost is a different question and is pinned
- * separately in `useGroupSource.requestCount.test.ts`, which also covers the
- * non-stale sides of the `analyzeMembers` success path and both sides of
- * `resummarize`'s `!rules` term.
- *
- * Fixtures use fake placeholders (`00gFAKE…`, `00uFAKE…`, `example.com`) only.
+ * Both loads are fire-and-forget promises that can settle after the user has
+ * moved on. `runIdRef` makes that safe — `open` and `close` bump it, and every
+ * continuation compares the id it captured — and this file pins both sides of
+ * each comparison. Mocked at the `useOktaApi` facade, with the loads handed out
+ * as deferreds so a test can time each settlement against `open`/`close`.
+ * Request cost lives in `useGroupSource.requestCount.test.ts`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -303,12 +293,10 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
 });
 
 /**
- * `resummarize` guards on `!group || !rules`. `close()` clears both at once, and
- * nothing else can null the group while leaving last-analysis rules behind, so
- * the two operands are only ever true together — `!group` is what lets the body
- * read `group.id` without a null check. This is the post-close half of the
- * guard; `useGroupSource.requestCount.test.ts` covers the never-analyzed half
- * and the pass-through case.
+ * `resummarize` guards on `!group || !rules`; `close()` clears both at once, so
+ * `!group` is what lets the body read `group.id` without a null check. This is
+ * the post-close half; `useGroupSource.requestCount.test.ts` covers the
+ * never-analyzed half and the pass-through case.
  */
 describe('useGroupSource.resummarize — nothing to summarise against', () => {
   it('is a no-op once the insight has been closed', async () => {
@@ -342,11 +330,9 @@ describe('useGroupSource.resummarize — nothing to summarise against', () => {
 });
 
 /**
- * `refreshRules` is the rules-only reload (`I-032`): a rule created from the
- * Group Detail rung has to appear in the pane that prompted it, and `open` — the
- * hook's only other reload — would reset the member-source analysis to do it,
- * silently discarding a member walk the admin already paid for. These pin both
- * halves: the rules do change, and the analysis does not.
+ * `refreshRules` is the rules-only reload (`I-032`): `open`, the only other
+ * reload, would discard a member walk the admin already paid for. These pin both
+ * halves — the rules do change, and the analysis does not.
  */
 describe('useGroupSource.refreshRules — reloading the rules alone', () => {
   /** Open `groupA`, analyze its members, and settle both loads. */
@@ -376,8 +362,7 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
     expect(indexBefore).not.toBeNull();
     const memberWalks = api.getAllGroupMembers.mock.calls.length;
 
-    // The write dropped the org-wide snapshot (ADR-0064), so this read sees the
-    // rule the admin just created.
+    // The write dropped the org-wide snapshot, so this read sees the new rule.
     api.getGroupRulesForGroup.mockResolvedValue([ruleA, ruleB]);
     await act(async () => {
       result.current.refreshRules();
@@ -385,8 +370,7 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
     await waitFor(() => expect(result.current.rulesStatus).toBe('done'));
 
     expect(result.current.feedingRules).toEqual([ruleA, ruleB]);
-    // The whole reason this is not `open()`: the analysis survives, and no
-    // second member walk is paid for.
+    // The reason this is not `open()`: the analysis survives.
     expect(result.current.breakdown).toEqual(breakdownBefore);
     expect(result.current.memberSourceIndex).toEqual(indexBefore);
     expect(result.current.memberStatus).toBe('done');
@@ -397,9 +381,8 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
     const result = await openAndAnalyze();
     expect(result.current.feedingRules).toEqual([ruleA]);
 
-    // A refresh over a populated pane must never announce `loading`:
-    // `GroupRulesSection` renders its spinner *instead of* the list, so doing
-    // so would blank every row the reader is looking at mid-create.
+    // `GroupRulesSection` renders its spinner instead of the list, so a
+    // `loading` status over a populated pane blanks every row.
     let release: (rules: FormattedRule[]) => void = () => {};
     api.getGroupRulesForGroup.mockReturnValue(
       new Promise<FormattedRule[]>((resolve) => {
@@ -422,9 +405,8 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
   });
 
   it('does show the spinner when the empty state is what gets replaced', async () => {
-    // The case that prompts the create verb in the first place. Holding the
-    // empty message through the reload would read as "the rule did not land",
-    // so `loading` is the honest status here.
+    // Over an empty pane, holding the empty message through the reload would
+    // read as "the rule did not land", so `loading` is the honest status.
     api.getGroupRulesForGroup.mockResolvedValue([]);
     const { result } = renderHook(() => useGroupSource(1));
     await act(async () => {

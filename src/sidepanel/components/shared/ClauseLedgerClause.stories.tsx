@@ -16,9 +16,12 @@ const meta = {
     docs: {
       description: {
         component:
-          'One leaf of a `ClauseLedger` tree — the clause stated in words; its outcome chip; the group references it named; and the profile evidence that drove it.\n\n' +
-          'A clause carrying a `predicate` is read as a sentence (**department** (lowercased) equals `"sales"`) rather than printed as the expression it came from; a group-membership clause gets its own plain-language label whose polarity is stated in words; and a clause the explainer could not describe exactly falls back to its verbatim text. The raw expression is always one toggle away in the ledger itself.\n\n' +
-          'An attribute read is one of three states this component ever sees: a present value, an explicit `null`, or an absent attribute rendered as the words "not set" — never a dash, never `0`.',
+          'One leaf of a `ClauseLedger` tree: the clause stated in words, its outcome chip, ' +
+          'the group references it named, and the profile evidence that drove it. A clause ' +
+          'carrying a `predicate` reads as a sentence rather than as the expression it came ' +
+          'from; one the explainer could not describe exactly keeps its verbatim text.\n\n' +
+          'An attribute read is one of three states: a present value, an explicit `null`, or ' +
+          'an absent attribute rendered as the words "not set" — never a dash, never `0`.',
       },
     },
   },
@@ -113,7 +116,7 @@ export const GroupMembershipClause: Story = {
   },
 };
 
-/** The negated polarity: "Not a member of" — stated in words, not just inferred from a failing chip. */
+/** The negated polarity: "Not a member of", stated in words rather than inferred. */
 export const NonMemberPolarity: Story = {
   args: {
     leaf: {
@@ -161,10 +164,8 @@ export const CompactPanel: Story = {
 };
 
 /**
- * An attribute the user holds no value for reads **not set** — never a dash, never
- * `0`, and never an empty cell. Okta reports "no value" by omitting the attribute,
- * so `null` is that fact (ADR-0004) and the clause still reaches a verdict on it;
- * the blank string beside it is a *different* fact and prints as `""`.
+ * An attribute the user holds no value for reads "not set" (ADR-0004); the blank
+ * string beside it is a different fact and prints as `""`.
  */
 export const AttributeWithNoValue: Story = {
   args: {

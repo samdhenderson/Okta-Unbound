@@ -43,39 +43,20 @@ const meta = {
       description: {
         component:
           "One card in the Insights tab's attribute grid: how one profile attribute is " +
-          "actually populated across this group's members.\n\n" +
-          '**One anatomy, ranked.** Every attribute gets the same card. Severity is carried by ' +
-          '*order* and by *badges*, never by a second card shape for the bad ones — a reader ' +
-          'would otherwise have to learn two layouts and diff them, and the quiet attributes ' +
-          'would read as a different kind of thing when the only difference is that today ' +
-          'nothing is wrong with them.\n\n' +
-          '**Three stages.** Collapsed (title, badges, spread bar, value count) → expanded (the ' +
-          'value list, the blank line, the dependent rules) → the modal reveal over the full ' +
-          'distribution, via `onShowOther`.\n\n' +
-          '**The badges survive the collapse.** A collapsed card that hid its reasons would ' +
-          'leave the ranking looking arbitrary — an order with no visible cause. Each badge is ' +
-          'a phrase, never a bare number, and none of them needs its colour to be understood.\n\n' +
-          '**The disclosure is a real control.** The header is covered by a `StretchedButton` ' +
-          'carrying `aria-expanded`/`aria-controls`: a real `<button>`, focusable and ' +
-          'Enter/Space operable. The overlay is scoped to the header, so clicking inside the ' +
-          'body it just opened does not collapse it.\n\n' +
-          '**Outliers are marked, never corrected.** The value list flags what `outlierValues` ' +
-          'judges to be drift from a dominant house style — conservatively, and as a flag ' +
-          'rather than a claim the record is wrong. The marker is the word "Outlier:", not ' +
-          'colour alone. The drift **badge** is a wider claim: near-duplicate spellings ' +
-          'anywhere in the attribute, including inside the tail this card never names.\n\n' +
-          '**Storybook renders no Tailwind**, so no story here asserts the bar’s geometry, its ' +
-          'segment widths, or the hatch — those remain visual claims, checked by eye.',
+          "actually populated across this group's members. Every attribute gets the same " +
+          'card — severity is carried by order and by badges, never by a second card shape — ' +
+          'and the badges survive the collapse, so the ranking never looks arbitrary.\n\n' +
+          'Three stages: collapsed (title, badges, spread bar, value count), expanded (the ' +
+          'value list, the blank line, the dependent rules), and a modal reveal over the full ' +
+          'distribution via `onShowOther`. Outliers are marked with the word "Outlier:", ' +
+          'never corrected and never by colour alone.',
       },
     },
   },
   argTypes: {
     summary: { description: "The attribute's precomputed distribution." },
     signals: { description: 'Why this attribute ranks where it does. Rendered as badges.' },
-    rules: {
-      description:
-        'The feeding rules that reference this attribute. Empty is an answer — no block renders.',
-    },
+    rules: { description: 'Feeding rules referencing this attribute. Empty renders no block.' },
     onNavigateToRule: { description: 'Deep-links a dependent rule into the Rules tab.' },
     onShowOther: { description: 'Opens the full distribution, tail included.' },
     defaultExpanded: { description: 'Starts the card expanded. For stories and tests.' },
@@ -96,14 +77,7 @@ type Story = StoryObj<typeof meta>;
 /** Stage one: title, badges, spread bar, value count. Nothing else. */
 export const Collapsed: Story = {};
 
-/**
- * The badges are in stage one on purpose.
- *
- * This is the specific failure being avoided: a collapsed card that shows only a
- * name and a bar tells a reader nothing about why the pane sorted it where it
- * did, so the ranking reads as arbitrary and the whole stack gets skimmed or
- * ignored. The reason travels with the card.
- */
+/** The badges are in stage one on purpose: the reason for the ranking travels with the card. */
 export const CollapsedKeepsItsBadges: Story = {
   play: async ({ canvas, canvasElement }) => {
     // The reason is legible without opening anything…
@@ -138,11 +112,7 @@ export const Expanded: Story = {
   },
 };
 
-/**
- * The disclosure is operable from the keyboard, because it is a real button
- * rather than a `<div onClick>`: it takes focus, `Enter` activates it, and
- * `aria-expanded` tracks the region it names through `aria-controls`.
- */
+/** The disclosure is a real button: it takes focus, Enter activates, `aria-expanded` tracks. */
 export const KeyboardOperable: Story = {
   play: async ({ canvas }) => {
     const toggle = canvas.getByRole('button', { name: /Show the value breakdown/ });
@@ -194,11 +164,7 @@ export const FullyPopulated: Story = {
   },
 };
 
-/**
- * Nothing is flagged about this attribute — and it renders as the **same card**,
- * with no badges. It is demoted by its position in the pane's stack, under the
- * "Nothing flagged" rule, not by being given a different shape.
- */
+/** Nothing flagged: the same card with no badges, demoted by position rather than by shape. */
 export const Quiet: Story = {
   args: { signals: [], rules: [] },
   play: async ({ canvas }) => {
@@ -207,11 +173,7 @@ export const Quiet: Story = {
   },
 };
 
-/**
- * No feeding rule reads this attribute. That is a fact about coupling, not a
- * defect, so the "Depended on by" block is omitted rather than rendered as
- * "0 rules" — and this is exactly the card the old rule-filtered grid hid.
- */
+/** No feeding rule reads this attribute: the block is omitted rather than shown as "0 rules". */
 export const NoDependentRules: Story = {
   args: { rules: [], signals: [], defaultExpanded: true },
   play: async ({ canvas }) => {
@@ -236,13 +198,8 @@ const driftSummary: AttributeSummary = {
 };
 
 /**
- * Config drift: one dominant spelling and two stragglers.
- *
- * Two different claims are on this card at once and they are not the same thing.
- * The **badge** counts near-duplicate spellings anywhere in the attribute — a
- * cheap, always-honest test. The `Outlier:` markers in the list are
- * `outlierValues`' narrower claim, which needs a dominant value to diverge
- * *from* and shows it alongside so a reader can see what it is.
+ * Config drift: one dominant spelling and two stragglers. The badge counts
+ * near-duplicates anywhere; the `Outlier:` markers are the narrower per-value claim.
  */
 export const WithDrift: Story = {
   args: {
@@ -274,11 +231,7 @@ const spreadSummary: AttributeSummary = {
   driftValues: [],
 };
 
-/**
- * A legitimate three-way split. There is no house style to diverge from and no
- * two values differ only in case, so nothing is flagged — a false positive here
- * accuses a correct record of being wrong.
- */
+/** A legitimate three-way split: no house style to diverge from, so nothing is flagged. */
 export const LegitimateSpreadIsNotDrift: Story = {
   args: {
     rules: [],
@@ -292,12 +245,7 @@ export const LegitimateSpreadIsNotDrift: Story = {
   },
 };
 
-/**
- * A truncated attribute: `discoverAttributeBreakdowns` keeps the leading values
- * and folds the rest into one `Other (N values)` row. Those N are exactly where
- * drift hides, so with no way to open the row the card would state a number it
- * refuses to explain.
- */
+/** A truncated attribute: the leading values, with the rest folded into one `Other` row. */
 const truncated: AttributeSummary = {
   key: 'costCenter',
   label: 'Cost center',
@@ -327,11 +275,7 @@ const fullRows: BreakdownRow[] = [
   { value: 'CC-2006', label: 'CC-2006', count: 1, pct: 2.5 },
 ];
 
-/**
- * The pane's wiring in miniature: the card's `onShowOther` opens the same
- * read-only `BreakdownDetailsModal` the Members tab uses, over the untruncated
- * distribution. No `onRowClick` — nothing here can honour a filter.
- */
+/** The pane's wiring in miniature: `onShowOther` opens the read-only `BreakdownDetailsModal`. */
 const OtherDrillIn = (props: AttributeHealthCardProps) => {
   const [open, setOpen] = useState(false);
   return (
@@ -348,14 +292,7 @@ const OtherDrillIn = (props: AttributeHealthCardProps) => {
   );
 };
 
-/**
- * All three stages, in order.
- *
- * Collapsed the card names the tail's size and nothing in it; expanded it lists
- * the values it kept; the modal names the six it folded away. Each stage answers
- * a question the previous one raised, which is what keeps the collapsed card
- * short without making it evasive.
- */
+/** All three stages in order: the tail is measured, then the kept values, then the folded six. */
 export const ThreeStages: Story = {
   args: {
     rules: [],
@@ -391,11 +328,7 @@ export const ThreeStages: Story = {
   },
 };
 
-/**
- * Without a handler the third stage is not offered at all — the same "drill-in
- * only when wired" contract `BreakdownReport` keeps, so no surface ever ships a
- * control that goes nowhere.
- */
+/** Without a handler the third stage is not offered at all: no control that goes nowhere. */
 export const NoRevealWhenUnwired: Story = {
   args: {
     rules: [],

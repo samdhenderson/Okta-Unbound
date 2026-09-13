@@ -15,11 +15,9 @@ const Subject = ({ disabled = false }: { disabled?: boolean }) => (
 );
 
 /**
- * Real timers, not fake ones. `userEvent` drives its own scheduler off the timer
- * API, so swapping in fake timers here means every pointer interaction has to be
- * hand-pumped as well — which tests the pump, not the tooltip. The threshold is
- * 400ms; `findBy*` waits a second by default, and the one case that has to prove
- * *nothing* happens sleeps past it explicitly.
+ * Real timers, not fake ones: `userEvent` drives its own scheduler off the timer
+ * API. The hover-intent threshold is 400ms, so the case proving nothing opens
+ * sleeps past it explicitly.
  */
 const PAST_HOVER_INTENT_MS = 600;
 

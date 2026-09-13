@@ -1,26 +1,15 @@
 /**
  * @module sidepanel/export/descriptors/orgReports
- * @description Home's reports as Export Engine descriptors (ADR-0065).
+ * @description Home's reports as Export Engine descriptors.
  *
- * Three ordinary descriptors whose `context` is `whole-org` and whose rows
- * arrive from the org snapshot rather than a list endpoint. Each declares
- * `source: { kind: 'snapshot', … }`; nothing else about them is special, and no
- * descriptor that omits `source` was touched to make room for them.
+ * Three `whole-org` descriptors whose rows arrive from the org snapshot rather
+ * than a list endpoint, each declaring `source: { kind: 'snapshot', … }`. One
+ * report is one descriptor, so each earns its own row in the entity hub and can
+ * differ from its neighbours in columns and caveat.
  *
- * **One report is one descriptor**, not one `reports` descriptor scoped by a
- * report key. That earns each report a row in the entity hub — findable without
- * going through Home first — and lets its columns and caveat differ from its
- * neighbour's without a discriminated union inside a single descriptor.
- *
- * ## One catalog, one set of columns
- *
- * Home's report row renders the `Group` and `Finding` columns of this same
- * catalog; the CSV offers all five. The two extra columns are the honesty:
- * `Caveat` states what the join cannot see, and `Completeness` carries the
- * resolution's own note when the answer is a floor. Both are cells like any
- * other, so both go through `escapeCSV` — RFC 4180 quoting and the
- * formula-injection guard included. Group names are end-user-authored and reach
- * the CSV only that way.
+ * Home renders the `Group` and `Finding` columns of this catalog; the CSV offers
+ * all five. `Caveat` and `Completeness` are ordinary cells, so they go through
+ * `escapeCSV` like the end-user-authored group names beside them.
  *
  * @see {@link module:sidepanel/export/orgReportSource} for the join and the verdict.
  */
@@ -37,12 +26,9 @@ import {
 } from '../orgReportSource';
 
 /**
- * The catalog every report shares.
- *
- * Built per descriptor rather than shared by reference so a future report can
- * add a column of its own without mutating its neighbours'.
- *
- * @returns The five columns, in CSV order.
+ * The catalog every report shares, in CSV order. Built per descriptor rather
+ * than shared by reference so a report can add a column without mutating its
+ * neighbours'.
  */
 function reportColumns(): ExportColumn<ReportRow>[] {
   return [
@@ -144,13 +130,9 @@ export const unmaintainedAppAccessReportDescriptor: EntityExport<ReportRow> = {
 };
 
 /**
- * *App access with no membership change in N months* — every finding. The
- * name is derived from {@link dormantAccessLabel} so the threshold in the label
- * can never drift from the threshold the join actually applies (ADR-0067 §1).
- *
- * Exported under ADR-0067 §5, which permits read-only egress from this report
- * precisely because its caveat rides along as a column. `read` takes the
- * snapshot alone; the anchor clock is resolved inside
+ * *App access with no membership change in N months* — every finding. The name
+ * derives from {@link dormantAccessLabel} so the threshold in the label cannot
+ * drift from the one the join applies. The anchor clock is resolved inside
  * {@link module:sidepanel/export/orgReportSource.readDormantAccessRows}.
  */
 export const dormantAccessReportDescriptor: EntityExport<ReportRow> = {
@@ -169,13 +151,7 @@ export const dormantAccessReportDescriptor: EntityExport<ReportRow> = {
   },
 };
 
-/**
- * All three, registered together.
- *
- * The registry accepts an array from one module so sibling descriptors that
- * share a row shape and a join can live in one file instead of three that only
- * re-export each other.
- */
+/** All three, registered together — they share a row shape and a join. */
 export default [
   groupCleanupReportDescriptor,
   unmaintainedAppAccessReportDescriptor,

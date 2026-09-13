@@ -44,9 +44,7 @@ class RulesCache {
   private static readonly CACHE_KEY = 'global_rules_cache';
   private static readonly DEFAULT_TTL = 5 * 60 * 1000; // 5 minutes
 
-  /**
-   * Get cached rules if available and not expired
-   */
+  /** Get the cached entry, or `null` when absent or expired. */
   static async get(): Promise<RulesCacheEntry | null> {
     try {
       const result = await chrome.storage.local.get(this.CACHE_KEY);
@@ -56,7 +54,6 @@ class RulesCache {
         return null;
       }
 
-      // Check if expired
       const now = Date.now();
       if (now > cached.timestamp + cached.ttl) {
         log.debug('Cache expired');
@@ -77,9 +74,7 @@ class RulesCache {
     }
   }
 
-  /**
-   * Set rules cache with optional custom TTL
-   */
+  /** Write the cache entry, with an optional custom TTL. */
   static async set(
     rules: FormattedRule[],
     rawRules: OktaGroupRule[],
@@ -104,9 +99,7 @@ class RulesCache {
     }
   }
 
-  /**
-   * Clear the rules cache
-   */
+  /** Clear the rules cache. */
   static async clear(): Promise<void> {
     try {
       await chrome.storage.local.remove(this.CACHE_KEY);
@@ -116,9 +109,7 @@ class RulesCache {
     }
   }
 
-  /**
-   * Get rules for a specific group (filters from cache if available)
-   */
+  /** Cached rules that assign users to a specific group. */
   static async getRulesForGroup(groupId: string): Promise<FormattedRule[]> {
     const cached = await this.get();
     if (!cached) {
@@ -128,9 +119,7 @@ class RulesCache {
     return cached.rules.filter((rule) => rule.groupIds.includes(groupId));
   }
 
-  /**
-   * Get active rules that might assign users to a specific group
-   */
+  /** Cached ACTIVE rules that assign users to a specific group. */
   static async getActiveRulesForGroup(groupId: string): Promise<FormattedRule[]> {
     const cached = await this.get();
     if (!cached) {
@@ -142,17 +131,13 @@ class RulesCache {
     );
   }
 
-  /**
-   * Check if cache is fresh (not expired)
-   */
+  /** Whether a non-expired entry is present. */
   static async isFresh(): Promise<boolean> {
     const cached = await this.get();
     return cached !== null;
   }
 
-  /**
-   * Get cache age in milliseconds
-   */
+  /** Age of the cached entry in milliseconds, or `null` when there is none. */
   static async getAge(): Promise<number | null> {
     try {
       const result = await chrome.storage.local.get(this.CACHE_KEY);

@@ -2,18 +2,11 @@
  * @module sidepanel/hooks/useDetectedUser
  * @description On-demand loader for one Okta user, by id.
  *
- * The Users tab stays pinned to the user you explicitly selected — it is never
- * hijacked by admin navigation. This hook does **not** fetch on its own; it
- * exposes a `loadUserById` action that fetches the user's details (§8: through
- * the rate-limited scheduler via `makeApiRequest('/api/v1/users/{id}')`) and
- * their memberships. Nothing hits Okta until you ask for it, so navigating admin
- * with the panel open costs nothing.
- *
- * It had a second entry point, `loadDetectedUser`, which was `loadUserById`
- * applied to whatever user the admin console had open — the tab's detected-user
- * banner's Load button. That banner is now the masthead's handoff offer, which
- * accepts by setting `selectedUserId`, and the deep-link path that fulfils it
- * already ends in `loadUserById`. One entry point, one code path.
+ * The Users tab stays pinned to the user you explicitly selected and is never
+ * hijacked by admin navigation. This hook does not fetch on its own: it exposes a
+ * `loadUserById` action that fetches the user's details through the rate-limited
+ * scheduler and then their memberships. Nothing hits Okta until you ask, so
+ * navigating admin with the panel open costs nothing.
  */
 
 import { useCallback, useRef } from 'react';
@@ -63,7 +56,7 @@ export function useDetectedUser({
   onLoadingChange,
   onResetSearch,
 }: UseDetectedUserOptions): UseDetectedUserReturn {
-  // §8: own a useOktaApi slice for the scheduler-routed details read.
+  // Own a useOktaApi slice for the scheduler-routed details read.
   const { makeApiRequest } = useOktaApi({ targetTabId: targetTabId ?? null });
 
   // Held in a ref so `loadUserById` keeps a stable `[targetTabId]` identity
@@ -105,7 +98,7 @@ export function useDetectedUser({
       onResetSearch(); // Clear search results + query when loading a specific user.
 
       try {
-        // First fetch user details
+        // First fetch user details.
         const userResponse = await makeApiRequest(`/api/v1/users/${userId}`, {
           reason: 'Detect current Okta user',
         });

@@ -63,9 +63,8 @@ describe('useWorkingSetEntry', () => {
   });
 
   it('records nothing while the tab is hidden', () => {
-    // Tabs stay mounted (ADR-0018). Without this gate, every mounted rung would
-    // re-assert itself as "most recent" over whatever the reader is actually
-    // looking at.
+    // Tabs stay mounted. Without this gate, every mounted rung would re-assert itself as
+    // "most recent" over whatever the reader is actually looking at.
     renderHook(() => useWorkingSetEntry({ ...base, enabled: false }));
     expect(touch).not.toHaveBeenCalled();
   });

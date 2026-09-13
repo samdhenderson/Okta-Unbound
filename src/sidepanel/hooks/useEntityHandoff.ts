@@ -2,32 +2,14 @@
  * @module sidepanel/hooks/useEntityHandoff
  * @description The offer to bring what the live Okta tab is showing into the panel.
  *
- * Generalised from the Users tab's detected-user banner, which answered exactly
- * this question for exactly one kind: *the admin console has a user open that is
- * not the one you are looking at — want it?* Every other kind had no answer at
- * all, and the one that did spent a full row inside the tab body to ask.
+ * Two rules hold: **it offers, it never navigates** — nothing here fetches,
+ * selects or switches tabs on its own, so admin navigation cannot hijack the
+ * panel — and **dismissal is per entity**, so declining hides the offer for that
+ * entity alone and a different one brings it back.
  *
- * Two properties of the banner are preserved deliberately, because they are what
- * made it safe:
- *
- * - **It offers; it never navigates.** Nothing here fetches, selects or switches
- *   tabs on its own. Admin navigation cannot hijack the panel, which is the
- *   whole reason the banner was manual-load only.
- * - **Dismissal is per entity.** Declining hides the offer for *that* entity and
- *   nothing else; pointing the Okta tab at a different one brings it back. A
- *   permanently-dismissed affordance is a dead feature, and a re-nagging one is
- *   worse.
- *
- * ## What it stores
- *
- * Nothing. The dismissal is React state holding one Okta id for the lifetime of
- * the panel session — not `chrome.storage`, which is plaintext and which a
- * durable record of *which people an admin looked at and declined* has no
- * business being in. A session-scoped record is also the correct scope: the
- * question "is this still the same entity as a moment ago" is only meaningful
- * within a session.
- *
- * Nothing in this module logs.
+ * The dismissal is React state holding one Okta id for the session, never
+ * `chrome.storage`: a durable record of which people an admin looked at and
+ * declined has no business in plaintext storage. Nothing here logs.
  */
 import { useCallback, useState } from 'react';
 import type { OktaPageContext, PageType } from './useOktaPageContext';
@@ -44,16 +26,10 @@ export interface HandoffOffer {
 }
 
 /**
- * Narrow a detected page type to a navigable entity kind.
+ * Narrow a detected page type to a navigable entity kind. `'admin'` and
+ * `'unknown'` are real `PageType`s with no entity behind them, and `'rule'` is a
+ * real `JumpKind` no page detection produces.
  *
- * Not a second destination mapper — `home/jumpDestinations` owns that, and this
- * function's whole job is to hand it a kind it can accept. The two guards live
- * here: `'admin'` and `'unknown'` are real `PageType`s with **no** entity behind
- * them, and `'rule'` is a real `JumpKind` that no page detection ever produces.
- * Both directions are therefore lossy, and losing them silently is how a
- * shared affordance widens into kinds nothing can honour.
- *
- * @param pageType - The engine's classification of the live Okta tab.
  * @returns The navigable kind, or `null` for a page with no entity.
  */
 function handoffKindOf(pageType: PageType): JumpKind | null {
@@ -83,9 +59,8 @@ function liveEntityOf(page: OktaPageContext): HandoffOffer | null {
     case 'app':
       return page.appInfo ? { kind, id: page.appInfo.appId, name: page.appInfo.appName } : null;
     case 'policy':
-      // `policyName` is nullable — Okta's policy page does not always carry one.
-      // An offer with no name to show is not an offer, so it is withheld rather
-      // than labelled with an id the reader cannot recognise.
+      // `policyName` is nullable, and an offer labelled with an id the reader
+      // cannot recognise is withheld instead.
       return page.policyInfo?.policyName
         ? { kind, id: page.policyInfo.policyId, name: page.policyInfo.policyName }
         : null;
@@ -101,9 +76,8 @@ export interface UseEntityHandoffOptions {
   /** The panel's one page-context engine result. */
   page: OktaPageContext;
   /**
-   * Whether the panel can currently open that kind at all. `EntityLink`'s
-   * `canNavigateTo` in prop form — the shared affordance must not widen past
-   * what the build can honour.
+   * Whether the panel can currently open that kind at all — `EntityLink`'s
+   * `canNavigateTo` in prop form.
    */
   canNavigateTo: (kind: JumpKind) => boolean;
   /** Open the entity on its own tab. Fired only from an explicit press. */
@@ -122,9 +96,6 @@ export interface UseEntityHandoffReturn {
 
 /**
  * Resolve whether to offer the live Okta tab's entity, and what accepting means.
- *
- * @param options - See {@link UseEntityHandoffOptions}.
- * @returns The current offer plus its two verbs. See {@link UseEntityHandoffReturn}.
  */
 export function useEntityHandoff({
   page,

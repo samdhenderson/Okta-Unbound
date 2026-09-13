@@ -1,6 +1,6 @@
 /**
  * @module shared/snapshot/snapshotSync.test
- * @description Tests for ADR-0040's full walk.
+ * @description Tests for the snapshot's full walk.
  *
  * The transport is injected, so these drive the walk with canned pages and
  * `Link` headers — no `chrome.*`, no network. `idb` is faked the same way
@@ -228,8 +228,7 @@ describe('a completed full walk', () => {
   it('re-appends the expand values Okta dropped from its next link', async () => {
     // Okta echoes `expand=stats` and is not guaranteed to echo `expand=app`.
     // Comparing by parameter *name* would see `expand` present and conclude
-    // nothing was dropped, losing the source-app embed on every page after the
-    // first — which is the whole reason the label phase could be deleted.
+    // nothing was dropped, losing the source-app embed after the first page.
     const echoed = '/api/v1/groups?limit=200&after=cur1&expand=stats';
     const { request, urls } = scriptedRequest({
       [GROUPS_SPEC.firstUrl]: {
@@ -340,10 +339,9 @@ describe('a walk that did not finish', () => {
   });
 
   it("carries the failing page's HTTP status, so a 403 is distinguishable from a 429 (D-068)", async () => {
-    // Two walks that both stop early must not be indistinguishable: a
-    // permissions failure and a rate limit call for different admin-facing
-    // copy (`orgFigures.ts`), and neither can be told apart from `error`
-    // alone once it has been reduced to a human-readable string.
+    // Two walks that both stop early must be distinguishable: a permissions
+    // failure and a rate limit call for different admin-facing copy
+    // (`orgFigures.ts`), and the message string cannot carry that.
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request: forbidden } = scriptedRequest({
       [GROUPS_SPEC.firstUrl]: {
@@ -464,10 +462,9 @@ describe('syncOrg', () => {
   });
 
   it('waits for the app inventory before deriving which apps to walk', async () => {
-    // `appGroups` decides *what to walk* by reading the apps collection, so
-    // running it alongside the walk that fills that collection would have it ask
-    // a cold store, find nothing, and record an empty fan-out as a success — with
-    // nothing to re-derive it until the refresh interval elapsed.
+    // `appGroups` decides what to walk by reading the apps collection, so
+    // running it alongside that walk would have it ask a cold store and record
+    // an empty fan-out as a success.
     const order: string[] = [];
     const request: PageRequest = async (url) => {
       order.push(url);
@@ -534,12 +531,8 @@ describe('syncOrg', () => {
   });
 });
 
-// ===========================================================================
-// The cheap modes (ADR-0040 §3)
-// ===========================================================================
-// The pairing is the whole correctness argument: a delta sees creates and edits
-// and *cannot* see a deletion, because nothing is updated when a row disappears.
-// The drift check is the one-request backstop that catches exactly that, and
+// The cheap modes. A delta sees creates and edits but cannot see a deletion;
+// the drift check is the one-request backstop that catches exactly that, and
 // escalates. These pin both halves, plus the probe that refuses to trust a
 // `search` filter Okta may have silently ignored.
 
@@ -563,11 +556,9 @@ const WATERMARK = '2026-08-20T09:00:00.000Z';
  * Put the groups collection in the state a completed walk would have left it,
  * so the freshness ladder has something to reason about.
  *
- * `parseVersion` is stamped to the spec's, because that is what a walk by *this*
- * build leaves behind (ADR-0066). Without it these rows would read as written by
- * an older parser and every case below would escalate to a full walk before it
- * reached the rung it is about. The version-mismatch cases pass an explicit
- * `parseVersion` override instead.
+ * `parseVersion` is stamped to the spec's, because that is what a walk by this
+ * build leaves behind; without it every case below would escalate to a full walk
+ * before reaching the rung it is about. The version-mismatch cases override it.
  */
 async function seedSyncedCollection(
   rows: ReturnType<typeof group>[],
@@ -701,8 +692,8 @@ describe('drift check', () => {
 
     const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: LATER });
 
-    // An absent header is not agreement (ADR-0040 §7): treating it as agreement
-    // would let a diverged snapshot escape a full walk indefinitely.
+    // An absent header is not agreement: treating it as agreement would let a
+    // diverged snapshot escape a full walk indefinitely.
     expect(outcome.mode).toBe('full');
   });
 
@@ -785,7 +776,7 @@ describe('the freshness ladder', () => {
   });
 });
 
-describe('the parse version (ADR-0066)', () => {
+describe('the parse version', () => {
   it('serves a snapshot at the current version from cache, never re-walking it', async () => {
     // The control case for the two below: complete, fresh, delta-capable, and
     // recorded at the version this build walks. Nothing about it is re-fetched.
@@ -826,8 +817,8 @@ describe('the parse version (ADR-0066)', () => {
   });
 
   it('re-walks a collection that has never recorded a version at all', async () => {
-    // The population that exists in the field today: rows written before
-    // ADR-0066, whose meta has no such field. One upgrade walk each, once.
+    // Rows written before parse versioning, whose meta has no such field. One
+    // upgrade walk each, once.
     await seedSyncedCollection([group('00g1', 'Eng')], { parseVersion: undefined });
     const stored = await orgSnapshotStore.getMeta('groups', ORIGIN);
     expect(stored.parseVersion ?? null).toBeNull();
@@ -877,9 +868,8 @@ describe('the parse version (ADR-0066)', () => {
   });
 
   it('leaves the old version in place when the upgrade walk is interrupted', async () => {
-    // Half a collection at the new version is the state ADR-0066 exists to make
-    // impossible: it would mark itself upgraded and never revisit the pages it
-    // never reached.
+    // Half a collection at the new version would mark itself upgraded and never
+    // revisit the pages it did not reach.
     await seedSyncedCollection([group('00g1', 'Eng')], { parseVersion: 0 });
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request } = scriptedRequest({
@@ -898,9 +888,8 @@ describe('the parse version (ADR-0066)', () => {
   });
 
   it('keeps serving the old rows while the upgrade walk runs, rather than clearing them', async () => {
-    // Deleting on a bump would turn every field addition into a cold load — the
-    // panel painting nothing while the walk runs — which is precisely the
-    // regression ADR-0040 exists to prevent.
+    // Deleting on a bump would turn every field addition into a cold load, with
+    // the panel painting nothing while the walk runs.
     await seedSyncedCollection([group('00g1', 'Eng')], { parseVersion: 0 });
     let duringWalk: string[] = [];
     const request: PageRequest = async (url) => {
@@ -916,13 +905,9 @@ describe('the parse version (ADR-0066)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Sharded walks
-// ---------------------------------------------------------------------------
-// A fan-out collection: N listings that together are the collection, with no
-// endpoint returning them together. Modelled here on its own minimal spec rather
-// than on `APP_GROUPS_SPEC`, so these pin the *engine* and stay true whatever
-// shards a real collection ends up choosing.
+// Sharded walks: N listings that together are the collection. Modelled on a
+// minimal spec rather than on `APP_GROUPS_SPEC`, so these pin the engine and
+// stay true whatever shards a real collection chooses.
 
 /** One assignment row, shaped like `/api/v1/apps/{id}/groups` returns it. */
 const assignmentSchema = z.object({ id: z.string() }).passthrough();
@@ -1113,7 +1098,7 @@ describe('a sharded walk', () => {
   });
 });
 
-describe('the parse version, on a fan-out (ADR-0066)', () => {
+describe('the parse version, on a fan-out', () => {
   /** The state a completed fan-out leaves, at a chosen parse version. */
   async function seedCompletedFanOut(parseVersion: number | null): Promise<void> {
     await orgSnapshotStore.patchMeta('apps', ORIGIN, {
@@ -1144,11 +1129,9 @@ describe('the parse version, on a fan-out (ADR-0066)', () => {
   });
 
   it('re-runs a fan-out on a version mismatch, ignoring its refresh interval', async () => {
-    // The interval exists to stop a *fresh* snapshot being re-derived; a
-    // version-mismatched one is not fresh, it is known-incomplete (ADR-0066 §4).
-    // This is the expensive case the ADR accepts deliberately — a fan-out is the
-    // costliest walk in the system, which is exactly why the version is
-    // per-collection rather than global.
+    // The interval exists to stop a fresh snapshot being re-derived; a
+    // version-mismatched one is known-incomplete, so it walks even though a
+    // fan-out is the costliest walk in the system.
     await seedCompletedFanOut(0);
     const { request, urls } = scriptedRequest({
       [shardUrl('0oaA')]: { success: true, data: [{ id: '00g1' }], headers: {} },
@@ -1178,8 +1161,8 @@ describe('the parse version, on a fan-out (ADR-0066)', () => {
       now: NOW + 1000,
     });
 
-    // A fan-out that lost a leg has not re-walked the collection, so it has not
-    // earned the new version any more than it has earned the sweep.
+    // A fan-out that lost a leg has not re-walked the collection, so it earns
+    // neither the new version nor the sweep.
     expect(outcome.complete).toBe(false);
     expect((await orgSnapshotStore.getMeta('apps', ORIGIN)).parseVersion).toBe(0);
   });

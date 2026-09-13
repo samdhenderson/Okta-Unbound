@@ -14,10 +14,7 @@ interface RulesMetaRowProps {
   hasRules: boolean;
 }
 
-/**
- * Renders the API-request-count and cached-time chips. Returns null when there is
- * nothing to show (matches the tab's original conditional).
- */
+/** Renders the API-request-count and cached-time chips, or null when there is nothing to show. */
 const RulesMetaRow: React.FC<RulesMetaRowProps> = ({ apiCost, lastFetchTime, hasRules }) => {
   if (apiCost === null && !(lastFetchTime && hasRules)) return null;
 

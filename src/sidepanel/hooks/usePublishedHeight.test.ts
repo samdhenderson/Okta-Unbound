@@ -51,8 +51,8 @@ describe('usePublishedHeight', () => {
   });
 
   it('publishes onto the nearest matching ancestor when a scope is given', () => {
-    // Every tab stays mounted (ADR-0018), so a per-tab band must not write to a shared
-    // root — a hidden panel would overwrite the visible one's offset.
+    // Every tab stays mounted, so a per-tab band must not write to a shared root —
+    // a hidden panel would overwrite the visible one's offset.
     const scope = document.createElement('div');
     scope.setAttribute('data-header-scope', '');
     const node = makeNode(96);

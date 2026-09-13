@@ -24,8 +24,6 @@ export interface UseCopyToClipboardResult {
 /**
  * Copy text to the clipboard with a self-resetting confirmation flag.
  *
- * @returns `{ copied, copy }` — see {@link UseCopyToClipboardResult}.
- *
  * @example
  * ```tsx
  * const { copied, copy } = useCopyToClipboard();

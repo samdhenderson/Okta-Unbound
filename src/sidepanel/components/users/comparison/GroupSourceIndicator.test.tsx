@@ -58,7 +58,7 @@ describe('GroupSourceIndicator — attribution captions', () => {
     const el = shown({ attribution: 'inferred' });
 
     expect(el).toHaveTextContent(/^Added by rule: Contractors → VPN Access$/);
-    // RETARGETED (ADR-0022 §3): the caption used to hedge ("Likely added by
+    // RETARGETED: the caption used to hedge ("Likely added by
     // rule:") and no longer does, so the caption alone no longer says this was a
     // deduction. The hover explanation still does, and that is what is pinned —
     // the case below proves it is absent from the `exact` line, so this cannot
@@ -183,7 +183,7 @@ describe('GroupSourceIndicator — the three ways of not having a rule', () => {
   });
 
   /**
-   * RETARGETED (ADR-0022 §3). This case asserted `^Likely added directly$`, and
+   * RETARGETED. This case asserted `^Likely added directly$`, and
    * the two DIRECT captions have since converged on "Added directly" — so the
    * caption can no longer tell a deduced manual add from a proven one, and
    * re-pointing this at the new string would have made it pass for a reason that

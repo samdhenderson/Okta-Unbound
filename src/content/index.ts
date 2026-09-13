@@ -1,41 +1,15 @@
 /**
  * @module content/index
- * @description Content script injected into Okta web pages to facilitate API communication.
+ * @description Content script injected into Okta pages: the only context holding
+ * the authenticated session, so every Okta fetch happens here. Routes runtime
+ * messages for page context (group/user/app/policy, Okta origin) and for the
+ * generic API requests relayed by the background scheduler.
  *
- * This content script serves as the bridge between the extension's sidepanel and Okta's web application.
- * It runs in the context of Okta pages and has access to the authenticated session, XSRF tokens,
- * and cookies required to make API calls.
+ * Messages from any sender other than this extension are rejected. Credentials
+ * and the XSRF token are never stored or messaged (`content/apiRequest`).
  *
- * **Architecture:**
- * ```
- * Sidepanel → Background Worker → Content Script → Okta API
- *                                      ↑
- *                              (Has auth context)
- * ```
- *
- * **Key Responsibilities:**
- * - Extract page context (group IDs, user IDs, group names)
- * - Make authenticated API requests using the page's session
- * - Handle XSRF token extraction and inclusion
- * - Parse pagination headers from API responses
- * - Display visual indicators when active
- *
- * **Supported Operations:**
- * - Page context (current group / user / app / auth-policy info, Okta origin)
- * - Generic API requests (GET, POST, PUT, DELETE) relayed by the background scheduler
- *
- * **Security:**
- * - All API calls use the page's existing authentication
- * - XSRF tokens are automatically extracted and included
- * - Credentials are never stored or transmitted
- * - Only operates on official Okta domains
- *
- * @see `background service worker` for request scheduling
- * @see `useOktaApi` for sidepanel integration
+ * @see `useOktaApi` for the side-panel side of the conversation.
  */
-
-// Content script for Okta Unbound
-// Runs on Okta pages and handles API requests with proper session authentication
 
 import type { AppInfo, MessageRequest, MessageResponse, PolicyInfo } from '../shared/types';
 import { createLogger } from '../shared/utils/logger';
@@ -55,11 +29,9 @@ declare global {
   interface Window {
     /**
      * Liveness probe left by the content script that claimed this page. The
-     * closure reads `chrome.runtime.id` from the *claimant's* extension
-     * context, so only a still-live script of the same extension can return
-     * the current id — an orphaned script's context is invalidated and
-     * throws or returns a non-matching value. Used to skip duplicate
-     * initialization. See {@link isDuplicateInjection}.
+     * closure reads `chrome.runtime.id` from the claimant's own extension
+     * context, so only a still-live script of this extension returns the current
+     * id. See {@link isDuplicateInjection}.
      */
     __oktaUnboundClaim?: () => string | undefined;
   }
@@ -71,22 +43,13 @@ log.debug('Content script loaded', {
   readyState: document.readyState,
 });
 
-// ============================================================================
-// Double-injection guard
-// ============================================================================
-
-// `onInstalled` re-injects this script into already-open Okta tabs (see
-// background/reinjectContentScripts.ts). A tab that Chrome had *already* given a
-// fresh script would then run two copies, and both would answer every message —
-// duplicate API calls and a racing `sendResponse`. The claim is a window-scoped
-// *liveness probe*, not a static flag: a static id (or id+version) marker would
-// survive from a pre-update orphaned script — `chrome.runtime.id` is stable
-// across updates, and the version doesn't change on a same-version dev reload —
-// and would wrongly make the re-injected script bail, leaving the tab with no
-// live listener at all. Calling the closure evaluates `chrome.runtime.id` in
-// the *claimant's* extension context: a live same-extension claimant returns
-// the current id (genuine duplicate — skip); an orphaned claimant's context is
-// invalidated and throws or returns undefined (stale claim — proceed).
+// `onInstalled` re-injects this script into already-open Okta tabs, and a tab
+// Chrome already gave a fresh script would then run two copies that both answer
+// every message. The claim is a liveness probe rather than a static flag: a
+// static marker would survive from a pre-update orphaned script and wrongly make
+// the re-injected script bail, leaving the tab with no live listener. A live
+// same-extension claimant returns the current id (duplicate — skip); an orphaned
+// one's context is invalidated and throws (stale claim — proceed).
 const isDuplicateInjection = (() => {
   try {
     return window.__oktaUnboundClaim?.() === chrome.runtime.id;
@@ -102,10 +65,6 @@ if (isDuplicateInjection) {
   window.__oktaUnboundClaim = () => chrome.runtime.id;
 }
 
-// ============================================================================
-// Message Listener
-// ============================================================================
-
 /**
  * Route one runtime message. Returns `true` whenever a response will be sent (a
  * literal `true`, never a promise — MV3 closes the channel on a promise), and
@@ -116,10 +75,7 @@ function handleMessage(
   sender: chrome.runtime.MessageSender,
   sendResponse: (response: MessageResponse) => void,
 ): boolean {
-  // Only trust messages from this extension's own contexts (the side panel /
-  // background). `onMessage` should never fire for other extensions or web
-  // pages, but — mirroring the background listener — reject any foreign sender
-  // explicitly so the invariant is enforced and future-proof.
+  // Only this extension's own contexts are trusted senders.
   if (sender.id !== chrome.runtime.id) {
     log.warn('Ignoring message from foreign sender');
     return false;
@@ -174,20 +130,13 @@ if (!isDuplicateInjection) {
  * Resolve the current page's app ID and name.
  *
  * The id comes from the URL and the name from the page heading; a single
- * `GET /api/v1/apps/{id}` read runs **only when the DOM came up empty**, in the
- * same shape as {@link handleGetGroupInfo}. That payload is zod-validated
- * (`oktaAppListItemSchema`) before any field is read — a validation failure, like a
- * failed request, degrades silently to the URL/DOM data (D-062, ADR-0006). This handler is on the `ContextBar`
- * masthead's feed, which re-detects on every navigation of the live Okta tab, so
- * an unconditional read cost one request per app page visited (D-059).
+ * `GET /api/v1/apps/{id}` read runs only when the DOM came up empty, because this
+ * handler re-detects on every navigation of the live Okta tab (D-059). The
+ * payload is zod-validated before any field is read; a validation failure, like a
+ * failed request, degrades silently to the URL/DOM data (D-062).
  *
- * **`appLabel` is deliberately best-effort and only populated on that fallback
- * path.** The DOM cannot supply it, and as of this change nothing in `src/` reads
- * `AppInfo.appLabel` — the only consumer of app page context is `App.tsx`, which
- * reads `appName` for the masthead's entity name. So when the page heading answers,
- * `appLabel` is left `undefined` rather than spending a request to fill a field no
- * one renders. A future consumer that genuinely needs the label must re-introduce
- * the fetch on its own terms (and say why), not rely on it arriving by accident.
+ * `appLabel` is therefore populated only on that fallback path — the DOM cannot
+ * supply it and nothing renders it today.
  *
  * @returns A response carrying {@link AppInfo}, or an error when not on an app page.
  */
@@ -212,19 +161,15 @@ async function handleGetAppInfo(): Promise<MessageResponse<AppInfo>> {
     let appLabel: string | undefined;
     log.debug('Extracted appName from page', { found: Boolean(appName) });
 
-    // Fallback: fetch from API if not found in DOM
     if (!appName) {
       log.debug('Fetching app details from API');
       try {
         const response = await handleMakeApiRequest(`/api/v1/apps/${appId}`, 'GET');
         if (response.success && response.data) {
-          // ADR-0006: the payload is validated before any field is read, the same
-          // way handleGetPolicyInfo validates its own (D-062). `oktaAppListItemSchema`
-          // is the lenient app contract — only `id` is required and every identity
-          // field is `.catch(undefined)` — and it is reused rather than redeclared so
-          // this handler cannot drift from the schema the app walks already trust.
-          // A validation miss throws out to the `catch` below, which degrades to the
-          // URL/DOM data exactly as a failed request does; it never breaks detection.
+          // `oktaAppListItemSchema` is the lenient app contract (only `id` is
+          // required), reused rather than redeclared so this handler cannot drift
+          // from the schema the app walks trust. A validation miss throws to the
+          // `catch` below and degrades to the URL/DOM data (D-062).
           const app = parseOkta(oktaAppListItemSchema, response.data, 'GET /api/v1/apps/{id}');
           appName = app.name || app.label || 'Unknown';
           appLabel = app.label;
@@ -265,26 +210,13 @@ async function handleGetAppInfo(): Promise<MessageResponse<AppInfo>> {
 /**
  * Resolve the current page's authentication/access policy ID, name and status.
  *
- * The id comes from the URL, the name is scraped from the page heading (page wins),
- * and a single `GET /api/v1/policies/{id}` read fills in whatever the page did not
- * supply. The payload is zod-validated (`oktaPolicyListItemSchema`) before any field
- * is read — a validation failure, like a failed request, degrades silently to the
- * URL/DOM data.
+ * Unlike {@link handleGetAppInfo}, this fetches on every policy page rather than
+ * only when the DOM is empty, because it also wants `policyStatus`, which no
+ * selector can scrape. No consumer reads `policyStatus` today (D-070); making the
+ * read conditional is a behavior change that belongs to its own item.
  *
- * **This handler does NOT mirror {@link handleGetAppInfo}'s request policy, and the
- * difference is the point.** The app handler fetches only when the DOM comes up
- * empty (D-059); this one fetches on every policy page, because it also wants
- * `policyStatus`, which no selector can scrape. What that request buys is currently
- * unread: enumerating `PolicyInfo.policyStatus`'s consumers across `src/` finds
- * none — `App.tsx` reads `policyInfo.policyName` for the masthead and nothing else
- * touches the field (D-070). So the unconditional read is **not** justified by a
- * live consumer today; it is left in place here rather than removed because making
- * it conditional is a behavior change that belongs to its own perf item, on the
- * evidence D-059 required. Do not describe this handler as mirroring the app one
- * until that item lands.
- *
- * Read-only and identity-only: nothing here scrapes policy settings or rules out of
- * the page markup.
+ * Read-only and identity-only: nothing here scrapes policy settings or rules out
+ * of the page markup.
  *
  * @returns A response carrying {@link PolicyInfo}, or an error when not on a policy page.
  */
@@ -309,9 +241,8 @@ async function handleGetPolicyInfo(): Promise<MessageResponse<PolicyInfo>> {
     let policyStatus: string | undefined;
     log.debug('Extracted policyName from page', { found: Boolean(policyName) });
 
-    // Enrich from the API. `policyId` already matched the strict `rst`/`00p`
-    // alphanumeric shape guard in extractPolicyIdFromUrl, so it is safe to
-    // interpolate into the same-origin path (mirroring the group/app handlers).
+    // `policyId` already matched the strict `rst`/`00p` alphanumeric shape guard
+    // in extractPolicyIdFromUrl, so it is safe to interpolate into the path.
     log.debug('Fetching policy details from API');
     try {
       const response = await handleMakeApiRequest(`/api/v1/policies/${policyId}`, 'GET');
@@ -352,12 +283,8 @@ async function handleGetPolicyInfo(): Promise<MessageResponse<PolicyInfo>> {
   }
 }
 
-// ============================================================================
-// Initialization
-// ============================================================================
-
-// Initialize (skipped entirely for a duplicate injection — the page already has a
-// live script and its indicator).
+// Skipped entirely for a duplicate injection: the page already has a live script
+// and its indicator.
 if (!isDuplicateInjection) {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {

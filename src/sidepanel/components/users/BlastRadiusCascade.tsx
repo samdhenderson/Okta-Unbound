@@ -5,30 +5,17 @@
  *
  * One component serves **both** Blast Radius row types — a group row passes the
  * single group it is about, a rule row passes each affected group it assigns into
- * — so the copy has one source and the two views cannot drift into saying the
- * same thing two ways.
+ * — so the copy has one source.
  *
- * ## It asserts structure and names one absence. It never predicts.
+ * Every line is a fact about the rule inventory's text; none claims the rule will
+ * fire, and the footer says so once rather than hedging each line. The trigger
+ * carries no tally and a group with no cascade renders nothing: the scan
+ * under-reports by design (a negated connective and a declined regex pattern both
+ * yield no group references), so a count or an emptiness claim would assert a
+ * completeness the engine cannot back.
  *
- * Every line here is a fact about the rule inventory's text: this rule reads this
- * group, this is how it named it, these are the groups it assigns. None of it
- * claims the rule will fire — that is the second hop `docs/claims.md` forbids
- * chasing, and the footer says so in as many words rather than hedging each line
- * with a "may".
- *
- * ## No count, and no negative
- *
- * The trigger that opens this carries no tally and a group with no cascade renders
- * nothing at all. The scan under-reports by design (a negated connective and a
- * declined regex pattern both yield no group references), so a count or an
- * emptiness claim would be a completeness assertion the engine cannot back —
- * `docs/claims.md`'s "never bolt a disclaimer onto a number". Rendering only what
- * is present is what keeps the blind spots harmless.
- *
- * ## Security
- *
- * Rule names and group names are untrusted, end-user-controllable tenant data.
- * Rendered through React's escaping only; this module logs nothing.
+ * Rule and group names are untrusted tenant data, rendered through React's
+ * escaping only; this module logs nothing.
  */
 
 import React from 'react';
@@ -62,10 +49,9 @@ export interface BlastRadiusCascadeProps {
 /**
  * How each direction reads on a badge.
  *
- * The badge text is an assertion about the rule's condition, never about what the
- * rule will do: `Toward matching` says this edit answers the question the clause
- * asks, not that the answer carries the rule. `title` carries the full sentence
- * for the same reason the row cannot — there is no space for it inline.
+ * The badge text asserts something about the rule's condition, never about what
+ * the rule will do: `Toward matching` says this edit answers the question the
+ * clause asks, not that the answer carries the rule.
  */
 const directionPresentation: Record<CascadeDirection, { label: string; title: string }> = {
   'toward-match': {
@@ -140,11 +126,7 @@ const BlastRadiusCascade: React.FC<BlastRadiusCascadeProps> = ({ groups }) => {
           </ul>
         </div>
       ))}
-      {/*
-        The named absence, stated once for the whole panel. `docs/claims.md`
-        requires the panel to say plainly that prediction stops at one hop — not
-        that it repeat the caveat against every line.
-      */}
+      {/* The named absence, stated once for the whole panel rather than per line. */}
       <p className="text-xs text-neutral-600">
         Whether these rules flip is not predicted &mdash; prediction stops at one hop.
       </p>

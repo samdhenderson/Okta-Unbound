@@ -13,19 +13,14 @@ export interface AppEntry {
   id: string;
   label: string;
   /**
-   * How Okta reports this assignment, when it reported one at all
-   * ({@link AppAssignmentScope}).
+   * How Okta reports this assignment, when it reported one at all.
    *
-   * `'USER'` means the user **has a direct assignment** — NOT that no group path
-   * also exists. Okta returns one scope per app-user and reports `'USER'` when a
-   * user is both directly assigned and in an assigned group, so a UI reading this
-   * may label it "Direct" but must never label it "Direct only" or imply the app
-   * would be lost by removing the user from its groups.
+   * `'USER'` means a direct assignment exists — not that no group path also does,
+   * since Okta returns one scope per app-user. Label it "Direct", never "Direct
+   * only".
    *
-   * `undefined` = unknown, not "no direct assignment": the row arrived without a
-   * usable embed (an older cached result, an unexpanded response, or a malformed
-   * `_embedded`). Bucketing ignores it entirely — an app is never dropped or
-   * re-bucketed over a missing scope.
+   * `undefined` is unknown, not "no direct assignment": the row arrived without a
+   * usable embed. Bucketing ignores it.
    */
   scope?: AppAssignmentScope;
 }
@@ -34,41 +29,27 @@ export interface AppEntry {
 export type TabKey = 'overview' | 'groups' | 'apps' | 'attributes';
 
 /**
- * A single row in a diff bucket (group or app): `id` + `label`, plus whatever
- * facet-specific context the row's own tab supplies.
- *
- * `id`/`label` are all a row *needs*; everything else is optional because
- * `ComparisonDiffTab` is shared by the Groups and Apps tabs, and neither may be
- * forced to invent the other's fields.
+ * A single row in a diff bucket (group or app). Everything past `id`/`label` is
+ * optional because `ComparisonDiffTab` serves both the Groups and Apps tabs.
  */
 export interface DiffItem {
   id: string;
   label: string;
   /**
    * **Groups tab only** — the membership this row was built from, carried whole
-   * so the rendering layer can state *why* the user is in the group rather than
-   * only *that* they are. `undefined` on app rows, which have no membership.
+   * so the UI can state *why* the user is in the group. `undefined` on app rows.
    *
-   * Read `membership.attribution` through the shared vocabulary in
-   * `shared/utils/membershipAnalysis` — `attributionNamesRules` before crediting
-   * anything in `membership.rules` as the source, `isDeducedAttribution` before
-   * giving a row the visual weight of an answer. Do not re-derive what an
-   * attribution means here.
+   * Read `attribution` through `shared/utils/membershipAnalysis`
+   * (`attributionNamesRules`, `isDeducedAttribution`); never re-derive its meaning.
    */
   membership?: GroupMembership;
 }
 
 /**
  * One row of the parity list: a group or app, and which of the two users holds it.
+ * The union of both users' items, so the row itself is the comparison.
  *
- * The union of both users' items rather than a slice of one side, because the row
- * *is* the comparison — it states who has the item and who does not, in place. The
- * three-bucket split answered the same question by putting rows in different
- * boxes, which meant reading a row required knowing which box you were in, and
- * gave the most screen space to `shared` (the one nobody acts on).
- *
- * `inContext` and `inCompared` are never both `false`: a row exists because at
- * least one user holds the item.
+ * `inContext` and `inCompared` are never both `false`.
  */
 export interface ParityRow {
   /** Group or app id. */
@@ -87,27 +68,17 @@ export interface ParityRow {
   readonly membership?: GroupMembership;
 }
 
-/**
- * Order the parity list: differences first, then alphabetically within each part.
- *
- * Sorting rather than bucketing is what lets one list serve the whole tab. The
- * rows an admin can act on rise to the top on their own, so the filter becomes a
- * convenience rather than the only way to find them.
- */
+/** Order the parity list: differences first, then A–Z within each part. */
 const byDifferenceThenName = (a: ParityRow, b: ParityRow): number => {
   const differs = (row: ParityRow) => (row.inContext !== row.inCompared ? 0 : 1);
   return differs(a) - differs(b) || a.label.localeCompare(b.label);
 };
 
 /**
- * Project the group buckets into one parity list.
+ * Project the group buckets into one parity list. Derived from
+ * {@link GroupBuckets} rather than re-splitting, so this and the Overview tab
+ * cannot disagree about what "shared" means.
  *
- * Derived from {@link GroupBuckets} rather than replacing it: the Overview tab and
- * the cause worklist still consume the buckets, and re-deriving the split here
- * would risk the two disagreeing about what "shared" means (which includes
- * optimistically-copied groups).
- *
- * @param buckets - Output of {@link bucketGroups}.
  * @returns One row per group either user holds, differences first then A–Z.
  */
 export const groupParityRows = (buckets: GroupBuckets): ParityRow[] =>
@@ -133,7 +104,6 @@ const parityRowOf = (
 /**
  * Project the app buckets into one parity list.
  *
- * @param buckets - Output of {@link bucketApps}.
  * @returns One row per app either user is assigned, differences first then A–Z.
  */
 export const appParityRows = (buckets: AppBuckets): ParityRow[] =>
@@ -168,17 +138,12 @@ export const jaccard = (sharedCount: number, unionCount: number): number =>
 /**
  * Group memberships split into onlyCompared / shared / onlyContext buckets.
  *
- * The buckets hold whole {@link GroupMembership}s, not bare `OktaGroup`s:
- * bucketing answers *what* differs, and the membership is the only thing that
- * carries *why* (`membershipType`, the attributed `rules`, and the `attribution`
- * that says how far those rules may be trusted). Reducing to the group here
- * would discard that before any consumer could see it.
+ * Buckets hold whole {@link GroupMembership}s, not bare groups, because the
+ * membership is what carries *why* (`membershipType`, `rules`, `attribution`).
  *
- * Which side's membership a bucket holds matters for `shared`: it is the
- * **compared** user's membership (the compared-side pass runs first), except for
- * a context-only group optimistically copied onto the compared user, which is
- * pushed from the context side. A shared row's provenance is therefore one
- * user's, not a claim about both.
+ * A `shared` entry is the **compared** user's membership, except for a
+ * context-only group optimistically copied onto the compared user. Its
+ * provenance is therefore one user's, not a claim about both.
  */
 export interface GroupBuckets {
   /** Memberships the compared user has that the context user does not. */
@@ -191,18 +156,10 @@ export interface GroupBuckets {
 
 /**
  * Split the two users' group memberships into onlyCompared / shared / onlyContext.
+ * Optimistic re-bucketing runs in both directions before the parent's refresh lands.
  *
- * Optimistic re-bucketing runs in BOTH directions this session, before the
- * parent's refresh lands: `addedToContextIds` (groups just copied onto the
- * context user, moved out of onlyCompared into shared) and `addedToComparedIds`
- * (groups just copied onto the compared user, moved out of onlyContext into
- * shared).
- *
- * @param contextGroups - The context user's memberships (baseline).
- * @param comparedGroups - The compared user's memberships.
  * @param addedToContextIds - Group ids optimistically added to the context user this session; treated as shared.
  * @param addedToComparedIds - Group ids optimistically added to the compared user this session; treated as shared.
- * @returns The three-way {@link GroupBuckets} split.
  */
 export const bucketGroups = (
   contextGroups: GroupMembership[],
@@ -213,8 +170,7 @@ export const bucketGroups = (
   const contextGroupIds = new Set(contextGroups.map((m) => m.group.id));
   const comparedGroupIds = new Set(comparedGroups.map((m) => m.group.id));
 
-  // Push the membership, never `m.group`: the group answers "which one", the
-  // membership additionally answers "granted how".
+  // Push the membership, never `m.group`: only the membership answers "granted how".
   const onlyCompared: GroupMembership[] = [];
   const shared: GroupMembership[] = [];
   for (const m of comparedGroups) {
@@ -240,20 +196,8 @@ export const bucketGroups = (
 
 /**
  * Project one bucketed membership into the {@link DiffItem} row model that
- * `ComparisonDiffTab` renders.
- *
- * The whole membership rides along on {@link DiffItem.membership} rather than
- * being flattened into extra scalar fields: the row needs `id` and `label` to
- * render *today*, and everything a provenance line needs — the attributed
- * `rules`, the `attribution` gating how they may be read, and the group's own
- * `type` and description — stays reachable without this function having to
- * decide in advance which of them matter.
- *
- * Pure and React-free, so the Groups tab's projection is unit-testable on its
- * own rather than only through a rendered view.
- *
- * @param membership - A membership from any {@link GroupBuckets} bucket.
- * @returns The diff row for it, carrying the membership whole.
+ * `ComparisonDiffTab` renders. The membership rides along whole rather than
+ * being flattened, so a provenance line can reach anything it needs.
  */
 export const groupDiffItem = (membership: GroupMembership): DiffItem => ({
   id: membership.group.id,
@@ -273,18 +217,12 @@ export interface AppBuckets {
 
 /**
  * Split the two users' app assignments into onlyCompared / shared / onlyContext.
- * NOTE: not symmetric with {@link bucketGroups} — there are no added ids, and
- * `shared` is derived from `comparedApps` only.
+ * Not symmetric with {@link bucketGroups}: there are no added ids, and `shared`
+ * is derived from `comparedApps` only.
  *
- * Bucketing is by `id` alone: {@link AppEntry.scope} is carried through untouched
- * (the same entry objects come out) and never affects which bucket an app lands
- * in. One consequence of the `comparedApps`-only `shared` derivation above: a
- * shared entry's `scope` is the **compared** user's scope — the context user may
- * hold the same app by a different path.
- *
- * @param contextApps - The context user's app assignments (baseline).
- * @param comparedApps - The compared user's app assignments.
- * @returns The three-way {@link AppBuckets} split.
+ * Bucketing is by `id` alone; {@link AppEntry.scope} is carried through untouched
+ * and never affects a bucket. A shared entry's `scope` is therefore the
+ * **compared** user's — the context user may hold the app by a different path.
  */
 export const bucketApps = (contextApps: AppEntry[], comparedApps: AppEntry[]): AppBuckets => {
   const contextAppIds = new Set(contextApps.map((a) => a.id));

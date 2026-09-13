@@ -1,31 +1,22 @@
 /**
- * Tests for the scheduler-routed group-rules fetch (§8).
- *
- * Pins the four-stage pipeline ported from the old content-script
- * `fetchGroupRules` handler: paginate `/api/v1/groups/rules`, label referenced
- * group ids with names from the org snapshot (no API calls), detect
- * active-rule conflicts, and format each rule (`groupNames`, `allGroupNamesMap`,
- * `affectsCurrentGroup`, `conflicts`). The `{ success, rules, stats, conflicts }`
- * top-level shape is preserved.
+ * Tests for the scheduler-routed group-rules fetch: paginate
+ * `/api/v1/groups/rules`, label referenced group ids from the org snapshot (no
+ * API calls), detect active-rule conflicts, and format each rule.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fetchGroupRulesRequest } from './fetchGroupRulesRequest';
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
 import type { RequestResult } from '../../shared/scheduler/types';
 
-// RETARGETED (ADR-0040): group names used to come from the Groups tab's
-// `chrome.storage.local` cache; they now come from the background-owned
-// snapshot. The store is doubled rather than driven through a fake IndexedDB,
-// because what this suite asserts is *whether* names were looked up and what
-// was done with them — the store's own round-trip is covered by
+// The snapshot store is doubled rather than driven through a fake IndexedDB:
+// this suite asserts whether names were looked up and what was done with them.
+// The store's own round-trip is covered by
 // `shared/snapshot/orgSnapshotStore.test.ts`.
 vi.mock('../../shared/snapshot/orgSnapshotStore', () => ({
   orgSnapshotStore: {
     getCollection: vi.fn(async () => []),
     // The walk's completeness gates the missing-target read (D-061), so the
-    // double has to answer it. Default `false` — the honest state for an org
-    // nothing has walked, and the one that keeps every pre-existing case here
-    // asserting only what it was written to assert.
+    // double has to answer it. Default `false`: the state for an unwalked org.
     getMeta: vi.fn(async () => ({ complete: false })),
   },
 }));
@@ -245,14 +236,12 @@ describe('fetchGroupRulesRequest', () => {
     expect(result).toEqual({ success: false, error: 'scheduler down' });
   });
 
-  // D-050: the page is validated at the response boundary (ADR-0006). A row that
-  // fails `oktaGroupRuleSchema` is dropped by `parseOktaList`, and the rest of
-  // the page still reaches the five consumers of this fetch.
+  // D-050: the page is validated at the response boundary. A row that fails
+  // `oktaGroupRuleSchema` is dropped by `parseOktaList`, and the rest of the
+  // page still reaches this fetch's consumers.
   describe('boundary validation', () => {
     it('drops a malformed row instead of poisoning the whole load', async () => {
-      // A non-string `conditions.expression.value` — the field `docs/security.md`
-      // names as end-user-controllable. Unvalidated it reached
-      // `formatRuleForDisplay`, whose string ops threw, failing the entire fetch.
+      // A non-string `conditions.expression.value` — end-user-controllable.
       const poison = rawRule({
         id: 'rBAD',
         name: 'Bad',
@@ -271,8 +260,7 @@ describe('fetchGroupRulesRequest', () => {
 
     it('keeps a non-string group id out of every consumer-facing shape', async () => {
       // `actions.assignUserToGroups.groupIds` is the other end-user-controllable
-      // field. A non-string entry used to be concatenated straight through and
-      // rendered as a "group name".
+      // field.
       const poison = rawRule({
         id: 'rBAD',
         name: 'Bad',

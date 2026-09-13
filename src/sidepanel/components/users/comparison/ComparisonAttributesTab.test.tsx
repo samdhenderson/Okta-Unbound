@@ -15,15 +15,11 @@ import {
  * about a *count* or a *placement*.
  *
  * The five verdicts, the compact layout and the API-name swap are covered by
- * `ComparisonAttributesTab.stories.tsx`, which runs as a browser test (ADR-0011);
- * per ADR-0023 they are not repeated here. What is here is the disclosure of
- * hidden differences — the honesty requirement — and the filtering, both of which
- * are stateful and both of which have a wrong answer that renders perfectly well.
- *
- * The editing cases below are here for the same reason: the join from an editor's
- * cells to a row, the refusal to re-verdict a drafted row, and the force-reveal of
- * a dirty hidden row are all decisions with a wrong answer that renders perfectly
- * well. How the controls *look* is a story's job.
+ * `ComparisonAttributesTab.stories.tsx`, which runs as a browser test, so they
+ * are not repeated here. What is here is stateful and has a wrong answer that
+ * renders perfectly well: the disclosure of hidden differences, the filtering,
+ * the join from an editor's cells to a row, the refusal to re-verdict a drafted
+ * row, and the force-reveal of a dirty hidden row.
  */
 
 const row = (

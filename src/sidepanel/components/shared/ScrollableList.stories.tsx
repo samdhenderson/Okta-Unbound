@@ -26,8 +26,7 @@ const meta = {
     loading: { description: 'Shows a loading spinner when true.' },
     loadingMessage: { description: 'Custom message for the loading state.' },
     skeleton: {
-      description:
-        'Optional known-shape placeholder (typically a `Skeleton`) shown instead of the default spinner while `loading` is true.',
+      description: 'Known-shape placeholder shown instead of the spinner while `loading`.',
     },
     maxHeight: { description: 'Optional explicit max-height (e.g. "400px", "50vh").' },
     fillAvailable: { description: 'If true (default), uses flex-grow to fill remaining space.' },
@@ -110,14 +109,9 @@ export const WithMaxHeight: Story = {
 };
 
 /**
- * The loading placeholder occupies the same box as the loaded list.
- *
- * Both stories below pass the identical `className="mt-4"` and
- * `maxHeight="300px"`; the only difference is `loading`. The top edge of the
- * first row must not move between them. Before box parity the loading branch
- * dropped both props, so a real skeleton rendered 16px high and unclipped —
- * which is what put `AppsListPanel`'s placeholder flush against its toolbar.
- * ADR-0023 bans asserting a class string, so this pair *is* the coverage.
+ * The loading placeholder occupies the same box as the loaded list. This story and
+ * {@link BoxParityLoaded} differ only in `loading`; the top edge of the first row must
+ * not move between them.
  */
 export const BoxParityLoading: Story = {
   args: {
@@ -131,14 +125,9 @@ export const BoxParityLoading: Story = {
 };
 
 /**
- * The same pair with a scrollbar in play — the half `D-053g` left behind.
- *
- * The reserved channel (`scrollbar-gutter: stable`) lived only on the scrolling
- * branch, so the loaded box gave up 6px of content width that the loading box did
- * not, and the rows shifted sideways the moment the spinner was replaced. Flip
- * between this story and the one below: the left edge of the content must not
- * move (`D-054`). Per ADR-0023 the pair *is* the coverage — the class string
- * itself is not asserted.
+ * The same pair with a scrollbar in play: the reserved channel
+ * (`scrollbar-gutter: stable`) is on both branches, so flipping between this story and
+ * {@link GutterParityLoaded} must not move the left edge of the content.
  */
 export const GutterParityLoading: Story = {
   args: {

@@ -1,10 +1,7 @@
 /**
  * @module sidepanel/components/home/FigureNumber
- * @description The number column shared by Home's findings and its reports.
- *
- * Extracted rather than duplicated: the org card and the reports card sit one
- * above the other on the same tab, so a difference in how they set a number
- * would read as a mistake. There is one place to change it.
+ * @description The number column shared by Home's findings and its reports, so
+ * the two cards stacked on one tab cannot set a number differently.
  */
 import React from 'react';
 
@@ -17,21 +14,14 @@ export interface FigureNumberProps {
 /**
  * A row's leading number.
  *
- * At least `2.6ch` of `tabular-nums` so the left edge of the sentences beside it
- * never twitches between a `4` and a `214` — and so an em dash occupies the same
- * space a number would, which is what lets a missing value sit in a list without
- * the row looking broken. A minimum rather than a fixed width: a four-digit org
- * must widen the column, not spill out of it.
+ * At least `2.6ch` of `tabular-nums`, so the sentences beside it share one left
+ * edge and an em dash occupies the space a number would. A minimum rather than a
+ * fixed width: a four-digit org widens the column instead of spilling out of it.
+ * `self-stretch` takes the height from the text block, so the column stays
+ * matched if a note wraps.
  *
- * Sized and centred to the full height of the lines beside it, so the number
- * reads as the row's subject rather than as a caption sitting on the first line.
- * `self-stretch` takes the height from the text block rather than asserting one,
- * so the column stays matched if a note ever wraps.
- *
- * A missing value dims to `text-neutral-400` at normal weight and is hidden from
- * assistive technology: the row is still there and still readable, but nothing
- * about it competes with the rows carrying a real number, and "—" is not a fact
- * worth announcing when the sentence beside it already says what is missing.
+ * A missing value dims to `text-neutral-400` and is hidden from assistive
+ * technology — the sentence beside it already says what is missing.
  *
  * @param props - See {@link FigureNumberProps}.
  */

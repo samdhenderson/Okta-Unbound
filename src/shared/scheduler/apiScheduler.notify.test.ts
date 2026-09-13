@@ -1,10 +1,9 @@
 /**
  * Tests for ApiScheduler state-change notifications.
  *
- * The side panel's `SchedulerContext` is a push-only read-through view (no
- * polling), so the scheduler must notify on EVERY real status transition —
- * including the transition back to `idle` when the queue drains, which happens
- * inside the 50ms processing loop and used to be masked by the context's 1s poll.
+ * The side panel's `SchedulerContext` is a push-only read-through view, so the
+ * scheduler must notify on EVERY real status transition — including the return
+ * to `idle` when the queue drains, which happens inside the 50ms loop.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ApiScheduler } from './apiScheduler';
@@ -37,8 +36,8 @@ describe('ApiScheduler state-change notifications', () => {
     await scheduler.scheduleRequest('/api/v1/users/me', 'GET', undefined, 1);
     expect(seen).toContain('processing');
 
-    // The processing -> idle transition after the queue empties must be PUSHED,
-    // not left for a poll to discover: the last notification is the idle one.
+    // The processing -> idle transition must be PUSHED, not left for a poll to
+    // discover: the last notification is the idle one.
     await vi.waitFor(() => expect(scheduler.getState().status).toBe('idle'));
     expect(seen.at(-1)).toBe('idle');
   });

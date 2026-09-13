@@ -34,13 +34,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'Compact, clickable list of user search results with per-user status badges.\n\n' +
-          'Presentational: each row shows a name, an email and a shared `Badge` coloured by `userStatusVariant`, and clicking a row selects that user. Renders nothing when there are no results; the parent (`UsersTab`, or the comparison modal) owns the search itself. Results come from live Okta search via the scheduler path.\n\n' +
-          'The block opens with one quiet `Eyebrow` reading `"{n} matches"`. It replaces an `<h3 className="text-lg font-semibold">Search Results</h3>` plus a separate count pill — two elements saying one thing, and together heavier than the `PageHeader` title above them.\n\n' +
-          'Rows are `ListRow` at `compact` density (ADR-0029): previously a `<div onClick>` with no role, no `tabIndex` and no focus ring, so results were unreachable by keyboard. They are two lines, not three — the old `Login:` mono line duplicated the email in every real case.\n\n' +
-          'The whole-row click target is a `StretchedButton` overlay rather than `ListRow as="button"`. A row that holds a checkbox cannot also *be* a button — axe reports `nested-interactive` — so the row is a plain `relative` card with an invisible full-bleed button over it and the checkbox on the `relative z-10` escape hatch, exactly as `GroupListItem` does.\n\n' +
-          'Passing `onToggleSelect` adds the checkbox column that feeds the panel-wide selection basket. Because `searchUsers` is one unpaginated `q=` query capped at twenty rows, there is no Select-all here: the job this surface supports is assembling a team one search at a time, and a tick survives the next query wiping the list because the basket is keyed by `{kind, id}` and lives outside this component.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), [Scheduler & messaging](?path=/docs/internals-scheduler-messaging--docs)',
+          'Compact, clickable list of user search results with per-user status badges, under one quiet `Eyebrow` reading the match count.\n\n' +
+          'Presentational: each row is a `ListRow` at `compact` density showing a name, an email and a shared `Badge` coloured by `userStatusVariant`. It renders nothing when there are no results; the parent owns the search itself. The whole-row click target is a `StretchedButton` overlay rather than `ListRow as="button"`, because a row that holds a checkbox cannot also *be* a button (axe reports `nested-interactive`). Passing `onToggleSelect` adds the checkbox column that feeds the panel-wide selection basket; there is no Select-all, and a tick survives the next query wiping the list.',
       },
     },
   },
@@ -79,10 +74,7 @@ type Story = StoryObj<typeof meta>;
 /** Several matching users under the demoted match count. */
 export const Default: Story = {};
 
-/**
- * Every status the badge palette can render, side by side — the check that one
- * shared `Badge` covers what three hand-rolled palettes used to.
- */
+/** Every status the badge palette can render, side by side. */
 export const MixedStatuses: Story = {
   args: { results: everyStatus },
 };
@@ -97,10 +89,7 @@ export const Empty: Story = {
   args: { results: [] },
 };
 
-/**
- * At 360px the two lines truncate rather than wrap, and the status badge keeps
- * its width — the case where a third line per row was most expensive.
- */
+/** At 360px the two lines truncate rather than wrap, and the status badge keeps its width. */
 export const Compact360: Story = {
   args: {
     results: [
@@ -112,14 +101,7 @@ export const Compact360: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
 };
 
-/**
- * Keyboard reach — the defect ADR-0029 closes here.
- *
- * Tab moves onto the first result and Enter selects it. As a `<div onClick>` this
- * row took no focus at all, so a keyboard user could search but never open a
- * result. The focus ring is `focus-visible`, so it shows for the keyboard and not
- * for the mouse.
- */
+/** Tab moves onto the first result and Enter selects it — the rows are real buttons. */
 export const KeyboardActivation: Story = {
   args: { results: [active, suspended] },
   play: async ({ args, canvasElement }) => {

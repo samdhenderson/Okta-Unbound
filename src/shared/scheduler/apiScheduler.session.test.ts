@@ -1,7 +1,7 @@
 /**
- * Tests for the two statuses the scheduler must stop treating as ordinary
- * results: **401** (the session is gone — `D-007b`, ADR-0054) and **429** (the
- * session is fine and Okta is asking us to slow down — `D-007c`).
+ * Tests for the two statuses the scheduler must not treat as ordinary results:
+ * **401** (the session is gone — `D-007b`) and **429** (the session is fine and
+ * Okta is asking us to slow down — `D-007c`).
  *
  * They are tested together because the interesting property is the *contrast*:
  * a 429 is retried with backoff, and a 401 is never retried, because retrying an
@@ -57,8 +57,7 @@ describe('ApiScheduler · a 429 is retried (D-007c)', () => {
     // Initial attempt + two retries, then the failure is finally reported.
     expect(apiCallCount()).toBe(3);
     expect(scheduler.getMetrics().retriedRequests).toBe(2);
-    // A resolved failure is a failure. It used to land in `successfulRequests`
-    // purely because it arrived resolved rather than thrown (`D-007c`).
+    // A resolved failure is a failure, not a success (`D-007c`).
     expect(scheduler.getMetrics().successfulRequests).toBe(0);
     expect(scheduler.getMetrics().failedRequests).toBe(1);
   });
@@ -204,10 +203,9 @@ describe('ApiScheduler · a 401 suspends the session (D-007b)', () => {
     expect(apiCallCount()).toBe(afterSuspension + 1);
     for (const result of shortCircuited) {
       expect(result).toMatchObject({ success: false, status: 401 });
-      // Settled with a failure of their own, not with the observed 401's body:
-      // that payload describes one particular request, and handing it to a
-      // caller that asked for a different endpoint would spread an unvalidated
-      // Okta response (ADR-0006) across call sites that never made it.
+      // Settled with a failure of their own, not the observed 401's body: that
+      // payload describes one particular request, and handing an unvalidated
+      // Okta response to a caller that made a different one would misdescribe it.
       expect(result).not.toHaveProperty('data');
       expect(result).not.toHaveProperty('headers');
     }

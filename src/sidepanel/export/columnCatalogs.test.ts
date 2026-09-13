@@ -2,10 +2,8 @@
  * @module sidepanel/export/columnCatalogs.test
  * @description Contract tests for every export descriptor's column catalog.
  *
- * Each descriptor declares a `columnCatalog` of `{ accessor, format? }` columns.
- * These are pure, per-column functions that the per-descriptor tests only spot
- * check. This suite walks the whole registry and exercises EVERY column's
- * accessor and formatter, pinning two invariants across all exports at once:
+ * Walks the whole registry and exercises every column's accessor and formatter,
+ * pinning two invariants across all exports at once:
  *   - every accessor is callable and null-safe (never throws on a sparse row), and
  *   - every formatter returns a string for both a populated and an empty value.
  *

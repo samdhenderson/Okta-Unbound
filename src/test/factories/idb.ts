@@ -3,20 +3,13 @@
  * @description Fake `idb` (`openDB`) factory for suites that back a Map-based
  * store in place of IndexedDB.
  *
- * `fake-indexeddb` is not a dependency of this repo, so every suite that
- * exercises an IndexedDB-backed store (`orgSnapshotStore`, and the hooks that
- * read through it) mocks `idb`'s `openDB` with a small Map-backed stub. Four
- * suites had hand-rolled the same object (D-042); this is the one
- * implementation they all build on.
+ * `fake-indexeddb` is not a dependency here, so suites exercising an
+ * IndexedDB-backed store mock `idb`'s `openDB` with this Map-backed stub (D-042).
  *
- * Usage — this must run inside a `vi.hoisted` block, because `vi.mock('idb', …)`
- * is itself hoisted above the file's imports and needs the fake to already
- * exist by the time its factory runs. A *static* `import` of this module at
- * the top of the test file is hoisted along with it and would throw "cannot
- * access before initialization", so `vi.hoisted` reaches for this module with
- * a dynamic `import()` instead — that resolves against the live module graph
- * at call time rather than being reordered with the rest of the file's
- * imports:
+ * It must be built inside `vi.hoisted`, because `vi.mock('idb', …)` is hoisted
+ * above the file's imports and needs the fake to exist by the time its factory
+ * runs. A static `import` would be hoisted with it and throw "cannot access
+ * before initialization", so reach for this module with a dynamic `import()`:
  *
  * ```ts
  * const { fakeDB, tables } = await vi.hoisted(async () => {
@@ -47,11 +40,9 @@ export interface FakeIdb {
 /** Options controlling how much of the real `idb` surface the fake honors. */
 export interface CreateFakeIdbOptions {
   /**
-   * Compute the primary key `put`/`transaction().store.put` persist a row
-   * under, mirroring the real store's `keyPath`. Defaults to treating `put` as
-   * a no-op (the shape the read-only hook suites want — they seed rows
-   * directly into `tables` and never assert a write round-trips). Pass this to
-   * get real persistence, as `orgSnapshotStore.test.ts` does.
+   * Compute the primary key `put` persists a row under, mirroring the real
+   * store's `keyPath`. Without it `put` is a no-op, which is what the read-only
+   * hook suites want; pass it to get real persistence.
    */
   primaryKeyOf?: (name: string, value: unknown) => unknown;
 }
@@ -60,8 +51,7 @@ const keyOf = (key: unknown): string => (Array.isArray(key) ? key.join('::') : S
 
 /**
  * Build a fresh Map-backed fake of the `idb` database plus the `tables` map
- * backing it, so a test can seed rows directly and a suite that wants failure
- * injection can flip `control.failAll`.
+ * backing it.
  *
  * @param options - See {@link CreateFakeIdbOptions}.
  * @returns `{ fakeDB, tables, control }` — `fakeDB` is what `openDB` should

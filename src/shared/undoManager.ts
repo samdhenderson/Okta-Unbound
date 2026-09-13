@@ -8,13 +8,9 @@
  * clear history, and format timestamps for display. Type definitions live in
  * `shared/undoTypes`.
  *
- * Storage here is **plaintext**, so the profile-update capture is bounded on
- * both axes ({@link MAX_CAPTURED_VALUE_CHARS}, {@link MAX_CAPTURED_ATTRIBUTES})
- * and an over-cap prior value is omitted outright rather than truncated — see
- * {@link captureAttribute}.
- *
- * @see {@link logAction}
- * @see {@link getUndoHistory}
+ * Storage here is plaintext, so the profile-update capture is bounded on both
+ * axes ({@link MAX_CAPTURED_VALUE_CHARS}, {@link MAX_CAPTURED_ATTRIBUTES}) and an
+ * over-cap prior value is omitted outright rather than truncated.
  */
 
 import { createLogger } from './utils/logger';
@@ -36,20 +32,17 @@ const MAX_UNDO_SIZE = 50;
 /**
  * Longest previous value, in characters, captured for a profile undo.
  *
- * History lives in **plaintext** `chrome.storage.local`, so a captured value is
- * tenant PII sitting at rest until the 50-entry cap evicts it. A value longer
- * than this is dropped **entirely** rather than truncated: a prefix is still PII,
- * it carries none of the restore utility, and writing a truncated value back
- * would silently corrupt the attribute. See {@link captureAttribute}.
+ * A captured value is tenant PII at rest in plaintext storage. A longer value is
+ * dropped entirely rather than truncated: a truncated value written back would
+ * silently corrupt the attribute.
  */
 export const MAX_CAPTURED_VALUE_CHARS = 1024;
 
 /**
  * Most attributes whose previous value is captured for a single profile write.
  *
- * Bounds one history entry's footprint on the same plaintext-storage reasoning
- * as {@link MAX_CAPTURED_VALUE_CHARS}. Changes past the cap are still *recorded*
- * (the entry names every attribute touched) but are marked unrestorable.
+ * Bounds one entry's footprint. Changes past the cap are still recorded — the
+ * entry names every attribute touched — but are marked unrestorable.
  */
 export const MAX_CAPTURED_ATTRIBUTES = 25;
 
@@ -57,7 +50,7 @@ export const MAX_CAPTURED_ATTRIBUTES = 25;
 const DESCRIPTION_NAME_LIMIT = 3;
 
 /**
- * Gets the current action history from chrome.storage
+ * The current action history, or an empty one when nothing is stored.
  */
 export async function getUndoHistory(): Promise<UndoHistory> {
   try {
@@ -75,9 +68,7 @@ export async function getUndoHistory(): Promise<UndoHistory> {
   }
 }
 
-/**
- * Saves the action history to chrome.storage
- */
+/** Persist the action history. */
 async function saveUndoHistory(history: UndoHistory): Promise<void> {
   try {
     await chrome.storage.local.set({ [UNDO_STORAGE_KEY]: history });
@@ -87,7 +78,7 @@ async function saveUndoHistory(history: UndoHistory): Promise<void> {
 }
 
 /**
- * Generates a unique action ID
+ * A unique action id.
  */
 function generateActionId(): string {
   return `action_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -100,12 +91,9 @@ function generateActionId(): string {
  * @param metadata - Typed, action-specific payload used for later inspection.
  * @param status - Lifecycle outcome; defaults to `'completed'`.
  * @returns The stored {@link UndoAction}, including its generated id.
- * @remarks `status` exists for the write whose outcome is genuinely
- * *unconfirmed* — a profile update whose transport threw may or may not have
- * applied, and recording it as `'completed'` would assert something we do not
- * know. Such an entry is logged as `'partial'`. This function is the only writer
- * of the history storage key; callers never construct an {@link UndoAction}
- * themselves.
+ * @remarks Pass `'partial'` when the outcome is genuinely unconfirmed — a write
+ * whose transport threw may or may not have applied, and `'completed'` would
+ * assert what we do not know. This is the only writer of the history key.
  */
 export async function logAction(
   description: string,
@@ -178,10 +166,9 @@ export async function logBulkRemoveAction(
 /**
  * One attribute the caller changed, before the capture policy is applied.
  *
- * The caller has already stringified both sides with the same `toDisplay` the
- * UI uses, so `beforeDisplay` is always a string — `''` legitimately meaning
- * "the attribute was empty". {@link captureAttribute} is what may turn that into
- * an *absent* field, which is a different fact entirely.
+ * Both sides are already stringified with the UI's `toDisplay`, so
+ * `beforeDisplay` is always a string and `''` means "the attribute was empty".
+ * {@link captureAttribute} may turn that into an absent field, a different fact.
  */
 export interface AttributeChange {
   /** The attribute's bare Okta name. */
@@ -205,15 +192,10 @@ export interface AttributeChange {
  * {@link MAX_CAPTURED_ATTRIBUTES}.
  * @returns A {@link CapturedAttribute}: fully restorable, or marked `omitted`
  * with **no** `beforeDisplay`/`beforeRaw` at all.
- * @remarks The absence is the point. Storing `beforeDisplay: ''` for a value we
- * refused to keep would be indistinguishable from a genuinely empty prior value,
- * and a later "restore" would blank an attribute that had content. `undefined`
- * says "not captured"; `''` says "was empty". Renderers must branch on
- * `restorable`/`omitted`, never on truthiness of `beforeDisplay`.
- *
- * `afterDisplay` is kept in every case: the entry still records *what the write
- * set*, which is what a drift check compares against, and it is a value the
- * admin just typed rather than one we went and read.
+ * @remarks `undefined` says "not captured"; `''` says "was empty". Renderers
+ * must branch on `restorable`/`omitted`, never on truthiness of `beforeDisplay`.
+ * `afterDisplay` is kept in every case, since it is what a drift check compares
+ * against.
  */
 export function captureAttribute(change: AttributeChange, index: number): CapturedAttribute {
   const { name, label, afterDisplay } = change;
@@ -278,10 +260,8 @@ function describeProfileUpdate(
 /** Options for {@link logProfileUpdateAction}. */
 export interface ProfileUpdateLogOptions {
   /**
-   * Id of the entry this write undoes, when it is an undo.
-   *
-   * Undo is a forward write, not a rollback — so it earns its own entry and this
-   * is the link back to the original.
+   * Id of the entry this write undoes, when it is an undo. Undo is a forward
+   * write, so it gets its own entry; this is the link back to the original.
    */
   undoOfActionId?: string;
   /**
@@ -308,9 +288,8 @@ export interface ProfileUpdateLogOptions {
  * unbounded value by forgetting to.
  * @param options - See {@link ProfileUpdateLogOptions}.
  * @returns The stored {@link UndoAction}.
- * @remarks Nothing here is logged through the logger — attribute names and
- * values are tenant PII. They are *persisted* (that is the feature), but only
- * within the caps above, and never emitted to the console.
+ * @remarks Attribute names and values are tenant PII: persisted within the caps
+ * above, never emitted to the console.
  */
 export async function logProfileUpdateAction(
   userId: string,
@@ -347,16 +326,10 @@ export async function logProfileUpdateAction(
  * @param undoneByActionId - The entry recording the undoing write.
  * @returns `true` when the entry was found and updated, `false` when it is no
  * longer in the history.
- * @remarks **`false` is not a failure.** The history is capped at
- * {@link MAX_UNDO_SIZE} entries, so the action being undone may have been
- * evicted between the original write and the undo. The undoing write still
- * succeeded and still has its own entry; only the bookkeeping target is gone.
- * Callers must not surface `false` as a failed undo.
- *
- * The pairing is recorded in both directions — `undoneByActionId` here and
- * `metadata.undoOfActionId` on the undoing entry — because the cap can evict
- * either side independently, and a row reading "Undone" should still be able to
- * point at the write that did it for as long as that write survives.
+ * @remarks `false` is not a failure: the capped history may have evicted the
+ * entry being undone. The undoing write still succeeded and has its own entry,
+ * so callers must not surface `false` as a failed undo. The pairing is recorded
+ * in both directions, since the cap can evict either side independently.
  */
 export async function markActionUndone(
   actionId: string,
@@ -378,14 +351,14 @@ export async function markActionUndone(
 }
 
 /**
- * Clears the entire action history
+ * Clear the entire action history.
  */
 export async function clearUndoHistory(): Promise<void> {
   await saveUndoHistory({ actions: [], maxSize: MAX_UNDO_SIZE });
 }
 
 /**
- * Formats a timestamp as a relative time string
+ * Render a timestamp as a coarse relative-time string.
  */
 export function formatActionTime(timestamp: number): string {
   const diff = Date.now() - timestamp;

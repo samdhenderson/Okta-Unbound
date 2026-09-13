@@ -104,11 +104,7 @@ export const NoKleeneNoteWhenFullyEvaluated: Story = {
   },
 };
 
-/**
- * A subtree collapsed by the depth cap (`truncation: 'depth'`): every clause is
- * still on screen with its verdict — only the nesting under one of them was
- * folded up — and the warning says exactly that.
- */
+/** The depth cap folded up the nesting under one clause; every clause still shows its verdict. */
 export const TruncatedSubtree: Story = {
   args: {
     node: {
@@ -124,12 +120,7 @@ export const TruncatedSubtree: Story = {
   },
 };
 
-/**
- * The other truncation (`truncation: 'clause-cap'`): clauses past the cap were
- * dropped outright, so the warning has to say clauses are **missing from the
- * list** rather than merely nested out of view. The count that was kept is on
- * `summary.totalClauses`, above this branch.
- */
+/** The clause cap dropped clauses outright, so the warning says they are missing from the list. */
 export const TruncatedClauseCap: Story = {
   args: {
     node: {

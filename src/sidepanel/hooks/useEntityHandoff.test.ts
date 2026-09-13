@@ -1,25 +1,12 @@
 /**
- * The handoff offer's contract (ADR-0069, generalising the Users tab's
- * detected-user banner).
+ * The handoff offer's contract. Three properties are pinned:
  *
- * Three things are pinned, and the first two are the ones a shared affordance
- * gets wrong.
- *
- * **It covers every navigable kind, and refuses the rest without crashing.**
- * `PageType` carries `'admin'` and `'unknown'`, which have no entity behind
- * them at all. A case per `PageType` asserts the offer is *absent*, not
- * thrown, for each of them.
- *
- * **It offers; it never navigates.** The banner it replaces was manual-load only
- * by design, so that admin navigation could not hijack the panel, and that
- * property has to survive being moved into the chrome.
- *
- * **Dismissal is per entity.** Declining hides the offer for that entity and
- * returns it for a different one. A permanently-dismissed affordance is a dead
- * feature; a re-nagging one is worse.
- *
- * Fixtures use only fake placeholders (`00gFAKE…`, `user@example.com`) per
- * CLAUDE.md.
+ * - **It covers every navigable kind and refuses the rest without crashing.** `PageType`
+ *   carries `'admin'` and `'unknown'`, which have no entity behind them. A case per
+ *   `PageType` asserts the offer is absent, not thrown.
+ * - **It offers; it never navigates.** Admin navigation must not hijack the panel.
+ * - **Dismissal is per entity.** Declining hides the offer for that entity and returns it
+ *   for a different one.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
@@ -125,8 +112,8 @@ describe('useEntityHandoff', () => {
   });
 
   it('offers nothing for a kind this build cannot reach', () => {
-    // The affordance must not widen past what `navigationHandlers` honours: a
-    // control that only refuses is worse than no control (ADR-0039).
+    // The affordance must not widen past what `navigationHandlers` honours: a control
+    // that only refuses is worse than no control.
     const { result } = renderHook(() =>
       useEntityHandoff(
         options(PAGES.policy.page, { canNavigateTo: (kind: JumpKind) => kind !== 'policy' }),
@@ -139,8 +126,7 @@ describe('useEntityHandoff', () => {
     const navigateTo = vi.fn();
     const { result } = renderHook(() => useEntityHandoff(options(PAGES.user.page, { navigateTo })));
 
-    // Detection alone does nothing — the property that kept admin navigation
-    // from hijacking the tab, carried over from the banner unchanged.
+    // Detection alone does nothing: admin navigation must not hijack the tab.
     expect(navigateTo).not.toHaveBeenCalled();
 
     act(() => result.current.accept());

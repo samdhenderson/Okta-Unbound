@@ -8,14 +8,9 @@
  * rows. Both come from here so there is one subscription per surface rather than
  * one per row.
  *
- * ## One storage listener, deliberately
- *
- * ADR-0018's shared-listener rule exists because nine mounted tabs each
- * registering the same listener is nine times the work for one answer. That is
- * not the shape here: a `chrome.storage.onChanged` subscription costs no Okta
- * traffic, and it is what lets Home reflect a drill-in that happened while Home
- * was hidden — without it, pinning a group on the Groups tab would leave Home
- * showing yesterday's list until the panel was reopened.
+ * Each surface keeps its own `chrome.storage.onChanged` subscription. It costs no
+ * Okta traffic, and it is what lets Home reflect a pin made on the Groups tab while
+ * Home was hidden.
  */
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -65,9 +60,8 @@ export function useWorkingSet(origin: string | null | undefined): UseWorkingSetR
   useEffect(() => {
     let cancelled = false;
     setIsReading(true);
-    // Blank the previous org's rows immediately rather than after the read: a
-    // name from the org you just left must not linger under the new one's
-    // identity, even for a frame.
+    // Blank the previous org's rows before the read, so a name from the org you
+    // just left cannot linger under the new one's identity.
     setSet(EMPTY_WORKING_SET);
     void workingSetStore
       .read(origin)

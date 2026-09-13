@@ -32,19 +32,7 @@ interface SelectProps {
   className?: string;
 }
 
-/**
- * The shared controlled dropdown. Prefer this over a hand-rolled `<select>`.
- *
- * @example
- * ```tsx
- * <Select
- *   label="Status"
- *   value={status}
- *   onChange={setStatus}
- *   options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'STAGED', label: 'Staged' }]}
- * />
- * ```
- */
+/** The shared controlled dropdown. Prefer this over a hand-rolled `<select>`. */
 const Select: React.FC<SelectProps> = ({
   value,
   onChange,

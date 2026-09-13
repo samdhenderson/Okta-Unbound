@@ -1,16 +1,12 @@
 /**
  * @module shared/scheduler/cancellation
- * @description Shared cancellation primitive for long-running operations.
+ * @description Shared cancellation primitive for long-running operations: one
+ * typed error ({@link OperationCancelledError}) raised by both the background
+ * scheduler and the side-panel operation loops, plus a mutable token
+ * ({@link createCancellation}) those loops poll between iterations.
  *
- * Two pieces cooperate to make "Cancel" actually stop work:
- * - {@link OperationCancelledError} is the single typed error raised when the user
- *   cancels — both the background {@link ApiScheduler} (rejecting dropped requests)
- *   and the side-panel operation loops throw/detect it, so cancellation is one
- *   recognizable signal end to end.
- * - {@link createCancellation} is a tiny mutable token that operation drivers poll
- *   between iterations. It is ref-friendly by design: a component holds one token
- *   for the lifetime of an operation and flips it, avoiding the stale-closure trap
- *   where a running loop captured `isCancelled === false` and never re-reads it.
+ * The token is mutable rather than a value so a running loop cannot capture
+ * `isCancelled === false` in a stale closure and never re-read it.
  */
 
 /**
@@ -19,10 +15,7 @@
  * on the message.
  */
 export class OperationCancelledError extends Error {
-  /**
-   * @param message - Human-readable reason; defaults to `'Operation cancelled'`,
-   * the string legacy driver code matched on.
-   */
+  /** @param message - Human-readable reason. */
   constructor(message = 'Operation cancelled') {
     super(message);
     this.name = 'OperationCancelledError';

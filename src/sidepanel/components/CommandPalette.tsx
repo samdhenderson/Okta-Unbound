@@ -3,29 +3,15 @@
  * @description The ⌘K palette's data half: everything
  * {@link module:sidepanel/components/TabJumpPalette} renders but does not own.
  *
- * The split exists so the palette itself stays a props-in component. Its stories
- * and unit tests render it with no API client, no IndexedDB, and no navigation
- * context, which is what keeps them about the palette rather than about the
- * plumbing behind it — and it keeps the rendering component under the size rule.
+ * The split keeps the palette itself a props-in component, renderable in stories and
+ * tests with no API client, IndexedDB, or navigation context.
  *
- * ## Two gates, both load-bearing
- *
- * This component is mounted at the shell for the whole session, next to the
- * modal layer, because the ⌘K listener has to be. That makes it the one place in
- * the panel where "mounted" says nothing at all about whether the user is
- * looking at it, so its cost is gated on `isOpen` explicitly:
- *
- * - **`enabled: isOpen`** on the resolver. Without it, a query left in the field
- *   keeps fanning out over the org from a closed dialog (ADR-0018's rule,
- *   applied to a surface that is never "the active tab").
- * - **`isOpen` again, at the shell**, feeding
- *   {@link module:sidepanel/contexts/OrgEntityIndexContext}'s `enabled`. The
- *   snapshot index is no longer mounted here at all: `App` mounts it once and
- *   Home and this palette read the same one (`I-033`). The old
- *   `oktaOrigin: hasOpened ? … : null` latch existed to stop a never-summoned
- *   palette opening a *second* set of four IndexedDB reads; with one set there
- *   is no second set to defer, and Home has always opened that one at panel
- *   open, so nothing is read now that was not read then.
+ * This component is mounted at the shell for the whole session, because the ⌘K
+ * listener has to be — so "mounted" says nothing about whether the user is looking
+ * at it, and its cost is gated on `isOpen` twice: `enabled: isOpen` on the resolver,
+ * so a query left in the field does not keep fanning out over the org from a closed
+ * dialog, and `isOpen` again at the shell, feeding
+ * {@link module:sidepanel/contexts/OrgEntityIndexContext}'s `enabled`.
  */
 import React, { useCallback, useMemo } from 'react';
 import TabJumpPalette, { type SectionMeta } from './TabJumpPalette';
@@ -39,12 +25,9 @@ import type { JumpResult } from '../hooks/useJumpResolver';
 import type { TabType } from '../tabs';
 
 /**
- * The kinds ⌘K searches — every kind the panel can open.
- *
- * Module-level and frozen by `as const` because
- * {@link module:sidepanel/hooks/useEntitySearchSources} memoizes on this
- * reference; an inline literal would re-issue the whole fan-out on every render
- * of this component.
+ * The kinds ⌘K searches — every kind the panel can open. Module-level because
+ * {@link module:sidepanel/hooks/useEntitySearchSources} memoizes on this reference;
+ * an inline literal would re-issue the whole fan-out on every render.
  */
 const PALETTE_JUMP_KINDS = ['group', 'app', 'rule', 'policy', 'user'] as const;
 
@@ -64,24 +47,7 @@ export interface CommandPaletteProps {
   oktaOrigin?: string | null;
 }
 
-/**
- * Wire the ⌘K palette to the org.
- *
- * @param props - See {@link CommandPaletteProps}.
- *
- * @example
- * ```tsx
- * const palette = useCommandPalette();
- * <CommandPalette
- *   isOpen={palette.isOpen}
- *   onClose={palette.close}
- *   activeTab={activeTab}
- *   onSelect={handleTabChange}
- *   targetTabId={tabContext.targetTabId ?? null}
- *   oktaOrigin={tabContext.oktaOrigin}
- * />
- * ```
- */
+/** Wire the ⌘K palette to the org. */
 const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
   onClose,
@@ -97,8 +63,8 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   const api = useOktaApi({ targetTabId, oktaOrigin: oktaOrigin ?? undefined });
 
   // The shell's one mount, read here rather than opened here — `App` passes this
-  // palette's `isOpen` into the provider's `enabled`, so a closed palette still
-  // drives no sync of its own (ADR-0018).
+  // palette's `isOpen` into the provider's `enabled`, so a closed palette drives no
+  // sync of its own.
   const index = useOrgEntityIndex();
 
   const { searchers, fetchers } = useEntitySearchSources({
@@ -112,8 +78,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   const { setQuery, clear } = jump;
 
   const handleClose = useCallback(() => {
-    // Re-opening starts clean, matching what the sections half already does by
-    // resetting its query during render.
+    // Re-opening starts clean, matching the sections half.
     clear();
     onClose();
   }, [clear, onClose]);
@@ -131,9 +96,8 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   );
 
   // Which sections can say "from snapshot", and which of those are still
-  // provisional. Users and policies are always live — users because they are not
-  // stored at all (ADR-0040 §5), policies because they are not a snapshot
-  // collection — and saying so is more honest than a silent asymmetry.
+  // provisional. Users and policies are always live: users are not stored at all,
+  // and policies are not a snapshot collection.
   const sectionMeta = useMemo<Partial<Record<JumpKind, SectionMeta>>>(
     () => ({
       group: { fromSnapshot: false, complete: true },

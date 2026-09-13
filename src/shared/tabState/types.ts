@@ -11,23 +11,17 @@ import type { FormattedRule, RuleStats, GroupSummary } from '../types';
 import type { RuleSortMode } from '../rules/similarity';
 
 /**
- * Identifiers for the side-panel tabs whose state is persisted.
- *
- * `'home'` replaces the retired `'overview'`. It is listed so
- * `TabStateManager.markTabVisited('home')` has a name to write under; Home
- * persists no state of its own beyond that visit stamp, because everything on
- * it is derived from the org snapshot or from the working set's own store.
+ * Identifiers for the side-panel tabs whose state is persisted. Home persists
+ * nothing beyond its visit stamp; everything on it is derived.
  */
 export type TabName = 'home' | 'rules' | 'users' | 'groups' | 'history';
 
 /**
  * Fields common to every persisted tab state.
  *
- * @remarks Scroll offset is deliberately **not** here. It is DOM state on the shared
- * app-root scroller, preserved in memory per tab by
- * {@link sidepanel/components/TabPanel} — not serialised across panel sessions
- * (ADR-0018). Older persisted records may still carry a vestigial `scrollPosition`;
- * it is ignored on read.
+ * @remarks Scroll offset is not here: it is DOM state held in memory per tab by
+ * {@link sidepanel/components/TabPanel}, never serialised. A vestigial
+ * `scrollPosition` on older records is ignored on read.
  */
 export interface BaseTabState {
   lastVisited: number;

@@ -2,21 +2,10 @@
  * @module sidepanel/components/ApiExplorerTab
  * @description API Explorer tab: fire a read-only GET request and inspect the response.
  *
- * A dev-tool surface for discovering what an Okta endpoint's response actually
- * contains — useful when `expand=...` or `_embedded` returns fields the public
- * docs omit. GET-only by design: it reuses `makeApiRequest` exactly as every
- * other feature does (same same-origin-path guard, same method allow-list, same
- * scheduler), with no new message action and no write surface. Write support is a
- * deliberately separate, future ADR-gated feature.
- *
- * The response viewer defaults to the values-free Shape view; Redacted and Raw
- * are one click away (see `JsonViewer`/`redact.ts`/`shapeInference.ts`).
- *
- * The root's gap consumes `--sp-rung` (ADR-0048) rather than the raw `space-y-4`
- * it shipped with — at the `default` density that role resolves to the same 16px
- * this file already used, so the value is unchanged today and only starts moving
- * with panel width, matching the other five tab roots' `--sp-rung` stack instead
- * of standing apart from them by half a step.
+ * GET-only: it reuses `makeApiRequest` exactly as every other feature does (same
+ * same-origin-path guard, same method allow-list, same scheduler), with no new
+ * message action and no write surface. The response viewer defaults to the
+ * values-free Shape view; Redacted and Raw are one click away.
  */
 import React from 'react';
 import { AlertMessage, Badge, Button, EmptyState, Input, JsonViewer, PageHeader } from './shared';

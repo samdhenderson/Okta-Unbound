@@ -95,17 +95,10 @@ describe('RateLimitDetector', () => {
       expect(d.parseHeaders(headers('100', '', String(NOW_SECONDS + 60)), '/x')).toBeNull();
     });
 
-    // ADR-0022 note: this case used to be titled "yields NaN fields for
-    // malformed numeric headers but still stores them" and asserted
-    // `Number.isNaN` on all three fields — it pinned the *bug* D-086 names, not
-    // a contract. It is retargeted, not deleted: the same input (truthy,
-    // non-numeric headers that clear the presence guard and reach the numeric
-    // parse) is still exercised, and the assertions now name the safe outcome.
-    // What stays covered: malformed-but-present headers are distinguishable
-    // from absent ones and are handled explicitly. What changed: the
-    // observation is no longer recorded, so "unreadable" is the module's
-    // existing "unknown" — an absent entry — instead of a stored NaN that read
-    // as calm at every threshold comparison.
+    // Retargeted from a case that pinned the D-086 bug itself. What stays
+    // covered: malformed-but-present headers are distinguishable from absent
+    // ones and handled explicitly. The observation is no longer recorded, so
+    // "unreadable" is the module's existing "unknown" — an absent entry.
     it('treats malformed numeric headers as unknown and records nothing', () => {
       const d = new RateLimitDetector();
       expect(d.parseHeaders(headers('abc', 'xyz', 'nope'), '/api/v1/malformed')).toBeNull();
@@ -136,9 +129,8 @@ describe('RateLimitDetector', () => {
 
     it('does not let an unreadable observation mask real pressure in the global backstop', () => {
       const d = new RateLimitDetector();
-      // Order matters: the unreadable one lands first, so under the old code it
-      // seeded the recomputed global and — never expiring, never losing a
-      // NaN comparison — reported calm forever while /api/v1/apps sat at 5%.
+      // Order matters: the unreadable one lands first, so a stored NaN would
+      // seed the recomputed global and report calm forever.
       d.parseHeaders(headers('abc', 'xyz', 'nope'), '/api/v1/malformed');
       d.parseHeaders(headers('100', '5', String(NOW_SECONDS + 60)), '/api/v1/apps');
 
@@ -250,7 +242,7 @@ describe('RateLimitDetector', () => {
         const d = new RateLimitDetector();
         // A low but readable budget elsewhere: 5 of 100 left is under 10%.
         d.parseHeaders(headers('100', '5', String(NOW_SECONDS + 60)), '/a');
-        // `X-Rate-Limit-Limit: 0` parses finite, so D-086's guard passes it
+        // `X-Rate-Limit-Limit: 0` parses finite, so the parse guard passes it
         // through; the ratio is then (0 / 0) * 100 === NaN.
         d.parseHeaders(headers('0', '0', String(NOW_SECONDS + 60)), '/b');
         // The zero budget is unknown, so `/b` inherits the most-restrictive
@@ -278,8 +270,7 @@ describe('RateLimitDetector', () => {
       it('still declines to judge when no usable observation exists anywhere', () => {
         const d = new RateLimitDetector();
         d.parseHeaders(headers('0', '0', String(NOW_SECONDS + 60)), '/b');
-        // Nothing readable anywhere is the D-086 outcome: unobserved, not calm
-        // and not alarmed. This expectation is correct today and must stay.
+        // Nothing readable anywhere: unobserved, neither calm nor alarmed.
         expect(d.isApproachingLimit(10, 0, '/b')).toBe(false);
       });
     });

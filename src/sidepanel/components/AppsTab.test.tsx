@@ -6,11 +6,9 @@
  * and status filtering, the error banner, and the two empty states — rather than
  * the scheduler transport, which `useOktaApi/appOperations.test.ts` already covers.
  *
- * RETARGETED for ADR-0040: the inventory now arrives from the background-owned
- * org snapshot rather than from `getAllApps`, so the seam these drive is the
- * `syncSnapshot` message and the IndexedDB store. Every assertion about what the
- * tab *does* with an inventory — filter it, empty-state it, banner a failure —
- * is unchanged.
+ * The inventory arrives from the background-owned org snapshot rather than from
+ * `getAllApps`, so the seam these drive is the `syncSnapshot` message and the
+ * IndexedDB store.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -28,9 +26,6 @@ vi.mock('../hooks/useOktaApi', () => ({
   useOktaApi: () => api,
 }));
 
-// ---------------------------------------------------------------------------
-// IndexedDB fake
-// ---------------------------------------------------------------------------
 // jsdom has no IndexedDB and `fake-indexeddb` is not a dependency, so `idb` is
 // faked with a Map, as `shared/snapshot/orgSnapshotStore.test.ts` does.
 const { fakeDB, idbTables } = vi.hoisted(() => {
@@ -231,10 +226,8 @@ describe('AppsTab', () => {
     expect(await screen.findByText('No applications loaded')).toBeInTheDocument();
     expect(syncCalls()).toHaveLength(0);
 
-    // Retargeted from the header's Refresh button, which ADR-0069 §4 moved into
-    // the app-level control in the top chrome. The behaviour it pinned — no tab,
-    // no request — is unchanged and now belongs to the empty state's own load
-    // prompt, which is the only load affordance left on this rung.
+    // Driven from the empty state's own load prompt, the rung's only remaining
+    // load affordance: no tab, no request.
     await userEvent.setup().click(screen.getByRole('button', { name: 'Load applications' }));
     expect(syncCalls()).toHaveLength(0);
   });
@@ -272,7 +265,7 @@ describe('AppsTab', () => {
 
   it('leaves the list alone when the deep-linked app is not in the inventory', async () => {
     // The inventory is the org snapshot, which may still be walking. Filtering
-    // to empty would state an absence the snapshot cannot support (ADR-0040 §7).
+    // to empty would state an absence the snapshot cannot support.
     const onAppSelected = vi.fn();
     render(
       <AppsTab

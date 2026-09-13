@@ -1,41 +1,19 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonAttributesToolbar
- * @description Everything above the attribute list: the three filter pills, the
- * search field, the hidden-differences disclosure, and — one per user — the
- * Edit / Cancel / Save controls.
+ * @description Everything above the attribute list: filter pills, search, the hidden-differences disclosure, and one Edit/Cancel/Save cluster per user.
  *
- * Split out of {@link ComparisonAttributesTab} when the tab became editable, so
- * the tab holds grouping, filtering and the list while this holds the chrome
- * that drives them. It is presentational throughout: every piece of state it
- * renders is owned above it.
+ * Presentational throughout — every piece of state it renders is owned above it.
  *
- * ## Both edit affordances name their user
+ * Every control that starts, abandons or commits an edit **names the user it
+ * acts on**, since two profiles are on screen. `Edit` states the name visibly;
+ * `Cancel` and `Save` keep it in their accessible names so the two columns are
+ * never identically-named buttons to a screen reader. The columns stack below
+ * `sm`, where two named buttons do not fit one line.
  *
- * The Attributes tab writes to a **profile**, and there are two profiles on
- * screen. "Edit" on its own would be a live write to whichever user the admin
- * had not been thinking about, so every control that starts, abandons or commits
- * an edit carries the name of the person it acts on. `Edit` states the name
- * visibly, because that is the control an admin reaches for cold; `Cancel` and
- * `Save` shorten it visually once the column is unambiguously in edit mode, and
- * keep the name in their accessible names so the two columns' controls are never
- * two identically-named buttons to a screen reader.
+ * A side with `canEdit` false renders **no** control rather than a disabled one.
  *
- * At 360px two named buttons do not fit on one line, so the columns stack below
- * `sm` and sit side by side above it.
- *
- * ## A column with no host to publish to shows nothing
- *
- * {@link ComparisonEditSide.canEdit} is false when the surface is hidden, when
- * there is no user, or when nothing can lift the saved result (the context
- * column's case — see `useComparisonProfileEdit`). It renders **no** control
- * rather than a disabled one: a disabled button invites an admin to hunt for the
- * condition that enables it, and here there is none to find.
- *
- * ## Security
- *
- * Both users' display names and every attribute value the search field filters
- * on are end-user-controllable tenant data and frequently PII. They render
- * through React's escaping only, and **nothing in this module logs**.
+ * Display names and attribute values are untrusted tenant data and frequently
+ * PII: rendered through React's escaping, never logged.
  */
 import React from 'react';
 import { AlertMessage, Button, FilterPill, Input } from '../../shared';
@@ -78,11 +56,10 @@ export interface ComparisonAttributesToolbarProps {
 /**
  * A short visible word beside the whole sentence a screen reader hears.
  *
- * The two are **separate, complete strings** rather than a visible word plus an
- * `sr-only` suffix: the accessible-name computation concatenates text nodes with
- * no separator and trims each, so `Save` + `" changes to Bo"` is announced as
- * "Savechanges to Bo". The visible half is `aria-hidden`, which takes it out of
- * the name entirely and leaves the spoken half saying the whole thing.
+ * The two are **separate, complete strings**, not a visible word plus an
+ * `sr-only` suffix: accessible-name computation concatenates text nodes with no
+ * separator, so `Save` + `" changes to Bo"` announces as "Savechanges to Bo".
+ * The visible half is `aria-hidden` and out of the name entirely.
  */
 const scopedLabel = (visible: string, spoken: string): React.ReactNode => (
   <>
@@ -138,8 +115,6 @@ const SideEditControls: React.FC<{ side: ComparisonEditSide }> = ({ side }) => {
 /**
  * The Attributes tab's controls: filter, search, the hidden-differences
  * disclosure and the two per-user edit clusters.
- *
- * @param props - See {@link ComparisonAttributesToolbarProps}.
  */
 const ComparisonAttributesToolbar: React.FC<ComparisonAttributesToolbarProps> = ({
   filter,

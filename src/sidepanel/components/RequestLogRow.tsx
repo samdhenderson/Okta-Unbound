@@ -8,14 +8,8 @@
  * `IconButton`/`aria-expanded` shape as {@link AuditLogRow}, so the two entry
  * kinds read as one list rather than two different UIs bolted together.
  *
- * Security: endpoints here were already redacted (`shared/utils/redact`)
- * before they reached storage, but this component still renders everything
- * through React's escaping and logs nothing.
- *
- * The disclosure toggle carries `.press` (ADR-0046) directly, mirroring
- * {@link AuditLogRow}. Disclosure-body padding and the badge run consume the
- * `--sp-row-x`/`--sp-row-y`/`--sp-inline` roles (ADR-0048), matching this
- * row's `compact` density.
+ * Security: endpoints here were already redacted (`shared/utils/redact`) before they
+ * reached storage; this component renders through React's escaping and logs nothing.
  */
 import React, { useId } from 'react';
 import { Badge, IconButton, ListRow } from './shared';
@@ -44,8 +38,6 @@ export interface RequestLogRowProps {
 /**
  * One row of the verbose request log: reason, request count, outcome, and a
  * disclosure holding the individual endpoints.
- *
- * @param props - See {@link RequestLogRowProps}.
  */
 const RequestLogRow: React.FC<RequestLogRowProps> = ({ entry, isExpanded, onToggle }) => {
   // `useId`, not the entry id: a DOM id built from stored data is a selector
@@ -60,8 +52,7 @@ const RequestLogRow: React.FC<RequestLogRowProps> = ({ entry, isExpanded, onTogg
       dataAttributes={{ 'data-request-log-id': entry.id }}
       body={
         // `.disclose` animates `grid-template-rows` 0fr → 1fr with no JS
-        // measurement, and `inert` keeps the closed body out of the tab order and
-        // the accessibility tree.
+        // measurement; `inert` keeps the closed body out of the tab order.
         <div
           id={disclosureId}
           className="disclose"

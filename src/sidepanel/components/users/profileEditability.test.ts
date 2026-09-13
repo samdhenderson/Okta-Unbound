@@ -97,14 +97,10 @@ describe('attributeEditability', () => {
     });
 
     /*
-     * RETARGETED twice (ADR-0022(3)), contract intact both times: a
-     * `PROFILE_MASTER` block locks when nothing is known about the user's
-     * profile sources. First the copy changed — the original asserted
-     * `source: 'Profile Master'`, naming the mastering *mode* as though it were a
-     * system an admin could go and look at. Then the reason changed: what leaves
-     * the block unresolvable is an absent `mastering` argument, not an absent
-     * `master.priority` (which a `PROFILE_MASTER` block never carries anyway).
-     * The per-user resolution of this same block is the paired suite below.
+     * A `PROFILE_MASTER` block locks when nothing is known about the user's
+     * profile sources. What leaves it unresolvable is an absent `mastering`
+     * argument, not an absent `master.priority` (which a `PROFILE_MASTER` block
+     * never carries). The per-user resolution of this block is the suite below.
      */
     it("locks a PROFILE_MASTER attribute when the user's profile sources are unknown", () => {
       const verdict = attributeEditability(
@@ -346,22 +342,14 @@ describe('attributeEditability', () => {
   });
 
   /*
-   * The bug these pin: `master` on a schema property describes the ORG, and the
-   * panel was reading it as though it described every user. An org with one HR
-   * profile source had every mastered attribute locked on every user — including
-   * the ones that source has never heard of, whose attributes Okta itself lets
-   * you edit.
+   * `master` on a schema property describes the ORG, not every user. What
+   * resolves a `PROFILE_MASTER` block per user is whether that user is attached
+   * to a profile source at all — an app whose `features` contain
+   * `PROFILE_MASTERING`. (`master.priority` cannot serve: Okta populates it only
+   * for `OVERRIDE`.)
    *
-   * The first attempt at the fix resolved `master.priority` against the user's
-   * apps, which cannot work: `priority` is populated only for `OVERRIDE`. A
-   * `PROFILE_MASTER` block carries none, so every one of them fell straight to
-   * the unconditional lock and the per-user check never ran (ADR-0037). What
-   * resolves it is whether the user is attached to a profile source at all —
-   * an app whose `features` contain `PROFILE_MASTERING`.
-   *
-   * Every case is a PAIR. A one-sided assertion passes for the wrong reason: a
-   * gate that simply locked everything would satisfy half of them, and that is
-   * precisely the regression being guarded against.
+   * Every case is a PAIR. A one-sided assertion passes for the wrong reason — a
+   * gate that locked everything would satisfy half of them.
    */
   describe('a PROFILE_MASTER block is resolved per user, not per org', () => {
     const HR_APP = '0oaFAKEhr0000000000';
@@ -369,11 +357,8 @@ describe('attributeEditability', () => {
     const CRM_APP = '0oaFAKEcrm000000000';
 
     /**
-     * `department`, following the org's profile-source order.
-     *
-     * Deliberately carries no `master.priority`: that is the shape Okta actually
-     * returns for `PROFILE_MASTER`, and a fixture that invented one would make
-     * the suite agree with the bug instead of the API.
+     * `department`, following the org's profile-source order. Carries no
+     * `master.priority`, which is the shape Okta returns for `PROFILE_MASTER`.
      */
     const mastered = () =>
       attribute(
@@ -444,7 +429,7 @@ describe('attributeEditability', () => {
     /*
      * Okta allows one profile source per user at a time and resolves several by
      * an org-level priority order it does not expose. Naming one would be a
-     * guess dressed as an attribution (ADR-0020), so the verdict names none.
+     * guess dressed as an attribution, so the verdict names none.
      */
     it('names no single source when the user is attached to several', () => {
       const verdict = attributeEditability(
@@ -474,12 +459,8 @@ describe('attributeEditability', () => {
     });
 
     /*
-     * RETARGETED (ADR-0022(3)): the old case asserted that an `OVERRIDE` block
-     * locks because the module "does not extend the per-user check to a mastering
-     * mode it does not know". `OVERRIDE` is still an unconditional lock, but by
-     * decision rather than by ignorance (ADR-0037), so the assertion is split:
-     * `OVERRIDE` keeps its own case, and a genuinely unknown mode keeps the
-     * original claim.
+     * `OVERRIDE` is an unconditional lock by decision, so it keeps its own case;
+     * this one covers a genuinely unknown mastering mode.
      */
     it('locks an OVERRIDE attribute outright, whatever the user is attached to', () => {
       const overridden = attribute(

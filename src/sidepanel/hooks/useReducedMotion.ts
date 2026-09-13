@@ -2,14 +2,11 @@
  * @module sidepanel/hooks/useReducedMotion
  * @description Tracks the user's `prefers-reduced-motion` preference live.
  *
- * The side panel's motion primitives (`tailwind.css`) already freeze animation and
- * transition durations to `1ms` under `prefers-reduced-motion: reduce` via CSS
- * alone, but some interactions — like `scrollIntoView({ behavior: 'smooth' })` —
- * take a JS `behavior` option that the CSS `scroll-behavior: auto !important`
- * override cannot suppress. Components performing this kind of imperative motion
- * read this hook to pick `'smooth'` vs `'auto'` themselves. Backed by a `change`
- * listener on the `prefers-reduced-motion` media query, so it re-renders if the OS
- * setting flips while the panel is open.
+ * `tailwind.css` already freezes animation and transition durations under
+ * `prefers-reduced-motion: reduce`, but imperative motion such as
+ * `scrollIntoView({ behavior: 'smooth' })` takes a JS option no CSS override can
+ * suppress. Components doing that read this hook to pick `'smooth'` vs `'auto'`. A
+ * `change` listener keeps it live if the OS setting flips while the panel is open.
  */
 import { useState, useEffect } from 'react';
 

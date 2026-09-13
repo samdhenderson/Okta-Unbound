@@ -10,10 +10,9 @@ import type { GroupSummary, GroupType } from '../../../shared/types';
 
 /**
  * Raw Okta group as returned by the API — a superset of the typed `OktaGroup`
- * (which only models id/type/profile). The extra fields (`_embedded` stats, the
+ * (which models only id/type/profile). The extra fields (`_embedded` stats, the
  * `_links.apps` href, `source`, and the ISO date strings) are present at runtime on
- * the `/api/v1/groups` responses but not in the narrow shared type, which is why the
- * mappers used to take `any`. This structural type replaces those `any`s.
+ * `/api/v1/groups` responses but absent from the narrow shared type.
  */
 export interface RawOktaGroup {
   id: string;
@@ -24,10 +23,9 @@ export interface RawOktaGroup {
   source?: { id: string; name?: string };
   lastUpdated?: string;
   /**
-   * Okta's `lastMembershipUpdated` — when the roster last changed, as opposed to
-   * `lastUpdated`, which moves on profile edits. Present on the `/api/v1/groups`
-   * LIST response (not only the single-group GET), so it rides the walks this app
-   * already makes at no extra request. See {@link GroupSummary.lastMembershipUpdated}.
+   * When the roster last changed, as opposed to `lastUpdated`, which moves on
+   * profile edits. Present on the `/api/v1/groups` LIST response, so it rides the
+   * walks this app already makes. See {@link GroupSummary.lastMembershipUpdated}.
    */
   lastMembershipUpdated?: string;
   created?: string;
@@ -84,9 +82,8 @@ export function toGroupSummary(group: RawOktaGroup): GroupSummary {
 /**
  * Map a raw Okta group from the live-search content-script response.
  *
- * Deliberately NARROWER than {@link toGroupSummary}: it omits `sourceAppId`/
- * `sourceAppName` (and rule attribution is never applied to live results). Not
- * interchangeable with `toGroupSummary`; see the §7 decomposition map.
+ * NARROWER than {@link toGroupSummary}: it omits `sourceAppId`/`sourceAppName`,
+ * and rule attribution is never applied to live results. Not interchangeable.
  */
 export function liveSearchToGroupSummary(group: RawOktaGroup): GroupSummary {
   return {

@@ -8,11 +8,9 @@ import { mockGroup } from '../../../../test/mocks/fixtures';
 import type { GroupMembership } from '../../../../shared/types';
 
 /**
- * Phase 3.7 — the overview tab gains the cause worklist.
+ * The overview tab's two proportion cards and the cause worklist beside them.
  *
- * The two proportion cards are the pre-existing contract and must survive the
- * addition untouched; `causes` is additive and optional, and absent must not read
- * as "there is nothing to fix".
+ * `causes` is optional, and absent must not read as "there is nothing to fix".
  */
 
 const membership = (id: string, name: string): GroupMembership => ({

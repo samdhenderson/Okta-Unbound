@@ -1,10 +1,7 @@
 /**
  * @module shared/utils/dateFormat
- * @description Date formatting — single source of truth.
- *
- * Replaces the ~3 independent `formatDate`/`getRelativeTime` implementations in
- * `UsersTab`, `UserProfileCard`, and `csvUtils`. Uses the runtime locale
- * (`toLocaleDateString(undefined, …)`), so rendered output varies by user locale.
+ * @description Date formatting — single source of truth. Uses the runtime
+ * locale (`toLocaleDateString(undefined, …)`), so output varies by user locale.
  */
 
 /** Accepted date inputs: a `Date`, an epoch-ms number, an ISO/parseable string, or nullish. */
@@ -54,12 +51,9 @@ export function formatDateShort(date: DateInput): string {
 }
 
 /**
- * One bucket of relative time, correctly pluralised.
- *
- * Every bucket below the day one divides down to a floor, so each could and did
- * produce a count of exactly one: 7 to 13 days rendered "1 weeks ago" and 30 to
- * 59 days rendered "1 months ago". Both are reachable from ordinary data and
- * both were user visible.
+ * One bucket of relative time, correctly pluralised. Every bucket below the day
+ * one divides down to a floor, so each can produce a count of exactly one (7–13
+ * days is one week; 30–59 days is one month).
  */
 function plural(count: number, unit: string): string {
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`;

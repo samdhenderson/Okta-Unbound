@@ -1,16 +1,9 @@
 /**
- * App-level tests for the single context engine (ADR-0058, `D-062`).
+ * App-level tests for the single context engine (`D-062`).
  *
- * `App` used to run two independent `useOktaTabContext` instances — a
- * group-specific one feeding every tab's `targetTabId`/`oktaOrigin`, and a
- * page-classifying one feeding the `ContextBar` masthead. Each registered its own
- * `chrome.tabs.onUpdated` listener and sent its own `getOktaOrigin` plus its own
- * entity probes on every navigation.
- *
- * This case pins what the merge bought: **one** listener and **one** origin
- * resolution per navigation, with detection still landing on the new entity
- * afterwards. Nothing in the panel suspends the engine, so "does it keep
- * probing?" has one answer in every state.
+ * These pin **one** `chrome.tabs.onUpdated` listener and **one** origin resolution
+ * per navigation, with detection landing on the new entity afterwards. Nothing in
+ * the panel suspends the engine.
  *
  * Message passing is chrome-based, so MSW does not apply; the chrome surface is
  * mocked the way `App.tabpersistence.test.tsx` does, and `idb` is faked because
@@ -122,8 +115,7 @@ describe('App context engine', () => {
     // ContextBar — the same detection the feature tabs' target tab comes from.
     expect(await screen.findByText('Engineering')).toBeInTheDocument();
 
-    // Two engines meant two listeners and two `getOktaOrigin` round trips for this
-    // one boot; one engine means one of each.
+    // One engine means one listener and one `getOktaOrigin` round trip per boot.
     expect(updateListeners()).toHaveLength(1);
     expect(originCalls()).toBe(1);
 

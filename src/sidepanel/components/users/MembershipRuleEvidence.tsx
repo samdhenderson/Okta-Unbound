@@ -4,16 +4,11 @@
  * rule, the profile attributes its condition reads, and the condition itself
  * explained clause by clause against the user.
  *
- * It deliberately carries **no caption**. The row's verdict badge already says
- * how much the attribution is worth, and repeating that phrase once per rule was
- * how this surface used to read — three hedges stacked down one row for a single
- * hedged answer.
+ * It carries **no caption**: the row's verdict badge already says how much the
+ * attribution is worth, and repeating that once per rule stacks hedges.
  *
- * ## Security
- *
- * Rule names and condition text are untrusted, end-user-controllable Okta data.
- * They are rendered as escaped React text and never logged, and the condition is
- * read by the shared rule parser rather than by a regex or `eval` (ADR-0017).
+ * Rule names and condition text are untrusted Okta data — rendered as escaped
+ * React text, and read by the shared rule parser rather than a regex or `eval`.
  */
 import React from 'react';
 import type jsep from 'jsep';
@@ -40,16 +35,12 @@ function isExpressionNode(value: unknown): value is jsep.Expression {
 /**
  * Collect the `user.*` profile attributes a parsed condition reads.
  *
- * Walks the AST rather than pattern-matching the text. That is not fussiness:
- * `user.department == "user.title"` names **one** attribute, and any regex over
- * the expression — or over a clause's reconstructed `expressionText` — reports
+ * Walks the AST rather than pattern-matching the text: `user.department ==
+ * "user.title"` names **one** attribute, and any regex over the expression reports
  * two. The tree comes from `parseRuleExpression`, the same memoised parse the
- * evaluator and the clause explainer use, so no second parser exists to drift
- * and the chips cannot disagree with the condition rendered beneath them.
+ * evaluator and the clause explainer use.
  *
- * @param node - The node to walk.
  * @param found - Accumulator, in first-appearance order.
- * @param depth - Current recursion depth.
  */
 function collectUserAttributes(node: jsep.Expression, found: Set<string>, depth: number): void {
   if (depth > MAX_WALK_DEPTH || found.size >= MAX_ATTRIBUTE_CHIPS) return;
@@ -81,13 +72,10 @@ function collectUserAttributes(node: jsep.Expression, found: Set<string>, depth:
 }
 
 /**
- * The profile attributes one condition reads, in the order it reads them.
+ * The profile attributes one condition reads, in the order it reads them. An
+ * unparseable condition yields **no** chips rather than an empty "Reads" row,
+ * which would state as fact that the rule reads nothing.
  *
- * An unparseable condition yields **no** chips rather than an empty "Reads"
- * row — the row would otherwise state as fact that the rule reads nothing, when
- * what actually happened is that it could not be read.
- *
- * @param expression - The rule's condition (untrusted Okta text).
  * @returns Attribute names without their `user.` prefix.
  */
 function conditionAttributes(expression: string): string[] {
@@ -98,8 +86,8 @@ function conditionAttributes(expression: string): string[] {
   try {
     collectUserAttributes(parsed.ast, found, 0);
   } catch {
-    // Defensive, mirroring the evaluator: a pathologically nested expression can
-    // exhaust the stack. Degrade to "no chips", never to a wrong list.
+    // A pathologically nested expression can exhaust the stack: degrade to
+    // "no chips", never to a wrong list.
     return [];
   }
   return [...found];
@@ -113,30 +101,20 @@ export interface RuleEvidenceProps {
   user?: OktaUser;
   /**
    * The same user's **complete** group list, so the ledger can resolve
-   * `isMemberOfAnyGroup` / `isMemberOfGroup*` instead of reporting them as
-   * "Cannot be determined". Threaded down from the pane that already holds the
-   * memberships, never rebuilt here — see
-   * {@link sidepanel/components/users/GroupMembershipsList}.
-   *
-   * **Absent is not empty.** Omitted, those clauses stay honestly unevaluated;
-   * a partial list would report groups the user *is* in as clauses they failed
-   * (ADR-0021).
+   * `isMemberOf*` instead of reporting "Cannot be determined". Threaded down from
+   * the pane, never rebuilt here. **Absent is not empty**: omitted, those clauses
+   * stay honestly unevaluated, where a partial list would report groups the user
+   * *is* in as clauses they failed.
    */
   groupContext?: RuleGroupContext;
   /**
-   * Names the group ids {@link groupContext} cannot — the ones this user is not
-   * a member of, which is usually the group the reader most needs named. Passed
-   * straight through to the ledger; see its own prop for why the two sources
-   * are both needed.
+   * Names the group ids {@link groupContext} cannot — the ones this user is not a
+   * member of. Passed straight through to the ledger.
    */
   resolveGroupName?: GroupNameResolver;
 }
 
-/**
- * One attributed rule: a link to it, what its condition reads, and the condition.
- *
- * @param props - See {@link RuleEvidenceProps}.
- */
+/** One attributed rule: a link to it, what its condition reads, and the condition. */
 const MembershipRuleEvidence: React.FC<RuleEvidenceProps> = ({
   rule,
   user,

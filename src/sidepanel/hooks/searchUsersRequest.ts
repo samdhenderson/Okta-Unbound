@@ -2,16 +2,9 @@
  * @module sidepanel/hooks/searchUsersRequest
  * @description Scheduler-routed Okta user search with the multi-strategy fallback.
  *
- * §8: reproduces the content script's former `searchUsers` handler in the side
- * panel, issuing each fetch through the rate-limited scheduler (`makeApiRequest`)
- * at the `interactive` priority so a type-ahead search stays snappy. The
- * 1–3 request fallback chain and the `{ success, data, count }` result shape are
- * preserved from `content/userHandlers.ts` so consumers are unchanged, with one
- * correction: the second strategy now sends a real SCIM expression. The ported
- * handler passed the bare query as `search=<term>`, which Okta rejects as a
- * malformed filter — so the only name-aware strategy was `q=`, whose per-field
- * prefix match cannot see a middle-of-name substring or a "First Last" query.
- * When it missed, the remaining fallback could only match an exact email.
+ * Each fetch goes through the rate-limited scheduler (`makeApiRequest`) at `interactive`
+ * priority so a type-ahead search stays snappy. The 1–3 request fallback chain and the
+ * `{ success, data, count }` result shape are what consumers depend on.
  */
 
 import type { OktaUser } from '../../shared/types';
@@ -40,26 +33,20 @@ const SEARCHED_FIELDS = [
 ] as const;
 
 /**
- * Quote a value as a SCIM string literal, escaping the two characters that would
- * otherwise terminate or corrupt it. Okta search expressions are end-user input
- * here (whatever was typed in the search box), so this is what keeps a stray `"`
- * from turning into a malformed — or attacker-shaped — filter.
- *
- * @param value - The raw value to embed.
- * @returns The value wrapped in double quotes with `\` and `"` escaped.
+ * Quote a value as a SCIM string literal. The query is end-user input, so escaping `\`
+ * and `"` is what keeps a stray quote from becoming a malformed — or attacker-shaped —
+ * filter.
  */
 function scimString(value: string): string {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
 /**
- * Build the SCIM expression for strategy 2: the whole query as a prefix of any one
- * of {@link SEARCHED_FIELDS}, plus — when the query is more than one word — a
- * first-token/last-token pair so a typed "Ada Lovelace" matches a user whose first
- * and last names each hold one half of it (no single field contains both).
+ * Build the SCIM expression for strategy 2: the whole query as a prefix of any one of
+ * {@link SEARCHED_FIELDS}, plus — for a multi-word query — a first-token/last-token pair,
+ * since no single field holds both halves of "Ada Lovelace".
  *
- * @param query - The trimmed search text.
- * @returns An unencoded SCIM expression suitable for the `search` query parameter.
+ * @returns An unencoded SCIM expression for the `search` query parameter.
  */
 function nameSearchExpression(query: string): string {
   const clauses = SEARCHED_FIELDS.map((field) => `${field} sw ${scimString(query)}`);
@@ -75,17 +62,13 @@ function nameSearchExpression(query: string): string {
 }
 
 /**
- * Search Okta users through the scheduler, trying up to three strategies in order:
- * a flexible `q=` match, then a `search=` SCIM expression that prefix-matches the
- * name, login and email fields (see {@link nameSearchExpression}), then — only when
- * the query looks like an email and nothing matched yet — an exact `profile.email`
- * filter. The first strategy that returns results wins; each request runs at
- * `interactive` priority.
+ * Search Okta users through the scheduler, trying up to three strategies in order: a
+ * flexible `q=` match, then a `search=` SCIM expression over the name, login and email
+ * fields, then — only when the query looks like an email and nothing matched — an exact
+ * `profile.email` filter. The first strategy with results wins.
  *
- * @param makeApiRequest - `useOktaApi().makeApiRequest`, routing via the background scheduler.
- * @param rawQuery - The (untrimmed) search text.
- * @returns `{ success: true, data, count }` on success, or `{ success: false, error }`
- *   if a request throws (matching the former handler's swallow-and-report behavior).
+ * @returns `{ success: true, data, count }`, or `{ success: false, error }` if a request
+ *   throws.
  */
 export async function searchUsersRequest(
   makeApiRequest: MakeApiRequest,

@@ -61,10 +61,8 @@ const noPoliciesState = (onLoad: () => void) => (
 /**
  * Renders the loading / empty / populated states of the auth policies list.
  *
- * `memo`ised on a default shallow prop compare, which holds because the tab passes a
- * `useMemo`d `policies` array, `useCallback`ed `onLoad`, and a `loadRules` taken from
- * the memoized `useOktaApi` facade. Without it every keystroke in the tab's search
- * box re-rendered the whole card list.
+ * `memo`ised on the default shallow compare — without it every keystroke in the
+ * tab's search box re-renders the whole card list.
  */
 const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function PoliciesListPanel({
   isLoading,

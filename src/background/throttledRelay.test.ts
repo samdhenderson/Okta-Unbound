@@ -1,11 +1,7 @@
 /**
- * Tests for createThrottledRelay — the leading-edge + trailing-flush throttle
- * used to rate-limit `schedulerStateChanged` rebroadcasts.
- *
- * Contract: first value after a quiet period sends immediately; values inside
- * the window coalesce into one trailing flush carrying only the latest value;
- * an urgent value (per `isUrgent`, e.g. a status transition) flushes
- * immediately even mid-window.
+ * Tests for createThrottledRelay: the first value after a quiet period sends
+ * immediately, values inside the window coalesce into one trailing flush carrying
+ * the latest value, and an urgent value flushes immediately even mid-window.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createThrottledRelay } from './throttledRelay';

@@ -3,29 +3,14 @@
  * @description The History tab: what the extension has done, and — for a profile
  * write — the way back.
  *
- * The viewer owns three things and delegates everything else: the history it
- * reads from `chrome.storage`, which row is open, and which destructive action
- * is awaiting confirmation. A row is {@link AuditLogRow}; an undo confirmation
- * is {@link AuditLogUndoModal}; the undo itself is `useUndoAction`.
+ * The viewer owns three things and delegates everything else: the history it reads
+ * from `chrome.storage`, which row is open, and which destructive action is awaiting
+ * confirmation. A row is {@link AuditLogRow}; an undo confirmation is
+ * {@link AuditLogUndoModal}; the undo itself is `useUndoAction`.
  *
- * ## Why this is a rewrite
- *
- * The row it replaced was a `<div onClick>` with no `role` and no
- * `aria-expanded`, so it was never keyboard reachable — and an Undo `<button>`
- * inside a click-handling `div` nests interactive elements. Rebuilding the row
- * also retired the file's `confirm()` (Clear History is now the shared `Modal`,
- * which brings `role="dialog"`, a focus trap, focus restore and Escape) and the
- * ungated `chrome.storage.onChanged` listener, which a hidden tab must not
- * register (ADR-0018).
- *
- * Security: every string in this history — user names, emails, group and rule
- * names, attribute names and values — is tenant PII. It is rendered through
- * React's escaping and this component logs nothing at all.
- *
- * The top-level stack, the summary bar's interior and the row list's own gap
- * all consume the `--sp-rung`/`--sp-card` spacing roles (ADR-0048): each row
- * is its own small card, so the gap between them is card-to-card (`rung`),
- * not the tighter chip/pill gap.
+ * Security: every string in this history — user names, emails, group and rule names,
+ * attribute names and values — is tenant PII, rendered through React's escaping.
+ * This component logs nothing.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { UndoAction } from '../../shared/undoTypes';
@@ -51,10 +36,9 @@ export interface AuditLogViewerProps {
    */
   targetTabId?: number | null;
   /**
-   * Whether the History tab is the visible one. Tabs stay mounted (ADR-0018),
-   * so a hidden viewer registers no `chrome.storage` listener; becoming active
-   * re-reads the history to pick up anything it missed. Defaults to `true` so
-   * the component renders standalone in a story.
+   * Whether the History tab is the visible one. A hidden viewer registers no
+   * `chrome.storage` listener; becoming active re-reads the history to pick up
+   * anything it missed. Defaults to `true` so a story can render it standalone.
    */
   isActive?: boolean;
 }
@@ -87,11 +71,9 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
     setRequestEntries(requestLog.entries);
   }, []);
 
-  // One effect for both the read and the subscription: a tab that is not
-  // listening must re-read when it becomes active, or it renders whatever the
-  // history looked like when it was last visible. Both storage keys are
-  // watched regardless of `verbose` so toggling it on shows current data
-  // immediately, with no extra fetch.
+  // One effect for both the read and the subscription: a tab that is not listening
+  // must re-read when it becomes active. Both storage keys are watched regardless of
+  // `verbose`, so toggling it on shows current data with no extra fetch.
   useEffect(() => {
     if (!isActive) return;
     refresh();

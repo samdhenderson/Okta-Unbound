@@ -15,8 +15,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'The raw-condition view `ClauseLedger` shows behind its "Raw expression" toggle: the tenant\'s own EL text in a recessed well, plus a footer stating the whole-expression resolved value.\n\n' +
-          'The footer never rounds "cannot tell" to `false` — an `unevaluable` result states the reason sentence in place of a value.',
+          'The raw-condition view `ClauseLedger` shows behind its "Raw expression" toggle: ' +
+          "the tenant's own EL text in a recessed well, plus a footer stating the " +
+          'whole-expression resolved value. The footer never rounds "cannot tell" to ' +
+          '`false` — an `unevaluable` result states the reason in place of a value.',
       },
     },
   },
@@ -57,11 +59,7 @@ export const Unevaluable: Story = {
   },
 };
 
-/**
- * No `result` at all — a caller with no user in scope to evaluate against, such
- * as `RuleDetailView` browsing a rule with nobody picked. The footer row is
- * absent entirely, never a placeholder or a dash.
- */
+/** No user in scope to evaluate against: the footer row is absent, never a dash. */
 export const NoEvaluation: Story = {
   args: { result: undefined },
 };

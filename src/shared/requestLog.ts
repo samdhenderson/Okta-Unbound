@@ -3,34 +3,18 @@
  * @description Persists a rolling, verbose log of every Okta API request made,
  * grouped by the human-readable reason a caller gave.
  *
- * The background service worker's {@link ApiScheduler} is the single point
- * every request passes through — both side-panel-initiated calls and the
- * background's own org inventory sync — so it is also the only place that can
- * see the whole traffic picture. `recordRequest` is called once per settled
- * request (final success, or final failure after retries are exhausted — a
- * mid-flight retry is not itself recorded). Requests sharing a reason are
- * folded into one open batch instead of one row per request; a batch flushes
- * to storage only when {@link flushAllPending} is called, which the scheduler
- * does at the exact moment it goes fully idle (see `apiScheduler.ts`'s
- * `drainQueue`) — the same moment it lets the MV3 service worker suspend. That
- * makes flushing tied to a real lifecycle event instead of an independent
- * timer, so an open batch is never silently lost to worker suspension.
+ * `recordRequest` is called once per settled request (final success, or final
+ * failure after retries) and folds it into an open batch keyed by reason. A
+ * batch reaches storage only via {@link flushAllPending}, which the scheduler
+ * calls the moment it goes fully idle — the same moment the MV3 worker may
+ * suspend, so an open batch is never lost to suspension. Entries live in
+ * `chrome.storage.local` under `apiRequestLog`, newest-first, capped at
+ * {@link MAX_REQUEST_LOG_SIZE}; one batch occupies one slot regardless of size.
  *
- * Entries persist to `chrome.storage.local` under `apiRequestLog`,
- * newest-first, capped at {@link MAX_REQUEST_LOG_SIZE} — a batch of any size
- * still occupies exactly one slot, matching how `shared/undoManager` caps its
- * own history. Endpoint strings are redacted with `shared/utils/redact` before
- * they ever reach storage, since an admin-typed search/filter query string can
- * carry PII.
- *
- * A request coalesced onto an in-flight identical GET (`ApiScheduler`'s
- * dedup) is not separately recorded here — only the leader that actually hit
- * the network is. Known, minor limitation: a joined waiter's own reason does
- * not get its own audit entry.
- *
- * @see {@link recordRequest}
- * @see {@link flushAllPending}
- * @see {@link getRequestLog}
+ * Endpoint strings are redacted with `shared/utils/redact` before reaching
+ * storage, because an admin-typed query string can carry PII. A GET coalesced
+ * onto an in-flight identical GET is not separately recorded; only the leader
+ * that hit the network is.
  */
 
 import { createLogger } from './utils/logger';
@@ -57,11 +41,9 @@ export const MAX_LOGGED_ENDPOINTS = 20;
 const FALLBACK_REASON = 'Unlabeled request';
 
 /**
- * Bounds a `reason` string so a malformed/huge value can't bloat storage.
- * Enforced here too, not only at `background/index.ts`'s message boundary —
- * `recordRequest` is also reachable from trusted-but-fallible internal
- * callers (the background's own org-inventory sync), so the guarantee should
- * not depend on every caller having gone through that one message handler.
+ * Bounds a `reason` string so a malformed or huge value can't bloat storage.
+ * Enforced here as well as at the background message boundary, because
+ * `recordRequest` is also reachable from internal callers.
  */
 const MAX_REASON_LENGTH = 80;
 

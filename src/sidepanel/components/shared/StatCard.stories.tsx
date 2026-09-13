@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import StatCard from './StatCard';
 import Button from './Button';
 
@@ -16,22 +16,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Single metric tile — an uppercase title, a large value, and an optional ' +
-          'top-right icon — used to build the Overview stat grids.\n\n' +
-          'Presentational only. Numeric values are localized with thousands separators; ' +
-          'string values render verbatim. The `color` prop selects a semantic icon/border ' +
-          'token set (`primary`, `success`, `warning`, `danger`, `neutral`). Passing ' +
-          '`onClick` turns the whole card into a real button — `role="button"`, a tab ' +
-          'stop, Enter/Space, and the shared `.press` depress + `.lift` hover elevation ' +
-          '(ADR-0046/ADR-0047).\n\n' +
-          'A card can opt into `countUp`, which interpolates a numeric value up to its ' +
-          'figure over `--dur-tell` when it first resolves and whenever it changes — the ' +
-          'motion that says "this number just arrived" rather than "this was always here". ' +
-          'It never fires on an incidental re-render, and is instant under ' +
-          '`prefers-reduced-motion`. The value is always rendered with `tabular-nums`, so ' +
-          'the card cannot twitch as the digits change. The same opt-in also tints the ' +
-          'settled figure `text-success-text` for a beat, easing back over `--dur-tell` — ' +
-          'a refreshed number that silently swapped is a missed event.',
+          'Single metric tile — an uppercase title, a large value, and an optional top-right ' +
+          'icon — used to build the Overview stat grids. Numeric values are localized with ' +
+          'thousands separators; `color` selects the semantic icon/border token set; passing ' +
+          '`onClick` turns the whole card into a real button (a tab stop, Enter/Space).\n\n' +
+          '`countUp` interpolates a numeric value up to its figure when it resolves or ' +
+          'changes, and tints the settled figure for a beat — it never fires on an incidental ' +
+          're-render and is instant under `prefers-reduced-motion`.',
       },
     },
   },
@@ -123,8 +114,8 @@ export const ErrorState: Story = {
 };
 
 /**
- * Clickable card — a real activatable button (`role="button"`, a tab stop,
- * Enter/Space), not a mouse-only `onClick` on a `<div>`.
+ * Clickable card — a real activatable button, so a pointer click and a keyboard
+ * Enter both reach the handler.
  */
 export const Clickable: Story = {
   args: {
@@ -132,29 +123,37 @@ export const Clickable: Story = {
     value: 999,
     icon: 'chart',
   },
+  play: async ({ args, canvasElement }) => {
+    const card = within(canvasElement).getByRole('button', { name: /Click me/ });
+
+    await userEvent.click(card);
+    await expect(args.onClick).toHaveBeenCalledTimes(1);
+
+    card.focus();
+    await expect(card).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onClick).toHaveBeenCalledTimes(2);
+  },
 };
 
-/**
- * Hover state of a clickable card (forced via the pseudo-states addon): the
- * border darkens and `.lift` cross-fades in its shadow.
- */
+/** Hover state of a clickable card (forced via the pseudo-states addon). */
 export const ClickableHover: Story = {
   ...Clickable,
+  play: undefined,
   parameters: { pseudo: { hover: true } },
 };
 
 /** Focus-visible state of a clickable card (forced via the pseudo-states addon). */
 export const ClickableFocus: Story = {
   ...Clickable,
+  play: undefined,
   parameters: { pseudo: { focusVisible: true } },
 };
 
-/**
- * Pressed state of a clickable card (forced via the pseudo-states addon):
- * `.press`'s `scale(.955)` depress plus `active:brightness-90` (ADR-0046).
- */
+/** Pressed state of a clickable card (forced via the pseudo-states addon). */
 export const ClickablePressed: Story = {
   ...Clickable,
+  play: undefined,
   parameters: { pseudo: { active: true } },
 };
 
@@ -168,12 +167,9 @@ export const LargeNumber: Story = {
 };
 
 /**
- * `countUp` motion showcase: the figure counts from zero over `--dur-tell` on an
- * ease-out curve, the way a stat card behaves the moment its data resolves.
- *
- * Motion is opted back **on** for this story (the global decorator switches it off
- * everywhere else so the story suite stays deterministic), so it deliberately
- * carries no `play` function.
+ * `countUp` motion showcase: the figure counts from zero the way a stat card behaves
+ * the moment its data resolves. Motion is opted back on for this story, so it
+ * deliberately carries no `play` function.
  */
 export const CountUp: Story = {
   parameters: { motion: 'on' },
@@ -200,13 +196,8 @@ const RefreshDemo: React.FC<React.ComponentProps<typeof StatCard>> = (args) => {
 };
 
 /**
- * A value that changes *after* mount — a refresh, not merely the initial resolve.
- * `justResolved` (ADR-0046) only lights up on a genuine change, never on mount, so
- * this is the shape that shows the `text-success-text` tint the `CountUp` story
- * above cannot: it mounts already resolved, with nothing yet to compare against.
- *
- * Motion is opted back on, same as `CountUp`, so click "Refresh" to watch the
- * figure count to its new value while tinted green, then ease back to neutral.
+ * A value that changes *after* mount — a refresh, not the initial resolve. Click
+ * "Refresh" to watch the figure count to its new value, tinted, then ease back.
  */
 export const Refreshed: Story = {
   parameters: { motion: 'on' },
@@ -216,6 +207,11 @@ export const Refreshed: Story = {
     color: 'primary',
     icon: 'users',
     countUp: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(canvas.getByText('4,957')).toBeInTheDocument());
   },
 };
 

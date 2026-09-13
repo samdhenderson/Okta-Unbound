@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type ReactElement } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import GroupListItem from './GroupListItem';
 import { resetEntityCache } from '../../cache/entityCache';
@@ -144,11 +145,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'One compact, scannable row in the groups list, built around a single question: *where do this group’s members come from?*\n\n' +
-          'The identity line under the name is the Okta description, falling back to the group id when it is blank (they frequently are). The signal line folds the old members/rules/dates strip into the state encoding: the member-source meter, the exact member count, and the rule/push facts — with "fed by" (rules that assign into the group) and "used in" (rules that merely test membership) kept deliberately apart.\n\n' +
-          '**The meter never fetches.** Computing a split costs `ceil(N/200)` member requests, so the row renders one only when it is already banked in the session cache by the Group Detail view; otherwise it says "Source not analyzed" and offers an explicit analyze action.\n\n' +
-          'Two open affordances with two accessible names: the chevron (`Expand`/`Collapse`, a real disclosure button with `aria-expanded`/`aria-controls`) opens an inline preview, and the row body (`View group details`) drills into the detail view. The checkbox and action icons appear on hover, on `:focus-within`, and permanently on touch; a selected checkbox never hides.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs) · [Cache](?path=/docs/internals-cache--docs)',
+          'One compact row in the groups list, built around a single question: where do this group’s members come from? The signal line carries the member-source meter, the member count, and the rule and push facts — with "fed by" (rules that assign into the group) and "used in" (rules that merely test membership) kept apart.\n\n' +
+          '**The meter never fetches.** A split costs `ceil(N/200)` member requests, so the row renders one only when the Group Detail view has already banked it; otherwise it says "Source not analyzed" and offers an explicit analyze action. Two open affordances carry two names: the chevron expands an inline preview, the row body drills into the detail view.',
       },
     },
   },
@@ -196,19 +194,17 @@ export const OneFeedingRule: Story = {
 };
 
 /**
- * Two feeding rules *and* three rules that reference the group in a condition.
- * The old row summed these into one "5 rules" badge; they answer different
- * questions, so they stay separate facts.
+ * Two feeding rules *and* three rules that reference the group in a condition: different
+ * questions, so they stay separate facts rather than one summed badge.
  */
 export const MultipleRuleRelationships: Story = {
   args: { group: multiRuleGroup },
 };
 
 /**
- * The meter, from a split already computed by the detail view. 90 of the 380
- * rule-managed members could not be confirmed client-side, so they render as a
- * third *Indeterminate* segment carved **out of** the rule-managed bucket —
- * never added alongside it.
+ * A split already computed by the detail view, where 90 of the 380 rule-managed members
+ * could not be confirmed client-side: an *Indeterminate* segment carved out of the
+ * rule-managed bucket, never added alongside it.
  */
 export const MeterWithIndeterminateMembers: Story = {
   args: { group: multiRuleGroup },
@@ -258,9 +254,8 @@ export const Selected: Story = {
 /** Expanded through the chevron, showing the inline record preview. */
 export const Expanded: Story = {
   args: { group: appGroup },
-  // The disclosure control names its group since `D-103`, so this play reads
-  // the name off `args` rather than hard-coding one: `ExpandedWithMeter` below
-  // reuses this exact function against a different group.
+  // The disclosure control names its group, so this play reads the name off `args`:
+  // `ExpandedWithMeter` below reuses this exact function against a different group.
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const { name } = args.group;
@@ -296,15 +291,44 @@ export const WithoutOpenDetail: Story = {
   args: { onOpenDetail: undefined },
 };
 
+/** A harness owning the selection, so ticking the row really selects it. */
+const SelectableRow = (): ReactElement => {
+  const [selected, setSelected] = useState(false);
+  return (
+    <GroupListItem
+      group={plainGroup}
+      selected={selected}
+      onToggleSelect={() => setSelected((current) => !current)}
+      onOpenDetail={fn()}
+      onAnalyzeSource={fn()}
+    />
+  );
+};
+
+/** Ticking the row's checkbox selects it; ticking again clears it. */
+export const Selecting: Story = {
+  render: () => <SelectableRow />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const checkbox = canvas.getByRole('checkbox', { name: `Select ${plainGroup.name}` });
+    await expect(checkbox).not.toBeChecked();
+
+    await userEvent.click(checkbox);
+    await expect(checkbox).toBeChecked();
+
+    await userEvent.click(checkbox);
+    await expect(checkbox).not.toBeChecked();
+  },
+};
+
 /** Hover state (forced): the checkbox and action icons fade in. */
 export const Hover: Story = {
   parameters: { pseudo: { hover: true } },
 };
 
 /**
- * Long name and description, exercising truncation. The name's `title` carries
- * the untruncated text, which is what makes it reachable on hover/focus once
- * `truncate` clips it at the 360px floor (I-011).
+ * Long name and description, exercising truncation: the name's `title` carries the
+ * untruncated text, so it stays reachable once `truncate` clips it at the 360px floor.
  */
 export const LongText: Story = {
   args: { group: longTextGroup },

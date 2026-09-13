@@ -1,18 +1,13 @@
 /**
  * @module shared/scheduler/apiScheduler
- * @description Centralized scheduler for all Okta API requests.
+ * @description Centralized scheduler for all Okta API requests, running in the
+ * background service worker.
  *
- * Runs in the background service worker and coordinates every Okta API call in the
- * extension to prevent rate limiting. It:
- * - Queues requests by priority (high &gt; normal &gt; low)
- * - Bounds concurrency globally **and per Okta rate-limit bucket**, so one
- *   family's fan-out cannot occupy every seat the extension has, and dispatches
- *   each request to the content script
- * - Parses rate-limit headers and enters cooldown near the limit, **per Okta
- *   rate-limit bucket** — an exhausted `/api/v1/apps` bucket stops app traffic
- *   without stopping a group lookup that has its own budget
- * - Auto-retries failures with exponential backoff
- * - Tracks metrics and broadcasts state to subscribers
+ * Queues by priority, bounds concurrency globally **and per Okta rate-limit
+ * bucket**, gates on parsed rate-limit headers per bucket, retries with
+ * exponential backoff, and broadcasts state to subscribers. Because gating and
+ * concurrency are per bucket, an exhausted `/api/v1/apps` budget stops app
+ * traffic without stopping a group lookup that has its own.
  *
  * @see {@link RateLimitDetector}
  */
@@ -39,27 +34,17 @@ import type {
 const log = createLogger('ApiScheduler');
 
 /**
- * The global ceiling this scheduler enforced before {@link
- * SchedulerConfig.maxConcurrentPerBucket} existed, and therefore the most
- * concurrent requests one Okta bucket has ever seen from this extension.
+ * Upper bound on the per-bucket cap derived for a caller who sets
+ * `maxConcurrent` but not {@link SchedulerConfig.maxConcurrentPerBucket}.
  *
- * It exists only as the clamp for a caller who raises `maxConcurrent` without
- * saying anything about the per-bucket cap. Such a caller has not asked for a
- * cap, so imposing the default 4 would apply a number they never wrote — but
- * letting the cap follow an arbitrary ceiling upward would let a one-line config
- * edit quietly exceed every build that has ever run. Clamping here does neither.
- *
- * Not a tuning knob: raising it re-opens exactly the hazard it closes.
+ * Not a tuning knob: raising it lets a one-line config edit seat more
+ * concurrent requests against a single Okta bucket than any build has run with.
  */
 const PRE_BUCKET_CAP_CEILING = 5;
 
 const DEFAULT_CONFIG: SchedulerConfig = {
-  // Ten total, four per bucket (ADR-0070 §2). The per-bucket number is below
-  // the five that shipped before it, so no single Okta bucket — the only thing
-  // Okta actually meters — can be hit harder than it was; the global number is
-  // raised so a background fan-out and a user's click are not competing for the
-  // same five seats. At 10, two saturated families still leave two seats for a
-  // third, and a third saturated family cannot exist.
+  // Ten total, four per bucket: a bucket is the only thing Okta meters, and at
+  // 10/4 two saturated families still leave two seats for a third.
   maxConcurrent: 10,
   maxConcurrentPerBucket: 4,
   minRemainingThreshold: 10, // Cooldown when <10% remaining
@@ -84,45 +69,27 @@ const GLOBAL_GATE = '*';
 const MAX_CANCELLED_PLANS = 64;
 
 /**
- * How long a bucket stays listed after its last request settled (ADR-0070 §5).
- *
- * Ten minutes outlives every clock that used to make a row vanish — the ~60s
- * header expiry and the 5-minute `PLAN_STALE_MS` reap — with margin, so the
- * row's disappearance is governed by one decision instead of three accidents.
- * It also spans roughly ten Okta rate-limit windows, so a reader can watch a
- * bucket they exhausted actually recover, while being short enough that a panel
- * left open over lunch is not still listing this morning's work.
+ * How long a bucket stays listed after its last request settled. Ten minutes
+ * outlives both the ~60s header expiry and the 5-minute `PLAN_STALE_MS` reap,
+ * so a row's disappearance is governed by this one value.
  */
 const BUCKET_MEMORY_MS = 10 * 60 * 1000;
 
 /**
  * How many settled buckets are remembered at once, least-recently-active
- * evicted first.
- *
- * The source reaches ten distinct `/api/v1/{resource}` families today, so 12
- * holds every family the extension can reach with room to spare: this is a
- * bound on the list the UI must render, not a rationing decision. It stays
- * regardless of that headroom, because `bucketOf` keys an unrecognised path
- * under itself and nothing guarantees the set of paths stays this small.
+ * evicted first. A bound on the list the UI must render: `bucketOf` keys an
+ * unrecognised path under itself, so the key space is not closed.
  */
 const MAX_REMEMBERED_BUCKETS = 12;
 
 /**
  * Statuses a *resolved* failure may be retried on.
  *
- * **429 only, deliberately.** `makeApiCall` resolves the content script's
- * failure object rather than throwing, so before `D-007c` a 429 took the success
- * path: counted as a success, reported to the caller as a generic failure, and
- * never routed into the one thing wired to backoff. 429 is the one status that
- * means *"the same request will work shortly"* — the session is live and Okta is
- * asking us to slow down.
- *
- * Nothing else is in here. **401** is an expired session, and retrying it is
- * only a slower way to fail (it is handled as suspension instead — ADR-0054).
- * **403** returns the same 403 forever. **5xx, including 503,** is not sanctioned
- * by ADR-0054 and would mean re-issuing a write whose fate this layer cannot
- * know, so it stays out until an ADR says otherwise; transport throws and
- * timeouts already reach {@link ApiScheduler.retryRequest} through the `catch`.
+ * 429 only: it is the one status meaning the same request will work shortly.
+ * A 401 is handled as session suspension instead, a 403 repeats forever, and a
+ * 5xx would mean re-issuing a write whose fate this layer cannot know.
+ * Transport throws and timeouts reach {@link ApiScheduler.retryRequest} via the
+ * `catch` instead.
  */
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429]);
 
@@ -144,43 +111,27 @@ export class ApiScheduler {
   > = new Map();
   private rateLimitDetector: RateLimitDetector;
   /**
-   * Declared-but-unspent work (`shared/scheduler/plan`).
-   *
-   * Advisory by construction: nothing here gates a dispatch. It exists so the
-   * Activity Bar can show the requests an operation *intends* to make alongside
-   * the headroom they will consume, instead of discovering a fifty-page walk
-   * one page at a time.
+   * Declared-but-unspent work (`shared/scheduler/plan`). Advisory by
+   * construction: nothing here gates a dispatch. It feeds the Activity Bar's
+   * view of what an operation intends to spend.
    */
   private plans: PlanRegistry;
   private config: SchedulerConfig;
   private status: SchedulerStatus = 'idle';
   /**
    * When each armed gate lifts, keyed by rate-limit bucket, plus
-   * {@link GLOBAL_GATE} for the most-restrictive-anywhere backstop.
-   *
-   * A gate is per-bucket because Okta's quotas are: exhausting `/api/v1/apps`
-   * says nothing about `/api/v1/groups`, and stalling the whole queue on it
-   * spent wall-clock the org was never asking for. The global entry survives
-   * alongside them for requests whose own bucket Okta has not reported on yet —
-   * see {@link gateKeyFor} — which is what keeps this from ever being *less*
-   * protective than the single cooldown it replaced.
+   * {@link GLOBAL_GATE} — the most-restrictive-anywhere backstop that governs a
+   * request whose own bucket Okta has not reported on (see {@link gateKeyFor}).
    */
   private cooldowns: Map<string, number> = new Map();
   /**
-   * Buckets that have gone quiet but are still worth listing, keyed by bucket,
-   * holding only when a request last settled there (ADR-0070 §5).
+   * Buckets that have gone quiet but are still worth listing, holding only when
+   * a request last settled there.
    *
-   * A bucket used to stop being reported the moment its queue, its plan and its
-   * header observation had all gone quiet — on three unrelated clocks, so the
-   * row for work the user had just watched vanished on a schedule nobody
-   * designed. This is the one decision that replaces those three accidents.
-   *
-   * **It retains the row's existence and nothing else.** No budget number is
-   * kept here, so a lapsed header reading can never be resurrected as a current
-   * one; {@link buildBucketStates} reads every count and every limit from the
-   * live sources exactly as before. Not persisted across a service-worker
-   * suspension either: the activity it describes did not survive that, and
-   * "active 30 seconds ago" after an eight-minute sleep would be a lie.
+   * It retains the row's existence and nothing else — no budget number is kept
+   * here, so a lapsed header reading can never be resurrected as a current one;
+   * {@link buildBucketStates} reads every count and limit from the live
+   * sources. Not persisted across a service-worker suspension.
    */
   private rememberedBuckets: Map<string, { lastActiveAt: number }> = new Map();
   private isPaused: boolean = false;
@@ -205,18 +156,10 @@ export class ApiScheduler {
 
   /**
    * Tabs whose Okta session the scheduler has watched expire, each holding the
-   * 401 failure that proved it (ADR-0054, `D-007b`).
+   * 401 failure that proved it (`D-007b`).
    *
-   * **Session state is scheduler state.** The content script sees one request at
-   * a time and has no queue to pause; the panel sees only the surfaces that
-   * happen to be mounted. The scheduler sees every request and is the only layer
-   * that can decline to send the next one, which is the whole of why the signal
-   * lives here.
-   *
-   * Keyed by tab because a tab is what holds a session: an admin with two orgs
-   * open has not lost both because one expired. (ADR-0054 phrases this per Okta
-   * *origin*; a request carries a `tabId` and not an origin, and one tab is one
-   * origin's session, so the tab is the available — and equivalent — key.)
+   * Keyed by tab because a tab holds one origin's session: an admin with two
+   * orgs open has not lost both because one expired.
    */
   private expiredSessions: Map<number, RequestFailure> = new Map();
 
@@ -240,27 +183,17 @@ export class ApiScheduler {
   /**
    * @param config - Partial overrides merged over `DEFAULT_CONFIG`.
    * @throws When `maxConcurrentPerBucket` is supplied and is not strictly
-   * between zero and the effective `maxConcurrent`. A per-bucket cap at or
-   * above the global ceiling is a cap that does nothing, and a config that
-   * declares one would be lying about what governs (ADR-0070 §2).
+   * between zero and the effective `maxConcurrent` — a cap at or above the
+   * global ceiling governs nothing.
    */
   constructor(config: Partial<SchedulerConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
 
     // A caller that moves the ceiling and says nothing about the per-bucket cap
-    // has not asked for one: the default 4 is stated relative to the default
-    // ceiling of 10, and carrying it onto a caller-chosen ceiling of 1 would
-    // impose a cap nobody wrote.
-    //
-    // Clamp rather than follow, and clamp to what has actually shipped. Letting
-    // the cap track the ceiling reproduces such a caller's pre-field behaviour
-    // only while the ceiling stays at or below PRE_BUCKET_CAP_CEILING; above it,
-    // following would seat *more* requests against one Okta bucket than any
-    // build ever has — `{ maxConcurrent: 20 }` would silently allow twenty, and
-    // take ADR-0070's safety claim with it. Clamping to the old ceiling keeps
-    // every existing caller (all of which pass 1 or 5) exactly non-binding while
-    // making a raised ceiling widen parallelism *across* buckets only, which is
-    // the entire point of the field.
+    // gets a derived one: the default 4 is stated relative to the default
+    // ceiling of 10, so it cannot simply be carried over. Clamping to
+    // PRE_BUCKET_CAP_CEILING means a raised ceiling widens parallelism *across*
+    // buckets only, never within one.
     if (config.maxConcurrent !== undefined && config.maxConcurrentPerBucket === undefined) {
       this.config.maxConcurrentPerBucket = Math.min(
         PRE_BUCKET_CAP_CEILING,
@@ -268,9 +201,8 @@ export class ApiScheduler {
       );
     }
 
-    // Only an *explicit* cap is validated: the derived one is this constructor's
-    // own doing and is clamped by construction, so it can never exceed either
-    // bound the check below exists to defend.
+    // Only an explicit cap is validated; the derived one is clamped by
+    // construction.
     if (config.maxConcurrentPerBucket !== undefined) {
       const { maxConcurrent, maxConcurrentPerBucket } = this.config;
       if (maxConcurrentPerBucket <= 0 || maxConcurrentPerBucket >= maxConcurrent) {
@@ -311,19 +243,16 @@ export class ApiScheduler {
     reason?: string,
     planId?: string,
   ): Promise<RequestResult> {
-    // A request belonging to a cancelled operation never enters the queue. This
-    // is the one place the ledger is authoritative rather than advisory: it
-    // decides whether an operation is still running, not how much it may spend.
+    // A request belonging to a cancelled operation never enters the queue — the
+    // one place the plan ledger is authoritative rather than advisory.
     if (planId && this.cancelledPlans.includes(planId)) {
       throw new OperationCancelledError();
     }
 
-    // The session behind this tab is known to be gone, and something is already
-    // out there finding out whether it came back. Settle against the fact we
-    // have instead of spending another request discovering it again — this is
-    // the "thirty failed requests" half of `D-007b`. It is settled, not
-    // rejected: callers already handle a `RequestResult` failure, and this is
-    // the same failure the session's own 401 produced.
+    // The session behind this tab is known to be gone and a probe is already
+    // out. Settle against the known 401 rather than spending a request to
+    // rediscover it (`D-007b`); settled, not rejected, because callers already
+    // handle a `RequestResult` failure.
     const expired = this.expiredSessions.get(tabId);
     if (expired && !this.canProbe(tabId)) {
       return this.sessionExpiredFailure(expired);
@@ -331,8 +260,7 @@ export class ApiScheduler {
 
     const dedupKey = this.getGetDedupKey(method, endpoint, tabId);
 
-    // Coalesce an identical in-flight/queued GET: attach to the leader's result
-    // instead of issuing a second fetch. Reads are idempotent, so this is safe.
+    // Coalesce an identical in-flight/queued GET onto the leader's result.
     if (dedupKey) {
       const existing = this.coalescableGets.get(dedupKey);
       if (existing) {
@@ -388,10 +316,8 @@ export class ApiScheduler {
       // Restart the fallback interval if the idle scheduler stopped it.
       this.startProcessing();
 
-      // Kick the drain event-driven so a request scheduled while the scheduler
-      // is idle dispatches immediately instead of waiting for the 50ms fallback
-      // tick. Deferred one microtask so a synchronous burst of schedules is
-      // fully enqueued (and priority-ordered) before the first dispatch.
+      // Deferred one microtask so a synchronous burst of schedules is fully
+      // enqueued (and priority-ordered) before the first dispatch.
       void Promise.resolve().then(() => this.processQueue());
 
       log.debug('Scheduled request:', {
@@ -405,21 +331,16 @@ export class ApiScheduler {
   }
 
   /**
-   * Coalescing key for an idempotent GET, or `null` for methods that must not be
-   * de-duplicated (mutations). Includes the full endpoint so differing query
-   * strings stay distinct, and the tabId so identical paths issued against
-   * different Okta tabs (different orgs, different sessions) never share one
-   * response.
+   * Coalescing key for an idempotent GET, or `null` for mutations. Includes the
+   * full endpoint so query strings stay distinct, and the tabId so identical
+   * paths against different orgs never share one response.
    */
   private getGetDedupKey(method: string, endpoint: string, tabId: number): string | null {
     return method.toUpperCase() === 'GET' ? `GET ${tabId} ${endpoint}` : null;
   }
 
-  /**
-   * Add request to queue with priority ordering
-   */
+  /** Insert into the queue in priority order (interactive > high > normal > low). */
   private addToQueue(request: QueuedRequest): void {
-    // Insert based on priority (interactive > high > normal > low)
     const priorityOrder = { interactive: 0, high: 1, normal: 2, low: 3 };
     const requestPriorityValue = priorityOrder[request.priority];
 
@@ -434,9 +355,7 @@ export class ApiScheduler {
     this.queue.splice(insertIndex, 0, request);
   }
 
-  /**
-   * Start the processing loop
-   */
+  /** Start the fallback processing loop, if it is not already running. */
   private startProcessing(): void {
     if (this.processingInterval) return;
 
@@ -462,18 +381,16 @@ export class ApiScheduler {
     }
   }
 
-  /**
-   * Stop the processing loop
-   */
+  /** Stop the processing loop. */
   stop(): void {
     this.stopProcessing();
   }
 
   /**
-   * Process queued requests: drain the queue event-driven, filling every free
-   * `maxConcurrent` slot in one pass. Invoked on schedule and on settle (with
-   * the 50ms interval as a fallback); the re-entrancy guard makes concurrent
-   * invocations loop the running drain once more instead of double-dispatching.
+   * Drain the queue, filling every free `maxConcurrent` slot in one pass.
+   * Invoked on schedule and on settle, with the 50ms interval as a fallback;
+   * the re-entrancy guard makes a concurrent invocation loop the running drain
+   * once more instead of double-dispatching.
    */
   private processQueue(): void {
     if (this.isProcessing) {
@@ -521,19 +438,9 @@ export class ApiScheduler {
    * Which gate governs this request, and whether Okta has actually reported on
    * the bucket it belongs to.
    *
-   * **A bucket Okta has spoken about answers for itself.** That is the whole
-   * point: `/api/v1/apps` running out says nothing about `/api/v1/groups`, and
-   * gating groups on it spent wall-clock the org was never asking for.
-   *
-   * **A bucket Okta has said nothing about falls back to the most-restrictive
-   * observation anywhere.** Not because that is the real constraint — it isn't —
-   * but because an unobserved family has no budget of its own to plead, and the
-   * conservative reading is the only honest one available. This is also what
-   * keeps the change from ever being weaker than the single cooldown it
-   * replaced: before the first response from a family, it behaves exactly as
-   * before.
-   *
-   * @param request - The candidate request.
+   * An observed bucket answers for itself. An unobserved one falls back to the
+   * most-restrictive observation anywhere, since it has no budget of its own to
+   * plead.
    */
   private gateKeyFor(request: QueuedRequest): { key: string; observed: boolean } {
     const bucket = bucketOf(request.endpoint);
@@ -543,10 +450,6 @@ export class ApiScheduler {
 
   /**
    * How many in-flight requests belong to a bucket right now.
-   *
-   * The scan is over at most `maxConcurrent` entries, and `activeRequests`
-   * already carries each request's endpoint — this is the same filter
-   * {@link buildBucketStates} performs, so it is not new bookkeeping.
    *
    * @param bucket - A bucket key from `bucketOf`.
    */
@@ -561,10 +464,9 @@ export class ApiScheduler {
   /**
    * May this request dispatch right now?
    *
-   * An `interactive` request may jump the soft gate — but only while the budget
-   * governing it has genuine hard headroom left, so it can never force a 429
-   * (see {@link RequestPriority}). It does **not** jump the per-bucket
-   * concurrency cap, any more than it jumps `maxConcurrent`.
+   * An `interactive` request may jump the soft gate, but only while the budget
+   * governing it has hard headroom left, so it can never force a 429 (see
+   * {@link RequestPriority}). It does not jump the per-bucket concurrency cap.
    *
    * @param request - A queued candidate.
    * @returns `'go'` to dispatch, `'gated'` to skip it and try the next queued
@@ -577,37 +479,25 @@ export class ApiScheduler {
     const ownBucket = bucketOf(request.endpoint);
     const inFlightHere = this.activeInBucket(ownBucket);
 
-    // The per-bucket seat cap, keyed on the endpoint's real bucket whether or
-    // not Okta has reported on it — deliberately unlike {@link gateKeyFor},
-    // which pools an unobserved family under the global gate. The gate asks
-    // whether there is budget, which an unobserved family cannot answer for
-    // itself; this asks how many seats one family may hold, which has nothing
-    // to do with observation. Pooling unobserved families under one cap would
-    // be worst at exactly the wrong moment: cold start, before any headers
-    // exist, when several families are fanning out at once. (ADR-0070 §3.)
+    // The seat cap is keyed on the endpoint's real bucket whether or not Okta
+    // has reported on it — unlike {@link gateKeyFor}, which pools unobserved
+    // families under the global gate. How many seats one family may hold does
+    // not depend on observation, and pooling would bite hardest at cold start.
     //
-    // Checked ahead of the interactive bypass because it is a seat limit and
-    // not a soft rate-limit gate: a bucket's cap is the one guarantee that no
-    // Okta family is hit harder than before, and an exemption would hole it.
+    // Checked ahead of the interactive bypass: this is a seat limit, not a soft
+    // rate-limit gate, and it admits no exemption.
     if (inFlightHere >= this.config.maxConcurrentPerBucket) return 'gated';
 
     if (request.priority === 'interactive' && !this.rateLimitDetector.isLimitExceeded(bucket)) {
       return 'go';
     }
 
-    // An armed gate stays armed — a request that finds one simply waits, and a
-    // request governed by a different gate gets its turn instead.
     if (this.isGated(key)) return 'gated';
 
     // In-flight requests have spent budget no header has counted yet, so they
-    // are subtracted from `remaining` before the comparison — charged to the
-    // budget that will actually pay them. An **observed** bucket is charged its
-    // own in-flight count, because we do now know which bucket each in-flight
-    // request belongs to; charging it the global total would subtract ten
-    // requests spread across three families from every family's remaining
-    // budget and cool buckets down for traffic they never carried. The
-    // **global backstop** keeps the full charge, because there the pessimism is
-    // honest: an unobserved family really might be the one paying. (ADR-0070 §4.)
+    // are subtracted from `remaining` before the comparison. An observed bucket
+    // is charged only its own in-flight count; the global backstop is charged
+    // the full total, since any unobserved family might be the one paying.
     const inFlightCharge = observed ? inFlightHere : this.activeRequests.size;
 
     if (
@@ -626,20 +516,15 @@ export class ApiScheduler {
   /**
    * One drain pass: dispatch queued requests until the concurrency cap, an
    * empty queue, or every remaining request being gated stops it. Every gate is
-   * re-evaluated per dispatch so a multi-dispatch drain can never overshoot
-   * what the single-dispatch tick would have allowed.
+   * re-evaluated per dispatch, so a multi-dispatch drain can never overshoot
+   * what a single-dispatch tick would allow.
    *
-   * Unlike the single-gate version this replaces, a gated request at the head
-   * does **not** end the pass. The queue is scanned in its existing priority
-   * order and the first dispatchable request wins, so a cooling-down
-   * `/api/v1/apps` fan-out no longer holds up a `/api/v1/groups` lookup that has
-   * its own untouched budget. Priority order is otherwise unchanged: a request
-   * is only skipped when its own bucket says no — which now includes its own
-   * bucket being at `maxConcurrentPerBucket`, so a saturated family yields its
-   * turn to another instead of ending the pass (ADR-0070 §3).
+   * A gated request at the head does not end the pass: the queue is scanned in
+   * priority order and the first dispatchable request wins. A request is only
+   * skipped when its own bucket says no — either an armed gate or the bucket
+   * sitting at `maxConcurrentPerBucket`.
    */
   private drainQueue(): void {
-    // Skip if paused
     if (this.isPaused) {
       this.updateStatus('paused');
       return;
@@ -653,18 +538,14 @@ export class ApiScheduler {
           index = i;
           break;
         }
-        // Crossing the soft threshold arms this request's gate; the request is
-        // then left queued and the scan continues into other buckets.
+        // Crossing the soft threshold arms this request's gate; it stays
+        // queued and the scan continues into other buckets.
         if (verdict === 'cooldown') this.enterCooldown(this.gateKeyFor(this.queue[i]).key);
       }
 
-      // Nothing in the queue may run yet. Before the per-bucket cap that could
-      // only mean a gate, and `cooldown` was the whole answer; a request may now
-      // also be waiting on a seat in its own bucket, which is ordinary progress
-      // and not a back-off. So `cooldown` is reported only when a gate is
-      // genuinely armed — which is every case that could reach here before —
-      // and a purely seat-limited pass falls through to the status block below,
-      // where a non-empty queue reads as `processing`.
+      // Nothing in the queue may run yet. `cooldown` is reported only when a
+      // gate is genuinely armed; a purely seat-limited pass is ordinary
+      // progress and falls through to the status block below as `processing`.
       if (index === -1) {
         if (this.anyGateArmed()) {
           this.updateStatus('cooldown');
@@ -675,8 +556,8 @@ export class ApiScheduler {
 
       const [request] = this.queue.splice(index, 1);
 
-      // Execute request (synchronously registers itself in activeRequests, so
-      // the loop condition above stays accurate for the next iteration).
+      // Registers itself in activeRequests synchronously, so the loop condition
+      // above stays accurate for the next iteration.
       this.updateStatus('processing');
       this.executeRequest(request);
     }
@@ -686,24 +567,20 @@ export class ApiScheduler {
     if (this.queue.length > 0 || this.activeRequests.size > 0) {
       this.updateStatus('processing');
     } else if (this.anyGateArmed()) {
-      // Keep the interval ticking through an armed cooldown so its expiry (a
-      // time-based wake-up with nothing to settle) is still noticed and pushed.
+      // Keep the interval ticking through an armed cooldown so its expiry — a
+      // time-based wake-up with nothing to settle — is still noticed.
       this.updateStatus('cooldown');
     } else {
       this.updateStatus('idle');
-      // Fully idle: nothing queued, nothing in flight, no cooldown pending —
-      // stop the fallback interval so the service worker can suspend.
-      // scheduleRequest restarts it. Flush any open request-log batches here,
-      // at the same moment we let the worker suspend, so an in-progress batch
-      // is never silently lost to suspension.
+      // Fully idle: stop the fallback interval so the service worker can
+      // suspend (scheduleRequest restarts it), and flush open request-log
+      // batches at the same moment so none is lost to suspension.
       this.stopProcessing();
       void flushAllPending();
     }
   }
 
-  /**
-   * Execute a single request
-   */
+  /** Execute a single request, handling rate-limit headers, retries and settle. */
   private async executeRequest(request: QueuedRequest): Promise<void> {
     this.activeRequests.set(request.id, request);
     const startTime = Date.now();
@@ -716,32 +593,24 @@ export class ApiScheduler {
         attempt: request.retryCount + 1,
       });
 
-      // Make the actual API call via content script
       const result = await this.makeApiCall(request);
 
-      // Parse rate limit headers if present
       if (result.headers) {
         const rateLimitInfo = this.rateLimitDetector.parseHeaders(result.headers, request.endpoint);
 
-        // Check if we should enter cooldown after this request. The gate is the
-        // bucket this response actually reported on — cooling down every other
-        // family because one of them ran low is what made an apps fan-out stall
-        // an unrelated interactive lookup.
+        // The gate armed is the bucket this response reported on, never the
+        // whole queue.
         if (rateLimitInfo && this.shouldEnterCooldown(rateLimitInfo)) {
           this.enterCooldown(rateLimitInfo.bucket);
         }
       }
 
-      // What this result says about the session, before anything is decided
-      // about the request itself: a 401 suspends the tab, and any success is the
-      // evidence that lifts a suspension (ADR-0054, `D-007b`).
+      // Session health is read before anything is decided about the request: a
+      // 401 suspends the tab, any success lifts a suspension.
       this.observeSessionHealth(request, result);
 
-      // A *resolved* failure Okta says to try again on. `makeApiCall` resolves
-      // rather than throws, so without this branch a 429 fell through to the
-      // success path below and was never routed into backoff (`D-007c`). A 401
-      // is deliberately not in {@link RETRYABLE_STATUSES}: it is suspended
-      // above, and retrying it is only a slower way to fail.
+      // `makeApiCall` resolves a failure rather than throwing, so a retryable
+      // status has to be routed into backoff explicitly (`D-007c`).
       if (
         !result.success &&
         RETRYABLE_STATUSES.has(result.status) &&
@@ -756,21 +625,16 @@ export class ApiScheduler {
         return;
       }
 
-      // Calculate execution time
       const executionTime = Date.now() - startTime;
       this.updateAverageExecutionTime(executionTime);
 
-      // Settle. A resolved failure is a failure: it used to increment
-      // `successfulRequests` (and be audited as a success) purely because it
-      // arrived resolved rather than thrown (`D-007c`).
       if (result.success) {
         this.metrics.successfulRequests++;
       } else {
         this.metrics.failedRequests++;
-        // The **status**, not `result.error`. That string is Okta's own
-        // `errorSummary`, which routinely names the resource that failed
-        // ("Not found: … user@example.com"), and `lastError` is broadcast to
-        // the panel in `SchedulerState`. Outcomes and identifiers only.
+        // The status, never `result.error`: that is Okta's `errorSummary`,
+        // which names the failing resource, and `lastError` is broadcast in
+        // `SchedulerState`. Outcomes and identifiers only.
         this.lastError = `HTTP ${result.status}`;
       }
       this.activeRequests.delete(request.id);
@@ -789,11 +653,9 @@ export class ApiScheduler {
         attempt: request.retryCount + 1,
       });
 
-      // Check if we should retry
       if (request.retryCount < request.maxRetries) {
         await this.retryRequest(request, error);
       } else {
-        // Max retries exceeded
         this.metrics.failedRequests++;
         this.lastError = error instanceof Error ? error.message : 'Unknown error';
         this.activeRequests.delete(request.id);
@@ -802,24 +664,19 @@ export class ApiScheduler {
       }
     } finally {
       this.notifyStateChange();
-      // A settled request frees a concurrency slot (or, on retry, re-queued
-      // itself) — drain immediately instead of waiting for the fallback tick.
+      // A settled request frees a slot (or re-queued itself) — drain now rather
+      // than waiting for the fallback tick.
       this.processQueue();
     }
   }
 
   /**
    * Read one settled result for what it says about the tab's Okta session, and
-   * suspend or resume accordingly (ADR-0054, `D-007b`).
+   * suspend or resume accordingly (`D-007b`).
    *
-   * Only two results are evidence. A **401** — the one status
-   * `isSessionExpired` (`shared/scheduler/requestResult`) recognises — means the
-   * session is gone. **Any success** means it is back, and is the only thing
-   * that lifts a suspension: a 403 or a 404 says nothing about credentials, and
-   * clearing on one would drop the banner while nothing yet works.
-   *
-   * @param request - The request that just settled.
-   * @param result - Its result.
+   * Only two results are evidence: a 401 (the one status `isSessionExpired`
+   * recognises) means the session is gone, and any success means it is back. A
+   * 403 or 404 says nothing about credentials and lifts nothing.
    */
   private observeSessionHealth(request: QueuedRequest, result: RequestResult): void {
     if (isSessionExpired(result)) {
@@ -832,19 +689,13 @@ export class ApiScheduler {
   /**
    * Stop spending the queue on a session that cannot serve it.
    *
-   * Everything already queued for the tab is settled immediately with the same
-   * failure, **without being sent** — the queue discovers the 401 once instead
-   * of thirty times. In-flight requests are left to land: cancelling a request
-   * that may already have reached Okta is worse than letting it finish,
-   * especially for a write.
-   *
-   * Nothing is remembered for replay. A retry queue that re-issued writes after
-   * a re-authentication would re-run an operation the admin may have abandoned
-   * (ADR-0054 §2).
+   * Everything already queued for the tab settles immediately with the same
+   * failure, without being sent. In-flight requests are left to land, since one
+   * may already have reached Okta. Nothing is remembered for replay: re-issuing
+   * writes after a re-authentication would re-run an abandoned operation.
    *
    * @param tabId - The tab whose session ended.
-   * @param failure - The 401 that proved it; reused verbatim as the settled
-   * result for the work that never got sent.
+   * @param failure - The 401 that proved it.
    */
   private suspendSession(tabId: number, failure: RequestFailure): void {
     if (this.expiredSessions.has(tabId)) return;
@@ -862,8 +713,8 @@ export class ApiScheduler {
     });
 
     for (const queued of stranded) {
-      // The coalescing-aware wrapper for a GET, so joined waiters are settled
-      // and the coalescing slot is cleared with it.
+      // The coalescing-aware wrapper for a GET: joined waiters settle too, and
+      // the coalescing slot is cleared.
       queued.resolve(this.sessionExpiredFailure(failure));
     }
 
@@ -873,13 +724,9 @@ export class ApiScheduler {
   /**
    * Lift a suspension because a request for that tab succeeded.
    *
-   * This is the whole recovery path, and it clears on **evidence, never on a
-   * timer** — nothing here polls a dead session. The evidence arrives because
-   * one request per settled round is still allowed through as a probe (see
-   * {@link canProbe}), so the admin's next action after signing back in is what
-   * proves the session works.
-   *
-   * @param tabId - The tab that just answered successfully.
+   * The whole recovery path, and it clears on evidence, never on a timer —
+   * nothing polls a dead session. The evidence arrives via the one probe per
+   * round that {@link canProbe} still lets through.
    */
   private resumeSession(tabId: number): void {
     if (!this.expiredSessions.delete(tabId)) return;
@@ -892,13 +739,10 @@ export class ApiScheduler {
   /**
    * A fresh failure meaning "this never went out, because the session is gone".
    *
-   * Deliberately **not** the observed 401 itself. That object carries the `data`
-   * and `headers` of one particular request's 401 response, and handing it to a
-   * caller that asked for a different endpoint would describe someone else's
-   * request — spreading an unvalidated Okta payload (ADR-0006) across call sites
-   * that never made the request it came from. The one thing worth keeping is the
-   * status, taken from the observation rather than restated, so the single
-   * definition of "session expired" stays `isSessionExpired`'s.
+   * Not the observed 401 itself: that object carries one particular response's
+   * `data` and `headers`, and handing an unvalidated Okta payload to a caller
+   * that made a different request would describe someone else's request. Only
+   * the status carries over, so `isSessionExpired` stays the single definition.
    *
    * @param observed - The 401 that proved the session had ended.
    */
@@ -911,14 +755,9 @@ export class ApiScheduler {
    * suspension?
    *
    * At most one at a time: with nothing queued and nothing in flight for the
-   * tab, the next request becomes the probe; while it is outstanding every other
-   * request for that tab is settled against the known 401 instead of being sent.
-   * That is what bounds a suspended session's traffic to one request per round
-   * while still leaving a way back — a queue that refused *everything* could
-   * never learn it had recovered, and polling for it is exactly the wasted
-   * traffic ADR-0054 exists to stop.
-   *
-   * @param tabId - The suspended tab.
+   * tab, the next request becomes the probe; while it is outstanding, every
+   * other request for that tab settles against the known 401. That bounds a
+   * suspended session to one request per round while leaving a way back.
    */
   private canProbe(tabId: number): boolean {
     for (const active of this.activeRequests.values()) {
@@ -934,17 +773,13 @@ export class ApiScheduler {
    * called for a mid-flight retry — only the terminal outcome.
    */
   private recordSettledRequest(request: QueuedRequest, success: boolean): void {
-    // Charge the plan here, in the one place a request is known to be finally
-    // settled. A coalesced GET's joined waiters never reach this method, so a
-    // plan's `spent` counts requests Okta actually saw rather than callers that
-    // asked — the only reading that can honestly be compared against headroom.
+    // Charged here because this is the one place a request is known to be
+    // finally settled, and a coalesced GET's joined waiters never reach it — so
+    // `spent` counts requests Okta actually saw, not callers that asked.
     if (request.planId) {
       this.plans.attribute(request.planId, request.endpoint);
     }
 
-    // Remember the bucket here for the same reason the plan is charged here:
-    // this is the one place a request is known to be finally settled, so the
-    // memory is written once per request Okta actually saw (ADR-0070 §5).
     this.rememberBucket(bucketOf(request.endpoint));
 
     recordRequest({
@@ -957,9 +792,7 @@ export class ApiScheduler {
     });
   }
 
-  /**
-   * Make the actual API call via content script
-   */
+  /** Dispatch the request to the tab's content script, with a timeout. */
   private async makeApiCall(request: QueuedRequest): Promise<RequestResult> {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -975,10 +808,9 @@ export class ApiScheduler {
         })
         .then((response) => {
           clearTimeout(timeout);
-          // The message payload is untyped `any`. Normalizing here is what makes
-          // `RequestFailure.status` true at runtime and not just in the type:
-          // some producers on the content-script side (e.g. the router's
-          // "Missing endpoint" rejection) reply with no status at all.
+          // The message payload is untyped `any`, and some content-script
+          // producers reply with no status at all — normalizing here is what
+          // makes `RequestFailure.status` true at runtime.
           resolve(normalizeRequestResult(response));
         })
         .catch((error) => {
@@ -988,14 +820,11 @@ export class ApiScheduler {
     });
   }
 
-  /**
-   * Retry a failed request
-   */
+  /** Re-queue a failed request at `high` priority after exponential backoff. */
   private async retryRequest(request: QueuedRequest, _error: unknown): Promise<void> {
     request.retryCount++;
     this.metrics.retriedRequests++;
 
-    // Calculate exponential backoff delay
     const backoffDelay = this.config.retryDelay * Math.pow(2, request.retryCount - 1);
 
     log.debug('Retrying request:', {
@@ -1005,21 +834,18 @@ export class ApiScheduler {
       delayMs: backoffDelay,
     });
 
-    // Wait before retrying
     const generation = this.cancelGeneration;
     await new Promise((resolve) => setTimeout(resolve, backoffDelay));
     this.activeRequests.delete(request.id);
 
-    // If the queue was cleared (user Cancel) while we slept, this request must not
-    // revive — reject it so the awaiting operation loop unwinds, mirroring how
-    // clearQueue() rejects requests that were sitting in the queue.
+    // If the queue was cleared (a user Cancel) while we slept, reject instead of
+    // reviving, so the awaiting operation loop unwinds.
     if (this.cancelGeneration !== generation) {
       request.reject(new OperationCancelledError());
       this.notifyStateChange();
       return;
     }
 
-    // Re-add to queue with high priority
     request.priority = 'high';
     this.addToQueue(request);
   }
@@ -1028,13 +854,10 @@ export class ApiScheduler {
    * Should this response's bucket cool down?
    *
    * @param info - The observation just parsed off a response.
-   * @remarks A quota that is not a positive number cannot be divided by, and the
-   * result of trying (`Infinity`/`NaN`) compares `false` against every
-   * threshold — so a zero budget used to read as spare capacity here exactly as
-   * it did in the detector. `percentRemaining` (`shared/scheduler/rateLimitDetector`) is
-   * the one guarded ratio both readers now share, and an unusable budget falls
-   * back to the most-restrictive observation anywhere rather than to calm.
-   * (`D-094`)
+   * @remarks A quota that is not a positive number has no usable ratio, so
+   * `percentRemaining` (`shared/scheduler/rateLimitDetector`) returns `null` and
+   * the fallback is the most-restrictive observation anywhere — never calm
+   * (`D-094`).
    */
   private shouldEnterCooldown(info: RateLimitInfo): boolean {
     const percent = percentRemaining(info, this.activeRequests.size);
@@ -1054,18 +877,15 @@ export class ApiScheduler {
    * hold everything back. A bucket with a live observation is timed by **its**
    * reset; anything else falls back to the most restrictive observation
    * anywhere, and to the configured duration when there is none.
-   * @remarks The wait is `min(configured, msUntilReset)` — capped so a bad clock
-   * or a far-future reset cannot stall the queue indefinitely, and never longer
-   * than Okta says is necessary. Re-arming a gate that is already armed extends
-   * it only if the new end is later, so a burst of settling requests cannot
-   * ratchet the wait down below what the first one established.
+   * @remarks The wait is `min(configured, msUntilReset)`, so a bad clock or a
+   * far-future reset cannot stall the queue indefinitely. Re-arming an armed
+   * gate extends it only if the new end is later.
    */
   private enterCooldown(gate: string = GLOBAL_GATE): void {
     const info =
       (gate === GLOBAL_GATE ? null : this.rateLimitDetector.getForBucket(gate)) ??
       this.rateLimitDetector.getMostRestrictive();
 
-    // Use reset time if available and shorter, otherwise fall back to configured cooldown
     const resetWaitTime = info ? this.rateLimitDetector.getMillisecondsUntilReset(info) : 0;
     const cooldownDuration =
       resetWaitTime > 0
@@ -1093,20 +913,15 @@ export class ApiScheduler {
   /**
    * Set the percentage-remaining at or below which a bucket cools down.
    *
-   * Exists so the background can hand the scheduler the org's **own** answer —
-   * `GET /api/v1/rate-limit-settings/warning-threshold` less a margin, see
-   * `shared/scheduler/rateLimitSettings` — instead of leaving it on the
-   * configured guess. Called at most once per org per browser session, and never
-   * called at all when the org does not answer, in which case
-   * `DEFAULT_CONFIG.minRemainingThreshold` stands.
+   * Lets the background supply the org's own answer — `GET
+   * /api/v1/rate-limit-settings/warning-threshold` less a margin, see
+   * `shared/scheduler/rateLimitSettings`. Called at most once per org per
+   * browser session; when the org does not answer,
+   * `DEFAULT_CONFIG.minRemainingThreshold` stands. Takes effect on the next
+   * gate evaluation; already-armed gates are left alone.
    *
-   * Takes effect on the next gate evaluation; already-armed gates are left
-   * alone, since they were armed on evidence that has not changed.
-   *
-   * @param percent - Percentage remaining, `0`–`100`. Values outside that range
-   * are ignored: a threshold above 100 would hold every request forever and a
-   * negative one would disable the gate, and neither is a state a caller can
-   * have meant.
+   * @param percent - Percentage remaining, `0`–`100`. Out-of-range values are
+   * ignored rather than clamped.
    */
   setMinRemainingThreshold(percent: number): void {
     if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
@@ -1121,40 +936,30 @@ export class ApiScheduler {
     this.config.minRemainingThreshold = percent;
   }
 
-  /**
-   * Pause the scheduler
-   */
+  /** Pause dispatch; queued requests stay queued. */
   pause(): void {
     this.isPaused = true;
     this.updateStatus('paused');
     log.debug('Paused');
   }
 
-  /**
-   * Resume the scheduler
-   */
+  /** Resume dispatch and drain immediately. */
   resume(): void {
     this.isPaused = false;
     log.debug('Resumed');
-    // Drain immediately (and restart the fallback interval in case the
-    // scheduler went fully idle while paused) instead of waiting for a tick.
+    // Restart the fallback interval too, in case the scheduler went fully idle
+    // while paused.
     this.startProcessing();
     this.processQueue();
   }
 
-  /**
-   * Update scheduler status
-   */
+  /** Set the status and, on a real transition, push it to subscribers. */
   private updateStatus(status: SchedulerStatus): void {
     if (this.status !== status) {
       this.status = status;
       log.debug('Status changed:', status);
-      // Push every real status transition so the side panel's read-through view
-      // stays authoritative without polling. Transitions to `idle`/`paused` and
-      // the cooldown-end happen inside `processQueue`, which otherwise would not
-      // notify; this closes that gap (SchedulerContext no longer polls). Guarded
-      // by the `!==` check above, so the 50ms processing loop does not churn
-      // notifications while the status is unchanged.
+      // Every real transition is pushed so the panel needs no polling; the
+      // `!==` guard keeps the 50ms loop from churning notifications.
       this.notifyStateChange();
     }
   }
@@ -1162,12 +967,9 @@ export class ApiScheduler {
   /**
    * When the last armed gate lifts, or `null` when none is.
    *
-   * The **latest** end across every gate, not the earliest: `SchedulerState`'s
-   * `cooldownEndsAt` drives the activity bar's countdown, and a reader watching
-   * it is being told when the scheduler is unencumbered. Quoting the earliest
-   * would promise a clear queue while another bucket was still held back.
-   * Unchanged for the common case — one bucket cooling down reports its own end,
-   * exactly as the single cooldown did.
+   * The latest end across every gate, not the earliest: `cooldownEndsAt` drives
+   * the activity bar's countdown, which tells the reader when the scheduler is
+   * unencumbered.
    */
   private latestCooldownEnd(): number | null {
     let latest: number | null = null;
@@ -1179,9 +981,7 @@ export class ApiScheduler {
     return latest;
   }
 
-  /**
-   * Get current scheduler state
-   */
+  /** Snapshot of everything the panel renders about the scheduler. */
   getState(): SchedulerState {
     return {
       status: this.status,
@@ -1203,11 +1003,8 @@ export class ApiScheduler {
    * Whether a bucket has nothing happening in it: no queued request, nothing in
    * flight, no plan expecting to spend there, and no armed gate.
    *
-   * This is the eviction guard for {@link rememberedBuckets}. Eviction may only
-   * ever remove a row that already reports nothing happening — a bucket with
-   * live work or an armed gate is kept whatever its age or the map's size,
-   * because dropping it would delete a row the live sources are about to
-   * rebuild anyway, and would hide an armed gate while it was still armed.
+   * The eviction guard for {@link rememberedBuckets}: a bucket with live work
+   * or an armed gate is kept whatever its age or the map's size.
    *
    * @param bucket - A bucket key from `bucketOf`.
    */
@@ -1239,8 +1036,8 @@ export class ApiScheduler {
    * ones until the count fits.
    *
    * Neither bound can evict a bucket that is not {@link isBucketQuiet}. Run on
-   * every write *and* on every read, because age has to expire a row even when
-   * nothing new is settling to trigger a write.
+   * every write *and* every read, since age must expire a row even when nothing
+   * is settling.
    */
   private pruneRememberedBuckets(): void {
     const now = Date.now();
@@ -1253,10 +1050,9 @@ export class ApiScheduler {
 
     if (this.rememberedBuckets.size <= MAX_REMEMBERED_BUCKETS) return;
 
-    // Insertion order is recency order (see `rememberBucket`), so the oldest
-    // evictable entries come first. Non-quiet buckets are skipped rather than
-    // counted out, so a map full of busy buckets simply grows past the cap for
-    // as long as they stay busy instead of dropping a live row.
+    // Insertion order is recency order (see `rememberBucket`). Non-quiet
+    // buckets are skipped, so a map full of busy buckets grows past the cap
+    // rather than dropping a live row.
     for (const [bucket] of [...this.rememberedBuckets]) {
       if (this.rememberedBuckets.size <= MAX_REMEMBERED_BUCKETS) break;
       if (this.isBucketQuiet(bucket)) this.rememberedBuckets.delete(bucket);
@@ -1266,23 +1062,15 @@ export class ApiScheduler {
   /**
    * Every bucket currently worth showing, most-pressured first.
    *
-   * The union of five sources, because each one can know about a bucket the
-   * others do not: Okta's own observations, requests waiting in the queue,
-   * requests in flight, the legs active plans have declared, and buckets
-   * remembered from a recent settle. The plan source is why a bucket can appear
-   * here with real `planned` work and no traffic yet.
+   * The union of five sources, each of which can know about a bucket the others
+   * do not: Okta's observations, queued requests, in-flight requests, the legs
+   * active plans have declared, and buckets remembered from a recent settle.
    *
-   * The remembered source (ADR-0070 §5) contributes **only a bucket key**. Every
-   * number below is still read from the live sources, so a remembered-but-idle
-   * bucket reports true zeros and a `null` budget: it reads exactly like a
-   * bucket Okta has never spoken about, which `BucketState` already documents as
-   * "unknown budget, and the bar says so rather than drawing an empty gauge that
-   * reads as exhaustion". A memory must never be able to pass for a reading.
+   * The remembered source contributes **only a bucket key** — every number is
+   * read from the live sources, so a remembered-but-idle bucket reports true
+   * zeros and a `null` budget. A memory must never pass for a reading.
    *
-   * Sorted by pressure — least headroom first, unobserved buckets last — so the
-   * bar can render the top few rows and collapse the rest without having to
-   * decide which ones matter. Remembered-idle buckets have no fraction to rank
-   * and therefore fall where unobserved buckets already fall: last.
+   * Sorted by pressure: least headroom first, unranked buckets last.
    */
   private buildBucketStates(): BucketState[] {
     this.pruneRememberedBuckets();
@@ -1301,11 +1089,8 @@ export class ApiScheduler {
     const states: BucketState[] = [...buckets].map((bucket) => {
       const info = this.rateLimitDetector.getForBucket(bucket);
 
-      // Which gate governs this bucket is the same question `gateKeyFor` asks
-      // when deciding whether to dispatch: an observed bucket answers for
-      // itself, an unobserved one falls back to the global backstop. Reporting
-      // anything else would show a bucket as free while the scheduler was in
-      // fact refusing to dispatch it.
+      // Same question `gateKeyFor` asks at dispatch: an observed bucket answers
+      // for itself, an unobserved one falls back to the global backstop.
       const gatedUntil = info
         ? this.isGated(bucket)
           ? (this.cooldowns.get(bucket) as number)
@@ -1316,8 +1101,7 @@ export class ApiScheduler {
         bucket,
         limit: info?.limit ?? null,
         remaining: info?.remaining ?? null,
-        // Okta reports the reset as Unix *seconds*; everything crossing to the
-        // UI is milliseconds, so convert once here rather than at each reader.
+        // Okta reports the reset as Unix seconds; the UI takes milliseconds.
         resetAt: info ? info.reset * 1000 : null,
         queued: this.queue.filter((request) => bucketOf(request.endpoint) === bucket).length,
         active: [...this.activeRequests.values()].filter(
@@ -1365,13 +1149,9 @@ export class ApiScheduler {
 
   /**
    * Cancel one operation: close its plan and drop **only** the queued requests
-   * that declared themselves part of it.
-   *
-   * Deliberately narrower than {@link clearQueue}, which drains everything. A
-   * background export and a foreground search share one queue, and stopping the
-   * first should never take out the second. In-flight requests are left to
-   * settle — they have already spent their budget, so killing them would cost
-   * the quota without saving anything.
+   * that declared themselves part of it. Narrower than {@link clearQueue},
+   * which drains everything. In-flight requests are left to settle — they have
+   * already spent their budget.
    *
    * @returns How many queued requests were dropped.
    */
@@ -1385,8 +1165,7 @@ export class ApiScheduler {
     this.tombstone(planId);
 
     for (const request of dropped) {
-      // `request.reject` is the coalescing-aware wrapper for GETs, so this also
-      // rejects any waiters and clears the coalescing entry.
+      // The coalescing-aware wrapper for GETs: rejects joined waiters too.
       request.reject(new OperationCancelledError());
     }
 
@@ -1397,9 +1176,8 @@ export class ApiScheduler {
 
   /**
    * Remember a cancelled plan id so requests still coming down its loop are
-   * refused rather than queued. Bounded FIFO: an id ages out long after the
-   * operation that owned it has unwound, and ids are random per operation, so
-   * a recycled slot cannot refuse someone else's work.
+   * refused rather than queued. Bounded FIFO; ids are random per operation, so
+   * an aged-out slot cannot refuse someone else's work.
    */
   private tombstone(planId: string): void {
     if (this.cancelledPlans.includes(planId)) return;
@@ -1409,9 +1187,7 @@ export class ApiScheduler {
     }
   }
 
-  /**
-   * Get scheduler metrics
-   */
+  /** A copy of the current metrics. */
   getMetrics(): SchedulerMetrics {
     return { ...this.metrics };
   }
@@ -1426,9 +1202,7 @@ export class ApiScheduler {
     return () => this.stateListeners.delete(listener);
   }
 
-  /**
-   * Notify all listeners of state change
-   */
+  /** Push the current state to every listener; a throwing listener is logged. */
   private notifyStateChange(): void {
     const state = this.getState();
     this.stateListeners.forEach((listener) => {
@@ -1440,25 +1214,19 @@ export class ApiScheduler {
     });
   }
 
-  /**
-   * Generate unique request ID
-   */
+  /** Generate a unique request id. */
   private generateRequestId(): string {
     return `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   }
 
-  /**
-   * Update average execution time metric
-   */
+  /** Fold one execution time into the running average. */
   private updateAverageExecutionTime(executionTime: number): void {
     const total = this.metrics.successfulRequests + this.metrics.failedRequests;
     const currentAvg = this.metrics.averageExecutionTime;
     this.metrics.averageExecutionTime = (currentAvg * (total - 1) + executionTime) / total;
   }
 
-  /**
-   * Get total queue depth including active requests
-   */
+  /** Queued plus in-flight requests. */
   getQueueDepth(): number {
     return this.queue.length + this.activeRequests.size;
   }
@@ -1467,33 +1235,28 @@ export class ApiScheduler {
    * Drop every queued request and reject its callers.
    *
    * @returns The number of requests dropped.
-   * @remarks
-   * This is the queue half of a user "Cancel". Each dropped request is **rejected**
-   * with {@link OperationCancelledError} (not silently discarded) so the operation
-   * loop awaiting it unwinds instead of hanging; for a coalesced GET the leader's
-   * reject also fans the error out to every joined waiter and clears the coalescing
-   * slot. In-flight requests already dispatched to the content script are left to
-   * settle; a request sleeping in retry backoff is caught by the
-   * {@link cancelGeneration} bump and rejects on wake instead of reviving.
-   * Cancelled requests are not retried and are not counted as failures.
+   * @remarks The queue half of a user "Cancel". Each dropped request is
+   * rejected with {@link OperationCancelledError}, not silently discarded, so
+   * the operation loop awaiting it unwinds; a coalesced GET's leader fans the
+   * error out to its waiters. In-flight requests are left to settle, and a
+   * request sleeping in retry backoff rejects on wake via the
+   * {@link cancelGeneration} bump. Cancelled requests are not retried and are
+   * not counted as failures.
    */
   clearQueue(): number {
-    // Signal any request currently sleeping in retry backoff to reject on wake.
+    // Signal any request sleeping in retry backoff to reject on wake.
     this.cancelGeneration++;
 
     const dropped = this.queue;
     this.queue = [];
 
     for (const request of dropped) {
-      // request.reject is the coalescing-aware wrapper for GETs, so this also
-      // rejects any waiters and deletes the coalescing entry.
+      // The coalescing-aware wrapper for GETs: rejects joined waiters too.
       request.reject(new OperationCancelledError());
     }
 
-    // A whole-queue drain is a user Cancel of everything, so no declared plan
-    // survives it — leaving them would strand rows in the bar promising work
-    // that was just thrown away. Each is tombstoned for the same reason a
-    // single cancel is: the loops behind them are still running.
+    // No declared plan survives a whole-queue drain, and each is tombstoned
+    // because the loops behind them are still running.
     for (const plan of this.plans.summarize()) this.tombstone(plan.id);
     this.plans.reset();
 
@@ -1502,9 +1265,7 @@ export class ApiScheduler {
     return dropped.length;
   }
 
-  /**
-   * Reset metrics
-   */
+  /** Zero every metric. */
   resetMetrics(): void {
     this.metrics = {
       totalRequests: 0,
@@ -1525,11 +1286,9 @@ export class ApiScheduler {
 /**
  * Sort comparator: least headroom first, unobserved buckets last.
  *
- * Ranking by *fraction* rather than absolute remaining is what makes buckets
- * with different quota sizes comparable — 50 left of 100 is under more pressure
- * than 200 left of 1000, even though the second number is larger. A bucket Okta
- * has not reported on has no fraction to rank, so it sorts to the bottom (by
- * name, for a stable order) rather than being guessed at.
+ * Ranks by *fraction* so buckets with different quota sizes are comparable —
+ * 50 left of 100 is under more pressure than 200 left of 1000. A bucket with no
+ * fraction sorts to the bottom by name rather than being guessed at.
  */
 function byPressure(a: BucketState, b: BucketState): number {
   const fractionOf = (state: BucketState): number | null =>

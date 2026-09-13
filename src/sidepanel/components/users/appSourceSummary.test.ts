@@ -4,14 +4,11 @@
  * that must state two facts at once, the summary's accounting, and the wording
  * this module borrows rather than owns.
  *
- * The last of those is the reason there is a React import in a test for a pure
- * module. `AppScopeIndicator` owns the four assignment states and their caveat
- * prose; `appSourceSummary` re-states three of them because it cannot import a
- * module-private table out of a comparison-view component. A copy that nothing
- * checks is how two surfaces end up describing the same fact two ways, so the
- * check is here: render the real indicator, read the words it actually shows, and
- * compare. If the prose is improved over there, this fails rather than the panel
- * quietly disagreeing with itself.
+ * The last of those is why a test for a pure module imports React.
+ * `AppScopeIndicator` owns the four assignment states and their caveat prose;
+ * `appSourceSummary` re-states three of them because it cannot import a
+ * module-private table out of a comparison-view component. So the check renders the
+ * real indicator, reads the words it shows, and compares.
  */
 import { describe, it, expect } from 'vitest';
 import React from 'react';
@@ -104,10 +101,9 @@ describe('appSourceSummary — the source line', () => {
   });
 
   it("states BOTH facts on a 'USER'-scope row that also names a group", () => {
-    // The case the old model could not express. Okta reports one scope per
-    // app-user and prefers USER, so a direct assignment does not rule out a group
-    // path — and here Okta named that group in the same response. The badge and
-    // the line are two true statements, not a contradiction to be resolved.
+    // Okta reports one scope per app-user and prefers USER, so a direct assignment
+    // does not rule out a group path — and here Okta named that group in the same
+    // response. The badge and the line are two true statements.
     const r = row(app({ scope: 'USER', grantGroupId: GROUP_ID }), [membership()]);
 
     expect(r.badgeLabel).toBe('Direct');
@@ -203,8 +199,8 @@ describe('appSourceSummary — privileged apps', () => {
   });
 
   it('does not mark an app that merely contains "admin"', () => {
-    // A substring heuristic would badge the handbook and miss a renamed console.
-    // A false "Privileged" manufactures a finding about someone's access.
+    // A substring heuristic would badge the handbook and miss a renamed console;
+    // a false "Privileged" manufactures a finding about someone's access.
     expect(isPrivilegedApp('Admin Handbook')).toBe(false);
     expect(isPrivilegedApp('Salesforce')).toBe(false);
   });
@@ -261,8 +257,7 @@ describe('appSourceSummary — borrowed wording does not drift', () => {
 
   it('never claims exclusivity in any state it renders', () => {
     // The same guard AppScopeIndicator's own suite applies, re-applied to the
-    // strings this pane actually shows — a row here carries the caveat as its
-    // whole second line, so a regression would be louder, not quieter.
+    // strings this pane actually shows.
     for (const state of ['USER', 'GROUP', 'unknown'] as const) {
       const text = `${APP_SOURCE_COPY[state].label} ${APP_SOURCE_COPY[state].caveat}`;
       expect(text).not.toMatch(/direct only/i);

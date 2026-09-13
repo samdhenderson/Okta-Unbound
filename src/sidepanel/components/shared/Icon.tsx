@@ -66,16 +66,11 @@ interface IconProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   /**
    * The glyph's accessible name, for the rare icon that **is** the answer rather
-   * than decorating one — a standalone status marker with no text beside it.
+   * than decorating one. Omit it in the common case: without this prop the glyph
+   * is `aria-hidden` and leaves the accessibility tree (`docs/ux-guidelines.md`).
    *
-   * Omit it, which is the overwhelmingly common case: an icon sitting next to the
-   * label it illustrates is decorative, and announcing it duplicates the label a
-   * reader has already heard. Without this prop the glyph is `aria-hidden` and
-   * leaves the accessibility tree entirely (`docs/ux-guidelines.md`, `D-041`).
-   *
-   * This is **not** the way to name a control. An icon-only button takes its name
-   * from the button (`IconButton`'s `label`, or an `aria-label`), because that is
-   * the thing a reader activates.
+   * This is **not** the way to name a control — an icon-only button takes its
+   * name from the button (`IconButton`'s `label`, or an `aria-label`).
    */
   label?: string;
 }
@@ -93,13 +88,8 @@ const sizeClasses = {
  * Renders the named inline SVG icon. Returns `null` for an unknown `type`.
  * Color follows `currentColor`, so set it via `className` or an ancestor.
  *
- * **Decorative by default.** Every glyph leaves the accessibility tree unless a
- * {@link IconProps.label} says it carries meaning of its own. Before this, none
- * of the app's ~214 call sites hid its icon, so an entity chip announced a
- * decorative glyph immediately before the label that same glyph illustrated
- * (`D-041`). Defaulting the other way is what makes the quiet case the cheap one:
- * a call site has to *state* that its icon is the answer, rather than remember
- * that it is not.
+ * **Decorative by default:** every glyph leaves the accessibility tree unless a
+ * {@link IconProps.label} says it carries meaning of its own.
  */
 const Icon: React.FC<IconProps> = ({ type, className = '', size = 'md', label }) => {
   const baseClasses = `${sizeClasses[size]} ${className}`;
@@ -332,9 +322,8 @@ const Icon: React.FC<IconProps> = ({ type, className = '', size = 'md', label })
         />
       </svg>
     ),
-    // An arrow crossing into a panel: "the live Okta tab is on this — bring it
-    // over here". Distinct from `external-link`, which sends the reader *out* to
-    // Okta; this one brings a subject *in*.
+    // An arrow crossing into a panel — brings a subject *in*, where
+    // `external-link` sends the reader *out* to Okta.
     handoff: (
       <svg className={baseClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -465,16 +454,14 @@ const Icon: React.FC<IconProps> = ({ type, className = '', size = 'md', label })
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
       </svg>
     ),
-    // The disclosure glyph. Points down when the region it controls is closed and
-    // is rotated 180deg by the caller when it opens — a rotation, never a swap to
-    // `minus`, so the control's width cannot change with its state.
+    // The disclosure glyph. The caller rotates it 180deg when the region opens —
+    // a rotation, never a swap to `minus`, so the control's width cannot change.
     'chevron-down': (
       <svg className={baseClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
       </svg>
     ),
-    // The dismiss glyph. This exact path was inlined in eleven components before
-    // it had a name here; prefer `<Icon type="close" />` over re-inlining it.
+    // The dismiss glyph. Prefer `<Icon type="close" />` over inlining this path.
     close: (
       <svg className={baseClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -511,11 +498,9 @@ const Icon: React.FC<IconProps> = ({ type, className = '', size = 'md', label })
   if (!glyph) return null;
 
   /*
-    Cloned rather than threaded through thirty-odd literals: the accessibility
-    contract is a property of *every* glyph, and a rule that has to be re-typed
-    per icon is a rule the next icon will miss. `focusable="false"` goes with it
-    because IE-era SVGs are focusable by default and still are in some engines,
-    which would put a decorative glyph in the tab order.
+    Cloned rather than threaded through thirty-odd literals, so no new glyph can
+    miss the contract. `focusable="false"` goes with it because SVGs are focusable
+    by default in some engines, which would put a decorative glyph in the tab order.
   */
   const a11y: React.SVGProps<SVGSVGElement> = label
     ? { role: 'img', 'aria-label': label }

@@ -2,20 +2,14 @@
  * @module sidepanel/cache/entityCache
  * @description Session-scoped, in-memory entity cache with request de-duplication.
  *
- * A module-level singleton store — not tied to any React component — so cached
- * entity data (group members, user details, MFA scans, …) survives tab switches
- * and entity re-navigation within a panel session with **no** refetch. Three
- * concerns are handled here:
+ * A module-level singleton store, so cached entity data survives tab switches and
+ * re-navigation within a panel session. Each entry carries a TTL and reads report
+ * freshness (stale-while-revalidate); concurrent `getOrFetch` calls for one key
+ * share a single in-flight promise; a pub/sub notifies every subscriber on a key
+ * when it is written or invalidated.
  *
- * - **Caching** — each entry carries a TTL; reads distinguish fresh from stale so
- *   consumers can serve stale data while revalidating.
- * - **De-duplication** — concurrent `getOrFetch` calls for the same key share one
- *   in-flight promise, so two components asking for the same resource hit Okta once.
- * - **Sync** — a tiny pub/sub notifies every subscriber on a key when its entry is
- *   written or invalidated, keeping multiple consumers of the same key consistent.
- *
- * Unlike {@link module:shared/rulesCache}, this cache is intentionally in-memory:
- * it targets unmount/remount churn within a session, not cross-session persistence.
+ * In-memory by design — it targets unmount/remount churn within a session, not
+ * cross-session persistence.
  *
  * @see {@link module:sidepanel/cache/useEntityQuery}
  */
@@ -28,17 +22,9 @@ const log = createLogger('EntityCache');
 const DEFAULT_TTL = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Upper bound on retained entries.
- *
- * The store is a module-level `Map` that lives as long as the panel session, and
- * a session is measured in hours. Every visited group banks an `OktaUser[]` under
- * `groupMembers` plus a derived `memberSource` breakdown, so browsing a few
- * hundred groups holds tens of thousands of user objects with nothing releasing
- * them. TTL alone never did: expiry is a *freshness verdict* read at `peek` time,
- * not a deletion.
- *
- * 500 is well above any plausible working set (a session touching 500 distinct
- * entities is already unusual) and far below the point where retention hurts.
+ * Upper bound on retained entries. TTL does not bound the store — expiry is a
+ * freshness verdict read at `peek` time, not a deletion — so browsing a few
+ * hundred groups would otherwise hold tens of thousands of user objects.
  */
 export const MAX_ENTRIES = 500;
 
@@ -64,15 +50,9 @@ export interface PeekedEntry<T> {
   /** `true` while the entry is within its TTL. */
   isFresh: boolean;
   /**
-   * Epoch millis when this value was written — i.e. when it was actually fetched
-   * from Okta, by whichever consumer fetched it.
-   *
-   * Surfaced because consumers were hand-rolling a parallel
-   * `useState<string | null>` set to `new Date().toISOString()` on their own
-   * successful loads. That answers a subtly different and worse question: "when
-   * did *I* last fetch", not "when was this data fetched". On a cache hit the
-   * hand-rolled value stays `null` while real data is on screen, so the UI reports
-   * data it is displaying as never fetched.
+   * Epoch millis when this value was fetched from Okta, by whichever consumer
+   * fetched it. Use this rather than a per-consumer "when did I last fetch" flag,
+   * which stays unset on a cache hit and reports live data as never fetched.
    */
   fetchedAt: number;
 }
@@ -123,8 +103,6 @@ function notify(serialized: string): void {
 /**
  * Read an entry along with its freshness, without fetching or evicting.
  *
- * @typeParam T - The stored value type.
- * @param key - The entity key to read.
  * @returns The value plus an `isFresh` flag, or `null` when nothing is cached.
  */
 export function peekEntry<T>(key: EntityKey): PeekedEntry<T> | null {
@@ -138,15 +116,10 @@ export function peekEntry<T>(key: EntityKey): PeekedEntry<T> | null {
 }
 
 /**
- * When a key's value was last written, or `null` if nothing is cached.
+ * When a key's value was last written. Does not stamp `lastRead`: a metadata read
+ * must not defend an entry against eviction, or a status line would keep dead
+ * data alive.
  *
- * Deliberately does **not** stamp `lastRead`: asking "how old is this?" is not
- * the same as using the value, and letting a metadata read defend an entry
- * against eviction would make a status line keep dead data alive.
- *
- * Returns the raw epoch so the cache holds no opinion on formatting.
- *
- * @param key - The entity key to inspect.
  * @returns Epoch millis of the write, or `null` on a miss.
  */
 export function peekFetchedAt(key: EntityKey): number | null {
@@ -156,8 +129,6 @@ export function peekFetchedAt(key: EntityKey): number | null {
 /**
  * Read a cached value only if it is still fresh.
  *
- * @typeParam T - The stored value type.
- * @param key - The entity key to read.
  * @returns The fresh value, or `null` on miss or expiry.
  */
 export function peek<T>(key: EntityKey): T | null {
@@ -165,14 +136,7 @@ export function peek<T>(key: EntityKey): T | null {
   return peeked && peeked.isFresh ? peeked.data : null;
 }
 
-/**
- * Write a value into the cache and notify subscribers.
- *
- * @typeParam T - The value type.
- * @param key - The entity key to write under.
- * @param data - The value to cache.
- * @param options - Optional TTL override (defaults to 5 minutes).
- */
+/** Write a value into the cache and notify subscribers. */
 export function setEntry<T>(key: EntityKey, data: T, options: EntityCacheOptions = {}): void {
   const serialized = serializeKey(key);
   const now = Date.now();
@@ -190,18 +154,11 @@ export function setEntry<T>(key: EntityKey, data: T, options: EntityCacheOptions
 /**
  * Drop entries until the store is back within {@link MAX_ENTRIES}.
  *
- * Two classes of entry are **never** evicted, because dropping them would cause
- * the refetch this cache exists to avoid:
- *
- * - **Subscribed keys.** A live subscriber means a mounted component is rendering
- *   that entry; evicting it fires the subscription and sends the component
- *   straight back to Okta. With every tab mounted at once (ADR-0018) that
- *   is the common case, not a corner one.
- * - **In-flight keys.** A fetch is already paying for that entry.
- *
- * Among the rest: expired entries go first (soonest-expired first), then the
- * least recently read. If every entry is protected the store is allowed to exceed
- * the bound — overshooting is strictly better than evicting data on screen.
+ * Subscribed and in-flight keys are never evicted: a live subscriber means a
+ * mounted component is rendering that entry, and evicting it sends the component
+ * straight back to Okta. Among the rest, expired entries go first
+ * (soonest-expired first), then the least recently read. If every entry is
+ * protected the store is allowed to exceed the bound.
  */
 function evictIfOverCapacity(): void {
   if (store.size <= MAX_ENTRIES) return;
@@ -245,23 +202,13 @@ export function invalidate(key: EntityKey): void {
 }
 
 /**
- * Declare that one key family is **computed from** another, so invalidating the
- * source also drops the derived value.
+ * Declare that one key family is computed from another, so invalidating the source
+ * also drops the derived value — a derived value outliving its source is a wrong
+ * answer on screen, not merely a stale one.
  *
- * The motivating case is the member-source breakdown: `['memberSource', groupId]`
- * is summarised from `['groupMembers', groupId]`, and until now nothing dropped
- * it when the membership changed — `useGroupSource` carried a `KNOWN GAP` comment
- * saying the meter could show a pre-mutation count until the TTL lapsed. A
- * derived value outliving its source is a wrong answer on screen, not merely a
- * stale one.
- *
- * **Requires the scope tail to match.** The cascade rewrites only the leading
- * segment, so `['memberSource', X]` is dropped for `['groupMembers', X]`. Two
- * families keyed differently (one by group id, one by origin) cannot be related
- * this way.
- *
- * Registration is module wiring — call it at import time, once, next to the
- * derived cache itself. It deliberately survives {@link resetEntityCache}.
+ * Requires the scope tail to match: the cascade rewrites only the leading segment,
+ * so `['memberSource', X]` is dropped for `['groupMembers', X]`. Call at import
+ * time, once; registrations survive {@link resetEntityCache}.
  *
  * @param derivedPrefix - Leading segment of the computed family, e.g. `memberSource`.
  * @param sourcePrefix - Leading segment it is computed from, e.g. `groupMembers`.
@@ -301,9 +248,8 @@ function invalidateSerialized(target: string, seen: Set<string>): void {
   }
   if (removed.length) log.debug('Invalidated', { key: target, count: removed.length });
 
-  // Cascade on the *requested* key, not only on what was present: the derived
-  // entry can be cached while its source is not (the source expired, or the
-  // caller is invalidating pre-emptively after a write).
+  // Cascade on the requested key, not only on what was present: the derived entry
+  // can be cached while its source is not.
   const [prefix, ...scope] = target.split(KEY_SEP);
   const derived = derivedOf.get(prefix);
   if (!derived) return;
@@ -326,7 +272,6 @@ function fetchAndStore<T>(
       return data;
     })
     .finally(() => {
-      // Only clear if we're still the current in-flight promise for this key.
       if (inFlight.get(serialized) === promise) inFlight.delete(serialized);
     });
   inFlight.set(serialized, promise);
@@ -334,16 +279,12 @@ function fetchAndStore<T>(
 }
 
 /**
- * Return the cached value if fresh; otherwise fetch it — coalescing concurrent
- * requests for the same key onto a single in-flight promise. Rejections are not
- * cached, so a failed fetch can be retried immediately.
+ * Return the cached value if fresh; otherwise fetch it, coalescing concurrent
+ * requests for the same key onto one in-flight promise. Rejections are not cached,
+ * so a failed fetch can be retried immediately.
  *
- * @typeParam T - The value type produced by `fetcher`.
- * @param key - The entity key.
- * @param fetcher - Produces the value on a cache miss.
- * @param options - Optional TTL, plus `force` to bypass the cache and de-dup and
- *   start a fresh fetch (used by manual refresh).
- * @returns A promise for the value (resolved immediately on a fresh hit).
+ * @param options - Optional TTL, plus `force` to bypass both the cache and the
+ *   de-dup and start a fresh fetch (manual refresh).
  */
 export function getOrFetch<T>(
   key: EntityKey,
@@ -365,10 +306,8 @@ export function getOrFetch<T>(
 }
 
 /**
- * Subscribe to writes/invalidations for a key.
+ * Subscribe to writes and invalidations for a key.
  *
- * @param key - The entity key to watch.
- * @param callback - Invoked whenever the key's entry is set or invalidated.
  * @returns An unsubscribe function.
  */
 export function subscribe(key: EntityKey, callback: () => void): () => void {
@@ -388,12 +327,9 @@ export function subscribe(key: EntityKey, callback: () => void): () => void {
 }
 
 /**
- * Clear the entire cache (store, in-flight promises, and subscriber registry).
- * Intended for test isolation, not production use.
- *
- * {@link registerDerived} registrations are **not** cleared: they are import-time
- * module wiring, not session state, and a test that reset them would silently
- * stop exercising the cascade.
+ * Clear the store, in-flight promises, and subscriber registry. Test isolation
+ * only. {@link registerDerived} registrations are not cleared — they are
+ * import-time wiring, and resetting them would silently stop exercising the cascade.
  */
 export function resetEntityCache(): void {
   store.clear();

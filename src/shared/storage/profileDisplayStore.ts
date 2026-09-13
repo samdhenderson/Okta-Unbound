@@ -3,22 +3,19 @@
  * @description IndexedDB-backed store for the admin-authored profile display
  * configuration, one record per Okta org.
  *
- * Mirrors {@link module:shared/storage/presetStore}: a lazily-opened, reused
- * connection, an {@link https://github.com/jakearchibald/idb | idb} `DBSchema`, and
- * a singleton export ({@link profileDisplayStore}). Every method is
- * fire-and-forget — failures are logged and never propagate, and a failed read
- * degrades to "no saved config" (`null`) so the caller falls back to
- * {@link DEFAULT_PROFILE_DISPLAY_CONFIG}.
+ * Mirrors {@link module:shared/storage/presetStore}: a lazily-opened reused
+ * connection, an `idb` `DBSchema`, and a singleton export
+ * ({@link profileDisplayStore}). Every method is fire-and-forget — failures are
+ * logged and never propagate, and a failed read degrades to `null` so the caller
+ * falls back to {@link DEFAULT_PROFILE_DISPLAY_CONFIG}.
  *
  * IndexedDB rather than `chrome.storage.sync`: the config carries an order array
  * plus an assignment map over the org's whole profile schema, which approaches
- * `sync`'s 8KB per-item cap, and nothing in this extension reads `storage.sync`.
+ * `sync`'s 8KB per-item cap.
  *
- * The stored value is an admin's *view preference*, not org data — but the
- * attribute names and category labels inside it are admin-authored and may echo
- * org-specific vocabulary, so **nothing in this module ever logs a category name,
- * an attribute name, or an attribute value**: identifiers and outcomes only
- * (see `docs/security.md`).
+ * Attribute names and category labels are admin-authored and may echo
+ * org-specific vocabulary, so **nothing here ever logs a category name, an
+ * attribute name, or an attribute value**.
  */
 
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
@@ -70,13 +67,10 @@ export interface StoredProfileDisplay {
 }
 
 /**
- * The starting configuration for an org that has never been configured: the
- * five built-in categories, rows layout, rule chips on, API names and empty
- * attributes off. Attribute placement starts empty, so every attribute the org
- * actually has shows up as uncategorized until the admin files it.
- *
- * Category keys are stable kebab-case ids — the labels may be renamed by the
- * admin, the keys never change.
+ * The starting configuration for an org that has never been configured.
+ * Attribute placement starts empty, so every attribute the org has shows up as
+ * uncategorized until the admin files it. Category keys are stable kebab-case
+ * ids: an admin may rename the labels, never the keys.
  */
 export const DEFAULT_PROFILE_DISPLAY_CONFIG: ProfileDisplayConfig = {
   layout: 'rows',

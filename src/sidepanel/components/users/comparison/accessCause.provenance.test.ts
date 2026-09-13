@@ -1,15 +1,11 @@
 /**
  * The remedy must be one that would actually reproduce the access.
  *
- * The classifier used to ask only "does a rule target this group, and does the
- * context user fail it?". That produced **"fix a profile attribute"** for a group
- * the compared user had simply been added to by hand — sending an admin to change
- * a profile value to satisfy a rule that granted nobody anything. Provenance is
- * now consulted first, and these pin the three answers that follow from it.
- *
- * Also covers the `isMemberOf*` clauses that used to be reported as "needs
- * investigation": with the context user's group list in hand they resolve, and the
- * groups the rule asks for are named so the row can offer to grant one.
+ * Provenance is consulted before any rule clause, so a group the compared user was
+ * added to by hand never yields "fix a profile attribute" for a rule that granted
+ * nobody anything. These pin the three answers that follow from it, plus the
+ * `isMemberOf*` clauses: with the context user's group list in hand they resolve,
+ * and the groups the rule asks for are named so the row can offer to grant one.
  */
 import { describe, it, expect } from 'vitest';
 import { classifyAccessCauses, type AccessCause } from './accessCause';
@@ -163,9 +159,9 @@ describe('group-membership clauses are answered, not shrugged at', () => {
   });
 
   it('reports a negated clause as a membership to REMOVE, not an attribute to fix', () => {
-    // Before polarity was understood the clause carried no group references, so
-    // the classifier fell through to `blocked-by-attribute` — telling an admin to
-    // change a profile value to satisfy an exclusion.
+    // An exclusion clause must carry its group references, or the classifier falls
+    // through to `blocked-by-attribute` and tells an admin to change a profile
+    // value to satisfy an exclusion.
     const exclusionRule: MembershipRule = {
       ...prereqRule,
       conditionExpression: `!isMemberOfAnyGroup("${PREREQ_ID}", "00gFAKEVENDORS1")`,

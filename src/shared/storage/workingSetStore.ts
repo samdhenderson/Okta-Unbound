@@ -3,33 +3,20 @@
  * @description The Home tab's working set: the entities you pinned, and the last
  * few you looked at.
  *
- * One `chrome.storage.local` key holding one JSON blob rather than IndexedDB's
- * arrangement. The data is a handful of rows, and it has to repaint when
- * another surface writes it — `chrome.storage.onChanged` gives that for free,
- * where IndexedDB would need a broadcast of its own.
+ * One `chrome.storage.local` key holding one JSON blob, rather than IndexedDB:
+ * the data is a handful of rows and has to repaint when another surface writes
+ * it, which `chrome.storage.onChanged` gives for free.
  *
- * ## Scoped by origin, not global
+ * **Every entry is scoped to the org it came from.** An admin working across two
+ * Okta orgs must never see one org's names while connected to the other.
  *
- * Every entry lives under the org it came from. An admin who works across two
- * Okta orgs must never see one org's group names while connected to the other:
- * that is the same rule `orgSnapshotStore.clearOrigin` exists to enforce, and
- * getting it wrong here would be a quieter version of the same leak — a name in a
- * list rather than a whole inventory, but a name from an org the current session
- * is not entitled to.
- *
- * ## What is stored, and what is deliberately not
- *
- * An entry is an id, a display name, an optional pane, and a timestamp. No email,
- * no status, no profile, no member list — `chrome.storage` is plaintext
- * (`docs/security.md`), so the row carries the least that will render it and
- * nothing that would make the file worth reading.
- *
- * `recent` is capped and expires; `pinned` does neither. That asymmetry is
- * deliberate: a recent is a by-product of browsing and ages into noise, while a
+ * An entry is an id, a display name, an optional pane, and a timestamp — no
+ * email, no status, no profile, no member list, because `chrome.storage` is
+ * plaintext. `recent` is capped and expires; `pinned` does neither, because a
  * pin is a decision the reader made and only they should undo it.
  *
- * Every method is fire-and-forget in the house style — failures are logged and
- * never propagate, and a read degrades to an empty set rather than throwing.
+ * Every method is fire-and-forget: failures are logged and never propagate, and
+ * a read degrades to an empty set.
  */
 import { createLogger } from '../utils/logger';
 
@@ -41,12 +28,7 @@ export const WORKING_SET_STORAGE_KEY = 'okta_unbound_working_set';
 /** How many recently-viewed entities are kept per org. */
 export const RECENT_LIMIT = 5;
 
-/**
- * How many pins are kept per org.
- *
- * Not a UX opinion — a backstop. Without one, a stuck recorder or a script could
- * grow the file without bound, and this is plaintext storage.
- */
+/** How many pins are kept per org. A backstop against unbounded file growth. */
 export const PINNED_LIMIT = 20;
 
 /** How long a recently-viewed entry survives without being seen again (14 days). */
@@ -64,11 +46,8 @@ export interface WorkingSetRef {
   /** Display name, as it read when last seen. */
   name: string;
   /**
-   * Which pane the reader was on, when the rung has panes and reported one.
-   *
-   * Optional on purpose: only two tabs have a view stack at all, and a rung with
-   * no panes has nothing true to say here. A row with no pane shows its kind
-   * alone rather than inventing a location.
+   * Which pane the reader was on, when the rung has panes and reported one. A
+   * row with no pane shows its kind alone rather than inventing a location.
    */
   lastPane?: string;
   /** Epoch millis of the last visit. */
@@ -109,10 +88,9 @@ function isRef(value: unknown): value is WorkingSetRef {
 /**
  * Coerce whatever is on disk into a usable file.
  *
- * Storage is written by a previous version of this extension and read by this
- * one, so the shape is untrusted in the same sense an Okta response is: a
- * half-written blob, a hand-edited one, or one from a future schema must degrade
- * to "nothing remembered" rather than crash the tab that reads it.
+ * The stored shape is untrusted: a half-written blob, a hand-edited one, or one
+ * from a future schema degrades to "nothing remembered" rather than crashing the
+ * tab that reads it.
  *
  * @param raw - The value read from `chrome.storage.local`.
  * @returns A well-formed file; empty when `raw` cannot be trusted.
@@ -154,9 +132,8 @@ export function prune(set: WorkingSet, now: number): WorkingSet {
 /**
  * Record a visit.
  *
- * A pinned entity is refreshed **in place** rather than also entering `recent` —
- * it is already on Home, and listing it twice would spend the reader's attention
- * to say one thing.
+ * A pinned entity is refreshed **in place** rather than also entering `recent`:
+ * it is already on Home, and listing it twice says one thing twice.
  *
  * @param set - The current set.
  * @param ref - The entity just seen.
@@ -194,8 +171,8 @@ export function applyPin(set: WorkingSet, ref: WorkingSetRef): WorkingSet {
 }
 
 /**
- * Unpin an entity. It does **not** fall back into `recent`: the reader just said
- * they were done with it, and re-listing it one row lower would argue.
+ * Unpin an entity. It does **not** fall back into `recent` — the reader just
+ * said they were done with it.
  *
  * @param set - The current set.
  * @param ref - Which entity to release.
@@ -245,7 +222,7 @@ class WorkingSetStore {
     const pruned = prune(set, now);
     if (pruned !== set) {
       // Expiry is enforced on read rather than by a timer: nothing else wakes
-      // this module up, and a row the reader can see is a row that was read.
+      // this module up.
       await this.writeFile({ ...file, origins: { ...file.origins, [origin]: pruned } });
     }
     return pruned;

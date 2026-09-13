@@ -4,49 +4,22 @@
  * to Okta: it restates every change, offers the blast-radius analysis, and
  * confirms.
  *
- * Purely presentational. The draft, the diff and the request all live in
- * `useProfileEdit`, and the prediction lives in `useBlastRadius` — this component
- * receives `report`, `onAnalyze` and `isAnalyzing` as props rather than calling
- * the hook, so the modal can be rendered in a story or a test with any report
- * state and no hook, cache or storage behind it.
+ * Purely presentational — the draft, the diff and the request live in
+ * `useProfileEdit`, and the prediction in `useBlastRadius`.
  *
- * ## Why it restates rather than summarises
+ * It restates rather than summarises: every changed attribute with **both** sides,
+ * and the two states a form cannot show given words rather than blanks — an unset
+ * prior value reads `— not set`, an emptied new value `— cleared`. Values wrap and
+ * never truncate.
  *
- * The edit surface behind this modal is a form: by the time an admin has typed
- * in four fields they are looking at four *new* values and no longer at the old
- * ones. So the confirmation lists every changed attribute with **both** sides,
- * and the two states a form cannot show are given words rather than blanks — an
- * unset prior value reads `— not set`, and an emptied new value reads
- * `— cleared`. A blank cell beside an arrow reads as a rendering bug, and
- * "cleared" is a decision an admin must be able to see they made.
+ * `login` gets its own `danger` alert **in addition to** the overwrite warning
+ * (`DraftChange.changesSignIn` marks it): every other attribute describes a
+ * person, `login` is how they get in.
  *
- * Values wrap and never truncate, for the same reason
- * {@link module:sidepanel/components/users/UserProfileAttributeList} does not: a
- * clipped value beside a `→` is not merely inconvenient, it is misleading about
- * what is being written.
- *
- * ## `login` gets its own warning
- *
- * Every other attribute in a profile patch is data about a person. `login` is
- * how that person gets in. `DraftChange.changesSignIn` marks it, and this
- * surface raises it to a `danger` alert of its own **in addition to** the
- * ordinary overwrite warning — never as one more line in the list — because the
- * consequence lands on someone who is not in the room.
- *
- * ## The analysis is opt-in and offered once
- *
- * The draft cannot change while this modal is open, so the report can only ever
- * be computed once for it: the Analyze button is replaced by its own answer
- * rather than becoming a re-run of a question with a fixed answer.
+ * The analysis is opt-in and offered once — the draft cannot change while the
+ * modal is open, so the Analyze button is replaced by its answer.
  * `BlastRadiusReport` renders nothing under `not-computed`, so it is mounted
- * unconditionally beneath the button.
- *
- * ## Security
- *
- * Attribute names, labels, every before/after value and the user's name are
- * end-user-controllable tenant data and frequently PII. They are rendered
- * through React's escaping only — no `dangerouslySetInnerHTML`, no hand-built
- * HTML — and **nothing in this module logs**.
+ * unconditionally.
  */
 import React from 'react';
 import { AlertMessage, Badge, Button, Eyebrow, Modal, type GroupNameResolver } from '../shared';
@@ -60,18 +33,15 @@ import type { DraftChange } from './profileDraft';
 export interface ProfileSaveModalProps {
   /**
    * The changes awaiting confirmation — the nullable discriminant that opens the
-   * modal, mirroring `useUserLifecycleActions`. `null` closes it. A parent sets
-   * it only when the diff is non-empty (`useProfileEdit.requestSave`).
+   * modal. `null` closes it; a parent sets it only when the diff is non-empty.
    */
   changes: readonly DraftChange[] | null;
   /** Whose profile this is, for the warning sentence. **PII** — escaped by React, never logged. */
   userName: string;
   /**
-   * Dismiss without writing anything. Also fires on Escape, overlay click and
-   * the close button — and those three belong to `Modal`, so unlike the Cancel
-   * button they are **not** suppressed while `isSaving`. A parent that closes on
-   * cancel should ignore one that arrives mid-write rather than tearing down a
-   * request it cannot recall.
+   * Dismiss without writing anything. Escape, overlay click and the close button
+   * belong to `Modal`, so unlike Cancel they are **not** suppressed while
+   * `isSaving`: a parent should ignore a cancel that arrives mid-write.
    */
   onCancel: () => void;
   /** Perform the write. The parent decides whether the modal then closes or stays open with an `error`. */
@@ -94,12 +64,9 @@ export interface ProfileSaveModalProps {
    */
   resolveGroupName?: GroupNameResolver;
   /**
-   * The **post-draft** user and the user's complete group list, both from
-   * `useBlastRadius` and both threaded straight through to the report, where each
-   * rule row uses them to break its condition down clause by clause.
-   *
-   * They travel together and come from the same commit as the report, so a
-   * breakdown cannot describe a different draft than the verdict above it.
+   * The **post-draft** user, threaded to the report so each rule row can break its
+   * condition down clause by clause. It comes from the same commit as the report,
+   * so a breakdown cannot describe a different draft than the verdict.
    */
   drafted?: OktaUser;
   /** See {@link drafted}. Omit rather than pass a subset of the memberships. */
@@ -144,25 +111,9 @@ const ChangeRow: React.FC<{ change: DraftChange }> = ({ change }) => (
 );
 
 /**
- * Confirms a set of profile-attribute edits before they are written to Okta:
- * the overwrite warning, the change list, the optional blast-radius prediction,
- * and the destructive confirm.
- *
- * @param props - See {@link ProfileSaveModalProps}.
- *
- * @example
- * ```tsx
- * <ProfileSaveModal
- *   changes={edit.pendingSave}
- *   userName={displayName}
- *   onCancel={edit.cancelSave}
- *   onConfirm={edit.confirmSave}
- *   isSaving={edit.isSaving}
- *   report={blast.report}
- *   onAnalyze={() => blast.analyze(edit.draftPatch)}
- *   isAnalyzing={blast.isAnalyzing}
- * />
- * ```
+ * Confirms a set of profile-attribute edits before they are written to Okta: the
+ * overwrite warning, the change list, the optional blast-radius prediction, and
+ * the destructive confirm.
  */
 const ProfileSaveModal: React.FC<ProfileSaveModalProps> = ({
   changes,
@@ -181,8 +132,8 @@ const ProfileSaveModal: React.FC<ProfileSaveModalProps> = ({
   const items = changes ?? [];
   const count = items.length;
   const changesSignIn = items.some((change) => change.changesSignIn);
-  // Asked and answered. The draft is frozen for as long as this modal is open,
-  // so a second run of the analysis could only return the same report.
+  // The draft is frozen while this modal is open, so a second run could only
+  // return the same report.
   const analyzed = report.status !== 'not-computed';
 
   return (
@@ -190,20 +141,15 @@ const ProfileSaveModal: React.FC<ProfileSaveModalProps> = ({
       isOpen={changes !== null}
       onClose={onCancel}
       title="Save profile changes?"
-      // `lg` rather than the confirm-modal default: a computed report brings its
-      // own pills, section headings and per-group reasons, and at `md` those wrap
-      // into an unreadable column on a docked panel. At 360px the viewport is the
-      // constraint either way.
+      // `lg` rather than the confirm-modal default: a computed report's pills,
+      // headings and per-group reasons wrap into a column at `md`.
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
             Cancel
           </Button>
-          {/*
-            `danger`, not `primary`: this overwrites live values in the org's
-            directory, and the panel offers no undo of its own from here.
-          */}
+          {/* `danger`, not `primary`: a live overwrite with no undo from here. */}
           <Button variant="danger" loading={isSaving} onClick={onConfirm}>
             Save changes
           </Button>
@@ -220,10 +166,7 @@ const ProfileSaveModal: React.FC<ProfileSaveModalProps> = ({
           }}
         />
 
-        {/*
-          Separate from, and louder than, the overwrite warning. Everything else
-          in a profile describes the person; `login` is how they get in.
-        */}
+        {/* Separate from, and louder than, the overwrite warning. */}
         {changesSignIn && (
           <AlertMessage
             message={{

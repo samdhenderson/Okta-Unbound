@@ -1,10 +1,11 @@
 /**
  * @module sidepanel/components/rules/ruleIdentity.test
- * @description The rule header's identity descriptor: what it states, and what it omits.
+ * @description The rule header's identity descriptor: what it states, and what it
+ * omits.
  *
- * The omissions are the point. ADR-0032 §2a's rule — a fact the builder cannot answer is
- * omitted, never shown as a misleading zero — is only worth anything if it is enforced,
- * and every one of these fields has a zero that means something different from "unknown".
+ * The omissions are the point — a fact the builder cannot answer is omitted,
+ * never shown as a misleading zero — and every one of these fields has a zero
+ * that means something different from "unknown".
  */
 import { describe, it, expect } from 'vitest';
 import { ruleIdentity } from './ruleIdentity';
@@ -37,9 +38,9 @@ describe('ruleIdentity', () => {
   });
 
   it('offers no Okta deep link, because Okta has no per-rule route', () => {
-    // Not an oversight: `OktaAdminTarget` has no 'rule', and the nearest real target
-    // is the org's rules *list*. An "open in Okta" that lands on a search page is a
-    // worse answer than no link (ADR-0032 §2a).
+    // `OktaAdminTarget` has no 'rule', and the nearest real target is the org's
+    // rules *list*: an "open in Okta" that lands on a search page is a worse
+    // answer than no link.
     expect(ruleIdentity(rule()).link).toBeUndefined();
   });
 
@@ -65,8 +66,8 @@ describe('ruleIdentity status', () => {
   });
 
   it('promotes a paused rule to the header badge, and does not also say it in the row', () => {
-    // The one fact that changes what every other number on the page means: the counts
-    // describe what the rule *would* do, and this says whether it is doing it.
+    // The counts describe what the rule *would* do; this says whether it is
+    // doing it.
     const identity = ruleIdentity(rule({ status: 'INACTIVE' }));
 
     expect(identity.badge).toEqual({ text: 'Paused', variant: 'warning' });
@@ -74,9 +75,8 @@ describe('ruleIdentity status', () => {
   });
 
   it('marks an INVALID rule Broken, never Paused (D-085)', () => {
-    // `isPaused = status !== 'ACTIVE'` gave a rule Okta can no longer evaluate the
-    // *Paused* badge, which asserts a decision no admin made. It is the one rule
-    // status ADR-0032 §2's `danger`-only badge rule was actually written for.
+    // `isPaused = status !== 'ACTIVE'` gave a rule Okta can no longer evaluate
+    // the *Paused* badge, asserting a decision no admin made.
     const identity = ruleIdentity(rule({ status: 'INVALID' }));
 
     expect(identity.badge).toEqual({ text: 'Broken', variant: 'danger' });

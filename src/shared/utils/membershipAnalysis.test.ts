@@ -111,13 +111,10 @@ describe('analyzeMemberships', () => {
     expect(m.attribution).toBe('inferred');
   });
 
-  // FLIPPED (ADR-0012, pre-approved): this case used to assert
-  // `expect(m.rule?.id).toBe('matching')` under the title "prefers a rule whose
-  // referenced attribute value appears in its condition". It pinned a defect —
-  // the rule it named `matching` does not match: Okta's `==` is case-sensitive,
-  // so `user.department == "engineering"` against `Engineering` evaluates to a
-  // definitive `no-match`. The coarse scorer only ever saw it because it was run
-  // over rules the evaluator had already ruled out.
+  // FLIPPED, pre-approved: this case used to pin a defect. Okta's `==` is
+  // case-sensitive, so `user.department == "engineering"` against `Engineering`
+  // is a definitive `no-match`; the coarse scorer only saw the rule because it
+  // ran over rules the evaluator had already ruled out.
   it('never credits a rule the evaluator PROVED does not match, however well it scores', () => {
     const engUser = {
       ...user,
@@ -159,11 +156,9 @@ describe('analyzeMemberships', () => {
   });
 });
 
-// ===========================================================================
 // Multiple matches, and labelling a guess as a guess. Two rules can genuinely
 // put the same user in the same group, and when nothing separates two
 // candidates the classifier must say so rather than return array position.
-// ===========================================================================
 describe('analyzeMemberships — plural attribution and guess labelling', () => {
   const engUser = {
     ...user,
@@ -243,9 +238,7 @@ describe('analyzeMemberships — plural attribution and guess labelling', () => 
   });
 });
 
-// ===========================================================================
 // The attribution vocabulary, as the exhaustive tables express it.
-// ===========================================================================
 describe('attribution semantics', () => {
   it('treats only `exact` as a fact', () => {
     expect(isDeducedAttribution('exact')).toBe(false);
@@ -294,11 +287,9 @@ describe('unclassifiedMemberships', () => {
   });
 });
 
-// ===========================================================================
-// Condition evaluation (WP3). A member is only rule-managed if they actually
-// satisfy a feeding rule's condition — and when a condition cannot be read,
-// the classifier says so instead of guessing silently.
-// ===========================================================================
+// Condition evaluation. A member is only rule-managed if they actually satisfy
+// a feeding rule's condition — and when a condition cannot be read, the
+// classifier says so instead of guessing silently.
 describe('analyzeMemberships — condition evaluation', () => {
   const engUser = {
     ...user,
@@ -367,9 +358,8 @@ describe('analyzeMemberships — condition evaluation', () => {
   });
 
   it('treats an unsupported operator as unevaluable, never as "does not match"', () => {
-    // `String.replaceFirst` is refused by design (its target is a regex in the
-    // language Okta's EL is built on). `String.substring` stood here until it was
-    // implemented, at which point this rule started genuinely matching.
+    // `String.replaceFirst` is refused by design — its target is a regex in the
+    // language Okta's EL is built on.
     const unsupported = ruleWith('String.replaceFirst(user.department, "E", "X") == "Xng"', {
       id: 'unsupported',
     });
@@ -379,10 +369,9 @@ describe('analyzeMemberships — condition evaluation', () => {
   });
 
   it('attributes a matching String.stringSwitch rule exactly, not by the unevaluable fallback', () => {
-    // Pinned by docs/adr/0003-stringswitch-matched-cases.md: a matched case (or a
-    // documented fall-through to the required default) is a real answer, not a
-    // guess, so this rule's membership resolves at rung 2 (RULE_BASED, exact) —
-    // never a heuristic "inferred" attribution.
+    // Pinned by docs/adr/0003-stringswitch-matched-cases.md: a matched case, or
+    // a documented fall-through to the required default, is a real answer, so
+    // this membership resolves at rung 2 (RULE_BASED, exact).
     const stringSwitchRule = ruleWith(
       'String.stringSwitch(user.department, "Other", "Engineering", "yes") == "yes"',
       { id: 'string-switch' },
@@ -421,9 +410,7 @@ describe('analyzeMemberships — condition evaluation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// The group context — the list the caller was already holding
-// ---------------------------------------------------------------------------
+// The group context — the list the caller was already holding.
 
 describe("analyzeMemberships — with the user's complete group list", () => {
   const ENGINEERING = group({ id: 'g1', profile: { name: 'Engineering', description: '' } });
@@ -470,10 +457,9 @@ describe("analyzeMemberships — with the user's complete group list", () => {
   });
 
   it('attributes a matching isMemberOfGroupNameRegex rule exactly, not by the unevaluable fallback', () => {
-    // Pinned by docs/adr/0002-linear-time-tenant-regex.md, and the consequence
-    // that record names deliberately: a tenant pattern is evaluated now, so a
-    // rule built on one resolves at rung 2 (RULE_BASED, exact) instead of
-    // falling through to a heuristic `inferred` attribution.
+    // Pinned by docs/adr/0002-linear-time-tenant-regex.md: a tenant pattern is
+    // evaluated, so a rule built on one resolves at rung 2 (RULE_BASED, exact)
+    // rather than falling through to a heuristic `inferred` attribution.
     const r = membershipRule('isMemberOfGroupNameRegex("Contr.*")');
     const [m] = analyzeMemberships(memberOf, [r], user, {
       groups: groupContextOfGroups(memberOf),
@@ -510,8 +496,7 @@ describe("analyzeMemberships — with the user's complete group list", () => {
 
   it('treats a group-based exclusion as an exclusion, not as a credited rule', () => {
     // The rule would otherwise match everyone, but it excludes Contractors and
-    // this user is one. Before `excludedGroupIds` had a reader, the rule was
-    // credited for the very membership it refuses to grant.
+    // this user is one, so it must not be credited for the membership.
     const r = membershipRule('user.status == "ACTIVE"', { excludedGroupIds: ['g2'] });
 
     const [m] = analyzeMemberships(memberOf, [r], user, {

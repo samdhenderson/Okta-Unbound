@@ -3,31 +3,18 @@
  * @description A standalone, linear-time regular-expression matcher for
  * tenant-authored patterns — no `RegExp`, no backtracking, no catastrophe.
  *
- * ## Why this exists
+ * `isMemberOfGroupNameRegex("<pattern>")` carries a tenant-authored pattern, and
+ * handing one to `new RegExp` points a catastrophic-backtracking lever at the side
+ * panel's single thread. This module never constructs a `RegExp` from tenant
+ * input: it parses the pattern, compiles it to a Thompson NFA, and runs a
+ * breadth-first simulation costing `O(states x input)` with a hard ceiling on both.
  *
- * Okta group rules may call `isMemberOfGroupNameRegex("<pattern>")`. The pattern
- * is written by whoever administers the tenant, and this extension evaluates the
- * rule client-side against every group name it has loaded. Handing such a pattern
- * to `new RegExp` and calling `.test()` hands an untrusted author a
- * catastrophic-backtracking lever pointed at the side panel's single thread:
- * `(a+)+$` against a few dozen characters is enough to hang it. So this module
- * never constructs a `RegExp` from tenant input. It parses the pattern itself,
- * compiles it to a Thompson NFA, and runs a simultaneous-state (breadth-first)
- * simulation that visits each input character exactly once. Cost is
- * `O(states x input)` with a hard ceiling on both — there is no input, and no
- * pattern inside the supported subset, that can make it take super-linear time.
+ * Semantics are Java `matches()` — the **entire** input must match, so
+ * `matchSafeRegex('SecOps-.*', 'X-SecOps-Alpha')` is `false`. `^` and `$` are
+ * redundant but still honoured positionally, so a mid-pattern `^` (`a|^b`) asserts
+ * offset 0.
  *
- * ## Match semantics: Java `matches()`, i.e. full match
- *
- * Okta evaluates group-rule expressions server-side on the JVM, and
- * `isMemberOfGroupNameRegex` uses `java.util.regex.Matcher.matches()` — which
- * requires the **entire** group name to match the pattern, not a substring.
- * `matchSafeRegex('SecOps-.*', 'X-SecOps-Alpha')` is therefore `false`, exactly as
- * the Okta rule engine would decide. `^` and `$` are accepted and are simply
- * redundant under those semantics; they are still honoured positionally, so a
- * mid-pattern `^` (e.g. `a|^b`) asserts offset 0 rather than being ignored.
- *
- * ## Supported subset (Java-regex flavoured)
+ * Supported subset (Java-regex flavoured):
  *
  * ```text
  * alternation := concat ('|' concat)*
@@ -46,21 +33,18 @@
  * metacharacter := one of  . \ - ( ) [ ] { } * + ? | ^ $ /
  * ```
  *
- * Groups are non-capturing in effect: nothing in this engine captures, so `(...)`
- * and `(?:...)` compile identically.
+ * Groups are non-capturing in effect: nothing captures, so `(...)` and `(?:...)`
+ * compile identically.
  *
- * ## Deliberately declined (never guessed)
- *
- * Backreferences (`\1`), lookaround (`(?=`, `(?!`, `(?<=`, `(?<!`), bounded
+ * Declined, never guessed: backreferences (`\1`), lookaround (`(?=`, `(?!`, `(?<=`, `(?<!`), bounded
  * repetition (`{n,m}`), inline flags (`(?i)`), named groups (`(?<n>)`), unicode
  * property escapes (`\p{L}`), lazy (`a*?`) and possessive (`a*+`) quantifiers,
  * character-class union/intersection (`[a[b]]`, `[a&&b]`), the empty class `[]`,
  * control escapes (`\n`, `\t`, `\b`, `\Q...\E`), and every other escape. Anything
  * outside the grammar above produces a structured decline. A decline is not a
- * "no match": callers must treat the two as different outcomes, because a
- * declined pattern is one this engine has no opinion about.
+ * "no match" — a declined pattern is one this engine has no opinion about.
  *
- * ## Known, documented divergences from the JVM
+ * Known divergences from the JVM:
  *
  * - `\s` follows Java's ASCII definition (space, tab, newline, vertical tab, form
  *   feed, carriage return), not JavaScript's Unicode-aware one. `\d` is `[0-9]`
@@ -73,8 +57,6 @@
  * data. Every failure is a value.
  */
 
-/* ── Limits ──────────────────────────────────────────────────────────────── */
-
 /** Longest tenant pattern this engine will parse, in code units. */
 export const MAX_PATTERN_LENGTH = 256;
 
@@ -82,22 +64,14 @@ export const MAX_PATTERN_LENGTH = 256;
 export const MAX_INPUT_LENGTH = 512;
 
 /**
- * Ceiling on compiled NFA states.
- *
- * Thompson construction is linear in pattern length with a constant below 1.5
- * states per character, so {@link MAX_PATTERN_LENGTH} already implies well under
- * this figure. It is kept as an independent backstop: if the grammar ever grows a
- * construct with a worse expansion factor, this fires instead of the allocator.
+ * Ceiling on compiled NFA states — an independent backstop, since
+ * {@link MAX_PATTERN_LENGTH} already implies well under this figure.
  */
 export const MAX_NFA_STATES = 512;
 
 /**
- * Ceiling on simulation work units (one unit is roughly one state visit).
- *
- * The simulation is already `O(states x input)` with per-position deduplication,
- * which the two caps above bound at roughly 262k. This budget is belt and
- * braces — it makes the linear-time guarantee enforced rather than merely
- * argued.
+ * Ceiling on simulation work units (roughly one state visit each), which makes the
+ * linear-time guarantee enforced rather than merely argued.
  */
 export const MAX_SIMULATION_STEPS = 250_000;
 
@@ -139,14 +113,7 @@ function resolveLimits(overrides?: Partial<SafeRegexLimits>): SafeRegexLimits {
   };
 }
 
-/* ── Result types ────────────────────────────────────────────────────────── */
-
-/**
- * Why the engine refused to answer.
- *
- * These are reason **codes**, not messages: a caller branches on the code and
- * renders its own copy, so wording can change without moving a gate.
- */
+/** Why the engine refused to answer. Codes, not messages — the copy lives in the UI. */
 export type SafeRegexDeclineReason =
   /** The pattern is longer than {@link MAX_PATTERN_LENGTH}. */
   | 'pattern-too-long'
@@ -198,16 +165,14 @@ function declined(reason: SafeRegexDeclineReason): SafeRegexDeclined {
   return { kind: 'declined', reason };
 }
 
-/* ── Character sets ──────────────────────────────────────────────────────── */
-
 const CODE_POINT_MAX = 0x10ffff;
 
 /** An inclusive code-point range. */
 type Range = readonly [number, number];
 
 /**
- * A set of code points: a sorted, merged range list, optionally complemented.
- * Negation is carried rather than folded so `[^...]` composes with `\D` cleanly.
+ * A set of code points: a sorted, merged range list. Negation is carried rather
+ * than folded so `[^...]` composes with `\D` cleanly.
  */
 interface CharSet {
   readonly negated: boolean;
@@ -307,8 +272,6 @@ function inSet(charSet: CharSet, codePoint: number): boolean {
   return hit !== charSet.negated;
 }
 
-/* ── AST ─────────────────────────────────────────────────────────────────── */
-
 type Node =
   | { readonly kind: 'empty' }
   | { readonly kind: 'char'; readonly set: CharSet }
@@ -326,13 +289,9 @@ function refuse(reason: SafeRegexDeclineReason): never {
   throw new Refusal(reason);
 }
 
-/* ── Parser ──────────────────────────────────────────────────────────────── */
-
 /**
- * Recursive-descent parser over the pattern's code points.
- *
- * It only ever moves forward, so parsing is linear in pattern length; the
- * recursion depth is bounded by nesting depth, itself bounded by
+ * Recursive-descent parser over the pattern's code points. It only moves forward,
+ * so parsing is linear in pattern length, and recursion depth is bounded by
  * {@link MAX_PATTERN_LENGTH}.
  */
 class Parser {
@@ -388,9 +347,8 @@ class Parser {
     this.index += 1;
     if (atom.kind === 'assert') refuse('parse-error'); // `^*` — nothing to repeat
     const following = this.peek();
-    // `a*?` (lazy) and `a*+` (possessive) are outside the subset. Lazy happens to
-    // be acceptance-equivalent and possessive is not; both are declined rather
-    // than silently reinterpreted.
+    // `a*?` (lazy) and `a*+` (possessive) are outside the subset, and are
+    // declined rather than silently reinterpreted.
     if (following === '?' || following === '+' || following === '*') refuse('unsupported-syntax');
     return { kind: 'repeat', op: ch, body: atom };
   }
@@ -506,8 +464,6 @@ function literalNode(ch: string): Node {
   return { kind: 'char', set: set([[cp, cp]]) };
 }
 
-/* ── NFA ─────────────────────────────────────────────────────────────────── */
-
 /**
  * One Thompson NFA state.
  *
@@ -522,12 +478,10 @@ interface NfaState {
 }
 
 /**
- * Compile the AST backwards from a known exit state.
- *
- * Building with an explicit continuation removes the patch lists of the classic
- * formulation, and makes the state count exactly the sum of the per-construct
- * costs: one state per literal or class, one split per quantifier, and `n - 1`
- * splits for an `n`-way alternation. Groups cost nothing.
+ * Compile the AST backwards from a known exit state. The explicit continuation
+ * makes the state count exactly the sum of the per-construct costs: one state per
+ * literal or class, one split per quantifier, `n - 1` splits for an `n`-way
+ * alternation, nothing for a group.
  */
 class Builder {
   readonly states: NfaState[] = [];
@@ -586,13 +540,9 @@ class Builder {
   }
 }
 
-/* ── Public API ──────────────────────────────────────────────────────────── */
-
 /**
- * Parse and compile a tenant pattern into a reusable NFA program.
- *
- * Compile once, match many: one group rule's pattern is tested against every
- * group name on screen, and compilation is the expensive half.
+ * Parse and compile a tenant pattern into a reusable NFA program. Compile once,
+ * match many — compilation is the expensive half.
  *
  * @param pattern - The tenant-authored pattern, unanchored (full-match semantics
  *   are applied by the matcher, not by rewriting the pattern).
@@ -631,12 +581,9 @@ export function compileSafeRegex(
 }
 
 /**
- * Run a compiled program against one input, with Java `matches()` semantics.
- *
- * The simulation advances a deduplicated set of active states one input code
- * point at a time. No state is visited twice per position, so the work is
- * bounded by `states x input` regardless of how the pattern nests its
- * quantifiers — `(a+)+` costs the same as `a+`.
+ * Run a compiled program against one input, with Java `matches()` semantics. No
+ * state is visited twice per position, so the work is bounded by `states x input`
+ * however the pattern nests its quantifiers — `(a+)+` costs the same as `a+`.
  *
  * @param program - A program from {@link compileSafeRegex}.
  * @param input - The string to match in full (a group name).
@@ -649,8 +596,8 @@ export function matchCompiled(
   input: string,
   limits?: Partial<SafeRegexLimits>,
 ): SafeRegexResult {
-  // Belt-and-braces: the simulation is index-safe by construction, but the
-  // never-throws contract must not depend on that invariant surviving edits.
+  // The never-throws contract must not depend on the simulation's index-safety
+  // invariant surviving edits.
   try {
     return simulate(program, input, limits);
   } catch {
@@ -739,11 +686,8 @@ function simulate(
 }
 
 /**
- * Match a tenant pattern against one input, compiling it on the way.
- *
- * Convenience composition of {@link compileSafeRegex} and {@link matchCompiled}
- * for one-shot use. Matching many names against one pattern should compile once
- * instead.
+ * Match a tenant pattern against one input, compiling it on the way — one-shot
+ * use only. Matching many names against one pattern should compile once instead.
  *
  * @param pattern - The tenant-authored pattern.
  * @param input - The string to match in full (a group name).

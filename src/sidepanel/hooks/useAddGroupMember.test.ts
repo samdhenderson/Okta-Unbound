@@ -1,14 +1,10 @@
 /**
  * `useAddGroupMember` — the group-side Add-member modal state machine.
  *
- * Mocked at the `useOktaApi` facade (docs/testing.md) for the mutation, and at
- * `useDebouncedUserSearch` for the type-ahead — that hook's own debounce/min-length
- * behavior is already the shared, working mechanism this hook explicitly reuses
- * rather than reimplements, so these tests pin only what `useAddGroupMember` adds
- * on top: the modal's open/select/confirm state machine, the member-exclusion
- * filter, and the `addMemberDirect` escape hatch composed by `useGroupMembersSection`.
- *
- * Fixtures use fake placeholders (`00gFAKE…`, `00uFAKE…`, `example.com`) only.
+ * Mocked at the `useOktaApi` facade for the mutation and at
+ * `useDebouncedUserSearch` for the type-ahead, so these tests pin only what this
+ * hook adds: the open/select/confirm state machine, the member-exclusion filter,
+ * and the `addMemberDirect` escape hatch.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';

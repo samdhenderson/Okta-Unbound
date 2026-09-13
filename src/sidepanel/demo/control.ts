@@ -18,23 +18,21 @@ import { DEMO_ORIGIN } from './org';
 import { DEMO_GROUP_COUNT, currentGroups, demoAppGroups, demoApps, demoRules } from './snapshot';
 
 /**
- * Artificial latency, in milliseconds, applied to every demo read.
+ * Artificial latency, in milliseconds, applied to every demo read, so a skeleton
+ * that would resolve in 3ms is visible on camera.
  *
- * A real demo needs its loading states to be *visible*: a skeleton that resolves
- * in 3ms never appears on camera. Held as a mutable module-level number rather
- * than baked into the operations, because the facade mock's return value must
- * stay a stable singleton — rebuilding it to change a delay would give every
- * operation a new identity and loop any consumer effect that lists one in a
- * dependency array.
+ * A mutable module-level number rather than a baked-in delay, because the facade
+ * mock's return value must stay a stable singleton — rebuilding it would give
+ * every operation a new identity and loop any consumer effect that depends on
+ * one.
  */
 let latencyMs = 450;
 
 /**
- * The control surface the mounted scene installed, if one has.
- *
- * Held so a write can reach `emitSnapshotUpdated` without the story threading it
- * down through the API layer. Only the Storybook layer owns the `chrome` fake
- * that emits it, which is why the handle is injected rather than imported.
+ * The control surface the mounted scene installed, if one has. Held so a write
+ * can reach `emitSnapshotUpdated` without threading it through the API layer;
+ * injected rather than imported because only the Storybook layer owns the
+ * `chrome` fake.
  */
 let installedControls: DemoControls | null = null;
 
@@ -50,11 +48,10 @@ export function demoDelay(): Promise<void> {
 
 /**
  * Write the whole demo org into the snapshot store, the way a completed
- * background walk would (ADR-0040).
+ * background walk would.
  *
- * Clears the origin first: the store is real IndexedDB and outlives a story the
- * way it outlives a panel session, so a scene that skipped this would inherit
- * whatever the previous scene left behind.
+ * Clears the origin first: the store is real IndexedDB and outlives a story, so
+ * a scene that skipped this would inherit whatever the last one left behind.
  */
 export async function seedDemoSnapshot(): Promise<void> {
   const now = Date.now();
@@ -107,9 +104,8 @@ export async function seedDemoSnapshot(): Promise<void> {
 /**
  * Seed only *part* of the org, for the beat where rows stream in.
  *
- * @param groupCount - How many groups to write. The meta is left `complete:
- * false`, so the list honestly reports itself as a prefix of the org rather
- * than as the whole of it (ADR-0040 §7).
+ * @param groupCount - How many groups to write. The meta is left
+ * `complete: false`, so the list reports itself as a prefix of the org.
  */
 export async function seedDemoSnapshotPartial(groupCount: number): Promise<void> {
   const now = Date.now();
@@ -131,20 +127,14 @@ export async function seedDemoSnapshotPartial(groupCount: number): Promise<void>
 /**
  * Re-publish the group rows after a write, and tell the panel they moved.
  *
- * A profile edit re-derives every rule-fed membership (ADR-0052), which changes
- * headcounts — but the panel does not read `memberships.ts`. It reads the rows
- * `seedDemoSnapshot` wrote into IndexedDB, and those are now stale by exactly
- * the amount the write changed. So the rows are written again and the app's own
- * `snapshotUpdated` broadcast is fired.
- *
- * That second half is the point. The alternative was to reach into the panel and
- * force a re-render, which would prove nothing: the repaint a viewer sees here
- * is the same one a background walk produces against a live org, travelling the
- * same listener in `useOrgSnapshot`. Only the source of the rows differs.
+ * A profile edit re-derives every rule-fed membership, but the panel reads the
+ * IndexedDB rows `seedDemoSnapshot` wrote, not `memberships.ts` — so the rows are
+ * written again and the app's own `snapshotUpdated` broadcast is fired. The
+ * repaint a viewer sees is therefore the one a background walk produces against
+ * a live org, travelling the same listener in `useOrgSnapshot`.
  *
  * Groups alone: rules, apps and app-group assignments cannot change under a
- * profile write, and re-seeding them would spend three IndexedDB round trips to
- * write back what is already there.
+ * profile write.
  */
 export async function republishDemoGroups(): Promise<void> {
   await orgSnapshotStore.upsertMany(

@@ -2,10 +2,9 @@
  * @module sidepanel/hooks/useUserSearch
  * @description Debounced Okta user search bound to a specific tab.
  *
- * §8: searches route through the rate-limited scheduler (`makeApiRequest` at
- * `interactive` priority, via `searchUsersRequest`) as the query changes,
- * enforcing a minimum length and debounce. Thin wrapper over the shared
- * {@link useDebouncedUserSearch} engine that surfaces failures as local state.
+ * Searches route through the rate-limited scheduler at `interactive` priority as the
+ * query changes. A thin wrapper over the shared {@link useDebouncedUserSearch} engine
+ * that surfaces failures as local state.
  */
 
 import { useState, useCallback } from 'react';
@@ -24,11 +23,9 @@ interface UseUserSearchOptions {
   /** Minimum query length before searching. Defaults to 2. */
   minQueryLength?: number;
   /**
-   * When `false`, the debounce never commits a search. Consumers that stay mounted
-   * while hidden (the comparison surface behind a closed dialog or a popped view,
-   * inside a tab that itself stays mounted — ADR-0018) pass their visibility here so
-   * a standing query cannot re-fire against a new `targetTabId` with no reader.
-   * Defaults to `true`.
+   * When `false`, the debounce never commits a search. Consumers that stay mounted while
+   * hidden pass their visibility here so a standing query cannot re-fire against a new
+   * `targetTabId` with no reader. Defaults to `true`.
    */
   enabled?: boolean;
 }
@@ -44,18 +41,8 @@ interface UseUserSearchReturn {
 }
 
 /**
- * Hook for searching Okta users with debouncing.
- *
- * Features:
- * - Debounced search to avoid excessive API calls
- * - Minimum query length enforcement
- * - Error handling
- * - Clear search functionality
- * - An `enabled` gate for hosts that stay mounted while hidden
- *
- * @param options - See `UseUserSearchOptions`.
- * @returns `searchQuery` / `setSearchQuery` (which drives the debounced search),
- *   `searchResults`, `isSearching`, `error`, and `clearSearch`.
+ * Hook for searching Okta users with debouncing, a minimum query length, and an
+ * `enabled` gate for hosts that stay mounted while hidden.
  */
 export function useUserSearch({
   targetTabId,

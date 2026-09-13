@@ -23,22 +23,17 @@ type OktaApi = ReturnType<typeof useOktaApi>;
 /**
  * Owns the shared `groupMembersCache` that export and compare build up.
  *
- * @param api - The Okta API surface from {@link useOktaApi} (captured in a render-time ref; see below).
- * @returns `groupMembersCache` and `fetchMembers`.
- *
- * `apiRef` is assigned during render (NOT in an effect): `useOktaApi` returns a
- * fresh object with fresh method identities every render, so a ref updated in an
- * effect would lag by one commit and the first fetch after a targetTabId change
- * would call a stale closure. Assigning during render is what lets `fetchMembers`
- * stay `useCallback([])` yet always hit the current api. Do not move this into a
- * useEffect.
+ * `apiRef` is assigned during render, not in an effect: `useOktaApi` returns
+ * fresh method identities every render, so a ref updated in an effect would lag
+ * by one commit and the first fetch after a `targetTabId` change would call a
+ * stale closure. Do not move it into a `useEffect`.
  */
 export function useGroupMembersCache(api: OktaApi) {
   const [groupMembersCache, setGroupMembersCache] = useState<Map<string, OktaUser[]>>(new Map());
 
   const apiRef = useRef(api);
-  // Intentionally assigned during render (see the hook doc): an effect would lag
-  // api by one commit and break the "always uses the current targetTabId" guarantee.
+  // Assigned during render (see the hook doc): an effect would lag api by one
+  // commit and break the "always uses the current targetTabId" guarantee.
   // eslint-disable-next-line react-hooks/refs
   apiRef.current = api;
 
@@ -49,7 +44,6 @@ export function useGroupMembersCache(api: OktaApi) {
     const members = await getOrFetch<OktaUser[]>(cacheKeys.groupMembers(groupId), () =>
       apiRef.current.getAllGroupMembers(groupId),
     );
-    // Populate the local Map state (what compare renders from).
     setGroupMembersCache((prev) => {
       const next = new Map(prev);
       next.set(groupId, members);

@@ -1,13 +1,9 @@
 /**
  * @module background/snapshotScheduler.test
- * @description Tests for ADR-0040's trigger policy.
- *
- * The policy decides *when* to take a chance at syncing, never *how much* to
- * sync — so `syncSnapshot` is injected and these assert which attempts are made,
- * not what they fetch. The cases that matter are the ones that bound cost: a
- * burst of navigations must collapse into one attempt, an admin browsing the
- * console must not produce a request per page view, and an alarm firing with
- * three tabs open on one org must not attempt three times.
+ * @description Tests for the snapshot trigger policy. `syncSnapshot` is injected,
+ * so these assert which attempts are made, not what they fetch: a burst of
+ * navigations collapses into one attempt, browsing the console does not produce a
+ * request per page view, and an alarm with three tabs on one org attempts once.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
@@ -69,7 +65,7 @@ describe('an Okta tab settling', () => {
     await settle();
 
     expect(sync).toHaveBeenCalledTimes(1);
-    // Never forced: a background top-up takes the cheapest honest mode.
+    // Never forced: a background top-up takes the cheapest mode.
     expect(sync).toHaveBeenCalledWith(expect.anything(), ORIGIN, 7, expect.any(Number), false);
   });
 
@@ -147,7 +143,7 @@ describe('an Okta tab settling', () => {
     handlers.onTabUpdated(7, COMPLETE, tab(7, `${ORIGIN}/admin/groups`));
 
     // The tab navigating away between the debounce and the origin check is the
-    // normal case, not an error — `syncSnapshot` rejects it by design.
+    // normal case, not an error.
     await expect(settle()).resolves.not.toThrow();
   });
 });
@@ -177,7 +173,7 @@ describe('the periodic alarm', () => {
     await handlers.onAlarm({ name: SNAPSHOT_SYNC_ALARM } as chrome.alarms.Alarm);
 
     // The background cannot fetch Okta on its own; an alarm re-arms an attempt,
-    // it does not create a session (ADR-0040 §2).
+    // it does not create a session.
     expect(sync).not.toHaveBeenCalled();
   });
 

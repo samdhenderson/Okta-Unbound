@@ -1,13 +1,10 @@
 /**
  * Tests for the "Attributed to" cap.
  *
- * The list is stateful (it opens a reveal), so ADR-0023's "no test *and* story
- * for a pure-render component" does not apply — `MemberSourceNotes.stories.tsx`
- * covers the render and the axe pass, and this covers what a click does.
- *
- * The rest of the component's behaviour — the indeterminate correction, the
- * provenance chips, the deep-link — stays where it already was, in the stories
- * and in `GroupMembersSection.test.tsx`.
+ * The list is stateful (it opens a reveal), so the "no test *and* story for a
+ * pure-render component" rule does not apply: `MemberSourceNotes.stories.tsx`
+ * covers the render and the axe pass, and this covers what a click does. The rest
+ * of the behaviour stays in the stories and `GroupMembersSection.test.tsx`.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';

@@ -2,25 +2,15 @@
  * @module sidepanel/components/home/JumpResultRow
  * @description One row in the Home tab's jump-bar results.
  *
- * The design's rule for this row is a single sentence: **it names the
- * destination on its right edge, so pressing it is never a surprise.** The
- * results list mixes kinds — a group, the rules that feed it, the user you
- * searched for — and a row that does not say where it goes is asking the reader
- * to guess which tab they are about to be thrown into.
+ * **It names the destination on its right edge, so pressing it is never a
+ * surprise.** The results list mixes kinds — a group, the rules that feed it,
+ * the user you searched for — and a row that does not say where it goes asks the
+ * reader to guess which tab they land on.
  *
- * ## An unreachable kind is a link, not a disabled row
- *
- * Not every entity kind has a destination in every build. A row for an
- * unreachable kind does **not** render greyed out — a control that exists only
- * to refuse is worse than no control (ADR-0039's "no verb without a wire",
- * applied to a row). It renders as an `OpenInOktaLink` instead, which is a real,
- * working route to the same entity.
- *
- * `app` was the standing example of that path: `canNavigateTo('app')` was
- * `false` until ADR-0062 registered a handler, and when it landed **this row
- * upgraded itself with no change here** — which is the property the design was
- * for. Every kind is reachable today; the path stays because reachability is a
- * per-build runtime question, not a fact about this file.
+ * A kind this build cannot reach does **not** render greyed out: it renders as
+ * an `OpenInOktaLink`, a working route to the same entity. Reachability is a
+ * per-build runtime question, so the row upgrades itself when a handler is
+ * registered, with no change here.
  */
 import React from 'react';
 import ListRow from '../shared/ListRow';
@@ -40,8 +30,8 @@ export interface JumpResultRowProps {
   onSelect?: (result: JumpResult) => void;
   /**
    * Org origin, for the Okta deep link used when `onSelect` is absent. Without
-   * it an unreachable row has no route at all and renders its kind as plain
-   * text rather than a broken control.
+   * it an unreachable row renders its kind as plain text rather than a broken
+   * control.
    */
   oktaOrigin?: string | null;
 }

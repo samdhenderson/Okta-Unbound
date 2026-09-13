@@ -1,14 +1,12 @@
 /**
  * Tests for `useMemberFilters` — the member explorer's facet-filter set.
  *
- * The companion to `components/members/MemberExplorer.test.tsx`: that suite
- * pins what a reader sees, this one pins the grammar underneath it, including
- * the parts no single layout exercises (multi-attribute composition, the
- * three-state factor mode, dimension-scoped clears).
- *
- * The set is also fed through the real `filterMembers` in a few cases, because
- * "the set says department + status" and "the list narrows to the intersection"
- * are two claims, and only the second is the one that matters.
+ * The companion to `components/members/MemberExplorer.test.tsx`: that suite pins
+ * what a reader sees, this one the grammar underneath, including the parts no
+ * single layout exercises (multi-attribute composition, the three-state factor
+ * mode, dimension-scoped clears). A few cases feed the set through the real
+ * `filterMembers`, because "the set says department + status" and "the list
+ * narrows to the intersection" are two different claims.
  */
 import { describe, it, expect } from 'vitest';
 import { act, renderHook } from '@testing-library/react';

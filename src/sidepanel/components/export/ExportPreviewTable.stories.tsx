@@ -39,11 +39,7 @@ const rows: FakeRow[] = Array.from({ length: 12 }, (_, i) => ({
   email: `user${i}@example.com`,
 }));
 
-/**
- * Read-only preview of the first rows an export will produce, with a summary
- * banner and optional dropped / capped diagnostics. The `User ID` column
- * deep-links into the Okta Admin Console when a `linkify` config is supplied.
- */
+/** Read-only preview of the first rows an export will produce. */
 const meta = {
   title: 'Export/ExportPreviewTable',
   component: ExportPreviewTable,
@@ -53,12 +49,9 @@ const meta = {
     docs: {
       description: {
         component:
-          'Read-only preview of the first rows an export will produce.\n\n' +
-          'Renders the enabled columns using the exact projection the engine uses, with a ' +
-          'summary banner, an optional dropped-rows note, and an info alert when the row cap ' +
-          'was hit. When the descriptor declares a `linkify` column, that cell deep-links into ' +
-          'the Okta Admin Console. Empty results self-diagnose: it distinguishes "the server ' +
-          'returned nothing" from "every row was dropped by schema validation".',
+          'Read-only preview of the first rows an export will produce, using the exact ' +
+          'projection the engine uses. Empty results self-diagnose: "the server returned ' +
+          'nothing" and "every row was dropped by schema validation" are distinct states.',
       },
     },
   },
@@ -98,12 +91,12 @@ export const Capped: Story = {
   args: { capped: true },
 };
 
-/** No rows matched the current filter (server returned nothing). */
+/** The server returned nothing. */
 export const Empty: Story = {
   args: { rows: [], fetched: 0 },
 };
 
-/** Rows were returned but all failed validation (self-diagnosing empty state). */
+/** Rows were returned but every one failed validation. */
 export const AllDropped: Story = {
   args: { rows: [], fetched: 12, dropped: 12 },
 };

@@ -1,11 +1,7 @@
 /**
  * @module content/indicator
- * @description Transient "extension active" visual indicator for the content script.
- *
- * Injects a small fixed-position badge onto the Okta page for a few seconds so the
- * user can see the extension has attached, then fades it out and removes it.
- *
- * @see `content/index` for the DOM-ready wiring that invokes this on load.
+ * @description Transient "extension active" badge: injected onto the Okta page on
+ * attach, then faded out and removed a few seconds later.
  */
 
 /**

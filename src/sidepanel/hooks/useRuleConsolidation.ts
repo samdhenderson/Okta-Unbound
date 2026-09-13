@@ -1,29 +1,21 @@
 /**
  * @module sidepanel/hooks/useRuleConsolidation
- * @description Drives the rule-consolidation flow (Feature A4).
+ * @description Drives the rule-consolidation flow.
  *
- * Okta only sets a rule's target groups at creation, so both supported
- * operations — "add a target group" and "merge identical-expression rules" —
- * reduce to the same safe sequence: **create** a replacement rule carrying the
- * union of target groups, **activate** it (if any source was active), and only
- * then **retire** (delete) the source rule(s). If the create or activate step
- * fails, no source is touched. Every run is audited (attributed to the signed-in
- * admin, resolved through the facade's `getCurrentUser()`; an unresolvable actor
- * is recorded as `performedBy: null` / `actorResolution: 'unavailable'` and
- * never as a placeholder identity — `D-013`/`D-013b`, and surfaced to the admin
- * as {@link UseRuleConsolidationReturn.actorNotice} while the run proceeds —
- * `D-013c`) and captures the retired rules' definitions for undo.
+ * Okta only sets a rule's target groups at creation, so both supported operations —
+ * "add a target group" and "merge identical-expression rules" — reduce to the same safe
+ * sequence: create a replacement rule carrying the union of target groups, activate it
+ * if any source was active, and only then retire (delete) the sources. If create or
+ * activate fails, no source is touched.
  *
- * ## Cache
+ * Every run is audited. An unresolvable actor is recorded as `performedBy: null` /
+ * `actorResolution: 'unavailable'` and never as a placeholder identity
+ * (`D-013`/`D-013b`), surfaced as {@link UseRuleConsolidationReturn.actorNotice} while
+ * the run proceeds (`D-013c`), and the retired rules' definitions are captured for undo.
  *
- * The moment the replacement rule exists, the org-wide rules snapshot — a
- * 5-minute TTL copy of every group rule — describes an inventory Okta no longer
- * has, and a run that aborts at the activate step has still created a rule
- * (`D-089`). That invalidation is no longer sequenced here: it belongs to each
- * write and lives in {@link module:hooks/useOktaApi/ruleWrites} (ADR-0064), which
- * drops the snapshot as soon as the create `POST` returns — before any step that
- * can abort — and again on each retire. The tab's own `reload` is a
- * force-refresh, so it repopulates the entry from Okta.
+ * Invalidating the org-wide rules snapshot belongs to each write and lives in
+ * {@link module:hooks/useOktaApi/ruleWrites}, which drops it as soon as the create
+ * `POST` returns — before any step that can abort (`D-089`) — and again on each retire.
  */
 
 import { useCallback, useState } from 'react';
@@ -60,9 +52,8 @@ export interface RetireRuleRef {
   id: string;
   name: string;
   /**
-   * Carries Okta's full status vocabulary, including `INVALID` — a rule that can
-   * no longer be evaluated is still a rule the admin may want to retire, and
-   * narrowing here would make it unrepresentable in the preview. See `D-085`.
+   * Carries Okta's full status vocabulary, including `INVALID`: a rule that can no
+   * longer be evaluated is still one the admin may want to retire (`D-085`).
    */
   status: GroupRuleStatus;
 }
@@ -128,12 +119,7 @@ export interface UseRuleConsolidationReturn {
   close: () => void;
 }
 
-/**
- * Manage the rule-consolidation wizard (add-target / merge).
- *
- * @param options - See {@link UseRuleConsolidationOptions}.
- * @returns Consolidation state plus its controls.
- */
+/** Manage the rule-consolidation wizard (add-target / merge). */
 export function useRuleConsolidation({
   targetTabId,
   reload,
@@ -241,9 +227,9 @@ export function useRuleConsolidation({
     setError(null);
     const startTime = Date.now();
 
-    // Resolve the signed-in admin for audit attribution through the facade: one
-    // validated, per-tab-cached `/api/v1/users/me` lookup that reports its own
-    // failures as `kind: 'unavailable'` instead of inventing an identity.
+    // Resolve the signed-in admin for audit attribution: one validated, per-tab-cached
+    // `/api/v1/users/me` lookup that reports failure as `kind: 'unavailable'` rather
+    // than inventing an identity.
     const actor = await getCurrentUser();
     // Tell the admin their identity could not be confirmed, then carry on: the
     // notice is informational and never gates the writes below (`D-013c`).
@@ -262,8 +248,8 @@ export function useRuleConsolidation({
         return;
       }
 
-      // The org-wide rule snapshot went with the create itself (ADR-0064), so it
-      // is already dropped before the steps below that can abort the run.
+      // The org-wide rule snapshot was dropped by the create itself, so it is already
+      // gone before the steps below that can abort the run.
 
       // 2) Activate it if any source was active. Abort before deleting on failure.
       if (preview.willActivate) {

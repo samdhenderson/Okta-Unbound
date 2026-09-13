@@ -45,8 +45,8 @@ describe('groupIdentity', () => {
     ['APP_GROUP', 'App group', 'warning'],
     ['BUILT_IN', 'Built-in', 'neutral'],
   ] as const)('demotes a %s to a "%s" status fact rather than a badge', (type, text, variant) => {
-    // None of the three group types is `danger`, so the header's loud trailing badge is
-    // never used for a group today — the type mark lives in the identity row instead.
+    // No group type is `danger`, so the header's loud trailing badge is unused for a
+    // group; the type mark lives in the identity row instead.
     const identity = groupIdentity(makeGroup({ type }));
 
     expect(identity.badge).toBeUndefined();
@@ -135,10 +135,8 @@ describe('groupIdentity', () => {
   });
 
   it('names which clock each chip reports, so a fresh profile cannot read as a fresh roster', () => {
-    // The regression this pins: the profile chip used to say a bare "Updated",
-    // which invites reading a rename as activity. This group was renamed four days
-    // ago and has not gained or lost a member in nearly three years — the two
-    // chips must not be confusable.
+    // This group was renamed four days ago and has not gained or lost a member in
+    // nearly three years: the two chips must not be confusable.
     const { timestamps } = rowsOf(
       makeGroup({ lastUpdated: daysAgo(4), lastMembershipUpdated: daysAgo(900) }),
     );

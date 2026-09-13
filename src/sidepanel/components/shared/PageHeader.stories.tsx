@@ -19,13 +19,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'Top-of-view header bar rendered at the top of a tab/view — title with optional subtitle, status badge, leading slot, breadcrumb trail, and trailing actions.\n\n' +
-          'The optional badge renders through the shared `Badge` primitive, so it speaks the canonical vocabulary — `danger`, never `error` (ADR-0002). Actions are right-aligned.\n\n' +
-          'For an entity-identity rung, the badge column is reserved for `danger` only — a deactivated or locked entity should shout. Every calmer status is demoted to a dot-marked `status` fact inside the identity region instead ("demoted to facts"), which is what keeps the header a constant height regardless of how many statuses an entity carries. `groupIdentity`/`userIdentity` make that call; list-rung callers passing `badge` for a plain count (`GroupsTab`, `AppsTab`) are unaffected.\n\n' +
-          'The leading-slot props (`onBack`, `leading`, `breadcrumbs`) are additive and optional — omitting them renders the original layout unchanged. They exist so a tab driven by `useViewStack` keeps **one** header mounted whose contents swap in place as views are pushed and popped, rather than each view rendering its own header.\n\n' +
-          '`identity` extends that downward: an expanding region describing the entity you are browsing, so a detail view no longer opens with a card repeating the title. Changing `identityKey` crossfades it; the `<h1>` and its badge never do.\n\n' +
-          '`cornerAction` parks a small control in the bottom-right corner, below the actions — a different weight of thing from a page verb, kept out of `actions` so it does not read as one. It is in flow, not absolutely positioned, so it cannot land on top of a long identity region at 360px.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs)',
+          'The one header a tab keeps mounted: title with optional subtitle, status badge, leading slot (back button or breadcrumbs), trailing actions, and an `identity` region describing the entity being browsed. A tab driven by `useViewStack` swaps its contents in place rather than rendering a header per view; changing `identityKey` crossfades the region, while the `<h1>` and its badge never do.\n\n' +
+          'On an entity rung the badge column is reserved for `danger` — a locked or deactivated entity should shout — and every calmer status is demoted to a dot-marked `status` fact inside the identity region, which is what holds the header to a constant height.',
       },
     },
   },
@@ -153,15 +148,7 @@ export const WithBreadcrumbs: Story = {
   },
 };
 
-/**
- * The drilled-in shape this region exists for: the header describes the group, so the
- * detail body below it opens on real content instead of an identity card repeating the
- * title.
- *
- * `groupIdentity` never populates `badge` for a group — none of the three group types is
- * `danger` — so the type mark ("Okta group") is a dot-marked `status` fact in the
- * identity row instead of a header badge.
- */
+/** The header describing a group, so the detail body opens on content instead of an identity card. */
 export const WithIdentity: Story = {
   args: {
     title: 'Engineering',
@@ -190,16 +177,7 @@ export const WithIdentity: Story = {
   },
 };
 
-/**
- * The corner slot in the shape it exists for: the working-set pin, parked below
- * the page action rather than beside it.
- *
- * The pin is icon-only on purpose. `ContextBar` already has a control called
- * **Pin** — freeze the panel on the detected page — and two identically-worded
- * controls in one panel would be a real confusion, so this one never says the
- * word on screen and its accessible name says where the thing goes: *Pin to
- * Home*.
- */
+/** The corner slot holding the working-set pin, parked below the page action rather than beside it. */
 export const WithCornerAction: Story = {
   args: {
     ...WithIdentity.args,
@@ -215,12 +193,7 @@ export const WithCornerActionPinned: Story = {
   },
 };
 
-/**
- * A header with no identity region. The corner column collapses to content
- * height, so the slot degrades to sitting under the actions rather than floating
- * in space — and a header that passes none renders exactly as it did before this
- * slot existed.
- */
+/** A header with no identity region: the corner column collapses to content height. */
 export const CornerActionWithoutIdentity: Story = {
   args: {
     title: 'Groups',
@@ -229,24 +202,13 @@ export const CornerActionWithoutIdentity: Story = {
   },
 };
 
-/**
- * The same header at the narrowest supported width. With no badge in the trailing
- * cluster, the title gets the full width and the identity facts simply wrap within
- * their rows (ADR-0014) — the property "demoted to facts" buys.
- */
+/** The same header at the narrowest supported width: with no trailing badge, the identity facts wrap within their rows. */
 export const WithIdentityNarrow: Story = {
   args: WithIdentity.args,
   parameters: { viewport: { value: 'sidepanelCompact' } },
 };
 
-/**
- * A user rung. Two entity kinds, one component — the difference lives entirely in the
- * descriptor each tab builds.
- *
- * `ACTIVE` is not `danger`, so `userIdentity` demotes it to a dot-marked `status` fact
- * in the identity row rather than the header's trailing badge column — no `badge` prop
- * is passed here at all.
- */
+/** A user rung: `ACTIVE` is not `danger`, so it is a dot-marked status fact rather than a header badge. */
 export const WithIdentityUser: Story = {
   args: {
     title: 'Priya Raman',
@@ -269,11 +231,7 @@ export const WithIdentityUser: Story = {
   },
 };
 
-/**
- * A `LOCKED_OUT` user — the one status that keeps the loud badge, because a locked
- * entity should shout. Contrast with {@link WithIdentityUser}: same shape, but the
- * badge column is populated and the identity row carries only the id.
- */
+/** A `LOCKED_OUT` user — the one status that keeps the loud badge. */
 export const WithIdentityUserLockedOut: Story = {
   args: {
     title: 'Priya Raman',
@@ -294,13 +252,7 @@ export const WithIdentityUserLockedOut: Story = {
   },
 };
 
-/**
- * The property treatment #2 buys: two statuses on the same entity at once, both demoted
- * to facts, at the narrowest supported width. Contrast with
- * {@link WithIdentityUserLockedOut}, where a single `danger` badge already reserves a
- * trailing column at the same width — two of *those* would leave the title well under
- * 200px.
- */
+/** Two statuses on one entity at the narrowest width, both demoted to facts so the title keeps its width. */
 export const WithMultipleStatusFactsNarrow: Story = {
   args: {
     title: 'Priya Raman',
@@ -325,10 +277,7 @@ export const WithMultipleStatusFactsNarrow: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
 };
 
-/**
- * The region closed. A list rung passes no identity, so the header renders exactly the
- * markup it did before the region existed.
- */
+/** A list rung passes no identity, so the region is absent entirely. */
 export const WithoutIdentity: Story = {
   args: {
     title: 'Groups',

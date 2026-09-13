@@ -51,13 +51,9 @@ interface UseSearchWithDropdownReturn<T> {
 }
 
 /**
- * Hook for managing search with dropdown functionality.
- * Handles debounced search, dropdown visibility, and selection.
+ * Debounced search with dropdown visibility and selection.
  *
  * @typeParam T - The result/item type returned by `searchFn`.
- * @param options - See `UseSearchWithDropdownOptions`.
- * @returns Query state, debounced `results`, `isSearching` /`showDropdown` flags,
- *   and `selectItem` / `clearSearch` / `setSelectedItem` controls.
  *
  * @example
  * ```tsx
@@ -97,7 +93,7 @@ export function useSearchWithDropdown<T>({
   const [showDropdown, setShowDropdown] = useState(false);
   const [selectedItem, setSelectedItem] = useState<T | null>(initialSelected);
 
-  // Track if component is mounted to prevent state updates after unmount
+  // Guards against setting state after unmount.
   const isMounted = useRef(true);
   useEffect(() => {
     isMounted.current = true;
@@ -106,9 +102,7 @@ export function useSearchWithDropdown<T>({
     };
   }, []);
 
-  // Debounced search effect
   useEffect(() => {
-    // Don't search if disabled, query too short, or item already selected
     if (disabled || query.length < minQueryLength || selectedItem) {
       setResults([]);
       setShowDropdown(false);
@@ -120,7 +114,6 @@ export function useSearchWithDropdown<T>({
       try {
         let searchResults = await searchFn(query);
 
-        // Apply filter function if provided (e.g., to exclude already-selected items)
         if (filterFn) {
           searchResults = filterFn(searchResults);
         }

@@ -2,23 +2,17 @@
  * @module shared/membership/blastRadius.test
  * @description **Every withhold is tested as a pair.**
  *
- * A one-sided assertion here would pass for the wrong reason: an engine that
- * returned `not-predicted` for absolutely everything satisfies half of these
- * cases perfectly. So each case that expects a prediction to be *withheld* is
- * followed by a **mirror** that flips exactly one fixture field — the field the
- * gate reads, and nothing else — and expects `removed`. If the mirror
- * fails the gate is over-eager; if the withhold fails the gate is missing; and
- * because the two fixtures differ in one field, a green pair localises the
- * behaviour to that field.
+ * An engine that returned `not-predicted` for everything would satisfy half these
+ * cases, so each withhold is followed by a **mirror** that flips exactly one
+ * fixture field — the one the gate reads — and expects `removed`. A failing mirror
+ * means the gate is over-eager; a failing withhold means it is missing.
  *
- * The load-bearing case is "an unevaluable rule is never turned into a no"
- * (ADR-0017, ADR-0020): a second ACTIVE rule feeding the group that this panel
- * declines to evaluate must withhold the removal, because "we could not tell
- * whether it still holds them" is not "it does not hold them".
+ * The load-bearing case is "an unevaluable rule is never turned into a no": a
+ * second ACTIVE rule feeding the group that this panel declines to evaluate must
+ * withhold the removal.
  *
  * Fixtures use obviously fake Okta ids (`00u…`, `00g…`, `0pr…`) and
- * `@example.com` addresses. Nothing here asserts CSS classes or referential
- * identity (ADR-0023).
+ * `@example.com` addresses.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -28,16 +22,11 @@ import type { BlastRadiusReport, RuleInventoryState } from './blastRadiusTypes';
 import { classifyAccessCauses } from '../../sidepanel/components/users/comparison/accessCause';
 import type { GroupMembership, GroupType, MembershipRule, OktaGroup, OktaUser } from '../types';
 // Type-only, and the point of the import: it pins at COMPILE time that the local
-// `RuleInventoryState` still accepts the hook's, so the deliberate copy in
-// `blastRadiusTypes` cannot drift from the hook that feeds it. `import type` is
-// erased, so no React hook is pulled into this unit test at run time.
+// `RuleInventoryState` still accepts the hook's, so the copy in `blastRadiusTypes`
+// cannot drift from the hook that feeds it.
 import type { RuleInventoryState as HookRuleInventoryState } from '../../sidepanel/hooks/useUserMemberships';
 
-// ---------------------------------------------------------------------------
-// Fixtures. Hand-rolled: `src/test/factories/` holds only `coreApi.ts`, and no
-// membership/rule/user factory exists to reuse (the neighbouring
-// `attributionParity.test.ts` builds its own for the same reason).
-// ---------------------------------------------------------------------------
+// Fixtures, hand-rolled: `src/test/factories/` has no membership/rule/user factory.
 
 const group = (id: string, name: string, type: GroupType = 'OKTA_GROUP'): OktaGroup => ({
   id,
@@ -121,12 +110,9 @@ const STAFF_FEEDER = ruleOf({
 });
 
 /**
- * ACTIVE, feeds Engineering, and stays unevaluable.
- *
- * Tenant regexes are evaluated now (ADR-0002), so the pattern carries a
- * lookahead — outside the safe engine's subset, and therefore declined rather
- * than approximated. The fixture's job is unchanged: be the rule whose answer
- * this panel does not have.
+ * ACTIVE, feeds Engineering, and stays unevaluable. The pattern carries a
+ * lookahead, which is outside the safe regex engine's subset and therefore
+ * declined — so this is the rule whose answer this panel does not have.
  */
 const REGEX_FEEDER = ruleOf({
   id: '0prFAKEregex',
@@ -164,9 +150,7 @@ function onlyGroup(report: BlastRadiusReport) {
   return report.groups[0];
 }
 
-// ---------------------------------------------------------------------------
 // 1. Another ACTIVE rule still matches
-// ---------------------------------------------------------------------------
 
 describe('a second rule that still matches withholds the removal', () => {
   it('names the blocking rule instead of predicting a loss', () => {
@@ -198,9 +182,7 @@ describe('a second rule that still matches withholds the removal', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 2. A membership Okta credits to nobody
-// ---------------------------------------------------------------------------
 
 describe('a membership not credited to a rule withholds the removal', () => {
   it('declines when Okta itself says no rule feeds it', () => {
@@ -231,19 +213,12 @@ describe('a membership not credited to a rule withholds the removal', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 3. A deduced attribution
-// ---------------------------------------------------------------------------
 
 describe('a deduced attribution withholds the removal', () => {
-  // Both deducing classes are asserted, one case each, because the two reach the
-  // gate by different routes and only one of them used to be visible here. Gate 5
-  // once read `membershipVerdict(m).label !== 'Rule'`, so it was coupled to badge
-  // copy rather than to evidence: `ambiguous` declined only because its label
-  // happens to carry a count, and when the badges stopped hedging their wording
-  // `inferred` silently started passing the gate. The gate now reads
-  // `isMembershipAttributionDeduced`, and both cases are pinned so a copy change
-  // can never move a prediction again.
+  // Both deducing classes are asserted, one case each: they reach gate 5 by
+  // different routes, and the gate reads `isMembershipAttributionDeduced` rather
+  // than badge copy, so a copy change can never move a prediction.
   it('declines when the classifier merely inferred which rule fed it', () => {
     const membership = membershipOf(ENGINEERING, {
       rules: [ENG_FEEDER],
@@ -288,11 +263,9 @@ describe('a deduced attribution withholds the removal', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 4. THE ADR-0020 CASE: an unevaluable rule is never turned into a "no"
-// ---------------------------------------------------------------------------
+// 4. An unevaluable rule is never turned into a "no"
 
-describe('an unevaluable sibling rule is never read as a no (ADR-0020)', () => {
+describe('an unevaluable sibling rule is never read as a no', () => {
   it('withholds the removal rather than assuming the regex rule fails too', () => {
     const report = analyze({ rules: [ENG_FEEDER, REGEX_FEEDER] });
 
@@ -326,17 +299,13 @@ describe('an unevaluable sibling rule is never read as a no (ADR-0020)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 5. A rule that settles either way still contributes no group effect
-// ---------------------------------------------------------------------------
 
 describe('a rule whose verdict the draft does not move contributes no group effect', () => {
   it('settles an absent attribute both sides, so the rule is unchanged', () => {
-    // `user.costCenter` is not on the fixture at all, and the draft does not set
-    // it. Absence is how Okta reports "no value", so this now settles as a real
-    // `no-match` on both sides (ADR-0004) instead of reporting that we could not
-    // tell. What this case is actually about is unchanged by that: a rule the
-    // draft does not move must not become an addition.
+    // `user.costCenter` is absent and the draft does not set it. Absence is how
+    // Okta reports "no value" (ADR-0004), so this settles as a real `no-match` on
+    // both sides — and a rule the draft does not move must not become an addition.
     const costCentreRule = ruleOf({
       id: '0prFAKEcc',
       name: 'Cost centre feeder',
@@ -360,10 +329,9 @@ describe('a rule whose verdict the draft does not move contributes no group effe
   });
 
   it('still emits no group effect for a rule it genuinely cannot settle', () => {
-    // The other half of the original case. `>` declines on strings, so this is
-    // unreadable on both sides, and it reads `department`, which the draft sets —
-    // so the edit really could have moved it and `undetermined` is the honest
-    // answer. An unsettled rule must not become an addition either.
+    // `>` declines on strings, so this is unreadable on both sides, and it reads
+    // `department`, which the draft sets — so `undetermined` is the honest answer.
+    // An unsettled rule must not become an addition either.
     const unreadableRule = ruleOf({
       id: '0prFAKEre',
       name: 'Threshold feeder',
@@ -442,21 +410,16 @@ describe('a rule whose verdict the draft does not move contributes no group effe
   });
 });
 
-// ---------------------------------------------------------------------------
 // 6. accessCause wires the shared group context in
-// ---------------------------------------------------------------------------
 
 /**
- * Both modules now call the one `groupContext.groupContextOf`, so divergence
- * between two mappers is no longer possible — but *using* the context still is:
- * `classifyAccessCauses` has to actually thread it through to the evaluator, and
- * a regression that dropped it would leave every `isMemberOf*` clause
- * unevaluable. That wiring is what this probe pins.
+ * Both modules call the one `groupContext.groupContextOf`, but
+ * `classifyAccessCauses` still has to thread it through to the evaluator, and a
+ * regression that dropped it would leave every `isMemberOf*` clause unevaluable.
  *
- * It is established **behaviourally**, because the context never leaves that
- * module: a probe rule whose entire condition is one `isMemberOf*` call is
- * pushed through the real `classifyAccessCauses`, and its remedy reports whether
- * the call resolved.
+ * Pinned behaviourally, because the context never leaves that module: a probe rule
+ * whose entire condition is one `isMemberOf*` call goes through the real
+ * `classifyAccessCauses`, and its remedy reports whether the call resolved.
  *
  * A satisfied call makes the probe rule match the context user, which
  * `classifyAccessCauses` reports as `cannot-determine` (its "every targeting
@@ -508,9 +471,7 @@ describe('accessCause resolves against the shared group context', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 7. APP_GROUP
-// ---------------------------------------------------------------------------
 
 describe('an app-mastered group is never predicted to be lost', () => {
   it('withholds even for an unhedged, rule-credited membership', () => {
@@ -535,9 +496,7 @@ describe('an app-mastered group is never predicted to be lost', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 8. INACTIVE rules
-// ---------------------------------------------------------------------------
 
 describe('an INACTIVE rule places nobody', () => {
   it('yields neither an addition nor a removal, and says why for each', () => {
@@ -563,9 +522,7 @@ describe('an INACTIVE rule places nobody', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 9. Second order, both directions
-// ---------------------------------------------------------------------------
 
 describe('second-order cascades are reported, not resolved', () => {
   const newHireFeeder = ruleOf({
@@ -774,9 +731,7 @@ describe('second-order cascades are reported, not resolved', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 10. Deterministic ordering
-// ---------------------------------------------------------------------------
 
 describe('report order is total and deterministic', () => {
   it('orders groups added → removed → not-predicted, then by name', () => {
@@ -850,9 +805,7 @@ describe('report order is total and deterministic', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 11. The three inventory states never collapse into two
-// ---------------------------------------------------------------------------
 
 describe('the rule inventory state decides the report status', () => {
   it('reports not-computed while the inventory has not resolved', () => {
@@ -906,9 +859,7 @@ describe('the rule inventory state decides the report status', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Rule-row detail the UI depends on
-// ---------------------------------------------------------------------------
 
 describe('rule rows carry the evidence without carrying prose', () => {
   it('labels the drafted attributes a rule reads and resolves its target names', () => {

@@ -2,31 +2,11 @@
  * @module sidepanel/components/shared/Eyebrow
  * @description The single home for the uppercase section-label recipe.
  *
- * The small uppercase label that titles a section — "MEMBERSHIP SOURCE",
- * "PROFILE", "RULES" — was hand-rolled in roughly eighteen files under four
- * competing recipes: `tracking-wide` against `tracking-wider`, `text-xs` against
- * off-scale `text-[10px]` / `text-[11px]`, and `text-neutral-500` against `-600`
- * against `-700`. Every new section picked whichever copy its author happened to
- * read first, so the panel showed several sizes of the same element on one
- * screen.
+ * An eyebrow is a label, not a control: a section header that needs a verb
+ * composes this beside a `Button` or `IconButton`.
  *
- * ADR-0030 already settled the values — `DetailSection`'s `tracking-wide` eyebrow
- * is named there as "the survivor of the tracking-wide/tracking-wider split" —
- * but it settled them as prose rather than as code, so the drift kept
- * accumulating. This component is that decision made mechanical: the recipe
- * exists once, and a call site cannot pick a different one without deleting the
- * import.
- *
- * An eyebrow is a **label, not a control**. It has no click handler, no focus
- * ring and no interactive element; a section header that needs a verb composes
- * this beside a `Button` or `IconButton` rather than making the label itself
- * pressable.
- *
- * There is deliberately **no colour prop, no size prop and no tracking prop**.
- * A section that wants a differently-coloured or differently-sized eyebrow is
- * precisely the drift this component exists to stop — if a genuinely new
- * treatment is needed, it changes here, once, for everyone. `className` is for
- * layout and spacing only.
+ * There is no colour, size or tracking prop. A new treatment changes here, once,
+ * for everyone; `className` is for layout and spacing only.
  */
 import React from 'react';
 
@@ -50,22 +30,15 @@ export interface EyebrowProps {
   title?: string;
   /**
    * DOM `id`, so a control elsewhere can point at this label with
-   * `aria-labelledby`/`aria-describedby`.
-   *
-   * The case it exists for: a `StretchedButton` covering a card carries the same
-   * generic name on every card in a list ("Open groups"), and `describedBy`
-   * pointing at the card's eyebrow is what makes each one distinguishable to a
-   * screen reader.
+   * `aria-labelledby`/`aria-describedby` — a `StretchedButton` covering a card
+   * uses it to distinguish otherwise identically-named cards.
    */
   id?: string;
   /** Optional test handle. */
   testId?: string;
 }
 
-/**
- * The one uppercase type recipe every section label shares. Not configurable —
- * see the module header for why.
- */
+/** The one uppercase type recipe every section label shares. Not configurable. */
 const eyebrowClasses = 'text-xs font-semibold uppercase tracking-wide text-neutral-600';
 
 /**

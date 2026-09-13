@@ -26,9 +26,9 @@
  *
  * The card around all of that — border, radius, hover, `compact` padding and the
  * selected/highlighted state — is the shared
- * {@link module:sidepanel/components/shared/ListRow} (ADR-0029). The inline
- * preview goes in its `body` slot, which sits inside the row's border but outside
- * the header's padding, so the preview keeps its own full-bleed separator.
+ * {@link module:sidepanel/components/shared/ListRow}. The inline preview goes in
+ * its `body` slot, which sits inside the row's border but outside the header's
+ * padding, so the preview keeps its own full-bleed separator.
  *
  * The meter renders only from a breakdown that has **already** been computed and
  * banked in {@link module:sidepanel/cache/memberSourceCache} — the row reads it
@@ -37,13 +37,10 @@
  * rows must never do it on its own; the row instead offers an explicit "analyze"
  * action that hands the job to the detail view.
  *
- * **Default shallow compare, deliberately — no custom comparator.** There was one,
- * listing every field the row renders plus the callback props; enumerating it against
- * the render body (`D-045`, following `RuleCard`'s `D-039`) found every field already
- * there, so it added no correctness over the default while still being a hand-written
- * list that will silently drift the moment the row grows a new field. `group` objects
- * come from the groups list with stable per-id identity, so the honest shallow compare
- * skips unaffected rows exactly as effectively and cannot go stale.
+ * **Default shallow compare, deliberately — no custom comparator** (`D-045`).
+ * `group` objects come from the groups list with stable per-id identity, so the
+ * shallow compare skips unaffected rows exactly as effectively as a hand-written
+ * field list, and cannot drift when the row grows a field.
  */
 import React, { useState, useCallback, useMemo, memo } from 'react';
 import { Checkbox, IconButton, ListRow, StretchedButton } from '../shared';
@@ -93,13 +90,11 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
     isHighlighted = false,
   }) => {
     const [expanded, setExpanded] = useState(false);
-    // Lazily mounts `GroupListItemDetails` on first expand, then leaves it mounted
-    // (hidden by `.disclose`'s zero-height row) for the rest of the row's life, so
-    // the *close* transition has real content to shrink instead of vanishing
-    // instantly. Rows never expanded at all — the overwhelming majority in a long
-    // list — never pay to render the preview at all. Derived during render, not an
-    // effect, mirroring the codebase's other derived-state resets (e.g.
-    // GroupsListPanel's visible-window reset).
+    // Lazily mounts `GroupListItemDetails` on first expand, then leaves it
+    // mounted (hidden by `.disclose`'s zero-height row), so the close transition
+    // has real content to shrink instead of vanishing instantly. A row never
+    // expanded never pays to render the preview. Derived during render, not an
+    // effect.
     const [everExpanded, setEverExpanded] = useState(false);
     if (expanded && !everExpanded) setEverExpanded(true);
     const breakdown = useCachedMemberSource(group.id);
@@ -139,33 +134,25 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
     return (
       <ListRow
         density="compact"
-        // The two states *compose* in this row rather than one winning: `selected`
-        // paints the border and background, and a deep link adds a ring on top of
-        // whatever is underneath. `highlighted` is a superset of `selected`, so
-        // testing it first reproduces both combinations exactly.
+        // The two states compose rather than one winning: `selected` paints the
+        // border and background, a deep link adds a ring on top. `highlighted` is
+        // a superset of `selected`, so testing it first reproduces both.
         state={isHighlighted ? 'highlighted' : selected ? 'selected' : 'default'}
-        // Deep-link arrival: a background/border flash (`--dur-tell`, the
-        // "deliberately noticeable" duration) that decays to transparent on its
-        // own — a one-shot confirmation over the ring, not a steady state.
+        // Deep-link arrival: a one-shot background/border flash over the ring,
+        // decaying on its own rather than being a steady state.
         flash={isHighlighted}
         className="group/row"
         dataAttributes={{ 'data-group-id': group.id }}
-        // `body` is what keeps the padding boundary intact: `density` moves off the
-        // card and onto the header wrapper, so the header keeps exactly its old
-        // `px-3 py-2` while the preview below stays flush to the border and draws
-        // its own full-bleed separator. `relative` therefore belongs on that header
-        // wrapper — it scopes the row-body overlay to the header, leaving the
-        // expanded preview freely clickable. Controls inside the header sit above
-        // the overlay via `relative z-10`.
+        // `relative` belongs on the header wrapper, not the card: it scopes the
+        // row-body overlay to the header, leaving the expanded preview freely
+        // clickable. Controls inside the header sit above it via `relative z-10`.
         headerClassName="relative flex items-start gap-(--sp-field)"
         body={
           /*
-            `.disclose` animates `grid-template-rows` (0fr closed → 1fr open)
-            instead of toggling `display`, so the outer wrapper is always mounted
-            (the chevron's `aria-controls` always resolves to a real element) and
-            `inert` keeps a closed row out of the tab order/accessible tree without
-            unmounting it. The preview itself is lazily mounted on first expand —
-            see `everExpanded` above.
+            `.disclose` animates `grid-template-rows` rather than toggling
+            `display`, so the wrapper is always mounted (the chevron's
+            `aria-controls` always resolves) and `inert` keeps a closed row out of
+            the tab order without unmounting it.
           */
           <div
             id={detailsId}
@@ -201,11 +188,10 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-(--sp-inline)">
             {/*
-              `title` carries the untruncated name for a hover/focus reveal —
-              the name is already in the accessibility tree via the visible
-              text, so this is purely for the visual reader when `truncate`
-              clips it. Omitted rather than set to `""` when the name is
-              empty (I-011).
+              `title` carries the untruncated name for the visual reader when
+              `truncate` clips it; the accessibility tree already has it from the
+              visible text. Omitted rather than `""` when the name is empty
+              (`I-011`).
             */}
             <h3
               id={nameId}
@@ -253,10 +239,9 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
               )}
 
               <IconButton
-                // Names the group for the same reason `AppListItem` names its
-                // app (D-103): a bare "Expand" repeated down a list tells a
-                // screen-reader user nothing about which row they are on. No id
-                // — see `D-107` for the duplicate-name case.
+                // Names the group (`D-103`): a bare "Expand" repeated down a
+                // list tells a screen-reader user nothing about which row they
+                // are on. No id — see `D-107` for the duplicate-name case.
                 label={expanded ? `Collapse ${group.name}` : `Expand ${group.name}`}
                 onClick={toggleExpanded}
                 expanded={expanded}
@@ -275,7 +260,7 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
           {/*
             The two interior lines the row typography contract names: a secondary
             line for the description, and the identifier treatment for the id
-            fallback (ADR-0029 §2, `docs/design-system.md`).
+            fallback (`docs/surfaces.md`).
           */}
           <p
             className={`mt-0.5 truncate text-xs ${

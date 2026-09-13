@@ -37,10 +37,8 @@ describe('toGroupSummary', () => {
   });
 
   it('keeps the two update clocks separate rather than aliasing one to the other', () => {
-    // The regression this pins: `lastMembershipUpdated` was never mapped at all,
-    // so every consumer saw `undefined` and the app concluded Okta did not send
-    // it. A group's profile clock and roster clock move independently and the
-    // mapper must carry both, distinctly.
+    // A group's profile clock and roster clock move independently, so the mapper
+    // carries both, distinctly.
     const s = toGroupSummary({
       ...base,
       lastUpdated: '2026-08-01T00:00:00Z',
@@ -54,9 +52,8 @@ describe('toGroupSummary', () => {
     const s = toGroupSummary(base);
     expect(s.lastUpdated).toBeUndefined();
     expect(s.created).toBeUndefined();
-    // Absent rather than defaulted: a snapshot synced before this field was
-    // parsed carries no value, and inventing one would date a roster that was
-    // never reported.
+    // Absent rather than defaulted: inventing a value would date a roster that
+    // was never reported.
     expect(s.lastMembershipUpdated).toBeUndefined();
   });
 
@@ -121,8 +118,8 @@ describe('liveSearchToGroupSummary', () => {
       selected: false,
     });
     expect(s.lastUpdated).toBeInstanceOf(Date);
-    // The live-search mapper is narrower than `toGroupSummary` by design, but not
-    // on the timestamps — a live hit must carry the roster clock too.
+    // The live-search mapper is narrower than `toGroupSummary`, but not on the
+    // timestamps — a live hit carries the roster clock too.
     expect(s.lastMembershipUpdated?.toISOString()).toBe('2026-03-04T00:00:00.000Z');
   });
 

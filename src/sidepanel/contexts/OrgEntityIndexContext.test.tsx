@@ -1,20 +1,13 @@
 /**
- * Tests for OrgEntityIndexContext — the panel's single mount of the org
- * snapshot index.
+ * Tests for OrgEntityIndexContext — the panel's single mount of the org snapshot
+ * index.
  *
- * The subject is a **count**, not a rendering. `useOrgEntityIndexSource` opens
- * four `useOrgSnapshot` reads and registers four `snapshotUpdated` listeners,
- * and for a while two surfaces each opened their own set: Home mounted one and
- * the ⌘K palette mounted a second, so one org's four collections cost eight
- * reads and eight listeners (`I-033`). These cases pin that rendering the two
- * real surfaces together opens **one** set.
+ * The subject is a **count**, not a rendering: `useOrgEntityIndexSource` opens four
+ * `useOrgSnapshot` reads and four `snapshotUpdated` listeners, and rendering both
+ * real consumers (Home and the ⌘K palette) together must open exactly one set.
  *
- * `useOrgSnapshot` is mocked, which is also the instrument: the number of times
- * it is called is the whole assertion. `useOktaApi` is mocked because neither
- * surface's request path is under test here, and a real facade would drag the
- * scheduler context in with it.
- *
- * All ids and origins are fake, per the repo's no-secrets rule.
+ * `useOrgSnapshot` is mocked and is also the instrument — the call count is the
+ * assertion. `useOktaApi` is mocked so no scheduler context is dragged in.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render } from '@testing-library/react';
@@ -58,10 +51,9 @@ const requested = (): string[] => useOrgSnapshot.mock.calls.map((call) => call[0
 
 beforeEach(() => {
   useOrgSnapshot.mockReset();
-  // One handle per collection, reused across renders. The real hook's result is
-  // stable while nothing changes, and an unstable stub would send every consumer
-  // memoized on the index into a re-render loop — a property of the stub, not of
-  // the subject.
+  // One handle per collection, reused across renders: the real hook's result is
+  // stable while nothing changes, and an unstable stub would loop every consumer
+  // memoized on the index.
   const handles = new Map<string, UseOrgSnapshotResult<never>>();
   useOrgSnapshot.mockImplementation((collection: string) => {
     const held = handles.get(collection) ?? emptySnapshot();
@@ -71,12 +63,8 @@ beforeEach(() => {
 });
 
 /**
- * Home and the ⌘K palette, mounted together the way the shell mounts them.
- *
- * `act` is awaited because Home's working-set store resolves after mount; the
- * reads under test are all opened synchronously on the first render, but letting
- * the tail settle keeps the console free of `act` warnings that belong to a
- * different subject.
+ * Home and the ⌘K palette, mounted together the way the shell mounts them. `act` is
+ * awaited because Home's working-set store resolves after mount.
  */
 async function renderShell({ enabled = true }: { enabled?: boolean } = {}) {
   await act(async () => {

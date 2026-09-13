@@ -1,5 +1,5 @@
 /**
- * Push/pop sub-navigation tests for UsersTab (ADR-0016), mirroring
+ * Push/pop sub-navigation tests for UsersTab, mirroring
  * `GroupsTab.navigation.test.tsx`.
  *
  * These pin the contract the pushed comparison view depends on: the search +
@@ -7,35 +7,27 @@
  * sibling, focus moves in and comes back to the Compare button, and the cross-tab
  * deep-link still lands on a profile rather than being swallowed by a pushed view.
  *
- * Three of the cases below exist for one reason each — they are the load-bearing
- * quirks of moving this surface off `Modal`, and each was a silent regression
- * waiting to happen:
+ * Three cases below each pin one load-bearing quirk:
  *
- * 1. **The reset.** `useUserComparison`'s reset effect used to key on the dialog's
- *    `isOpen`. A pushed view has no `isOpen`, and both hosts keep the hook mounted
- *    while the surface is away, so that effect is still the *only* thing stopping a
- *    finished comparison from reappearing. It is now keyed on `isActive`, which the
+ * 1. **The reset.** `useUserComparison`'s reset effect is the only thing stopping a
+ *    finished comparison from reappearing; it is keyed on `isActive`, which the
  *    Users tab feeds from `!nav.isRoot`.
- * 2. **The search gate.** A mounted-but-popped comparison must issue nothing
- *    (ADR-0018). `useUserSearch`'s debounce is the one thing in it that reaches Okta
- *    without a click, so it is gated on `searchEnabled` — pushed *and* the tab shown.
+ * 2. **The search gate.** A mounted-but-popped comparison must issue nothing, so
+ *    `useUserSearch`'s debounce is gated on `searchEnabled` — pushed *and* the tab shown.
  * 3. **The dep arrays.** `useUserComparison`'s membership load and
  *    `useComparisonApps`' app load are keyed on `[comparedUser]` only, behind
- *    load-bearing eslint-disables. A pushed view re-renders on every `nav` change,
- *    which a dialog did not; widening those deps would turn each into a fan-out.
+ *    load-bearing eslint-disables; widening those deps would turn each into a fan-out.
  *
  * Message passing is chrome-based (not fetch), so MSW does not apply — the chrome
- * messaging surface is mocked exactly as `UsersTab.test.tsx` does, which keeps the
- * whole `useOktaApi` → scheduler stack real.
+ * messaging surface is mocked as in `UsersTab.test.tsx`, keeping the whole
+ * `useOktaApi` → scheduler stack real.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import UsersTab from './UsersTab';
 
-// ---------------------------------------------------------------------------
 // Hook / module test doubles
-// ---------------------------------------------------------------------------
 const userContext = vi.hoisted(() => ({
   current: { userInfo: null, isLoading: false, oktaOrigin: null } as {
     userInfo: { userId: string; userName: string; userStatus?: string } | null;
@@ -61,9 +53,7 @@ vi.mock('../../shared/undoManager', () => ({
   logBulkAddAction: vi.fn(),
 }));
 
-// ---------------------------------------------------------------------------
 // chrome mocks
-// ---------------------------------------------------------------------------
 const runtimeSendMessage = vi.fn();
 
 globalThis.chrome = {
@@ -93,9 +83,7 @@ const userGroupsCalls = () =>
 /** App-assignment reads issued by `useComparisonApps` (two per compared-user change). */
 const userAppsCalls = () => schedulerEndpoints().filter((e) => e.startsWith('/api/v1/apps'));
 
-// ---------------------------------------------------------------------------
 // fixtures — obviously fake ids/logins only
-// ---------------------------------------------------------------------------
 const ADA = {
   id: 'u1',
   status: 'ACTIVE',
@@ -153,9 +141,7 @@ beforeEach(() => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // helpers
-// ---------------------------------------------------------------------------
 
 /**
  * The Users tab's own search box. The tab search and the comparison search now
@@ -184,16 +170,11 @@ const compareSearchInput = () => compareView().getByPlaceholderText('Search user
 const compareView = () => within(screen.getByTestId('user-comparison-view'));
 
 /**
- * Loads Ada into the tab by searching for her and picking the result.
+ * Loads Ada into the tab by searching for her and picking the result. A locator,
+ * not an assertion.
  *
- * RETARGET (ADR-0022): this used to press the detected-user banner's Load
- * button. That banner is deleted, generalised into the masthead's handoff offer,
- * which lives above this tab and cannot be reached from here. The search path is
- * the tab's own, unchanged selection affordance and reaches the same detail rung
- * — which is all these cases ever needed of it. A locator, not an assertion.
- *
- * Deliberately not `selectedUserId`: the deep-link case below needs a selection
- * that did *not* arrive as a deep link, so it can then observe one arriving.
+ * Not `selectedUserId`: the deep-link case below needs a selection that did *not*
+ * arrive as a deep link, so it can then observe one arriving.
  */
 async function selectAda(uev: ReturnType<typeof userEvent.setup>) {
   await uev.type(tabSearchInput(), 'ada');
@@ -272,12 +253,10 @@ describe('UsersTab sub-navigation', () => {
     const view = screen.getByTestId('user-comparison-view');
     const detail = screen.getByTestId('user-detail-view');
 
-    // Three regions now — search, detail, comparison — but the contract is
-    // unchanged: they are laid out by the page rather than portalled over it, so
-    // all three are siblings inside the tab's own content container and inherit
-    // its gutters and max width. The container's own classes are a spacing-role
-    // recipe (ADR-0048), not something this test pins (ADR-0023) — siblinghood is
-    // the actual contract, asserted below.
+    // Three regions — search, detail, comparison — laid out by the page rather
+    // than portalled over it, so all three are siblings inside the tab's own
+    // content container. Siblinghood is the contract, asserted below; the
+    // container's classes are not pinned.
     expect(detail.parentElement).toBe(view.parentElement);
     expect(detail).toContainElement(screen.getByRole('button', { name: /Compare/ }));
 
@@ -376,8 +355,8 @@ describe('UsersTab sub-navigation', () => {
     await renderWithAda(uev);
     await pushCompare(uev);
 
-    // ADR-0016 forbids a trap — the view sits in the page flow, so the surrounding
-    // chrome must stay reachable. Nothing here is aria-modal or inert.
+    // No focus trap: the view sits in the page flow, so the surrounding chrome
+    // stays reachable. Nothing here is aria-modal or inert.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.querySelector('[aria-modal]')).toBeNull();
     expect(screen.getByRole('button', { name: /Compare/ })).toBeInTheDocument();
@@ -439,7 +418,7 @@ describe('UsersTab sub-navigation', () => {
     // trigger. `targetTabId` rebuilds `makeApiRequest`, which the debounce effect
     // depends on, so the effect genuinely re-runs here: without the gate it would
     // re-issue the standing query on behalf of a screen nobody is looking at. (The
-    // tab stays mounted while hidden, and so does the pushed comparison — ADR-0018.)
+    // tab stays mounted while hidden, and so does the pushed comparison.)
     runtimeSendMessage.mockClear();
     rerender(<UsersTab targetTabId={2} isActive={false} />);
     await new Promise((r) => setTimeout(r, 1200));
@@ -494,13 +473,9 @@ describe('UsersTab sub-navigation', () => {
       expect(screen.queryByRole('button', { name: 'Back to user' })).not.toBeInTheDocument(),
     );
     // The deep link targets a profile, so it lands on that user's detail rung —
-    // named in the header — rather than dropping the reader back at the search box.
-    //
-    // Awaited, not asserted synchronously: the `waitFor` above is satisfied the
-    // instant `resetNav()` pops the comparison, which happens *before* the
-    // `loadUserById` it precedes has resolved. Reading the header on the very next
-    // line therefore raced the load and saw the root title `User Search` whenever
-    // the runner was slow enough to interleave there.
+    // named in the header. Awaited, not asserted synchronously: the `waitFor`
+    // above is satisfied the instant `resetNav()` pops the comparison, before
+    // `loadUserById` has resolved.
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace'),
     );
@@ -525,16 +500,10 @@ describe('UsersTab sub-navigation', () => {
 
   // ------------------------------------------------ no fan-out on navigation
   /**
-   * CHARACTERIZATION — added ahead of the detail rung's rebuild into three
-   * tabbed panes (Groups / Apps / Profile), and still green against it with no
-   * retarget: they name no rung-internal DOM, only the requests a round trip is
-   * allowed to make. Quirk 3 above pins that a *pushed* comparison survives
-   * re-renders; these two pin the other half, which the rework could have broken
-   * just as quietly: **moving between rungs is free**. The memberships walk is
-   * served from the entity cache and the apps walk belongs to the comparison
-   * alone, so a round trip must add neither. (The rung's own panes now defer
-   * their loads the same way — a pane switch that refetches is the same
-   * regression, one level down.)
+   * CHARACTERIZATION — these name no rung-internal DOM, only the requests a round
+   * trip is allowed to make: **moving between rungs is free**. The memberships
+   * walk is served from the entity cache and the apps walk belongs to the
+   * comparison alone, so a round trip must add neither.
    */
   const adaGroupsCalls = () =>
     schedulerEndpoints().filter((e) => /^\/api\/v1\/users\/u1\/groups/.test(e));

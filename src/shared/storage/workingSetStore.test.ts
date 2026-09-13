@@ -1,18 +1,14 @@
 /**
  * Unit tests for the Home tab's working set.
  *
- * Three things here are easy to regress and expensive to get wrong: the **origin
- * scoping**, because a leak across orgs shows one customer's group names to a
- * session connected to another; the **pinned/recent asymmetry**, because a pin
- * that quietly expires or a recent that never does are both failures the reader
- * only notices much later; and the **untrusted read**, because this file is
- * written by a past version of the extension and must degrade rather than throw.
+ * Three properties are pinned here: **origin scoping**, because a leak across
+ * orgs shows one customer's names to a session connected to another; the
+ * **pinned/recent asymmetry**, because a pin that expires or a recent that never
+ * does are both failures noticed late; and the **untrusted read**, because the
+ * file may be written by a past version and must degrade rather than throw.
  *
  * `chrome.storage.local` is the global `vi.fn()` mock from `src/test/setup.ts`,
- * backed here by an in-memory store so a write is visible to the next read —
- * the arrangement `undoManager.test.ts` uses.
- *
- * All ids and names are fake, per the repo's no-secrets rule.
+ * backed here by an in-memory store so a write is visible to the next read.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
@@ -155,8 +151,7 @@ describe('applyPin / applyUnpin', () => {
   });
 
   it('does not put an unpinned entity back into recent', () => {
-    // The reader just said they were done with it; re-listing it one row lower
-    // would argue with them.
+    // The reader just said they were done with it.
     const pinned = applyPin(set(), ref());
     expect(applyUnpin(pinned, ref())).toEqual(EMPTY_WORKING_SET);
   });
@@ -192,8 +187,7 @@ describe('the store', () => {
   });
 
   it('keeps two orgs apart', async () => {
-    // The failure this guards is quieter than the snapshot's, and the same
-    // class: a name from an org this session is not entitled to see.
+    // A name from an org this session is not entitled to see.
     await workingSetStore.touch(ORG_A, group('00gFAKE0000000000001', 'Org A group'), NOW);
     await workingSetStore.touch(ORG_B, group('00gFAKE0000000000002', 'Org B group'), NOW);
 
@@ -251,8 +245,7 @@ describe('the store', () => {
   });
 
   it('stores only the four fields a row needs', async () => {
-    // `chrome.storage` is plaintext. A row carries the least that will render
-    // it and nothing that would make the file worth reading.
+    // `chrome.storage` is plaintext: a row carries the least that renders it.
     await workingSetStore.touch(ORG_A, { ...group('g1'), lastPane: 'members' }, NOW);
     const file = store[WORKING_SET_STORAGE_KEY] as { origins: Record<string, WorkingSet> };
     expect(Object.keys(file.origins[ORG_A].recent[0]).sort()).toEqual([

@@ -3,15 +3,9 @@
  * @description Narrows the panel's single page-context engine to "the group shown
  * in the active browser tab".
  *
- * This used to be a second, group-specific {@link useOktaTabContext} instance
- * running beside {@link useOktaPageContext}: same tab lookup, same
- * `getOktaOrigin`, same content-script round trip, on every navigation. ADR-0058
- * folded the two into one engine, so this is now a **pure selector** over the
- * engine's result — no probe, no listener, no state of its own.
- *
- * The narrowing is the whole body: `pageType === 'group'` is true exactly when
- * the engine's `getGroupInfo` probe came back with data, which is the condition
- * the old hook stored its `groupInfo` under.
+ * A pure selector over {@link useOktaPageContext}'s result — no probe, no
+ * listener, no state of its own. `pageType === 'group'` is true exactly when the
+ * engine's `getGroupInfo` probe came back with data.
  */
 
 import { useMemo } from 'react';
@@ -40,11 +34,9 @@ interface UseGroupContextReturn {
 /**
  * Narrows a live page context to its group, if it is on a group page.
  *
- * Takes the engine's result rather than starting one: two engines could in
- * principle disagree about which tab was active, and the fix for that is to only
- * ever have one (ADR-0058). A failed probe reports `groupInfo: null` with
- * `connectionStatus: 'error'` — the same pair the standalone hook reported, since
- * a failure now yields `pageType: 'unknown'` rather than `'admin'`.
+ * Takes the engine's result rather than starting one: two engines could disagree
+ * about which tab was active. A failed probe yields `pageType: 'unknown'`, which
+ * reports as `groupInfo: null` with `connectionStatus: 'error'`.
  *
  * @param page - The panel's single {@link useOktaPageContext} result.
  * @returns The group plus the shared tab-context state; see `UseGroupContextReturn`.

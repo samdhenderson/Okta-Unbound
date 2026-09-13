@@ -3,15 +3,12 @@
  * @description The user path must never manufacture a *fact* out of a failed load.
  *
  * `analyzeMemberships` classifies a group as `DIRECT` / `attribution: 'exact'`
- * when no active rule targets it. That is correct given a complete rule
- * inventory — and a confident lie without one: if the rules fetch fails, every
- * group looks untargeted and the whole screen reads "added manually, exactly
- * known". The group view cannot make this mistake, because Okta's own
- * `_embedded['group-rules']` answers first, so this was a way for the two views
- * to contradict each other with no visible reason (ADR-0020).
+ * when no active rule targets it, which is correct only given a complete rule
+ * inventory: if the rules fetch fails, every group looks untargeted and the
+ * screen reads "added manually, exactly known".
  *
- * These pin the replacement behaviour: no rule inventory → `UNKNOWN` /
- * `ambiguous`, and the degraded answer is not banked in the entity cache.
+ * These pin the behaviour: no rule inventory → `UNKNOWN` / `ambiguous`, and the
+ * degraded answer is not banked in the entity cache.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
@@ -73,8 +70,8 @@ describe('useUserMemberships when the rule inventory is unavailable', () => {
 
     const [membership] = await load();
 
-    // The bug this replaces: `DIRECT` + `exact` — a fact claim invented from a
-    // failed fetch, and one the group view would flatly contradict.
+    // `DIRECT` + `exact` here would be a fact claim invented from a failed
+    // fetch, and one the group view would contradict.
     expect(membership.membershipType).toBe('UNKNOWN');
     expect(membership.attribution).toBe('ambiguous');
     expect(membership.rules).toEqual([]);
@@ -150,10 +147,9 @@ describe('useUserMemberships hands the classifier the whole group list', () => {
     const memberships = await load();
     const engineering = memberships.find((m) => m.group.id === '00gFAKEeng');
 
-    // `rawGroups` is the same list this hook just fetched, and it is the list the
-    // clause needs. Before it was passed through, the rule came back unevaluable
-    // and the sole surviving candidate was labelled `inferred` — a deduction
-    // sitting next to a disclosure that answered the identical clause correctly.
+    // `rawGroups` is the list the clause needs, and the one this hook just
+    // fetched. Without it the rule comes back unevaluable and the sole surviving
+    // candidate is labelled `inferred`.
     expect(engineering?.membershipType).toBe('RULE_BASED');
     expect(engineering?.attribution).toBe('exact');
     expect(engineering?.rules.map((r) => r.id)).toEqual(['0prFAKEmember']);

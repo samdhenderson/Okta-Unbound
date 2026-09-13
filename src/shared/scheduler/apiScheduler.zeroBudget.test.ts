@@ -1,13 +1,11 @@
 /**
  * Tests for `D-094`: a rate-limit budget of `0` must not read as spare capacity.
  *
- * `D-086` guards the *parse* — a header that is not a finite number is not
- * recorded. `X-Rate-Limit-Limit: 0` parses finitely and is recorded, and the
- * fail-open then happens one step later, at the **division**: `(n / 0) * 100` is
- * `Infinity` or `NaN`, and neither is `<= threshold`. `ApiScheduler` computes
- * that ratio independently of `RateLimitDetector`, so it needs its own guard;
- * this file pins the scheduler's half (the detector's is in
- * `rateLimitDetector.test.ts`).
+ * `X-Rate-Limit-Limit: 0` parses finitely and is recorded, so the fail-open is
+ * at the **division**: `(n / 0) * 100` is `Infinity` or `NaN`, and neither is
+ * `<= threshold`. `ApiScheduler` computes that ratio independently of
+ * `RateLimitDetector`, so it needs its own guard; this file pins the
+ * scheduler's half (the detector's is in `rateLimitDetector.test.ts`).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ApiScheduler } from './apiScheduler';

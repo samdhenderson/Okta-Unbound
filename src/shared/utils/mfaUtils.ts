@@ -10,11 +10,9 @@ import type { OktaFactor, MemberMfaResult } from '../types';
 /**
  * Map an Okta factor (`factorType` + `provider`) to a friendly display label.
  *
- * Known types get curated labels (e.g. `push` → "Okta Verify Push"); TOTP labels
- * are further disambiguated by provider. Unknown types fall back to a prettified
- * version of the raw `factorType`.
+ * TOTP labels are further disambiguated by provider; an unknown type falls back
+ * to a prettified `factorType`.
  *
- * @param factorType - The Okta factor type, e.g. `'push'` or `'token:software:totp'`.
  * @param provider - Optional Okta provider, e.g. `'GOOGLE'` or `'OKTA'`.
  * @returns A human-friendly label; `'Unknown'` if `factorType` is empty.
  *
@@ -76,15 +74,12 @@ export function isActiveMfaFactor(factor: OktaFactor): boolean {
 }
 
 /**
- * Summarize a user's factors into a {@link MemberMfaResult}. Pure function.
+ * Summarize a user's factors into a {@link MemberMfaResult}. Counts only
+ * {@link isActiveMfaFactor | active MFA factors} and collects their
+ * de-duplicated, sorted {@link factorLabel | labels}; `factors` is preserved
+ * unchanged.
  *
- * Counts only {@link isActiveMfaFactor | active MFA factors} and collects their
- * de-duplicated, sorted {@link factorLabel | labels}. The full `factors` array is
- * preserved on the result unchanged.
- *
- * @param userId - The Okta user id the factors belong to.
- * @param factors - The user's factors (nullish is treated as empty).
- * @returns The per-member MFA summary (`enrolled`, `factorCount`, `factorLabels`).
+ * @param factors - The user's factors; nullish is treated as empty.
  */
 export function summarizeFactors(userId: string, factors: OktaFactor[]): MemberMfaResult {
   const active = (factors || []).filter(isActiveMfaFactor);

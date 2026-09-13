@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import EntityLink from './EntityLink';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 
@@ -18,14 +18,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'One component for every "that rule / that group / that user / that app" reference, so a cross-reference looks and behaves the same wherever it appears.\n\n' +
-          'The type glyph and trailing chevron are the point: `RuleCard` currently renders its target groups as pills identical to the neighbouring *attribute* pills, which do nothing when clicked. The chevron says "this goes somewhere" — and appears only when that is true.\n\n' +
-          '**Not every name can be linked.** A rule condition\'s `isMemberOfGroupName("sales")` carries a name and no id, and one name can match an Okta group *and* a Workday group. `PushGroupMapping.targetGroupName` names a group inside the downstream app, which is not an Okta entity at all. Omit `id` for those and the name renders as plain text with a tooltip saying why, rather than as a control that cannot work.\n\n' +
-          'The same fallback covers an entity kind the current build cannot reach, so a link is never dead.\n\n' +
-          '**`copyId` adds the third affordance.** Set it and the chip gains a *sibling* ghost copy control for the raw Okta id, so one import gives a call site the resolved name badge, copy-id, and open-in-detail together. It is a sibling rather than a child because the chip is a `<button>`. It appears only when an `id` is present — nothing to copy, no control — but it is independent of navigability: an id this build cannot open is still an id worth copying.\n\n' +
-          '**Known only by an id.** The mirror image: an id is in hand and no name is. Omit `name` and the reference renders as a stated absence ("Group name not loaded") beside the raw id in the identifier register — and still opens the entity when the id is navigable, because a valid id is a valid destination whether or not this view learned its name. That last part is what three hand-rolled local copies of this state could not do (I-017).\n\n' +
-          "Its chrome follows the house non-answer convention `AppScopeIndicator` and `GroupSourceIndicator` state explicitly: **a chip is a proven answer, a non-answer is muted italic text and is never chipped**. What survives from the pill one of those copies wore is the glyph and the chevron, which say *what kind* and *this goes somewhere* — information rather than weight. A reference whose entity is *gone* is a different thing: that is a proven answer, and it keeps its warning chip (`RuleDetailView`'s `MissingGroupChip`).\n\n" +
-          'Related internals: `sidepanel/contexts/NavigationContext`.',
+          'One component for every "that rule / that group / that user / that app" reference, ' +
+          'so a cross-reference looks and behaves the same wherever it appears. The chip opens ' +
+          'the entity on its own tab; `copyId` adds a sibling control for the raw Okta id.\n\n' +
+          'A chip is a proven answer. Omit `id` (a name with no id) or `name` (an id whose name ' +
+          'never loaded) and the missing half renders as muted italic text stating the absence — ' +
+          'never chipped, never a control that cannot work. An entity kind this build cannot ' +
+          'reach degrades the same way, so a link is never dead.',
       },
     },
   },
@@ -65,7 +64,7 @@ const meta = {
     },
     copyIdLabel: {
       description:
-        'Accessible name for that copy control. Defaults to “Copy <type> id for <name> (<id>)”, since several can share a screen and the id is the one part guaranteed unique even when two entities share a name (I-009).',
+        'Accessible name for the copy control. Defaults to “Copy <type> id for <name> (<id>)”.',
     },
     className: { description: 'Extra classes merged after the chip classes.' },
     testId: { description: 'Optional test handle.' },
@@ -80,8 +79,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A navigable rule. */
-export const Default: Story = {};
+/** A navigable rule — clicking the chip jumps to it. */
+export const Default: Story = {
+  play: async ({ args, canvasElement }) => {
+    handlers.rule.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open rule Sales territory assignment' }),
+    );
+    await expect(handlers.rule).toHaveBeenCalledWith(args.id);
+  },
+};
 
 /** One chip per entity kind, so the glyphs can be compared. */
 export const EveryType: Story = {
@@ -138,11 +146,20 @@ export const Truncates: Story = {
 };
 
 /**
- * With no `NavigationProvider` mounted, every kind reports as unreachable and the
- * chip degrades to plain text — which is what makes it safe in isolation.
+ * With no handler registered for the kind, the reference reports as unreachable and the
+ * chip degrades to plain text — which is what makes it safe in any host.
  */
 export const NoNavigationAvailable: Story = {
-  decorators: [(Story) => <Story />],
+  render: (args) => (
+    <NavigationProvider handlers={{}}>
+      <EntityLink {...args} />
+    </NavigationProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Sales territory assignment')).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: /open rule/i })).not.toBeInTheDocument();
+  },
 };
 
 /**
@@ -206,11 +223,8 @@ export const CopyIdWhenNotNavigable: Story = {
 };
 
 /**
- * Two groups sharing a display name (legitimate in Okta — the same "one name can
- * match groups from more than one source" case the module header calls out). Both
- * the chip's `aria-label` and the copy control's derived default fold the id in,
- * so all four controls stay distinguishable without either caller passing an
- * override (I-009).
+ * Two groups sharing a display name. Both the chip's `aria-label` and the copy
+ * control's default fold the id in, so all four controls stay distinguishable.
  */
 export const DuplicateNamesStayDistinguishable: Story = {
   render: () => (
@@ -221,11 +235,7 @@ export const DuplicateNamesStayDistinguishable: Story = {
   ),
 };
 
-/**
- * **Known only by an id.** No name was loaded, so the absence is stated where the
- * name would be, the id sits beside it in the identifier register — and the group
- * still opens, because the id is a valid destination on its own.
- */
+/** Known only by an id: the absence is stated where the name would be, and it still opens. */
 export const KnownOnlyByAnId: Story = {
   args: { type: 'group', id: '00gFAKEGROUP0001', name: undefined },
   play: async ({ canvasElement }) => {
@@ -240,9 +250,8 @@ export const KnownOnlyByAnId: Story = {
 };
 
 /**
- * The case I-017 exists for: **resolved and unresolved references in one list**. The
- * chip is a proven answer and carries an answer's weight; the un-chipped muted italic
- * row is a non-answer and must never be mistaken for a name at a glance. Both open.
+ * Resolved and unresolved references in one list: the chip carries an answer's weight,
+ * the un-chipped muted italic row must never be mistaken for a name. Both open.
  */
 export const ResolvedAndUnresolvedInOneList: Story = {
   render: () => (
@@ -277,9 +286,8 @@ export const ResolvedAndUnresolvedInOneList: Story = {
 };
 
 /**
- * An unresolved reference to a kind this build cannot reach. The stated absence stays,
- * the id stays copyable, and nothing pretends to be a control — the same split the
- * named case makes between `copyId` (follows the id) and opening (follows navigability).
+ * An unresolved reference to a kind this build cannot reach: the stated absence stays,
+ * the id stays copyable, and nothing pretends to be a control.
  */
 export const KnownOnlyByAnIdNotNavigable: Story = {
   render: () => (
@@ -294,11 +302,7 @@ export const KnownOnlyByAnIdNotNavigable: Story = {
   },
 };
 
-/**
- * The wording is a prop. "Okta returned no name" and "this view never asked" are
- * different facts, and a caller that knows which one applies should say it — as long
- * as what it says is still an absence, not something that could read as a name.
- */
+/** The wording is a prop: a caller that knows *why* the name is missing can say so. */
 export const UnresolvedWordingOverridden: Story = {
   args: {
     type: 'app',

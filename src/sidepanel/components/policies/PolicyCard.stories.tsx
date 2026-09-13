@@ -39,12 +39,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'Expandable, read-only card for a single app authentication policy.\n\n' +
-          'Collapsed it shows the policy name, status pill, evaluation priority, a `System` badge ' +
-          "for Okta-managed policies and the description. Expanding lazily fetches the policy's " +
-          'rules through the entity cache (keyed `["policyRules", id]`), so collapsing and ' +
-          're-expanding — or re-mounting after a tab switch — costs no second request. The card ' +
-          'renders no activate/deactivate or any other mutation affordance.',
+          'Collapsed it shows the policy name, status pill, evaluation priority, a `System` ' +
+          "badge for Okta-managed policies and the description. Expanding fetches the policy's " +
+          'rules through the entity cache, so re-expanding costs no second request. The card ' +
+          'is strictly read-only — it renders no mutation affordance at all.',
       },
     },
   },
@@ -100,11 +98,7 @@ export const Inactive: Story = {
   },
 };
 
-/**
- * Expanded, with the lazily-fetched rules rendered and the policy's own id offered
- * with a copy control named after the policy and its id — several cards can be
- * open at once, and two policies can share a display name (I-010).
- */
+/** Expanded, with the lazily-fetched rules and the policy's copyable id. */
 export const Expanded: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -119,11 +113,9 @@ export const Expanded: Story = {
 };
 
 /**
- * Clicking anywhere in the header — not just the trailing `IconButton` — toggles
- * the disclosure (I-023). The click lands on the `StretchedButton` overlay, whose
- * accessible name is deliberately shorter than the `IconButton`'s
- * (`Show rules`, not `Show rules for Any two factors`) so the two controls read
- * as related rather than as one announcement doubled.
+ * Clicking anywhere in the header toggles the disclosure, not just the trailing
+ * `IconButton`. The overlay's accessible name is the shorter `Show rules`, so the
+ * two controls do not announce as one message doubled.
  */
 export const HeaderClickToggles: Story = {
   play: async ({ canvasElement }) => {
@@ -134,11 +126,7 @@ export const HeaderClickToggles: Story = {
   },
 };
 
-/**
- * The keyboard path: the trailing `IconButton` stays a real, focusable button
- * carrying `aria-expanded`/`aria-controls`, so Tab-and-Enter opens the
- * disclosure exactly like a mouse click on either control does.
- */
+/** The keyboard path: the trailing `IconButton` carries `aria-expanded` and opens on Enter. */
 export const KeyboardToggles: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -165,11 +153,8 @@ export const RulesLoadFailure: Story = {
 };
 
 /**
- * Two policies sharing a display name, different ids — legitimate in Okta. The
- * copy control folds the id in, so the two copy controls stay distinguishable
- * by accessible name alone (I-010). The disclosure control does not yet —
- * see the comment on `PolicyCard`'s `IconButton` label for why that half is a
- * documented residual rather than fixed here.
+ * Two policies sharing a display name, different ids. The copy controls fold the id
+ * into their accessible names and stay distinguishable; the disclosure controls do not.
  */
 export const DuplicateNamesStayDistinguishable: Story = {
   render: (args) => (

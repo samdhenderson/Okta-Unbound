@@ -50,9 +50,8 @@ describe('oktaAdminEntityUrl', () => {
     );
   });
 
-  // The app route is keyed by the app TYPE, not by the instance id twice — the
-  // shape this replaced produced `/admin/app/0oa1/instance/0oa1`, which is an
-  // error page for every app in the org.
+  // The app route is keyed by the app TYPE, not by the instance id twice:
+  // `/admin/app/0oa1/instance/0oa1` is an error page for every app in the org.
   it('keys the app route on the app type key, not the instance id', () => {
     expect(oktaAdminEntityUrl(origin, { type: 'app', id: '0oa1', name: 'salesforce' })).toBe(
       `${origin}/admin/app/salesforce/instance/0oa1`,

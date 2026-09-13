@@ -4,15 +4,10 @@
  *
  * Every helper here converts a number the extension has **already paid for** —
  * an `expand=stats` member count, an `x-total-count` header, a persisted
- * `SyncMeta.itemCount`, the length of a fan-out's item list — into the
- * {@link PlanEstimate} a plan leg declares. None of them issues a request, and
- * none of them guesses.
- *
- * That second rule is the load-bearing one. A caller with nothing to go on
- * declares `unknown`, and the bar renders the leg as unquantified rather than
- * folding an invented number into a total the user might act on. A cost display
- * that cannot distinguish a measurement from a guess is worse than one that
- * admits it does not know (ADR-0060 §1).
+ * `SyncMeta.itemCount`, a fan-out's item list — into the {@link PlanEstimate} a
+ * plan leg declares. None issues a request, and none guesses: a caller with
+ * nothing to go on declares `unknown`, and the bar renders the leg as
+ * unquantified rather than folding an invented number into a total.
  *
  * @see `PlanRegistry` — consumes these.
  */
@@ -23,10 +18,9 @@ import type { PlanEstimate } from './plan';
 /**
  * Requests a full pagination walk of `itemCount` items will cost.
  *
- * Okta pages at {@link OKTA_PAGE_SIZE}, so the cost is `ceil(n / 200)` — with
- * one deliberate exception: **zero items still costs one request**. The walk has
- * to ask before it can learn the collection is empty, and an estimate of `0`
- * would show a plan that predicted nothing and then spent something.
+ * Okta pages at {@link OKTA_PAGE_SIZE}, so the cost is `ceil(n / 200)`, except
+ * that **zero items still costs one request** — the walk has to ask before it
+ * can learn the collection is empty.
  *
  * @param itemCount - How many items the collection holds.
  * @returns Page count, minimum 1.
@@ -39,11 +33,9 @@ export function pagesFor(itemCount: number): number {
 /**
  * An exact estimate for a walk whose total is already known.
  *
- * Use when the count came free with data the caller already has — an
- * `expand=stats` group member count, an `x-total-count` probe that succeeded, a
- * persisted `SyncMeta.itemCount`. Pass `null` for a total that could not be
- * determined and get `unknown` back rather than a fabricated page count: this is
- * the single place that distinction is made, so no caller has to remember it.
+ * Use when the count came free with data the caller already has. Pass `null`
+ * for a total that could not be determined and get `unknown` back rather than a
+ * fabricated page count.
  *
  * @param itemCount - Known item total, or `null` when Okta did not say.
  */
@@ -58,10 +50,8 @@ export function walkEstimate(itemCount: number | null | undefined): PlanEstimate
  * The opening estimate for a walk of unknown length: one page, and at least one
  * more if this one filled up.
  *
- * A walk that cannot be sized in advance still knows something after its first
- * page, and `atLeast` is how that partial knowledge is stated honestly. The
- * floor rises as pages land (see {@link refinedWalkEstimate}) rather than a
- * total being invented up front and then quietly corrected.
+ * The floor rises as pages land (see {@link refinedWalkEstimate}) rather than a
+ * total being invented up front.
  */
 export function openingWalkEstimate(): PlanEstimate {
   return { kind: 'atLeast', requests: 1 };
@@ -96,11 +86,8 @@ export function fanOutEstimate(itemCount: number, requestsPerItem = 1): PlanEsti
 
 /**
  * A floor for a fan-out whose items cost *at least* `requestsPerItem` each —
- * one whose per-item worker paginates, say, or falls back to a walk.
- *
- * The distinction from {@link fanOutEstimate} is the whole point: a fan-out over
- * a paginating worker knows its minimum exactly and its total not at all, and
- * `atLeast` is the only arm that states both honestly.
+ * one whose per-item worker paginates, say. Unlike {@link fanOutEstimate}, it
+ * knows its minimum exactly and its total not at all.
  */
 export function atLeastFanOutEstimate(itemCount: number, requestsPerItem = 1): PlanEstimate {
   const exact = fanOutEstimate(itemCount, requestsPerItem);

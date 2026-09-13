@@ -1,15 +1,14 @@
 /**
  * The rule detail rung's body.
  *
- * Two of these cases are **retargeted** from `RuleCard.test.tsx`, where they pinned D-039
- * against the card's expanded body: group names resolve asynchronously, so a rule can be
- * painted with `groupNames` and `allGroupNamesMap` still empty and be handed the resolved
- * set moments later. That body is this view now, so the assertions moved with it rather
- * than being dropped (ADR-0022 — the unit was replaced, and the retarget is
- * assertion-by-assertion: same queries, same expectations, new host).
+ * Two of these cases are **retargeted** from `RuleCard.test.tsx`, where they
+ * pinned D-039 against the card's expanded body: group names resolve
+ * asynchronously, so a rule can be painted with `groupNames` and
+ * `allGroupNamesMap` still empty and be handed the resolved set moments later.
+ * That body is this view now, so the assertions moved with it, query for query.
  *
- * The rest cover what is new here — that a rule targeting nothing says so, and that the
- * "In Okta" section does not pretend Okta has a per-rule route.
+ * The rest cover what is new here — that a rule targeting nothing says so, and
+ * that the "In Okta" section does not pretend Okta has a per-rule route.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -39,9 +38,9 @@ const unresolved: FormattedRule = {
 };
 
 /**
- * The same rule once the org snapshot answered. Every other field is deliberately
- * identical — the resolution is the only change, which is exactly the update D-039's
- * comparator used to swallow.
+ * The same rule once the org snapshot answered. Every other field is identical —
+ * the resolution is the only change, which is the update D-039's comparator used
+ * to swallow.
  */
 const resolved: FormattedRule = {
   ...unresolved,
@@ -119,10 +118,8 @@ describe('RuleDetailView', () => {
   });
 
   /*
-    I-017: the local chip this replaced could copy the id but not open it, so the
-    unresolved half of a target list had strictly less reach than the resolved half
-    sitting beside it. A valid id is a valid destination whether or not this view
-    learned the name.
+    I-017: a valid id is a valid destination whether or not this view learned the
+    name, so the unresolved half of a target list opens as the resolved half does.
   */
   it('opens an unresolved target group by id', async () => {
     const user = userEvent.setup();
@@ -206,8 +203,8 @@ describe('RuleDetailView', () => {
   });
 
   /*
-    ADR-0032: the header carries the rule's name, status and id. The body must not say any
-    of it a second time.
+    The header carries the rule's name, status and id; the body must not repeat
+    any of it.
   */
   it('does not repeat the identity the header already carries', () => {
     renderView();

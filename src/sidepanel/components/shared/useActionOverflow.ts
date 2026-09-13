@@ -1,113 +1,60 @@
 /**
  * @module sidepanel/components/shared/useActionOverflow
- * @description The DOM half of `ActionBar`'s measured overflow (ADR-0038).
+ * @description The DOM half of `ActionBar`'s measured overflow.
  *
- * {@link sidepanel/components/shared/actionBarFit.fitActions} decides *what* the
- * split should be from a table of numbers. This hook is what produces those
- * numbers and what does something with the answer: it observes the band, reads
- * the hidden probe, caches every width by identity, and publishes the four
- * custom properties the merge animation is driven by.
+ * {@link sidepanel/components/shared/actionBarFit.fitActions} decides the split
+ * from a table of numbers; this hook produces those numbers and acts on the
+ * answer. It observes the band, reads a hidden probe, caches every width by
+ * identity, and publishes the merge animation's custom properties.
  *
- * The split is deliberately not derived from the real row. `Button` is
- * `flex: 0 1 auto`, so a button measured inside a width-constrained wrapping row
- * reports its *shrunk* width — measure there and the bar converges on whatever
- * it already looks like. So the component renders an off-layout probe at
- * `max-content` holding every bar-eligible action twice, with its icon and
- * without, plus the trailing **More** cluster; this hook reads that and never
- * measures a live button.
+ * The split is never derived from the real row: `Button` is `flex: 0 1 auto`, so
+ * a button measured inside a constrained wrapping row reports its *shrunk* width
+ * and the bar converges on whatever it already looks like. The component instead
+ * renders an off-layout probe at `max-content` holding every bar-eligible action
+ * twice — with icon and without — plus the trailing **More** cluster. The probe
+ * is mounted only for the frame it is needed, hence
+ * {@link ActionOverflowState.measuring} being an output: a permanently mounted
+ * duplicate is a second copy of the bar in the accessibility tree.
  *
- * ## Why the probe is transient
+ * Every measurement will be `0` at some point, because tabs stay mounted and a
+ * hidden rung is `display: none`. Four rules follow:
  *
- * Widths are cached by {@link MeasurableAction.id} and only re-read when an
- * action's rendered signature changes, so the probe is mounted for the frame it
- * is needed and unmounted again — hence {@link ActionOverflowState.measuring}
- * being an output. A permanently mounted duplicate of every action is a second
- * copy of the bar in the accessibility tree and in every `getByRole` query, and
- * `aria-hidden` + `inert` is a mitigation rather than a fix. Mounting it only to
- * answer a question keeps the resize path free of it entirely.
+ * 1. **Never cache a zero** — a zero band or measured width aborts the pass with
+ *    nothing written. A cached zero looks legitimate forever after.
+ * 2. **Never split from a zero budget** — a non-positive `available` keeps the
+ *    previous split rather than collapsing to the pinned floor.
+ * 3. **The initial guess is everything in the bar** — the row wraps, which is
+ *    what jsdom sees for the whole of a test.
+ * 4. **Recovery rides the `ResizeObserver`** — Chrome fires it when an ancestor's
+ *    `display` toggles, so an aborted pass leaves a `pendingMeasure` flag and the
+ *    next non-zero report re-arms. This is why there is **no `isActive` /
+ *    `visible` parameter**.
  *
- * ## Surviving a hidden rung
- *
- * `TabPanel` keeps every tab mounted (ADR-0018) and `UsersTab` renders the
- * detail rung `hidden` while the search rung is showing, so **every measurement
- * this hook takes will be `0` at some point**, and not rarely. Four rules follow,
- * and they are the reason the hook is more than a `ResizeObserver` around
- * `fitActions`:
- *
- * 1. **Never cache a zero.** A zero band width or a zero measured width aborts
- *    the whole pass — nothing is written to the cache and the split is left
- *    alone. A cached zero is permanent damage: it looks like a legitimate
- *    measurement forever after, and the bar would seat every action in no space
- *    at all.
- * 2. **Never split from a zero budget.** A non-positive `available` keeps the
- *    previous split rather than collapsing to the pinned floor, so a rung does
- *    not come back from hidden with its actions already overflowed.
- * 3. **The initial guess is everything in the bar.** That is exactly today's
- *    pre-measurement behaviour — the row wraps — so the first paint is never
- *    worse than what shipped, and it is what jsdom sees for the whole of a test.
- * 4. **Recovery rides the `ResizeObserver` itself.** Chrome fires the observer
- *    when an ancestor's `display` toggles, so the aborted pass just leaves a
- *    `pendingMeasure` flag and the next non-zero report re-arms. This is why
- *    there is **no `isActive` / `visible` parameter**: a shared primitive whose
- *    layout silently stops updating unless the caller remembers to thread a
- *    visibility flag through it is a footgun, and every future adopter of
- *    ActionBar would have to know about it. The browser already knows when the
- *    band became visible; asking it is strictly more reliable than asking React.
- *
- * ## The two published variables
- *
- * Written imperatively through the refs, the way
- * {@link sidepanel/hooks/usePublishedHeight.usePublishedHeight} writes `--header-h`.
- * **The component must never pass a `style` prop to the band**, or React will
- * clear these writes on its next render.
+ * Two variables are written imperatively through the refs, so **the component
+ * must never pass a `style` prop to the band** or React will clear them:
  *
  * | Variable | Host | Meaning |
  * | --- | --- | --- |
  * | `--bar-bleed` | band | How far the band's box sits from the panel edge |
  * | `--dock-offset` | band's **parent** | The rung margin between the sentinel and the band |
  *
- * `--dock-offset` is the odd one out and it has to be. The element that *reads*
- * it is the dock sentinel — it subtracts the offset in its `view-timeline-inset`
- * so that the merge finishes on the frame the strip parks, rather than a
- * `space-y` step early — and the sentinel is the band's **sibling**, not its
- * descendant. A custom property set on the band is invisible to it. The parent
- * is the nearest element both of them inherit from, so that is where it goes.
- * Publishing it on the band instead does not error, it just silently mistimes
- * the merge, which is why this is written down rather than left to be inferred.
- *
- * It is also read from **style**, not from the two elements' rects, and that is
- * the difference between a merge that works and one that works until you touch
- * it. `bandRect.top - sentinelRect.top` is the gap while the strip is in flow
- * and is *how far you have scrolled* the moment the strip sticks — the sentinel
- * keeps travelling, the band does not. Every re-publish while docked (tick a
- * row, open the tier, drag the panel, come back to a scrolled rung) therefore
- * wrote a scroll offset into a layout variable: measured at 380px on the groups
- * rung, which pushes the timeline's finish line 380px below the parking line, so
- * the strip pins as a floating card and only merges hundreds of pixels later.
- * It survives scrolling back to the top, because nothing re-publishes there.
- *
- * The gap is a CSS fact — a rung step — so it is read as one: the band's own
- * `margin-block-start`, plus the parent's `row-gap` if the rung is flex or grid
- * rather than block flow. Scroll-invariant by construction, which is the only
- * property that actually matters here.
- *
- * There were two more. `--bar-content-measured` and `--dock-more-travel` drove a
- * resting strip that hugged its buttons and a More control that slid out to the
- * docked edge; both were measured working and both went when the strip became a
- * full-width card, because a card's chrome is the column and its disclosure is
- * already at the trailing edge. The geometry this hook still measures is the
- * geometry the merge cannot get from CSS alone.
+ * `--dock-offset` goes on the parent because the element that reads it is the
+ * dock sentinel — the band's *sibling* — which subtracts it in its
+ * `view-timeline-inset`. Publishing it on the band does not error; it silently
+ * mistimes the merge. It is read from **style**, never from the two rects:
+ * `bandRect.top - sentinelRect.top` is the gap while the strip is in flow and is
+ * *how far you have scrolled* once the strip sticks, which parks a scroll offset
+ * in a layout variable. The gap is a CSS fact — the band's own
+ * `margin-block-start` plus the parent's `row-gap` when the rung is flex or grid
+ * — and reading it as one is scroll-invariant by construction.
  */
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { fitActions } from './actionBarFit';
 
 /**
- * The part of an `ActionDescriptor` this hook actually reads.
- *
- * Declared structurally rather than imported from `ActionBar` on purpose: the
- * component imports the hook, so importing the descriptor back would close a
- * module cycle for the sake of five fields. `readonly ActionDescriptor[]` is
- * assignable to `readonly MeasurableAction[]` with no cast at the call site.
+ * The part of an `ActionDescriptor` this hook reads. Declared structurally
+ * rather than imported from `ActionBar`, which would close a module cycle;
+ * `readonly ActionDescriptor[]` is assignable to this with no cast.
  */
 export interface MeasurableAction {
   /** Stable identity. Keys the width cache and matches the probe's `data-action-id`. */
@@ -189,19 +136,11 @@ function readPx(style: CSSStyleDeclaration, property: string, fallback: string):
 }
 
 /**
- * The rung step between the dock sentinel and the band it marks.
+ * The rung step between the dock sentinel and the band it marks, read from
+ * computed style rather than by subtracting rects (see the module header). The
+ * sentinel is out of flow, so the gap is the band's own leading margin plus the
+ * parent's `row-gap` when the rung is flex or grid.
  *
- * Read from computed style rather than by subtracting the two elements' rects,
- * for the reason in the module header: that subtraction stops being a layout
- * gap the instant the band sticks, and the sentinel's `view-timeline-inset` is
- * not a place a scroll offset can be parked harmlessly.
- *
- * The sentinel is out of flow (`float`, zero-size), so it contributes nothing to
- * the gap — whatever separates the pair is the band's own leading margin, plus
- * the parent's `row-gap` on the rungs that space themselves with flex or grid
- * instead of `space-y-*`.
- *
- * @param band - The `.dock-band` element.
  * @param host - The band's parent; the rung box both siblings sit in.
  * @returns The gap in whole pixels, never negative.
  */
@@ -219,29 +158,14 @@ function gapAboveBand(band: HTMLElement, host: HTMLElement): number {
 }
 
 /**
- * The band's distance from the panel's left edge, read without going through
- * a transformed box (D-044).
+ * The band's distance from the panel's left edge, read without going through a
+ * transformed box. `getBoundingClientRect()` reports the box **after** ancestor
+ * transforms, and this hook's first pass can land mid-entrance-animation; summing
+ * `offsetLeft` up the `offsetParent` chain is a layout-time value instead.
  *
- * `getBoundingClientRect()` reports the box **after** every ancestor
- * transform is applied. The Groups rung mounts inside a wrapper that runs an
- * entrance animation (`animate-push-in`, `transform: translateX(16%)` on its
- * first frame), and this hook's first pass can land mid-animation — so the
- * rect-based distance briefly includes a slice of that translate on top of
- * the real gutter. `offsetLeft` is a layout-time value: CSS transforms move
- * the painted box without moving the element in layout, so walking the
- * `offsetParent` chain and summing `offsetLeft` gives the untransformed
- * position, exactly like the side panel's own layout (no transform) would
- * report.
- *
- * Returns `undefined` when the chain cannot be walked at all — the element
- * has no `offsetParent` (detached, or `display: none`) — so the caller can
- * fall back to the rect. In every real, laid-out case this always resolves;
- * the fallback exists for that edge and for jsdom, which does not implement
- * `offsetParent`/`offsetLeft` and always reports `null`/`0`.
- *
- * @param el - The element to locate.
  * @returns The untransformed distance from the viewport's left edge, or
- * `undefined` if the offset chain is unavailable.
+ * `undefined` when the offset chain is unavailable (detached, `display: none`,
+ * or jsdom, which implements neither).
  */
 function untransformedLeft(el: HTMLElement): number | undefined {
   let left = 0;
@@ -259,18 +183,11 @@ function untransformedLeft(el: HTMLElement): number | undefined {
 /**
  * Measure the split, publish the merge variables, and keep focus alive across both.
  *
- * `actions` is the **bar-eligible run in bar order** — pinned actions first,
- * then flex — so {@link ActionOverflowState.inBar} is a count from the head of
- * that array. Actions the caller has declared tier-only never appear here;
- * they are not candidates, so measuring them would only cost a probe node.
+ * `actions` is the **bar-eligible run in bar order** — pinned first, then flex —
+ * so {@link ActionOverflowState.inBar} counts from the head of that array;
+ * tier-only actions never appear here. With no `ResizeObserver` (jsdom) this
+ * degrades to a constant: every action in the bar, no compaction, no probe.
  *
- * With no `ResizeObserver` (jsdom, and any environment that cannot lay out),
- * this degrades to a constant: every action in the bar, no compaction, no probe.
- * That is the shape `ActionBar` had before any of this existed, so no test and
- * no non-measuring path has to know the hook is here.
- *
- * @param actions - Bar-eligible actions, in bar order.
- * @param options - Floor, tier state and the measured elements; see {@link ActionOverflowOptions}.
  * @returns The split to render; see {@link ActionOverflowState}.
  */
 export function useActionOverflow(
@@ -298,13 +215,9 @@ export function useActionOverflow(
   actionsRef.current = actions;
 
   /**
-   * The visible row inside the band.
-   *
-   * Derived rather than passed as a sixth ref: the cluster is a direct flex item
-   * of the row, so its parent *is* the row, and a bar with no cluster has the
-   * row as the band's first element child that is not the probe. One less ref
-   * for the component to wire correctly, and no way for the two to disagree
-   * about which element the gap and the padding are read from.
+   * The visible row inside the band, derived rather than passed as a sixth ref:
+   * the cluster is a direct flex item of the row, and a bar with no cluster has
+   * the row as the band's first element child that is not the probe.
    */
   const rowOf = (band: HTMLElement): HTMLElement | null => {
     const viaCluster = refs.cluster.current?.parentElement;
@@ -380,18 +293,13 @@ export function useActionOverflow(
 
   /**
    * Put focus somewhere sensible after an action moved between the bar and the
-   * tier underneath the user.
+   * tier underneath the user: the tier is held closed with `inert`, so an action
+   * that overflows while focused stops being focusable and the browser silently
+   * drops focus to `<body>`.
    *
-   * The tier is held closed with `inert`, so an action that overflows while
-   * focused does not merely move — it stops being focusable, and the browser
-   * drops focus to `<body>` without a word. On a drag that is a keyboard user
-   * losing their place mid-gesture, silently.
-   *
-   * Only ever a *recovery*: if focus is still somewhere in the band the user (or
-   * React) has already dealt with it and this does nothing. And it never opens
-   * the tier — a resize is not a request to disclose anything, so an action that
-   * went behind a closed **More** hands focus to **More**, which is exactly where
-   * the user now needs to be.
+   * Only ever a *recovery* — if focus is still inside the band this does nothing
+   * — and it never opens the tier: an action that went behind a closed **More**
+   * hands focus to **More**.
    */
   const recoverFocus = (from: number, to: number): void => {
     const band = refs.band.current;
@@ -425,15 +333,10 @@ export function useActionOverflow(
     if (!band) return;
     if (band.clientWidth <= 0) return;
 
-    // The side panel *is* the viewport, so the band's distance from the left of
-    // the viewport is exactly the gutter the merge has to bleed across. Measured
-    // rather than assumed, which also covers the case where `max-w-7xl` stops the
-    // column growing and a fixed bleed no longer reaches the panel edge.
-    //
-    // Read via `offsetLeft` (D-044), not `getBoundingClientRect`, because the
-    // latter reports the *transformed* box — see `untransformedLeft` above.
-    // The rect is kept only as the fallback for the offset chain being
-    // unavailable (see that function's doc).
+    // The side panel *is* the viewport, so the band's distance from its left edge
+    // is exactly the gutter the merge bleeds across. Read via `offsetLeft` rather
+    // than `getBoundingClientRect`, which reports the transformed box; the rect is
+    // the fallback for an unavailable offset chain.
     const bleed = untransformedLeft(band) ?? band.getBoundingClientRect().left;
     band.style.setProperty('--bar-bleed', `${Math.round(bleed)}px`);
 
@@ -560,12 +463,9 @@ export function useActionOverflow(
     const band = refs.band.current;
     if (!band || typeof ResizeObserver !== 'function') return;
 
-    // A `focusin` listener rather than an `onFocusCapture` prop the hook hands
-    // back: the return type is a plain state object the component destructures,
-    // and a handler it has to remember to spread onto the band is a handler that
-    // can be dropped in a refactor with no type error and no visible symptom
-    // until someone tabs through a narrowing panel. The node is already owned
-    // here; the listener cannot be forgotten.
+    // A `focusin` listener rather than a handler prop the component must remember
+    // to spread: dropping that prop would type-check and fail silently until
+    // someone tabs through a narrowing panel.
     const remember = (event: FocusEvent) => {
       const target = event.target;
       const owner = target instanceof Element ? target.closest('[data-action-id]') : null;
@@ -588,9 +488,8 @@ export function useActionOverflow(
   }, []);
 
   // What the bar holds changed, so the cached widths may no longer describe it.
-  // `\x00` as the separator, written as an escape rather than pasted in: a real
-  // NUL byte in the source makes the file `data` to file(1), and grep then skips
-  // it without a word — a silent blind spot for every future search of this repo.
+  // `\x00` stays an escape: a real NUL byte makes the file `data` to file(1), and
+  // grep then skips it silently.
   const actionsSignature = `${actions.map(signatureOf).join('\x00')}|${pinned}|${tierAlwaysPresent}`;
   useLayoutEffect(() => {
     pendingRef.current = true;

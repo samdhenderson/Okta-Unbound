@@ -10,19 +10,14 @@
  * `RulesStatsGrid`, `RulesListPanel`) plus the `RuleImpactModal`. Deactivation is gated
  * behind that modal (Feature B).
  *
- * ## The rung's shape (ADR-0051, ADR-0061)
+ * The strip is **first, and a direct child of the scrolling rung box**: a `sticky`
+ * element only travels within its own parent's box, so nesting it one wrapper deeper
+ * un-sticks it. Everything the strip discloses renders after it.
  *
- * The strip is **first, and a direct child of the scrolling rung box**. That is
- * load-bearing rather than tidy: a `sticky` element only travels within its own parent's
- * box, and ADR-0051 §5 records the Groups strip measuring un-stuck at `y = -183` when it
- * was nested one wrapper deeper. Everything the strip discloses renders after it.
- *
- * Three cards that used to sit permanently between the header and the first rule — the
- * stats grid, the duplicate-condition banner and the current-group relations section —
- * are now panels behind the strip's **More**, at most one open at a time. Each panel is
- * rendered only while its own verb still has an object, so a panel cannot be left open
- * over a subject that has gone (a refresh that resolves the last duplicate cluster closes
- * the duplicates panel rather than leaving an empty card with no way back to it).
+ * The stats grid, the duplicate-condition banner and the current-group relations
+ * section are panels behind the strip's **More**, at most one open at a time. Each is
+ * rendered only while its own verb still has an object, so a panel cannot be left
+ * open over a subject that has gone.
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import RuleImpactModal from './RuleImpactModal';
@@ -71,19 +66,11 @@ import { createLogger } from '../../shared/utils/logger';
 const log = createLogger('RulesTab');
 
 /**
- * Does this rule assign users into the given group?
- *
- * Derived from the rule's own target `groupIds` rather than read off its
- * `affectsCurrentGroup` flag. That flag is only meaningful on a fresh,
- * group-scoped fetch: the org-wide `RulesCache` is deliberately formatted
- * *without* a current group (baking one group's flag into a shared entry would
- * be wrong — see `useOktaApi/groupDiscovery.ts`), and persisted TabState freezes
- * whatever flag was current when it was written. Deriving here is correct on
- * every path.
- *
- * @param rule - The rule to test.
- * @param groupId - The current group id, if one is detected.
- * @returns `true` when a group is detected and the rule targets it.
+ * Does this rule assign users into the given group? Derived from the rule's own
+ * target `groupIds` rather than its `affectsCurrentGroup` flag, which is only
+ * meaningful on a fresh group-scoped fetch — the org-wide `RulesCache` is formatted
+ * without a current group, and persisted TabState freezes whatever flag was current
+ * when it was written.
  */
 const targetsGroup = (rule: FormattedRule, groupId?: string): boolean =>
   groupId ? rule.groupIds.includes(groupId) : false;
@@ -105,8 +92,8 @@ interface RulesTabProps {
   /** Deep-link to a group in the Groups tab (from a rule's target groups, B → A2). */
   onNavigateToGroup?: (groupId: string) => void;
   /**
-   * Open the Export tab on the whole-org Group Rules descriptor. Absent → the strip omits
-   * the verb entirely rather than shipping it disabled (ADR-0039 §3).
+   * Open the Export tab on the whole-org Group Rules descriptor. Absent → the strip
+   * omits the verb entirely rather than shipping it disabled.
    */
   onExportRules?: () => void;
   /**
@@ -118,39 +105,29 @@ interface RulesTabProps {
   /** Invoked once {@link RulesTabProps.listView} has been applied. */
   onListViewConsumed?: () => void;
   /**
-   * Whether this is the selected top-level tab. The tab stays mounted while hidden
-   * (ADR-0018), so anything that should mean "on arrival" rather than "on mount"
-   * keys off this — currently the `markTabVisited` record. Scroll is **not** this
-   * component's concern: the offset lives on the shared app-root scroller and is
-   * preserved per tab by {@link sidepanel/components/TabPanel}. Defaults to `true`.
+   * Whether this is the selected top-level tab. The tab stays mounted while hidden, so
+   * anything that means "on arrival" rather than "on mount" keys off this. Scroll is
+   * not this component's concern — {@link sidepanel/components/TabPanel} preserves the
+   * shared scroller's offset per tab. Defaults to `true`.
    */
   isActive?: boolean;
   /**
-   * The app's one scroller. Handed down so the list rung's offset can be captured before
-   * a push and restored on pop — the detail rung is shorter than the list, so the shared
-   * scroller clamps rather than remembering (ADR-0051's consequence note on `GroupsTab`).
+   * The app's one scroller, handed down so the list rung's offset can be captured before
+   * a push and restored on pop. The detail rung is shorter than the list, so the shared
+   * scroller clamps rather than remembering.
    */
   scrollRootRef?: React.RefObject<HTMLElement | null>;
 }
 
 /**
- * Renders the Rules tab, orchestrating the rule data/lifecycle/impact hooks and
- * their presentational panels, plus search/filter state and TabState persistence.
- */
-/**
- * Whether a rule with this status is actually maintaining its groups right now.
+ * Whether a rule with this status is actually maintaining its groups right now. A
+ * `Record` over the whole status union, so a fourth Okta status is a compile error
+ * here rather than a rule that quietly falls out of every chip.
  *
- * A `Record` over the whole status union rather than a `=== 'ACTIVE'` /
- * `=== 'INACTIVE'` pair, so a fourth Okta status is a compile error here instead
- * of a rule that quietly falls out of every chip.
- *
- * `INVALID` is grouped with the chips' *not in force* side (D-085). The two chips
- * partition the list by one question — is this rule placing anyone? — and a rule
- * Okta can no longer evaluate answers no, exactly as a deactivated one does. It was
- * previously in neither arm, which made the rule an admin most needs to find the
- * only rule on the tab no filter could reach. It is not labelled a pause anywhere:
- * the card it lands on carries `ruleStatusBadge`'s `danger` **Broken** mark, which
- * states the difference at the point the reader is actually looking at the rule.
+ * `INVALID` sits on the *not in force* side (D-085): the two chips partition the list
+ * by one question — is this rule placing anyone? — and a rule Okta can no longer
+ * evaluate answers no. It is not labelled a pause anywhere; the card carries
+ * `ruleStatusBadge`'s `danger` **Broken** mark.
  */
 const IN_FORCE: Record<GroupRuleStatus, boolean> = {
   ACTIVE: true,
@@ -198,20 +175,13 @@ const RulesTab: React.FC<RulesTabProps> = ({
   // memoized identities (useOktaApi in particular memoizes on this callback).
   const handleError = useCallback((message: string) => setError(message || null), []);
 
-  // `onResult` takes one `OperationResult` object, not `(message, type)`. It used to
-  // be positional, and TypeScript accepts a function that ignores trailing
-  // parameters — so a one-arg `(message) => …` type-checked here and then silently
-  // dropped `type`, rendering an 'info' message as a danger banner. That was live:
-  // `captureRuleImpact` reuses `getAllGroupMembers`, which emits 'info' pagination
-  // lines for any multi-page group. The object parameter makes that a compile error.
-  //
   // Must be stable: useOktaApi memoizes its operations on this callback's identity.
   const handleResult = useCallback(({ message, type }: OperationResult) => {
     if (type === 'error') setError(message || null);
   }, []);
 
-  // `oktaOrigin` lets `captureRuleImpact` read the org snapshot's rules instead
-  // of re-paginating `/api/v1/groups/rules` (D-029a).
+  // `oktaOrigin` lets `captureRuleImpact` read the org snapshot's rules instead of
+  // re-paginating `/api/v1/groups/rules` (D-029a).
   const api = useOktaApi({
     targetTabId: targetTabId ?? null,
     oktaOrigin,
@@ -299,21 +269,15 @@ const RulesTab: React.FC<RulesTabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Record the visit on every arrival, not just the first: the tab is mounted
-  // once and then hidden/shown, so a mount-only call would only ever see the
-  // first visit of a panel session.
+  // Record the visit on every arrival, not just the first: the tab is mounted once and
+  // then hidden/shown, so a mount-only call would see only the first visit.
   useEffect(() => {
     if (isActive) void TabStateManager.markTabVisited('rules');
   }, [isActive]);
 
-  // A pre-filtered view requested from the Home card. It waits for the
-  // persisted-state restore, so it lands *after* (and beats) any filter the last
-  // session left behind — otherwise arriving on "Paused" would depend on what
-  // the restore happened to write first.
-  //
-  // The search box is cleared too: a stale query would silently subtract from
-  // the count the card just showed, and a filter that disagrees with the figure
-  // that opened it is worse than no link.
+  // A pre-filtered view requested from the Home card. It waits for the persisted-state
+  // restore so it beats any filter the last session left behind, and clears the search
+  // box: a stale query would silently subtract from the count the card just showed.
   const listViewHandledRef = useRef<RulesListView | null>(null);
   useEffect(() => {
     if (!listView) {
@@ -326,16 +290,6 @@ const RulesTab: React.FC<RulesTabProps> = ({
     setActiveFilter(listView);
     onListViewConsumed?.();
   }, [listView, restoreAttempted, onListViewConsumed]);
-
-  /*
-    Both the Home card's pre-filtered view request and a cross-tab deep-link used
-    to carry a load-on-demand effect of their own, because rules loaded manually
-    and either could arrive against an empty list. The rung now fetches when it
-    is opened (below), under the identical readiness condition, so those two
-    effects would only ever fire a second, concurrent copy of the same request —
-    which is what they did the moment the on-open load landed. They are gone; the
-    single owed load serves all three arrivals.
-  */
 
   // Persist rules + UI state whenever they change.
   useEffect(() => {
@@ -386,27 +340,19 @@ const RulesTab: React.FC<RulesTabProps> = ({
     if (ruleId) void lifecycle.deactivateRule(ruleId);
   };
 
-  /*
-    Activation is gated now, and it was not before — the rule card fired
-    `lifecycle.activateRule` straight from a click. The gate is not symmetry with
-    deactivate; it is the *asymmetry*. Okta's rule engine only ever adds, so activating
-    writes memberships into every target group and pausing the rule again removes none of
-    them (D-052). That is a change with no second press to take it back, which is exactly
-    what ADR-0039 puts behind a confirm.
-
-    Deactivation keeps `RuleImpactModal` as its confirm rather than gaining one of these:
-    a dialog that names who is affected beats a sentence describing it.
-  */
+  // Activation is confirm-gated because it is asymmetric: Okta's rule engine only ever
+  // adds, so activating writes memberships into every target group and pausing the rule
+  // again removes none of them (D-052). Deactivation keeps `RuleImpactModal` as its
+  // confirm — a dialog that names who is affected beats a sentence describing it.
   const handleConfirmActivate = () => {
     const ruleId = openRule?.id;
     setIsConfirmingActivate(false);
     if (ruleId) void lifecycle.activateRule(ruleId);
   };
 
-  // Re-derive each rule's current-group relation before anything reads it. This
-  // tab is the only place that knows the detected group, so it stamps the truth
-  // onto the rules it hands down (RuleCard's "Current Group" badge and border
-  // read the same field) instead of trusting a flag baked at cache-write time.
+  // Re-derive each rule's current-group relation before anything reads it: this tab is
+  // the only place that knows the detected group, so it stamps the truth onto the rules
+  // it hands down rather than trusting a flag baked at cache-write time.
   const scopedRules = React.useMemo(
     () =>
       rules.map((r) => {
@@ -448,11 +394,9 @@ const RulesTab: React.FC<RulesTabProps> = ({
     [rules, currentGroupId],
   );
 
-  /*
-    The rung stack. The list stays mounted and hidden behind a pushed rule (ADR-0016):
-    unmounting it would throw away the progressive-reveal window, the filter state and
-    the focus-restore target, and "back" would return to a reset list.
-  */
+  // The rung stack. The list stays mounted and hidden behind a pushed rule: unmounting
+  // it would throw away the reveal window, the filter state and the focus-restore
+  // target, and "back" would return to a reset list.
   const ruleViewRef = useRef<HTMLDivElement>(null);
   const nav = useViewStack<FormattedRule>({
     rootLabel: 'Group Rules',
@@ -464,24 +408,17 @@ const RulesTab: React.FC<RulesTabProps> = ({
 
   const captureListScroll = useScrollPreservation(scrollRootRef ?? ruleViewRef, nav.isRoot);
 
-  /*
-    Re-resolve the pushed rule against the live list rather than rendering the snapshot
-    taken at push time — the `UserRungHeader` pattern. A refresh, an activate or a
-    consolidation replaces the objects in `rules`, and a rung showing the pre-write copy
-    would state the old status under a header that had just been told the write succeeded.
-    Falls back to the pushed entry so the rung survives a rule vanishing mid-read.
-  */
+  // Re-resolve the pushed rule against the live list rather than the snapshot taken at
+  // push time: a refresh, activate or consolidation replaces the objects in `rules`, and
+  // a rung showing the pre-write copy would state the old status. Falls back to the
+  // pushed entry so the rung survives a rule vanishing mid-read.
   const openRule = currentEntry
     ? (rules.find((r) => r.id === currentEntry.id) ?? currentEntry)
     : null;
 
-  /*
-    Names the groups the open rule's condition points at. A condition that says
-    `isMemberOfGroup("00g…")` is about a group the reader is not looking at, so
-    nothing on this rung already holds its name — which is why this rung, alone
-    of the four that print condition text, needs the resolver's fetch rung to be
-    able to name anything at all. Bounded to the one rule on screen.
-  */
+  // Names the groups the open rule's condition points at — `isMemberOfGroup("00g…")`
+  // is about a group nothing on this rung already holds the name of, so this is the one
+  // condition surface that needs the resolver's fetch. Bounded to the rule on screen.
   const { resolveGroupName: resolveRuleGroupName, request: requestGroupNames } =
     useGroupNameResolver({ targetTabId, oktaOrigin, enabled: isActive });
 
@@ -501,19 +438,14 @@ const RulesTab: React.FC<RulesTabProps> = ({
     if (referencedGroupIds.length > 0) requestGroupNames(referencedGroupIds);
   }, [referencedGroupIds, requestGroupNames]);
 
-  /*
-    The header's identity, built by a pure per-entity function beside its entity
-    (ADR-0032 §2). Its presence is also what every branch in the header below switches
-    on — one test for "am I on the detail rung", rather than four.
-  */
+  // The header's identity, from a pure per-entity builder. Its presence is also what
+  // every branch in the header below switches on — one test for "am I on the detail
+  // rung", rather than four.
   const identity = openRule ? ruleIdentity(openRule) : null;
 
-  /*
-    Collapse the strip's tier and disarm any confirm whenever the rung changes. Adjusted
-    during render rather than in an effect — the pattern `UsersTab` and `PageHeader` use —
-    so React re-renders immediately instead of committing a frame with the previous rule's
-    tier open over the new one's verbs.
-  */
+  // Collapse the strip's tier and disarm any confirm whenever the rung changes. Adjusted
+  // during render rather than in an effect, so React re-renders immediately instead of
+  // committing a frame with the previous rule's tier open over the new one's verbs.
   const [tierRung, setTierRung] = useState<string | null>(null);
   const openRuleKey = openRule?.id ?? null;
   if (tierRung !== openRuleKey) {
@@ -539,41 +471,24 @@ const RulesTab: React.FC<RulesTabProps> = ({
 
   /**
    * Load rules on demand from the empty-state prompt inside the list panel — the one
-   * place an initial load still lives (ADR-0069 §4). The strip's dual-purpose
-   * *Load rules* / *Refresh* verb is gone: the rung fetches on open, and re-fetching is
-   * the chrome control's job.
-   *
-   * Stabilised so it doesn't hand `RuleCard`'s memoised siblings a fresh function
-   * identity on every render, which would defeat the shallow compare they rely on for
-   * skipping unaffected rows (`D-046`).
+   * place an initial load lives. Stabilised so it does not hand `RuleCard`'s memoised
+   * siblings a fresh function identity on every render (`D-046`).
    */
   const handleLoadFromEmptyState = useCallback(() => {
     loadRules(false);
   }, [loadRules]);
 
   /*
-    The rung fetches when it is opened rather than waiting for a press (ADR-0069
-    §6). One org-level call populates the tab and `RulesCache` already serves
-    repeat opens, so the premise of the manual gate — that the fetch is expensive
-    enough to be worth a deliberate press — was never true of this endpoint, and
-    it cost the tab its meaning until pressed.
+    The rung fetches when it is opened rather than waiting for a press. Tabs stay
+    mounted, so a plain mount effect would fire while the reader is on Groups and fire
+    nothing on the actual switch; `useOwedLoad` owes the load against `(tab, target)`,
+    defers it while hidden, and pays it once on the first render where the tab is on
+    screen. Cache-first, so a warm `RulesCache` makes the arrival free, and the empty
+    state below keeps its own prompt so a failed fetch is not a dead end.
 
-    ADR-0018 is the trap. Tabs stay mounted, so a plain mount effect would fire
-    for this tab while the reader is on Groups and then fire *nothing* on the
-    actual switch. `useOwedLoad` is the latch that gets this right: the load is
-    owed against `(tab, target)`, deferred while hidden, and paid once on the
-    first render where the tab is on screen. Cache-first, so a warm `RulesCache`
-    makes the arrival free.
-
-    The empty state below keeps its own load prompt, so a tab whose fetch failed
-    — or which was never eligible to run — is not a dead end.
-
-    Readiness carries three conditions beyond `isActive`, matching the two
-    load-on-demand effects above: the persisted-state restore must have been
-    attempted (a session that persisted its rules already has them, and fetching
-    over the top of that is a request spent on data the tab is holding), the list
-    must actually be empty, and no load may already be in flight. The latch means
-    a fetch that legitimately returns nothing does not retry in a loop.
+    Readiness carries three conditions beyond `isActive`: the persisted-state restore
+    must have been attempted, the list must be empty, and no load may be in flight. The
+    latch means a fetch that legitimately returns nothing does not retry in a loop.
   */
   useOwedLoad(
     targetTabId == null ? null : `rules:${targetTabId}`,
@@ -583,27 +498,17 @@ const RulesTab: React.FC<RulesTabProps> = ({
     },
   );
 
-  // The rung's answer to the app-level refresh control (ADR-0069 §2). Forced, so
-  // the chrome control means "again" rather than "serve me the cache I already
-  // have". Gated on `isActive` — a hidden tab must not own the refresh.
+  // The rung's answer to the app-level refresh control. Forced, so the chrome control
+  // means "again" rather than "serve me the cache I already have". Gated on `isActive`:
+  // a hidden tab must not own the refresh.
   const reloadRules = useCallback(() => {
     void loadRules(true);
   }, [loadRules]);
   useRefreshSubject('the rules list', reloadRules, isActive);
 
-  /*
-    A requested rule — a cross-tab deep-link, or a "View" press inside one of the analysis
-    panels — now **opens its rung** rather than scrolling the list to it and flashing the
-    card for two seconds.
-
-    That is a behaviour change and it is the point of this rung existing. Scroll-and-flash
-    was the best a list could do: it put the reader next to a collapsed row and left them
-    to expand it. It also had to fight the filters — a persisted "Active only" would hide
-    an inactive target, so the effect cleared the search and the filter to make the row
-    renderable. The rung does not care what the list is filtered to, so that whole dance
-    goes with it, along with the 2s highlight window and the `reducedMotion` branch that
-    chose its scroll behaviour.
-  */
+  // A requested rule — a cross-tab deep-link, or a "View" press inside an analysis
+  // panel — opens its rung. The rung does not care what the list is filtered to, so no
+  // filter clearing or scroll-to-row is needed to make the target reachable.
   useEffect(() => {
     if (!activeRuleId) return;
     const target = rules.find((r) => r.id === activeRuleId);
@@ -618,18 +523,11 @@ const RulesTab: React.FC<RulesTabProps> = ({
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
-      {/*
-        One `PageHeader` for both rungs, swapping its contents as a rule is pushed and
-        popped (ADR-0016) — never a second header inside the detail view, and never a
-        second identity card inside its body (ADR-0032).
-
-        No `actions` on either rung. On the list, Load/Refresh is the page-level verb and
-        it lives in the strip now, where ADR-0030 §2 says it belongs and where it is the
-        `primary` this rung was missing (ADR-0061). On the detail rung there is no
-        `actions` node either: `ruleIdentity` emits no `link`, because Okta has no
-        per-rule route, and the honest rules-list link is stated as what it is inside the
-        view rather than dressed as a deep link here.
-      */}
+      {/* One `PageHeader` for both rungs, swapping its contents as a rule is pushed
+          and popped — never a second header inside the detail view, and never a second
+          identity card inside its body. No `actions` on either rung: the list's verbs
+          live in the strip, and `ruleIdentity` emits no `link` because Okta has no
+          per-rule route. */}
       <PageHeader
         title={identity ? identity.name : 'Group Rules'}
         subtitle={identity ? undefined : 'Analyze group rules and detect potential conflicts'}
@@ -654,12 +552,9 @@ const RulesTab: React.FC<RulesTabProps> = ({
           nav.transition === 'pop' ? 'animate-pop-in' : ''
         }`}
       >
-        {/*
-          First in the rung, and a direct child of it. `sticky` only travels inside its
-          own parent's box, and the `.dock-sentinel` timeline hoists onto that same
-          parent — nest this in a wrapper and the strip scrolls away instead of docking
-          (ADR-0051 §5).
-        */}
+        {/* First in the rung, and a direct child of it. `sticky` only travels inside
+            its own parent's box, and the `.dock-sentinel` timeline hoists onto that same
+            parent — nest this in a wrapper and the strip scrolls away. */}
         <RulesListActionBar
           search={
             rules.length > 0 ? (
@@ -681,11 +576,9 @@ const RulesTab: React.FC<RulesTabProps> = ({
           onExportRules={onExportRules}
         />
 
-        {/*
-          The toolbar zone: the disclosed filter panel and whichever analysis panel the
-          strip has open. Each is gated on the same condition that puts its verb on the
-          strip, so a panel can never outlive the control that closes it.
-        */}
+        {/* The toolbar zone: the disclosed filter panel and whichever analysis panel
+            the strip has open. Each is gated on the same condition that puts its verb on
+            the strip, so a panel can never outlive the control that closes it. */}
         {rules.length > 0 && showFilters && (
           <RulesFilterPanel
             activeFilter={activeFilter}
@@ -728,8 +621,8 @@ const RulesTab: React.FC<RulesTabProps> = ({
           />
         )}
 
-        {/* The activate/deactivate just performed was audited without an actor
-            (D-013c). Informational only — the rule change already happened. */}
+        {/* The activate/deactivate just performed was audited without an actor.
+            Informational only — the rule change already happened. */}
         {lifecycle.actorNotice && (
           <AlertMessage message={lifecycle.actorNotice} onDismiss={lifecycle.dismissActorNotice} />
         )}
@@ -746,12 +639,10 @@ const RulesTab: React.FC<RulesTabProps> = ({
         />
       </div>
 
-      {/*
-        The pushed rung, a **sibling** of the list rather than its replacement — that is
-        what lets the list above keep its scroll offset, its filter and its reveal window
-        while this is on screen. `tabIndex={-1}` is the focus target `useViewStack` moves
-        to when nothing inside is focusable.
-      */}
+      {/* The pushed rung, a **sibling** of the list rather than its replacement, which
+          is what lets the list keep its scroll offset, filter and reveal window while
+          this is on screen. `tabIndex={-1}` is the focus target `useViewStack` moves to
+          when nothing inside is focusable. */}
       {openRule && (
         <div
           ref={ruleViewRef}

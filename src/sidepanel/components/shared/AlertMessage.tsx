@@ -2,8 +2,8 @@
  * @module sidepanel/components/shared/AlertMessage
  * @description Inline alert/notification banner with a status icon and optional dismiss + action button.
  *
- * Colour and icon are driven by the canonical {@link StatusType} vocabulary
- * (`success | warning | danger | info` — ADR-0002). Renders with `role="alert"`.
+ * Colour and icon are driven by the {@link StatusType} vocabulary. Renders with
+ * `role="alert"`.
  */
 import React from 'react';
 import Icon from '../shared/Icon';
@@ -14,7 +14,7 @@ import { type StatusType } from './status';
 /** The content of an alert: display text plus its severity. */
 export interface AlertMessageData {
   text: string;
-  /** Canonical status vocabulary — `success | warning | danger | info` (ADR-0002). Selects icon + colours. */
+  /** Severity — selects icon and colours. */
   type: StatusType;
 }
 
@@ -60,20 +60,7 @@ const typeStyles = {
   },
 };
 
-/**
- * Displays an alert/notification message with a status icon and optional
- * dismiss button and action. The icon and colour scheme follow `message.type`.
- *
- * @example
- * ```tsx
- * {resultMessage && (
- *   <AlertMessage
- *     message={resultMessage}
- *     onDismiss={() => setResultMessage(null)}
- *   />
- * )}
- * ```
- */
+/** Displays an alert message; icon and colour scheme follow `message.type`. */
 const AlertMessage: React.FC<AlertMessageProps> = ({
   message,
   onDismiss,
@@ -89,7 +76,6 @@ const AlertMessage: React.FC<AlertMessageProps> = ({
       role="alert"
     >
       <div className="flex items-start gap-3 flex-1">
-        {/* Icon */}
         <svg
           className={`w-5 h-5 shrink-0 mt-0.5 ${styles.icon}`}
           fill="none"
@@ -127,10 +113,8 @@ const AlertMessage: React.FC<AlertMessageProps> = ({
           )}
         </svg>
 
-        {/* Message text */}
         <span className={`text-sm ${styles.text}`}>{message.text}</span>
 
-        {/* Action button */}
         {action && (
           <Button
             variant={action.variant === 'danger' || status === 'danger' ? 'danger' : 'primary'}
@@ -143,7 +127,6 @@ const AlertMessage: React.FC<AlertMessageProps> = ({
         )}
       </div>
 
-      {/* Dismiss button */}
       {onDismiss && (
         <IconButton label="Dismiss message" variant="ghost" size="md" onClick={onDismiss}>
           <Icon type="close" size="md" />

@@ -1,25 +1,19 @@
 /**
  * @module shared/snapshot/orgSnapshotStore
- * @description IndexedDB-backed org inventory, owned by the background worker
- * (ADR-0040).
+ * @description IndexedDB-backed org inventory, owned by the background worker.
  *
  * Holds the org's groups, apps, rules and app-group assignments scoped by **org
- * origin**, plus a {@link SyncMeta} record per `(origin, collection)` recording
- * how fresh each collection is and which sync mode it is due for.
+ * origin**, plus a {@link SyncMeta} record per `(origin, collection)`.
  *
- * Follows the {@link module:shared/storage/auditStore} pattern: the database is
- * opened lazily on first use and the connection reused, the module exports a
- * singleton, and **every failure is logged and swallowed** rather than
- * propagated. A snapshot is an optimisation; a broken database must degrade the
- * panel to a live fetch, never break it. Reads therefore degrade to `[]`/`null`
- * and writes to a no-op.
+ * Follows the {@link module:shared/storage/auditStore} pattern: lazy connection,
+ * exported singleton, and **every failure logged and swallowed** — a snapshot is
+ * an optimisation, so a broken database degrades the panel to a live fetch
+ * rather than breaking it. Reads degrade to `[]`/`null`, writes to a no-op.
  *
  * @see {@link module:shared/snapshot/syncMeta} for the pure freshness decisions.
- * @see {@link module:shared/snapshot/parseVersion} for `SyncMeta.parseVersion`,
- * which records what a collection's stored rows were walked with (ADR-0066).
- * The store persists it like any other meta field — `DB_VERSION` stays at `1`,
- * because a parse-version mismatch is resolved by re-reading the collection, not
- * by migrating the database.
+ * @see {@link module:shared/snapshot/parseVersion} for `SyncMeta.parseVersion`.
+ * The store persists it like any other meta field; `DB_VERSION` does not move
+ * for it, because a mismatch is resolved by re-walking, not by a migration.
  */
 
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
@@ -58,15 +52,9 @@ interface SnapshotDB extends DBSchema {
 }
 
 /**
- * A caught value reduced to a loggable reason.
+ * A caught value reduced to a loggable reason, so no raw caught value (and no
+ * payload riding along in one) reaches a log line.
  *
- * These failures come from IndexedDB rather than from Okta, so the risk of a
- * payload riding along is low — but forwarding a raw caught value is the habit
- * that leaks one, and a later edit copying this line into a `log.error` (which
- * ships) would do exactly that. Same discipline as `snapshotSync`'s walk failure
- * and `parseOktaList`'s "never log the offending item".
- *
- * @param error - The caught value.
  * @returns Its message, or a fixed label for a non-`Error` throw.
  */
 function errorReason(error: unknown): string {
@@ -104,15 +92,12 @@ class OrgSnapshotStore {
   }
 
   /**
-   * Every stored entity of one collection for one org.
+   * Every stored entity of one collection for one org, unwrapped from its
+   * {@link SnapshotRecord} envelope. Use {@link countCollection} when only the
+   * size matters.
    *
-   * @param collection - Which collection to read.
-   * @param origin - Org origin.
-   * @returns The stored entities, newest write order not guaranteed; `[]` on any
-   * failure (logged, never thrown).
-   * @remarks Returns the entities themselves, unwrapped from their
-   * {@link SnapshotRecord} envelope — callers want the org's groups, not the
-   * storage bookkeeping. Use {@link countCollection} when only the size matters.
+   * @returns The stored entities in no guaranteed order; `[]` on any failure
+   * (logged, never thrown).
    */
   async getCollection<T>(collection: SnapshotCollection, origin: string): Promise<T[]> {
     try {
@@ -127,19 +112,12 @@ class OrgSnapshotStore {
   }
 
   /**
-   * Every stored **record** of one collection for one org, envelope included.
+   * Every stored **record** of one collection for one org, envelope included —
+   * for a collection whose key is composed rather than copied from `row.id`.
+   * `appGroups` keys rows `${appId}::${groupId}`, so the app an assignment
+   * belongs to exists in the key and nowhere in the entity. Prefer
+   * {@link getCollection} everywhere else.
    *
-   * The counterpart to {@link getCollection}, for the one case where the
-   * envelope carries meaning: a collection whose key is composed rather than
-   * copied from `row.id`. `appGroups` keys rows `${appId}::${groupId}` because
-   * Okta returns only the group's id on an assignment, so the app the assignment
-   * belongs to exists *in the key* and nowhere in the entity.
-   *
-   * Prefer {@link getCollection} everywhere else — callers want the org's
-   * groups, not the storage bookkeeping.
-   *
-   * @param collection - Which collection to read.
-   * @param origin - Org origin.
    * @returns The stored records; `[]` on any failure (logged, never thrown).
    */
   async getRecords<T>(
@@ -161,14 +139,11 @@ class OrgSnapshotStore {
   }
 
   /**
-   * How many rows one org has stored for a collection.
+   * How many rows one org has stored for a collection. The left-hand side of
+   * the drift check, so it counts what is stored rather than trusting
+   * {@link SyncMeta.itemCount}.
    *
-   * @param collection - Which collection to size.
-   * @param origin - Org origin.
    * @returns The row count; `0` on failure.
-   * @remarks This is the left-hand side of the drift check, so it must count what
-   * is actually stored rather than trusting {@link SyncMeta.itemCount} — the
-   * whole point of the check is to catch the two disagreeing.
    */
   async countCollection(collection: SnapshotCollection, origin: string): Promise<number> {
     try {
@@ -187,11 +162,10 @@ class OrgSnapshotStore {
    * @param collection - Target collection.
    * @param origin - Org origin.
    * @param entities - Validated entities keyed by their Okta id.
-   * @param now - Epoch millis stamped onto each row; injected so callers can
-   * keep a page's rows on one timestamp and so tests stay deterministic.
-   * @remarks One transaction per page, not per row: a 200-row page issued as 200
-   * awaited puts is the difference between a write that keeps up with the walk
-   * and one that becomes the walk's bottleneck.
+   * @param now - Epoch millis stamped onto each row; injected so a page's rows
+   * share one timestamp and tests stay deterministic.
+   * @remarks One transaction per page, not per row, so the write keeps up with
+   * the walk.
    */
   async upsertMany<T>(
     collection: SnapshotCollection,
@@ -225,10 +199,8 @@ class OrgSnapshotStore {
    * @param collection - Target collection.
    * @param origin - Org origin.
    * @param ids - Okta ids to remove.
-   * @remarks Used to reconcile a full walk: ids present in the store but absent
-   * from the walk have been deleted in Okta. Deletion is the one change a delta
-   * can never observe (ADR-0040 §3), so this is only ever driven by a full walk
-   * or an explicit invalidation — never inferred from a delta's silence.
+   * @remarks Only ever driven by a completed full walk or an explicit
+   * invalidation, never inferred from a delta's silence.
    */
   async deleteIds(
     collection: SnapshotCollection,
@@ -258,16 +230,12 @@ class OrgSnapshotStore {
    * @param origin - Org origin.
    * @param walkStartedAt - The walk's mark; rows stamped earlier are swept.
    * @returns How many rows were swept.
-   * @remarks The **sweep** half of the walk's mark-and-sweep reconciliation. A
-   * full walk returns every row the org still has, so a row carrying an older
-   * `syncedAt` was not returned and therefore no longer exists in Okta. Deletion
-   * is the one change a delta can never observe (ADR-0040 §3), which is why it is
-   * only ever concluded here, from a walk that is known to have completed — never
-   * inferred from a delta's silence.
+   * @remarks The **sweep** half of mark-and-sweep. A full walk returns every row
+   * the org still has, so an older `syncedAt` means the row is gone from Okta —
+   * which is why a deletion is only ever concluded from a completed full walk.
    *
    * Sweeping by timestamp rather than by a set of seen ids is what makes a
-   * **resumed** walk correct: the resumed pages carry the original walk's mark,
-   * so the sweep still covers rows the interrupted pages had returned.
+   * **resumed** walk correct: the resumed pages carry the original mark.
    */
   async sweepStale(
     collection: SnapshotCollection,
@@ -288,13 +256,11 @@ class OrgSnapshotStore {
   }
 
   /**
-   * The ids one org currently has stored for a collection.
+   * The ids one org currently has stored for a collection, for
+   * {@link clearOrigin} and diagnostics. Reconciliation sweeps by timestamp
+   * instead — see {@link sweepStale}.
    *
-   * @param collection - Which collection to enumerate.
-   * @param origin - Org origin.
    * @returns The stored ids as a `Set`; empty on failure.
-   * @remarks Reconciliation does **not** use this — it sweeps by timestamp (see
-   * {@link sweepStale}). This serves {@link clearOrigin} and diagnostics.
    */
   async getIds(collection: SnapshotCollection, origin: string): Promise<Set<string>> {
     try {
@@ -311,11 +277,9 @@ class OrgSnapshotStore {
   /**
    * Read a collection's sync bookkeeping.
    *
-   * @param collection - Which collection.
-   * @param origin - Org origin.
-   * @returns The stored record, or a fresh {@link emptySyncMeta} when none exists
-   * — including when the read failed, so a broken database presents as "never
-   * synced" and the caller full-walks rather than trusting a stale verdict.
+   * @returns The stored record, or a fresh {@link emptySyncMeta} when none
+   * exists — including when the read failed, so a broken database presents as
+   * "never synced" and the caller full-walks.
    */
   async getMeta(collection: SnapshotCollection, origin: string): Promise<SyncMeta> {
     try {
@@ -330,16 +294,12 @@ class OrgSnapshotStore {
   }
 
   /**
-   * Merge a patch into a collection's sync bookkeeping.
+   * Merge a patch into a collection's sync bookkeeping. A read-modify-write
+   * rather than a whole-record put: callers update one axis at a time, and a
+   * blind put would silently reset the others.
    *
-   * @param collection - Which collection.
-   * @param origin - Org origin.
    * @param patch - Fields to change; everything else is preserved.
-   * @returns The record as written, so a caller can act on it without re-reading;
-   * on failure, the merged value it attempted to write.
-   * @remarks A read-modify-write rather than a whole-record put, because callers
-   * update one axis at a time (a page advances `cursor` and `watermark`; a probe
-   * sets only `deltaSupported`) and a blind put would silently reset the others.
+   * @returns The record as written; on failure, the value it attempted to write.
    */
   async patchMeta(
     collection: SnapshotCollection,
@@ -362,9 +322,9 @@ class OrgSnapshotStore {
    * Remove every row and every meta record for one org.
    *
    * @param origin - Org origin to forget.
-   * @remarks The panel calls this when the connected org changes and on an
-   * explicit clear. One org's inventory must never outlive the session that is
-   * entitled to see it, and IndexedDB is plaintext (`docs/security.md`).
+   * @remarks Called when the connected org changes and on an explicit clear:
+   * IndexedDB is plaintext, so one org's inventory must not outlive the session
+   * entitled to see it.
    */
   async clearOrigin(origin: string): Promise<void> {
     for (const collection of SNAPSHOT_COLLECTIONS) {

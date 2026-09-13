@@ -34,11 +34,7 @@ const longNameUser: OktaUser = {
   },
 };
 
-/**
- * A stand-in for the tab's real `useViewStack`. The header only reads the stack —
- * `currentEntry`, `isRoot`, `trail`, `pop` — so a plain object is the whole
- * contract, and a story that instantiated the hook would be testing the hook.
- */
+/** A stand-in for the tab's real `useViewStack`; the header only reads the stack. */
 const makeNav = (entries: UsersViewEntry[]): ViewStack<UsersViewEntry> => {
   const trail: ViewStackCrumb[] = [
     {
@@ -95,25 +91,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Users tab keeps **one** `PageHeader` mounted and swaps its contents as views are ' +
-          'pushed and popped (ADR-0008, ADR-0016). This is that swap, extracted so the tab shell ' +
-          'stays composition.\n\n' +
-          'Three rungs, three subjects: **search** shows the stack’s own root label; **detail** ' +
-          'shows the user’s display name plus the identity region built by `userIdentity`; ' +
-          '**compare** shows `Compare users`, because the subject there is *two* users and ' +
-          'describing one of them would be wrong.\n\n' +
-          '**An unloaded count is absent, not `0`.** The apps metric only appears once the Apps ' +
-          'pane has resolved the full assignment list; `appCount: undefined` drops the fact ' +
-          'entirely, because a user with no apps and a user whose apps have not been fetched are ' +
-          'different answers and only one of them is zero (ADR-0032 §2a). The group count follows ' +
-          'the same rule while memberships load.\n\n' +
-          'The header describes a user **only** on the detail rung, and only once the loaded user ' +
-          'is the one that rung is for — otherwise the push-time snapshot name still stands and a ' +
-          'status badge would belong to somebody else. It never falls back to the entity detected ' +
-          'on the live Okta tab: that is `ContextBar`’s subject, and the two must not converge ' +
-          '(ADR-0032 §1).\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), ' +
-          '[Components](?path=/docs/internals-components--docs)',
+          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** shows the stack’s root label, **detail** the user’s display name plus the `userIdentity` region, and **compare** `Compare users`, because the subject there is two users.\n\n' +
+          'An unloaded count is absent, not `0` — `appCount: undefined` drops the metric entirely, and the group count does the same while memberships load. The header never falls back to the entity detected on the live Okta tab; that is `ContextBar`’s subject.',
       },
     },
   },
@@ -146,14 +125,14 @@ const meta = {
     },
     appCount: {
       description:
-        'How many apps the user has, once the Apps pane resolved them. `undefined` omits the fact rather than rendering a zero.',
+        'How many apps the user has; `undefined` omits the metric rather than zeroing it.',
     },
     oktaOrigin: {
       description: 'Origin for the header’s "Open in Okta" link; it hides without one.',
     },
     isActive: {
       description:
-        'Whether the Users tab is the visible one. Passed to `sticky`, so a hidden panel never publishes a stale `--header-h`.',
+        'Whether the Users tab is the visible one, so a hidden panel publishes no `--header-h`.',
     },
   },
 } satisfies Meta<typeof UserRungHeader>;
@@ -180,11 +159,7 @@ export const SearchRung: Story = {
   },
 };
 
-/**
- * **The point of the component.** The Apps pane has not answered yet, so there is
- * no apps metric at all — not `0 apps`. A user with no apps and a user whose apps
- * were never fetched are different answers.
- */
+/** The Apps pane has not answered yet, so there is no apps metric at all — not `0 apps`. */
 export const DetailWithoutAppsMetric: Story = {
   args: { appCount: undefined },
   play: async ({ canvasElement }) => {
@@ -218,19 +193,12 @@ export const Loading: Story = {
   args: { isLoadingMemberships: true, appCount: undefined },
 };
 
-/**
- * A long display name at full width. The `<h1>` is the anchor the whole panel is
- * read against, so the status badge sits in the trailing cluster rather than
- * beside the title where it would cost the name a line.
- */
+/** A long display name at full width, with the status badge in the trailing cluster so the title keeps its line. */
 export const LongDisplayName: Story = {
   args: { nav: longNameNav, selectedUser: longNameUser, membershipCount: 41, appCount: 23 },
 };
 
-/**
- * The comparison rung. The subject is *two* users, so there is no identity region
- * at all — describing one of them here would be a claim about the wrong entity.
- */
+/** The comparison rung: the subject is two users, so there is no identity region at all. */
 export const CompareRung: Story = {
   args: { nav: compareNav, isCompareOpen: true },
   play: async ({ canvasElement }) => {
@@ -241,11 +209,7 @@ export const CompareRung: Story = {
   },
 };
 
-/**
- * The pushed entry is a snapshot taken at push time, and the loaded user is not
- * (yet) the one this rung is for. The snapshot name stands and no identity is
- * described, rather than a status badge belonging to somebody else.
- */
+/** The loaded user is not yet the one this rung is for, so the push-time snapshot name stands alone. */
 export const SnapshotNameOnly: Story = {
   args: { selectedUser: null },
 };
@@ -255,11 +219,7 @@ export const WithoutOktaOrigin: Story = {
   args: { oktaOrigin: null, appCount: 7 },
 };
 
-/**
- * The 360px floor, where the title, the status badge and the identity facts all
- * compete. This is why `badge` renders in the trailing cluster: a badge beside
- * the `<h1>` costs the title two lines of wrapping.
- */
+/** The 360px floor, where the title, the status badge and the identity facts all compete. */
 export const Compact: Story = {
   args: { nav: longNameNav, selectedUser: longNameUser, membershipCount: 41, appCount: 23 },
   parameters: { viewport: { value: 'sidepanelCompact' } },

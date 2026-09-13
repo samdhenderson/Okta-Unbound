@@ -68,17 +68,9 @@ describe('EntityLink copyId', () => {
     expect(screen.getByRole('button', { name: "Copy John Roe's user id" })).toBeInTheDocument();
   });
 
-  // I-009: two entities can legitimately share a display name (the same "one
-  // name can match groups from more than one source" case this module's own
-  // header calls out). The **copy control** folds the id in — the one part
-  // guaranteed unique — so no caller has to pass an override to keep two
-  // same-named entities apart.
-  //
-  // The **chip** deliberately does not. Folding the id into every "Open …"
-  // name made a screen reader read ~20 opaque characters on every row of every
-  // list, to disambiguate a collision that is usually absent. That trade was
-  // reversed on 2026-09-02; the residual ambiguity is real and filed as
-  // `D-107`, so this test pins the decision rather than pretending it is fixed.
+  // Two entities can share a display name. The copy control folds the id into its
+  // accessible name; the chip does not, because that would read ~20 opaque
+  // characters on every row of every list. The residual ambiguity is filed as `D-107`.
   it('disambiguates the copy control when two entities share a name (I-009)', () => {
     render(
       <NavigationProvider handlers={{ group: vi.fn() }}>
@@ -135,12 +127,8 @@ describe('EntityLink copyId', () => {
   });
 });
 
-/*
-  I-017: three views had each grown a local chip for "this reference is known only
-  by an id", and none of them could open the entity — a capability regression
-  against the resolved chip sitting beside it in the same list. Omitting `name`
-  is now the one way to say it, and the id still opens.
-*/
+/* I-017: omitting `name` is the one way to say "known only by an id", and the id
+   still opens the entity. */
 describe('EntityLink with an id and no name', () => {
   it('states the absence rather than putting the id where a name goes', () => {
     render(
@@ -189,9 +177,8 @@ describe('EntityLink with an id and no name', () => {
     expect(writeText).toHaveBeenCalledWith('0oaFAKEAPP000001');
   });
 
-  // There is no name to tell two unresolved references apart, so the id carries
-  // that job here — the case D-107's argument for dropping the id from the
-  // *resolved* chip's accessible name does not reach.
+  // With no name to tell two unresolved references apart, the id carries that job
+  // here — outside the scope of D-107.
   it('keeps two unresolved references on one screen distinguishable', () => {
     render(
       <NavigationProvider handlers={{ group: vi.fn() }}>

@@ -3,22 +3,15 @@
  * @description Collapsible "Composition" panel: attribute distribution + MFA factor breakdown.
  *
  * One section with a tab strip toggling between **Attributes** (one
- * {@link AttributeFacet} per discovered profile attribute) and **MFA factors**
- * (the scan's factor distribution). Both describe "what this group is made of",
- * so they share a home. Value clicks bubble up as member-list facet toggles;
- * "View all" requests the full-distribution modal for an attribute.
+ * {@link AttributeFacet} per discovered profile attribute) and **MFA factors**.
+ * Value clicks bubble up as member-list facet toggles; "View all" requests the
+ * full-distribution modal for an attribute.
  *
- * ## It lives on Insights, not on Members
- *
- * This was the fifth of seven control surfaces the Members tab stacked above
- * its first member row. It is a *distribution of* the roster rather than a
- * control *over* it, and the Insights tab is where this group's analysis lives,
- * so that is where it is mounted — `GroupInsightsPane`, which has no member
- * list of its own. A value click there therefore **leaves**: it applies the
- * filter on the Members tab and moves, which is what the copy below says
- * before anybody clicks. The pane omits this section entirely when it has no
- * way to honour that (ADR-0039), since the section is made of nothing but
- * value clicks.
+ * Mounted on the Insights tab, not on Members: it is a distribution *of* the
+ * roster rather than a control *over* it. A value click there **leaves** — it
+ * applies the filter on the Members tab and moves, which the copy states before
+ * anybody clicks. The pane omits this section entirely when it cannot honour
+ * that, since the section is made of nothing but value clicks.
  */
 import React, { useMemo, useState } from 'react';
 import type { MemberMfaResult, MfaScanStatus } from '../../../shared/types';

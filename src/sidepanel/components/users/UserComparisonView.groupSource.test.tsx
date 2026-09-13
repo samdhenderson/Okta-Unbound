@@ -5,17 +5,14 @@ import type { UserComparisonState } from '../../hooks/useUserComparison';
 import type { GroupMembership, MembershipRule, OktaUser } from '../../../shared/types';
 
 /**
- * Phase 3.7 — the Groups tab states how each membership was granted.
+ * The Groups tab states how each membership was granted.
  *
- * This suite renders the REAL `ComparisonDiffTab` (unlike
- * `UserComparisonView.provenance.test.tsx`, which stubs it to inspect props),
- * because what is under test is the wording a reader actually sees on a row.
- * `GroupSourceIndicator.test.tsx` covers the per-state vocabulary; here the
- * questions are which rows get a source line at all, and whether the Apps tab
- * still renders exactly what phase 4.2 gave it.
+ * Renders the real `ComparisonDiffTab`, because what is under test is the
+ * wording a reader sees on a row. `GroupSourceIndicator.test.tsx` covers the
+ * per-state vocabulary; here the question is which rows get a source line.
  */
 
-// ----------------------------------------------------------------- fixtures
+// Fixtures.
 
 const contextUser: OktaUser = {
   id: 'ctx-1',
@@ -133,11 +130,8 @@ const renderView = (over?: Partial<UserComparisonState>) =>
 
 /** The <li> row for a group, found through the `title` attr on its label span. */
 /**
- * Show every row regardless of the diff tab's filter.
- *
- * The tab renders ONE list of parity rows and opens on `Differences`, so a shared
- * row is simply not mounted until the filter is widened. Synchronous and
- * idempotent. A locator concern only — the assertions below are unchanged.
+ * Show every row regardless of the diff tab's filter: the tab opens on
+ * `Differences`, so a shared row is not mounted until the filter is widened.
  */
 const showAllRows = (): void => {
   const all = screen.queryByRole('button', { name: /^All / });
@@ -150,8 +144,6 @@ const rowFor = (label: string): HTMLElement => {
   if (!li) throw new Error(`no row for "${label}"`);
   return li;
 };
-
-// ================================================================== tests
 
 describe('UserComparisonView — the groups tab says how a membership was granted', () => {
   it('names the rule on a proven rule-based row', () => {
@@ -196,9 +188,8 @@ describe('UserComparisonView — the groups tab says how a membership was grante
   });
 
   /**
-   * `bucketGroups` puts ONE user's membership in `shared` — the compared user's,
-   * except for a context-only group optimistically copied onto them — so which
-   * user a shared row describes varies. Stating a source there would present one
+   * `bucketGroups` puts ONE user's membership in `shared`, so which user a
+   * shared row describes varies — stating a source there would present one
    * user's provenance as if it described both.
    */
   it('states no source on a shared row, whose membership is only one user’s', () => {
@@ -206,14 +197,10 @@ describe('UserComparisonView — the groups tab says how a membership was grante
     const row = rowFor('All Employees');
 
     expect(within(row).queryByText('Added directly')).not.toBeInTheDocument();
-    // No provenance wording of any kind on a shared row. This used to assert the
-    // row's whole `textContent` equalled the label, which held only while a group
-    // row was a bare label span; the row now also carries the parity marker, which
-    // is the comparison itself rather than a claim about how the group was granted.
+    // No provenance wording of any kind on a shared row. The parity marker the
+    // row also carries is the comparison itself, not a provenance claim.
     expect(row.querySelector('span[title]')?.textContent).toBe('All Employees');
-    // `Rule:` is in the list because it is the current `ambiguous` caption — the
-    // hedged `Possible rule:` it replaced was caught by `Possible`, and dropping
-    // that alternative without adding this one would have opened a hole.
+    // `Rule:` is in the list because it is the current `ambiguous` caption.
     expect(row.textContent).not.toMatch(/Added|Rule:|Managed|Source/);
   });
 });

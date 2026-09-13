@@ -3,44 +3,22 @@
  * @description What one membership can honestly say about how it was granted.
  *
  * The single source of the sentence two surfaces show for the same evidence: the
- * user-detail memberships list
- * ({@link sidepanel/components/users/GroupMembershipsList}) and the comparison's
- * group diff row
- * ({@link sidepanel/components/users/comparison/GroupSourceIndicator}). It used to
- * live inside the latter, which is why the former silently rendered **nothing** for
- * three of the six cases — `UNKNOWN`, an app-managed group, and a rule-managed
- * membership with no rule attributed. A reader on the detail page saw blank space
- * where the comparison had a full explanation.
+ * user-detail memberships list (`GroupMembershipsList`) and the comparison's group
+ * diff row (`GroupSourceIndicator`).
  *
- * ## Why the caption is separate from the detail
+ * Caption and detail come back separately because the two compose them
+ * differently: the diff row needs one flat string that truncates as a unit, while
+ * the detail page renders the caption as its own element beside a disclosure.
  *
- * A rule line is a label and a value — "Added by Rule:" then the rule names — and
- * the two surfaces compose them differently: the diff row needs one flat string
- * that truncates as a unit, the detail page renders the caption as its own element
- * so it can sit beside a disclosure. Returning them joined would force one of the
- * two to split a string back apart.
+ * Four things this refuses to do: credit one rule when the classifier has only a
+ * candidate set (`attribution: 'ambiguous'`); collapse several attributed rules
+ * into one; turn a missing classification (`UNKNOWN`) into "added by hand"; and let
+ * a deduction wear the weight of a fact — {@link MembershipSourceLine.proven} comes
+ * from `isDeducedAttribution`.
  *
- * ## The four things this refuses to do
- *
- * 1. **Credit one rule when the classifier has a candidate set.** With
- *    `attribution: 'ambiguous'`, `attributionNamesRules` is `false`: the rules are
- *    candidates, so the count is spelled out as unresolved and none is credited.
- * 2. **Collapse several rules into one.** Two rules really can both put the same
- *    user in the same group, so every attributed rule is named.
- * 3. **Turn a missing classification into "added by hand".** `UNKNOWN` exists so a
- *    failed rules fetch cannot masquerade as a confident `DIRECT`.
- * 4. **Let a deduction wear the weight of a fact.** {@link MembershipSourceLine.proven}
- *    comes from `isDeducedAttribution`, whose own contract is that a deduction must
- *    never render as an answer.
- *
- * ## The one line that is not a deduction
- *
- * Every case above explains what the *classifier* concluded, and carries `proven`
- * so a surface can weight it accordingly. A membership that carries `provenance`
- * (ADR-0031 — the reader explicitly asked Okta about this one row) is different
- * in kind: it is Okta's own record, and it says whose record it is. That branch
- * is checked first, and it is the only place `proven` is true without the
- * classifier having proved anything.
+ * A membership carrying `provenance` is different in kind: it is Okta's own record
+ * rather than the classifier's conclusion, so that branch is checked first and is
+ * the only place `proven` is true without the classifier having proved anything.
  *
  * Rule and group names are end-user-controllable Okta data. Nothing here is logged,
  * and both consumers render the result as escaped React text.
@@ -49,11 +27,8 @@ import { attributionNamesRules, isDeducedAttribution } from '../utils/membership
 import type { GroupMembership, MembershipAttribution, MembershipProvenance } from '../types';
 
 /**
- * How a rule is introduced, by the evidence behind the attribution.
- *
- * The three attributions get three distinct phrases, so a caption still tells a
- * reader which kind of evidence is behind it — `GroupSourceIndicator.test.tsx`
- * pins that they stay distinct, and that both surfaces use the same ones.
+ * How a rule is introduced, by the evidence behind the attribution. The three
+ * attributions get three distinct phrases, pinned by `GroupSourceIndicator.test.tsx`.
  */
 const attributionCaption: Record<MembershipAttribution, string> = {
   exact: 'Added by Rule:',
@@ -90,12 +65,10 @@ export function sourceLineLabel(line: MembershipSourceLine): string {
 }
 
 /**
- * The hover explanation for a rule-attributed line, kept separate so the three cases
- * read as three sentences rather than a nested ternary.
+ * The hover explanation for a rule-attributed line.
  *
  * @param namesRules - Whether the attribution licenses crediting the rules as the source.
  * @param deduced - Whether the classification was a deduction rather than a fact.
- * @returns The sentence explaining what the line does and does not claim.
  */
 function ruleDescription(namesRules: boolean, deduced: boolean): string {
   if (!namesRules) {
@@ -108,13 +81,10 @@ function ruleDescription(namesRules: boolean, deduced: boolean): string {
 }
 
 /**
- * Okta's own answer about one membership, stated as the fact it is.
- *
- * The wording deliberately names the source — a reader who has both this line and
- * a hedged classifier line in front of them must be able to tell which is which,
- * and which one wins. An **empty** rule list is Okta positively asserting a manual
- * add, never "no answer": {@link module:shared/membership/provenance} is where
- * that distinction is kept, and this function may assume it.
+ * Okta's own answer about one membership, stated as the fact it is. The wording
+ * names the source, so a reader holding both this and a hedged classifier line can
+ * tell which wins. An **empty** rule list is Okta asserting a manual add, never
+ * "no answer" — see {@link module:shared/membership/provenance}.
  *
  * @param provenance - Okta's answer, as attached to the membership.
  * @returns The line, always `proven` — it is not the classifier's deduction.
@@ -143,23 +113,18 @@ function oktaSourceLine(provenance: MembershipProvenance): MembershipSourceLine 
 /**
  * Explain one membership.
  *
- * Branch order matters twice over: `provenance` is checked first, because Okta's
- * own answer outranks anything the classifier concluded; then `UNKNOWN`, so a
- * membership that was never classified can never fall through into a
- * confident-sounding branch.
- *
- * @param membership - The membership to explain.
- * @returns Its caption, detail, caveat and evidence weight.
+ * Branch order matters twice: `provenance` first, because Okta's own answer
+ * outranks anything the classifier concluded; then `UNKNOWN`, so a membership that
+ * was never classified cannot fall through into a confident-sounding branch.
  */
 export function membershipSourceLine(membership: GroupMembership): MembershipSourceLine {
   const { membershipType, rules, attribution, group, provenance } = membership;
 
-  // Okta was asked about this exact membership and answered (ADR-0031). Nothing
-  // the classifier deduced can outrank that, so no other branch is consulted.
+  // Okta was asked about this exact membership and answered; nothing the
+  // classifier deduced can outrank that.
   if (provenance) return oktaSourceLine(provenance);
 
-  // A guess and a fact get different weights, from the shared table rather than
-  // from a second opinion formed here.
+  // A guess and a fact get different weights, from the shared table.
   const deduced = isDeducedAttribution(attribution);
 
   if (membershipType === 'UNKNOWN') {
@@ -204,9 +169,7 @@ export function membershipSourceLine(membership: GroupMembership): MembershipSou
   }
 
   // `attributionNamesRules` decides whether the listed rules may be credited as
-  // the source at all. When it is false the same rules are still shown — hiding
-  // the candidate set would answer even less — but as candidates, never as one
-  // rule that did it.
+  // the source. When false the same rules are still shown, but as candidates.
   const namesRules = attributionNamesRules(attribution);
   const several =
     rules.length > 1 ? ` (${rules.length} ${namesRules ? 'rules' : 'candidates, unresolved'})` : '';

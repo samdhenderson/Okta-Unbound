@@ -23,15 +23,10 @@ const log = createLogger('useOktaApi');
 /**
  * The rule-reference array out of a `…/group-rules` response body.
  *
- * The documented body **is** the array. Okta has shipped the same list nested
- * under a key elsewhere though (`_embedded['group-rules']` on the member
- * listing), so an object carrying that key is unwrapped rather than discarded.
- * Anything else returns `undefined`, which
- * {@link module:shared/membership/memberRuleAttribution.interpretGroupRules}
- * reads as `unknown` — never as "no rule".
- *
- * @param data - The raw response payload.
- * @returns The rule-reference array, or `undefined` when the payload is not one.
+ * The documented body is the array, but Okta nests the same list under
+ * `_embedded['group-rules']` on the member listing, so an object carrying that
+ * key is unwrapped rather than discarded. Anything else returns `undefined`,
+ * which `interpretGroupRules` reads as `unknown` — never as "no rule".
  */
 function groupRulesPayload(data: unknown): unknown {
   if (Array.isArray(data)) return data;
@@ -46,15 +41,10 @@ function groupRulesPayload(data: unknown): unknown {
  *
  * @param coreApi - Shared transport surface (see {@link CoreApi}).
  * @param onMembershipChanged - Called with a group id after **every** successful
- * membership write here. This module deliberately knows nothing about the entity
- * cache — it reports that a group's membership moved and lets the assembly point
- * (`useOktaApi`) decide what that invalidates.
- *
- * The seam lives here rather than at the call sites because there are six of
- * them, and two (`groupBulkOps`, `groupCleanup`) are inside this same API layer,
- * receiving `removeUserFromGroup` as an injected primitive. Firing from the
- * primitive is the only place that covers all six without teaching the API layer
- * about caching.
+ * membership write here. This module knows nothing about the entity cache — it
+ * reports that a group's membership moved and lets the assembly point
+ * (`useOktaApi`) decide what that invalidates. Firing from the primitive covers
+ * the call sites inside this layer (`groupBulkOps`, `groupCleanup`) too.
  * @returns `{ removeUserFromGroup, removeUserFromGroups, getAllGroupMembers,
  * getMembershipRuleProof, addUserToGroup }`.
  */
@@ -89,7 +79,6 @@ export function createGroupMemberOperations(
     // bulk caller aggregates, not whether this group's membership actually moved.
     if (result.success) onMembershipChanged?.(groupId);
 
-    // Log undo action if successful (skip for bulk operations which log at the end)
     if (result.success && !skipUndoLog) {
       await logAction(
         `Removed ${user.profile.firstName} ${user.profile.lastName} from ${groupName}`,
@@ -109,7 +98,7 @@ export function createGroupMemberOperations(
 
   /**
    * Remove one user from several groups as a single tracked, cancellable
-   * operation ({@link CoreApi.runOperation} → activity bar + Cancel; ADR-0009).
+   * operation ({@link CoreApi.runOperation} → activity bar + Cancel).
    *
    * @param userId - The user to remove.
    * @param groupIds - Groups to remove the user from, processed in order.
@@ -118,14 +107,13 @@ export function createGroupMemberOperations(
    * @returns The full {@link BatchOutcome} (never throws for control flow —
    * inspect `results` / `cancelled`); callers that need the legacy
    * throw-on-first-rejection contract re-raise from `results`.
-   * @remarks
-   * Deliberately preserved legacy semantics (pinned by GroupsTab
-   * characterization tests — do not "fix" here):
+   * @remarks Semantics pinned by GroupsTab characterization tests — do not
+   * "fix" here:
    * - DELETEs run sequentially (`concurrency: 1`) in the given group order.
    * - The first *rejected* request halts the remaining groups (`stopOnError`).
    * - A `success: false` response (no throw) still counts as processed and the
    *   run carries on.
-   * No per-group undo entry is logged, matching the previous implementation.
+   * - No per-group undo entry is logged.
    */
   const removeUserFromGroups = async (
     userId: string,
@@ -167,10 +155,9 @@ export function createGroupMemberOperations(
    * @remarks Emits per-page `onResult` progress. Throws on the first failed page.
    *
    * Requests `expand=group-rules`, the private parameter the Okta admin console
-   * uses to fill its own "assigned by rule" column. It rides along on the
-   * listing this method already issues, so the attribution costs **no extra
-   * requests** — the no-fan-out guarantee in
-   * `useGroupSource.requestCount.test.ts` is unchanged.
+   * uses for its own "assigned by rule" column. It rides on the listing this
+   * method already issues, so attribution costs **no extra requests** — pinned by
+   * `useGroupSource.requestCount.test.ts`.
    */
   const getAllGroupMembers = async (
     groupId: string,
@@ -179,10 +166,9 @@ export function createGroupMemberOperations(
     let pageCount = 0;
     const firstPage = `/api/v1/groups/${groupId}/users?limit=${OKTA_PAGE_SIZE}&expand=${GROUP_RULES_EXPAND}`;
 
-    // A caller that already holds the group's member count — it arrives free
-    // with `expand=stats` on the groups listing — can price the whole walk
-    // before it starts. One that does not declares a floor and raises it per
-    // page. Neither spends a request to find out (ADR-0060 §1).
+    // A caller holding the group's member count — free with `expand=stats` on
+    // the groups listing — prices the whole walk up front; one that does not
+    // declares a floor and raises it per page. Neither spends a request.
     const declaredLegs = [
       {
         endpoint: firstPage,
@@ -199,13 +185,11 @@ export function createGroupMemberOperations(
         (url) => coreApi.makeApiRequest(url, { reason: 'Load all group members', planId }),
         firstPage,
         {
-          // Validated at the response boundary (ADR-0006): malformed rows are
-          // dropped leniently by parseOktaList, never thrown on.
+          // Malformed rows are dropped leniently by parseOktaList, never thrown on.
           schema: memberWithGroupRulesSchema,
           // Okta does NOT echo the private `expand` into its rel="next" link, so
-          // without this page 2+ would arrive with no embed at all — attribution
-          // exact for the first 200 members and inferred for the rest. The only
-          // caller of fetchAllPages that opts in.
+          // without this, page 2+ arrives with no embed: attribution exact for
+          // the first 200 members and inferred for the rest.
           preserveParams: ['expand'],
           errorMessage: 'Failed to fetch group members',
           onBeforePage: (pageNumber) => {
@@ -225,8 +209,7 @@ export function createGroupMemberOperations(
       );
 
     // A caller inside its own operation passes the planId down rather than
-    // opening a second plan, so a rule-impact preview reads as one row in the
-    // bar instead of one per target group.
+    // opening a second plan, so a rule-impact preview is one row in the bar.
     const allMembers = options.planId
       ? await walk(options.planId)
       : await coreApi.withPlan('Load all group members', declaredLegs, (plan) => walk(plan.planId));
@@ -243,14 +226,11 @@ export function createGroupMemberOperations(
    *
    * `GET /api/v1/groups/{groupId}/users/{userId}/group-rules` is the documented
    * per-membership counterpart to the `expand=group-rules` embed
-   * {@link getAllGroupMembers} rides along on. It is the user-detail page's only
-   * route to an authoritative answer, since `GET /api/v1/users/{id}/groups`
-   * carries no attribution embed at all (ADR-0020, ADR-0031).
+   * {@link getAllGroupMembers} rides on, and the user-detail page's only route to
+   * an authoritative answer — `GET /api/v1/users/{id}/groups` carries no embed.
    *
-   * **One call per membership, so this is never run for a whole list.** A
-   * 40-group user would be 40 requests; the caller gates it behind an explicit
-   * per-row action. Exactly one request, no pagination — the response is the
-   * complete rule set for that one membership.
+   * **One call per membership, so never run it for a whole list.** A 40-group
+   * user would be 40 requests; callers gate it behind an explicit per-row action.
    *
    * @param groupId - The group whose membership is in question.
    * @param userId - The member.
@@ -258,9 +238,8 @@ export function createGroupMemberOperations(
    * interpreter as the embed so `no-rules` (Okta asserting a manual add) can
    * never collapse into `unknown`. A failed request is `unknown` — the absence of
    * an answer, never an answer.
-   * @remarks Routed through `coreApi.makeApiRequest`, i.e. the background
-   * scheduler, like every other Okta call. Never throws: the caller is a UI
-   * affordance and the honest failure mode is "Okta did not answer".
+   * @remarks Never throws: the caller is a UI affordance and the honest failure
+   * mode is "Okta did not answer".
    */
   const getMembershipRuleProof = async (
     groupId: string,
@@ -281,8 +260,8 @@ export function createGroupMemberOperations(
       return { state: 'unknown' };
     }
 
-    // Validated at the response boundary (ADR-0006): every entry goes through
-    // `interpretGroupRules`' zod schema, and anything unusable degrades.
+    // Every entry goes through `interpretGroupRules`' zod schema; anything
+    // unusable degrades rather than throwing.
     return interpretGroupRules(groupRulesPayload(result.data));
   };
 

@@ -3,73 +3,18 @@
  * @description Decides whether one profile attribute may be edited here — and,
  * when it may not, says why in a sentence an admin can act on.
  *
- * No React and no I/O, like
- * {@link module:sidepanel/components/users/profileAttributes}: a descriptor and a
- * user in, a verdict out. Both editing surfaces (the Profile pane and the
- * two-user Compare view) ask this module rather than each deciding for itself,
- * because two copies of the gate would eventually disagree about the same
- * attribute on the same screen.
+ * Pure: a descriptor and a user in, a verdict out. Both editing surfaces (the
+ * Profile pane and the two-user Compare view) ask this module so the two cannot
+ * disagree about the same attribute.
  *
- * ## The gate is deny-by-default
+ * The gate is deny-by-default. Okta's schema fields (`mutability`, `type`,
+ * `master.type`) are `z.string()` rather than enums, so an unrecognized value
+ * arrives as a plain string and is always a reason to lock.
  *
- * Every branch that cannot *prove* an attribute is writable locks it. Okta's
- * schema fields (`mutability`, `type`, `master.type`) are `z.string()` rather than
- * enums on purpose — a value from a future Okta release must survive validation —
- * so an unrecognized value arrives here as a plain string and is treated as a
- * reason to lock, never as a reason to open. The cost of a wrong lock is an admin
- * making the change in the Okta console; the cost of a wrong unlock is a failed
- * write, or a silently-reverted one at the next profile-master import.
- *
- * ## Mastering is a per-user fact, not an org-wide one
- *
- * A `master` block on a schema property describes the **org**, and the user's own
- * app assignments are what turn it into a fact about one person. Reading the
- * schema alone and locking the attribute for the whole org is wrong in exactly
- * the orgs that have a profile source at all: it locks the HR-sourced attributes
- * of every user the HR app has never heard of.
- *
- * Okta's three mastering modes are not variations on one theme, and this module
- * resolves each on its own terms (ADR-0037):
- *
- * - **`OKTA`** — Okta owns it. Editable.
- * - **`PROFILE_MASTER`** — the attribute follows the *org's* profile-source
- *   order. It carries **no** `master.priority`; the list of sources is org-level,
- *   not per-attribute. So the question is simply whether this user is attached to
- *   a profile source at all — and a user attached to none is Okta-mastered, since
- *   "if an external profile source isn't identified, Okta is the source for all
- *   profiles".
- * - **`OVERRIDE`** — this attribute's source order differs from the org's, named
- *   per-attribute in `master.priority`. **Locked unconditionally.** An admin has
- *   deliberately singled this attribute out for a source of its own, which is the
- *   least likely place for this panel to be the right tool; resolving it per user
- *   would add a second mastering model for a case the surfaces do not need.
- *
- * `master.priority` is populated **only** for `OVERRIDE` — a `PROFILE_MASTER`
- * block carries none, because its sources are org-level. Resolving a
- * `PROFILE_MASTER` block *through* `priority`, as this module once did, cannot
- * ever succeed: there is nothing there to resolve, so every such attribute fell
- * to the unconditional lock. That was the bug (ADR-0037).
- *
- * The per-user half of the answer is {@link ProfileMastering}: which of the
- * user's apps Okta reports as profile sources (`features` contains
- * `PROFILE_MASTERING` — see `isProfileSourceApp` in `shared/schemas/okta`). It
- * rides the app-assignment walk the surfaces already make, so the check costs no
- * request.
- *
- * It stays deny-by-default: an attribute only unlocks when the user's app list
- * has loaded **completely**. A partial list cannot prove an absence, and an
- * absence is the whole claim being made.
- *
- * ## Copy
- *
- * The `explanation` sentences follow the tone of
- * {@link module:shared/rules/unevaluableReasonText}: complete sentences, plainly
- * stated, never blaming the reader, and never implying the attribute is broken
- * when it is merely owned elsewhere.
- *
- * Security: attribute names, labels and mastering source names are org data.
- * Nothing here logs, and every string it emits is rendered through React's
- * escaping by {@link module:sidepanel/components/users/ProfileEditCell}.
+ * Mastering is a per-user fact: a schema `master` block describes the org, and
+ * the user's own profile-source apps ({@link ProfileMastering}) decide whether it
+ * reaches this person. An attribute only unlocks when that app list has loaded
+ * **completely** — a partial list cannot prove an absence.
  */
 import type { OktaUser } from '../../../shared/types';
 import type { OktaUserSchemaProperty } from '../../../shared/schemas/okta';
@@ -81,20 +26,13 @@ export type EditControl = 'text' | 'number' | 'select' | 'checkbox';
 /**
  * Why an attribute cannot be edited here.
  *
- * - `system` — a top-level user field (`id`, `status`, a lifecycle timestamp);
- *   not part of `user.profile` and not a profile attribute at all.
- * - `read-only` — Okta reports the attribute as read-only, or reports a
- *   mutability this panel does not recognize.
- * - `write-only` — Okta accepts a value but never returns one, so there is no
- *   before-value to edit against.
- * - `externally-mastered` — the attribute's own `master` block names a source
- *   other than Okta, so the attribute is changed there rather than here.
- * - `account-mastered` — the *account's* credentials are mastered outside Okta,
- *   which is what decides `login`.
- * - `unsupported-type` — an array or object attribute (a repeater UI this panel
- *   does not have), or a type it cannot identify.
- * - `not-in-schema` — the org's schema never described the attribute, so its
- *   type, mutability and mastering are all unknown.
+ * - `system` — a top-level user field, not part of `user.profile`.
+ * - `read-only` — Okta reports it read-only, or an unrecognized mutability.
+ * - `write-only` — Okta accepts a value but never returns one.
+ * - `externally-mastered` — the attribute's `master` block names a non-Okta source.
+ * - `account-mastered` — the account's credentials are mastered outside Okta.
+ * - `unsupported-type` — an array/object attribute, or an unidentifiable type.
+ * - `not-in-schema` — the org's schema never described the attribute.
  */
 export type LockReason =
   | 'system'
@@ -105,25 +43,14 @@ export type LockReason =
   | 'unsupported-type'
   | 'not-in-schema';
 
-/**
- * What is known about the profile sources attached to **this** user.
- *
- * Supplied by the surface rather than fetched here (this module does no I/O), and
- * cheap on both surfaces: it is the app-assignment list the Users tab's Apps pane
- * and the comparison's app analysis already walk, read through the same cache key.
- */
+/** What is known about the profile sources attached to **this** user. */
 export interface ProfileMastering {
   /**
-   * App id → display label, for the apps Okta reports as a **profile source**
-   * for this user (`features` contains `PROFILE_MASTERING`).
+   * App id → label, for the apps Okta reports as a profile source for this user.
    *
-   * **`undefined` is not "no sources".** It means the app list has not loaded, or
-   * the pagination walk did not finish — in which case nothing can be proven
-   * absent from it and every externally-mastered attribute stays locked.
-   *
-   * An **empty map** is the opposite, and is a real answer: a completed walk that
-   * found this user attached to no profile source, so Okta owns their profile.
-   * That is what unlocks the attributes this gate used to lock for everyone.
+   * `undefined` is not "no sources": it means the walk did not finish, so nothing
+   * can be proven absent and every externally-mastered attribute stays locked. An
+   * **empty map** is a completed walk that found none, and unlocks them.
    */
   readonly profileSources?: ReadonlyMap<string, string>;
 }
@@ -131,16 +58,8 @@ export interface ProfileMastering {
 /**
  * Build a {@link ProfileMastering} from an app-assignment walk.
  *
- * @param apps - The assignments, or `undefined` when none have loaded.
  * @param complete - Whether the pagination walk finished. `false` discards the
- *   rows: a partial list is indistinguishable from a shorter one, and the only
- *   question asked of it is whether an app is *missing*.
- * @returns A context safe to hand to {@link attributeEditability}.
- *
- * @example
- * ```ts
- * const mastering = profileMastering(appsQuery.data?.apps, appsQuery.data?.complete ?? false);
- * ```
+ *   rows: the only question asked of them is whether an app is *missing*.
  */
 export function profileMastering(
   apps:
@@ -157,8 +76,7 @@ export function profileMastering(
   const profileSources = new Map<string, string>();
   for (const app of apps) {
     // Strictly `=== true`: an absent flag is an app whose features we could not
-    // read, and this map's *emptiness* is what unlocks an attribute. Only a
-    // positive answer may keep a source out of it.
+    // read, and this map's emptiness is what unlocks an attribute.
     if (app.isProfileSource === true) profileSources.set(app.id, app.label);
   }
   return { profileSources };
@@ -172,12 +90,7 @@ export interface EditOption {
   label: string;
 }
 
-/**
- * The verdict for one attribute: either how to edit it, or why it is locked.
- *
- * A discriminated union rather than an `editable` flag beside optional fields, so
- * a caller cannot read `control` without having established that there is one.
- */
+/** The verdict for one attribute: either how to edit it, or why it is locked. */
 export type AttributeEditability =
   | {
       readonly editable: true;
@@ -200,28 +113,16 @@ export type AttributeEditability =
 
 /**
  * The one `master.type` / `credentials.provider.type` value that means "Okta owns
- * this".
- *
- * Okta's schema documents `master.type` as `PROFILE_MASTER` (an external app,
- * AD or LDAP owns the attribute), `OVERRIDE`, or `OKTA`; `credentials.provider.type`
- * as `OKTA`, `ACTIVE_DIRECTORY`, `LDAP`, `IMPORT` or `FEDERATION`. Both sets can
- * grow, and neither is validated as an enum at the boundary, so this module
- * matches the **one** value that permits a write and treats every other value —
- * recognized or not — as external.
+ * this". Neither set is validated as an enum, so every other value — recognized
+ * or not — counts as external.
  */
 const OKTA_MASTER = 'OKTA';
 
 /**
- * The one `master.type` whose scope is decided per user.
- *
- * `PROFILE_MASTER` means "this attribute follows the org's profile-source order".
- * The order itself is org-level, so the block names no sources and carries no
- * `master.priority`; the only question left is whether *this* user is attached to
- * a profile source at all.
- *
- * Every other non-{@link OKTA_MASTER} value — `OVERRIDE`, or anything a future
- * Okta release adds — locks unconditionally: this module knows what
- * `PROFILE_MASTER` means and declines to guess at the rest.
+ * The one `master.type` whose scope is decided per user: the attribute follows
+ * the org's profile-source order, so the only question left is whether this user
+ * is attached to a source. Every other non-{@link OKTA_MASTER} value —
+ * `OVERRIDE`, or anything a future Okta release adds — locks unconditionally.
  */
 const PROFILE_MASTER = 'PROFILE_MASTER';
 
@@ -289,12 +190,10 @@ function selectOptions(property: OktaUserSchemaProperty): EditOption[] | undefin
  *
  * Exported because {@link module:sidepanel/components/users/profileDraft} must
  * coerce a draft string back through the *same* mapping the gate used to render
- * the control. Deriving it twice is how `5` and `'5'` come to disagree.
+ * the control.
  *
- * @param property - The attribute's schema property, or `undefined` when the
- *   schema never described it.
  * @returns The control, or `undefined` for `array`, `object`, an absent type, or
- *   a type string this panel does not recognize.
+ *   an unrecognized type string.
  */
 export function editControlFor(
   property: OktaUserSchemaProperty | undefined,
@@ -335,11 +234,8 @@ function mutabilityLock(mutability: string): AttributeEditability {
 
 /**
  * Whether an external system masters this attribute **for this user**, or
- * `undefined` when Okta owns it and the gate should carry on.
- *
- * See the module header: the schema's `master` block describes the org, and the
- * user's profile sources are what turn it into a fact about one person. Every
- * step that cannot complete the check falls back to the unconditional lock.
+ * `undefined` when Okta owns it. Every step that cannot complete the check falls
+ * back to the lock.
  */
 function masteringLock(
   property: OktaUserSchemaProperty,
@@ -348,8 +244,7 @@ function masteringLock(
   const type = property.master?.type;
   if (type === undefined || type === OKTA_MASTER) return undefined;
 
-  // `OVERRIDE`, and any mode a future Okta release adds. Named when we can name
-  // it, so the sentence points at something rather than at a mastering mode.
+  // `OVERRIDE`, and any mode a future Okta release adds.
   if (type !== PROFILE_MASTER) {
     const source = humanizeSource(type);
     return locked(
@@ -360,9 +255,7 @@ function masteringLock(
   }
 
   const sources = mastering?.profileSources;
-  // The app list has not loaded, or its walk did not finish. The org says an
-  // external source owns this attribute and this panel cannot yet say whether one
-  // reaches this user, so it assumes one does.
+  // The walk did not finish, so assume a source reaches this user.
   if (sources === undefined) {
     return locked(
       'externally-mastered',
@@ -370,9 +263,7 @@ function masteringLock(
     );
   }
 
-  // The unlock. A completed walk that found this user attached to no profile
-  // source: "if an external profile source isn't identified, Okta is the source
-  // for all profiles", and so may this panel be.
+  // A completed walk that found no profile source: Okta owns the profile.
   if (sources.size === 0) return undefined;
 
   const names = [...sources.values()].filter((name) => name !== '');
@@ -391,10 +282,8 @@ function masteringLock(
     );
   }
 
-  // Okta permits one profile source per user at a time and resolves several by an
-  // org-level priority order it does not expose. Naming one of them would be a
-  // guess dressed as an attribution (ADR-0020), so the sentence lists them and the
-  // verdict carries no `source`.
+  // Okta resolves several sources by an org-level priority order it does not
+  // expose, so the sentence lists them all and the verdict carries no `source`.
   return locked(
     'externally-mastered',
     `This user is attached to more than one profile source (${names.join(', ')}), and Okta does not report which of them owns this attribute.`,
@@ -418,42 +307,21 @@ function typeLock(type: string | undefined): AttributeEditability {
  * The gates run in order and the first match wins:
  *
  * 1. A `system` attribute is not a profile attribute at all.
- * 2. An attribute the org's schema never described is one this panel declines to
- *    blind-write.
- * 3. **`login`** is a credential rather than an ordinary attribute, so the
- *    *account's* `credentials.provider.type` decides it — a per-attribute `master`
- *    block cannot answer the question. An **absent** provider type locks it: an
- *    absence is not a confirmation that Okta owns the credential. There is
- *    deliberately no blanket deny-list here — when the provider is `OKTA`,
- *    `login` is editable. The account gate is additive: `login` still passes
- *    through the mutability, mastering and type gates below, so it can only end
- *    up more locked than another attribute, never less.
- * 4. `mutability` — anything that is not `READ_WRITE` locks, including a value
- *    this panel does not recognize.
- * 5. `master.type` — anything that is not {@link OKTA_MASTER} and not absent is
- *    an external master, and a write here would be overwritten at the next
- *    import. A `PROFILE_MASTER` block is the one case resolved **per user**: it
- *    locks only when this user is attached to a profile source, which requires
- *    `mastering` to carry a complete app list. Without one, it locks anyway.
- * 6. `type` — `string` (free text, or a `select` when the schema enumerates the
- *    values), `boolean`, `number`/`integer`. An `array` or `object` attribute
- *    needs a repeater UI this panel does not have.
+ * 2. An attribute the org's schema never described is never blind-written.
+ * 3. **`login`** is a credential, so the account's `credentials.provider.type`
+ *    decides it; an absent provider type locks it. The gate is additive — `login`
+ *    still runs the gates below.
+ * 4. `mutability` — anything that is not `READ_WRITE` locks.
+ * 5. `master.type` — anything that is not {@link OKTA_MASTER} and not absent
+ *    locks. A `PROFILE_MASTER` block is resolved per user and locks only when
+ *    this user is attached to a profile source; without a complete `mastering`
+ *    app list, it locks anyway.
+ * 6. `type` — `string` (free text, or `select` when enumerated), `boolean`,
+ *    `number`/`integer`; `array`/`object` need a repeater UI this panel lacks.
  *
- * @param attribute - The descriptor from `allProfileAttributes`, carrying its
- *   schema `property` when the org's schema described it.
  * @param user - The user being edited; read only for `credentials.provider`.
- * @param mastering - What is known about the profile sources attached to this
- *   user. Omitting it is safe and conservative — every `PROFILE_MASTER`
- *   attribute simply stays locked, which is what this gate did before the
- *   per-user check existed. It never *opens* an attribute the schema locks.
- * @returns How to edit the attribute, or why it is locked.
- *
- * @example
- * ```ts
- * const verdict = attributeEditability(descriptor, user);
- * if (verdict.editable) render(verdict.control);
- * else explain(verdict.explanation);
- * ```
+ * @param mastering - Omitting it is safe: it can only keep an attribute locked,
+ *   never open one the schema locks.
  */
 export function attributeEditability(
   attribute: AttributeDescriptor,

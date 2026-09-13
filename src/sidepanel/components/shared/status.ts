@@ -1,10 +1,9 @@
 /**
  * @module sidepanel/components/shared/status
- * @description The single status/severity vocabulary shared by UI components (ADR-0002).
+ * @description The single status/severity vocabulary shared by UI components.
  *
  * Canonical values are `success | warning | danger | info`. This project uses
- * `danger`, NOT `error` — the legacy `'error'` alias has been fully migrated to
- * `'danger'` and removed. Consumed by e.g. `AlertMessage`.
+ * `danger`, never `error`. Consumed by e.g. `AlertMessage`.
  */
 
 /** Canonical status/severity value used to drive component colour and iconography. */
@@ -30,13 +29,8 @@ const USER_STATUS_VARIANTS: Record<string, UserStatusVariant> = {
 };
 
 /**
- * Map an Okta user status to its badge variant.
- *
- * The one shared source of truth for user-status badge coloring (previously
- * three divergent per-component maps). Unknown statuses fall back to `neutral`.
- *
- * @param status - The raw Okta user status (e.g. `ACTIVE`, `LOCKED_OUT`).
- * @returns The canonical badge variant for that status.
+ * Map an Okta user status to its badge variant. The one shared source of truth
+ * for user-status badge colouring; unknown statuses fall back to `neutral`.
  */
 export function userStatusVariant(status: string): UserStatusVariant {
   return USER_STATUS_VARIANTS[status] ?? 'neutral';

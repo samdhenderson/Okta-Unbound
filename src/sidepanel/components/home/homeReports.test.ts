@@ -1,11 +1,10 @@
 /**
  * Unit tests for the report descriptors.
  *
- * One rule carries the whole subject: **a report that cannot state a number
- * names nobody.** The findings were computed from whatever rows happened to be
- * on disk, so publishing them beside an em dash would present a half-read
- * collection's leftovers as the answer — ADR-0040 §7's defect, spelled with
- * names instead of a count.
+ * One rule carries the subject: **a report that cannot state a number names
+ * nobody.** The findings were computed from whatever rows happened to be on
+ * disk, so publishing them beside an em dash would present a half-read
+ * collection's leftovers as the answer.
  */
 import { describe, it, expect } from 'vitest';
 import { buildReport, REPORT_PREVIEW_LIMIT } from './homeReports';
@@ -50,8 +49,7 @@ describe('buildReport', () => {
   });
 
   it('reports a genuine none as a real zero', () => {
-    // Not the same as "unknown", and the card renders the two differently: one
-    // is good news, the other is a gap.
+    // Not the same as "unknown": one is good news, the other is a gap.
     expect(buildReport({ ...base, findings: [] })).toMatchObject({ status: 'ok', value: 0 });
   });
 
@@ -77,8 +75,8 @@ describe('buildReport', () => {
   });
 
   it('still names what it found when only a floor fell short', () => {
-    // A short population is a floor, not a wrong answer: the rows that never
-    // arrived can only add findings, so the ones already found are real.
+    // A short population is a floor: the rows that never arrived can only add
+    // findings, so the ones already found are real.
     const report = buildReport({
       ...base,
       floors: [named({ complete: false }, 'app group assignments')],
@@ -99,9 +97,8 @@ describe('buildReport', () => {
 
 describe('buildReport with a failed precondition', () => {
   it('withholds the number and every name when a precondition failed', () => {
-    // The dormant report's shape: every collection read cleanly, and the report
-    // is still not allowed to state a number because the walk it measures from
-    // is missing. Same treatment as an unread collection — em dash, no names.
+    // Every collection read cleanly, and the report still may not state a
+    // number because the walk it measures from is missing.
     const report = buildReport({
       ...base,
       findings: [finding(1), finding(2)],

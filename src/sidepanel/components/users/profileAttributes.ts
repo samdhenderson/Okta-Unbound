@@ -2,27 +2,20 @@
  * @module sidepanel/components/users/profileAttributes
  * @description Builds the complete attribute inventory for one user — including the attributes that are empty on that user.
  *
- * No React and no I/O — safe to unit-test in isolation, like
- * {@link module:sidepanel/components/users/comparison/comparisonAnalytics}.
- *
- * The inventory is the union of three sources, because no single one is complete:
- * - the user's **top-level** lifecycle fields (`id`, `status`, the timestamps),
- *   which are not part of the profile object at all;
- * - the **org's schema** (`getUserProfileSchema`), which is the only source that
- *   knows an attribute exists when the user has no value for it, and the only
- *   source of human titles for custom attributes;
+ * Pure: no React and no I/O. The inventory is the union of three sources, because
+ * no single one is complete:
+ * - the user's **top-level** lifecycle fields, which are not part of `profile`;
+ * - the **org's schema** (`getUserProfileSchema`), the only source that knows an
+ *   attribute exists when the user has no value for it, and the only source of
+ *   human titles for custom attributes;
  * - the user's **own profile keys**, which catch anything the schema did not
- *   mention (a stale cached schema, an attribute added since, an org quirk). An
- *   unknown attribute must surface, never disappear.
+ *   mention.
  *
- * Where `userProfileSections.getAllFields` drops every empty value and hard-codes
- * its labels, this keeps the empty ones (flagged {@link AttributeDescriptor.isEmpty})
- * and takes labels from the schema — which is what "render, and let an admin
- * configure, every attribute" needs.
+ * Empty attributes are kept, flagged {@link AttributeDescriptor.isEmpty}, so the
+ * pane can answer "does this org define X?".
  *
- * Security: every candidate key — whatever its source — is filtered through
- * {@link isExcludedProfileField} before it is emitted, so a security/recovery-question
- * key can never reach the UI through this path.
+ * Security: every candidate key, whatever its source, is filtered through
+ * {@link isExcludedProfileField} before it is emitted.
  */
 import type { OktaUser } from '../../../shared/types';
 import type { OktaUserProfileSchema, OktaUserSchemaProperty } from '../../../shared/schemas/okta';
@@ -35,11 +28,10 @@ import {
 /**
  * Where an attribute comes from.
  *
- * - `system` — a top-level user field (`id`, `status`, lifecycle timestamps); not
- *   part of `user.profile` and not editable as a profile attribute.
+ * - `system` — a top-level user field, not part of `user.profile`.
  * - `base` — an Okta-defined profile attribute (`definitions.base`).
- * - `custom` — an org-defined profile attribute (`definitions.custom`), or a key
- *   present on the user's profile that the schema did not describe.
+ * - `custom` — an org-defined attribute (`definitions.custom`), or a profile key
+ *   the schema did not describe.
  */
 export type AttributeKind = 'system' | 'base' | 'custom';
 
@@ -62,13 +54,9 @@ export interface AttributeDescriptor {
   /** Render the value in a monospace font (ids and similar). */
   mono?: boolean;
   /**
-   * The attribute's schema property, when the org's schema described it.
-   *
-   * Carried rather than flattened because the editability gate reads four of its
-   * fields (`mutability`, `master`, `type`, `enum`/`oneOf`, `required`) and a
-   * flattened copy would need widening again for the fifth. Absent for `system`
-   * attributes and for profile keys the schema never mentioned — and an attribute
-   * we cannot describe is one we decline to edit.
+   * The attribute's schema property, when the org's schema described it. Absent
+   * for `system` attributes and for profile keys the schema never mentioned — and
+   * an attribute we cannot describe is one we decline to edit.
    */
   property?: OktaUserSchemaProperty;
 }
@@ -76,11 +64,9 @@ export interface AttributeDescriptor {
 /**
  * Stringify an arbitrary attribute value for display; nullish and `''` collapse to `''`.
  *
- * Exported because three separate questions must be answered with the *same*
- * string or they will silently disagree: what the row renders, whether a draft
- * differs from the saved value, and whether the value in Okta is still the one we
- * wrote. Two stringifiers would disagree on `5` versus `'5'`, and the
- * disagreement would surface as an undo that refuses for no reason.
+ * Exported because three questions must be answered with the *same* string: what
+ * the row renders, whether a draft differs from the saved value, and whether the
+ * value in Okta is still the one we wrote.
  */
 export function toDisplay(value: unknown): string {
   if (value === null || value === undefined) return '';
@@ -89,11 +75,8 @@ export function toDisplay(value: unknown): string {
 }
 
 /**
- * Turn an attribute name into a fallback label: `secondEmail` → `Second Email`,
- * `employee_id` → `Employee Id`. Used only when the schema supplies no `title`
- * (or when there is no schema at all).
- *
- * @param name - The attribute's Okta name.
+ * Turn an attribute name into a fallback label: `secondEmail` → `Second Email`.
+ * Used only when the schema supplies no `title`.
  */
 function humanize(name: string): string {
   const spaced = name
@@ -216,14 +199,8 @@ function profileAttribute(
  *   for the base set; custom attributes are then only discoverable from the keys
  *   this user actually carries.
  * @returns Descriptors ordered system → base → custom → unmentioned profile keys.
- *   Each key appears exactly once, and every key has passed
- *   {@link isExcludedProfileField}. Empty attributes are included with
- *   `isEmpty: true` — dropping them is what made the previous "all attributes"
- *   view unable to answer "does this org define X?".
- *
- * @example
- * const rows = allProfileAttributes(user, schema);
- * const unset = rows.filter((r) => r.isEmpty);
+ *   Each key appears exactly once and has passed {@link isExcludedProfileField}.
+ *   Empty attributes are included with `isEmpty: true`.
  */
 export function allProfileAttributes(
   user: OktaUser,
@@ -259,10 +236,8 @@ export function allProfileAttributes(
     emit(profileAttribute(user, name, 'custom', property));
   }
 
-  // Anything on this user's profile the schema never mentioned. Classified
-  // `custom` and listed last: an attribute we cannot describe must still be
-  // visible, because the alternative is an admin looking at an incomplete
-  // profile with no signal that it is incomplete.
+  // Anything on this user's profile the schema never mentioned: classified
+  // `custom` and listed last, but never dropped.
   for (const name of Object.keys(user.profile ?? {})) {
     emit(profileAttribute(user, name, 'custom'));
   }

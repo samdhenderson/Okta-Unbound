@@ -29,9 +29,9 @@ const fit = (over: Partial<FitInput>): FitResult =>
 const THREE = { widths: [100, 100, 100], compactWidths: [100, 100, 100] } as const;
 
 /**
- * The six-action set from the measured regression. 100px each with a glyph,
- * 80px without; the two ladders tie at several widths on the way down, which is
- * where the old `comp > full` rule handed the icons back.
+ * A six-action set: 100px each with a glyph, 80px without. The two ladders tie at
+ * several widths on the way down, which is where a `comp > full` rule would hand
+ * the icons back.
  *   full    k=6 → 640  k=5 → 590  k=4 → 482  k=3 → 374  k=2 → 266  k=1 → 158
  *   compact k=6 → 520  k=5 → 490  k=4 → 402  k=3 → 314  k=2 → 226  k=1 → 138
  */
@@ -132,11 +132,9 @@ describe('dropping icons', () => {
   });
 
   it('does not restore icons at a width where the two ladders tie', () => {
-    // The measured regression, reduced. Six 100px actions, 80px without glyphs:
-    // at 489px the full ladder seats 4 (482) and so does the compact one (402).
-    // Under the old "only if it seats strictly more" rule that tie handed the
-    // icons back — at a width narrower than the one that had already dropped
-    // them.
+    // Six 100px actions, 80px without glyphs: at 489px the full ladder seats 4
+    // (482) and so does the compact one (402). A tie must not hand the icons back
+    // at a width narrower than the one that already dropped them.
     expect(fit({ ...SIX, available: 489, previous: 4 })).toEqual({ inBar: 4, compact: true });
   });
 
@@ -309,9 +307,7 @@ describe('degenerate input', () => {
 
   /**
    * The selection register is a second row in the same band, fitted by a second
-   * call to this function against its own width. These pin what "independently"
-   * has to mean, because the two rows sit in one band at one panel width and it
-   * would be easy to assume one answer serves both.
+   * call against its own width: one panel width, two independent answers.
    */
   describe('the selection register is a second, independent row', () => {
     /** Two wide selection verbs — the register's row. */
@@ -343,10 +339,10 @@ describe('degenerate input', () => {
     });
 
     it('never lets a register verb push a page verb out, or the reverse', () => {
-      // Widen the register's verbs until they overflow. The action row's split at
-      // the same width is byte-identical to the one it gets with no register at
-      // all — the only channel between the two rows is the More control's width,
-      // which `tierAlwaysPresent` charges, and that is charged once.
+      // Widen the register's verbs until they overflow: the action row's split is
+      // identical to the one it gets with no register at all. The only channel
+      // between the rows is the More control's width, charged once by
+      // `tierAlwaysPresent`.
       const rowAlone = fit({ ...ROW, available: 320, tierAlwaysPresent: true });
       expect(
         fit({ widths: [900, 900], compactWidths: [900, 900], available: 320, pinned: 1 }),

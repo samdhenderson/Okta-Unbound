@@ -4,29 +4,14 @@
  * (lowercased) equals `"sales"` — instead of as the Okta expression it came
  * from, `String.toLowerCase(user.department) == "sales"`.
  *
- * ## The wording lives here; the decision lives in the type
+ * Every phrase is composed from a
+ * {@link module:shared/rules/explainExpression.LeafPredicate}, so the wording
+ * here can be rewritten without moving a gate. A predicate the explainer could
+ * not state exactly is absent, and the caller prints the clause text instead;
+ * the clause's outcome is the chip beside the sentence, never a qualifier in it.
  *
- * Everything this module renders is composed from a
- * {@link module:shared/rules/explainExpression.LeafPredicate}: a closed set of
- * forms, operators and transforms recognised syntactically off the clause's own
- * AST. No copy is parsed, and nothing branches on a display string
- * (`docs/claims.md`), so the wording below can be rewritten without moving a
- * gate — and a predicate the explainer could not state exactly is simply absent,
- * at which point the caller prints the clause text instead.
- *
- * ## It asserts, it does not hedge
- *
- * Every phrase states what the rule asks. There is no "probably", no "≈", and no
- * `?`-suffixed label: the predicate is an exact reading of the clause or it does
- * not exist. The clause's *outcome* is the chip beside it, never a qualifier
- * inside the sentence.
- *
- * ## Security
- *
- * The attribute path and every operand are untrusted, end-user-controllable
- * tenant data (rule text and profile values). They are rendered as React text,
- * escaped — never `dangerouslySetInnerHTML`, never a hand-built HTML string —
- * and never logged; this module logs nothing.
+ * The attribute path and every operand are untrusted tenant data, rendered as
+ * escaped React text and never logged.
  */
 import React from 'react';
 import type {
@@ -71,12 +56,8 @@ const OPERATOR_WORDS: Record<ComparisonOperator, string> = {
 
 /**
  * The attribute's name as a reader says it: `user.department` → `department`,
- * `user["cost center"]` → `cost center`.
- *
- * The `user.` prefix is dropped because the subject of every sentence here *is*
- * the user; the evidence line under the clause still prints the full path, so
- * nothing is lost. A path in neither normalised shape is printed verbatim
- * rather than trimmed by guesswork.
+ * `user["cost center"]` → `cost center`. A path in neither shape is printed
+ * verbatim rather than trimmed by guesswork.
  */
 function attributeDisplayName(path: string): string {
   const dotted = /^user\.(.+)$/.exec(path);
@@ -195,12 +176,6 @@ export interface ClausePhraseProps {
 /**
  * One leaf clause as a sentence, composed from its
  * {@link module:shared/rules/explainExpression.LeafPredicate}.
- *
- * Every form it can state has a story of its own; {@link ClauseLedgerClause} —
- * its only caller — shows the same sentences inside a clause row, beside the
- * outcome chip and the evidence.
- *
- * @param props - See {@link ClausePhraseProps}.
  *
  * @example
  * // predicate: { form: 'compare', subject: { path: 'user.department',

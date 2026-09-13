@@ -4,8 +4,7 @@
  * The MV3 service worker suspends when idle, so a side-panel
  * `chrome.runtime.sendMessage({ action: 'scheduleApiRequest' })` that races the
  * suspension rejects with a dropped message port ("message port closed", or
- * "Receiving end does not exist" before wakeup completes). Nothing used to retry
- * that, which surfaced as an intermittent "Failed to fetch rules".
+ * "Receiving end does not exist" before wakeup completes).
  *
  * These pin the recovery contract: bounded retries for GET only, no retry for a
  * write (a port error is ambiguous about whether the scheduled request already

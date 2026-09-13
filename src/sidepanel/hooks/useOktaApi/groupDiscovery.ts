@@ -75,33 +75,16 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    * @returns The rules in both shapes — `rules` formatted for display and
    * `rawRules` exactly as Okta returned them.
    * @remarks One paginated listing request for the whole org (`Link`-followed,
-   * 200 per page), never one request per group. Routed through
-   * {@link CoreApi.makeApiRequest}, i.e. the background `ApiScheduler`, like all
-   * other Okta traffic. No `currentGroupId` is passed to the formatter: the
-   * cache is org-wide, so baking one group's `affectsCurrentGroup` flag into it
-   * would be wrong. Throws if a page fails — callers decide whether that is
-   * fatal.
+   * 200 per page), never one request per group. No `currentGroupId` is passed to
+   * the formatter: the cache is org-wide, so baking one group's
+   * `affectsCurrentGroup` flag into it would be wrong. Throws if a page fails.
    *
-   * **Every page is validated at the Okta boundary, and an invalid row is
-   * dropped (D-065).** The walk passes `oktaGroupRuleSchema` to
-   * {@link fetchAllPages}, which validates each page through `parseOktaList`.
-   * That is deliberately *lenient* (ADR-0006, "degrade, never crash"): a row
-   * that fails the schema is discarded and the rest of the page survives, so
-   * `rules`, `rawRules` and the cached `stats` describe only the rows Okta
-   * returned in a shape this extension understands. This is the same decision
-   * `D-050` recorded for `fetchGroupRulesRequest`, which walks the same
-   * endpoint — the two paths now agree on what a malformed rule costs.
-   *
-   * Failing the whole walk on one bad row was rejected: this listing is the
-   * *only* rules source for {@link ensureGroupRulesLoaded} (Groups-tab cold
-   * start) and {@link getGroupRulesForGroup}, both of which degrade to "no rule
-   * attribution at all" when it throws. One malformed row would then cost every
-   * group its rules rather than costing one rule its row.
-   *
-   * The drop is never silent: `parseOktaList` warns once per page, and this
-   * function warns once per walk with the walk-level totals — so a cache holding
-   * fewer rules than Okta returned is visible. Both carry **counts only**, never
-   * a row, an expression or a group id (`docs/security.md`).
+   * Validation is lenient: a row failing `oktaGroupRuleSchema` is dropped and the
+   * rest of the page survives, so `rules`, `rawRules` and the cached `stats`
+   * describe only the rows this extension understands. Failing the walk on one
+   * bad row would cost every group its rules — this listing is the only rules
+   * source for {@link ensureGroupRulesLoaded} and {@link getGroupRulesForGroup}.
+   * The drop is logged once per walk, counts only.
    */
   const fetchAndCacheAllGroupRules = async (): Promise<{
     rules: FormattedRule[];
@@ -123,8 +106,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
     );
     // `oktaGroupRuleSchema` is `.passthrough()`, so a validated row still carries
     // the domain type's required audit fields (`type`, `created`, `lastUpdated`)
-    // at runtime even though the schema does not require them — hence the widen
-    // through `unknown`, the same one `fetchGroupRulesRequest` documents.
+    // at runtime though the schema does not require them — hence the widen.
     const rawRules = validated as unknown as OktaGroupRule[];
 
     if (rawRules.length < rowsReturned) {
@@ -137,11 +119,8 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
     }
 
     // Formatted against the org snapshot, exactly as `fetchGroupRulesRequest`
-    // does — because both write the same `RulesCache`, and this path used to
-    // bank a names-less payload that then served the Rules tab for the whole
-    // five-minute TTL: target groups as raw ids, and `missingGroupIds` absent so
-    // a rule pointing at a deleted group raised no warning at all. Whichever
-    // fetch ran first decided which of the two the admin saw.
+    // does: both write the same `RulesCache`, so a names-less payload banked
+    // here would serve the Rules tab raw ids for the whole TTL.
     const groupIndex = await loadCachedGroupIndex(oktaOrigin);
     const { rules, conflicts } = formatRulesWithGroupIndex(rawRules, groupIndex);
     await RulesCache.set(
@@ -193,36 +172,30 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    * @returns Matching rules in the {@link FormattedRule} display shape, or `[]`
    * on failure/none.
    * @remarks Serves from {@link RulesCache} when populated or fresh; otherwise
-   * fetches the full rules list via {@link fetchAndCacheAllGroupRules} (following
-   * `Link` pagination, 200 per page), writing it back to the cache so subsequent
-   * lookups — for any group — are served without refetching, and returns the
-   * rules targeting `groupId`.
+   * fetches the full rules list via {@link fetchAndCacheAllGroupRules} and writes
+   * it back, so later lookups for any group need no refetch.
    *
-   * **Both paths return the same shape.** The cache-miss path must return the
-   * *formatted* rules, not the raw Okta ones: `userAttributes` is not an Okta
-   * field, it is synthesised by {@link formatRuleForDisplay}. Returning raw
-   * rules here handed every consumer `userAttributes === undefined`, which
-   * silently degraded `membershipAnalysis.inferBestMatchRule` to a positional
-   * guess on the cold-cache path.
+   * **Both paths return the same shape** — the cache-miss path returns the
+   * *formatted* rules, because `userAttributes` is synthesised during formatting
+   * and `membershipAnalysis.inferBestMatchRule` degrades to a positional guess
+   * without it.
    */
   const getGroupRulesForGroup = async (groupId: string): Promise<FormattedRule[]> => {
     try {
-      // Check cache first
       const cachedRules = await RulesCache.getRulesForGroup(groupId);
       if (cachedRules.length > 0 || (await RulesCache.isFresh())) {
         log.debug(`Using cached rules for group ${groupId}:`, cachedRules.length);
         return cachedRules;
       }
 
-      // Cache miss - fetch ALL group rules, following pagination so orgs with
-      // more than one page (>200 rules) are not silently truncated.
+      // Cache miss: fetch all rules, following pagination so orgs with more
+      // than one page (>200 rules) are not silently truncated.
       log.debug(`Cache miss - fetching all rules for group ${groupId}`);
       const { rules } = await fetchAndCacheAllGroupRules();
 
-      // Filter rules that target this group. On the formatted shape the target
-      // ids have already been lifted out of `actions.assignUserToGroups` onto
-      // `groupIds` — the same field `RulesCache.getRulesForGroup` filters on, so
-      // both paths select identically.
+      // On the formatted shape the target ids have been lifted out of
+      // `actions.assignUserToGroups` onto `groupIds` — the same field
+      // `RulesCache.getRulesForGroup` filters on, so both paths select alike.
       return rules.filter((rule) => rule.groupIds.includes(groupId));
     } catch (error) {
       log.error(`Failed to get rules for group ${groupId}:`, error);

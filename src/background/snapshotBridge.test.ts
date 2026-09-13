@@ -1,13 +1,8 @@
 /**
  * @module background/snapshotBridge.test
  * @description Unit tests for the scheduler-backed {@link createSchedulerPageRequest}
- * transport, focused on what a walk's page result carries.
- *
- * The header bag is the subject: D-087 narrowed the content script to an
- * allow-list of the five keys with named consumers, and left this bridge relaying
- * that bag on **both** arms. Nothing in `snapshotSync` reads the failure arm's
- * headers yet, so without a pin the relay looks like an accident and the next
- * reader deletes it. These cases say it is a decision.
+ * transport, focused on what a walk's page result carries — in particular that the
+ * header bag is relayed on both the success and failure arms (D-087).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ApiScheduler } from '../shared/scheduler/apiScheduler';
@@ -89,21 +84,9 @@ describe('createSchedulerPageRequest', () => {
 });
 
 /**
- * The org's rate-limit warning threshold has to be armed on the path a snapshot
- * actually takes, and `syncSnapshot` is the only place that is true of.
- *
- * The gap this pins was real and invisible: `ensureRateLimitThreshold` was called
- * at the `syncSnapshot` **message** handler in `background/index.ts`, which covers
- * exactly one of the three routes into this function. `snapshotScheduler` imports
- * `syncSnapshot` directly and drives the other two — a tab-settle debounce and the
- * periodic `chrome.alarms` handler — so the largest fan-out the extension issues
- * ran on the hardcoded 10% default whenever no side panel was open to arm the
- * probe. On a CIAM org, whose default warning threshold is 60 rather than 90,
- * that is the difference between backing off at 45% remaining and at 10%.
- *
- * The probe is what keeps this extension from being the traffic that trips the
- * org's own alarm and emails every super admin, so the assertion is that it is
- * armed on the shared choke point rather than at any one caller (ADR-0059 §3).
+ * The rate-limit threshold probe must be armed on `syncSnapshot` itself — the
+ * choke point all three trigger routes share — rather than at any one caller, or
+ * the alarm and debounce routes run the largest fan-out on the hardcoded default.
  */
 describe('syncSnapshot arms the org threshold probe', () => {
   const ORIGIN = 'https://example.okta.com';
@@ -126,7 +109,7 @@ describe('syncSnapshot arms the org threshold probe', () => {
 
   it('does not arm it for a tab that has navigated off the org', async () => {
     // No walk happens, so there is no traffic to protect — and the tab is no
-    // longer evidence of which org we would be asking (`docs/security.md` §6).
+    // longer evidence of which org would be asked.
     (chrome.tabs.get as ReturnType<typeof vi.fn>) = vi
       .fn()
       .mockResolvedValue({ id: TAB_ID, url: 'https://elsewhere.example.com/' });

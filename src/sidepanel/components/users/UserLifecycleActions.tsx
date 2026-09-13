@@ -4,33 +4,17 @@
  *
  * A pure view over the {@link useUserLifecycleActions} state machine: the
  * suspend / unsuspend / reset-password buttons (gated by the user's status) and
- * the confirmation modal that arms each action. All state and the
- * scheduler-backed requests live in the hook; this component only renders it and
- * forwards intent. **The state machine, the gating and every confirm modal are
- * unchanged** — only where this renders has moved.
+ * the confirmation modal that arms each action. All state and the scheduler-backed
+ * requests live in the hook.
  *
- * ## Why it lost its card
+ * These are verbs whose object is the whole page, so they live behind the
+ * `ActionBar`'s **More** disclosure ({@link UserActionBar}) rather than in a card.
+ * Reading order is load-bearing: the non-destructive verbs first, a rule, then the
+ * destructive one alone on its own row with the consequence beside it. `Each asks
+ * to confirm` is stated once for the band, so nothing reads as a one-click action.
  *
- * These used to be a `Lifecycle Actions` card of their own, stacked with the
- * profile and the memberships as though "suspend this person" were a section of
- * the page's content. It is not: it is a verb whose object is the whole page, so
- * ADR-0030 puts it in the `ActionBar`. It is also the page's most consequential
- * verb, which is why it does not sit in the row beside Compare — it is one press
- * away, behind the strip's **More** disclosure, in a band that reads as part of
- * the bar ({@link UserActionBar}). The control that opens it belongs to the
- * shared `ActionBar`, not to this component or to `UserActionBar`; it was a
- * page-authored button labelled "Manage" until ADR-0038 moved the disclosure
- * into the strip itself.
- *
- * ## The band's own argument
- *
- * Reading order is deliberate: the non-destructive verbs first, a rule, then the
- * destructive one alone on its own row with the consequence spelled out beside
- * it. `Each asks to confirm` is stated once for the band rather than implied per
- * button, so nothing here reads as a one-click action.
- *
- * Security: this component issues nothing and logs nothing. The user's name and
- * email appear only inside the confirm modal, rendered through React's escaping.
+ * This component issues nothing and logs nothing; the user's name and email appear
+ * only inside the confirm modal, through React's escaping.
  */
 import React from 'react';
 import { Button, Eyebrow, Modal } from '../shared';
@@ -53,10 +37,7 @@ export interface UserLifecycleActionsProps {
   onConfirm: () => void;
 }
 
-/**
- * Statuses for which Okta accepts a password-reset email. Unchanged from the
- * card this replaced — the gating is status-driven, not placement-driven.
- */
+/** Statuses for which Okta accepts a password-reset email. */
 const RESET_PASSWORD_STATUSES: ReadonlySet<OktaUser['status']> = new Set([
   'ACTIVE',
   'RECOVERY',
@@ -82,9 +63,8 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
 }) => {
   const canResetPassword = RESET_PASSWORD_STATUSES.has(user.status);
   const isSuspended = user.status === 'SUSPENDED';
-  // Exactly the gating the card had: Suspend for an ACTIVE user, Unsuspend for a
-  // SUSPENDED one, and no destructive row at all for any other status — never a
-  // disabled button offering something Okta would refuse.
+  // Suspend for an ACTIVE user, Unsuspend for a SUSPENDED one, and no destructive
+  // row at all otherwise — never a disabled button offering what Okta would refuse.
   const hasDestructive = user.status === 'ACTIVE' || isSuspended;
 
   return (
@@ -93,10 +73,7 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
         <div className="space-y-(--sp-field)">
           <div className="flex items-center justify-between gap-2">
             <Eyebrow>Account state</Eyebrow>
-            {/*
-              Stated once for the band. Repeating it per button would read as a
-              warning about one verb rather than a property of all of them.
-            */}
+            {/* Stated once for the band, not per button. */}
             <span className="text-xs text-neutral-600">Each asks to confirm</span>
           </div>
 

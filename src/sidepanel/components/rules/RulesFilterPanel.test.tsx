@@ -2,15 +2,14 @@
  * @module sidepanel/components/rules/RulesFilterPanel.test
  * @description Behavior of the Rules rung's filter chips and sort selector.
  *
- * Retargeted from `RulesToolbar.test.tsx` when that component split in two: the search
- * field moved into the strip's `subRow` (see `RulesSearchRow.test.tsx`) and everything
- * here moved behind the strip's filter disclosure. ADR-0022's "the unit was replaced and
- * the suite is retargeted assertion-by-assertion" carve-out — every chip and sort case
- * below is the one the toolbar suite had, with the same queries and the same
+ * Retargeted from `RulesToolbar.test.tsx` when that component split in two: the
+ * search field moved into the strip's `subRow` (see `RulesSearchRow.test.tsx`)
+ * and everything here moved behind the strip's filter disclosure. Every chip and
+ * sort case below is the one the toolbar suite had, with the same queries and
  * expectations, against the component that now owns them.
  *
- * The panel is presentational — every interaction is reported upward — so these assert
- * the rendered controls and the callbacks they fire, not any filtering.
+ * The panel is presentational — every interaction is reported upward — so these
+ * assert the rendered controls and the callbacks they fire, not any filtering.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -116,9 +115,9 @@ describe('RulesFilterPanel sort selector', () => {
 });
 
 /**
- * New with the split: once this panel is closed, the badge on the strip's filter toggle
- * is the *only* statement that a filter is narrowing the list, so what it counts is
- * load-bearing rather than cosmetic.
+ * Once this panel is closed, the badge on the strip's filter toggle is the *only*
+ * statement that a filter is narrowing the list, so what it counts is
+ * load-bearing.
  */
 describe('countActiveRuleFilters', () => {
   it('counts nothing in the resting state', () => {

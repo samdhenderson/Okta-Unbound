@@ -1,17 +1,16 @@
 /**
  * @module sidepanel/components/rules/RulesSearchRow
- * @description The Rules rung's search field and its filter disclosure, side by side —
- * the node the action strip renders in its `subRow`.
+ * @description The Rules rung's search field and its filter disclosure, side by
+ * side — the node the action strip renders in its `subRow`.
  *
- * This is the first half of the old `RulesToolbar`. It is a separate component from
- * {@link sidepanel/components/rules/RulesFilterPanel} because the two now live in
- * different places: the field goes *inside* the strip's band, where it docks with the
- * verbs and stays reachable at any scroll offset (ADR-0051 §5), and the panel it
+ * Separate from {@link sidepanel/components/rules/RulesFilterPanel} because the
+ * two live in different places: the field goes inside the strip's band, where it
+ * docks with the verbs and stays reachable at any scroll offset, and the panel it
  * discloses renders below the band.
  *
- * The shape — `Input size="lg"` with a leading glyph, then a `FilterToggle` beside it —
- * is the Groups rung's `searchRow`, deliberately. Two list rungs that filter the same way
- * should not read as two different controls.
+ * The shape — `Input size="lg"` with a leading glyph, then a `FilterToggle` — is
+ * the Groups rung's `searchRow`, so two list rungs that filter the same way do
+ * not read as two different controls.
  */
 import React from 'react';
 import Input from '../shared/Input';

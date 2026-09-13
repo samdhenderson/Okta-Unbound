@@ -3,40 +3,23 @@
  * @description The Home tab's jump bar: resolves an Okta id, or searches names
  * and emails.
  *
- * The distinction in that sentence is the whole hook. An admin arriving at the
- * panel usually already has an id — it is in the URL they came from, in a
- * ticket, in a log line — and a name search cannot match one. So a well-formed
- * id takes a different path from a name, and the two have different costs, which
- * the UI states rather than averaging.
- *
- * ## What costs a request, and when
+ * A well-formed id takes a different path from a name, and the two cost
+ * differently:
  *
  * | Input | Before Enter | On Enter |
  * | --- | --- | --- |
- * | A well-formed id | **nothing** | one local lookup; a request only on a miss |
+ * | A well-formed id | nothing | one local lookup; a request only on a miss |
  * | 3+ characters of a name | one debounced search | re-runs it immediately |
- * | 0–2 characters | **nothing** | nothing |
+ * | 0–2 characters | nothing | nothing |
  *
- * An id issues no request while it is being typed because there is nothing to
- * search *for*: every intermediate prefix of an id matches nothing, so a
- * debounced search over one would spend a request per keystroke to return
- * nothing. The three-character floor exists for the same reason — `a` matches
- * most of the org and tells the reader nothing.
+ * An id issues nothing while it is typed because every intermediate prefix of an
+ * id matches nothing. Groups, rules and apps resolve from the local org snapshot
+ * at zero requests; users are not stored there, so a user id always costs one, and
+ * {@link JumpResolution.cost} reports what actually happened.
  *
- * ## Snapshot first
- *
- * Groups, rules and apps are already in the local org snapshot (ADR-0040), so
- * resolving those ids costs **zero requests**. Users are deliberately not stored
- * (ADR-0040 §5), so a user id always costs one. The footnote reports whichever
- * actually happened rather than a fixed claim — see {@link JumpResolution.cost}.
- *
- * ## The fan-out follows reachability
- *
- * A name search queries exactly the entity kinds this build can navigate to
- * (`NavigationContext.canNavigateTo`). That is not a request-count optimisation
- * so much as a correctness one: it makes it impossible to render a result row
- * that does nothing when pressed. An id the reader pasted is always resolved,
- * reachable or not — they asked for that exact thing, and an unreachable one
+ * A name search queries exactly the kinds this build can navigate to
+ * (`NavigationContext.canNavigateTo`), so no result row can do nothing when
+ * pressed. A pasted id is always resolved, reachable or not — an unreachable one
  * still gets an "Open in Okta" route.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,41 +31,25 @@ import type { OrgEntityIndex } from './useOrgEntityIndex';
 const log = createLogger('useJumpResolver');
 
 /**
- * Shortest query that may reach Okta.
- *
- * Three, not the two the Users tab's own search uses. Home's bar is the panel's
- * front door and fans out over several endpoints at once, so a two-character
- * query is both more expensive here and less useful — it matches too much of the
- * org to be an answer. Named so the two surfaces can be aligned in one edit if
- * that is ever wanted.
+ * Shortest query that may reach Okta. Three, not the Users tab's two: this bar
+ * fans out over several endpoints at once, so a two-character query is more
+ * expensive here and matches too much of the org to be an answer.
  */
 export const JUMP_SEARCH_MIN_CHARS = 3;
 
 /**
- * How long typing must pause before a search is issued.
- *
- * 600ms, the same window the Users tab's search uses. It was 300ms — chosen on
- * the theory that the panel's front door should feel quicker than a list tab —
- * and that reasoning had the sign backwards. Home fans out over several
- * endpoints per settle and replaces the whole result list with what comes back,
- * so a window short enough to fit *between* two keystrokes turns ordinary typing
- * into a search per character: the list re-resolves under the reader mid-word,
- * over and over. A shorter debounce did not make the surface feel faster, it
- * made it feel unstable. 600 is long enough that a word is typed before anything
- * is spent, and Enter still bypasses it for a reader who is already done.
+ * How long typing must pause before a search is issued: 600ms, the same window the
+ * Users tab uses. This bar fans out over several endpoints per settle and replaces
+ * the whole result list, so a window short enough to fit between two keystrokes
+ * re-resolves the list under the reader mid-word. Enter bypasses it.
  */
 export const JUMP_SEARCH_DEBOUNCE_MS = 600;
 
 /**
- * A kind this surface can *search for by name*.
- *
- * Deliberately wider than {@link OktaIdKind}: searchable is not the same as
- * identifiable. {@link module:shared/utils/oktaId} refuses to classify a policy
- * id — the prefixes (`00p`, `rst`) collide with other objects and a policy has
- * no `OktaAdminTarget` member — and that refusal is correct and stays. But a policy
- * *name* is perfectly searchable, so the search half of this hook is keyed on
- * this union while the id-resolution half stays keyed on `OktaIdKind`. The two
- * answer different questions, and this is where they part.
+ * A kind this surface can search for by name. Wider than {@link OktaIdKind}
+ * because searchable is not identifiable: a policy id cannot be classified (its
+ * prefixes collide with other objects), but a policy name is searchable. The search
+ * half is keyed on this union, the id-resolution half on `OktaIdKind`.
  */
 export type JumpKind = OktaIdKind | 'policy';
 
@@ -100,11 +67,10 @@ export interface JumpResult {
   /** Secondary line — a status, a description, a login. */
   secondary?: string;
   /**
-   * An app row's Okta `name` — the app *type* key, not the display {@link name}.
-   * Present only on `kind: 'app'` rows, and only when the source reported one.
-   * A row that reaches the Apps tab never needs it; a row that can only be
-   * offered as an Okta Admin Console link does, because that route is
-   * `/admin/app/{appName}/instance/{id}`. Absent ⇒ the link is withheld.
+   * An app row's Okta `name` — the app type key, not the display {@link name}.
+   * Present only on `kind: 'app'` rows, and only when the source reported one. The
+   * Admin Console route is `/admin/app/{appName}/instance/{id}`, so when this is
+   * absent that link is withheld.
    */
   appName?: string;
 }
@@ -152,12 +118,8 @@ export interface UseJumpResolverOptions {
   /**
    * Search one kind by name. Omit a kind to exclude it from the fan-out.
    *
-   * **Must be referentially stable** (`useMemo`). The debounced search effect
-   * depends on it, so a fresh object literal on every render would re-issue the
-   * search on every render — a request per keystroke of the *host*, not of the
-   * input. Deliberately not hidden behind a ref: `react-hooks/refs` rejects
-   * writing an object into a ref during render, and a silent staleness bug is a
-   * worse trade than an explicit contract with one call site.
+   * Must be referentially stable (`useMemo`): the debounced search effect depends
+   * on it, so a fresh object literal per render re-issues the search per render.
    */
   searchers: Partial<Record<JumpKind, (query: string) => Promise<JumpResult[]>>>;
   /**
@@ -168,9 +130,8 @@ export interface UseJumpResolverOptions {
    */
   fetchers: Partial<Record<OktaIdKind, (id: string) => Promise<JumpResult | null>>>;
   /**
-   * Whether the tab hosting this bar is on screen. A hidden tab issues no
-   * search (ADR-0018); typing is still recorded, so returning to the tab keeps
-   * the query.
+   * Whether the tab hosting this bar is on screen. A hidden tab issues no search;
+   * typing is still recorded, so returning to the tab keeps the query.
    */
   enabled?: boolean;
 }
@@ -297,9 +258,9 @@ export function useJumpResolver({
     [index, fetchers],
   );
 
-  // The debounced name search. Deliberately does nothing for an id: every
-  // intermediate prefix of an id matches nothing, so searching one spends a
-  // request per keystroke to return an empty list.
+  // The debounced name search. Does nothing for an id: every intermediate prefix
+  // of an id matches nothing, so searching one returns an empty list per
+  // keystroke.
   useEffect(() => {
     if (!enabled) return;
     if (oktaIdKind(debounced) !== null) return;

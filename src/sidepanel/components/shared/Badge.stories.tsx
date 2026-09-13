@@ -1,10 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import Badge from './Badge';
 
-/**
- * The single home for the badge/pill recipe. Replaces eighteen hand-rolled
- * copies, one of which had rotted into class names with no CSS behind them.
- */
+/** The single home for the badge/pill recipe. */
 const meta = {
   title: 'Shared/Badge',
   component: Badge,
@@ -14,26 +11,24 @@ const meta = {
     docs: {
       description: {
         component:
-          'A small status or type mark — the one place the recipe `px-2 py-0.5 rounded-md text-xs font-medium` plus a token background/border lives.\n\n' +
-          'Variants follow the shared status vocabulary (`success | warning | danger | info`, never `error` — ADR-0002), plus `neutral` for an uncolored mark and `primary` for entity type/identity. The set is a superset of `UserStatusVariant`, so `userStatusVariant(status)` drops straight into `variant` with no mapping layer.\n\n' +
-          '`solid` is for the one badge on screen that must outrank its siblings; two solid badges side by side both lose.\n\n' +
-          'A badge is a **label, not a control**. If it needs a click handler, use `FilterPill` or `Button`.',
+          'A small status or type mark. Variants follow the shared status vocabulary ' +
+          '(`success | warning | danger | info`, never `error`), plus `neutral` for an ' +
+          'uncolored mark and `primary` for entity type/identity. A badge is a label, not a ' +
+          'control — if it needs a click handler, use `FilterPill` or `Button`.',
       },
     },
   },
   argTypes: {
     children: {
-      description: 'Badge label. Keep it to a word or two — this is a mark, not a sentence.',
+      description: 'Badge label — a word or two.',
     },
     variant: {
-      description:
-        'Colour treatment: the canonical status severities plus `neutral` (no signal) and `primary` (entity type/identity). Defaults to `neutral`.',
+      description: 'Colour treatment. Defaults to `neutral`.',
     },
     solid: {
-      description:
-        'Render the filled treatment instead of the tinted one. Reserve it for the one mark that must win.',
+      description: 'Render the filled treatment instead of the tinted one.',
     },
-    title: { description: 'Native `title` tooltip, for a mark whose full meaning does not fit.' },
+    title: { description: 'Native `title` tooltip.' },
     className: { description: 'Extra classes merged after the variant classes.' },
     testId: { description: 'Optional test handle.' },
   },
@@ -50,7 +45,7 @@ export const Default: Story = {
   args: { variant: 'neutral', children: 'Okta group' },
 };
 
-/** Every tinted treatment, as they appear together on a row. */
+/** Every tinted treatment on one row. */
 export const AllVariants: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-2">
@@ -64,7 +59,7 @@ export const AllVariants: Story = {
   ),
 };
 
-/** The filled treatment, next to the tinted marks it is meant to outrank. */
+/** The filled treatment beside the tinted marks it outranks. */
 export const Solid: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-2">
@@ -77,7 +72,6 @@ export const Solid: Story = {
   ),
 };
 
-/** A mark whose full meaning does not fit, carrying the rest on `title`. */
 export const WithTooltip: Story = {
   args: {
     variant: 'warning',

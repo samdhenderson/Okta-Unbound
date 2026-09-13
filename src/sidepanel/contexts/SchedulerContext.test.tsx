@@ -2,9 +2,9 @@
  * Tests for SchedulerContext — the side panel's read-through view of the
  * background scheduler.
  *
- * The contract after the §9 reconcile: state is fetched ONCE on mount and then
- * kept current purely by `schedulerStateChanged` push messages. There is no
- * polling interval, so `getSchedulerState` must not be re-issued on a timer.
+ * State is fetched ONCE on mount and then kept current purely by
+ * `schedulerStateChanged` push messages. There is no polling interval, so
+ * `getSchedulerState` must not be re-issued on a timer.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
@@ -85,7 +85,7 @@ describe('SchedulerContext', () => {
       sendMessage.mock.calls.filter((c) => c[0]?.action === 'getSchedulerState').length;
     expect(stateCalls()).toBe(1);
 
-    // Well past the old 1s poll interval: still no additional fetch.
+    // Well past any plausible poll interval: still no additional fetch.
     await new Promise((r) => setTimeout(r, 1100));
     expect(stateCalls()).toBe(1);
   });

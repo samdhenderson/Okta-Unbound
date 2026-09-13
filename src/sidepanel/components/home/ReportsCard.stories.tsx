@@ -92,22 +92,12 @@ const meta = {
     docs: {
       description: {
         component:
-          'The questions on Home whose answer is a list of names rather than a number. Same row ' +
-          'idiom as the org card above it — a number column, a sentence, one bordered surface ' +
-          'with hairline separators — because they are two halves of the same reading.\n\n' +
-          'The difference is what pressing a row does. A finding sends you to a filtered list; a ' +
-          'report **opens in place**, because the dozen or so groups it names are the whole ' +
-          'answer. Both reports are joins over rows the org snapshot already holds, so opening ' +
-          'one costs nothing.\n\n' +
-          'A report that cannot state a number **names nobody**. The joins ran over whatever rows ' +
-          'happened to be on disk, and publishing those beside an em dash would present a ' +
-          'half-read collection’s leftovers as the answer — ADR-0040 §7’s defect, spelled with ' +
-          'names instead of a count. A report with *zero* findings is the opposite case and reads ' +
-          'as one: a real answer, with nothing to open.\n\n' +
-          'The caveat is not fine print. An admin reading "empty groups nothing fills" is one step ' +
-          'from deleting them, and this extension cannot see Okta Workflows, SCIM, an IdP sync, or ' +
-          'a direct API write. So the sentence saying so sits inside the opened row, above the ' +
-          'names, every time.',
+          'The questions on Home whose answer is a list of names rather than a number. A report ' +
+          'opens in place — the groups it names are the whole answer — and both reports are ' +
+          'joins over rows the org snapshot already holds, so opening one costs nothing.\n\n' +
+          'A report that cannot state a number names nobody, because its join ran over rows ' +
+          'known to be incomplete; a report with zero findings is the opposite, and reads as a ' +
+          'real answer. The caveat sits inside every opened row, above the names.',
       },
     },
   },
@@ -154,10 +144,7 @@ export const Opened: Story = {
   },
 };
 
-/**
- * A capped preview. The row says how many it is showing, because a list quietly
- * cut to its first page reads as the complete answer.
- */
+/** A capped preview: the row says how many it is showing, not just the first page. */
 export const Capped: Story = {
   args: {
     reports: reports(read(), read({ count: 61 }), read({ count: 38 }), read({ count: 90 }), {
@@ -176,10 +163,7 @@ export const Capped: Story = {
   },
 };
 
-/**
- * Nothing found. A real, trustworthy answer — so it is a plain row with no
- * disclosure rather than a control that opens on emptiness.
- */
+/** Nothing found — a real answer, so a plain row rather than a control that opens on emptiness. */
 export const NothingFound: Story = {
   args: {
     reports: reports(read(), read({ count: 61 }), read({ count: 38 }), read({ count: 90 }), {
@@ -203,11 +187,7 @@ export const Reading: Story = {
   args: { reports: reports(read({ isReading: true }), read(), read(), read()) },
 };
 
-/**
- * Rules were never walked. They are subtracted by both reports, so both refuse
- * to state a number — and, the point of this story, neither lists a single name:
- * the findings were computed from rows that are known to be incomplete.
- */
+/** Rules were never walked: both reports refuse a number, and neither lists a single name. */
 export const GateNeverRead: Story = {
   args: {
     reports: reports(
@@ -230,11 +210,7 @@ export const GateNeverRead: Story = {
   },
 };
 
-/**
- * The assignment walk was interrupted. It is the *population* the access report
- * draws from, so a short one shortens the list without corrupting it: the row
- * says "at least" and still names what it found.
- */
+/** The assignment walk was interrupted: the row says "at least" and still names what it found. */
 export const FloorFellShort: Story = {
   args: {
     reports: reports(
@@ -255,11 +231,7 @@ export const FloorFellShort: Story = {
   },
 };
 
-/**
- * The card's third row, and the only one that is not free. It states no number
- * because it has not been asked a scoped question yet: pick a group, and the
- * scan is armed on that group's own page rather than run from here.
- */
+/** The one row that is not free: pick a group, and the scan is armed on that group's page. */
 export const MfaLauncherOpened: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -273,11 +245,7 @@ export const MfaLauncherOpened: Story = {
   },
 };
 
-/**
- * Groups were never read, so there is nothing to choose from. Inert and
- * recessed rather than an empty filter field — a chooser over zero rows reads
- * as "this org has no groups".
- */
+/** Groups were never read: the launcher is inert rather than a chooser over zero rows. */
 export const MfaLauncherUnavailable: Story = {
   args: { groupChoices: [], groupChoicesStatus: 'unavailable' as const },
   play: async ({ canvasElement }) => {

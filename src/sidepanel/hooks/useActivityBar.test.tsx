@@ -1,11 +1,7 @@
 /**
  * Tests for useActivityBar — the join between scheduler state and operation
- * progress, and the single Cancel path.
- *
- * The important guarantee: one Cancel stops BOTH halves of the reported bug — it
- * trips the operation cancellation (so the driving loop stops) and drains the
- * background queue (so the next queued action can't start). It also merges both
- * sources into one display model so the bar can show them together.
+ * progress. One Cancel must stop both halves: trip operation cancellation so
+ * the driving loop stops, and drain the background queue so nothing else starts.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -135,10 +131,8 @@ describe('useActivityBar low-headroom threshold', () => {
   });
 
   it('marks headroom low at the threshold the scheduler actually backs off at', async () => {
-    // 30% left. Against the old hardcoded 20% line this reads as comfortable,
-    // while the scheduler — told by the org that its warning threshold is 35% —
-    // is already gating. The bar must agree with the scheduler, not with a
-    // number of its own.
+    // 30% left, with the org's warning threshold at 35%: the bar must agree
+    // with the scheduler rather than with a threshold of its own.
     schedulerStateIs(stateWith(30, 35));
 
     const { result } = renderHook(() => useActivityBar(), { wrapper });

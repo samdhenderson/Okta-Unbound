@@ -9,8 +9,8 @@ import {
 
 /**
  * Stand-in for `bucketOf`: first `/api/v1/{resource}` segment, query stripped.
- * The registry takes its bucketing by injection precisely so these tests do not
- * depend on Okta's real bucketing rule.
+ * The registry takes its bucketing by injection, so these do not depend on
+ * Okta's real bucketing rule.
  */
 function bucketFor(endpoint: string): string {
   const path = endpoint.split('?')[0];

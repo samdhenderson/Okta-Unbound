@@ -44,7 +44,7 @@ describe('filterPolicies', () => {
   });
 
   it('tolerates a missing description', () => {
-    // `description` is optional on the lenient schema (ADR-0006).
+    // `description` is optional on the lenient schema.
     expect(filterPolicies(policies, 'default').map((p) => p.id)).toEqual(['rstFAKE000000000003']);
   });
 

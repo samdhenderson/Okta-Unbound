@@ -2,63 +2,23 @@
  * @module sidepanel/components/HomeTab
  * @description The side panel's first tab: a jump bar over the org.
  *
- * Home replaces the Overview tab, and the swap is a change of job rather than a
- * redesign. Overview was *passive* — it described whatever entity the browser
- * happened to be showing, and paid for that description with requests on every
- * open. Home is the opposite: the reader says what they want, and every fact on
- * the tab either arrives free, arrives in one list request, or is a button.
+ * The reader says what they want, and every fact on the tab either arrives free,
+ * arrives in one list request, or is a button. This component composes and does not
+ * fetch: it owns the wiring — which searchers exist, where a result goes — and
+ * delegates behaviour to {@link module:sidepanel/hooks/useJumpResolver} and the
+ * request cost to the shell's
+ * {@link module:sidepanel/contexts/OrgEntityIndexContext}, which the ⌘K palette
+ * reads too.
  *
- * This component composes and does not fetch. It owns the wiring — which
- * searchers exist, where a result goes — and delegates behaviour to
- * {@link module:sidepanel/hooks/useJumpResolver} and the request cost to
- * {@link module:sidepanel/hooks/useOrgEntityIndex}, which Home reads through the
- * shell's {@link module:sidepanel/contexts/OrgEntityIndexContext} rather than
- * mounting itself — the palette reads the same one (`I-033`).
- *
- * ## The fan-out is derived from reachability, not hardcoded
- *
- * `searchers` is built from `canNavigateTo`, so this build searches exactly the
- * kinds it can open. Adding an `app` navigation handler in `App.tsx` gives the
- * jump bar app search with no edit here — and, more importantly, it is
- * structurally impossible for the bar to return a row that does nothing when
- * pressed. Ids are exempt: a pasted id is always resolved, because the reader
- * asked for that exact thing, and an unreachable one still gets an
+ * `searchers` is built from `canNavigateTo`, so this build searches exactly the kinds
+ * it can open and the bar cannot return a row that does nothing when pressed. Ids are
+ * exempt: a pasted id is always resolved, and an unreachable one still gets an
  * "Open in Okta" route.
  *
- * ## The reports mount nothing of their own
- *
- * `useHomeReports` takes the same snapshot handles the jump bar and the org card
- * already hold, so the report under the card is a join over rows on disk. It
- * deliberately owns no sync ladder: `useOrgFigures` owns the single top-up Home
- * is allowed to spend per mount, and a second consumer deciding independently
- * that the snapshot looked stale would double it. The card's second row is the
- * exception that proves it: MFA coverage cannot be joined from disk, so it ships
- * as a chooser over the same rows and hands the request off to the group's own
- * page rather than spending one here.
- *
- * ## No `PageHeader`
- *
- * Deliberate, per the design: a header on Home could only say "Home". The jump
- * bar is the first thing in the scroller. `TabPanel` already supplies
- * `data-header-scope` and the app scroller already carries
- * `[overflow-anchor:none]`, so the shell contract needs nothing from here.
- *
- * ## The card stack arrives together
- *
- * The four regions below — the jump bar, the working set, the org card, the
- * reports card — are one `.rise-in-stagger` group driven by
- * {@link module:sidepanel/hooks/useStaggerReveal}, not four independent
- * entrances. Without it each card pops in on its own mount, which reads as the
- * tab arriving piecemeal rather than as one surface; the hook coalesces them
- * onto a single `--dur-travel` budget so the stack cascades once, in order.
- *
- * ## Spacing is roles, not steps
- *
- * The root padding and the gap between cards consume `--sp-gutter` and
- * `--sp-rung` (ADR-0048) rather than a hand-copied `px-6 py-6 space-y-6` — the
- * same recipe seven other tab roots independently arrived at. The two roles
- * both resolve to the panel's measured width, so the stack sits tighter at
- * 360px and roomier at 720px with no prop threaded down.
+ * `useHomeReports` owns no sync ladder — `useOrgFigures` owns the single top-up Home
+ * is allowed to spend per mount, and a second consumer would double it. Home has no
+ * `PageHeader`: a header here could only say "Home", so the jump bar is the first
+ * thing in the scroller.
  */
 import React, { useState } from 'react';
 import JumpBar from './home/JumpBar';
@@ -81,9 +41,8 @@ import type { ListViewRequest, ListViewTab } from '../listViewRequest';
 /** Props for {@link HomeTab}. */
 export interface HomeTabProps {
   /**
-   * Whether this tab is the one on screen. Every tab stays mounted (ADR-0018),
-   * so this gates the search and the snapshot sync — a hidden tab issues no
-   * Okta traffic.
+   * Whether this tab is the one on screen. Every tab stays mounted, so this gates
+   * the search and the snapshot sync: a hidden tab issues no Okta traffic.
    */
   isActive: boolean;
   /** Browser tab hosting the Okta session; every request is routed to it. */
@@ -101,27 +60,19 @@ export interface HomeTabProps {
    * Open a group's Insights pane with its MFA-coverage scan armed and un-run —
    * where the reports card's launcher sends a chosen group.
    *
-   * A prop rather than a `navigateTo` call, deliberately: the navigation context
-   * addresses *entities*, and which pane of a group's detail view a push lands
-   * on is not a property of the group. `App.tsx` owns that route the same way it
-   * owns {@link HomeTabProps.onOpenListView}'s.
+   * A prop rather than a `navigateTo` call: the navigation context addresses
+   * *entities*, and which pane of a group's detail view a push lands on is not a
+   * property of the group. `App.tsx` owns that route.
    */
   onScanGroupMfa: (groupId: string) => void;
 }
 
 /**
- * Render the Home tab.
- *
- * @param props - See {@link HomeTabProps}.
- */
-/**
- * The kinds Home's jump bar fans out over.
- *
- * Two, not the five the ⌘K palette searches. Home is a landing surface whose bar
- * is typed into casually, and every kind added here is another endpoint queried
- * per settle. Module-level and frozen by `as const` because
- * {@link module:sidepanel/hooks/useEntitySearchSources} memoizes on this
- * reference — an inline literal would re-issue the fan-out every render.
+ * The kinds Home's jump bar fans out over — two, not the five the ⌘K palette
+ * searches, because every kind added here is another endpoint queried per settle.
+ * Module-level because {@link module:sidepanel/hooks/useEntitySearchSources}
+ * memoizes on this reference; an inline literal would re-issue the fan-out every
+ * render.
  */
 const HOME_JUMP_KINDS = ['group', 'user'] as const;
 
@@ -136,9 +87,9 @@ const HomeTab: React.FC<HomeTabProps> = ({
   const api = useOktaApi({ targetTabId, oktaOrigin });
   const nav = useEntityNavigation();
 
-  // The shell's one mount, read here rather than opened here (`I-033`): the
-  // provider gates the sync on Home being on screen, so `isActive` still
-  // decides whether this tab drives org traffic (ADR-0018).
+  // The shell's one mount, read here rather than opened here: the provider gates the
+  // sync on Home being on screen, so `isActive` still decides whether this tab drives
+  // org traffic.
   const index = useOrgEntityIndex();
   const workingSet = useWorkingSet(oktaOrigin);
   const orgFigures = useOrgFigures({
@@ -147,27 +98,20 @@ const HomeTab: React.FC<HomeTabProps> = ({
     connected: targetTabId !== null,
   });
   // No `enabled` and no sync of its own: the report is a join over the rows
-  // `useOrgFigures` already mounted, and it owns the single top-up Home is
-  // allowed to spend. A second consumer deciding independently that the
-  // snapshot looked stale would double it.
+  // `useOrgFigures` already mounted, and that hook owns the single top-up.
   const { reports, groupChoices, groupChoicesStatus } = useHomeReports({ index });
 
-  // Captured once, at mount. React applies `autoFocus` on mount only, and the
-  // tab is never unmounted, so this cannot re-steal focus from the rail button
-  // on a later return to Home. Gated on visibility because a panel that is
-  // open-but-hidden must not pull focus when it is eventually shown.
+  // Captured once, at mount: `autoFocus` applies on mount only and the tab is never
+  // unmounted, so this cannot re-steal focus on a later return to Home. Gated on
+  // visibility because an open-but-hidden panel must not pull focus.
   const [autoFocus] = useState(() => isActive && document.visibilityState === 'visible');
 
-  // Home searches exactly two kinds. Module-level so the `searchers` memo in
-  // `useEntitySearchSources` holds — an inline literal here would re-issue the
-  // fan-out on every render of this tab.
   const { searchers, fetchers } = useEntitySearchSources({ api, index, kinds: HOME_JUMP_KINDS });
 
   const jump = useJumpResolver({ index, searchers, fetchers, enabled: isActive });
 
-  // Holds the four cards until the stack scrolls into view, then cascades them
-  // on one `--dur-travel` budget rather than letting each pop in on its own
-  // mount — see the module header's "The card stack arrives together".
+  // Holds the four cards until the stack scrolls into view, then cascades them on one
+  // `--dur-travel` budget rather than letting each pop in on its own mount.
   const setStaggerRef = useStaggerReveal();
 
   const handleSelect = (result: JumpResult) => {

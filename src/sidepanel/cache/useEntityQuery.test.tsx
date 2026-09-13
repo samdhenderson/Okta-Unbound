@@ -73,10 +73,9 @@ describe('useEntityQuery', () => {
 
   describe('disabled queries track the key', () => {
     it('re-reads the cache when the key changes while disabled', async () => {
-      // The regression this pins: the load effect used to `return` on `!enabled`
-      // BEFORE touching state, and `data` is only seeded in the `useState`
-      // initializer. So switching keys while disabled left the previous key's
-      // value in state — group A's members under group B's heading.
+      // Returning early on `!enabled` would leave the previous key's value in
+      // state — group A's members under group B's heading — since `data` is only
+      // seeded in the `useState` initializer.
       setEntry(['members', 'a'], ['ada']);
       setEntry(['members', 'b'], ['grace']);
       const fetcher = vi.fn();
@@ -125,7 +124,7 @@ describe('useEntityQuery', () => {
       const { result } = renderHook(() => useEntityQuery('cancelled-key', fetcher));
 
       await waitFor(() => expect(result.current.isLoading).toBe(false));
-      // A user pressing Cancel must not be shown a failure banner (ADR-0008).
+      // A user pressing Cancel must not be shown a failure banner.
       expect(result.current.error).toBeNull();
     });
 

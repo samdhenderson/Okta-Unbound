@@ -1,21 +1,14 @@
 /**
  * @module sidepanel/components/shared/StatCard
- * @description Single metric tile (title, value, optional icon) used in the Overview stat grids.
+ * @description Single metric tile (title, value, optional icon) used in the
+ * Overview stat grids.
  *
- * Presentational only: a colored, optionally clickable card. Numeric values are
- * localized with `toLocaleString`; the `color` prop selects an icon/border token set.
+ * Presentational only. Numeric values are localized with `toLocaleString` and
+ * always render with `tabular-nums`; `color` selects an icon/border token set.
  *
- * A card can opt into counting its number up when it resolves (`countUp`), which is
- * what tells the user "this figure just arrived" rather than "this was always here".
- * The value is always rendered with `tabular-nums` so its width cannot twitch as the
- * digits change. The same opt-in also briefly tints the settled figure
- * `text-success-text`, easing back over `--dur-tell` (ADR-0046) — see
- * {@link module:sidepanel/hooks/useCountUp}, which this component extends rather
- * than duplicates.
- *
- * A card with `onClick` is itself a click target and carries the shared `.press`
- * depress plus `.lift` hover elevation (ADR-0046/ADR-0047) — the one card shape in
- * this file list that is genuinely clickable rather than static.
+ * `countUp` opts into {@link module:sidepanel/hooks/useCountUp}, which interpolates
+ * the figure and briefly tints the settled value `text-success-text`. A card with
+ * `onClick` carries the shared `.press` depress plus `.lift` hover elevation.
  */
 import React from 'react';
 import Icon, { type IconType } from './Icon';
@@ -34,9 +27,8 @@ interface StatCardProps {
   /** Optional caption below the value. */
   subtitle?: string;
   /**
-   * When provided, makes the whole card an activatable button — `role="button"`,
-   * a real tab stop, and Enter/Space alongside click, not a mouse-only `onClick`
-   * on a `<div>`.
+   * Makes the whole card an activatable button — `role="button"`, a real tab stop,
+   * and Enter/Space alongside click.
    */
   onClick?: () => void;
   /**
@@ -98,21 +90,18 @@ const StatCard: React.FC<StatCardProps> = ({
 }) => {
   const config = colorConfigs[color];
 
-  // Only a resolved number can be counted; a string metric (a status, an em dash
-  // placeholder) renders verbatim and the interpolator is switched off entirely.
+  // Only a resolved number can be counted; a string metric renders verbatim with
+  // the interpolator switched off.
   const numericValue = typeof value === 'number' ? value : null;
   const { value: countedValue, justResolved } = useCountUp(numericValue ?? 0, {
     enabled: countUp && numericValue !== null,
   });
   const displayValue = numericValue === null ? value : countedValue.toLocaleString();
 
-  // A clickable card is the one shape in this file that is genuinely interactive
-  // (ADR-0046/ADR-0047), so it swaps the plain hover-colour transition for `.press`
-  // (which already transitions border-color/background-color/color/box-shadow at
-  // the same `--dur-instant`, plus the tuned `:active` timing a bare Tailwind
-  // `transition-colors` utility would otherwise silently override — Tailwind's
-  // utilities layer always wins over `.press`'s `@layer components` rule) and adds
-  // `.lift` for hover elevation.
+  // A clickable card swaps the plain hover-colour transition for `.press` plus
+  // `.lift`. The two must not be combined with a `transition-colors` utility:
+  // Tailwind's utilities layer wins over `.press`'s `@layer components` rule and
+  // would silently override its tuned `:active` timing.
   const interactive = Boolean(onClick);
 
   const baseClasses = `
@@ -125,10 +114,8 @@ const StatCard: React.FC<StatCardProps> = ({
     }
   `.trim();
 
-  // A focus-visible ring is only reachable with a real tab stop: adding `.press`
-  // and the ring together made the missing `tabIndex`/keyboard handling visible
-  // rather than fixing it, so both are completed here — a mouse-only "button" was
-  // the pre-existing gap, not one this pass should ship a new dead style onto.
+  // A focus-visible ring is only reachable with a real tab stop, so a clickable
+  // card gets `tabIndex` and Enter/Space here rather than being mouse-only.
   const handleKeyDown = interactive
     ? (e: React.KeyboardEvent<HTMLDivElement>) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;

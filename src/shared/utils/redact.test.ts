@@ -74,10 +74,9 @@ describe('redactJson', () => {
     // (`00u1abc...`) to pin that email-before-id ordering claims it first.
     const input = 'contact jane.doe+00u1abcdefgh12345@example.com or 555-123-4567';
     const { data, redactedCount } = redactJson({ note: input }, 'https://acme.okta.com');
-    // The email regex claims the whole `local@domain` span first (including the
-    // id-shaped local-part fragment inside it), then the phone number outside it
-    // is matched separately. The unrelated org hostname (acme.okta.com) doesn't
-    // appear in this string, so no `<OKTA_ORG>` substitution happens here.
+    // The email regex claims the whole `local@domain` span first, including the
+    // id-shaped local-part fragment; the phone number outside it is matched
+    // separately.
     expect(data).toEqual({ note: 'contact <EMAIL> or <PHONE>' });
     expect(redactedCount).toBe(2);
   });

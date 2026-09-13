@@ -1,24 +1,15 @@
 /**
  * @module sidepanel/components/shared/GroupReferenceChip
  * @description One group an `isMemberOf*` clause named, rendered as a small
- * primary-tinted chip — the group-reference unit {@link ClauseLedgerClause} rows
- * beneath a leaf clause.
+ * primary-tinted chip beneath a leaf clause in {@link ClauseLedgerClause}.
  *
- * ## The tick is complete-or-absent, never a guess
+ * The satisfied/unsatisfied glyph appears only when the caller says a
+ * {@link module:shared/ruleEvaluator.RuleGroupContext} was supplied
+ * ({@link GroupReferenceChipProps.hasContext}); without one, `reference.satisfied`
+ * would read as a verdict on membership nobody checked, so no glyph renders.
  *
- * A chip only carries a satisfied/unsatisfied glyph when the caller says a
- * {@link module:shared/ruleEvaluator.RuleGroupContext} was actually supplied —
- * {@link GroupReferenceChipProps.hasContext}. Without one, `reference.satisfied`
- * would read as a definite yes/no about membership nobody checked, so the chip
- * shows no glyph at all rather than a misleading one. This mirrors
- * {@link ClauseLedgerClause}'s own rule for `not-evaluated` clauses: an
- * unanswered question is never dressed up as an answer.
- *
- * ## Security
- *
- * `reference.value` and `matchedGroupName` are untrusted, end-user-controllable
- * tenant data (a rule literal and an Okta group name). Rendered through React's
- * escaping only; this module logs nothing.
+ * `reference.value` and `matchedGroupName` are untrusted tenant data: rendered
+ * through React's escaping only, and never logged.
  */
 import React from 'react';
 import Icon from './Icon';
@@ -31,9 +22,8 @@ export interface GroupReferenceChipProps {
   /** The group reference to render — one argument of an `isMemberOf*` call. */
   reference: ClauseGroupReference;
   /**
-   * Whether a {@link module:shared/ruleEvaluator.RuleGroupContext} was supplied
-   * for this explanation. Gates the satisfied/unsatisfied glyph — see the module
-   * header.
+   * Whether a {@link module:shared/ruleEvaluator.RuleGroupContext} was supplied for
+   * this explanation. Gates the satisfied/unsatisfied glyph.
    */
   hasContext: boolean;
   /**
@@ -50,15 +40,11 @@ interface ChipLabel {
 }
 
 /**
- * The chip's label for one reference.
- *
- * A group actually matched (`matchedGroupName`) always wins — it is the most
- * specific truth available, whichever `match` kind found it. Absent that, `id`
- * resolves through the host's resolver or falls back to the raw id; `name` is
- * already a human label; the three pattern kinds (`nameStartsWith`,
- * `nameContains`, `nameRegex`) never name a single group, so they stay
- * mono-quoted phrases naming the pattern instead — the same convention
- * `ClauseGroupList` uses for these three kinds.
+ * The chip's label for one reference. A group actually matched
+ * (`matchedGroupName`) always wins. Absent that, `id` resolves through the host's
+ * resolver or falls back to the raw id, `name` is already a human label, and the
+ * three pattern kinds name a pattern rather than a group, so they render as
+ * mono-quoted phrases.
  */
 function chipLabel(
   reference: ClauseGroupReference,

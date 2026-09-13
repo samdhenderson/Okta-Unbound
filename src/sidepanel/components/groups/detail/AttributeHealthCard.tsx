@@ -9,29 +9,17 @@
  * {@link module:sidepanel/components/members/memberAnalytics.rankAttributes} and
  * {@link module:shared/rules/groupAttributeIndex.indexRulesByAttribute}).
  *
- * ## One anatomy, ranked
+ * Every attribute gets the same {@link InsightCard} chrome, disclosure and badge
+ * strip. Severity is carried by order and by badges, never by giving a flagged
+ * attribute a different shape. Three stages: collapsed (badges, bar, value
+ * count), expanded (values, blanks, dependent rules), then the caller's
+ * `onShowOther` modal over the full distribution.
  *
- * Every attribute gets the **same card** — and it is the same card the MFA
- * coverage reports use, {@link module:sidepanel/components/shared/InsightCard},
- * which owns the chrome, the disclosure and the badge strip. Severity is carried
- * by *order* and by *badges*, never by giving a flagged attribute a different
- * shape.
- *
- * ## Three stages
- *
- * 1. **Collapsed** — title, signal badges, the spread bar, the value count.
- * 2. **Expanded** — the value breakdown, the blank line, the dependent rules.
- * 3. **Modal** — the full distribution, including everything folded into
- *    `Other`, via the caller's `onShowOther`.
- *
- * ## Outliers are marked, never corrected
- *
- * The value list marks what {@link outlierValues} judges to be drift from a
- * dominant house style. It is a flag on a card, not an assertion that the record
- * is wrong — the rule is deliberately conservative (see that function), and the
- * dominant value is shown alongside so a reader can see what it diverges *from*.
- * The `drift` **badge** is a different, wider claim: near-duplicate spellings
- * anywhere in the attribute, including inside the tail this card never names.
+ * **Outliers are marked, never corrected.** The value list flags what
+ * {@link outlierValues} judges to be drift from a dominant house style, and
+ * shows that dominant value alongside. The `drift` badge is a wider claim:
+ * near-duplicate spellings anywhere in the attribute, including the tail this
+ * card never names.
  */
 import React from 'react';
 import RuleLinkRow from './RuleLinkRow';
@@ -51,12 +39,9 @@ import {
 import type { AttributeRuleRef } from '../../../../shared/rules/groupAttributeIndex';
 
 /**
- * Badge treatment per signal, as a lookup map (the house variant convention).
- *
- * `drift` is the only `warning`: it is the only signal that says something is
- * *wrong*. A hidden tail is `neutral` because it is a fact about this card's own
- * truncation, and rule coupling is `primary` because it is a fact about the
- * group, not a fault.
+ * Badge treatment per signal. `drift` is the only `warning`, because it is the
+ * only signal that says something is wrong; a hidden tail is a fact about this
+ * card's truncation, and rule coupling is a fact about the group.
  */
 const SIGNAL_VARIANT: Record<AttributeSignalKind, BadgeVariant> = {
   drift: 'warning',
@@ -89,13 +74,10 @@ export interface AttributeHealthCardProps {
    */
   onShowOther?: () => void;
   /**
-   * Applies one value as a member filter and moves to the Members tab.
-   *
-   * **Omit and the value rows stay plain text.** This card has no member list of
-   * its own, so without a caller able to honour it a row would offer a filter
-   * that goes nowhere. The aggregated `Other` row is never offered either way —
-   * it stands for a set of values rather than one, so there is no single filter
-   * it could apply.
+   * Applies one value as a member filter and moves to the Members tab. Omit it
+   * and the value rows stay plain text rather than offering a filter that goes
+   * nowhere. The aggregated `Other` row is never offered either way — it stands
+   * for a set of values, so there is no single filter it could apply.
    */
   onSelectValue?: (row: BreakdownRow) => void;
   /** Starts the card expanded. For stories and tests; the app opens cards on demand. */
@@ -106,13 +88,6 @@ export interface AttributeHealthCardProps {
  * One profile attribute's spread: its key, why it ranks where it does, a
  * segmented spread bar, and — one disclosure down — the values themselves, the
  * blank count, and any rule that depends on it.
- *
- * @example
- * ```tsx
- * <AttributeHealthCard summary={summary} signals={signals} rules={rules} />
- * ```
- *
- * @param props - See {@link AttributeHealthCardProps}.
  */
 const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({
   summary,
@@ -183,9 +158,8 @@ const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({
                     title={outliers.has(row.value) ? 'Diverges from the dominant value' : row.label}
                   >
                     {outliers.has(row.value) && (
-                      /* The marker is text, not colour alone: colour is not an
-                       accessible signal on its own, and this list is read as much
-                       as it is scanned. */
+                      /* Text, not colour alone: colour is not an accessible
+                       signal on its own. */
                       <span className="me-1 font-sans font-medium">Outlier:</span>
                     )}
                     {row.label}
@@ -215,9 +189,8 @@ const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({
                   as="button"
                   density="compact"
                   onClick={() => onSelectValue(row)}
-                  /* The row names its destination and its filter before it is
-                    taken — this list leaves the tab, and a reader should not
-                    discover that mid-navigation. */
+                  /* Names its destination and its filter before it is taken:
+                    this list leaves the tab. */
                   ariaLabel={`Open Members filtered by ${summary.label}: ${row.label} — ${row.count.toLocaleString()} of ${summary.total.toLocaleString()} members`}
                 >
                   {line}
@@ -229,8 +202,7 @@ const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({
       )}
 
       {/* A blank is the absence of a value, not a value people share, so it gets
-        its own line rather than a row in the list above and a segment in the bar.
-        Omitted when the attribute is fully populated. */}
+        its own line rather than a row and a bar segment. */}
       {blanks && blanks.count > 0 && (
         <p className="border-t border-neutral-100 pt-2 text-xs text-neutral-500">
           Blank in {blanks.count.toLocaleString()} of {summary.total.toLocaleString()} members (
@@ -253,8 +225,8 @@ const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({
         </Button>
       )}
 
-      {/* Empty is an answer: no rule depends on this attribute today. Saying
-        "0 rules" would read as a defect rather than as a fact about coupling. */}
+      {/* Empty is an answer: no rule depends on this attribute today, and
+        "0 rules" would read as a defect rather than a fact about coupling. */}
       {rules.length > 0 && (
         <div>
           <h3 className="text-xs font-medium text-neutral-600">

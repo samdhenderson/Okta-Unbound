@@ -1,19 +1,15 @@
 /**
  * @module sidepanel/components/rules/RulesFilterPanel
- * @description The Rules rung's disclosed filter panel: the status/conflict/current-group
- * chips and the list sort order.
+ * @description The Rules rung's disclosed filter panel: the status, conflict and
+ * current-group chips, and the list sort order.
  *
- * It is the second half of the old `RulesToolbar`, which was one card holding a search
- * field, five chips and a sort `Select`. That card sat above the list and scrolled away
- * with it, so the filter narrowing the list was invisible exactly when you were reading
- * the narrowed list. The search field moved into the action strip's `subRow` (ADR-0051 §5)
- * where it docks; everything else moved here, behind the strip's `FilterToggle`, and the
- * count on that toggle is what stays visible once this panel is closed.
+ * The other half of the rung's filtering is `RulesSearchRow`, which docks inside
+ * the action strip's `subRow`; everything here sits behind that row's
+ * `FilterToggle`, whose count is what stays visible once this panel closes.
  *
- * Chips route through the shared {@link FilterPill} and the sort row through the shared
- * {@link Select}, exactly as they did in the toolbar — this is a relocation, not a
- * redesign, and the container is the same `GroupFilterPanel` recipe the Groups rung's
- * panel uses so the two rungs read as one pattern.
+ * Chips route through the shared {@link FilterPill} and the sort row through the
+ * shared {@link Select}, in the same container recipe the Groups rung's panel
+ * uses, so the two rungs read as one pattern.
  */
 import React from 'react';
 import FilterPill from '../shared/FilterPill';
@@ -28,12 +24,12 @@ const SORT_OPTIONS: RuleSortMode[] = ['default', 'similarity', 'name'];
 
 /**
  * How many filters the reader has applied — the number on the strip's
- * {@link sidepanel/components/shared/FilterToggle} badge, and the only statement of this
- * panel's state once it is closed.
+ * {@link sidepanel/components/shared/FilterToggle} badge, and the only statement
+ * of this panel's state once it is closed.
  *
- * A non-default sort counts. It reorders the list without removing anything, but
- * `Group similar` is the entire affordance for the fuzzy near-duplicate detector, and a
- * reader who left it on and forgot has a list whose order they cannot otherwise explain.
+ * A non-default sort counts: `Group similar` is the whole affordance for the
+ * fuzzy near-duplicate detector, and a reader who left it on has a list whose
+ * order they cannot otherwise explain.
  *
  * @param activeFilter - The active filter chip.
  * @param sortMode - The active sort order.
@@ -81,9 +77,9 @@ const RulesFilterPanel: React.FC<RulesFilterPanelProps> = ({
         </FilterPill>
         {/*
           Disabled rather than omitted, and it keeps its `(0)`. Unlike a
-          selection-scoped verb (ADR-0051 §3), "how many rules conflict" is a
-          finding about the loaded set, and zero is the good answer — worth
-          stating rather than making the reader wonder whether the check ran.
+          selection-scoped verb, "how many rules conflict" is a finding about the
+          loaded set, and zero is the good answer — worth stating rather than
+          making the reader wonder whether the check ran.
         */}
         <FilterPill
           active={activeFilter === 'conflicts'}

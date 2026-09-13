@@ -15,10 +15,14 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Users tab\'s "find a user" surface: the search box, the manual-load detected-user banner, the search results and the pre-search empty state.\n\n' +
-          "The debounced query, the banner's visibility and the results are all owned by `useUsersTabState`, so this panel renders without touching Okta. Its parts render as siblings of the tab body (a fragment), and the `alerts` slot carries the tab's merged error / result banners between the search box and the results.\n\n" +
-          "The one thing the panel owns itself is this rung's tie to the selection basket (`useRungSelection`), which backs the results' checkbox column. `searchUsers` returns at most twenty rows and cannot be filtered by profile attribute, so a cohort is assembled here **across** searches, one person at a time — nothing clears the basket when a new query replaces the rows, and the readout above the results counts the basket rather than the ticked rows on screen, because most of a growing cohort is off-screen by construction.\n\n" +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs)',
+          'The Users tab\'s "find a user" surface: the search box, the detected-user banner, the ' +
+          'search results and the pre-search empty state. The debounced query, the banner and the ' +
+          'results belong to `useUsersTabState`, so this panel renders without touching Okta, and ' +
+          "the `alerts` slot carries the tab's banners between the box and the results.\n\n" +
+          "The panel owns this rung's tie to the selection basket (`useRungSelection`), which backs " +
+          'the checkbox column. A search returns at most twenty rows, so a cohort is assembled ' +
+          'across searches: nothing clears the basket when a new query replaces the rows, and the ' +
+          'readout counts the basket rather than the ticked rows on screen.',
       },
     },
   },
@@ -77,6 +81,16 @@ export const Searching: Story = {
 /** Committed search results, each row selectable. */
 export const WithResults: Story = {
   args: { searchQuery: 'ada', searchResults: mockUsers.slice(10, 14) },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // The row's overlay is named for the action; the user it acts on is its
+    // accessible description.
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'View user details', description: /First11 Last11/ }),
+    );
+    await expect(args.onSelectUser).toHaveBeenCalledWith(mockUsers[10]);
+  },
 };
 
 /** The tab's merged error channel, rendered through the `alerts` slot. */
@@ -93,15 +107,7 @@ export const UserSelected: Story = {
   args: { hasSelectedUser: true, searchResults: mockUsers.slice(10, 14) },
 };
 
-/**
- * The same rung at 360px — the width the compaction was for. Each result stays
- * two lines.
- *
- * Three detected-user stories used to sit here, and they went with the banner
- * itself (ADR-0022): the subject was deleted, not silenced. What it offered is
- * now the masthead's handoff affordance, whose own `ContextBar` stories cover
- * the offer, the decline and the return on a new entity.
- */
+/** The same rung at 360px — the width the compaction was for. Each result stays two lines. */
 export const Compact360: Story = {
   args: {
     searchQuery: 'ada',
@@ -111,13 +117,8 @@ export const Compact360: Story = {
 };
 
 /**
- * A cohort assembled across earlier searches, with the current query's rows on
- * screen.
- *
- * The readout counts the **basket**, not the ticked rows: two of these three
- * people were ticked in searches that have long since been replaced, and only one
- * of them is among the rows below. It is absent entirely at zero — never
- * `0 selected` (`docs/claims.md`).
+ * A cohort assembled across earlier searches, with the current query's rows on screen.
+ * The readout counts the basket, not the ticked rows: only one of the three is below.
  */
 export const SelectionCarriedAcrossSearches: Story = {
   args: { searchQuery: 'first1', searchResults: mockUsers.slice(10, 14) },
@@ -137,11 +138,8 @@ export const SelectionCarriedAcrossSearches: Story = {
 };
 
 /**
- * A query that matches nobody, while the basket still holds a cohort.
- *
- * The results block renders nothing at all here, which is exactly why the readout
- * is not inside it: this is the moment a reader most needs telling that the
- * people they already ticked are still held.
+ * A query that matches nobody, while the basket still holds a cohort — which is why the
+ * readout sits outside the results block.
  */
 export const NoMatchesWithACohortHeld: Story = {
   args: { searchQuery: 'nobody', searchResults: [] },

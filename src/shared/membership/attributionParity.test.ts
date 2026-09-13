@@ -10,11 +10,8 @@
  * - the **user** view — `analyzeMemberships` alone, because
  *   `GET /api/v1/users/{id}/groups` carries no attribution embed.
  *
- * Before this test existed, nothing stopped the same person in the same group
- * from being reported one way on one screen and another way on the other. The
- * contract that replaced that silence (ADR-0020) is deliberately not "the two
- * paths always agree" — they cannot, because one of them can consult Okta and
- * the other cannot. It is:
+ * The contract is not "the two paths always agree" — they cannot, because one of
+ * them can consult Okta and the other cannot. It is:
  *
  * > **Where Okta asserted nothing, the two paths agree exactly. Where Okta
  * > asserted something, they may differ, and the difference is fully explained
@@ -22,9 +19,8 @@
  *
  * Both halves are pinned below by running one user and one group through **both
  * real production functions** and comparing the verdicts. The table's
- * `oktaAsserts` flag is what makes the divergence set closed: a scenario Okta
- * says nothing about is *required* to match, so a future edit that makes the two
- * paths drift apart fails here rather than shipping as a screen-dependent answer.
+ * `oktaAsserts` flag closes the divergence set: a scenario Okta says nothing about
+ * is *required* to match.
  *
  * Fixtures use obviously fake Okta ids (`00u…`, `00g…`, `0pr…`).
  */
@@ -89,12 +85,9 @@ const unevaluableRule = (id: string, name: string): MembershipRule => ({
 
 /**
  * One path's answer about one person in one group, reduced to the three things a
- * screen actually shows: manual vs rule-managed, which rules it is willing to
- * *name*, and whether it is presenting a deduction rather than a fact.
- *
- * Comparing at this level is the point — it is what a user would notice flipping
- * between the two screens, and it is invariant to how either path is structured
- * internally.
+ * screen shows: manual vs rule-managed, which rules it will *name*, and whether it
+ * is presenting a deduction rather than a fact — what a user would notice flipping
+ * between the two screens.
  */
 interface Verdict {
   managed: 'rule' | 'manual';
@@ -121,10 +114,9 @@ function userViewVerdict(
 }
 
 /**
- * The group view's verdict for the *same* person, obtained by summarizing a
- * one-member group. With a single member the aggregate breakdown **is** that
- * member's classification, which is what lets the real production function be
- * compared against the user path without a bespoke per-member shim.
+ * The group view's verdict for the *same* person, by summarizing a one-member
+ * group: with a single member the aggregate breakdown **is** that member's
+ * classification, so the real production function is compared with no shim.
  */
 function groupViewVerdict(
   identity: GroupIdentity,
@@ -303,14 +295,10 @@ describe('attribution parity between the group view and the user view', () => {
 });
 
 /**
- * **The amendment (ADR-0031).** ADR-0020's contract keyed the permitted
- * divergence on `readEmbeddedGroupRules` returning `unknown`, because that was
- * the only state the user path could ever see. The per-row "Prove it" action
- * changes that predicate: the user path can now obtain Okta's own answer for one
+ * The per-row "Prove it" action lets the user path obtain Okta's own answer for one
  * membership, on demand, from
- * `GET /api/v1/groups/{groupId}/users/{userId}/group-rules`.
- *
- * The contract that replaces it is stricter, not looser:
+ * `GET /api/v1/groups/{groupId}/users/{userId}/group-rules`. The contract that
+ * covers it is stricter, not looser:
  *
  * > Where Okta asserted nothing, the two paths still agree exactly. Where Okta
  * > asserted something, they diverge **until the user path is proven**, and a
@@ -320,7 +308,7 @@ describe('attribution parity between the group view and the user view', () => {
  * `interpretGroupRules` the endpoint response goes through in production, so a
  * scenario cannot claim an answer Okta's own three-state reading would not give.
  */
-describe('attribution parity after an explicit per-row proof (ADR-0031)', () => {
+describe('attribution parity after an explicit per-row proof', () => {
   /**
    * The user view's verdict once a reader has proven one row: the heuristic still
    * ran, but Okta's answer is attached as provenance and that is what the surface

@@ -1,20 +1,13 @@
 /**
  * `useCreateFeedingRule` — the Group Detail rung's create-a-feeding-rule state machine.
  *
- * Mocked at the `useOktaApi` facade (docs/testing.md) for the one write. What is
- * pinned here is what this hook adds on top of the already-tested
- * `createGroupRule` POST: the
- * payload it builds, the draft checks that gate the confirm, the deliberate
- * refusal to gate on an expression this panel merely cannot parse, and the
- * success step's created-rule handles.
+ * Mocked at the `useOktaApi` facade for the one write. What is pinned is what this hook
+ * adds on top of the already-tested `createGroupRule` POST: the payload it builds, the
+ * draft checks that gate the confirm, the refusal to gate on an expression this panel
+ * merely cannot parse, and the success step's created-rule handles.
  *
- * Rules-cache invalidation is no longer this hook's to make (ADR-0064) — it
- * happens inside the write — so the two assertions that used to live here are
- * retargeted onto `useOktaApi/ruleWrites.test.ts`: "drops the org-wide rules
- * cache once the write lands" and "leaves it alone when Okta rejects the
- * create".
- *
- * Fixtures use fake placeholders (`00gFAKE…`, `0prFAKE…`) only.
+ * Rules-cache invalidation happens inside the write, and is pinned in
+ * `useOktaApi/ruleWrites.test.ts`.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
@@ -183,9 +176,9 @@ describe('useCreateFeedingRule', () => {
   });
 
   /*
-    ADR-0017: this panel parses a documented *subset* of Okta EL, so "we could
-    not read that" is a fact about the panel, never a verdict on the rule.
-    Reporting it must not turn into refusing to write it.
+    This panel parses a documented *subset* of Okta EL, so "we could not read that" is a
+    fact about the panel, never a verdict on the rule. Reporting it must not turn into
+    refusing to write it.
   */
   describe('the expression check', () => {
     it('notices an expression it cannot parse without blocking the write', () => {
@@ -309,8 +302,8 @@ describe('useCreateFeedingRule — announcing the create to the open pane', () =
     const { result, setOnCreated } = renderWithCallback(onCreated);
     draft(result);
 
-    // The Group Detail rung withdraws it while its tab is hidden (ADR-0018), so
-    // a create that resolves after the reader switched tabs issues no follow-up read.
+    // The Group Detail rung withdraws it while its tab is hidden, so a create that
+    // resolves after the reader switched tabs issues no follow-up read.
     setOnCreated(undefined);
     await act(async () => {
       await result.current.confirm();

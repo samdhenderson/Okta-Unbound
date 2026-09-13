@@ -45,11 +45,7 @@ const MEMBERSHIPS: GroupMembership[] = [
   },
 ];
 
-/**
- * The row's whole model is derived, never hand-built — this goes through the real
- * `summarizeAppSources` so a story cannot express a row the pane could not
- * produce.
- */
+/** Derived through the real `summarizeAppSources`, so a story cannot express a row the pane could not produce. */
 const rowFor = (app: UserAppAssignment) => summarizeAppSources([app], MEMBERSHIPS).rows[0];
 
 /** `scope: 'USER'` alone: Okta reports a direct assignment and credits no group. */
@@ -108,22 +104,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'One app assignment: which app, how Okta says it was granted, and — once known — which ' +
-          'group grants it.\n\n' +
-          '**A `Direct` badge and a `Through {group}` line are not in tension.** Okta reports a ' +
-          'single scope per app-user and prefers `USER` when a user is both directly assigned *and* ' +
-          'in an assigned group, so `Direct` can only mean "there is a direct assignment" — never ' +
-          '"direct only". A row carrying both states both, which is the thing the comparison view ' +
-          'could never express (ADR-0020).\n\n' +
-          '**An absent source is spelled out.** With no group known the second line is not blank: ' +
-          'it is the caveat `AppScopeIndicator` owns for that state, rendered *italic*, so a stated ' +
-          'absence never reads with the weight of a stated fact.\n\n' +
-          'The row takes an `AppSourceRow` and owns no I/O at all, which is the structural guarantee ' +
-          'that scrolling a long list cannot start work.\n\n' +
-          "Three of `AppScopeIndicator`'s four states are reachable here — `notCompared` is " +
-          'comparison-only (two users, one loaded scope) and is excluded from `AppSourceState` at ' +
-          'the type level rather than left as an unreachable branch.\n\n' +
-          '**Related internals:** [Components](?path=/docs/internals-components--docs)',
+          'One app assignment: which app, how Okta says it was granted, and — once known — which group grants it. The row takes an `AppSourceRow` and owns no I/O at all, so scrolling a long list cannot start work.\n\n' +
+          'A `Direct` badge and a `Through {group}` line are not in tension: Okta reports one scope per app-user and prefers `USER`, so `Direct` means "there is a direct assignment", never "direct only". With no group known the second line states the absence in italic rather than going blank.',
       },
     },
   },
@@ -175,10 +157,9 @@ export const Direct: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Direct')).toBeInTheDocument();
-    // Even alone, the badge refuses exclusivity in its caveat. The sentence is
-    // read from the copy table that owns it rather than retyped here, so the
-    // story cannot drift from `AppScopeIndicator`'s vocabulary; it legitimately
-    // rides on more than one node, so this asserts that it is stated — not where.
+    // Read from the copy table rather than retyped, so the story cannot drift from
+    // `AppScopeIndicator`'s vocabulary. It rides on more than one node, so this
+    // asserts the caveat is stated — not where.
     expect(canvas.getAllByTitle(APP_SOURCE_COPY.USER.caveat).length).toBeGreaterThan(0);
   },
 };
@@ -212,20 +193,14 @@ export const SourceUnknown: Story = {
   },
 };
 
-/**
- * `GROUP` scope and **no group named**. The second line states the non-answer in
- * italic rather than saying "Direct", and no grantor is invented to fill it.
- */
+/** `GROUP` scope and no group named: the second line states the non-answer rather than inventing a grantor. */
 export const UnresolvedSource: Story = {
   args: { row: viaUnnamedGroup },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Via group')).toBeInTheDocument();
-    // The non-answer is stated, in the words `appSourceSummary` owns — read from
-    // the table rather than retyped, so a copy edit there cannot leave this story
-    // asserting a sentence the pane no longer says. It legitimately appears more
-    // than once (truncated on the row, on the badge's `title`, in full inside the
-    // collapsed disclosure), so this asserts that it is stated — not where.
+    // Read from the table `appSourceSummary` owns rather than retyped. It appears
+    // in several places, so this asserts the non-answer is stated — not where.
     expect(canvas.getAllByText(APP_SOURCE_COPY.GROUP.caveat).length).toBeGreaterThan(0);
     await expect(canvas.queryByText(/^Through /)).toBeNull();
   },
@@ -240,10 +215,7 @@ export const PrivilegedApp: Story = {
   },
 };
 
-/**
- * The disclosure opened: the caveat in full, the `Granted through` card naming
- * the group and how *that* group was itself granted, and the admin deep link.
- */
+/** The disclosure opened: the caveat in full, the `Granted through` card, and the admin deep link. */
 export const OpenDisclosure: Story = {
   args: { row: viaNamedGroup },
   play: async ({ canvasElement }) => {
@@ -265,10 +237,7 @@ export const WithoutOktaOrigin: Story = {
   args: { row: viaNamedGroup, oktaOrigin: null },
 };
 
-/**
- * The 360px floor. The app label truncates before the badge does — the source
- * verdict is the row's answer and must never be the thing that gets cut.
- */
+/** The 360px floor: the app label truncates before the badge does, because the badge is the row's answer. */
 export const Compact: Story = {
   args: { row: privileged },
   parameters: { viewport: { value: 'sidepanelCompact' } },

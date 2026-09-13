@@ -2,10 +2,10 @@
  * Tests for StatCard — the Overview stat tile.
  *
  * The interesting behaviour is the value cell: numbers are localized, strings pass
- * through verbatim, and `countUp` opts into the count-to interpolation. The count is
- * instant here because jsdom parses no stylesheet, so `useCountUp`'s motion probe
- * finds no `--dur-tell` — which is precisely the guarantee every other overview test
- * asserting a stat figure depends on, so it is pinned explicitly.
+ * through verbatim, and `countUp` opts into the count-to interpolation. The count
+ * is instant here because jsdom parses no stylesheet, so `useCountUp`'s motion
+ * probe finds no `--dur-tell` — a guarantee other overview tests depend on, so it
+ * is pinned explicitly.
  */
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';

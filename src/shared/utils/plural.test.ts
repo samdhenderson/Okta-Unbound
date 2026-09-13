@@ -1,10 +1,9 @@
 /**
  * Unit tests for the shared pluralisation helper.
  *
- * The subject is the boundary at one. Every private copy this module replaces
- * existed to stop a user-visible "of 1 applications", so the cases that matter
- * are 0, 1 and 2 — plus the irregular form that no `+ 's'` helper can express,
- * which is why `NounForms` exists at all.
+ * The subject is the boundary at one, so the cases that matter are 0, 1 and 2 —
+ * plus the irregular form no `+ 's'` helper can express, which is why
+ * `NounForms` exists.
  */
 import { describe, it, expect } from 'vitest';
 import { pluralSuffix, pluralNoun, pluralize, singularOf } from './plural';
@@ -25,9 +24,8 @@ describe('pluralNoun', () => {
   });
 
   it('uses the stated forms for an irregular noun', () => {
-    // The case a suffix-only helper cannot express, and the reason
-    // `AuthPoliciesTab` had hand-rolled its own: "1 Policies" would be the
-    // same defect this module exists to prevent, in a different surface.
+    // The case a suffix-only helper cannot express: "1 Policies" is the defect
+    // this module exists to prevent.
     const policy = { one: 'Policy', other: 'Policies' };
     expect(pluralNoun(1, policy)).toBe('Policy');
     expect(pluralNoun(0, policy)).toBe('Policies');

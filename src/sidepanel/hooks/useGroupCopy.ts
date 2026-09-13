@@ -144,9 +144,9 @@ export function useGroupCopy({
     setAddError(null);
   }, []);
 
-  // Deliberately does NOT clear addingGroupId: if an add is in flight when the user
-  // switches, every Add button stays disabled until it settles. This divergence from
-  // resetCopyState is characterized behavior — do not "unify" the two resets.
+  // Does NOT clear addingGroupId: if an add is in flight when the user switches,
+  // every Add button stays disabled until it settles. CHARACTERIZED: this
+  // divergence from resetCopyState is intended — do not "unify" the two resets.
   const resetForChangeUser = useCallback(() => {
     setAddedToContextIds(new Set());
     setAddedToComparedIds(new Set());

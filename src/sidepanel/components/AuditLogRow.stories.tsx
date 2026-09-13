@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import AuditLogRow from './AuditLogRow';
@@ -159,9 +159,7 @@ const meta = {
       description: {
         component:
           'One recorded action: what happened, its type, when — and, for a profile write whose prior values were captured, an **Undo** button.\n\n' +
-          'This replaces a hand-rolled disclosure (a `cursor-pointer` `<div>` with no `role` and no `aria-expanded`, an inline `<svg>` chevron, and a `<span>` wearing badge classes). Adding a real Undo control to that shape would have nested one interactive element inside another, so the row is rebuilt on shared `ListRow` + `IconButton` + `Badge`.\n\n' +
-          'Undo is **offered or absent**, never disabled: a disabled button with no explanation reads as a bug. The reason an entry cannot be undone is a quiet line inside the expanded body, where a sentence fits. An entry already undone wears `Undone`; one whose outcome was never confirmed wears `Outcome unknown` and is never offered a restore, because we cannot say what it set.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), [Types](?path=/docs/internals-types--docs)',
+          'Undo is offered or absent, never disabled; the reason an entry cannot be undone is a line inside the expanded body. An entry already undone wears `Undone`, and one whose outcome was never confirmed wears `Outcome unknown` and is never offered a restore.',
       },
     },
   },
@@ -221,10 +219,7 @@ export const Undoable: Story = {
   },
 };
 
-/**
- * A group removal. No Undo button at all — and the reason is stated in the body
- * rather than hidden behind a disabled control.
- */
+/** A group removal: no Undo button at all, with the reason stated in the body. */
 export const NotUndoable: Story = {
   args: { action: groupRemoval, isExpanded: true },
   play: async ({ canvasElement }) => {
@@ -244,10 +239,7 @@ export const Undone: Story = {
   },
 };
 
-/**
- * `Outcome unknown` — the write's transport threw, so it may or may not have
- * applied. Undo is withheld because we do not know what it set.
- */
+/** The write's transport threw, so undo is withheld — we cannot say what it set. */
 export const OutcomeUnknown: Story = {
   args: { action: partial, isExpanded: true },
   play: async ({ canvasElement }) => {
@@ -257,11 +249,7 @@ export const OutcomeUnknown: Story = {
   },
 };
 
-/**
- * Five attributes, two of whose prior values were never captured — those are
- * annotated in place rather than dropped, and the row is still undoable for the
- * other three.
- */
+/** Two prior values were never captured: they are annotated in place, and the other three still restore. */
 export const MixedRestorability: Story = {
   args: { action: profileUpdateMixed, isExpanded: true },
   play: async ({ canvasElement }) => {
@@ -271,11 +259,7 @@ export const MixedRestorability: Story = {
   },
 };
 
-/**
- * A rule consolidation. The `switch` this row's body was ported from had no
- * branch for this type, so it opened to nothing; the branch was added rather
- * than inherited.
- */
+/** A rule consolidation, with its created rule and its retired ones. */
 export const Consolidation: Story = {
   args: { action: consolidation, isExpanded: true },
   play: async ({ canvasElement }) => {
@@ -293,25 +277,41 @@ export const WithoutUndoHandler: Story = {
   },
 };
 
-/** The disclosure, driven from the chevron the way a reader opens it. */
+/**
+ * The disclosure wired to real state, so the chevron actually opens the body the
+ * way a reader does.
+ */
 export const OpeningTheDisclosure: Story = {
   args: { isExpanded: false },
-  play: async ({ args, canvasElement }) => {
+  render: (args) => {
+    const Harness = () => {
+      const [expanded, setExpanded] = useState(false);
+      return (
+        <AuditLogRow
+          {...args}
+          isExpanded={expanded}
+          onToggle={() => setExpanded((prev) => !prev)}
+        />
+      );
+    };
+    return <Harness />;
+  },
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole('button', {
       name: 'Show details for Updated department, title on Ada Lovelace',
     });
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(trigger);
-    await expect(args.onToggle).toHaveBeenCalledWith('action_profile');
+    await expect(
+      canvas.getByRole('button', {
+        name: 'Hide details for Updated department, title on Ada Lovelace',
+      }),
+    ).toHaveAttribute('aria-expanded', 'true');
   },
 };
 
-/**
- * The 360px floor, where the description, two badges, the time, Undo and the
- * chevron all compete for one row. The badge cluster wraps; the description
- * truncates rather than pushing the controls off.
- */
+/** The 360px floor: the badge cluster wraps and the description truncates rather than pushing the controls off. */
 export const Compact: Story = {
   args: { action: profileUpdateMixed },
   parameters: { viewport: { value: 'sidepanelCompact' } },

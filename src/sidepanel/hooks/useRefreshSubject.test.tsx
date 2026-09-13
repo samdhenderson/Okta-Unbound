@@ -1,19 +1,14 @@
 /**
- * The app-level refresh control's contract (ADR-0069 §2, §7).
+ * The app-level refresh control's contract. Two properties are pinned:
  *
- * Two things are pinned here, and the second matters more than the first.
+ * **The subject is whatever the panel is showing.** A rung claims the control while it is
+ * on screen and releases it when it is not, and the chrome acts on the claim rather than
+ * on any per-tab configuration.
  *
- * **The subject is whatever the panel is showing.** A rung claims the control
- * while it is on screen and releases it when it is not, and the chrome acts on
- * the claim rather than on any per-tab configuration.
- *
- * **A press invalidates exactly that rung's keys and no more.** Over-invalidation
- * is the expensive failure: `invalidate` takes a prefix, so one segment too few
- * turns "re-read this group" into a re-walk of the org, and nothing about that is
- * visible at the call site. Both cases below therefore assert the negative — the
- * entries that must *survive* — as well as the positive.
- *
- * Fixtures use only fake placeholders (`00gFAKE…`, `00uFAKE…`) per CLAUDE.md.
+ * **A press invalidates exactly that rung's keys and no more.** `invalidate` takes a
+ * prefix, so one segment too few turns "re-read this group" into a re-walk of the org,
+ * invisibly at the call site. Both cases assert the entries that must survive as well as
+ * the ones that must go.
  */
 import React from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -102,7 +97,7 @@ describe('the app-level refresh control', () => {
     expect(screen.getByRole('button', { name: 'Refresh Payments Team' })).toBeInTheDocument();
   });
 
-  it('ignores a rung that is mounted but not on screen (ADR-0018)', () => {
+  it('ignores a rung that is mounted but not on screen', () => {
     render(
       <>
         <Rung name="the rules list" run={() => {}} isActive={false} />

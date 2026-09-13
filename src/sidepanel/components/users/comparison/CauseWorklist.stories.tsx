@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import CauseWorklist from './CauseWorklist';
 import type { AccessCause } from './accessCause';
 import type { LeafClauseNode } from '../../../../shared/rules/explainExpression';
@@ -130,9 +130,8 @@ export const OnlyCannotDetermine: Story = {
 };
 
 /**
- * The rule this phase exists for: one `cannot-determine` row keeps its own visible
- * group beside a large `blocked-by-attribute` one. It is never folded in, and never
- * dropped for being short.
+ * One `cannot-determine` row keeps its own group beside a large `blocked-by-attribute`
+ * one: never folded in, never dropped for being short.
  */
 export const SingleCannotDetermineBesideLargeGroup: Story = {
   args: {
@@ -176,4 +175,16 @@ export const LongGroupName: Story = {
 /** Without `onViewClauses` the rows still show their evidence, but offer no jump. */
 export const WithoutClauseDeepLink: Story = {
   args: { onViewClauses: undefined },
+};
+
+/** The jump hands back the cause whose row it sits in, not merely the fact of a click. */
+export const OpeningTheClauseChecklist: Story = {
+  args: { causes: [blocked] },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Open clause checklist' }));
+    await expect(args.onViewClauses).toHaveBeenCalledWith(
+      expect.objectContaining({ groupId: '00gFAKE001' }),
+    );
+  },
 };

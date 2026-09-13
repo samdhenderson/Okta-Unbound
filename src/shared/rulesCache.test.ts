@@ -4,7 +4,7 @@
  * Drives every branch: hit / miss / lazy-expiry-evict / storage-error on each
  * accessor, and the group-filtering selectors. `chrome.storage.local` is the global
  * vi.fn() mock from `src/test/setup.ts`; time is pinned with fake timers so the TTL
- * math is deterministic. Behavior is pinned as-is; no production source changes.
+ * math is deterministic.
  *
  * Fixtures use only fake placeholders (`0prFAKE…`, `00gFAKE…`) per CLAUDE.md.
  */

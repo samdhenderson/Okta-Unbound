@@ -1,11 +1,7 @@
 /**
- * Tests for the group-cleanup operations' member fetch: zod validation at the
- * response boundary (ADR-0006) — malformed member rows are dropped leniently by
- * `parseOktaList`, so they can never reach the removal loop (where their missing
- * profile fields would crash the undo/audit bookkeeping).
- *
- * Fixtures use only fake placeholders (`00uFAKE…`, `00gFAKE…`, `example.com`)
- * per CLAUDE.md.
+ * Tests for the group-cleanup operations' member fetch: malformed member rows are
+ * dropped leniently by `parseOktaList`, so they can never reach the removal loop
+ * (where their missing profile fields would crash the undo/audit bookkeeping).
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createGroupCleanupOperations } from './groupCleanup';

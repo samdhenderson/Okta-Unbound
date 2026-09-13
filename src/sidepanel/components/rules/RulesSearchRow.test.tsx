@@ -1,11 +1,12 @@
 /**
  * @module sidepanel/components/rules/RulesSearchRow.test
- * @description Behavior of the Rules rung's search field and its filter disclosure.
+ * @description Behavior of the Rules rung's search field and its filter
+ * disclosure.
  *
- * The search case is retargeted verbatim from `RulesToolbar.test.tsx` — same query, same
- * controlled-input expectation — against the component that now owns the field (ADR-0022:
- * the unit was replaced, the suite followed it). The toggle cases are new, and cover the
- * control the split introduced.
+ * The search case is retargeted verbatim from `RulesToolbar.test.tsx` — same
+ * query, same controlled-input expectation — against the component that now owns
+ * the field. The toggle cases are new, and cover the control the split
+ * introduced.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -57,8 +58,8 @@ describe('RulesSearchRow filter disclosure', () => {
   });
 
   /*
-    The badge is the only trace of an applied filter once the panel is closed, which is
-    exactly the state in which a filter is silently shortening the list below.
+    The badge is the only trace of an applied filter once the panel is closed,
+    which is the state in which a filter silently shortens the list below.
   */
   it('states the applied-filter count in its name, and says nothing at zero', () => {
     const { unmount } = renderRow({ activeFilterCount: 0 });
@@ -66,8 +67,8 @@ describe('RulesSearchRow filter disclosure', () => {
 
     unmount();
     renderRow({ activeFilterCount: 2 });
-    // Not `Filters2`: the badge is a digit with nothing naming what it counts, so the
-    // accessible name spells it out and the badge itself is `aria-hidden`.
+    // Not `Filters2`: the badge is a bare digit, so the accessible name spells
+    // out what it counts and the badge itself is `aria-hidden`.
     expect(screen.getByRole('button', { name: 'Filters, 2 applied' })).toBeInTheDocument();
   });
 });

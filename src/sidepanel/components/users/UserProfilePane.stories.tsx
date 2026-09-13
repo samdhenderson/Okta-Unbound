@@ -128,11 +128,8 @@ const CONFIG: ProfileDisplayConfig = {
 };
 
 /**
- * The pane-level verbs, resting: editing is offered, nothing typed yet.
- *
- * The pane owns none of this. The draft, the diff and the write live in
- * `useProfileEdit`, and `Save` only *arms* the confirmation — the dialog belongs
- * to `UserDetailPanel`, so this component is renderable without one.
+ * The pane-level verbs, resting: editing is offered, nothing typed yet. The draft, the
+ * diff and the write live in `useProfileEdit`; `Save` only arms the confirmation.
  */
 const EDIT_CONTROLS: ProfileEditControls = {
   canEdit: true,
@@ -176,9 +173,8 @@ const EDIT_CELLS: Readonly<Record<string, AttributeEditCell>> = {
 };
 
 /**
- * Customization offered, not under way. The pane holds none of it: the gear only
- * switches the mode, and the draft lives in the editor until **Done** hands the
- * whole configuration back through `onCommit`.
+ * Customization offered, not under way: the gear only switches the mode, and the draft
+ * lives in the editor until Done hands the whole configuration back through `onCommit`.
  */
 const CUSTOMIZE_CONTROLS: ProfileDisplayCustomizeControls = {
   isCustomizing: false,
@@ -206,30 +202,15 @@ const meta = {
     docs: {
       description: {
         component:
-          'Replaces `UserProfileCard`, which was a data dump: two-column white-on-white tiles that **truncated** ' +
-          'the addresses and logins an admin came to read, hid every empty attribute so "does this org even ' +
-          'define X?" could not be answered, and hard-coded its own labels and section names.\n\n' +
-          "This pane's argument is different. **Attributes are the evidence group rules read to grant access**, " +
-          'so a `{n} rules` chip sits beside any value a currently *granting* rule consults — and the header ' +
-          'counts those separately from the plain attribute total. A rule that reads `department` but grants ' +
-          'this user nothing is deliberately not counted; see `profileRuleReads`.\n\n' +
-          "Everything else is the admin's: the categories, their order, the attributes inside them, the layout, " +
-          'and whether API names, rule chips and empty attributes show at all. Attributes filed under no ' +
-          'category — or under one that was deleted — collect in a final **Uncategorized** block that can never ' +
-          'silently vanish.\n\n' +
-          '`attributes`, `config` and `ruleReads` are props, not hooks: the pane renders and never fetches, ' +
-          'and it holds no configuration. `Save` only *arms* its confirmation, which `UserDetailPanel` ' +
-          'mounts.\n\n' +
-          '**Customizing the display happens here, in place.** The gear switches the pane into customize ' +
-          'mode, where `ProfileDisplayEditor` replaces the section list — so the categories being dragged ' +
-          'are the categories on screen, not a second copy of them in a dialog. The editor owns a local ' +
-          'draft and returns the **whole** configuration on Done; Cancel leaves nothing behind.\n\n' +
-          '**Editing** arrives the same way. `edit` carries the pane-level verbs and `cells` carries one entry ' +
-          'per attribute that has a control; an attribute with no cell renders exactly as it does in read ' +
-          'mode, which is what keeps the no-truncation contract a property of the file rather than of a ' +
-          'branch. The Edit button is **absent** rather than disabled when nothing on the profile can be ' +
-          'edited.\n\n' +
-          '**Related internals:** [Components](?path=/docs/internals-components--docs)',
+          "The user's attributes, in the admin's own categories and order. Attributes are the " +
+          'evidence group rules read to grant access, so a `{n} rules` chip sits beside any ' +
+          'value a currently *granting* rule consults. Anything filed under no category collects ' +
+          'in a final **Uncategorized** block that can never silently vanish.\n\n' +
+          '`attributes`, `config` and `ruleReads` are props, not hooks: the pane renders, never ' +
+          'fetches, and holds no configuration. The gear switches it into customize mode in ' +
+          'place, and `edit` adds the pane-level edit verbs with one `cells` entry per editable ' +
+          'attribute — an attribute with no cell renders exactly as it does in read mode. Both ' +
+          'the Edit button and the gear are absent, never disabled, when they have nothing to do.',
       },
     },
   },
@@ -265,10 +246,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The default `rows` layout: a label column, then a wrapping value. The long
- * street address and login wrap in full rather than being clipped, `Engineering`
- * carries its `2 rules` chip, `Cost Center` collects in Uncategorized, and the
- * hidden `state` attribute is simply not there.
+ * The default `rows` layout: a label column, then a wrapping value. `Engineering`
+ * carries its `2 rules` chip, `Cost Center` collects in Uncategorized, and the hidden
+ * `state` attribute is simply not there.
  */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
@@ -316,9 +296,8 @@ export const ApiNames: Story = {
 };
 
 /**
- * `showEmpty` on: `Display Name` and `Second Email` appear with an em dash. This is
- * the state that answers "does this org define the attribute at all?", which the
- * card this replaced could not.
+ * `showEmpty` on: `Display Name` and `Second Email` appear with an em dash — the state
+ * that answers "does this org define the attribute at all?".
  */
 export const ShowingEmptyAttributes: Story = {
   args: { config: { ...CONFIG, showEmpty: true } },
@@ -380,11 +359,7 @@ export const Loading: Story = {
   args: { isLoading: true },
 };
 
-/**
- * The 360px floor, which is where the defect this pane fixes was worst: the long
- * login and the 58-character street address wrap in full instead of being cut off
- * with no way to see the rest.
- */
+/** The 360px floor: the long login and street address wrap in full rather than clipping. */
 export const Narrow: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
   play: async ({ canvasElement }) => {
@@ -417,9 +392,8 @@ export const Editable: Story = {
 };
 
 /**
- * A profile with nothing editable — every attribute read-only, externally
- * mastered, or absent from the org's schema. The button is **gone**, not
- * disabled: there would be no controls behind it and no lock reasons to explain.
+ * A profile with nothing editable. The button is gone, not disabled: there would be no
+ * controls behind it and no lock reasons to explain.
  */
 export const NothingEditable: Story = {
   args: { edit: { ...EDIT_CONTROLS, canEdit: false } },
@@ -433,9 +407,8 @@ export const NothingEditable: Story = {
 };
 
 /**
- * Edit mode with one attribute drafted. `department` is a text field holding the
- * new value, `id` says why it is locked, and every attribute without a cell —
- * the whole Contact & locale block — renders exactly as it does in read mode.
+ * Edit mode with one attribute drafted: `department` is a text field holding the new
+ * value, `id` says why it is locked, and every attribute without a cell is untouched.
  */
 export const Editing: Story = {
   args: {
@@ -460,9 +433,8 @@ export const Editing: Story = {
 };
 
 /**
- * Edit mode at the 360px floor. The header's three-control cluster wraps onto its
- * own row rather than squeezing the summary sentence, and each control fills the
- * value column beside its label.
+ * Edit mode at the 360px floor: the header's control cluster wraps onto its own row
+ * rather than squeezing the summary sentence.
  */
 export const EditingNarrow: Story = {
   args: {
@@ -477,13 +449,9 @@ export const EditingNarrow: Story = {
 // ---------------------------------------------------------------------------
 
 /**
- * Customize mode: the section list is replaced in place by `ProfileDisplayEditor`,
- * the header carries a `Customizing display` badge instead of Edit and the gear,
- * and the editor's own footer holds Reset to default / Cancel / Done.
- *
- * The filter box stays, because there it is a *find*. The `Used by rules` pill
- * does not carry in — an editor that could only file the attributes some rule
- * happens to read would silently refuse to file the rest.
+ * Customize mode: `ProfileDisplayEditor` replaces the section list in place, the header
+ * carries a `Customizing display` badge instead of Edit and the gear, and the editor's
+ * footer holds Reset to default / Cancel / Done.
  */
 export const Customizing: Story = {
   args: {

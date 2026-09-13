@@ -28,14 +28,7 @@ interface TextareaProps {
   className?: string;
 }
 
-/**
- * The shared controlled multi-line input. Prefer this over a raw `<textarea>`.
- *
- * @example
- * ```tsx
- * <Textarea label="Notes" value={notes} onChange={setNotes} rows={6} />
- * ```
- */
+/** The shared controlled multi-line input. Prefer this over a raw `<textarea>`. */
 const Textarea: React.FC<TextareaProps> = ({
   value,
   onChange,

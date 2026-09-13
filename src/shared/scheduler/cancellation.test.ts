@@ -1,11 +1,9 @@
 /**
  * Tests for the shared cancellation primitive.
  *
- * `OperationCancelledError` is the single typed error used to signal that a
- * long-running operation (or a queued request) was cancelled by the user, and
- * `createCancellation()` is a tiny mutable token: operations poll it between
- * iterations so a cancel trips them promptly instead of relying on stale React
- * closures.
+ * `OperationCancelledError` is the single typed error signalling that an
+ * operation (or a queued request) was cancelled, and `createCancellation()` is
+ * the mutable token operations poll between iterations.
  */
 import { describe, it, expect } from 'vitest';
 import { OperationCancelledError, createCancellation } from './cancellation';

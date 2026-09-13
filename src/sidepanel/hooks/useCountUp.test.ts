@@ -1,19 +1,12 @@
 /**
- * Tests for useCountUp — the stat-card "count to" interpolator, and the
- * `justResolved` flag a card renders as a brief success tint (ADR-0046).
+ * Tests for useCountUp — the stat-card "count to" interpolator and the
+ * `justResolved` flag a card renders as a brief success tint.
  *
- * Three shapes are exercised. First the **instant** path, which is what jsdom gets
- * for free (no stylesheet, so the `--dur-tell` capability probe finds nothing) and
- * what every other unit test in the repo therefore relies on: the hook must yield
- * the final number in the same render the target changes, not one commit later.
- * Then the **animated** path, enabled by declaring the token on
- * `document.documentElement` and driven by a hand-pumped `requestAnimationFrame`,
- * to pin that the count starts at zero, moves monotonically, lands exactly on the
- * target, and — the rule that keeps the Overview from looking like a slot machine —
- * does not restart when the component re-renders with an unchanged target. Then
- * **`justResolved`**, driven by a real (faked) timer rather than the rAF clock,
- * since it clears on a plain `setTimeout` independent of whether the digits
- * themselves animate.
+ * Three shapes: the **instant** path jsdom gets for free (no stylesheet, so the
+ * `--dur-tell` probe finds nothing), where the final number must arrive in the
+ * same render the target changes; the **animated** path, enabled by declaring
+ * the token and pumping `requestAnimationFrame` by hand; and `justResolved`,
+ * driven by faked timers since it clears on a plain `setTimeout`.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';

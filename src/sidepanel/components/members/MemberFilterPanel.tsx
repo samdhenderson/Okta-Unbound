@@ -3,18 +3,13 @@
  * @description Expandable panel of status, MFA-factor, and sort controls for the member list.
  *
  * Presentational: it reflects the active {@link MemberFilter} set into pressed
- * pill states and reports every change (status toggles, per-factor has/missing
- * modes, quick MFA counts, sort field/direction) via callbacks. Hosts the MFA
- * scan trigger inline — scanning lives here, next to the factor filters it
- * enables — and the factor controls stay hidden until scan results are supplied.
+ * pill states and reports every change via callbacks. The MFA scan trigger is
+ * inline, next to the factor filters it enables, and the factor controls stay
+ * hidden until scan results are supplied.
  *
- * ## The active-filter chips are not here
- *
- * They used to head this panel, which put the answer to "what is filtering this
- * list?" *inside* the thing you have to open to find out. The chips now sit in
- * the explorer's always-visible control line ({@link ActiveFilterChips}), and
- * this panel keeps only the controls. A filter you cannot see is worse than a
- * control you cannot reach.
+ * The active-filter chips are **not** here: they sit in the explorer's
+ * always-visible control line ({@link ActiveFilterChips}), so the answer to
+ * "what is filtering this list?" is not inside the thing you open to find out.
  */
 import React from 'react';
 import type { MemberMfaResult, MfaScanStatus } from '../../../shared/types';

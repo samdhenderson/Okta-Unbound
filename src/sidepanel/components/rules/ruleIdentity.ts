@@ -2,33 +2,22 @@
  * @module sidepanel/components/rules/ruleIdentity
  * @description Turns a group rule into the header's identity descriptor.
  *
- * The third of ADR-0032 §2's per-entity builders, beside `groupIdentity` and
- * `userIdentity`: a `FormattedRule` in, plain data out, no JSX and no `oktaOrigin`. That
- * purity is what lets the badge choice, the pluralisation and — the part worth testing —
- * the omission rules be checked without rendering anything.
+ * The third per-entity builder, beside `groupIdentity` and `userIdentity`: a
+ * `FormattedRule` in, plain data out, no JSX and no `oktaOrigin`, so the badge
+ * choice, the pluralisation and the omission rules are testable without
+ * rendering.
  *
- * ## Two decisions this file makes
+ * **Only `ACTIVE` is a quiet dot; the other two take the badge.** A paused rule
+ * is not `danger`, but it is the fact a reader most needs off the header, so it
+ * takes `warning`. `INVALID` is what the `danger` reservation was written for,
+ * and is why this is a switch rather than an `isPaused = status !== 'ACTIVE'`
+ * flag (D-085) — that flag gave a rule Okta can no longer evaluate the
+ * **Paused** badge, asserting a decision no admin made. The word and treatment
+ * come from {@link shared/ruleUtils.ruleStatusBadge}.
  *
- * **Only `ACTIVE` is a quiet dot; the other two take the badge.** ADR-0032 §2 reserves the
- * header's trailing badge for `danger` and demotes everything else into the identity row.
- * A paused rule is not `danger` — nothing is broken — but it is the fact a reader most
- * needs off the header, because every other number on the page describes what the rule
- * *would* do and the status says whether it is doing it. So it takes the badge as
- * `warning`, and an active rule takes none: the normal case does not need announcing.
- * `INVALID` is the status the `danger` reservation was written for, and it is the reason
- * this decision is now a switch rather than an `isPaused = status !== 'ACTIVE'` flag
- * (D-085): that flag handed a rule Okta can no longer evaluate the **Paused** badge,
- * asserting a decision no admin made. Its word and treatment come from
- * {@link shared/ruleUtils.ruleStatusBadge}, so the detail header and the rule's card
- * cannot drift apart on what a broken rule is called.
- *
- * **There is no `link`.** {@link shared/utils/oktaUrl.OktaAdminTarget} is
- * `'group' | 'user' | 'app'`, and Okta's Admin Console has no per-rule route — the best
- * available target is the org's rules *list*, which is not this rule. ADR-0032 §2a's rule
- * applies: a fact the builder cannot answer is omitted, never approximated. The generic
- * `/admin/groups#rules` anchor still exists on the detail view, where it is labelled as
- * what it is; putting it behind the header's "open in Okta" affordance would promise a
- * deep link into this rule and deliver a search page.
+ * **There is no `link`.** Okta's Admin Console has no per-rule route, and a fact
+ * the builder cannot answer is omitted rather than approximated. The generic
+ * `/admin/groups#rules` anchor stays on the detail view, labelled as what it is.
  */
 import type { FormattedRule } from '../../../shared/types';
 import { ruleStatusBadge } from '../../../shared/ruleUtils';
@@ -40,12 +29,11 @@ import type {
 import { getRelativeTime } from '../../../shared/utils/dateFormat';
 
 /**
- * The header's trailing badge for a rule's status, or `undefined` when the status
- * belongs in the identity row instead.
+ * The header's trailing badge for a rule's status, or `undefined` when the
+ * status belongs in the identity row instead.
  *
- * Exhaustive over the status union on purpose: a fourth Okta status becomes a compile
- * error here rather than silently inheriting whichever arm a ternary happened to
- * default to (D-085).
+ * Exhaustive over the status union on purpose: a fourth Okta status becomes a
+ * compile error here rather than inheriting a ternary's default arm (D-085).
  *
  * @param status - The rule's status exactly as Okta reported it.
  * @returns The badge to render beside the title, or `undefined` for `ACTIVE`.
@@ -83,15 +71,13 @@ const metric = (
 /**
  * Build the header identity descriptor for a group rule.
  *
- * Rows are identity, then counts, then timestamps — the same three-row convention the
- * group and user builders use, so a reader moving between detail rungs finds the same
- * kind of fact in the same place.
+ * Rows are identity, then counts, then timestamps — the same three-row
+ * convention the group and user builders use.
  *
- * Every count is **omitted at zero** rather than shown as `0`, per ADR-0032 §2a. The
- * distinction is meaningful for all three: a rule with no target groups assigns nobody
- * anywhere and is a different object from one that assigns to two; a rule reading no
- * `user.*` attribute matches on something else entirely; and "0 conflicts" is the state
- * every rule is in most of the time, which is exactly the fact that does not need a row.
+ * Every count is **omitted at zero** rather than shown as `0`: a rule with no
+ * target groups is a different object from one that assigns to two, a rule
+ * reading no `user.*` attribute matches on something else, and "0 conflicts" is
+ * the state most rules are in most of the time.
  *
  * @param rule - The formatted rule to describe.
  * @returns The descriptor `PageHeader` renders through `EntityIdentity`.
@@ -134,9 +120,8 @@ export function ruleIdentity(rule: FormattedRule): EntityIdentityDescriptor {
     );
   }
 
-  // `getRelativeTime` returns `null` for an absent or unparseable timestamp, and a row
-  // reading "Updated null" is worse than no row — so the null is what gates the fact,
-  // not merely the presence of the field.
+  // `getRelativeTime` returns `null` for an absent or unparseable timestamp, so
+  // the null gates the fact, not merely the presence of the field.
   const timestamps: IdentityRow = [];
   const updated = getRelativeTime(rule.lastUpdated);
   if (updated) timestamps.push({ kind: 'text', icon: 'clock', text: `Updated ${updated}` });

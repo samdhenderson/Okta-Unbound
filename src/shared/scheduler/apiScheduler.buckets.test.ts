@@ -1,22 +1,12 @@
 /**
  * Tests for per-bucket rate-limit gating.
  *
- * Okta enforces its quotas per endpoint family, so `/api/v1/apps` can be
- * exhausted while `/api/v1/groups` still has its full budget. The scheduler used
- * to hold **one** cooldown and check only the head of the queue against it,
- * which meant an app fan-out running low stalled every unrelated request behind
- * it for the full cooldown.
+ * A bucket Okta has reported on answers for itself, so a healthy family runs
+ * while an exhausted one waits. A bucket Okta has said **nothing** about falls
+ * back to the most-restrictive observation anywhere, since an unobserved family
+ * has no budget of its own to plead.
  *
- * These pin both halves of the replacement, and the seam between them. A bucket
- * Okta has reported on answers for itself, so a healthy family runs while an
- * exhausted one waits. A bucket Okta has said **nothing** about falls back to
- * the most-restrictive observation anywhere — not because that is the real
- * constraint, but because an unobserved family has no budget of its own to
- * plead, and that fallback is what keeps this from ever being weaker than the
- * single cooldown it replaced.
- *
- * The scheduler dispatches via `chrome.tabs.sendMessage` on a 50ms loop, so
- * these run under real timers like their sibling suites.
+ * The scheduler dispatches on a 50ms loop, so these run under real timers.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ApiScheduler } from './apiScheduler';
@@ -69,10 +59,8 @@ afterEach(() => {
 
 describe('ApiScheduler per-bucket gating', () => {
   it('lets a healthy bucket through while an exhausted one cools down', async () => {
-    // Apps is nearly gone (2%); groups is untouched (95%). Both families are
-    // primed, because only an *observed* bucket answers for itself — that is
-    // precisely the distinction under test, and the unobserved case is covered
-    // by the global-backstop test below.
+    // Apps is nearly gone (2%); groups is untouched (95%). Both are primed,
+    // because only an *observed* bucket answers for itself.
     sendMessage.mockImplementation(respondPerBucket({ '/api/v1/apps': 2, '/api/v1/groups': 95 }));
     scheduler = new ApiScheduler({ maxRetries: 0 });
 
@@ -119,8 +107,8 @@ describe('ApiScheduler per-bucket gating', () => {
     await scheduler.scheduleRequest('/api/v1/groups?limit=200', 'GET', undefined, 1, 'high');
     await scheduler.scheduleRequest('/api/v1/apps?limit=200', 'GET', undefined, 1, 'high');
 
-    // The apps request is enqueued FIRST and at a HIGHER priority. Priority
-    // order is untouched — it is skipped only because its own bucket says no.
+    // The apps request is enqueued FIRST and at a HIGHER priority: it is
+    // skipped only because its own bucket says no.
     void scheduler
       .scheduleRequest('/api/v1/apps/0oaFAKE1/users?limit=200', 'GET', undefined, 1, 'high')
       .catch(() => {});

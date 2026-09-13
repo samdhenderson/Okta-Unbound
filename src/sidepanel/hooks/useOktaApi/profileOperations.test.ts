@@ -7,10 +7,6 @@
  * have issued **zero** requests, and `'failed'` (Okta said no) must stay distinct
  * from `'unknown'` (the call threw and the write may have applied).
  *
- * The `getUserProfileSchema` block moved here verbatim with the operation itself
- * when it was split out of `userOperations` — same assertions, new home.
- *
- * Fixtures use only fake placeholders (`00uFAKE…`, `example.okta.com`) per CLAUDE.md.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createProfileOperations, assertNoExcludedKeys } from './profileOperations';
@@ -293,7 +289,7 @@ describe('getUserProfileSchema', () => {
               properties: {
                 login: { title: 'Username', type: 'string' },
                 // Not an object at all — the one attribute is dropped, the
-                // inventory is not (ADR-0006: degrade, never fail closed).
+                // inventory is not.
                 broken: 'nonsense',
                 alsoBroken: { title: 42 },
               },

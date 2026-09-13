@@ -1,13 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import JumpBar from './JumpBar';
 import type { JumpResult, UseJumpResolverResult } from '../../hooks/useJumpResolver';
 
-/**
- * A frozen resolver state. `JumpBar` is presentational — every rule about what
- * costs a request lives in `useJumpResolver` — so the stories dictate a state
- * rather than driving the real hook.
- */
+/** A frozen resolver state — `JumpBar` is presentational, so stories dictate state rather than driving the hook. */
 const jumpState = (over: Partial<UseJumpResolverResult> = {}): UseJumpResolverResult => ({
   query: '',
   setQuery: fn(),
@@ -45,24 +41,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Home tab’s first region: one input that **resolves** an id or **searches** names and ' +
-          'emails. The distinction is the whole point — an admin usually already has the id, and a name ' +
-          'search cannot match one.\n\n' +
+          "The Home tab's first region: one input that **resolves** an id or **searches** names and emails. The distinction is the whole point — an admin usually already has the id, and a name search cannot match one.\n\n" +
           '| Input | Before Enter | On Enter |\n' +
           '| --- | --- | --- |\n' +
           '| A well-formed id | nothing | one local lookup; a request only on a miss |\n' +
           '| 3+ characters of a name | one debounced search | re-runs it immediately |\n' +
           '| 0–2 characters | nothing | nothing |\n\n' +
-          'The footnote reports what the resolution **actually cost**. Groups, rules and apps are ' +
-          'already in the local org snapshot (ADR-0040), so those resolve at zero requests; users are ' +
-          'deliberately not stored (ADR-0040 §5), so a user id always costs one. The design specified a ' +
-          'fixed "1 request", which the snapshot makes untrue about half the time — a cost line that is ' +
-          'sometimes wrong is worse than none.\n\n' +
-          'There is no explanatory line under the field. It sat between the bar and its results, ' +
-          'pushing the rest of Home down to describe a distinction the placeholder states and the ' +
-          'bar demonstrates on first use.\n\n' +
-          'Rows rise in via `.rise-in-stagger`, the app’s existing CSS-only stagger. No raw `ms` or ' +
-          'inline `cubic-bezier()` reaches shipped code.',
+          'The footnote reports what the resolution actually cost: groups, rules and apps sit in the local org snapshot and resolve at zero requests, while users are never stored, so a user id always costs one.',
       },
     },
   },
@@ -86,10 +71,7 @@ type Story = StoryObj<typeof meta>;
 /** Resting state. The placeholder names what the field reaches; nothing else does. */
 export const Idle: Story = {};
 
-/**
- * A well-formed id has been pasted, and — critically — **no request has been
- * issued**. Nothing happens until Enter.
- */
+/** A well-formed id has been pasted and no request has been issued; nothing happens until Enter. */
 export const IdTyped: Story = {
   args: { jump: jumpState({ query: '00gFAKE0000000000001', isIdQuery: true }) },
 };
@@ -99,24 +81,14 @@ export const Searching: Story = {
   args: { jump: jumpState({ query: 'engineering', mode: 'searching' }) },
 };
 
-/**
- * A *refining* search: the reader has typed further and a newer search is in
- * flight, but the rows from the previous one are still on screen. Unmounting
- * them here is what made the bar flash on every settle — the answers vanished
- * and the stagger replayed for a query still being typed. The spinner carries
- * the "newer answer coming" signal instead.
- */
+/** A refining search: a newer query is in flight, but the previous rows stay on screen and the spinner carries the "newer answer coming" signal. */
 export const SearchingOverResults: Story = {
   args: {
     jump: jumpState({ query: 'engineering', mode: 'searching', results: [GROUP, USER] }),
   },
 };
 
-/**
- * The design's "Resolving" state: an id returned the entity and the rules
- * touching it, each row labelled with the tab it opens. Resolved from the local
- * snapshot, so the footnote says **no request**.
- */
+/** An id returned the entity and the rules touching it, from the local snapshot — so the footnote says **no request**. */
 export const ResolvedFromSnapshot: Story = {
   args: {
     jump: jumpState({
@@ -149,10 +121,32 @@ export const SearchResults: Story = {
   },
 };
 
-/**
- * An app result in a build with no app navigation handler. The row keeps a real
- * route — "Open in Okta" — instead of rendering a control that refuses.
- */
+/** Pressing a result row opens that entity on its owning tab. */
+export const OpeningAResult: Story = {
+  args: {
+    jump: jumpState({ query: 'eng', mode: 'results', results: [GROUP, USER] }),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Engineering — open in/ }));
+    await expect(args.onSelect).toHaveBeenCalledWith(GROUP);
+  },
+};
+
+/** Clear empties the field through the resolver and returns focus to it. */
+export const ClearingTheField: Story = {
+  args: {
+    jump: jumpState({ query: 'eng', mode: 'results', results: [GROUP, USER] }),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
+    await expect(args.jump.clear).toHaveBeenCalled();
+    await expect(
+      canvas.getByRole('textbox', { name: 'Search groups, apps, users, rules' }),
+    ).toHaveFocus();
+  },
+};
+
+/** An app result with no in-panel destination: the row keeps a real route, "Open in Okta". */
 export const UnreachableKind: Story = {
   args: {
     canReach: (kind: JumpResult['kind']): boolean => kind !== 'app',
@@ -181,10 +175,7 @@ export const NoMatches: Story = {
   args: { jump: jumpState({ query: 'zzzz', mode: 'results' }) },
 };
 
-/**
- * Every search leg failed. An empty list would read as "nothing matched", which
- * is a different and wrong claim — so the bar says what actually happened.
- */
+/** Every search leg failed, which is a different claim from "nothing matched" — so the bar says so. */
 export const Failed: Story = {
   args: {
     jump: jumpState({

@@ -1,27 +1,18 @@
 /**
  * @module sidepanel/cache/appGroupSnapshot
  * @description Reads app→group assignments the org snapshot has already walked,
- * so a caller that needs them does not re-ask Okta for an answer sitting on disk.
+ * so a caller does not re-ask Okta for an answer sitting on disk.
  *
- * The `appGroups` collection is a fan-out: one `GET /api/v1/apps/{id}/groups`
- * per push-enabled app, refreshed every six hours (ADR-0040, `APP_GROUPS_SPEC`).
- * Its rows are keyed by the app id and the group id joined by
- * `SHARD_KEY_SEPARATOR` — the app id is composed in because Okta returns the
- * *group's* id as the assignment's id, so two apps assigning the same group
- * would otherwise collide. `splitShardedId` is the only thing that takes that
- * key apart; this module never parses it by hand.
+ * Rows are keyed by app id and group id joined by `SHARD_KEY_SEPARATOR`, because
+ * Okta returns the group's id as the assignment's id and two apps assigning the
+ * same group would otherwise collide. `splitShardedId` is the only thing that
+ * takes that key apart.
  *
- * ## What absence means here, and what it does not
- *
- * The snapshot walks this collection **only for apps Okta flags `GROUP_PUSH`**.
- * So an app with no rows is overwhelmingly likely to be an app nobody asked
- * about — not an app with no group assignments. Treating the two the same would
- * manufacture a confident "no group grants this" out of a question never put,
- * which is exactly the defect ADR-0020 removed from the attribution paths.
- *
- * The map this returns therefore carries **only apps that actually have rows**.
- * A caller reads it as: present → these are the assignments, free; absent →
- * unknown, ask Okta as before. There is no third state and no inference.
+ * The snapshot walks this collection only for apps Okta flags `GROUP_PUSH`, so an
+ * app with no rows is an app nobody asked about, not an app with no assignments.
+ * The returned map therefore carries only apps that have rows: present means these
+ * are the assignments, absent means unknown — ask Okta. There is no third state
+ * and no inference.
  */
 
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';

@@ -1,41 +1,19 @@
 /**
  * @module sidepanel/components/users/comparison/CauseWorklistRow
- * @description One row of the cause worklist: a group, the rule it hinges on, the
- * evidence, and the way into the full clause checklist.
+ * @description One row of the cause worklist: a group, the rule it hinges on, the evidence, and the way into the full clause checklist.
  *
- * Extracted from {@link module:sidepanel/components/users/comparison/CauseWorklist}
- * to keep both files under the ~300-line component bar. Pure: no I/O, no logging.
+ * Pure: no I/O, no logging. An undetermined row states its
+ * {@link UndeterminedReason} in the neutral palette, never `danger` or
+ * `warning` — nothing resolved to false, we simply could not tell.
  *
- * ## `cannot-determine` says why, and says it neutrally
+ * Every failing leaf renders through {@link ClauseLedgerClause}, the same
+ * presentation `ClauseLedger`'s tree view uses, which is what surfaces a clause's
+ * attribute reads and names group ids inside the expression text off the same
+ * resolver the group lists use.
  *
- * An undetermined row renders its {@link UndeterminedReason} as a sentence in the
- * neutral palette. It never borrows the `danger` or `warning` treatment: nothing
- * here resolved to false, and nothing is wrong — we simply could not tell.
- *
- * ## The clause text names its groups too
- *
- * A failing clause used to print `isMemberOfAnyGroup("00gFAKE1")` verbatim while
- * the group list directly above it named that very id. The evidence now goes
- * through {@link module:sidepanel/components/shared/RuleExpressionText} (inside
- * {@link module:sidepanel/components/shared/ClauseLedgerClause}), so both read
- * the same way, off the same resolver. An id neither the host nor the clause's
- * own references can name keeps its raw form.
- *
- * ## Each failing clause is a ledger clause
- *
- * Every failing leaf renders through {@link ClauseLedgerClause} — the same
- * clause presentation `ClauseLedger`'s own tree view uses — rather than a
- * bespoke line of `RuleExpressionText` plus a hand-rolled "Resolved value:"
- * caption. That is what surfaces a failing clause's attribute reads (`reads`):
- * the `user.department → "Sales"` line that answers "why does this user lack
- * this", which the flat presentation this replaced had no room for.
- *
- * ## Security
- *
- * `groupName`, `ruleName`, `expressionText`, `resolvedValue` and every attribute
- * read's `value` are untrusted, end-user-controllable tenant data and PII.
- * Rendered through React's escaping — never `dangerouslySetInnerHTML` — and
- * **never logged**; this module logs nothing.
+ * `groupName`, `ruleName`, `expressionText`, `resolvedValue` and attribute-read
+ * values are untrusted tenant data and PII: rendered through React's escaping,
+ * never logged.
  */
 import React from 'react';
 import { Button, ClauseLedgerClause, type GroupNameResolver } from '../../shared';
@@ -83,12 +61,9 @@ interface CauseWorklistRowProps {
   contextName?: string;
   /**
    * Optional per-prerequisite-group action — the "Add" that grants the group a
-   * failing `isMemberOf*` clause asks for.
-   *
-   * A render prop because only the host can turn a rule's group *reference* into
-   * something actionable: the rule names an id or a name, and granting it needs a
-   * real `OktaGroup` plus the copy hook's single-flight state. Returning `null`
-   * for a group the host cannot resolve is expected, and the row still names it.
+   * failing `isMemberOf*` clause asks for. A render prop because only the host
+   * can turn a rule's group *reference* into a real `OktaGroup`. Returning `null`
+   * for an unresolvable group is expected; the row still names it.
    */
   renderGroupAction?: (reference: ClauseGroupReference) => React.ReactNode;
   /**
@@ -98,21 +73,17 @@ interface CauseWorklistRowProps {
    */
   renderBlockingGroupAction?: (reference: ClauseGroupReference) => React.ReactNode;
   /**
-   * Turns a group id embedded in a rule condition into its name. Without it the
-   * row falls back to showing the raw id, as the Rules tab does.
-   *
-   * It names ids in **two** places: the prerequisite and blocking group lists,
-   * and the ids printed inside the failing clauses' own expression text.
+   * Turns a group id embedded in a rule condition into its name; without it the
+   * row shows the raw id. Names ids in both the group lists and the failing
+   * clauses' expression text.
    */
   resolveGroupName?: (groupId: string) => string | undefined;
 }
 
 /**
- * Every group reference of one polarity across a cause's failing clauses.
- *
- * Read off the clauses rather than the cause's own `blockingGroups`, which is
- * deliberately filtered down to the satisfied entries: the list needs the whole
- * excluded set so it can say how many others the rule excludes.
+ * Every group reference of one polarity across a cause's failing clauses. Read
+ * off the clauses, not the cause's `blockingGroups`, which is filtered to the
+ * satisfied entries — the list needs the whole excluded set to count the rest.
  */
 function referencesOfPolarity(
   cause: AccessCause,
@@ -126,8 +97,6 @@ function referencesOfPolarity(
 /**
  * One group on the worklist. Long group and rule names wrap rather than overflow,
  * and carry a `title` so the full value stays readable.
- *
- * @param props - See {@link CauseWorklistRowProps}.
  */
 const CauseWorklistRow: React.FC<CauseWorklistRowProps> = ({
   cause,
@@ -192,15 +161,9 @@ const CauseWorklistRow: React.FC<CauseWorklistRowProps> = ({
 );
 
 /**
- * A name for every group id this row can name, widest source first.
- *
- * The host's resolver knows the whole comparison's group inventory; the clause's
- * own references add the ones the *evaluator* matched, which is how a group
- * missing from that inventory can still be named. Neither is a fetch — both are
- * already in hand by the time the row renders.
- *
- * @param clause - The clause whose text is about to be printed.
- * @param resolveGroupName - The host's resolver, if it has one.
+ * A name for every group id this row can name, widest source first: the host's
+ * resolver knows the comparison's group inventory, and the clause's own
+ * references add the ones the evaluator matched. Neither is a fetch.
  */
 const clauseGroupNames =
   (clause: LeafClauseNode, resolveGroupName?: GroupNameResolver): GroupNameResolver =>
@@ -210,13 +173,7 @@ const clauseGroupNames =
       (reference) => reference.match === 'id' && reference.value === groupId,
     )?.matchedGroupName;
 
-/**
- * The failing-clause evidence, capped — the checklist jump carries the rest.
- *
- * Each leaf renders through {@link ClauseLedgerClause}, which is what surfaces a
- * clause's attribute reads (the `user.department → "Sales"` line) rather than
- * this row inventing its own "Resolved value:" caption.
- */
+/** The failing-clause evidence, capped — the checklist jump carries the rest. */
 const FailingClauses: React.FC<{
   clauses: readonly LeafClauseNode[];
   resolveGroupName?: GroupNameResolver;

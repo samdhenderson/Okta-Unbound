@@ -2,13 +2,9 @@
  * @module sidepanel/components/shared/CollapsibleSection
  * @description Bordered card whose header toggles the body open/closed.
  *
- * Manages its own open/closed state internally (uncontrolled), seeded by
- * `defaultOpen`. A chevron rotates and an optional count badge shows in the header.
- *
- * The body height animates via the shared `.disclose` grid wrapper
- * (`grid-template-rows: 0fr → 1fr`, no JS measurement), so children stay mounted
- * while collapsed — held out of the tab order and the accessible tree with
- * `inert` rather than unmounted.
+ * Uncontrolled, seeded by `defaultOpen`. The body height animates via the shared
+ * `.disclose` grid wrapper, so children stay mounted while collapsed — held out of
+ * the tab order and the accessible tree with `inert` rather than unmounted.
  */
 import React, { useId, useState } from 'react';
 
@@ -29,9 +25,6 @@ interface CollapsibleSectionProps {
 
 /**
  * A collapsible section with a clickable header that expands/collapses its body.
- * Open state is managed internally (uncontrolled). The header button carries
- * `aria-expanded`/`aria-controls` for the body region, whose height animates
- * rather than snapping.
  *
  * @example
  * ```tsx
@@ -75,13 +68,10 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           )}
         </div>
       </button>
-      {/*
-        `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the body
-        collapses to zero height without any JS measurement (and without toggling
-        `display`, which cannot be transitioned). Its direct child is the CSS-owned
-        clipping row — the padding lives one level further in so it is clipped with
-        the content instead of holding the row open.
-      */}
+      {/* `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the body
+          collapses with no JS measurement. Its direct child is the clipping row; the
+          padding lives one level further in so it is clipped rather than holding the
+          row open. */}
       <div id={bodyId} className="disclose" data-open={isOpen} inert={!isOpen || undefined}>
         <div>
           <div className="p-5">{children}</div>

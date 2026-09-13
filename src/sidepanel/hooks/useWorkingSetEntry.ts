@@ -3,22 +3,10 @@
  * @description Write side of the working set: the declarative recorder a detail
  * rung mounts to say "this is what is open".
  *
- * ## Why the rung, and not navigation
- *
- * The obvious homes for this are `NavigationContext` and `useViewStack`, and
- * both are wrong:
- *
- * - `NavigationContext` fires only on **cross-tab** jumps. Clicking a group row
- *   inside the Groups list — the common case by a distance — never touches it,
- *   so the working set would record only the entities you arrived at from
- *   somewhere else.
- * - `useViewStack` is generic over an opaque `TEntry`, so it cannot project
- *   `{ kind, id, name }` without a per-consumer projector anyway; its tests
- *   assert it has no side effects; and only two tabs have a stack at all.
- *
- * The rung is the one surface that knows all four facts at once — which kind,
- * which id, what it is called, and which pane you are reading. So it says so,
- * in two lines, and nothing in the navigation machinery changes.
+ * The rung records, not the navigation machinery: `NavigationContext` fires only
+ * on cross-tab jumps, and `useViewStack` is generic over an opaque `TEntry` and
+ * has no side effects by contract. The rung is the one surface that knows all
+ * four facts at once — kind, id, name, and which pane is open.
  */
 import { useEffect } from 'react';
 import { workingSetStore, type WorkingSetKind } from '../../shared/storage/workingSetStore';
@@ -40,17 +28,14 @@ export interface UseWorkingSetEntryOptions {
    */
   pane?: string;
   /**
-   * Whether to record. Pass the tab's `isActive`: tabs stay mounted (ADR-0018),
-   * so a hidden rung would otherwise keep re-asserting itself as "most recent"
-   * over whatever the reader is actually looking at.
+   * Whether to record. Pass the tab's `isActive`: tabs stay mounted, so a hidden
+   * rung would otherwise keep re-asserting itself as "most recent".
    */
   enabled?: boolean;
 }
 
 /**
  * Record the entity this rung has open, and keep its pane up to date.
- *
- * @param options - See {@link UseWorkingSetEntryOptions}.
  *
  * @example
  * ```ts
@@ -74,9 +59,8 @@ export function useWorkingSetEntry({
 }: UseWorkingSetEntryOptions): void {
   useEffect(() => {
     if (!enabled || !origin || !id) return;
-    // A nameless entity is one whose detail has not loaded yet. Recording it now
-    // would put a row on Home reading the raw id, and the write that follows a
-    // second later would be the one that fixed it — so wait for the name.
+    // A nameless entity has not loaded yet; recording it would put a raw id on
+    // Home for the second before the name arrives.
     if (!name) return;
     void workingSetStore.touch(origin, { kind, id, name, lastPane: pane });
   }, [origin, kind, id, name, pane, enabled]);

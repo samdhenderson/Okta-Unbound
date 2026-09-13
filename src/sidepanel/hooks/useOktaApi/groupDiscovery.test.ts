@@ -1,12 +1,7 @@
 /**
- * Tests for the read-only group discovery/search operations.
- *
- * These pin CURRENT behavior of {@link createGroupDiscoveryOperations}: the
- * `Link`-header pagination walk in `getAllGroups`, the first-page member-count
- * approximation, the cache-then-fetch rules lookup, and the lightweight search /
- * by-id lookups. The transport (`CoreApi`) is fully mocked, and every paginating
- * loop is fed a TERMINATING sequence (a page with a `rel="next"` link followed by
- * a page with none) so the loop always ends.
+ * Tests for the read-only group discovery/search operations. The transport
+ * (`CoreApi`) is fully mocked, and every paginating loop is fed a terminating
+ * sequence (a page with a `rel="next"` link, then one without).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createGroupDiscoveryOperations } from './groupDiscovery';
@@ -38,8 +33,7 @@ vi.mock('../../../shared/rulesCache', () => ({
   },
 }));
 
-// Per-method mocks (typed): vi.mocked on the class itself does not deep-type the
-// static methods, so wrap each method to expose the mock control surface.
+// vi.mocked on the class does not deep-type the static methods, so wrap each.
 const getMock = vi.mocked(RulesCache.get);
 const getRulesForGroupMock = vi.mocked(RulesCache.getRulesForGroup);
 const isFreshMock = vi.mocked(RulesCache.isFresh);
@@ -54,17 +48,10 @@ const makeCore = (overrides: Partial<CoreApi> = {}): CoreApi =>
 
 /**
  * One `/api/v1/groups/rules` row in the minimal shape `oktaGroupRuleSchema`
- * accepts: `id`, `name` and a `GroupRuleStatus` (`ACTIVE`, `INACTIVE` or
- * `INVALID` — D-085) are all required.
+ * accepts: `id`, `name` and a `GroupRuleStatus` are all required, and the walk
+ * drops a row missing any of them before it reaches {@link RulesCache}.
  *
- * D-065 made the org-wide rules walk validate every page at the Okta boundary,
- * so a fixture missing one of those fields is now dropped before it reaches
- * {@link RulesCache}. The assertions below are unchanged; only the fixtures grew
- * the fields a real Okta row always carries.
- *
- * @param id - Rule id.
- * @param overrides - Extra fields the case under test exercises (`status`,
- * `conditions`, `actions`, …).
+ * @param overrides - Extra fields the case exercises (`status`, `conditions`, …).
  */
 const rule = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
@@ -246,10 +233,9 @@ describe('getGroupRulesForGroup', () => {
   });
 
   it('populates userAttributes on the cache-miss path', async () => {
-    // `userAttributes` is NOT an Okta field: it is synthesised client-side by
-    // `formatRuleForDisplay`. Returning raw rules here strands every downstream
-    // consumer with `userAttributes === undefined`, which collapses
-    // `membershipAnalysis.inferBestMatchRule` into a positional guess.
+    // `userAttributes` is synthesised client-side by `formatRuleForDisplay`.
+    // Without it `membershipAnalysis.inferBestMatchRule` collapses into a
+    // positional guess.
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({
         success: true,
@@ -277,12 +263,8 @@ describe('getGroupRulesForGroup', () => {
   });
 
   it('banks the org-wide rules with the snapshot group names, not bare ids', async () => {
-    // The bug this pins: `fetchAndCacheAllGroupRules` formatted with a bare
-    // `formatRuleForDisplay`, so the payload it wrote into `RulesCache` carried
-    // no `groupNames`, no `allGroupNamesMap` and no `missingGroupIds` — and then
-    // served the Rules tab for the whole five-minute TTL. Which of the two
-    // org-wide rule fetches happened to run first decided whether an admin saw
-    // group names or raw ids.
+    // A payload banked without `groupNames`/`allGroupNamesMap`/`missingGroupIds`
+    // serves the Rules tab raw ids for the whole five-minute TTL.
     vi.mocked(orgSnapshotStore.getCollection).mockResolvedValue([
       { id: '00gFAKEtarget0000001', profile: { name: 'Engineering' } },
       { id: '00gFAKEcondition0001', profile: { name: 'Contractors' } },
@@ -356,10 +338,7 @@ describe('getGroupRulesForGroup', () => {
     const missRules = await createGroupDiscoveryOperations(missCore).getGroupRulesForGroup('g1');
 
     // Cache hit: served straight from RulesCache, which stores exactly what
-    // `fetchAndCacheAllGroupRules` banked — and that is now the snapshot-aware
-    // shape, not a bare `formatRuleForDisplay` row. The parity this test exists
-    // to pin is unchanged; the shape both sides are pinned to moved, because the
-    // cache-miss path stopped being the only one that resolved group names.
+    // `fetchAndCacheAllGroupRules` banked.
     getRulesForGroupMock.mockResolvedValue(
       formatRulesWithGroupIndex([raw], {
         nameById: new Map(),
@@ -521,23 +500,15 @@ describe('getGroupRulesForGroup pagination + cache write-back', () => {
 });
 
 /**
- * D-065: the org-wide rules walk validates every page against
- * `oktaGroupRuleSchema` at the Okta boundary (ADR-0006).
- *
- * The stated decision, recorded on `fetchAndCacheAllGroupRules` itself: a row
- * that fails validation is **dropped**, the rest of the page survives, and the
- * drop is warned about with counts only — the same lenient choice `D-050` made
- * for `fetchGroupRulesRequest`, which walks the same endpoint. These tests pin
- * both halves: the malformed row does not reach `RulesCache` or the consumer,
- * and the valid row beside it still does.
+ * The org-wide rules walk validates every page against `oktaGroupRuleSchema`: a
+ * row that fails is dropped, the rest of the page survives, and the drop is
+ * warned about with counts only.
  */
 describe('fetchAndCacheAllGroupRules boundary validation (D-065)', () => {
   /**
    * A rule whose `actions.assignUserToGroups.groupIds` is not an array of
-   * strings. Named in `DEBT.md` as the field that still reached consumers
-   * unchecked, and end-user-controllable per `docs/security.md`. It still lists
-   * the requested group, so before the fix it was *selected* by
-   * `getGroupRulesForGroup('g1')` and cached.
+   * strings — an end-user-controllable field. It still lists the requested
+   * group, so it is selected by `getGroupRulesForGroup('g1')`.
    */
   const malformedGroupIds = {
     id: 'rBAD',
@@ -584,11 +555,9 @@ describe('fetchAndCacheAllGroupRules boundary validation (D-065)', () => {
     expect(stats).toEqual({ total: 1, active: 1, inactive: 0, conflicts: 0 });
   });
 
-  // D-085: `INVALID` is the third value of Okta's `GroupRuleStatus` — the state a
-  // rule takes when it stops being evaluable, e.g. its expression or its target
-  // names a deleted group. D-065 put this walk behind `oktaGroupRuleSchema`,
-  // which admitted only two of the three, so exactly the rows a broken-rule
-  // surface exists to show were the ones being discarded.
+  // `INVALID` is the third value of Okta's `GroupRuleStatus` — the state a rule
+  // takes when it stops being evaluable, and exactly the row a broken-rule
+  // surface exists to show.
   it('caches an INVALID rule rather than dropping it (D-085)', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {

@@ -3,11 +3,10 @@
  * @description Okta user-profile field partitioning for the Users tab.
  *
  * Splits a user's profile into the standard fields the UI renders explicitly and
- * the remaining "custom attributes". Critically, it filters out
- * {@link EXCLUDED_PROFILE_FIELDS} — security/recovery-question keys that must
- * never be surfaced in the UI. Extracted verbatim from `UsersTab`; any consumer
- * that renders custom attributes MUST route through {@link getCustomProfileFields}
- * so the security filter is applied.
+ * the remaining "custom attributes", filtering out {@link EXCLUDED_PROFILE_FIELDS}
+ * — security/recovery-question keys that must never be surfaced. Any consumer
+ * rendering custom attributes **must** route through
+ * {@link getCustomProfileFields} so that filter is applied.
  */
 
 /** Security-sensitive profile field names that must never be rendered in the UI. */
@@ -91,12 +90,10 @@ export function getCustomProfileFields(profile: Record<string, unknown>): Array<
  * lists them.
  *
  * **Fallback only.** The authoritative list is the org's own schema
- * (`getUserProfileSchema` → `GET /api/v1/meta/schemas/user/default`), which also
- * carries human titles, types, and mutability, and is the only source that knows
- * about the org's *custom* attributes. Use this constant solely when that call
- * returns `null`, so the attribute inventory still shows every base attribute —
- * including the ones unset on the user being viewed — instead of collapsing to
- * whatever keys happen to be present on that one profile.
+ * (`getUserProfileSchema`), which carries titles, types, mutability, and the
+ * org's custom attributes. Use this only when that call returns `null`, so the
+ * inventory still shows every base attribute rather than collapsing to the keys
+ * present on one profile.
  *
  * Not filtered here: consumers must still run every key through
  * {@link isExcludedProfileField}.

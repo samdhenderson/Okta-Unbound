@@ -2,11 +2,8 @@
  * @module test/mocks/fixtures
  * @description Shared Okta-shaped fixtures for stories and tests.
  *
- * Was `handlers.ts`, exporting an MSW request-handler array. Nothing ever called
- * `setupServer`, and the side panel makes no `fetch` of its own to intercept —
- * mocking happens at the `useOktaApi` facade instead (`docs/testing.md`). The
- * handlers and the `msw` dependency are gone; these fixtures are what the 32
- * consumers actually imported.
+ * The side panel makes no `fetch` of its own to intercept — mocking happens at the
+ * `useOktaApi` facade (`docs/testing.md`), so this module holds data only.
  */
 import type { OktaUser, OktaGroup } from '../../shared/types';
 

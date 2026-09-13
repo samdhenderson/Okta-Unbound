@@ -1,14 +1,10 @@
 /**
  * @module sidepanel/cache/useEntityQuery
- * @description React binding over {@link module:sidepanel/cache/entityCache}.
- *
- * A minimal, React-Query-shaped hook: given a cache key and a fetcher, it serves
- * a fresh cache hit synchronously (no loading flash, no refetch on remount),
- * revalidates stale data in the background, de-duplicates concurrent fetches, and
- * stays in sync with other consumers of the same key via the cache's pub/sub.
- *
- * This is what makes tab switches and entity re-navigation free: the data lives
- * in the module-level cache, so unmounting the component never discards it.
+ * @description React binding over {@link module:sidepanel/cache/entityCache}: a
+ * React-Query-shaped hook that serves a fresh cache hit synchronously (no loading
+ * flash, no refetch on remount), revalidates stale data in the background,
+ * de-duplicates concurrent fetches, and stays in sync with other consumers of the
+ * same key through the cache's pub/sub.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -52,16 +48,10 @@ export interface UseEntityQueryResult<T> {
 /**
  * Cache-backed data fetching keyed by an {@link EntityKey}.
  *
- * On mount / key change: a fresh cache hit is served with no fetch; a stale hit is
- * shown immediately while a background revalidation runs; a miss triggers a fetch.
- * The `fetcher` may be an inline closure — it is read through a ref, so only the
- * key (and `enabled`/`ttl`) drive refetching.
- *
- * @typeParam T - The value type produced by `fetcher`.
- * @param key - Stable identity of the resource (e.g. `['groupMembers', groupId]`).
- * @param fetcher - Loads the value on a cache miss / revalidation.
- * @param options - See {@link UseEntityQueryOptions}.
- * @returns `{ data, isLoading, error, isStale, refetch }`.
+ * On mount or key change: a fresh cache hit is served with no fetch; a stale hit
+ * is shown immediately while a background revalidation runs; a miss triggers a
+ * fetch. The `fetcher` may be an inline closure — it is read through a ref, so
+ * only the key (and `enabled`/`ttl`) drive refetching.
  */
 export function useEntityQuery<T>(
   key: EntityKey,
@@ -93,19 +83,14 @@ export function useEntityQuery<T>(
   useEffect(() => {
     let cancelled = false;
 
-    // Resync to the CURRENT key before considering whether to fetch. This
-    // ordering is the fix for a real defect: the effect used to return on
-    // `!enabled` before touching state, and `data` is only ever seeded in the
-    // `useState` initializer above. So a key change while disabled left the
-    // PREVIOUS key's data in state — group A's members rendering under group B's
-    // heading. Today's consumers gate on key validity rather than visibility, so
-    // it was latent; it stops being latent the moment `enabled` is used as a
-    // visibility gate.
+    // Resync to the current key before considering whether to fetch. Returning
+    // early on `!enabled` would leave the previous key's data in state — group A's
+    // members rendering under group B's heading — since `data` is only seeded in
+    // the `useState` initializer.
     const entry = peekEntry<T>(keyRef.current);
 
     if (entry?.isFresh) {
-      // Fresh cache hit — serve synchronously, no fetch. Correct whether or not
-      // this query is enabled.
+      // Served synchronously whether or not this query is enabled.
       setData(entry.data);
       setIsStale(false);
       setIsLoading(false);
@@ -121,8 +106,7 @@ export function useEntityQuery<T>(
     setError(null);
 
     if (!enabled) {
-      // No fetch — but state above is now consistent with the current key rather
-      // than describing whatever key was last enabled.
+      // No fetch, but the state above now describes the current key.
       setIsLoading(false);
       return;
     }
@@ -137,9 +121,8 @@ export function useEntityQuery<T>(
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        // Cancelling is a user decision, not a failure (ADR-0008). Surfacing it
-        // as an error puts a red banner in front of someone who just pressed
-        // Cancel. Whatever is already on screen stays.
+        // Cancelling is a user decision, not a failure: no error banner, and
+        // whatever is on screen stays.
         if (err instanceof OperationCancelledError) return;
         setError(err instanceof Error ? err.message : 'Failed to load');
       })

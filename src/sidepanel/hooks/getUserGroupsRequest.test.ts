@@ -1,11 +1,10 @@
 /**
- * Tests for the scheduler-routed user-groups fetch (§8).
+ * Tests for the scheduler-routed user-groups fetch.
  *
- * Pins the pagination + membership-wrapper behavior ported verbatim from the old
- * content-script `getUserGroups` handler: follow `Link` rel="next" across pages,
- * wrap each group as `{ group, membershipType: 'UNKNOWN', addedDate: undefined }`,
- * and return `{ success, data, count }`. A failed page is returned verbatim; a
- * thrown error becomes `{ success: false, error }`.
+ * Pins the pagination and membership-wrapper behaviour: follow `Link` rel="next" across
+ * pages, wrap each group as `{ group, membershipType: 'UNKNOWN', addedDate: undefined }`,
+ * and return `{ success, data, count }`. A failed page is returned verbatim; a thrown
+ * error becomes `{ success: false, error }`.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { getUserGroupsRequest } from './getUserGroupsRequest';

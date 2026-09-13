@@ -1,20 +1,14 @@
 /**
- * Tests for the per-bucket concurrency cap and for remembered buckets
- * (ADR-0070).
+ * Tests for the per-bucket concurrency cap and for remembered buckets.
  *
- * ADR-0059 split the rate-limit *gate* by Okta bucket but left the *slots*
- * global, so five in-flight requests to one family occupied every seat the
- * extension had and a request to a family with a full budget waited — not
- * because Okta would refuse it, but because the scheduler had run out of seats.
- * `maxConcurrentPerBucket` is the seat limit that fixes it; `maxConcurrent`
- * keeps its name and its meaning as the global ceiling.
+ * `maxConcurrentPerBucket` is the seat limit that stops one family's fan-out
+ * from occupying every seat the extension has; `maxConcurrent` is the global
+ * ceiling.
  *
- * The second half pins the memory. A bucket used to stop being reported once
- * its queue, its plan and its header observation had all gone quiet — on three
- * unrelated clocks. It is now retained for a bounded time, and what is retained
- * is **the row's existence, never a number**: a remembered-but-idle bucket
- * reports true zeros and a `null` budget, exactly like a bucket Okta has never
- * spoken about.
+ * The second half pins the bucket memory: a settled bucket is retained for a
+ * bounded time, and what is retained is **the row's existence, never a
+ * number** — a remembered-but-idle bucket reports true zeros and a `null`
+ * budget, exactly like a bucket Okta has never spoken about.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ApiScheduler } from './apiScheduler';
@@ -103,8 +97,7 @@ describe('ApiScheduler per-bucket concurrency cap', () => {
 
     // The fifth groups request sits at index 4, ahead of the users request. A
     // pass that stopped at the first non-dispatchable request would never reach
-    // the users request at all — the ADR-0059 §1 property, re-asserted against
-    // the seat cap rather than against the gate.
+    // the users request at all.
     for (let i = 0; i < 5; i++) {
       void scheduler
         .scheduleRequest(`/api/v1/groups/00gFAKE${i}/users?limit=200`, 'GET', undefined, 1)
@@ -155,9 +148,8 @@ describe('ApiScheduler per-bucket concurrency cap', () => {
     }
     await Promise.resolve();
 
-    // A user's click into a saturated family still waits for a seat. The cap is
-    // the one guarantee that no Okta family is hit harder than before, and an
-    // exemption would put a hole in it (ADR-0070's open question, answered no).
+    // A user's click into a saturated family still waits for a seat: the cap
+    // admits no priority exemption.
     void scheduler
       .scheduleRequest('/api/v1/groups/00gFAKE9', 'GET', undefined, 1, 'interactive')
       .catch(() => {});
@@ -189,9 +181,8 @@ describe('ApiScheduler config validation', () => {
   it('lets a caller who moves only the ceiling keep an unbound per-bucket cap', async () => {
     // A caller that moves the ceiling and says nothing about the cap has not
     // asked for one: the default 4 is stated relative to the default ceiling of
-    // 10, so carrying it onto a ceiling of 5 would impose a cap nobody wrote —
-    // and would break callers that predate the field. The cap follows the
-    // ceiling instead, which is exactly the behaviour they had before it.
+    // 10, so carrying it onto a ceiling of 5 would impose a cap nobody wrote.
+    // The cap follows the ceiling instead.
     sendMessage.mockImplementation(() => new Promise(() => {}));
     scheduler = new ApiScheduler({ maxConcurrent: 5 });
 
@@ -207,12 +198,10 @@ describe('ApiScheduler config validation', () => {
 
   it('never lets a raised ceiling widen one bucket past what has ever shipped', async () => {
     // The companion to the case above, and the reason it is a clamp rather than
-    // a follow. Tracking the ceiling upward would mean a one-line config edit —
-    // raising maxConcurrent while re-tuning, which ADR-0070 explicitly invites —
-    // silently seating twenty concurrent requests against a single Okta bucket:
-    // four times the ADR's number and four times anything this extension has
-    // ever run, with no throw and no log. The clamp holds it at the pre-field
-    // ceiling of 5, so a raised ceiling buys parallelism across buckets only.
+    // a follow: tracking the ceiling upward would let `{ maxConcurrent: 20 }`
+    // silently seat twenty requests against one Okta bucket, with no throw and
+    // no log. The clamp holds it at 5, so a raised ceiling buys parallelism
+    // across buckets only.
     sendMessage.mockImplementation(() => new Promise(() => {}));
     scheduler = new ApiScheduler({ maxConcurrent: 20 });
 

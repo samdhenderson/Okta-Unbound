@@ -1,17 +1,13 @@
 /**
- * The member-source breakdown is *derived* from a group's member list, so it must
- * never outlive it. This suite pins that relationship end to end through the real
- * `registerDerived('memberSource', 'groupMembers')` wiring rather than a
- * test-local registration — the generic cascade already has coverage in
+ * The member-source breakdown is derived from a group's member list and must never
+ * outlive it: Group Detail renders the manual-vs-rule meter directly above the
+ * membership controls, and a breakdown surviving a membership write would assert a
+ * pre-mutation split for the rest of its TTL.
+ *
+ * These run against the real `registerDerived('memberSource', 'groupMembers')`
+ * wiring rather than a test-local registration — the generic cascade is covered in
  * `entityCache.test.ts`; what matters here is that this module's own registration
- * is actually in force.
- *
- * Why it matters on screen: the Group Detail view renders the manual-vs-rule
- * meter directly above the membership controls. A breakdown that survived a
- * membership write would assert a pre-mutation split for the rest of its
- * 30-minute TTL, and stale authority reads exactly like fresh authority.
- *
- * Fixtures use only fake placeholders (`00gFAKE…`) per CLAUDE.md.
+ * is in force.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readMemberSource, writeMemberSource } from './memberSourceCache';
@@ -39,10 +35,7 @@ describe('memberSourceCache derivation', () => {
     expect(readMemberSource('00gFAKE1')).toEqual(breakdown);
   });
 
-  /**
-   * The whole point of the registration: a caller that drops the member list does
-   * not have to know a breakdown exists, or name its key.
-   */
+  /** A caller dropping the member list need not know a breakdown exists. */
   it('drops the breakdown when its source member list is invalidated', () => {
     writeMemberSource('00gFAKE1', breakdown);
 
@@ -63,9 +56,9 @@ describe('memberSourceCache derivation', () => {
   });
 
   /**
-   * The cascade fires on the *requested* key, not only on what happened to be
-   * cached — a breakdown can outlive the member list it came from (different
-   * TTLs), and invalidating pre-emptively after a write is the normal path.
+   * The cascade fires on the requested key, not only on what was cached: a
+   * breakdown can outlive its member list, and invalidating pre-emptively after a
+   * write is the normal path.
    */
   it('drops the breakdown even when the member list itself was never cached', () => {
     writeMemberSource('00gFAKE1', breakdown);

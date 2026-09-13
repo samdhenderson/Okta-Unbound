@@ -4,29 +4,16 @@
  * every section with every attribute under it, the add-section form, and the
  * Reset / Cancel / Done controls.
  *
- * This replaces the two-tab configuration modal. The modal wrote live — a click
- * landed in IndexedDB — and asked an admin to arrange a profile they could not
- * see while they arranged it. Here the rows being reordered *are* the profile's
- * rows, and nothing is written until Done.
+ * The rows being reordered *are* the profile's rows, and nothing is written until
+ * Done. The editor owns the draft, so it renders its own footer bar rather than
+ * leaving the three verbs to the pane header.
  *
- * The editor renders its own footer bar rather than leaving it to the pane
- * header, because the three verbs there act on the draft this component owns:
- * a header that could commit a draft it does not hold would need the draft
- * lifted into it, and the pane would gain a mode's worth of state it has no
- * other use for.
+ * **Every attribute is on screen, including the hidden ones**, struck through with
+ * the eye closed. **A live filter disables the grips**, since a drop into a
+ * partly-rendered list would compute a position against rows that are not all there.
  *
- * **Every attribute is on screen, including the hidden ones**, struck through
- * with the eye closed. An attribute whose row disappeared when you hid it is an
- * attribute you cannot restore where it lives.
- *
- * **A live filter disables the grips.** The filter stays usable as a *find*, but
- * a drop into a partly-rendered list would compute a position against rows that
- * are not all there, so the handles turn off and the reason is stated on screen
- * rather than left to be discovered.
- *
- * Security: attribute labels, Okta names, values and category names are
- * untrusted tenant data and frequently PII. They are rendered through React's
- * escaping only, and nothing here logs.
+ * Security: attribute labels, Okta names, values and category names are untrusted
+ * tenant data and frequently PII — rendered through React's escaping only, never logged.
  */
 import React, { useMemo, useState } from 'react';
 import { Button, Input } from '../shared';
@@ -195,10 +182,9 @@ const ProfileDisplayEditor: React.FC<ProfileDisplayEditorProps> = ({
     if (showIndicator && slot === attributeTarget.index) {
       rendered.push(<DropIndicator key="drop-end" />);
     }
-    // A section keeps its true `fieldCount` badge under a filter, because that
-    // count is what the delete consequence is measured in. Without this line the
-    // badge would sit above an empty body and read as a contradiction, so the
-    // section says where the missing rows went instead of going silent.
+    // A section keeps its true `fieldCount` badge under a filter — that count is
+    // what the delete consequence is measured in — so it states where the filtered
+    // rows went rather than sitting empty under a non-zero badge.
     if (isFiltering && shown === 0 && names.length > 0) {
       rendered.push(
         <p key="all-filtered" className="px-(--sp-row-x) py-1 text-xs text-neutral-500">

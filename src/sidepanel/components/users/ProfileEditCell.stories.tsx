@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import ProfileEditCell from './ProfileEditCell';
 import type { AttributeDescriptor } from './profileAttributes';
 import type { AttributeEditability } from './profileEditability';
@@ -74,11 +74,7 @@ const meta = {
           'control its schema type calls for (`Input`, `Select`, `Checkbox`, or `Input type="number"`), ' +
           'and a locked one gets its value dimmed behind a padlock plus a sentence saying who owns ' +
           'it. **A lock is visible and explained, never a silently disabled field.**\n\n' +
-          'The cell renders the value only, never the label: its two surfaces disagree about what a ' +
-          'label is, so the control takes its accessible name from the attribute’s label through ' +
-          '`ariaLabel`. Values wrap rather than truncate — a long login and a street address are ' +
-          'exactly what an admin opened the profile to read.\n\n' +
-          '**Related internals:** [Shared](?path=/docs/internals-shared--docs)',
+          'The cell renders the value only, never the label — the control takes its accessible name from the attribute’s label — and values wrap rather than truncate.',
       },
     },
   },
@@ -201,10 +197,7 @@ export const SelectField: Story = {
   },
 };
 
-/**
- * A saved value the schema no longer enumerates. The cell keeps it as an option
- * rather than letting the `<select>` silently display a different one.
- */
+/** A saved value the schema no longer enumerates: the cell keeps it as an option rather than displaying a different one. */
 export const SelectWithRetiredValue: Story = {
   args: {
     attribute: attribute('region', 'Region', 'LATAM'),
@@ -304,10 +297,7 @@ export const LockedExternallyMastered: Story = {
   },
 };
 
-/**
- * `login` is a credential, so the **account's** provider decides it. Mastered
- * outside Okta, the sign-in name is changed there rather than here.
- */
+/** `login` is a credential, so the account's provider decides it and the sign-in name is changed there. */
 export const LockedAccountMastered: Story = {
   args: {
     attribute: login,
@@ -329,15 +319,34 @@ export const LockedUnsupportedType: Story = {
   },
 };
 
+/**
+ * The editable cell wired to real draft state: typing replaces the saved value with
+ * the draft the surface would save.
+ */
+export const TypingADraft: Story = {
+  args: { onChange: fn() },
+  render: (args) => {
+    const Harness = () => {
+      const [draft, setDraft] = useState<string | undefined>(undefined);
+      return <ProfileEditCell {...args} draft={draft} onChange={(next) => setDraft(next)} />;
+    };
+    return <Harness />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('textbox', { name: 'Department' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Security Engineering');
+    await expect(field).toHaveValue('Security Engineering');
+  },
+};
+
 /** A long value wraps rather than truncating — the defect this cell's contract exists to prevent. */
 export const LongValue: Story = {
   args: { attribute: streetAddress },
 };
 
-/**
- * The 360px floor, mid-edit. The field and the lock sentence both wrap into the
- * panel's narrowest width rather than clipping.
- */
+/** The 360px floor, mid-edit: the field and the lock sentence both wrap rather than clipping. */
 export const Compact: Story = {
   args: {
     attribute: streetAddress,

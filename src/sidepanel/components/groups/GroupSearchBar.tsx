@@ -20,18 +20,12 @@ interface GroupSearchBarProps {
 }
 
 /**
- * The search input row. Swaps placeholder/value/onChange by mode, with a leading
- * search glyph (`Icon`) and a trailing spinner (`LoadingSpinner`) while a live
- * search is in flight. A thin controlled wrapper over the shared `Input`,
- * following the `MemberSearchBar` pattern.
+ * The search input row: a thin controlled wrapper over the shared `Input` that
+ * swaps placeholder/value/onChange by mode, with a leading search glyph and a
+ * trailing spinner while a live search is in flight.
  *
- * `size="lg"` reproduces the original hand-rolled field exactly: `lg`'s
- * `pl-11`/`py-3` match the pre-migration `pl-11 py-3`. The spinner stays a
- * manually-positioned sibling (not `Input`'s `trailing` slot) because the
- * original field's right padding was a constant `pr-4` — the same value as
- * `lg`'s own base horizontal padding — with no extra room reserved for the
- * spinner; routing it through `trailing` would add a `pr-12` reservation the
- * original never had.
+ * The spinner is a positioned sibling rather than `Input`'s `trailing` slot, which
+ * would reserve a `pr-12` this field does not want.
  */
 const GroupSearchBar: React.FC<GroupSearchBarProps> = ({
   searchMode,

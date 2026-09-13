@@ -46,11 +46,10 @@ const MfaScanButton: React.FC<MfaScanButtonProps> = ({
       onClick={onScanClick}
     >
       {/*
-        The label runs `Run MFA scan` (12 characters), `Scanning…` (9, plus a
-        spinner) and `Rescan` (6), so the button took three widths during one scan
-        and re-wrapped whatever sat beside it each time (D-053d). Fixed here rather
-        than at the three hosts: the widths are the button's property, and only one
-        of the three rows was laid out in a way that showed it.
+        The label runs `Run MFA scan`, `Scanning…` and `Rescan`, so the button
+        would take three widths during one scan and re-wrap whatever sat beside
+        it. Reserved here rather than at the hosts: the widths are the button's
+        own property.
       */}
       <StableWidth reserve="Run MFA scan" align="center">
         {scanning ? 'Scanning…' : mfaResults ? 'Rescan' : 'Run MFA scan'}

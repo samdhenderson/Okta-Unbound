@@ -1,16 +1,12 @@
 /**
- * Tests for `useSessionExpiry` — the panel's read of the one session-expiry
- * signal the background scheduler publishes (ADR-0054, `D-007b`).
+ * Tests for `useSessionExpiry` — the panel's read of the one session-expiry signal
+ * the background scheduler publishes (`D-007b`).
  *
- * The point of the item is that an expired session becomes **one** statement
- * instead of a failed-request error state on every mounted surface, so what is
- * pinned here is that the signal is global (it arrives on the scheduler
- * broadcast, not from a call site), that it is scoped to the tab the panel is
- * driving, and that it *clears* — a fix that could not recover would only trade
- * thirty errors for one permanent banner.
- *
- * The consumer under test renders the same `AlertMessage` `App` mounts, so the
- * admin-facing copy is pinned alongside the state.
+ * An expired session must become one statement, not an error state on every
+ * mounted surface, so these pin that the signal is global (it arrives on the
+ * scheduler broadcast, not from a call site), that it is scoped to the tab the
+ * panel is driving, and that it clears. The consumer under test renders the same
+ * `AlertMessage` `App` mounts, so the copy is pinned alongside the state.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';

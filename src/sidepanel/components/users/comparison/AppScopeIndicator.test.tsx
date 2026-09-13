@@ -3,12 +3,12 @@ import { render } from '@testing-library/react';
 import AppScopeIndicator, { type AppScopeIndicatorState } from './AppScopeIndicator';
 
 /**
- * Phase 4.2 — the four things an app row can say about its assignment source.
+ * The four things an app row can say about its assignment source.
  *
- * The assertions that matter here are about *wording*, not markup: the whole
- * point of the indicator is that it reports what Okta reported without inflating
- * it into an exclusivity claim Okta's data cannot support (Okta returns a single
- * scope per app-user, so "has a direct assignment" is all `'USER'` can mean).
+ * The assertions are about *wording*, not markup: the indicator reports what Okta
+ * reported without inflating it into an exclusivity claim Okta's data cannot
+ * support (Okta returns a single scope per app-user, so "has a direct assignment"
+ * is all `'USER'` can mean).
  *
  * Each helper call renders into its own container, so a test may render several
  * states side by side and still address them individually.

@@ -1,14 +1,10 @@
 /**
  * @module sidepanel/components/shared/ruleValueText
- * @description Display text for one rule value — the operand inside a clause
- * sentence ({@link ClausePhrase}) and the value on a clause's evidence line
- * ({@link ClauseLedgerClause}) are the same fact rendered the same way, so they
- * share one formatter rather than two recipes free to drift.
+ * @description Display text for one rule value, shared by the operand inside a
+ * clause sentence ({@link ClausePhrase}) and the value on a clause's evidence
+ * line ({@link ClauseLedgerClause}).
  *
- * ## Security
- *
- * Values are untrusted, end-user-controllable tenant data (Okta profile
- * attributes and rule literals). The output is plain text rendered through
+ * Values are untrusted tenant data; the output is plain text rendered through
  * React's escaping — never markup, never logged.
  */
 import type { RuleExprValue } from '../../../shared/ruleEvaluator';

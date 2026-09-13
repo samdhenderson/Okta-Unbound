@@ -90,11 +90,8 @@ const report = (result: UseHomeReportsResult, key: string) =>
 
 describe('useHomeReports', () => {
   it('derives its report from rows already held, and issues nothing', () => {
-    // One report, and only one. "Empty groups nothing fills" was promoted onto
-    // the org card above (it costs no walk of its own), and the dormant-access
-    // report was cut from Home entirely — "dormant" is a threshold this panel
-    // does not own. Both survive elsewhere: the Groups tab's cleanup panel and
-    // the org-report export.
+    // One report, and only one: "empty groups nothing fills" lives on the org
+    // card, and "dormant" is a threshold this panel does not own.
     sync.mockClear();
     const { result } = render(makeIndex());
     expect(result.current.reports.map((entry) => entry.key)).toEqual(['unmaintained-app-access']);
@@ -102,9 +99,9 @@ describe('useHomeReports', () => {
   });
 
   it('names the app from the record key, not from the assignment row', () => {
-    // The assignment entity's `id` is the *group's* id, so a hook reading `rows`
-    // could not say which app an assignment belongs to at all — and the two
-    // stub entities here deliberately carry no app id to fall back on.
+    // The assignment entity's `id` is the group's id, so a hook reading `rows`
+    // cannot say which app an assignment belongs to. The stubs here carry no app
+    // id to fall back on.
     const { result } = render(makeIndex());
     const access = report(result.current, 'unmaintained-app-access');
     expect(access?.value).toBe(1);

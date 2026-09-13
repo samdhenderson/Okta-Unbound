@@ -1,11 +1,10 @@
 /*
  * Negated group-membership clauses.
  *
- * `!isMemberOfAnyGroup(…)` is a `UnaryExpression`, and the first cut of the group
- * work only looked for a `CallExpression`. So the clause carried NO group
- * references at all, which cascaded: the classifier saw a failing clause with no
- * groups, concluded a profile attribute was to blame, and told an administrator to
- * change a profile value to satisfy an *exclusion*. These pin the polarity.
+ * `!isMemberOfAnyGroup(…)` is a `UnaryExpression`, so a reader looking only for a
+ * `CallExpression` finds no group references at all — and a failing clause with no
+ * groups gets blamed on a profile attribute, telling an administrator to change a
+ * value to satisfy an *exclusion*. These pin the polarity.
  *
  * Fixtures use obviously fake placeholders only.
  */

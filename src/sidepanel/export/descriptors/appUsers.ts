@@ -14,7 +14,7 @@ import { formatDateForCSV } from '@/shared/utils/csvUtils';
 import { oktaAppUserSchema, type OktaAppUser } from '@/shared/schemas/okta';
 import type { EntityExport, ExportColumn } from '../types';
 
-/** The shared lenient app-user assignment schema (ADR-0006 boundary validation). */
+/** The shared lenient app-user assignment schema. */
 const appUserSchema = oktaAppUserSchema;
 
 /** A single user's assignment to an application, as returned by the app-users list endpoint. */

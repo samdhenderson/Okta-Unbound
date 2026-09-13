@@ -29,14 +29,12 @@ interface BreakdownDetailsModalProps {
   activeValues: Set<string>;
   /**
    * Toggle a value as a member-list filter. **Omit on surfaces with no member
-   * list to filter** (the Insights tab's attribute cards): the rows then render
-   * inert and the blurb drops the "click to filter" promise rather than
-   * offering an affordance that does nothing.
+   * list to filter**: the rows then render inert and the blurb drops the
+   * "click to filter" promise.
    */
   onRowClick?: (row: BreakdownRow) => void;
   /**
-   * What a row's activation does — see
-   * {@link module:sidepanel/components/members/BreakdownReport}. `navigate`
+   * What a row's activation does — see {@link BreakdownReport}. `navigate`
    * changes both the lead sentence and every row, so the reveal states that it
    * is a way *out* of this surface before anyone takes it.
    */

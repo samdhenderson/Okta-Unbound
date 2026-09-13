@@ -34,16 +34,10 @@ export interface OktaUser {
   };
   /**
    * How the *account* is mastered, as opposed to how one attribute is.
-   *
    * `provider.type` is `'OKTA'` when Okta owns the credential, or
-   * `'ACTIVE_DIRECTORY'` / `'IMPORT'` / `'FEDERATION'` when an external directory
-   * does. This is the signal that decides whether `login` may be edited — a
-   * per-attribute `master` block cannot answer it, because `login` is a
-   * credential, not a profile attribute.
-   *
-   * Deliberately narrow: Okta also returns `credentials.password` and
-   * `credentials.recovery_question` on this object, and the zod schema strips
-   * them at the boundary rather than carrying credential material into state.
+   * `'ACTIVE_DIRECTORY'`/`'IMPORT'`/`'FEDERATION'` otherwise — the signal that
+   * decides whether `login` may be edited. Narrow on purpose: the zod schema
+   * strips `credentials.password`/`recovery_question` at the boundary.
    */
   credentials?: {
     provider?: {
@@ -129,12 +123,10 @@ export type GroupType = 'OKTA_GROUP' | 'APP_GROUP' | 'BUILT_IN';
 /**
  * Okta's `GroupRuleStatus` lifecycle, in full.
  *
- * `INVALID` is the state a rule falls into when it stops being evaluable — most
- * commonly because its expression or its assignment target names a group that
- * has since been deleted. It places nobody, exactly like `INACTIVE`, but it is
- * not a state an admin chose: it is Okta reporting a broken rule, and the whole
- * point of surfacing it (D-061, D-085) is that it must not read as a deliberate
- * pause. Branch on it explicitly; never fold it into the `INACTIVE` arm.
+ * `INVALID` is the state a rule falls into when it stops being evaluable, most
+ * commonly because a group it names was deleted. It places nobody, like
+ * `INACTIVE`, but it is not a state an admin chose — branch on it explicitly,
+ * never fold it into the `INACTIVE` arm.
  */
 export type GroupRuleStatus = 'ACTIVE' | 'INACTIVE' | 'INVALID';
 
@@ -200,33 +192,25 @@ export interface FormattedRule {
   userAttributes: string[];
   /**
    * User ids the rule explicitly excludes (`conditions.people.users.exclude` on
-   * the raw rule). Carried through the formatter because the user-path
-   * membership classifier only ever sees this shape: without it,
-   * `membershipAnalysis.isUserExcludedFromRule` cannot tell that a rule excludes
-   * the very user it is being credited for, and the row credits a rule where the
-   * truth is `Direct` (D-048).
+   * the raw rule). Carried through the formatter because the membership
+   * classifier only ever sees this shape, and without it a rule gets credited for
+   * a user it excludes.
    */
   excludedUserIds?: string[];
   /**
-   * Group ids the rule excludes (`conditions.people.groups.exclude` on the raw
-   * rule) — the twin of {@link FormattedRule.excludedUserIds}, and carried for
-   * the same reason: the formatted shape drops `conditions`, so without this the
-   * user path cannot tell that a rule excludes every member of a group the user
-   * is in, and credits the rule anyway.
-   *
+   * Group ids the rule excludes (`conditions.people.groups.exclude`) — the twin
+   * of {@link FormattedRule.excludedUserIds}, carried for the same reason.
    * Answering with it needs the user's complete group list; see
    * `membershipAnalysis`'s exclusion helpers.
    */
   excludedGroupIds?: string[];
   /**
    * Target group ids with no group behind them — a rule assigning users into a
-   * group the org no longer has (D-061).
+   * group the org no longer has.
    *
-   * `undefined` and `[]` mean different things and must not be collapsed:
-   * `undefined` is *not asked* (the group walk had not finished, or names were
-   * not resolved at all), `[]` is *asked and clean*. Only a producer that
-   * verified the group inventory is complete may set it — see
-   * `sidepanel/components/groups/ruleOrphans.findRulesWithMissingTargets`.
+   * `undefined` is *not asked*; `[]` is *asked and clean*. The two must not be
+   * collapsed, and only a producer that verified the group inventory is complete
+   * may set it (`groups/ruleOrphans.findRulesWithMissingTargets`).
    */
   missingGroupIds?: string[];
   created: string;
@@ -302,10 +286,9 @@ export interface MembershipRule {
   id: string;
   name: string;
   /**
-   * The full {@link GroupRuleStatus}, so an `INVALID` rule is carried into the
-   * membership analysis rather than being rejected at the type boundary (D-085).
-   * Every consumer decides membership on `status === 'ACTIVE'`, so `INVALID`
-   * places nobody — the same answer as `INACTIVE`, for a different reason.
+   * The full {@link GroupRuleStatus}, so an `INVALID` rule reaches the membership
+   * analysis rather than being rejected at the type boundary. Consumers decide
+   * membership on `status === 'ACTIVE'`, so `INVALID` places nobody.
    */
   status: GroupRuleStatus;
   conditions?: RuleConditions;
@@ -331,32 +314,19 @@ export interface MembershipRule {
  * What kind of evidence produced a membership classification — so a guess can be
  * rendered as a guess rather than as one of Okta's own facts.
  *
- * Widening this union is deliberately expensive: every consumer that maps an
- * attribution onto behaviour does so through an exhaustive `Record` keyed by
- * this type (`shared/utils/membershipAnalysis.ATTRIBUTION_SEMANTICS`,
- * `sidepanel/components/groups/memberSourceBuckets.ATTRIBUTION_BUCKET`), so a
- * new member is a compile error at every decision point rather than a silent
- * fall-through into the confident branch.
+ * Every consumer maps an attribution onto behaviour through an exhaustive
+ * `Record` keyed by this type (`membershipAnalysis.ATTRIBUTION_SEMANTICS`,
+ * `memberSourceBuckets.ATTRIBUTION_BUCKET`), so a new member is a compile error
+ * at every decision point rather than a silent fall-through.
  *
- * - `exact` — **proven.** Decided from facts: an application-managed group, no
- *   rule targets the group, the user is excluded from every targeting rule,
- *   every targeting rule's condition was fully evaluated client-side and none
- *   matched, or the carried rules' conditions were evaluated and *did* match
- *   this user. Every rule in {@link GroupMembership.rules} provably matches.
- * - `inferred` — **a deduction that still rests on evidence.** At least one
- *   targeting rule's condition is outside the client-side evaluable subset, so
- *   the classifier fell back to the coarse heuristic, and that heuristic had
- *   something to go on: either exactly one candidate rule survived exclusion and
- *   `no-match` elimination (nothing else could have granted the membership), or
- *   the user's own attribute values appear in a candidate's condition text.
- *   Plausible, not proven — a manual add into a rule-fed group can still read as
- *   `RULE_BASED` here.
- * - `ambiguous` — **a guess with no evidence behind it.** Two or more candidate
- *   rules survived and nothing separates them, so no rule can be named as *the*
- *   source; {@link GroupMembership.rules} carries the whole candidate set and any
- *   or none of them may be responsible. Also the honest value for a membership
- *   that was never classified at all (`membershipType: 'UNKNOWN'`). Never render
- *   this with the weight of an answer.
+ * - `exact` — proven from facts; every rule in {@link GroupMembership.rules}
+ *   provably matches (the list may still be incomplete).
+ * - `inferred` — a deduction resting on evidence: one candidate survived
+ *   elimination, or the user's attribute values appear in a candidate's
+ *   condition text. Plausible, not proven.
+ * - `ambiguous` — a guess with no evidence: {@link GroupMembership.rules} is a
+ *   candidate set, any or none of which may be responsible. Also the value for
+ *   an unclassified membership. Never render it with the weight of an answer.
  */
 export type MembershipAttribution = 'exact' | 'inferred' | 'ambiguous';
 
@@ -364,11 +334,9 @@ export type MembershipAttribution = 'exact' | 'inferred' | 'ambiguous';
  * One rule exactly as Okta named it when asked which rules manage a membership.
  *
  * Structurally the `EmbeddedGroupRule` of
- * `shared/membership/memberRuleAttribution` — declared here rather than imported
- * so this module stays free of an import cycle back through `shared/membership`,
- * which already depends on these types. Deliberately just the reference: Okta's
- * answer names rules, it does not describe them, and nothing may pass one of
- * these off as a classified {@link MembershipRule} carrying a condition.
+ * `shared/membership/memberRuleAttribution`, redeclared here to avoid an import
+ * cycle. Just the reference: Okta names rules, it does not describe them, so
+ * nothing may pass one off as a classified {@link MembershipRule}.
  */
 export interface OktaAttributedRule {
   /** Rule id (`0pr…`). */
@@ -378,14 +346,10 @@ export interface OktaAttributedRule {
 }
 
 /**
- * **Who produced a membership's answer**, carried beside the attribution rather
- * than folded into it.
- *
- * Attribution answers _how strong is the evidence_; provenance answers _who
- * produced it_, and the two compose — which is precisely why provenance is not a
- * fourth {@link MembershipAttribution} value (ADR-0020 §3). This is that ADR's
- * prescribed shape: an **additive** field on {@link GroupMembership}, so every
- * exhaustive table keyed by `MembershipAttribution` is untouched.
+ * Who produced a membership's answer, carried beside the attribution rather than
+ * folded into it: attribution says how strong the evidence is, provenance says
+ * who produced it. Additive on {@link GroupMembership}, so every exhaustive table
+ * keyed by {@link MembershipAttribution} is untouched.
  */
 export interface MembershipProvenance {
   /**
@@ -394,12 +358,9 @@ export interface MembershipProvenance {
    */
   source: 'okta';
   /**
-   * The rules Okta names as managing this membership.
-   *
-   * **Empty is an answer, not an absence**: Okta positively asserting that no
-   * rule feeds the membership, i.e. an authoritative manual add. "Okta said
-   * nothing" is the absence of the whole provenance object and must never be
-   * encoded as an empty array.
+   * The rules Okta names as managing this membership. Empty is an answer — Okta
+   * asserting no rule feeds it, i.e. an authoritative manual add. "Okta said
+   * nothing" is the absence of the whole provenance object, never an empty array.
    */
   rules: OktaAttributedRule[];
 }
@@ -409,33 +370,24 @@ export interface GroupMembership {
   group: OktaGroup;
   membershipType: 'DIRECT' | 'RULE_BASED' | 'UNKNOWN';
   /**
-   * The rules this membership is attributed to — **plural, because more than one
-   * rule can genuinely match the same user**, and because an unevidenced guess
-   * has a candidate *set* rather than an answer.
-   *
-   * How to read the list is entirely determined by `attribution`:
-   * `exact` — every entry provably matches (the list may still be incomplete
-   * when a sibling rule was unevaluable); `inferred` — every entry is plausible;
-   * `ambiguous` — the entries are candidates, not answers. Empty whenever no
-   * rule is attributable (a manual add, or an `APP_GROUP` fed by its
-   * application rather than by a group rule).
+   * The rules this membership is attributed to — plural, because several rules
+   * can match the same user and an unevidenced guess has a candidate set. How to
+   * read the list is determined entirely by `attribution`. Empty whenever no rule
+   * is attributable (a manual add, or an app-fed `APP_GROUP`).
    */
   rules: MembershipRule[];
   /**
-   * What kind of evidence produced `membershipType`/`rules`. **Required**: a
-   * producer that cannot classify must say so explicitly (`'ambiguous'`) rather
-   * than omit the field and have consumers default it to confidence.
+   * What kind of evidence produced `membershipType`/`rules`. Required: a producer
+   * that cannot classify says `'ambiguous'` rather than omitting the field and
+   * letting consumers default it to confidence.
    */
   attribution: MembershipAttribution;
   /**
    * Okta's own answer about this membership, when someone explicitly asked for
-   * it (ADR-0031). **Absent by default**, and absent is not "no rule": it means
-   * nobody asked, or Okta did not answer.
-   *
-   * Purely additive — it never rewrites `membershipType`, `rules` or
-   * `attribution`, which keep describing what the *classifier* concluded. A
-   * surface that carries both states which is which; see
-   * `shared/membership/sourceLine`.
+   * it. Absent by default, and absent is not "no rule": it means nobody asked, or
+   * Okta did not answer. Purely additive — it never rewrites `membershipType`,
+   * `rules` or `attribution`, which keep describing what the classifier
+   * concluded. See `shared/membership/sourceLine`.
    */
   provenance?: MembershipProvenance;
 }
@@ -488,9 +440,8 @@ export interface SchedulerStateChangedMessage {
  * Side-panel → background message that opens, refines, or closes an
  * {@link OperationPlan} (`shared/scheduler/plan`).
  *
- * One action with a discriminated `op` rather than four separate actions: they
- * share a validator, a sender check, and a plan id, and splitting them would
- * have meant repeating all three.
+ * One action with a discriminated `op`, since the four share a validator, a
+ * sender check, and a plan id.
  */
 export type OperationPlanUpdate = {
   /** Opaque id minted by the caller and echoed on every request the plan covers. */
@@ -518,13 +469,10 @@ export interface RuleStats {
   /** Rules whose status is exactly `ACTIVE`. */
   active: number;
   /**
-   * Rules whose status is exactly `INACTIVE` — a deliberate pause.
-   *
-   * `INVALID` rules are counted in {@link RuleStats.total} but in neither
-   * `active` nor `inactive`, so the two need not sum to the total (D-085).
-   * Folding them in here would report a broken rule as one an admin chose to
-   * pause, which is the exact confusion `INVALID` exists to prevent; they are
-   * surfaced per-row as a `danger` **Broken** mark instead of as a count.
+   * Rules whose status is exactly `INACTIVE` — a deliberate pause. `INVALID`
+   * rules count in {@link RuleStats.total} but in neither `active` nor
+   * `inactive`, so the two need not sum to the total; they are surfaced per-row
+   * as a `danger` mark instead of as a count.
    */
   inactive: number;
   conflicts: number;
@@ -546,24 +494,16 @@ export type { UndoAction, UndoActionMetadata, UndoHistory } from './undoTypes';
  *
  * Pairs with {@link AuditLogEntry.performedBy}: `'resolved'` means the string is
  * a real identity, `'unavailable'` means the `/users/me` lookup could not name
- * anyone and `performedBy` is `null`. An audit trail that cannot say who acted
- * must say *that*, not invent a plausible-looking address.
- *
- * Both members are claims a writer made at the time. A row that predates the
- * field made neither claim, and that third state is spelled as the *absence* of
- * the field on {@link PersistedAuditLogEntry} — never as a member of this union,
- * so no writer can record "I did not check" as if it were an answer.
+ * anyone and `performedBy` is `null`. A row that predates the field made neither
+ * claim; that third state is the field's *absence* on
+ * {@link PersistedAuditLogEntry}, never a member of this union.
  */
 export type ActorResolution = 'resolved' | 'unavailable';
 
 /**
- * The audit-trail record a writer hands to `auditStore.logOperation` — the
- * **write** shape. Every field is required, including {@link
- * AuditLogEntry.actorResolution}.
- *
- * This is not what comes back out of the database: rows written before the
- * attribution fields existed lack them. Read paths return {@link
- * PersistedAuditLogEntry}.
+ * The audit-trail record a writer hands to `auditStore.logOperation` — the write
+ * shape, every field required. Read paths return {@link PersistedAuditLogEntry},
+ * whose attribution fields are optional.
  */
 export interface AuditLogEntry {
   id: string;
@@ -577,18 +517,10 @@ export interface AuditLogEntry {
    */
   performedBy: string | null;
   /**
-   * How {@link performedBy} was arrived at. Required on the write side: every
-   * writer in the extension takes its actor from `coreApi.getCurrentUser()` and
-   * records which answer it got, so a new entry can never be silent about
-   * attribution (`D-013b`).
-   *
-   * What the code guarantees on the **read** side is weaker, and deliberately
-   * so: `auditStore.getHistory` returns {@link PersistedAuditLogEntry}, where
-   * this field is optional. Every row written by this extension since `D-013a`
-   * carries it; rows persisted before that do not, and `getHistory` returns them
-   * as they were stored rather than back-filling a claim nobody made (`D-032`).
-   * A reader must therefore handle three cases, not two — see {@link
-   * PersistedAuditLogEntry.actorResolution}.
+   * How {@link performedBy} was arrived at. Required on the write side, so a new
+   * entry can never be silent about attribution. On the read side it is optional:
+   * older rows have no value and `getHistory` returns them as stored rather than
+   * back-filling a claim nobody made, so a reader handles three cases, not two.
    */
   actorResolution: ActorResolution;
   affectedUsers: string[];
@@ -605,26 +537,19 @@ export interface AuditLogEntry {
 /**
  * An audit-trail record as it comes *back out of* IndexedDB — the **row** shape.
  *
- * Identical to {@link AuditLogEntry} except that {@link
- * PersistedAuditLogEntry.actorResolution} is optional, because the database
- * predates that field: rows written before `D-013a` have no value for it and
- * there is no migration that could honestly supply one (`D-032`). Splitting the
- * type is what makes that gap visible to the compiler instead of leaving readers
- * to discover it as a stray `undefined`.
+ * Identical to {@link AuditLogEntry} except that `actorResolution` is optional:
+ * rows predating the field have no value and no migration could honestly supply
+ * one. The split makes that gap visible to the compiler.
  */
 export interface PersistedAuditLogEntry extends Omit<AuditLogEntry, 'actorResolution'> {
   /**
    * How {@link PersistedAuditLogEntry.performedBy} was arrived at, or
    * `undefined` when the row predates the field.
    *
-   * `undefined` is **not** a synonym for `'unavailable'`. `'unavailable'` is a
-   * positive record that a lookup ran and could not name anyone (and then
-   * `performedBy` is `null`); `undefined` means attribution was never recorded
-   * either way, so the row's `performedBy` string — whatever it is — carries no
-   * statement about how it was obtained. A UI that distinguishes actors must
-   * treat the absent case as its own third branch; collapsing it into either
-   * member of {@link ActorResolution} relabels a legacy row with a claim the
-   * writer never made, which is the thing `D-013` exists to prevent.
+   * `undefined` is not a synonym for `'unavailable'`: the latter positively
+   * records that a lookup ran and named nobody, the former that attribution was
+   * never recorded either way. A UI that distinguishes actors treats the absent
+   * case as its own third branch.
    */
   actorResolution?: ActorResolution;
 }
@@ -658,10 +583,9 @@ export interface AuditSettings {
 /**
  * A push-group mapping linking a source Okta group to an app's target group.
  *
- * Deliberately carries **no status**. `GET /api/v1/apps/{appId}/groups` returns
- * no status for an app-group assignment, so any ACTIVE/INACTIVE label here would
- * be an inference dressed up as an Okta fact. `priority` is the real field the
- * assignment does return.
+ * Carries no status: `GET /api/v1/apps/{appId}/groups` returns none for an
+ * app-group assignment, so any ACTIVE/INACTIVE label would be an inference
+ * dressed as an Okta fact.
  */
 export interface PushGroupMapping {
   mappingId: string;
@@ -697,23 +621,13 @@ export interface GroupSummary {
    * `lastMembershipUpdated`.
    *
    * Distinct from {@link GroupSummary.lastUpdated}, which moves only when the
-   * group's **profile** is edited. A group renamed yesterday whose roster has not
-   * moved in three years has a fresh `lastUpdated` and a three-year-old
-   * `lastMembershipUpdated`, and it is the latter that answers "is anyone still
-   * using this".
+   * group's profile is edited. It is the only signal that sees maintainers
+   * nothing else does — Workflows, SCIM, HR provisioning, direct API writes and
+   * IdP sync all bump it and leave no group rule behind.
    *
-   * It is also the only signal in the app that sees the maintainers nothing else
-   * does: Workflows, SCIM, HR provisioning, direct API writes and IdP sync all
-   * bump it, none of them leave a group rule behind (see `ruleOrphans`'
-   * `INVISIBLE_MAINTAINERS`).
-   *
-   * What it does NOT carry: no actor, no direction (add vs remove), no magnitude.
-   * It is one timestamp. Attribution needs the System Log, whose retention is 90
-   * days.
-   *
-   * Optional because Okta does not document it as required and a never-modified
-   * group may omit it — and because a snapshot synced before the field was parsed
-   * has no value stored for it until the next walk.
+   * It carries no actor, no direction and no magnitude; attribution needs the
+   * System Log. Optional because a never-modified group may omit it, and because
+   * a snapshot synced before the field was parsed has no value for it.
    */
   lastMembershipUpdated?: Date;
   /** Whether at least one rule assigns users to this group (a feeding/target rule). */

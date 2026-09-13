@@ -2,13 +2,11 @@
  * @module sidepanel/components/groups/detail/useRemoveDeprovisioned.test
  * @description Tests for the group-detail rung's bulk-cleanup run state.
  *
- * The removal itself belongs to `useOktaApi/groupCleanup` and has its own suite;
- * mocked at the facade boundary here (the house pattern — this repo does not use
- * MSW) so what is under test is only this hook's three jobs: the in-flight flag,
- * the error captured off `onResult`, and the fact that `onDone` runs on the
- * failure path too. That last one is the one that matters: it is the roster
- * refresh, and a run that dies half-way through leaves the page showing members
- * Okta has already dropped.
+ * The removal itself belongs to `useOktaApi/groupCleanup` and has its own suite,
+ * and is mocked at the facade boundary here. Under test are this hook's three
+ * jobs: the in-flight flag, the error captured off `onResult`, and `onDone`
+ * running on the failure path too — that last is the roster refresh, without
+ * which a half-failed run leaves members Okta has already dropped on screen.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';

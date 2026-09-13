@@ -1,16 +1,11 @@
 /**
  * `useGroupComparison`: the Group Detail rung's second-operand picker.
  *
- * The comparison itself is not this hook's job — `GroupComparisonModal` and
- * `api.compareGroups` already do it for the Groups list, and this hook only
- * names the group to compare against. So what is pinned here is the part that
- * has no other owner: the search never offers the group you are already looking
- * at, the search does not run behind a closed dialog (ADR-0018), and the
- * confirmed operand is the single nullable discriminant that opens the result
- * modal.
- *
- * Mocked at the `useOktaApi` facade (docs/testing.md). Fixtures use fake
- * placeholders (`00gFAKE…`) only.
+ * The comparison itself belongs to `GroupComparisonModal` and `api.compareGroups`; this
+ * hook only names the group to compare against. Pinned here is the part with no other
+ * owner: the search never offers the group you are already looking at, it does not run
+ * behind a closed dialog, and the confirmed operand is the single nullable discriminant
+ * that opens the result modal.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';

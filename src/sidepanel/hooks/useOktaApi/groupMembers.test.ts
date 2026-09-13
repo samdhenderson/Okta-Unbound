@@ -1,10 +1,6 @@
 /**
- * Tests for the group-member operations' paginated member fetch: zod validation
- * at the response boundary (ADR-0006) — malformed rows are dropped leniently by
- * `parseOktaList`, never thrown on.
- *
- * Fixtures use only fake placeholders (`00uFAKE…`, `00gFAKE…`, `example.com`)
- * per CLAUDE.md.
+ * Tests for the group-member operations' paginated member fetch: malformed rows
+ * are dropped leniently by `parseOktaList`, never thrown on.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createGroupMemberOperations } from './groupMembers';
@@ -117,10 +113,6 @@ describe('getAllGroupMembers rule attribution', () => {
  * Every membership write reports its group id so the assembly point
  * (`useOktaApi`) can drop that group's cached member list — and, by the
  * `registerDerived` cascade, its derived member-source breakdown.
- *
- * The callback lives on the primitive rather than at the call sites because
- * there are six of them and two (`groupBulkOps`, `groupCleanup`) sit inside this
- * same API layer, receiving `removeUserFromGroup` injected.
  */
 describe('membership-change reporting', () => {
   const user: OktaUser = {
@@ -211,14 +203,12 @@ describe('membership-change reporting', () => {
 });
 
 /**
- * The per-membership proof read (ADR-0031): one documented call that answers
- * "which rules manage *this* user's membership of *this* group", for a surface
- * whose only other option is a heuristic.
+ * The per-membership proof read: one documented call answering "which rules
+ * manage *this* user's membership of *this* group".
  *
- * What matters here is the same thing that matters in the embed reader: **three**
- * states. A `200` with an empty list is Okta asserting a manual add; a failure,
- * or a body that is not a rule list, is Okta saying nothing. A test that let the
- * second become the first would be signing off on a manufactured fact.
+ * Three states, as in the embed reader. A `200` with an empty list is Okta
+ * asserting a manual add; a failure, or a body that is not a rule list, is Okta
+ * saying nothing. Letting the second become the first manufactures a fact.
  */
 describe('getMembershipRuleProof', () => {
   const proofOf = (result: unknown, transport = vi.fn().mockResolvedValue(result)) => ({

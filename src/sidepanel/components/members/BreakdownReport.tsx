@@ -2,41 +2,23 @@
  * @module sidepanel/components/members/BreakdownReport
  * @description Dependency-free list of horizontal proportion bars for a value distribution.
  *
- * Each row is a clickable filter toggle (except the aggregated "Other" row, which
- * can instead reveal its hidden values). Bars are plain divs sized by percentage
- * using existing color tokens. Both handlers are optional and a row is
- * interactive only when its handler is wired, so a read-only surface renders the
- * same report without any dead affordances.
+ * Bars are plain divs sized by percentage. Both handlers are optional and a row
+ * is interactive only when its handler is wired, so a read-only surface renders
+ * the same report with no dead affordances.
  *
- * ## A row that navigates says so before it navigates
- *
- * The same row means two different things depending on where it is rendered. On
- * the Members tab it toggles a facet on the list directly underneath it — the
- * consequence is visible, reversible, and announced by `aria-pressed`. On the
- * Insights tab it *leaves*: it switches to Members and applies the filter there,
- * and a reader who clicked expecting the first behaviour has just been moved to
- * another tab with no warning.
- *
- * {@link BreakdownReportProps.rowIntent} is what distinguishes them. In
- * `navigate` mode every row states its destination and the filter it will apply
- * **on the row itself** — visibly, and in the accessible name — rather than after
- * the fact. It is deliberately not a confirm step: applying a filter is
- * read-only and symmetrically undoable, and a dialog in front of every value
- * would make the reveal unusable. `aria-pressed` is dropped there too, because
- * the row is no longer a toggle and announcing a pressed state for a navigation
- * would be a lie.
+ * {@link BreakdownReportProps.rowIntent} distinguishes a row that toggles a facet
+ * on the list beneath it from one that *leaves* for the Members tab. In
+ * `navigate` mode a row states its destination and the filter it will apply on
+ * the row itself, visibly and in the accessible name, and drops `aria-pressed`:
+ * it is no longer a toggle, so it must not announce a pressed state.
  */
 import React from 'react';
 import type { BreakdownRow } from './memberAnalytics';
 import { OTHER_VALUE } from './memberAnalytics';
 
 /**
- * What activating a value row does.
- *
- * `toggle` — the row switches a facet on the member list rendered with it.
- * `navigate` — the row leaves this surface for the Members tab and applies the
- * filter there. See the module header for why the two cannot share an
- * affordance.
+ * What activating a value row does: `toggle` switches a facet on the member list
+ * rendered with it; `navigate` leaves for the Members tab and applies it there.
  */
 export type BreakdownRowIntent = 'toggle' | 'navigate';
 
@@ -47,18 +29,15 @@ interface BreakdownReportProps {
   /** Canonical values currently selected as filters (for highlight). */
   activeValues: Set<string>;
   /**
-   * Called when a clickable value row is toggled. **Omit to render the value
-   * rows inert** — the same "clickable only when wired" contract
-   * {@link BreakdownReportProps.onShowOther} uses, for surfaces that have no
-   * member list to filter (the Insights tab's attribute cards).
+   * Called when a clickable value row is toggled. **Omit to render the value rows
+   * inert**, for surfaces with no member list to filter.
    */
   onRowClick?: (row: BreakdownRow) => void;
   /** Called when the aggregated "Other" row is clicked, to reveal its values. */
   onShowOther?: () => void;
   /**
-   * What a value row's activation does. Defaults to `toggle` — the behaviour
-   * every existing caller has. Pass `navigate` when the click leaves this
-   * surface, and each row will state where it goes before it goes there.
+   * What a value row's activation does. Defaults to `toggle`; pass `navigate`
+   * when the click leaves this surface and each row will state where it goes.
    */
   rowIntent?: BreakdownRowIntent;
   /** Optional empty-state message when there are no rows. */
@@ -66,11 +45,9 @@ interface BreakdownReportProps {
 }
 
 /**
- * A labeled list of horizontal proportion bars. Each row is clickable to toggle a
- * facet filter when `onRowClick` is supplied (the aggregated "Other" row uses
- * `onShowOther` instead); rows whose handler is absent render inert.
- * Dependency-free — bars are just divs sized by percentage using existing color
- * tokens.
+ * A labeled list of horizontal proportion bars. A row is clickable when its
+ * handler is supplied — `onShowOther` for the aggregated "Other" row,
+ * `onRowClick` for every other — and inert otherwise.
  */
 const BreakdownReport: React.FC<BreakdownReportProps> = ({
   rows,
@@ -98,11 +75,10 @@ const BreakdownReport: React.FC<BreakdownReportProps> = ({
         const navigates = clickable && !isOther && rowIntent === 'navigate';
 
         return (
-          // A row-shaped raw <button> (§3 data-viz exception): a proportion bar
-          // sized by percentage, not a plain list row — `ListRow` owns chrome
-          // only and has no slot for the absolutely-positioned fill underneath
-          // the label. `.press-subtle` for the same "wide target" reason
-          // ADR-0046 gives `ListRow` itself.
+          // A row-shaped raw <button> (the data-viz exception): a proportion bar
+          // sized by percentage, not a list row — `ListRow` owns chrome only and
+          // has no slot for the absolutely-positioned fill under the label.
+          // `.press-subtle` for the same wide-target reason `ListRow` uses it.
           <button
             key={row.value}
             type="button"
@@ -146,9 +122,8 @@ const BreakdownReport: React.FC<BreakdownReportProps> = ({
                   <span className="ml-1.5 not-italic text-primary-text">View →</span>
                 )}
               </span>
-              {/* The destination, stated on the row rather than discovered by
-                taking it. Visible, not hover-only, and not colour alone: the
-                words "Filter Members" are the affordance. */}
+              {/* The destination stated on the row: visible, not hover-only,
+                  and not colour alone. */}
               {navigates && (
                 <span
                   aria-hidden="true"

@@ -4,32 +4,19 @@
  * plus the write-back an add lands through.
  *
  * Reads the group's already-analyzed roster straight out of the shared entity
- * cache (`cacheKeys.groupMembers`) instead of issuing a second fetch:
- * {@link sidepanel/hooks/useGroupSource.useGroupSource}'s gated analysis already
- * populates that key with the exact `OktaUser[]` shape this section needs, so this
- * hook only *reads* it, once the analysis has finished (`memberStatus === 'done'`).
- * Nothing here calls `getAllGroupMembers` itself.
+ * cache (`cacheKeys.groupMembers`) rather than issuing a second fetch:
+ * `useGroupSource`'s gated analysis populates that key with the exact
+ * `OktaUser[]` shape this section needs. Nothing here calls `getAllGroupMembers`.
  *
- * Owns the remove write
- * ({@link module:hooks/useOktaApi/groupMembers.createGroupMemberOperations}) behind
- * a confirm (`skipUndoLog` left at its default so the per-user undo entry is
- * written). It mutates the local roster and re-writes the shared cache entry
- * directly rather than invalidating-and-refetching, so every other reader of the
- * same `groupMembers` key (the compact source meter, `GroupOverview`) sees the
- * change with no extra request, and a single-user write never pays for
- * re-walking the whole group.
+ * Owns the remove write behind a confirm (`skipUndoLog` left at its default, so
+ * the per-user undo entry is written). It re-writes the shared cache entry
+ * directly rather than invalidating and refetching, so every other reader of the
+ * `groupMembers` key sees the change without paying to re-walk the group.
  *
- * Adding a member is not implemented here — it's owned by
- * {@link module:sidepanel/components/groups/detail/GroupActionBar}'s modal, an
- * independent {@link sidepanel/hooks/useAddGroupMember.useAddGroupMember} instance
- * owned by {@link module:sidepanel/components/groups/detail/GroupDetailView}.
- * {@link UseGroupMembersSectionReturn.onMemberAdded} exposes the exact
- * roster/cache write-back that modal's `onAdded` folds a newly-added member
- * through, so that member lands in this exact cache entry and `cacheTick` rather
- * than the view holding a second copy of the peek/setEntry/bump-tick logic below.
- * This hook used to also compose `useAddGroupMember` itself, to back its own now-
- * removed inline add-on-select field — that composition is gone along with the
- * field; the write's only home is the modal's instance now.
+ * Adding a member belongs to the action bar's own `useAddGroupMember` instance.
+ * {@link UseGroupMembersSectionReturn.onMemberAdded} is the roster/cache
+ * write-back its `onAdded` folds through, so there is one copy of the
+ * peek/setEntry/bump-tick logic below rather than two.
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { GroupSummary, OktaUser } from '../../../../shared/types';
@@ -79,12 +66,9 @@ export interface UseGroupMembersSectionReturn {
  *   gates when the cached roster is read (see module doc). Passing anything but
  *   `'done'` clears `members` back to `null`.
  * @param onRosterChanged - Called with the post-write roster after a successful
- *   remove (or an add folded in via {@link UseGroupMembersSectionReturn.onMemberAdded}).
- *   Wired to `useGroupSource.resummarize`, because restoring the
- *   cache entry alone does not correct the manual-vs-rule meter rendered directly
- *   above this section: that split is React state, so it would otherwise keep
- *   showing pre-mutation counts for as long as the view stayed mounted.
- * @returns See {@link UseGroupMembersSectionReturn}.
+ *   remove or a folded-in add. Wired to `useGroupSource.resummarize`: the
+ *   manual-vs-rule meter above this section is React state, so restoring the
+ *   cache entry alone leaves it showing pre-mutation counts.
  */
 export function useGroupMembersSection(
   group: GroupSummary,
@@ -95,16 +79,13 @@ export function useGroupMembersSection(
   const api = useOktaApi({ targetTabId });
   const { removeUserFromGroup } = api;
 
-  // Bumped by `writeBack` so the `useMemo` below re-reads the cache after a
-  // local write. Not a mirror of the cache's own value — just a "read it again"
-  // signal — so this never needs an effect: the roster is derived synchronously
-  // from the cache on every render that could matter (see the memo's deps).
+  // Bumped by `writeBack` so the memo below re-reads the cache after a local
+  // write. A "read it again" signal, not a mirror of the cached value.
   const [cacheTick, setCacheTick] = useState(0);
 
-  // The roster, read straight out of the shared cache once the analysis has
-  // populated it (`memberStatus === 'done'`) — never fetched here. Deriving this
-  // during render rather than mirroring it into state via an effect avoids an
-  // extra cascading render on every group-change / analysis-completion.
+  // The roster, read out of the shared cache once the analysis has populated it
+  // — never fetched here. Derived during render rather than mirrored into state,
+  // which would cost an extra cascading render per group change.
   const members = useMemo<OktaUser[] | null>(() => {
     // Not read for its value — `cacheTick` in the dependency array below is what
     // forces this memo to re-run after `writeBack`; referencing it here keeps the
@@ -116,11 +97,9 @@ export function useGroupMembersSection(
 
   /**
    * Commits a locally-computed roster back into the shared cache and signals the
-   * `members` memo to re-read it. `removeUserFromGroup`/`addUserToGroup` already
-   * invalidated (dropped) the cache entry as a side effect of the write — see
-   * `createGroupMemberOperations`'s `onMembershipChanged` — so this restores it
-   * with the true post-write list at zero extra request cost, instead of leaving
-   * every other reader of the key to pay for a full re-walk.
+   * `members` memo to re-read it. The write already dropped that cache entry, so
+   * this restores it with the true post-write list at zero request cost instead
+   * of leaving the next reader to pay for a full re-walk.
    */
   const writeBack = useCallback(
     (next: OktaUser[]) => {
@@ -173,12 +152,9 @@ export function useGroupMembersSection(
       });
   }, [removeTarget, members, removeUserFromGroup, group.id, group.name, writeBack]);
 
-  // --- Add write-back -----------------------------------------------------
-  // The add mutation and its debounced search live entirely in the action
-  // bar's own `useAddGroupMember` instance (the modal) — see the module doc.
-  // This is only the fold-in: appending a member that instance already added
-  // into this hook's roster/cache, so the rest of the page (the source meter,
-  // this section's own list) reflects it with no second write or fetch.
+  // The fold-in only: the add mutation itself lives in the action bar's own
+  // `useAddGroupMember` instance. Appending here lets the rest of the page
+  // reflect the new member with no second write or fetch.
   const onMemberAdded = useCallback(
     (user: OktaUser) => {
       if (!members) return;

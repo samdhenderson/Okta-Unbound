@@ -28,21 +28,7 @@ const inputClasses =
   'focus:outline-2 focus:outline-offset-2 focus:outline-primary ' +
   'cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
 
-/**
- * Checkbox primitive for feature components. Renders a bare styled `<input>` when
- * no `label` is given (caller controls layout), or a clickable `<label>` wrapping
- * the box plus label/description text. For text fields use {@link Input}.
- *
- * @example
- * ```tsx
- * <Checkbox
- *   checked={includeDeprovisioned}
- *   onChange={setIncludeDeprovisioned}
- *   label="Include deprovisioned users"
- *   description="Also match users whose Okta status is DEPROVISIONED"
- * />
- * ```
- */
+/** Checkbox primitive for feature components. For text fields use {@link Input}. */
 const Checkbox: React.FC<CheckboxProps> = ({
   checked,
   onChange,

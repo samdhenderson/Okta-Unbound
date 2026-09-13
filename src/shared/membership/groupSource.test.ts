@@ -124,8 +124,7 @@ describe('summarizeMemberSources', () => {
   });
 
   it('credits EVERY rule a member provably matches, counting the person once', () => {
-    // Two rules really can both put the same user in the same group; the
-    // heuristic used to report only whichever came first in the array.
+    // Two rules can both put the same user in the same group.
     const secondFeeder: MembershipRule = { ...engRule, id: 'r2', name: 'Second feeder' };
     const result = summarizeMemberSources(
       oktaGroup,
@@ -188,17 +187,16 @@ describe('summarizeMemberSources', () => {
       unattributed: 1,
       multiRuleMembers: 0,
     });
-    // Naming either rule would invent an attribution the classifier explicitly
-    // does not have, and inflate both rules' counts by a member neither was
-    // shown to explain. All that is known is "indeterminate".
+    // Naming either rule would invent an attribution the classifier does not
+    // have. All that is known is "indeterminate".
     expect(result.byRule).toEqual([]);
     expect(result.byRuleMembers).toEqual([]);
   });
 
   it('COUNTS the indeterminate case, not just its invariants', () => {
-    // The subset invariants above hold even when the numbers are wrong, so pin
-    // the numbers too: a sole unevaluable candidate is credited (it is the only
-    // possible source) but owns no meter segment (it is already indeterminate).
+    // The subset invariants hold even when the numbers are wrong, so pin the
+    // numbers too: a sole unevaluable candidate is credited but owns no meter
+    // segment.
     const opaqueRule: MembershipRule = {
       ...engRule,
       id: 'r9',
@@ -230,11 +228,7 @@ describe('summarizeMemberSources', () => {
 
 /**
  * Okta's own per-member attribution, embedded by `expand=group-rules` on the
- * membership listing (`shared/membership/memberRuleAttribution`). It is the same
- * data the admin console's "assigned by rule" column shows, so it outranks the
- * client-side heuristic wherever it is present.
- *
- * Rule ids use the real `0pr…` prefix — a rule id, not a group id.
+ * membership listing. It outranks the client-side heuristic wherever present.
  */
 describe('summarizeMemberSources with Okta-embedded rule attribution', () => {
   /** A member row as the listing returns it when `expand=group-rules` was honoured. */
@@ -273,10 +267,9 @@ describe('summarizeMemberSources with Okta-embedded rule attribution', () => {
     expect(result.byRule).toEqual([{ ruleId: '0prFAKE1', ruleName: 'Eng feeder', count: 1 }]);
   });
 
-  // The centrepiece: an EMPTY array and an ABSENT key are different answers.
-  // Collapsing empty→absent under-reports manual adds; collapsing absent→empty
-  // turns an unknown into a confident manual add. Both are the bug this exists
-  // to remove.
+  // An EMPTY array and an ABSENT key are different answers: empty→absent
+  // under-reports manual adds, absent→empty turns an unknown into a confident
+  // manual add.
   it('separates an empty group-rules array (authoritative manual add) from an absent one (unknown)', () => {
     const emptyArray = summarizeMemberSources(
       oktaGroup,

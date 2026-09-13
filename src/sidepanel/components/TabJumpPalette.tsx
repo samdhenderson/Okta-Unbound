@@ -2,52 +2,34 @@
  * @module sidepanel/components/TabJumpPalette
  * @description The ⌘K palette: jump to a section, or find anything in the org.
  *
- * The primary nav is an icon rail: inactive tabs are icon-only, which is compact
- * but asks the user to aim at a small target. This palette is the keyboard route
- * to the same destinations — it costs no horizontal space and no clicks. Open it
- * with ⌘K / Ctrl+K (see {@link module:sidepanel/hooks/useCommandPalette}, which
- * owns the one global listener), type a few letters, press Enter.
+ * Open it with ⌘K / Ctrl+K (see
+ * {@link module:sidepanel/hooks/useCommandPalette}, which owns the one global
+ * listener), type a few letters, press Enter. It searches two things at once:
  *
- * It searches two things at once, and they are not the same kind of thing:
- *
- * - **Sections** — the nine entries in {@link module:sidepanel/tabs}. A fixed,
- *   tiny, local list, so it filters on every keystroke and never costs anything.
+ * - **Sections** — the entries in {@link module:sidepanel/tabs}. A fixed, tiny,
+ *   local list, so it filters on every keystroke and costs nothing.
  * - **Entities** — groups, apps, rules, policies and users in the connected org.
  *   Debounced and paid for, driven by
  *   {@link module:sidepanel/hooks/useJumpResolver} through this component's
  *   optional entity props. A section jump must not get slower because the org is
- *   also being searched, which is why only one of the two halves waits.
+ *   also being searched, so only one of the two halves waits.
  *
  * This component is **presentational**: it renders what it is handed and owns no
- * data. {@link module:sidepanel/components/CommandPalette} owns the hooks. That
- * split is what keeps the palette's stories and unit tests free of API mocking,
- * and it is why every entity prop here is optional — with none of them supplied
- * this is exactly the sections-only palette it has always been.
+ * data ({@link module:sidepanel/components/CommandPalette} owns the hooks), which
+ * is why every entity prop is optional — with none supplied this is a
+ * sections-only palette.
  *
- * ## One flat list, rendered as sections
+ * **One flat list, rendered as sections.** Section headings are a render-time
+ * partition over one `flatRows` array, not a list of lists: the roving-focus model
+ * is index arithmetic over that array. Build flat, slice to render; never the
+ * reverse. A heading cannot land in the roving order because that order *is* the
+ * flat array, which holds rows only.
  *
- * Section headings are a render-time partition over **one** `flatRows` array, not
- * a list of lists. The roving-focus model — one anchor, wrapping Up/Down, Enter
- * from the field taking the top row — is index arithmetic over that array, and
- * every one of those behaviours would need re-deriving if the rows were grouped
- * first and flattened after. Build flat, slice to render; never the reverse.
- *
- * A heading cannot land in the roving order because that order *is* the flat
- * array, which holds rows only — not because of anything on the heading element.
- * It is a plain `<li>`: `role="presentation"` would strip its list-item
- * semantics, and a `<ul>` whose direct child is not an `<li>` is an axe
- * violation.
- *
- * ## Why roving focus and not a combobox
- *
- * The textbook shape for this is `role="combobox"` +
- * `aria-expanded`/`aria-controls`/`aria-activedescendant` on the input, with
- * focus never leaving the text field. The shared {@link Input} deliberately does
- * not spread arbitrary props, and bending a shared primitive with four ARIA
- * props for one consumer is the wrong trade. Roving focus — Down out of the
- * input, Up/Down between results, Enter to activate — reaches the same place
- * with real focus on a real `<button>`, is axe-clean, and needs no change to
- * `Input`. Revisit if a second consumer ever wants the combobox shape.
+ * **Roving focus, not a combobox.** The shared {@link Input} does not spread
+ * arbitrary props, and bending it with four ARIA props for one consumer is the wrong
+ * trade. Roving focus — Down out of the input, Up/Down between results, Enter to
+ * activate — reaches the same place with real focus on a real `<button>` and is
+ * axe-clean. Revisit if a second consumer wants the combobox shape.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertMessage, EmptyState, Input, LoadingSpinner, Modal } from './shared';
@@ -59,11 +41,8 @@ import type { JumpKind, JumpMode, JumpResult } from '../hooks/useJumpResolver';
 import { oktaAdminEntityUrl } from '../../shared/utils/oktaUrl';
 
 /**
- * The order entity sections appear in, and the copy above each.
- *
- * Fixed rather than sorted by result count: a list whose sections reorder as you
- * type is unreadable, and the reader's muscle memory for "groups are at the top"
- * is worth more than putting the biggest section first.
+ * The order entity sections appear in, and the copy above each. Fixed rather than
+ * sorted by result count: a list whose sections reorder as you type is unreadable.
  */
 const SECTION_ORDER: ReadonlyArray<{ kind: JumpKind; heading: string }> = [
   { kind: 'group', heading: 'Groups' },
@@ -74,20 +53,10 @@ const SECTION_ORDER: ReadonlyArray<{ kind: JumpKind; heading: string }> = [
 ];
 
 /**
- * Okta admin-console link targets, for the kinds `oktaUrl` can address.
- *
- * Mirrors `home/JumpResultRow`'s table for the same reason: an unreachable kind
- * renders a working link rather than a control that only refuses (ADR-0039).
- * `rule` and `policy` are absent because the admin console has no single-entity
- * route for either.
- */
-/**
- * Where a section's rows came from, so the palette can say it in one word.
- *
- * Users are structurally absent from the local org snapshot (ADR-0040 §5) and a
- * collection whose walk never finished cannot be read as the whole org
- * (ADR-0040 §7). Both facts belong next to the rows they describe rather than in
- * a footnote nobody reads.
+ * Where a section's rows came from, so the palette can say it in one word. Users are
+ * structurally absent from the local org snapshot, and a collection whose walk never
+ * finished cannot be read as the whole org; both facts belong next to the rows they
+ * describe.
  */
 export interface SectionMeta {
   /** `true` when this kind's rows came from the local snapshot at zero cost. */
@@ -119,11 +88,8 @@ interface TabJumpPaletteProps {
    * app (persistence, mount-on-first-activation, deep links).
    */
   onSelect: (tab: TabType) => void;
-  /**
-   * Push the query out to the entity resolver. Omit it and the palette is
-   * sections-only — which is exactly what it was before entity search landed,
-   * and what its own stories and tests render.
-   */
+  /** Push the query out to the entity resolver. Omit it and the palette is
+   * sections-only, which is what its own stories and tests render. */
   onEntityQueryChange?: (query: string) => void;
   /** What the entity resolver is doing, for the spinner and the status line. */
   entityMode?: JumpMode;
@@ -134,8 +100,8 @@ interface TabJumpPaletteProps {
   /** Open one entity result. The palette closes itself afterwards. */
   onEntitySelect?: (result: JumpResult) => void;
   /**
-   * Whether this build can open a given kind in-panel. An unreachable kind
-   * renders an "Open in Okta" link instead of a dead control (ADR-0039).
+   * Whether this build can open a given kind in-panel. An unreachable kind renders an
+   * "Open in Okta" link instead of a dead control.
    */
   canReach?: (kind: JumpKind) => boolean;
   /** Per-kind provenance, for the section headings. See {@link SectionMeta}. */
@@ -165,10 +131,8 @@ type FlatRow =
   | { type: 'entity'; row: JumpResult; heading: string | null };
 
 /**
- * The palette's one-word provenance mark for a section heading.
- *
- * @param meta - What is known about where this kind's rows came from.
- * @returns The mark, or `null` when there is nothing honest to add.
+ * The palette's one-word provenance mark for a section heading, or `null` when there
+ * is nothing honest to add.
  */
 function provenanceMark(meta: SectionMeta | undefined): string | null {
   if (!meta) return null;
@@ -179,18 +143,11 @@ function provenanceMark(meta: SectionMeta | undefined): string | null {
 /**
  * The ⌘K palette: jump between sections, and search the org.
  *
- * Section filtering is a case-insensitive substring match on the label and
- * happens on every keystroke. Entity results are handed in by the container and
- * arrive on their own schedule. The keyboard model spans both: type to filter,
- * Enter from the field activates the top row of the whole list, Down enters it,
- * Up/Down move within it (Up from the first row returns to the field), Enter or
- * Space activates, Escape closes.
- *
- * @example
- * ```tsx
- * // Sections only — the shape every story and unit test renders.
- * <TabJumpPalette isOpen onClose={close} activeTab={tab} onSelect={jump} />
- * ```
+ * Section filtering is a case-insensitive substring match on the label, on every
+ * keystroke; entity results are handed in by the container and arrive on their own
+ * schedule. The keyboard model spans both: Enter from the field activates the top row
+ * of the whole list, Down enters it, Up/Down move within it (Up from the first row
+ * returns to the field), Enter or Space activates, Escape closes.
  */
 const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
   isOpen,
@@ -211,9 +168,8 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
   // Roving tabindex anchor: exactly one row is in the tab order at a time.
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Typed as `HTMLElement` (not `HTMLButtonElement`) only because eslint's
-  // `no-undef` runs off the explicit DOM globals allow-list in `eslint.config.js`.
-  // All this ref does is `.focus()`, which `HTMLElement` already has.
+  // Typed as `HTMLElement` because eslint's `no-undef` runs off the explicit DOM
+  // globals allow-list in `eslint.config.js`. All this ref does is `.focus()`.
   const rowRefs = useRef<Array<HTMLElement | null>>([]);
   const [prevOpen, setPrevOpen] = useState(isOpen);
 
@@ -228,9 +184,8 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
   }, [query]);
 
   // Held across a refining search: while the resolver is busy, the rows from the
-  // previous settle stay on screen. Without this the list empties mid-word and
-  // replays its entrance animation on every settle, which reads as the palette
-  // losing its place rather than as it working.
+  // previous settle stay on screen, so the list does not empty mid-word and replay its
+  // entrance animation on every settle.
   const showEntities =
     (entityResults?.length ?? 0) > 0 && (entityMode === 'results' || isSearching);
 
@@ -250,11 +205,9 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
     return rows;
   }, [sectionRows, entityResults, showEntities]);
 
-  // Every open starts from a clean palette. Adjusted during render (React's
-  // "adjusting state when a prop changes" pattern, the same shape `Modal` uses
-  // for its own mount-hold) rather than in an effect, so the first committed
-  // frame of a re-opened palette already shows the unfiltered list — never the
-  // previous session's query for one frame.
+  // Every open starts from a clean palette. Adjusted during render rather than in an
+  // effect, so the first committed frame of a re-opened palette shows the unfiltered
+  // list — never the previous session's query for one frame.
   if (prevOpen !== isOpen) {
     setPrevOpen(isOpen);
     if (isOpen) {
@@ -264,13 +217,10 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
   }
 
   // Put the caret in the search field on open — deferred by a tick, on purpose.
-  // `Modal` focuses the first focusable node in its panel, which is its own
-  // header close button, from a passive effect; a child's effects (and React's
-  // `autoFocus`) all run *before* its parent's, so focusing synchronously here,
-  // or passing `autoFocus` to `Input`, loses that race —
-  // `TabJumpPalette.test.tsx` pins exactly that outcome as CHARACTERIZED.
-  // A ⌘K palette that lands focus on "Close" instead of the search field is
-  // useless, so this one wins the race by yielding first.
+  // `Modal` focuses its own header close button from a passive effect, and a child's
+  // effects (and React's `autoFocus`) all run *before* its parent's, so focusing
+  // synchronously here would lose that race. `TabJumpPalette.test.tsx` pins the
+  // outcome as CHARACTERIZED.
   useEffect(() => {
     if (!isOpen) return;
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
@@ -381,10 +331,7 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
       />
 
       {/* Roving focus gives no implicit result announcement the way a combobox
-          would, so the count is announced explicitly as the query narrows.
-          Append-only by design: the sections clause is byte-identical to what it
-          has always been, so the sections-only palette announces exactly what it
-          always announced. */}
+          would, so the count is announced explicitly as the query narrows. */}
       <p role="status" className="sr-only">
         {sectionRows.length} {sectionRows.length === 1 ? 'section' : 'sections'} available
         {entityCount > 0 && `, ${entityCount} ${entityCount === 1 ? 'result' : 'results'}`}
@@ -435,11 +382,9 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
             const { row, heading } = entry;
             const reachable = canReach?.(row.kind) ?? false;
             const oktaTarget = oktaAdminTargetFor(row);
-            // An unreachable kind's route is the Okta console, and that route is
-            // the *whole row*, not a link tucked inside it: an `<a>` nested in
-            // the row's `<button>` is a `nested-interactive` axe violation, and
-            // a button that only wraps a working link is a control that does
-            // nothing (ADR-0039). `home/JumpResultRow` makes the same call.
+            // An unreachable kind's route is the Okta console, and that route is the
+            // *whole row*, not a link tucked inside it: an `<a>` nested in the row's
+            // `<button>` is a `nested-interactive` axe violation.
             const href =
               !reachable && oktaTarget ? oktaAdminEntityUrl(oktaOrigin, oktaTarget) : null;
             const mark = reachable ? `${destinationLabel(row.kind)} ›` : href ? 'Okta ↗' : null;
@@ -448,13 +393,10 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
             return (
               <React.Fragment key={`entity:${row.kind}:${row.id}`}>
                 {heading && (
-                  // A plain `<li>`, deliberately: `role="presentation"` strips a
-                  // list item's semantics, and axe rejects a `<ul>` whose direct
-                  // child is not an `<li>` — CI caught exactly that. Nothing was
-                  // gained by the role anyway. A heading cannot enter the roving
-                  // order because the order is index arithmetic over `flatRows`,
-                  // which holds rows only; the headings are drawn beside it and
-                  // are never focusable to begin with.
+                  // A plain `<li>`: `role="presentation"` strips a list item's
+                  // semantics, and axe rejects a `<ul>` whose direct child is not an
+                  // `<li>`. A heading cannot enter the roving order because that order
+                  // is index arithmetic over `flatRows`, which holds rows only.
                   <li className="mt-3 mb-1 px-(--sp-row-x) text-xs font-semibold uppercase tracking-wide text-neutral-500">
                     {heading}
                     {provenance && (
@@ -488,9 +430,8 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
         </ul>
       )}
 
-      {/* Deliberately a muted line rather than a second `EmptyState`: the
-          sections one above is the empty case for the whole panel, and two
-          stacked read as a broken dialog. */}
+      {/* A muted line rather than a second `EmptyState`: the sections one above is
+          the empty case for the whole panel, and two stacked read as a broken dialog. */}
       {belowFloor && (
         <p className="mt-3 text-xs text-neutral-500">
           Type {entityMinChars} characters to search the org.

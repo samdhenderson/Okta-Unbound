@@ -2,46 +2,19 @@
  * @module sidepanel/components/members/MemberSourceFilterBar
  * @description The membership-source meter, as a filter control.
  *
- * `groups/detail/MemberSourceMeter` renders the same split as a bar plus a text
- * legend — a readout. This is the same information where the reader can *act* on
- * it: the bar for proportion at a glance, and one {@link FilterPill} per segment
- * to narrow the list to the people in it.
+ * The bar gives proportion at a glance; one {@link FilterPill} per segment
+ * narrows the list. Pills rather than a clickable bar because at the 360px floor
+ * a one-member segment is a 4px sliver, which is not a hit target. The bar is
+ * `aria-hidden` — every number it encodes is printed on the pills.
  *
- * ## Why pills rather than a clickable bar
+ * This is the **whole** readout on the Members tab, so everything
+ * `MemberSourceMeter`'s legend carries survives here: each bucket's label, its
+ * percentage, and how many rules the aggregated tail folded in. That last one is
+ * a line of text under the pills, not a `title`: a fact nobody can read without
+ * hovering is not stated.
  *
- * "Click a segment to filter" is the obvious reading of a meter, and it is the
- * wrong control here. At the 360px panel floor a one-member segment is a
- * `min-w-1` sliver; making it the hit target puts a filter behind a 4px button.
- * The pills carry the same colour swatch, so the mapping stays legible, and each
- * is a full-size target with its own accessible name and count.
- *
- * The bar itself stays `aria-hidden`, exactly as `MemberSourceMeter` has it:
- * every number it encodes is printed on the pills beside it, so a screen reader
- * gets the whole answer as text rather than an unlabelled graphic.
- *
- * ## Nothing the readout said is dropped
- *
- * This is the *whole* readout on the Members tab — `MemberSourceMeter` is not
- * rendered beside it, because a legend and a pill row carrying the same numbers
- * is the same fact twice down a 360px column. So everything that suite pins has
- * to survive here: each bucket's label, its share as a percentage, and — for the
- * aggregated tail — **how many rules it folded in**. `memberSourceBuckets` states
- * that last one as a hard rule: anything past the ramp aggregates into `Other
- * rules` with its dropped-rule count stated, never silently truncated. It is a
- * line of text under the pills, not a `title`, because a fact nobody can read
- * without hovering is not stated.
- *
- * `MemberSourceMeter` itself is untouched and still owns the groups-list row
- * expansion (`GroupListItemDetails`), which is a readout with nothing to filter.
- *
- * ## The aggregated tail
- *
- * Past the chart ramp's stops, `toMemberSourceSegments` folds the remaining
- * rules into `Other rules`. `memberSourceIndex` deliberately does not assign
- * anyone to that bucket — which rules get folded depends on how wide the meter
- * is, which is presentation. Resolving it is this component's caller's job, and
- * {@link MemberExplorer} does it by unioning the `rule:<id>` sets the meter did
- * not show.
+ * The tail's members are resolved by the caller, not here —
+ * {@link MemberExplorer} unions the `rule:<id>` sets the meter did not show.
  */
 import React from 'react';
 import FilterPill from '../shared/FilterPill';

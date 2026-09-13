@@ -2,19 +2,11 @@
  * @module sidepanel/components/ActivityBar
  * @description Container for the unified activity bar.
  *
- * Wires {@link useActivityBar} (the merge of scheduler state + operation progress
- * and the single Cancel path) to the pure {@link ActivityBarView}. This one bar
- * replaces the previously overlapping `SchedulerStatusBar` and `LoadingBar`.
- *
- * It also owns the collapse state. The bar is **condensed by default at every
- * width** and expands only when the reader asks for detail. It used to offer the
- * toggle only below 640px, on the reasoning that a wide panel has room for the
- * full row — but room is not the same as consent. The bar is docked chrome that
- * eats the bottom of the panel whatever the width, and the reader who has just
- * scrolled to the end of a list wants it out of the way, not merely fitting.
- * With the toggle unconditional there is no width at which the panel refuses to
- * give the space back, and no width-detection hook to keep in step with a
- * breakpoint.
+ * Wires {@link useActivityBar} (scheduler state + operation progress and the
+ * single Cancel path) to the pure {@link ActivityBarView}, and owns the collapse
+ * state. The bar is condensed by default at every width — the toggle is
+ * unconditional, so there is no width at which the panel refuses to give the
+ * space back.
  */
 import React, { useState } from 'react';
 import ActivityBarView from './ActivityBarView';

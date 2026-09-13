@@ -3,37 +3,16 @@
  * @description Renders one block's worth of profile attributes in whichever of the
  * three layouts the admin chose — the label/value half of `UserProfilePane`.
  *
- * Split out of the pane so the pane keeps only its state and its derivation, and
- * so the one place a layout decision is made is a `Record<layout, string>` lookup
- * rather than three branches scattered through a render tree.
+ * **No truncation, ever.** Every layout wraps (`break-words` plus `text-pretty`)
+ * and the value column takes whatever height it needs; a `truncate` here would be
+ * a regression, since the values most likely to overflow — a street address, a
+ * long login — are the ones an admin opened the profile to read.
  *
- * ## No truncation, ever
- *
- * The card this replaces laid attributes out as fixed two-column tiles and
- * clipped anything that did not fit, which meant a street address and a long
- * login — the two attributes most likely to be *why* an admin opened the profile
- * — were the two that could not be read, with no affordance to see the rest.
- * Every layout here wraps (`break-words` plus `text-pretty`); the value column
- * gets whatever height it needs. That is the specific defect this component
- * exists to fix, so a future `truncate` here would be a regression, not a tidy-up.
- *
- * ## Edit mode is a swapped `<dd>`, not a second component
- *
- * When the pane is editing, the caller passes a `cells` map and this list renders
- * the matching `<dd>` through
- * {@link module:sidepanel/components/users/ProfileEditCell} — the same cell the
- * Compare view uses, so an attribute locked on one surface is locked identically
- * on the other. **The read-only path is untouched by that**: an attribute with no
- * cell renders exactly the markup it always did, which is what keeps the
- * no-truncation contract above a property of this file rather than of whichever
- * branch happened to run.
- *
- * ## Security
- *
- * Attribute values are end-user-controllable tenant data and frequently PII, as
- * are the rule names in a chip's tooltip. They are rendered through React's
- * escaping only — no `dangerouslySetInnerHTML`, no hand-built HTML — and nothing
- * in this module logs.
+ * Edit mode is a swapped `<dd>`, not a second component: with a `cells` map the
+ * matching `<dd>` renders through
+ * {@link module:sidepanel/components/users/ProfileEditCell}, the same cell the
+ * Compare view uses. An attribute with no cell renders the read-only markup
+ * unchanged.
  */
 import React from 'react';
 import { Badge } from '../shared';
@@ -56,35 +35,28 @@ export interface UserProfileAttributeListProps {
   /** Whether the "read by rules" chips render at all. */
   showRuleChips: boolean;
   /**
-   * Attribute Okta name to the rule names that read it, from `profileRuleReads`.
-   * An attribute absent from the map gets no chip.
+   * Attribute Okta name → the rule names that read it. An attribute absent from
+   * the map gets no chip.
    */
   ruleReads: Record<string, string[]>;
   /**
-   * Attribute Okta name → its edit cell, while the surface is editing.
-   *
-   * Absent — or absent for one attribute — is the read-only path, byte for byte
-   * as it renders when nothing is editable at all. `useProfileEdit` returns an
-   * empty map outside edit mode, so a caller may pass it unconditionally.
+   * Attribute Okta name → its edit cell, while the surface is editing. Absent, for
+   * the map or for one attribute, is the read-only path. `useProfileEdit` returns
+   * an empty map outside edit mode, so a caller may pass it unconditionally.
    */
   cells?: Readonly<Record<string, AttributeEditCell>>;
 }
 
 /**
- * Outer list box: the gap between fields, and the grid track in `grid`.
- *
- * Deliberately **not** an ADR-0048 role. `rows` vs. `compact` is a content-density
- * choice the admin makes in `ProfileDisplayOptions` — same standing as
- * `ListRow`'s own `density` prop, which the ADR says must not run in parallel with
- * the viewport-driven scale. Collapsing `space-y-2`/`space-y-1` onto one role would
- * erase the one distinction this lookup exists to keep.
+ * Outer list box: the gap between fields, and the grid track in `grid`. `rows` vs.
+ * `compact` is a content-density choice the admin makes in
+ * `ProfileDisplayOptions`, so the two gaps must stay distinct.
  */
 const listClasses: Record<ProfileAttributeLayout, string> = {
   rows: 'space-y-2',
   compact: 'space-y-1',
-  // `auto-fit` has no Tailwind utility and no scale equivalent; the 150px floor
-  // is what keeps two cards per line at the 360px panel width and lets the grid
-  // grow to three or four when the panel is docked wider.
+  // The 150px floor keeps two cards per line at the 360px panel width and lets
+  // the grid grow when the panel is docked wider.
   grid: 'grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2',
 };
 
@@ -96,9 +68,8 @@ const fieldClasses: Record<ProfileAttributeLayout, string> = {
 };
 
 /**
- * The label cell. The fixed column is expressed on the spacing scale (`w-28` /
- * `w-24`) rather than as an arbitrary pixel width, and `shrink-0` is what stops a
- * long value from squeezing the labels out of alignment down the block.
+ * The label cell. `shrink-0` is what stops a long value from squeezing the labels
+ * out of alignment down the block.
  */
 const labelClasses: Record<ProfileAttributeLayout, string> = {
   rows: 'w-28 shrink-0',
@@ -107,10 +78,9 @@ const labelClasses: Record<ProfileAttributeLayout, string> = {
 };
 
 /**
- * The value cell — also the flex line the rules chip shares with the value.
- * One gap for all three layouts (unlike {@link listClasses}/{@link fieldClasses},
- * which vary by content density on purpose): a value-to-chip pairing is the
- * "chips, pills, icons" role regardless of which layout is chosen.
+ * The value cell — also the flex line the rules chip shares with the value. One
+ * gap for all three layouts: a value-to-chip pairing is the same role whichever
+ * layout is chosen.
  */
 const valueClasses: Record<ProfileAttributeLayout, string> = {
   rows: 'min-w-0 flex-1 flex flex-wrap items-center gap-(--sp-inline)',
@@ -131,21 +101,7 @@ function ruleChipLabel(count: number): string {
 
 /**
  * One category block's attributes, laid out per the admin's chosen layout.
- *
- * Rendered as a `<dl>` so each label is programmatically tied to its value rather
- * than merely sitting to its left, which is what makes the pane readable in a
- * screen reader's list-of-terms view.
- *
- * @example
- * ```tsx
- * <UserProfileAttributeList
- *   attributes={block.attributes}
- *   layout={config.layout}
- *   showApiNames={config.showApiNames}
- *   showRuleChips={config.showRuleChips}
- *   ruleReads={ruleReads}
- * />
- * ```
+ * Rendered as a `<dl>` so each label is programmatically tied to its value.
  */
 const UserProfileAttributeList: React.FC<UserProfileAttributeListProps> = ({
   attributes,
@@ -173,17 +129,15 @@ const UserProfileAttributeList: React.FC<UserProfileAttributeListProps> = ({
           <dd className={valueClasses[layout]}>
             {cell ? (
               // `w-full` so a control fills the value column rather than
-              // shrink-wrapping its content, which would leave a text field the
-              // width of the value it happens to hold. The chip wraps below it.
+              // shrink-wrapping to the value it happens to hold.
               <div className="w-full min-w-0">
                 <ProfileEditCell
                   attribute={attribute}
                   editability={cell.editability}
                   draft={cell.draft}
-                  // A cell only exists while the surface is editing, so `editing`
-                  // is unconditionally true here. Stated rather than inferred
-                  // from `onChange`, which a locked attribute does not carry —
-                  // inferring it is what used to swallow the lock's explanation.
+                  // A cell only exists while the surface is editing. Stated
+                  // rather than inferred from `onChange`, which a locked
+                  // attribute does not carry.
                   editing
                   onChange={cell.onChange}
                   invalid={cell.invalid}

@@ -1,35 +1,36 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
 import JsonViewer from './JsonViewer';
 import { redactJson } from '../../../shared/utils/redact';
 import { shapeOutline } from '../../../shared/utils/shapeInference';
 
-const OKTA_ORIGIN = 'https://acme.okta.com';
+const OKTA_ORIGIN = 'https://example.okta.com';
 
 /** A realistic app-users response shape: `_embedded` users nested under an app. */
 const SAMPLE_RESPONSE = {
-  id: '0oa1a2b3c4d5e6f7g8h9',
+  id: '0oaFAKEAPP0000000001',
   status: 'ACTIVE',
-  label: 'Acme Expense Reports',
+  label: 'Expense Reports',
   _links: {
-    self: { href: 'https://acme.okta.com/api/v1/apps/0oa1a2b3c4d5e6f7g8h9' },
+    self: { href: 'https://example.okta.com/api/v1/apps/0oaFAKEAPP0000000001' },
   },
   _embedded: {
     users: [
       {
-        id: '00u1a2b3c4d5e6f7g8h9',
+        id: '00uFAKEUSER000000001',
         status: 'ACTIVE',
         profile: {
-          email: 'jane.doe@acme.com',
+          email: 'jane.doe@example.com',
           firstName: 'Jane',
           lastName: 'Doe',
           mobilePhone: '555-123-4567',
         },
       },
       {
-        id: '00u9z8y7x6w5v4u3t2s1',
+        id: '00uFAKEUSER000000002',
         status: 'ACTIVE',
         profile: {
-          email: 'john.smith@acme.com',
+          email: 'john.smith@example.com',
           firstName: 'John',
           lastName: 'Smith',
         },
@@ -41,10 +42,6 @@ const SAMPLE_RESPONSE = {
 const { data: redacted, redactedCount } = redactJson(SAMPLE_RESPONSE, OKTA_ORIGIN);
 const shape = shapeOutline(SAMPLE_RESPONSE);
 
-/**
- * Switches between a values-free Shape outline, a PII/id-redacted value tree, and
- * the raw response — with a copy button on whichever view is active.
- */
 const meta = {
   title: 'Shared/JsonViewer',
   component: JsonViewer,
@@ -54,11 +51,17 @@ const meta = {
     docs: {
       description: {
         component:
-          'Response viewer for the API Explorer. Opens on the values-free **Shape** view ' +
-          '(immune to any redaction gap) rather than Redacted or Raw. Raw carries an explicit ' +
-          'warning strip since it is fully unredacted.',
+          'Response viewer for the API Explorer. Opens on the values-free Shape view rather ' +
+          'than Redacted or Raw, so no redaction gap can leak into the first render. Raw ' +
+          'carries an explicit warning strip since it is fully unredacted.',
       },
     },
+  },
+  argTypes: {
+    raw: { description: 'Untouched response data.' },
+    redacted: { description: '`raw` with PII and Okta ids swapped for placeholders.' },
+    redactedCount: { description: 'How many substitutions produced `redacted`.' },
+    shape: { description: 'Pre-rendered, values-free type outline of `raw`.' },
   },
   args: {
     raw: SAMPLE_RESPONSE,
@@ -71,7 +74,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Default: opens on the Shape view. */
+/** Opens on the Shape view. */
 export const Default: Story = {};
 
 /** A response with nothing to redact — the Redacted tab shows no count badge. */
@@ -81,5 +84,26 @@ export const NothingToRedact: Story = {
     redacted: { status: 'ACTIVE', count: 3 },
     redactedCount: 0,
     shape: shapeOutline({ status: 'ACTIVE', count: 3 }),
+  },
+};
+
+/** Walks Shape → Redacted → Raw, showing the warning strip that only Raw carries. */
+export const SwitchingViews: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const shapeTab = canvas.getByRole('tab', { name: /shape/i });
+    await expect(shapeTab).toHaveAttribute('aria-selected', 'true');
+    await expect(canvas.queryByText(/fully unredacted/i)).not.toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole('tab', { name: /redacted/i }));
+    await expect(canvas.getByRole('tab', { name: /redacted/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(canvas.queryByText(/fully unredacted/i)).not.toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole('tab', { name: /raw/i }));
+    await expect(canvas.getByText(/fully unredacted/i)).toBeInTheDocument();
   },
 };

@@ -28,13 +28,10 @@ export function formatDateForCSV(date: Date | string | null | undefined): string
 /**
  * Escape a single value for safe inclusion in a CSV field.
  *
- * Values containing a comma, newline, or double quote are wrapped in double
- * quotes with embedded quotes doubled, per RFC 4180. String values beginning
- * with a formula trigger character (`=`, `+`, `-`, `@`, tab, or CR) are
- * prefixed with a single quote so spreadsheet apps render them as text instead
- * of executing them as formulas (CSV/formula injection). Exports contain
- * Okta profile data that end users control, so every cell must go through
- * this function.
+ * Values containing a comma, newline, or double quote are quoted per RFC 4180,
+ * and a string starting with a formula trigger (`=`, `+`, `-`, `@`, tab, CR) is
+ * prefixed with `'` so a spreadsheet renders it as text. Exports carry
+ * end-user-controlled Okta data, so **every** cell goes through this function.
  *
  * @param value - The cell value to escape; nullish becomes an empty field.
  * @returns The escaped field string.
@@ -61,14 +58,10 @@ export function escapeCSV(value: string | number | boolean | null | undefined): 
 }
 
 /**
- * Assemble a full CSV document from a header row and data rows.
+ * Assemble a full CSV document from a header row and data rows. Every cell,
+ * headers included, is passed through {@link escapeCSV}.
  *
- * Every cell (headers included) is passed through {@link escapeCSV}. Lines are
- * joined with `\n`.
- *
- * @param headers - Column header labels.
- * @param rows - Data rows; each is an array of cell values aligned to `headers`.
- * @returns The complete CSV text.
+ * @param rows - Data rows; each is an array of cells aligned to `headers`.
  */
 export function generateCSV(
   headers: string[],
@@ -80,14 +73,10 @@ export function generateCSV(
 }
 
 /**
- * Trigger a browser download of CSV content as a file.
+ * Trigger a browser download of CSV content as a file. Requires a DOM (runs in
+ * the side panel).
  *
- * Creates a temporary object URL and a hidden anchor, clicks it, then revokes
- * the URL. Requires a DOM (runs in the side panel).
- *
- * @param content - The CSV text to download.
- * @param filename - The suggested download filename (include the `.csv` extension).
- * @param mimeType - Blob MIME type; defaults to `text/csv;charset=utf-8;`.
+ * @param filename - Suggested download filename, including the `.csv` extension.
  */
 export function downloadCSV(
   content: string,
@@ -108,11 +97,9 @@ export function downloadCSV(
 }
 
 /**
- * Sanitize a string for use in a filename.
+ * Sanitize a string for use in a filename: every non-alphanumeric character
+ * becomes `_` and the result is lower-cased.
  *
- * Replaces every non-alphanumeric character with `_` and lower-cases the result.
- *
- * @param name - The raw name (e.g. a group name).
  * @returns A filesystem-safe, lower-cased token.
  *
  * @example

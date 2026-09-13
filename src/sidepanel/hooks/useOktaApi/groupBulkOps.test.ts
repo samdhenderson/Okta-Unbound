@@ -17,11 +17,10 @@ import type { OktaUser } from './types';
 import { OperationCancelledError } from '../../../shared/scheduler/cancellation';
 import type { BulkOperation } from '../../../shared/types';
 
-/** Build a fake CoreApi whose runOperation actually drives the per-item task. */
 /**
- * Keeps its own executor rather than `sequentialRunOperation`: this is the only
- * suite that exercises `stopOnError`, so it needs the halt-and-skip semantics
- * the shared helper deliberately leaves out.
+ * Build a fake CoreApi whose runOperation drives the per-item task. Keeps its own
+ * executor rather than `sequentialRunOperation`: this is the only suite that
+ * exercises `stopOnError`, so it needs halt-and-skip semantics.
  */
 const makeCore = (overrides: Partial<CoreApi> = {}): CoreApi =>
   makeFakeCore({
@@ -263,9 +262,8 @@ describe('executeBulkOperation cleanup_inactive', () => {
     expect(removeUserFromGroup).not.toHaveBeenCalled();
   });
 
-  // The removals now run through coreApi.runOperation (ADR-0009); a cancel
-  // reported by the runner must abort the WHOLE bulk operation, matching the
-  // old serial loop's propagated OperationCancelledError.
+  // The removals run through coreApi.runOperation; a cancel reported by the
+  // runner must abort the WHOLE bulk operation.
   it('aborts the whole bulk operation when the removal batch is cancelled', async () => {
     const members = [user('00uFAKEB', 'DEPROVISIONED')];
     const getAllGroupMembers = vi.fn().mockResolvedValue(members);

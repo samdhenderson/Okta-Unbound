@@ -25,14 +25,7 @@ interface Slices {
 
 const NO_SLICES: Slices = { paused: 0, emptyUnfilled: 0 };
 
-/**
- * The two boxes the card is built from, in row order.
- *
- * Two, not the five findings across three collections this card once carried —
- * every app-derived row was removed, because an apps walk plus a per-app
- * assignment read is the org's tightest rate budget and no row here is allowed
- * to spend one. The budget is written down in `useOrgFigures`.
- */
+/** The two boxes the card is built from, in row order. */
 const boxes = (groups: FigureSource, rules: FigureSource, slices: Slices = NO_SLICES) => {
   const groupsNamed = { source: groups, noun: 'groups' };
   const rulesNamed = { source: rules, noun: 'group rules' };
@@ -74,39 +67,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'What is worth fixing in this org, as a findings list two rows long. Each row is one ' +
-          'actionable count — *4 group rules paused* — and pressing it opens that tab with the ' +
-          'matching filter already applied. The collection totals are a caption underneath, ' +
-          'because `214 groups` is trivia and the slice of it that needs work is not.\n\n' +
-          'All of it is read from the background-owned org snapshot (ADR-0040), so a warm org ' +
-          'renders the whole card at **zero requests** — and that is exactly why there are two ' +
-          'rows. A row has to cost no walk of its own, name a subject, have a verb at the end of ' +
-          'it, and not be a superset of a sharper row. Every app-derived finding failed the ' +
-          'first test: an apps walk plus a per-app assignment read is the tightest rate budget ' +
-          'in the org, and it must never be spent because a tab opened.\n\n' +
-          'The row anatomy is inverted from what it was: a 20px glyph leads, then the finding as ' +
-          'a sentence, then the count at the trailing edge, then the chevron. The count used to ' +
-          'be a `text-3xl` number on the left, which made the card a wall of digits you read ' +
-          'twice — once to see the number, once to find out what it counted. It still holds the ' +
-          'darkest ink and the heaviest weight in a fixed `3ch` right-aligned slot; it is simply ' +
-          'no longer the biggest thing anywhere. The glyph lead matches `WorkingSetRow`’s ' +
-          'exactly, so the entity rows above and the findings below read as one column.\n\n' +
-          'Row 2 is computed by *subtraction* — it removes the groups some rule fills — and is ' +
-          'held to a stricter bar because of it. A rule list missing half its pages does not ' +
-          'under-report it; it reports every group those missing rules fill as unfilled. So the ' +
-          'number is suppressed rather than published wrong, and the row keeps its place with an ' +
-          'em dash and a sentence naming the missing read.\n\n' +
-          'The four states below are the deliverable. `rows.length === 0` is ambiguous three ' +
-          'ways at once — an empty org, a read that has not happened, and a read that failed all ' +
-          'produce it — so a figure is a number **only** when its collection’s last walk ' +
-          'actually finished. Everything else gets its own copy: a skeleton while reading, a ' +
-          'floor when the walk was interrupted (ADR-0040 §7 forbids serving a partial as ' +
-          'complete), and a recessed row with an em dash when nothing was read. Only the first ' +
-          'is ever a control.\n\n' +
-          'The footnote is not decoration either. A cached number with no stated age *is* a ' +
-          'cached number presented as current, so the card quotes the oldest walk behind it — ' +
-          'oldest, not newest, or one refreshed corner would date the whole card. With any ' +
-          'collection unwalked there is no honest age, and the line says so rather than guessing.',
+          'What is worth fixing in this org, as a findings list two rows long. Each row is one actionable count — *4 group rules paused* — and pressing it opens that tab with the matching filter applied; the collection totals sit underneath as a caption. Everything is read from the background-owned org snapshot, so a warm org renders the whole card at zero requests.\n\n' +
+          'A figure is a number **only** when its collection’s last walk finished. Anything else gets its own copy — a skeleton while reading, a floor when the walk was interrupted, an em dash and a sentence naming the missing read when nothing was read — and only a finished figure is ever a control. The footnote quotes the **oldest** walk behind the card, and says so rather than guessing when any collection is unwalked.',
       },
     },
   },
@@ -132,12 +94,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * **State: loaded.** A warm org. Every number is exact, and none of them cost a
- * request. Both rows are controls, and each announces its count as part of its
- * name — the figure is the fact, so dropping it from the accessible name would
- * leave a screen-reader user with the sentence and not the answer.
- */
+/** A warm org: every number is exact, both rows are controls, and each announces its count in its name. */
 export const Warm: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -151,11 +108,7 @@ export const Warm: Story = {
   },
 };
 
-/**
- * A genuinely empty org — the one legitimate zero. A walked `0` **is** an
- * answer, so the row renders it rather than hiding, with the glyph in
- * `text-success-text`. It is not a control: there is nothing behind it to open.
- */
+/** A genuinely empty org — the one legitimate zero. A walked `0` is an answer, so the row renders it, uncontrolled. */
 export const EmptyOrg: Story = {
   args: { boxes: boxes(read(), read()) },
   play: async ({ canvasElement }) => {
@@ -167,12 +120,7 @@ export const EmptyOrg: Story = {
   },
 };
 
-/**
- * An org with exactly one of everything — the case that made the denominators
- * read *of 1 applications* (I-024). Each finding's note agrees with its own
- * number, and the singular is derived from the plural noun the collection is
- * declared with, so no call site had to restate it.
- */
+/** An org with exactly one of everything: each finding's note agrees with its own number, singular included. */
 export const SingleItemOrg: Story = {
   args: {
     boxes: boxes(read({ count: 1 }), read({ count: 1 }), { paused: 1, emptyUnfilled: 1 }),
@@ -185,12 +133,7 @@ export const SingleItemOrg: Story = {
   },
 };
 
-/**
- * **State: loading.** The first read is still in flight: two skeleton lines per
- * row and a `·` holding the number slot's width, so nothing widens when the
- * figure lands. Never a zero — `rows.length === 0` means three different things
- * at this moment and only one of them is "none".
- */
+/** The first read is still in flight: skeleton lines and a placeholder holding the number slot's width. Never a zero. */
 export const Reading: Story = {
   args: {
     readAt: null,
@@ -205,12 +148,9 @@ export const Reading: Story = {
 };
 
 /**
- * **State: unavailable.** A cold org, nothing walked yet. Em dashes rather than
- * numbers, a sentence per row naming the read that is missing, and no age line
- * because there is no honest one to state.
- *
- * The rows stay. Dropping them would make "nothing to fix" and "nothing known"
- * look identical, which is the one thing this card may never do.
+ * A cold org, nothing walked yet: em dashes, a sentence per row naming the missing
+ * read, and no age line. The rows stay, so "nothing to fix" and "nothing known"
+ * never look identical.
  */
 export const NeverRead: Story = {
   args: {
@@ -232,15 +172,7 @@ export const NeverRead: Story = {
   },
 };
 
-/**
- * **State: unavailable — and the row is not a control.** The assertion that
- * matters most on this card, and one of the few a Tailwind-less headless story
- * genuinely proves: an unreadable finding offers nothing to press.
- *
- * A link into a list that would disagree with the figure is the dead control
- * ADR-0039 bans, wearing a different hat — so there is no button, no click
- * target, and no chevron, only the sentence saying which read is missing.
- */
+/** An unreadable finding offers nothing to press: no button, no chevron, only the sentence naming the missing read. */
 export const UnavailableRowIsNotAControl: Story = {
   args: {
     readAt: null,
@@ -261,12 +193,7 @@ export const UnavailableRowIsNotAControl: Story = {
   },
 };
 
-/**
- * **State: partial.** The group walk was interrupted. Row 2 subtracts from the
- * rules, which read cleanly, so the count survives as a **floor** — the pages
- * that never arrived can only add more — and its note moves to `text-warning-text`
- * to say "at least". The row is still a control: every group it counted is real.
- */
+/** The group walk was interrupted, so the count survives as a floor that says "at least" — and stays a control. */
 export const PartialWalk: Story = {
   args: {
     boxes: boxes(read({ count: 120, complete: false }), read({ count: 38 }), {
@@ -288,13 +215,9 @@ export const PartialWalk: Story = {
 };
 
 /**
- * The cross-collection rule, seen from the outside. Groups walked cleanly and
- * rules were never read — so row 1 has no number of its own to state, and row 2
- * refuses to state one rather than reporting all 412 groups as unfilled.
- *
- * This is why group rules are a **gate** and not a floor: an incomplete rule
- * list does not shorten row 2's answer, it corrupts it, and there is no honest
- * label for that.
+ * Groups walked cleanly and rules were never read, so row 2 states no number rather
+ * than reporting all 412 groups as unfilled: an incomplete rule list corrupts that
+ * answer instead of shortening it.
  */
 export const CrossCollectionSuppressed: Story = {
   args: {
@@ -318,11 +241,7 @@ export const CrossCollectionSuppressed: Story = {
   },
 };
 
-/**
- * A finding is a control, and pressing it opens the filtered list it counted —
- * the figure and its destination are one descriptor, so they cannot disagree.
- * Row 2 states an intersection, so the view it opens is the intersection too.
- */
+/** Pressing a finding opens the filtered list it counted: the figure and its destination are one descriptor. */
 export const FindingOpensTheList: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -345,11 +264,7 @@ export const TotalOpensTheTab: Story = {
   },
 };
 
-/**
- * A read that failed with no status behind it. The copy says what is known and
- * stops — claiming a permission problem on a dropped connection would be a guess
- * presented as a fact, and only a 401/403 earns that sentence.
- */
+/** A read that failed with no status behind it: the copy says what is known and stops. */
 export const ReadFailed: Story = {
   args: {
     readAt: null,

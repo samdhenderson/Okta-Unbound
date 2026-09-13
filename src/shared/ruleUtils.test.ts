@@ -768,15 +768,10 @@ describe('ruleUtils', () => {
       expect(formatted.condition).toContain('is member of group');
     });
 
-    // D-055: this function is exported and takes a bare `OktaGroupRule`, so
-    // nothing in its signature requires the caller to have parsed that row at an
-    // Okta boundary. Every rules path in `src/` does validate as of D-065, which
-    // makes this belt-and-braces rather than dead — the guarantee is a property
-    // of the function, not an audit of today's callers (D-088).
-    // `conditions.expression.value` is end-user-controllable (`docs/security.md`),
-    // and every caller formats a whole page inside a `.map`, so a throw on one
-    // row is a whole-surface outage. The guarantee: a non-string expression
-    // degrades that one field exactly as a missing one does, and never throws.
+    // The function is exported and takes a bare `OktaGroupRule`, so the guarantee
+    // is a property of the function, not an audit of today's callers: a
+    // non-string expression degrades that one field exactly as a missing one
+    // does, and never throws out of a caller's `.map`.
     describe('a non-string condition expression (D-055)', () => {
       /** A rule whose `conditions.expression.value` is not a string. */
       const poisonedRule = (value: unknown): OktaGroupRule =>
@@ -981,10 +976,9 @@ describe('ruleUtils', () => {
   });
 });
 
-// D-066: `fetchGroupRulesRequest.groupIdsReferencedBy` carried a byte-identical
-// copy of the falsy-only `expression.value || ''` read that D-055 fixed here.
-// The guard is exported rather than duplicated a fourth time, so this pins the
-// contract the other module now depends on.
+// `fetchGroupRulesRequest.groupIdsReferencedBy` reads the same field through
+// this exported guard rather than its own copy, so this pins the contract that
+// module depends on.
 describe('expressionText (D-055 / D-066)', () => {
   /** A rule whose `conditions.expression.value` is whatever the case supplies. */
   const withExpression = (value: unknown): OktaGroupRule =>
@@ -1022,10 +1016,9 @@ describe('expressionText (D-055 / D-066)', () => {
   });
 });
 
-// D-085: the status mark is an exhaustive map over Okta's three-state
-// `GroupRuleStatus`, not a two-arm ternary that quietly files `INVALID` under
-// "not active". A broken rule and a paused rule are different facts and must not
-// share a mark.
+// The status mark is an exhaustive map over Okta's three-state
+// `GroupRuleStatus`: a broken rule and a paused rule are different facts and
+// must not share a mark.
 describe('ruleStatusBadge (D-085)', () => {
   it('marks an ACTIVE rule as in force', () => {
     expect(ruleStatusBadge('ACTIVE')).toMatchObject({ text: 'ACTIVE', variant: 'success' });

@@ -2,27 +2,14 @@
  * @module sidepanel/components/members/AttributeFilterList
  * @description The discovered profile attributes, as a list of ways in — not as a report.
  *
- * Inside the member explorer's filter drawer, an attribute is a *route to a
- * value*: pick `Department` and the reveal opens with every department in the
- * group and their counts, and picking one there filters the list. So the
- * attribute itself needs one row, not a card with a spread bar and a legend.
+ * In the filter drawer an attribute is a *route to a value*, so each needs one
+ * row carrying its name, its distinct-value count, and whether it is currently
+ * filtering — not a card with a spread bar and a legend. The distributions
+ * themselves are analysis and live on the Insights tab.
  *
- * ## Why this is not the composition report
- *
- * `CompositionReports` drew a grid of {@link AttributeFacet} cards, each with its
- * own bar, legend and "view all". That is a distribution — analysis — and it now
- * lives on the Insights tab where analysis belongs. What a filtering surface
- * needs from the same data is much smaller: the attribute's name, how many
- * distinct values it has (so a reader can tell a two-value attribute from a
- * ninety-value one before opening it), and whether it is currently filtering.
- *
- * ## Why the reveal, rather than a second picker
- *
- * {@link module:sidepanel/components/members/BreakdownDetailsModal} already is
- * the value picker: the full distribution, scrollable, copyable, with each row
- * toggling a filter. Both the Insights tab and this drawer open it. Building a
- * second one here would be a second place for the "(none)"/"Other" sentinel
- * handling and the active-value highlighting to drift.
+ * Activating a row opens `BreakdownDetailsModal`, the same value picker Insights
+ * uses, rather than a second one here: the sentinel handling and active-value
+ * highlighting have exactly one home.
  */
 import React from 'react';
 import { ListRow } from '../shared';
@@ -43,11 +30,7 @@ export interface AttributeFilterListProps {
   onSelect: (attributeKey: string) => void;
 }
 
-/**
- * One row per discovered profile attribute; each opens the value picker.
- *
- * @param props - See {@link AttributeFilterListProps}.
- */
+/** One row per discovered profile attribute; each opens the value picker. */
 const AttributeFilterList: React.FC<AttributeFilterListProps> = ({
   attributes,
   filteredKeys,
@@ -73,9 +56,8 @@ const AttributeFilterList: React.FC<AttributeFilterListProps> = ({
               density="compact"
               state={active ? 'selected' : 'default'}
               onClick={() => onSelect(attribute.key)}
-              /* The visible text is the attribute name alone, which in a list of
-                 rows all doing the same thing does not say what activating one
-                 does. The name states it. */
+              /* The visible text is the attribute name alone, which does not
+                 say what activating the row does. The accessible name states it. */
               ariaLabel={`${attribute.label}: choose a value to filter by`}
             >
               <span className="flex items-center justify-between gap-2">

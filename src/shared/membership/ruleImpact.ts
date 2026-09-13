@@ -2,20 +2,15 @@
  * @module shared/membership/ruleImpact
  * @description Pure engine for previewing what a group rule currently holds up.
  *
- * Answers one question an admin needs before touching a rule: **which current
- * members of each target group are held by this rule alone?** — that is, whose
- * membership no *other* active, non-excluding rule also explains. It is
- * deliberately I/O-free — callers supply the rule set and each target group's
- * current members, and these functions do the set math. The classification is
- * consistent with the app's single source of truth for membership attribution
- * (`shared/utils/membershipAnalysis`): a member is attributed to a rule for a
- * group when an ACTIVE rule that targets the group and does not exclude them is
- * that rule, and `APP_GROUP` membership is application-managed and never
- * attributed to a group rule.
+ * Answers one question: **which current members of each target group are held by
+ * this rule alone?** — whose membership no other ACTIVE, non-excluding rule also
+ * explains. I/O-free: callers supply the rules and each target group's members.
+ * Attribution matches `shared/utils/membershipAnalysis`, and `APP_GROUP`
+ * membership is application-managed and never attributed to a group rule.
  *
- * **This set is not "who loses access", and the distinction is the module's whole
- * point (D-052).** The same population means something different per verb, and
- * only one of the three takes anybody out of a group:
+ * **This set is not "who loses access" (D-052).** The same population means
+ * something different per verb, and only one of the three takes anybody out of a
+ * group:
  *
  * | Verb | What happens to the members held by this rule alone | Reversible? |
  * | --- | --- | --- |
@@ -23,15 +18,10 @@
  * | Delete, `removeUsers=false` (or omitted) | They stay in the group as ordinary manual members; the rule no longer manages the membership. | No. |
  * | Delete, `removeUsers=true` | Okta removes them from the group entirely. | No. |
  *
- * So callers must name the consequence themselves from the verb they are about
- * to perform; the engine reports the population and nothing more. Rendering this
- * count as an access loss under a deactivate is the defect D-052 fixed, and the
- * hedge ADR-0036 requires still applies to the population itself: a manual add
- * cannot always be told apart from a rule-placed membership.
- *
- * The reusable population-diff shape here (`heldSolelyByRule`/`unaffected`) is
- * exactly what a future rule-consolidation / merge preview would consume, so it
- * lives in `shared/` rather than beside the UI.
+ * Callers name the consequence from the verb they are about to perform; the
+ * engine reports the population and nothing more. The population itself is not
+ * exact, either: a manual add cannot always be told apart from a rule-placed
+ * membership.
  *
  * @see {@link classifyGroupImpact}
  * @see {@link summarizeRuleImpact}
@@ -48,9 +38,9 @@ export interface ImpactRule {
   /** Rule id. */
   id: string;
   /**
-   * Whether the rule is currently in force. Only `ACTIVE` rules place members —
-   * `INACTIVE` (paused by an admin) and `INVALID` (Okta can no longer evaluate
-   * the rule) both place nobody, for very different reasons. See `D-085`.
+   * Whether the rule is currently in force. Only `ACTIVE` rules place members;
+   * `INACTIVE` (paused) and `INVALID` (unevaluable) both place nobody, for
+   * different reasons (D-085).
    */
   status: GroupRuleStatus;
   /** Ids of the groups the rule assigns matched users to. */
@@ -90,19 +80,13 @@ export interface TargetGroupMembers {
  * Partition one target group's current members into those held by `ruleId`
  * **alone** and those whose membership nothing about this rule touches.
  *
- * A member is considered **managed by this rule** for the group when this rule
- * is among the ACTIVE rules that target the group and do not exclude the member.
- * Such a member is **held solely by this rule** only when no *other* active,
- * non-excluding rule also targets the group; otherwise the other rule still
- * explains the membership and they are **unaffected**. Members this rule does
- * not manage (manual adds, or members placed solely by other rules) are always
- * unaffected. `APP_GROUP` membership is application-managed, so no member is
- * attributed to the group rule.
+ * A member is managed by this rule when it is among the ACTIVE rules targeting the
+ * group that do not exclude them, and held *solely* by it when no other such rule
+ * also targets the group. `APP_GROUP` membership is application-managed, so no
+ * member is attributed to a group rule.
  *
  * `heldSolelyByRule` is the population whose *meaning* changes when the rule is
- * touched — it is **not** a set of people who lose access. See the module header
- * for what each verb does to it; deactivating leaves every one of them in the
- * group, merely unattributed.
+ * touched, not a set of people who lose access — see the module header.
  *
  * @param ruleId - The rule being analyzed.
  * @param target - The target group and its current members.
@@ -114,8 +98,8 @@ export function classifyGroupImpact(
   target: TargetGroupMembers,
   rules: ImpactRule[],
 ): { heldSolelyByRule: OktaUser[]; unaffected: OktaUser[] } {
-  // APP_GROUP membership is granted by the application, not a group rule, so no
-  // group rule holds it up and no verb against one can change it.
+  // APP_GROUP membership is granted by the application, so no group rule holds
+  // it up and no verb against one can change it.
   if (target.groupType === 'APP_GROUP') {
     return { heldSolelyByRule: [], unaffected: [...target.members] };
   }
@@ -182,14 +166,11 @@ export interface RuleImpactSummary {
    */
   totalHeldSolely: number;
   /**
-   * Whether the classification above ran against zero other rules to compare
-   * against (`rules` was empty), as opposed to a populated inventory that
-   * happened to yield no overlap. Both cases can leave `totalHeldSolely` at 0,
-   * but they mean different things to an admin: one is "there was nothing to
-   * collide with", the other is "this was checked and nothing collides" (D-047).
-   * Distinguishing them is a caller/UI concern only — the set math above is
-   * identical either way. Optional and defaults to "treat as evaluated" (`false`-like)
-   * for summaries built by hand rather than through {@link summarizeRuleImpact}.
+   * Whether `rules` was empty, as opposed to a populated inventory that yielded no
+   * overlap. Both leave `totalHeldSolely` at 0, but "there was nothing to collide
+   * with" and "this was checked and nothing collides" are different answers
+   * (D-047). The set math is identical either way. Optional, so a hand-built
+   * summary defaults to "treat as evaluated".
    */
   emptyRuleInventory?: boolean;
 }

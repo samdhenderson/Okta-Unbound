@@ -13,15 +13,13 @@
  * the CSV export says so explicitly ({@link ACTOR_UNAVAILABLE_LABEL}).
  *
  * Writes take {@link AuditLogEntry}; reads return {@link PersistedAuditLogEntry},
- * whose `actorResolution` is optional. The database predates that field, so a row
- * written before `D-013a` has no value for it — and this store never invents one
- * on the way out (`D-032`).
+ * whose `actorResolution` is optional — a row written before `D-013a` has no
+ * value for it, and this store never invents one on the way out (`D-032`).
  *
- * Every row `getHistory`/`getStats` read back from IndexedDB is validated through
- * `auditSchema.ts` before reaching a caller — IndexedDB is plaintext and
- * long-lived, so a row can be tampered with or predate the current shape just as
- * easily as an Okta response can be malformed (ADR-0006, one storage layer down;
- * `D-043`). See `auditSchema.ts` for the drop-vs-degrade decision.
+ * Every row `getHistory`/`getStats` read back is validated through
+ * `auditSchema.ts` before reaching a caller: IndexedDB is plaintext and
+ * long-lived, so a row can be tampered with or predate the current shape
+ * (`D-043`). See `auditSchema.ts` for the drop-vs-degrade decision.
  */
 
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
@@ -43,8 +41,7 @@ interface AuditDB extends DBSchema {
     key: string;
     /**
      * The row shape, not the write shape: rows older than `D-013a` carry no
-     * `actorResolution`. Writes still take a full {@link AuditLogEntry}, which
-     * is assignable to this.
+     * `actorResolution`. A full {@link AuditLogEntry} is assignable to this.
      */
     value: PersistedAuditLogEntry;
     indexes: {
@@ -52,12 +49,10 @@ interface AuditDB extends DBSchema {
       groupId: string;
       action: string;
       /**
-       * Actor index. `AuditLogEntry.performedBy` is nullable, and IndexedDB does
-       * not index null keys — an entry whose actor could not be resolved is
-       * simply absent from this index, so a `performedBy`-filtered
-       * {@link AuditStore.getHistory} never returns it. That is the intended
-       * outcome: it has no actor to filter by. Unfiltered and date-scoped reads
-       * still see it. The index itself is unchanged, so no DB version bump.
+       * Actor index. `performedBy` is nullable and IndexedDB does not index null
+       * keys, so an entry with no resolved actor is absent here and a
+       * `performedBy`-filtered {@link AuditStore.getHistory} never returns it —
+       * it has no actor to filter by. Unfiltered and date-scoped reads see it.
        */
       performedBy: string;
       result: string;
@@ -71,8 +66,7 @@ interface AuditDB extends DBSchema {
 
 /**
  * What the CSV export shows in "Performed By" when an entry has no resolved
- * actor (`performedBy: null`). An explicit statement, not a blank cell and not
- * a fabricated address.
+ * actor — an explicit statement, not a blank cell and not a fabricated address.
  */
 export const ACTOR_UNAVAILABLE_LABEL = '(actor unavailable)';
 
@@ -90,10 +84,9 @@ class AuditStore {
   private dbPromise: Promise<IDBPDatabase<AuditDB>> | null = null;
 
   /**
-   * In-memory settings snapshot, primed (and replaced) by {@link updateSettings}
-   * — the only writer in this context — so per-write settings reads in
-   * {@link logOperation} skip the DB round-trip once settings have been saved.
-   * Never populated from plain reads: reads must observe out-of-band DB state.
+   * In-memory settings snapshot, written only by {@link updateSettings}, so
+   * per-write reads in {@link logOperation} skip the DB round-trip. Never
+   * populated from plain reads: those must observe out-of-band DB state.
    */
   private settingsCache: AuditSettings | null = null;
 
@@ -112,7 +105,6 @@ class AuditStore {
     if (!this.dbPromise) {
       this.dbPromise = openDB<AuditDB>(DB_NAME, DB_VERSION, {
         upgrade(db) {
-          // Create operations store with indexes
           if (!db.objectStoreNames.contains(STORE_NAME)) {
             const operationsStore = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
             operationsStore.createIndex('timestamp', 'timestamp');
@@ -122,7 +114,6 @@ class AuditStore {
             operationsStore.createIndex('result', 'result');
           }
 
-          // Create settings store
           if (!db.objectStoreNames.contains(SETTINGS_STORE)) {
             db.createObjectStore(SETTINGS_STORE, { keyPath: 'id' });
           }
@@ -133,12 +124,11 @@ class AuditStore {
   }
 
   /**
-   * Log an operation to the audit trail
-   * Fire-and-forget - errors are logged but don't block operations
+   * Append an operation to the audit trail. Fire-and-forget: a failure is logged
+   * and never propagates, because auditing must not block the operation.
    */
   async logOperation(entry: AuditLogEntry): Promise<void> {
     try {
-      // Check if audit logging is enabled
       const settings = await this.getSettings();
       if (!settings.enabled) {
         log.debug('Audit logging is disabled, skipping log entry');
@@ -147,7 +137,6 @@ class AuditStore {
 
       const db = await this.getDB();
 
-      // Ensure timestamp is a Date object
       const entryToStore = {
         ...entry,
         timestamp: entry.timestamp instanceof Date ? entry.timestamp : new Date(entry.timestamp),
@@ -157,20 +146,16 @@ class AuditStore {
       log.debug('Logged operation:', entry.action, entry.id);
     } catch (error) {
       log.error('Failed to log operation:', error);
-      // Don't throw - audit logging should never block operations
     }
   }
 
   /**
    * Get audit history with optional filtering and limit.
    *
-   * Returns {@link PersistedAuditLogEntry}, not {@link AuditLogEntry}: rows are
-   * handed back exactly as stored, so a row written before `D-013a` comes out
-   * with **no** `actorResolution` at all. That absence is the honest answer —
-   * the alternative, back-filling `'resolved'` or `'unavailable'`, would attach
-   * to a legacy row a claim its writer never made (`D-032`). Callers that
-   * display attribution must branch on all three cases; see
-   * {@link PersistedAuditLogEntry.actorResolution}.
+   * Rows are handed back exactly as stored, so one written before `D-013a` comes
+   * out with **no** `actorResolution`: back-filling it would attach a claim its
+   * writer never made (`D-032`). Callers that display attribution branch on all
+   * three cases.
    *
    * Sorted newest-first, after filtering and before `limit` is applied.
    */
@@ -179,7 +164,7 @@ class AuditStore {
       const db = await this.getDB();
       let results: PersistedAuditLogEntry[] = [];
 
-      // If we have a specific filter that can use an index, use it
+      // An equality filter that has an index uses it.
       if (filters.groupId) {
         results = await db.getAllFromIndex(STORE_NAME, 'groupId', filters.groupId);
       } else if (filters.action) {
@@ -197,13 +182,10 @@ class AuditStore {
           : await db.getAll(STORE_NAME);
       }
 
-      // Validate every row at this storage boundary before it reaches a caller
-      // that branches on its fields (ADR-0006, applied one layer down; D-043).
-      // A row that fails validation is dropped here, never thrown on — see
-      // `auditSchema.ts` for the drop-vs-degrade split.
+      // Validate at this storage boundary before a caller branches on the
+      // fields (`D-043`). A failing row is dropped, never thrown on.
       results = parsePersistedAuditRows(results, 'getHistory');
 
-      // Apply additional filters
       results = results.filter((entry) => {
         if (filters.groupId && entry.groupId !== filters.groupId) return false;
         if (filters.action && entry.action !== filters.action) return false;
@@ -217,10 +199,8 @@ class AuditStore {
         return true;
       });
 
-      // Sort by timestamp (newest first)
       results.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-      // Apply limit if specified
       if (limit && limit > 0) {
         results = results.slice(0, limit);
       }
@@ -240,20 +220,16 @@ class AuditStore {
    * are all end-user-controllable. An entry with no resolved actor renders
    * {@link ACTOR_UNAVAILABLE_LABEL} rather than an empty or invented cell.
    *
-   * The "Performed By" cell is decided by `performedBy` alone and never by
-   * `actorResolution`, so the optional field on {@link PersistedAuditLogEntry}
-   * changes nothing here: a pre-`D-013a` row exports the actor string it was
-   * stored with, and only a `null` actor produces the label (`D-032`).
+   * The "Performed By" cell is decided by `performedBy` alone, never by
+   * `actorResolution`: only a `null` actor produces the label.
    */
   async exportAuditLog(startDate: Date, endDate: Date): Promise<Blob> {
     try {
       const entries = await this.getHistory({ startDate, endDate });
 
-      // CSV header
       const header =
         'Timestamp,Action,Group,Performed By,Result,Users Affected,Users Succeeded,Users Failed,Duration (ms),API Requests,Errors\n';
 
-      // CSV rows
       const rows = entries.map((entry) => {
         const timestamp = new Date(entry.timestamp).toISOString();
         const errors = entry.details.errorMessages?.join('; ') || '';
@@ -283,9 +259,7 @@ class AuditStore {
     }
   }
 
-  /**
-   * Clear logs older than retention period
-   */
+  /** Delete entries older than `retentionDays`. */
   async clearOldLogs(retentionDays: number): Promise<void> {
     try {
       const db = await this.getDB();
@@ -293,8 +267,8 @@ class AuditStore {
       cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
 
       // Walk only the expired range via the timestamp index (open upper bound =
-      // strictly-older-than cutoff, matching the previous `< cutoffDate` filter),
-      // deleting at the cursor — no full-table read, no per-entry key lookups.
+      // strictly older than the cutoff), deleting at the cursor — no full-table
+      // read, no per-entry key lookups.
       const tx = db.transaction(STORE_NAME, 'readwrite');
       let deleted = 0;
       let cursor = await tx.store
@@ -313,45 +287,34 @@ class AuditStore {
     }
   }
 
-  /**
-   * Get audit statistics
-   */
+  /** Aggregate counts over the whole trail. */
   async getStats(): Promise<AuditStats> {
     try {
       const db = await this.getDB();
-      // Validated the same way as `getHistory` (D-043): a row that fails
-      // validation must not silently corrupt an aggregate below (e.g. a
-      // non-numeric `apiRequestCount` turning `+=` into string concatenation).
+      // Validated as in `getHistory` (`D-043`): an invalid row must not corrupt
+      // an aggregate below — a non-numeric `apiRequestCount` would turn `+=`
+      // into string concatenation.
       const allEntries = parsePersistedAuditRows(await db.getAll(STORE_NAME), 'getStats');
 
-      // Calculate stats
       const totalOperations = allEntries.length;
       const operationsByType: Record<string, number> = {};
       let totalUsersAffected = 0;
       let totalApiRequests = 0;
       let successfulOperations = 0;
 
-      // Last week date
       const lastWeekDate = new Date();
       lastWeekDate.setDate(lastWeekDate.getDate() - 7);
       let lastWeekOperations = 0;
 
       for (const entry of allEntries) {
-        // Count by type
         operationsByType[entry.action] = (operationsByType[entry.action] || 0) + 1;
-
-        // Total users affected
         totalUsersAffected += entry.affectedUsers.length;
-
-        // Total API requests
         totalApiRequests += entry.details.apiRequestCount;
 
-        // Success rate
         if (entry.result === 'success') {
           successfulOperations++;
         }
 
-        // Last week operations
         if (new Date(entry.timestamp) >= lastWeekDate) {
           lastWeekOperations++;
         }
@@ -392,8 +355,6 @@ class AuditStore {
     try {
       const db = await this.getDB();
       const settings = await db.get(SETTINGS_STORE, 'default');
-
-      // Return default settings if not found
       return settings || { enabled: true, retentionDays: 90 };
     } catch (error) {
       log.error('Failed to get settings:', error);
@@ -419,9 +380,7 @@ class AuditStore {
     }
   }
 
-  /**
-   * Clear all audit logs (for GDPR compliance)
-   */
+  /** Delete the entire audit trail. */
   async clearAllLogs(): Promise<void> {
     try {
       const db = await this.getDB();
@@ -433,9 +392,7 @@ class AuditStore {
     }
   }
 
-  /**
-   * Get storage usage estimate
-   */
+  /** Browser storage estimate, or zeroes when the API is unavailable. */
   async getStorageUsage(): Promise<{ used: number; quota: number }> {
     try {
       if ('storage' in navigator && 'estimate' in navigator.storage) {

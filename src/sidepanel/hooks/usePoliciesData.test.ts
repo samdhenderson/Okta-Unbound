@@ -34,10 +34,8 @@ beforeEach(() => {
 
 describe('usePoliciesData', () => {
   it('reports the cached entry fetch time when it paints from a cache hit', () => {
-    // The hook seeds `policies` from the cache so a revisit paints instantly. It
-    // used to leave `lastFetchTime` null while doing so, i.e. real policies shown
-    // under "never fetched". The time belongs to the entry, not to this hook's
-    // own load history.
+    // `lastFetchTime` belongs to the cache entry, not to this hook's own load
+    // history, or a cache-seeded revisit reads as "never fetched".
     setEntry(POLICIES_CACHE_KEY, policies);
 
     const { result } = renderHook(() => usePoliciesData({ targetTabId: 1, onError }));

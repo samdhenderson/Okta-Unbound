@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import BlastRadiusRuleRow from './BlastRadiusRuleRow';
 import type { RuleEffect } from '../../../shared/membership/blastRadiusTypes';
 import type { OktaUser } from '../../../shared/types';
@@ -45,29 +46,19 @@ const meta = {
     docs: {
       description: {
         component:
-          '**The rule-centric mirror of `BlastRadiusGroupRow`.** The groups view answers *what access ' +
-          'changes*; this one answers *what is driving it* — the view an admin needs in order to go and fix a ' +
-          'rule rather than a person.\n\n' +
-          '**`Could not be evaluated` is neutral, and it is not a fifth shade of “unchanged”.** At least one ' +
-          'of the two evaluations produced no answer, so the pair cannot be compared. The sentence comes from ' +
-          'the shared `unevaluableReasonText` table rather than being rewritten here, so this surface and ' +
-          '`ClauseLedger` cannot end up saying different things about the same reason code. It renders ' +
-          'neutral because nothing failed, and a `danger` palette would assert in colour what the sentence ' +
-          'declines to assert in words (ADR-0017, ADR-0020).\n\n' +
-          '**The expression wraps; it never truncates.** A condition clipped at the row’s edge and set beside ' +
-          'a verdict is actively misleading — the clause that decided the verdict is routinely the one past ' +
-          'the ellipsis. Expressions, rule names and group names are all end-user-controllable tenant data, ' +
-          'rendered through React’s escaping only.\n\n' +
-          '**`Reads` is a display aid, never load-bearing.** `touchedAttributes` is approximate by ' +
-          'construction — the engine deliberately does *not* pre-filter rules on it, because a miss there ' +
-          'would silently drop a real effect rather than merely mislabel one.\n\n' +
-          'Related internals: `shared/membership/blastRadius`, `shared/rules/unevaluableReasonText`.',
+          'The rule-centric mirror of `BlastRadiusGroupRow`: the groups view answers *what ' +
+          'access changes*, this one answers *what is driving it* — the view an admin needs to ' +
+          'go and fix a rule rather than a person.\n\n' +
+          '`Could not be evaluated` is neutral, not a fifth shade of unchanged: one of the two ' +
+          'evaluations produced no answer, so the pair cannot be compared, and the sentence ' +
+          'comes from the shared `unevaluableReasonText` table. The expression wraps and never ' +
+          'truncates — the clause that decided the verdict is routinely the one past an ' +
+          'ellipsis — and `Reads` is a display aid the engine never filters on.',
       },
     },
   },
   decorators: [
-    // A row is an `<li>`; ADR-0029's default separator pattern is `space-y-3`
-    // around bordered rows, and an `<li>` outside a list is an axe violation.
+    // A row is an `<li>`, and an `<li>` outside a list is an axe violation.
     (Story) => (
       <ul className="space-y-3">
         <Story />
@@ -125,10 +116,7 @@ export const StopsMatching: Story = {
   },
 };
 
-/**
- * One of the two evaluations gave up, so the pair cannot be compared. Neutral,
- * and the reason is the shared table's sentence verbatim.
- */
+/** One evaluation gave up, so the pair cannot be compared: neutral, with the shared sentence. */
 export const Undetermined: Story = {
   args: {
     effect: effect({
@@ -152,12 +140,7 @@ export const Undetermined: Story = {
   },
 };
 
-/**
- * A rule an admin deactivated says so: it places nobody, whichever way its
- * verdict moves — the neutral, unremarkable case. `effect.status` is
- * `'INACTIVE'` here, which keeps the generic "Not in force" pill rather than
- * the `INVALID` rule's `Broken` mark below (D-085).
- */
+/** A rule an admin deactivated: the generic "Not in force" pill, not the `INVALID` mark. */
 export const NotInForceRule: Story = {
   args: {
     effect: effect({
@@ -182,14 +165,8 @@ export const NotInForceRule: Story = {
 };
 
 /**
- * A rule Okta reports as `INVALID` — it can no longer be evaluated, typically
- * because a group its expression names was deleted — gets the same `Broken`
- * mark every other rule surface uses (`ruleStatusBadge`), not the generic
- * "Not in force" pill a deactivated rule keeps.
- *
- * Before this fix, `effect.active` being `false` was the only signal this row
- * had, and it read identically to a rule an admin merely paused — exactly the
- * D-085 defect the shared `Broken` mark exists to close everywhere else.
+ * A rule Okta reports as `INVALID` gets the shared `Broken` mark rather than the
+ * generic "Not in force" pill a merely-paused rule keeps.
  */
 export const BrokenRule: Story = {
   args: {
@@ -227,7 +204,7 @@ export const UnchangedMatch: Story = {
   },
 };
 
-/** The other unchanged verdict, and the one ADR-0020's residual is shaped by. */
+/** The other unchanged verdict. */
 export const UnchangedNoMatch: Story = {
   args: {
     effect: effect({
@@ -241,14 +218,8 @@ export const UnchangedNoMatch: Story = {
 };
 
 /**
- * Unreadable, but out of this edit's reach — the row says so about the **edit**,
- * not about the rule.
- *
- * The badge reads "Unaffected by this edit" rather than "Still does not match",
- * because nobody read the condition and claiming a verdict would be a guess; and
- * rather than "Could not be evaluated", because that is the badge for a rule the
- * edit could have moved. The reason sentence is still carried: we did not read it,
- * and the row does not pretend otherwise.
+ * Unreadable, but out of this edit's reach: "Unaffected by this edit" — not a verdict
+ * nobody established, and not the badge for a rule the edit could have moved.
  */
 export const UnchangedUnevaluable: Story = {
   args: {
@@ -280,10 +251,7 @@ export const ManyTargets: Story = {
   },
 };
 
-/**
- * The 360px floor. A long condition wraps onto as many lines as it needs — a
- * truncated expression beside a verdict is worse than no expression at all.
- */
+/** The 360px floor: a long condition wraps onto as many lines as it needs. */
 export const Compact: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
   args: {
@@ -300,10 +268,7 @@ export const Compact: Story = {
   },
 };
 
-/**
- * A rule whose one affected target group is read by other rules. The trigger
- * names that group, so the panel does not caption it a second time.
- */
+/** One affected target group: the trigger names it, so the panel does not caption it again. */
 export const CascadeSingleGroup: Story = {
   args: {
     effect: effect({
@@ -346,11 +311,7 @@ export const CascadeSingleGroup: Story = {
   },
 };
 
-/**
- * Two affected target groups. **One** disclosure holds both, captioned per group
- * — N triggers above a single panel would put the second trigger above the
- * first one's content.
- */
+/** Two affected target groups: one disclosure holds both, captioned per group. */
 export const CascadeAcrossTwoGroups: Story = {
   args: {
     effect: effect({
@@ -390,13 +351,28 @@ export const CascadeAcrossTwoGroups: Story = {
       },
     ],
   },
+  render: function Disclosure(args) {
+    const [expanded, setExpanded] = useState(false);
+    return (
+      <BlastRadiusRuleRow
+        {...args}
+        expanded={expanded}
+        onToggle={(ruleId) => {
+          args.onToggle?.(ruleId);
+          setExpanded((open) => !open);
+        }}
+      />
+    );
+  },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole('button', { name: /Rules that use these groups/ });
 
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    trigger.click();
+    await userEvent.click(trigger);
     await expect(args.onToggle).toHaveBeenCalledWith('0prFAKErule00041');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByText('EMEA tooling')).toBeInTheDocument();
   },
 };
 
@@ -416,14 +392,8 @@ export const NoCascade: Story = {
 };
 
 /**
- * The condition broken down clause by clause, against the **drafted** user.
- *
- * The flat condition text said what the rule checks; it could not say which part
- * of it produced the verdict. With a drafted user the row renders a
- * `ClauseLedger` instead — the same component the membership evidence panel uses
- * — so "Starts matching" is checkable rather than merely asserted. The summary
- * sentence is dropped here, because the ledger states the same facts per clause
- * and two statements of one fact invite a hunt for the difference.
+ * The condition broken down clause by clause against the drafted user, so "Starts
+ * matching" is checkable rather than merely asserted.
  */
 export const WithClauseLedger: Story = {
   args: {
@@ -439,14 +409,7 @@ export const WithClauseLedger: Story = {
   },
 };
 
-/**
- * A ledger over a condition one clause of which could not be read.
- *
- * This is the case the flat text served worst: "Could not be evaluated" over an
- * opaque one-liner told an admin nothing about *where* the reading stopped. Here
- * the passing clause and the declined one are separately labelled, and the
- * declined one carries its own reason.
- */
+/** A ledger where one clause could not be read: the declined clause carries its own reason. */
 export const ClauseLedgerWithUnreadableClause: Story = {
   args: {
     effect: effect({

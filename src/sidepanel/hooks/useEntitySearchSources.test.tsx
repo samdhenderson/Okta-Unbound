@@ -2,22 +2,15 @@
  * Tests for the shared searcher/fetcher builder behind Home's jump bar and the
  * ⌘K palette.
  *
- * Three contracts are pinned here, and the first is the one most likely to be
- * broken by an innocent-looking edit:
+ * Three contracts are pinned here:
  *
- * 1. **`searchers` is referentially stable.** `useJumpResolver`'s debounced
- *    effect depends on its identity, so a fresh object per render turns one
- *    search per settle into one search per render of the host. This is a hook's
- *    documented stability contract, not the referential identity of props
- *    brokered to a mocked child that ADR-0023 bans testing.
- * 2. **The allow-list is honoured, and ANDed with reachability.** A surface gets
+ * 1. `searchers` is referentially stable. `useJumpResolver`'s debounced effect
+ *    depends on its identity, so a fresh object per render turns one search per
+ *    settle into one search per render of the host.
+ * 2. The allow-list is honoured, and ANDed with reachability. A surface gets
  *    exactly the legs it asked for, and never a leg it could not open.
- * 3. **Local kinds cost nothing.** Rules never reach Okta; apps only do so when
- *    the snapshot cannot be trusted to be complete.
- *
- * The Okta client is a plain object of eight functions rather than the real
- * facade — `EntitySearchApi` is declared structurally for exactly this reason,
- * and this repo does not use MSW.
+ * 3. Local kinds cost nothing. Rules never reach Okta; apps only do so when the
+ *    snapshot cannot be trusted to be complete.
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -114,7 +107,7 @@ describe('useEntitySearchSources', () => {
 
     it('drops a kind this build cannot open, even when the surface asked for it', () => {
       // ANDed, not ORed: a searcher for an unreachable kind produces a row that
-      // only refuses, which is worse than not finding the thing (ADR-0039).
+      // only refuses, which is worse than not finding the thing.
       const { result } = renderSources({ kinds: ALL_KINDS, reachable: ['group', 'user'] });
 
       expect(Object.keys(result.current.searchers).sort()).toEqual(['group', 'user']);
@@ -147,7 +140,7 @@ describe('useEntitySearchSources', () => {
 
     it('tops an app search up from Okta when the snapshot walk has not finished', async () => {
       // A partial collection cannot be trusted to be missing nothing, so it is
-      // topped up rather than presented as the answer (ADR-0040 §7).
+      // topped up rather than presented as the answer.
       const { result } = renderSources({ index: makeIndex({ app: false }) });
 
       const rows = await result.current.searchers.app!('a');
@@ -195,8 +188,8 @@ describe('useEntitySearchSources', () => {
         status: 'INVALID',
       } as never);
 
-      // The label was `status === 'INACTIVE' ? 'Paused' : 'Active'`, so a rule
-      // Okta can no longer evaluate arrived at the palette described as running.
+      // A rule Okta can no longer evaluate must not reach the palette described
+      // as running.
       await expect(result.current.fetchers.rule!('0prFAKE7')).resolves.toMatchObject({
         kind: 'rule',
         secondary: 'Broken',

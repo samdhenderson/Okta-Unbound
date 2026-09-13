@@ -3,58 +3,25 @@
  * @description The Profile pane's top strip: what the pane is showing, and every
  * verb that acts on the pane as a whole.
  *
- * Extracted from {@link module:sidepanel/components/users/UserProfilePane} when
- * the pane became editable. The pane was already at the ~300-line ceiling
- * (`docs/state-management.md`), and the strip had grown from "a summary line and
- * a gear" into a mode switch with three states — so it became its own pure,
- * story-able component rather than another sixty lines of JSX inside a component
- * that also owns filter state and block derivation.
+ * The summary sentence is constant; the cluster beside it has three mutually
+ * exclusive modes, because value-editing and display-customizing take over the
+ * same rows:
  *
- * ## One summary sentence, three modes beside it
- *
- * The summary sentence is constant. What varies is the cluster beside it, and
- * the pane has three mutually exclusive modes because value-editing and
- * display-customizing take over the same rows:
- *
- * | Mode                            | Renders                                      |
- * | ------------------------------- | -------------------------------------------- |
- * | read, nothing editable          | the gear only                                |
- * | read, editable                  | **Edit** + the gear                          |
- * | value edit (`edit.isEditing`)   | the dirty count, **Cancel**, **Save** — no gear |
+ * | Mode                            | Renders                                          |
+ * | ------------------------------- | ------------------------------------------------ |
+ * | read, nothing editable          | the gear only                                    |
+ * | read, editable                  | **Edit** + the gear                              |
+ * | value edit (`edit.isEditing`)   | the dirty count, **Cancel**, **Save** — no gear  |
  * | customizing                     | a `Customizing display` badge — no Edit, no gear |
  *
- * **The Edit button is absent, not disabled, when the profile has nothing
- * editable.** A disabled Edit on a profile that is entirely mastered by Active
- * Directory invites the reader to hunt for the reason it will not press; an
- * absent one says the same thing without the hunt, and the per-attribute lock
- * reasons — which only appear in edit mode — would have nothing to explain.
- * Whether anything is editable is decided once by the caller, from the same
- * `attributeEditability` verdicts the cells are built from, so the button and
- * the controls can never disagree.
+ * Edit is absent, not disabled, when nothing on the profile is editable; the gear
+ * is absent mid-draft (switching modes would discard the draft) and absent when no
+ * {@link UserProfilePaneHeaderProps.customize} bundle is passed. Customize-mode
+ * verbs belong to the editor that owns the draft, in its own footer.
  *
- * **The gear is absent, not disabled, mid-draft** — the same argument, extended.
- * Pressing it during a value edit would switch modes and silently discard the
- * draft, so a gear that refuses to explain itself is replaced by no gear at all.
- * It is likewise absent when the caller passes no {@link
- * UserProfilePaneHeaderProps.customize} bundle: a verb with no wired handler is
- * omitted, never shipped inert.
- *
- * While customizing, the cluster is a plain badge rather than a verb strip. The
- * customize-mode verbs — Reset to default, Cancel, Done — belong to the editor
- * that owns the draft, and live in its own footer bar; a Done up here could not
- * say what it would commit.
- *
- * ## The dirty count exists because Save is disabled
- *
- * Save refuses an edit with no changes and an edit with an invalid value, and a
- * disabled button that does not say why is a dead end. The status line beside it
- * carries the reason in every state: how many attributes would be written, that
- * there is nothing to write yet, or that a value needs fixing first.
- *
- * ## Security
- *
- * The counts here are derived from tenant data but are counts only; no attribute
- * name, label or value appears in this component, and **nothing here logs**.
+ * The dirty count exists because Save is disabled: the status line beside it says
+ * how many attributes would be written, that there is nothing to write, or that a
+ * value needs fixing first.
  */
 import React from 'react';
 import { Badge, Button, IconButton } from '../shared';
@@ -62,19 +29,12 @@ import Icon from '../shared/Icon';
 import type { ProfileDisplayConfig } from '../../../shared/storage/profileDisplayStore';
 
 /**
- * The pane-level edit verbs and the state that decides which of them show.
- *
- * Passed as one object rather than seven props because it travels intact from
- * {@link module:sidepanel/hooks/useUsersTabProfileEdit} through
- * {@link module:sidepanel/components/users/UserDetailPanel} and the pane to get
- * here, and a bundle that arrives whole cannot be threaded half-way.
+ * The pane-level edit verbs and the state that decides which of them show. One
+ * object rather than seven props: it travels intact from
+ * {@link module:sidepanel/hooks/useUsersTabProfileEdit} down to here.
  */
 export interface ProfileEditControls {
-  /**
-   * Whether **any** attribute on this profile can be edited here. `false` hides
-   * the Edit button entirely — see the module header for why it is not merely
-   * disabled.
-   */
+  /** Whether **any** attribute can be edited here. `false` hides Edit entirely. */
   canEdit: boolean;
   /** Whether the pane is currently in edit mode. */
   isEditing: boolean;
@@ -91,15 +51,9 @@ export interface ProfileEditControls {
 }
 
 /**
- * The display-customization verbs and the state that decides what the header
- * shows for them.
- *
- * Passed as one object for the same reason {@link ProfileEditControls} is: it
- * travels intact from {@link module:sidepanel/components/users/UserDetailPanel}
- * through the pane to both the header and the editor, and a bundle that arrives
- * whole cannot be threaded half-way. **The header reads only `isCustomizing`
- * and calls only `onBegin`** — `onCommit` and `onCancel` are the editor's, and
- * are carried here so the rung wires the mode once rather than in two places.
+ * The display-customization verbs and mode flag. **The header reads only
+ * `isCustomizing` and calls only `onBegin`** — `onCommit` and `onCancel` are the
+ * editor's, carried here so the rung wires the mode once.
  */
 export interface ProfileDisplayCustomizeControls {
   /** Whether the pane is currently in display-customize mode. */
@@ -108,8 +62,7 @@ export interface ProfileDisplayCustomizeControls {
   onBegin: () => void;
   /**
    * Persists the edited configuration and leaves customize mode. Receives the
-   * **whole** config, never a patch — a one-key patch is how a record merge
-   * un-files every attribute it did not mention.
+   * **whole** config, never a patch: a record merge un-files what a patch omits.
    */
   onCommit: (config: ProfileDisplayConfig) => void;
   /** Leaves customize mode, discarding the draft. */
@@ -126,9 +79,7 @@ export interface UserProfilePaneHeaderProps {
   ruleReadCount: number;
   /**
    * The display-customization verbs and mode flag. Absent on a surface that does
-   * not offer customization at all — a story, or a read-only column — and then
-   * the gear is not rendered, because a verb with no handler is omitted rather
-   * than shipped disabled.
+   * not offer customization at all, and then the gear is not rendered.
    */
   customize?: ProfileDisplayCustomizeControls;
   /**
@@ -146,9 +97,7 @@ function changeCountLabel(count: number): string {
 
 /**
  * The status line beside Save, which always says why Save is in the state it is.
- *
- * Order matters: an invalid value is the reason Save is refusing even when there
- * are changes, so it is reported ahead of the count.
+ * An invalid value is reported ahead of the count.
  */
 const EditStatus: React.FC<{ changeCount: number; hasInvalid: boolean }> = ({
   changeCount,
@@ -167,19 +116,6 @@ const EditStatus: React.FC<{ changeCount: number; hasInvalid: boolean }> = ({
 /**
  * The Profile pane's header strip: the attribute summary, the display gear, the
  * Edit / Cancel / Save cluster, and the customize-mode badge.
- *
- * @param props - See {@link UserProfilePaneHeaderProps}.
- *
- * @example
- * ```tsx
- * <UserProfilePaneHeader
- *   shown={12}
- *   total={21}
- *   ruleReadCount={2}
- *   customize={customizeControls}
- *   edit={editControls}
- * />
- * ```
  */
 const UserProfilePaneHeader: React.FC<UserProfilePaneHeaderProps> = ({
   shown,
@@ -188,9 +124,8 @@ const UserProfilePaneHeader: React.FC<UserProfilePaneHeaderProps> = ({
   customize,
   edit,
 }) => (
-  // `flex-wrap` rather than a fixed row: at the 360px panel floor the sentence
-  // and a three-control cluster do not share a line, and the cluster taking a
-  // second row is better than either of them being squeezed.
+  // `flex-wrap`: at the 360px panel floor the sentence and a three-control
+  // cluster do not share a line.
   <div className="flex flex-wrap items-start justify-between gap-(--sp-inline) p-(--sp-card)">
     <p className="min-w-0 flex-1 text-xs text-neutral-600 text-pretty">
       {shown} of {total} attributes shown &middot; {ruleReadCount} read by rules that grant access
@@ -199,8 +134,7 @@ const UserProfilePaneHeader: React.FC<UserProfilePaneHeaderProps> = ({
     <div className="flex shrink-0 items-center gap-(--sp-field)">
       {customize?.isCustomizing ? (
         // Customize mode's verbs live in the editor's own footer, next to the
-        // draft they act on. All the header owes the reader here is which mode
-        // the rows below are in.
+        // draft they act on; the header only names the mode.
         <Badge variant="neutral">Customizing display</Badge>
       ) : (
         <>
@@ -220,8 +154,7 @@ const UserProfilePaneHeader: React.FC<UserProfilePaneHeaderProps> = ({
               </Button>
             </>
           ) : (
-            // No glyph: the `Icon` registry has no pencil, and adding a shared
-            // glyph for one button is a change to a registry every tab reads.
+            // No glyph: the `Icon` registry has no pencil.
             edit?.canEdit && (
               <Button size="sm" variant="secondary" onClick={edit.onBeginEdit}>
                 Edit

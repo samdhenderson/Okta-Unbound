@@ -7,15 +7,12 @@ import type { GroupMembership, OktaUser } from '../../../shared/types';
 import { DEFAULT_PROFILE_DISPLAY_CONFIG } from '../../../shared/storage/profileDisplayStore';
 
 /**
- * Phase 4.2 — the Apps tab states how Okta reports each assignment.
+ * The Apps tab states how Okta reports each assignment.
  *
  * Unlike `UserComparisonView.provenance.test.tsx`, this suite renders the REAL
- * `ComparisonDiffTab`: what is under test is the rendered wording, because the
- * whole risk in this phase is a badge that overstates what Okta's single
- * `scope` per app-user can support.
+ * `ComparisonDiffTab`: what is under test is the rendered wording, because the risk
+ * is a badge that overstates what Okta's single `scope` per app-user can support.
  */
-
-// ----------------------------------------------------------------- fixtures
 
 const contextUser: OktaUser = {
   id: 'ctx-1',
@@ -132,11 +129,9 @@ const renderApps = (appBuckets?: AppBucketFixture) =>
   render(<UserComparisonView contextUser={contextUser} comparison={comparison(appBuckets)} />);
 
 /**
- * Show every row regardless of the diff tab's filter.
- *
- * The tab renders ONE list of parity rows and opens on `Differences`, so a shared
- * row is simply not mounted until the filter is widened. Synchronous and
- * idempotent. A locator concern only — the assertions below are unchanged.
+ * Show every row regardless of the diff tab's filter. The tab renders ONE list of
+ * parity rows and opens on `Differences`, so a shared row is not mounted until the
+ * filter is widened. Synchronous and idempotent.
  */
 const showAllRows = (): void => {
   const all = screen.queryByRole('button', { name: /^All / });
@@ -149,8 +144,6 @@ const rowFor = (label: string): HTMLElement => {
   if (!li) throw new Error(`no row for "${label}"`);
   return li;
 };
-
-// ================================================================== tests
 
 describe('UserComparisonView — apps tab assignment source', () => {
   it("shows Direct for a reported 'USER' scope", () => {
@@ -242,9 +235,8 @@ describe('UserComparisonView — the groups tab gains no marker', () => {
     );
 
     expect(container.textContent).not.toMatch(/Source unknown|Source not compared|Via group/);
-    // The row's LABEL is still exactly the group name — the parity cells beside it
-    // are the comparison, not a marker on the label. (This used to assert the whole
-    // `<li>` innerHTML, which only worked while a group row was a bare label span.)
+    // The row's LABEL is exactly the group name — the parity cells beside it are
+    // the comparison, not a marker on the label.
     const row = rowFor('All Employees');
     expect(row.querySelector('span[title]')?.textContent).toBe('All Employees');
     expect(within(row).queryByText(/Source|Via group/)).not.toBeInTheDocument();

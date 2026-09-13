@@ -1,12 +1,11 @@
 /**
  * Unit tests for the Groups pane's verdict badge.
  *
- * This module is where an attribution can silently become a lie: it compresses a
- * whole hedged sentence into one or two words, so a wrong mapping does not look
- * wrong — it looks confident. Every row of the design's table is pinned here,
- * plus the two invariants that are not in the table: a proven membership
- * (ADR-0031) never wears the deduction variant, and the badge's hover text is
- * `membershipSourceLine`'s own sentence rather than a rewrite of it.
+ * The badge compresses a hedged sentence into one or two words, so a wrong mapping
+ * looks confident rather than wrong. Every row of the design's table is pinned
+ * here, plus two invariants outside it: a proven membership never wears the
+ * deduction variant, and the badge's hover text is `membershipSourceLine`'s own
+ * sentence rather than a rewrite of it.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -131,8 +130,8 @@ describe('membershipVerdict — a deduced direct membership', () => {
 });
 
 /**
- * ADR-0031: the reader spent a request to replace one guess with Okta's own
- * answer. If the badge kept hedging, the request bought nothing.
+ * The reader spent a request to replace a guess with Okta's own answer. If the
+ * badge kept hedging, the request bought nothing.
  */
 describe('membershipVerdict — a membership Okta answered for', () => {
   it('states a proven rule grant without a hedge, however hedged the guess was', () => {

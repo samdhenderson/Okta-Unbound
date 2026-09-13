@@ -24,11 +24,10 @@ describe('Tabs', () => {
   });
 
   it('keeps one tab stop when activeKey matches no tab, without claiming a selection', () => {
-    // A real state, not a bug: the panel's rail deliberately has no seat for the
-    // rail-hidden sections (ADR-0063), so standing on one selects none of its
-    // tabs. Anchoring to the first tab is what stops the whole tablist from
-    // dropping out of the page's tab order — WAI-ARIA's tabs pattern requires
-    // exactly one tab stop, and a keyboard user needs it to Tab back into the nav.
+    // A real state, not a bug: the rail has no seat for the rail-hidden sections,
+    // so standing on one selects none of its tabs. Anchoring to the first tab is
+    // what keeps the tablist in the page's tab order — WAI-ARIA's tabs pattern
+    // requires exactly one tab stop.
     render(<Tabs tabs={TABS} activeKey="not-a-tab" onChange={vi.fn()} />);
 
     const tabs = screen.getAllByRole('tab');

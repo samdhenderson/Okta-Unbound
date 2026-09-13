@@ -2,12 +2,10 @@
  * @module sidepanel/components/groups/groupsListCsv
  * @description Pure builder for the Groups tab "export groups list" CSV.
  *
- * Produces the ID/Name/Description/Type/Member Count/Push Status
- * table. Every cell goes through the shared {@link escapeCSV} guard, so
- * end-user-controllable values (group names, descriptions) get RFC 4180 quote
- * doubling plus the spreadsheet-formula-injection prefix. Cells are then
- * unconditionally quoted to preserve this export's long-standing byte format
- * (pinned by the GroupsTab characterization suite).
+ * Produces the ID/Name/Description/Type/Member Count/Push Status table. Every cell
+ * goes through the shared {@link escapeCSV} guard (RFC 4180 quote doubling plus the
+ * formula-injection prefix), then is unconditionally quoted to preserve this
+ * export's byte format, which the GroupsTab characterization suite pins.
  */
 import type { GroupSummary } from '../../../shared/types';
 import { escapeCSV } from '../../../shared/utils/csvUtils';
@@ -18,10 +16,8 @@ const HEADERS = ['ID', 'Name', 'Description', 'Type', 'Member Count', 'Push Stat
 /**
  * Escape one cell through the shared guard, then force the quote wrap.
  *
- * `escapeCSV` only wraps when RFC 4180 requires it; this export has always
- * quoted every cell, so an unwrapped result (which can never itself contain a
- * double quote — such values are already wrapped) is wrapped here to keep the
- * output format stable while still applying the formula-injection guard.
+ * `escapeCSV` only wraps when RFC 4180 requires it; this export quotes every cell,
+ * so an unwrapped result is wrapped here to keep the output format stable.
  */
 function quoteCell(value: string | number): string {
   const escaped = escapeCSV(value);
@@ -29,11 +25,8 @@ function quoteCell(value: string | number): string {
 }
 
 /**
- * Build the groups-list CSV document for the given groups.
- *
- * Each group becomes one row; all cells are escaped through the shared
- * `escapeCSV` guard, neutralizing formula-injection payloads in
- * names/descriptions before the unconditional quote wrap.
+ * Build the groups-list CSV document for the given groups — one row per group, all
+ * cells escaped through the shared `escapeCSV` guard.
  *
  * @param groups - The (already filtered) groups to export.
  * @returns The complete CSV text, ready for `downloadCSV`.

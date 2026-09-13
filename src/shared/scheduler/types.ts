@@ -2,9 +2,8 @@
  * @module shared/scheduler/types
  * @description Type definitions for the centralized API scheduling system.
  *
- * Shapes shared across `ApiScheduler`
- * and `RateLimitDetector`: queued
- * requests, rate-limit info, scheduler config/state/metrics, and results.
+ * Shapes shared across `ApiScheduler` and `RateLimitDetector`: queued requests,
+ * rate-limit info, scheduler config/state/metrics, and results.
  */
 
 import type { PlanSummary } from './plan';
@@ -13,23 +12,17 @@ import type { PlanSummary } from './plan';
  * Queue priority for a scheduled request. Ordered
  * `interactive` &gt; `high` &gt; `normal` &gt; `low`.
  *
- * `interactive` is reserved for latency-sensitive, user-initiated work (e.g. a
- * type-ahead search). Beyond sorting to the front of the queue, it is the only
- * tier that bypasses the **soft** rate-limit gates — it dispatches during a soft
- * cooldown and past the approaching-limit threshold — so a typed search never
- * stalls up to 30s. It still respects `maxConcurrent`, `maxConcurrentPerBucket`
- * and a genuine **hard** rate-limit exhaustion (`remaining <= 0`), so it can
- * never force a 429. The per-bucket cap is deliberately not exempted: that cap
- * is the one guarantee that no Okta family is hit harder than it was before it
- * existed, and a reserved seat would put a hole in it (ADR-0070, open question).
+ * `interactive` is reserved for latency-sensitive, user-initiated work such as
+ * a type-ahead search. It is the only tier that bypasses the **soft** gates — a
+ * soft cooldown and the approaching-limit threshold — so a typed search never
+ * stalls. It still respects `maxConcurrent`, `maxConcurrentPerBucket` and hard
+ * exhaustion (`remaining <= 0`), so it can never force a 429.
  */
 export type RequestPriority = 'interactive' | 'high' | 'normal' | 'low';
 /** Coarse lifecycle status of the scheduler, surfaced to the UI. */
 export type SchedulerStatus = 'idle' | 'processing' | 'throttled' | 'cooldown' | 'paused';
 
-/**
- * Queued API request
- */
+/** One request as the scheduler holds it, from enqueue to settle. */
 export interface QueuedRequest {
   id: string;
   endpoint: string;
@@ -39,18 +32,14 @@ export interface QueuedRequest {
   tabId: number;
   timestamp: number;
   /**
-   * Human-readable "why" for the verbose request audit log (`shared/requestLog`).
-   * Absent falls back to a generic label there rather than being required here,
-   * so a caller that forgets one still gets logged instead of silently dropped.
+   * Human-readable "why" for the verbose request audit log
+   * (`shared/requestLog`). Absent falls back to a generic label there.
    */
   reason?: string;
   /**
-   * The {@link PlanSummary}-bearing operation plan (`shared/scheduler/plan`)
-   * this request was declared part of, when its caller declared one.
-   *
-   * Absent is ordinary and fully supported: the plan ledger is advisory, so an
-   * undeclared request still runs and still shows up in its bucket's counts —
-   * it just has no operation row of its own.
+   * The operation plan (`shared/scheduler/plan`) this request was declared part
+   * of. Absent is ordinary: the ledger is advisory, so an undeclared request
+   * still runs and still counts against its bucket, just with no operation row.
    */
   planId?: string;
   resolve: (response: RequestResult) => void;
@@ -59,9 +48,7 @@ export interface QueuedRequest {
   maxRetries: number;
 }
 
-/**
- * Rate limit information from Okta response headers
- */
+/** Rate-limit information parsed from one Okta response's headers. */
 export interface RateLimitInfo {
   limit: number; // X-Rate-Limit-Limit
   remaining: number; // X-Rate-Limit-Remaining
@@ -69,17 +56,14 @@ export interface RateLimitInfo {
   /** The exact endpoint whose response carried these headers. Reporting only. */
   endpoint: string;
   /**
-   * The Okta rate-limit bucket {@link endpoint} belongs to, as computed by
-   * `bucketOf` — this is what the observation is *keyed* by, because Okta
-   * enforces its quotas per endpoint family rather than per URL.
+   * The Okta rate-limit bucket {@link endpoint} belongs to (`bucketOf`). The
+   * observation is keyed by this, since Okta meters per endpoint family.
    */
   bucket: string;
   timestamp: number;
 }
 
-/**
- * Scheduler configuration
- */
+/** Tuning knobs for {@link RequestPriority} dispatch, gating, and retries. */
 export interface SchedulerConfig {
   maxConcurrent: number; // Max parallel requests
   /**
@@ -87,27 +71,17 @@ export interface SchedulerConfig {
    * (`bucketOf`), on top of — never instead of —
    * {@link SchedulerConfig.maxConcurrent}.
    *
-   * A per-bucket cap exists because a bucket is the only thing Okta actually
-   * meters. Without one, a snapshot fan-out into a single family occupies every
-   * seat the extension has, and a request to a family with a full, freshly
-   * observed budget waits — not because Okta would refuse it, but because the
-   * scheduler ran out of seats (ADR-0070 §2). A bucket at its cap yields its
-   * turn: `drainQueue` skips it and dispatches another family instead of ending
-   * the pass.
+   * A bucket is the only thing Okta meters; without a per-bucket cap, one
+   * family's fan-out occupies every seat the extension has. A bucket at its cap
+   * yields its turn — `drainQueue` skips it and dispatches another family
+   * instead of ending the pass.
    *
    * Unlike the rate-limit *gate*, this keys on the endpoint's real bucket even
-   * when Okta has said nothing about it. The gate asks *"is there budget?"*,
-   * which an unobserved family genuinely cannot answer for itself; the cap asks
-   * *"how many seats may this family hold?"*, which has nothing to do with
-   * observation (ADR-0070 §3).
-   *
-   * `interactive` does **not** exempt a request from this cap, exactly as it
-   * does not exempt one from {@link SchedulerConfig.maxConcurrent}
-   * (ADR-0070 §7).
+   * when Okta has said nothing about it: how many seats a family may hold does
+   * not depend on observation. `interactive` grants no exemption.
    *
    * Must satisfy `0 < maxConcurrentPerBucket < maxConcurrent` when supplied
-   * explicitly: a cap at or above the global ceiling is a cap that does
-   * nothing, and the config would be lying about what governs.
+   * explicitly — a cap at or above the global ceiling governs nothing.
    */
   maxConcurrentPerBucket: number;
   minRemainingThreshold: number; // Trigger cooldown when remaining < this (percentage)
@@ -121,35 +95,29 @@ export interface SchedulerConfig {
  * One Okta rate-limit bucket, as the Activity Bar sees it: how much budget is
  * left, and how much of what remains is already spoken for.
  *
- * A bucket appears here once anything has touched it — an observation parsed
- * from Okta's headers, a queued or in-flight request, an active plan's declared
- * leg, or a request that settled here recently enough to still be remembered.
- * The plan source is why a bucket can be listed with real
- * {@link BucketState.planned} work against it before a single request has been
- * sent, which is exactly what the scheduler could never say before.
+ * A bucket appears here once anything has touched it — a header observation, a
+ * queued or in-flight request, an active plan's declared leg, or a request that
+ * settled here recently enough to still be remembered. The plan source is why a
+ * bucket can be listed with {@link BucketState.planned} work and no traffic yet.
  *
- * The remembered source (ADR-0070 §5) is why a row does not vanish the moment
- * its work finishes. **What is retained is the row's existence, never a
- * number**: a remembered-but-idle bucket reports true zero counts and a `null`
- * budget, so a memory can never pass for a reading.
+ * The remembered source retains the row's existence, **never a number**: a
+ * remembered-but-idle bucket reports zero counts and a `null` budget, so a
+ * memory can never pass for a reading.
  */
 export interface BucketState {
   /** Bucket key from `bucketOf`, e.g. `/api/v1/users`. */
   bucket: string;
   /**
    * Quota size from `X-Rate-Limit-Limit`, or `null` when Okta has not reported
-   * on this bucket yet.
-   *
-   * `null` is not zero. An unobserved bucket has an unknown budget, and the bar
-   * says so rather than drawing an empty gauge that reads as exhaustion.
+   * on this bucket yet. `null` is not zero: an unobserved bucket has an unknown
+   * budget, and the bar says so rather than drawing an empty gauge.
    */
   limit: number | null;
   /** Remaining budget, or `null` when unobserved. */
   remaining: number | null;
   /**
    * When this bucket's window resets, in **milliseconds** since the epoch, or
-   * `null` when unobserved. Converted here from Okta's seconds-based header so
-   * every timestamp crossing to the UI is in the same unit.
+   * `null` when unobserved. Converted from Okta's seconds-based header.
    */
   resetAt: number | null;
   /** Queued requests whose endpoint buckets here. */
@@ -159,35 +127,24 @@ export interface BucketState {
   /** Requests active plans still expect to spend here (`shared/scheduler/plan`). */
   planned: number;
   /**
-   * When this bucket's gate lifts, or `null` when it is not gated.
-   *
-   * Reflects the gate that actually governs the bucket, which for a bucket Okta
-   * has said nothing about is the global backstop rather than an entry of its
-   * own — the same rule `gateKeyFor` applies when deciding whether to dispatch.
+   * When this bucket's gate lifts, or `null` when it is not gated. Reflects the
+   * gate that actually governs it — for an unobserved bucket, the global
+   * backstop, the same rule `gateKeyFor` applies at dispatch.
    */
   gatedUntil: number | null;
   /**
    * When a request last **settled** in this bucket during this worker's
-   * lifetime, in milliseconds since the epoch, or `null` when none has.
+   * lifetime, in milliseconds since the epoch, or `null` when none has — which
+   * is what distinguishes *at rest* from *never used*.
    *
-   * Exists so a reader can tell *at rest* from *never used* without inferring
-   * it, and can say "last active 2m ago" in words rather than in a dimmed
-   * colour nobody can read out (ADR-0070 §6).
-   *
-   * It is **not** a budget reading and must never be presented as one: a
-   * remembered bucket whose window has reset reports `limit`/`remaining`/
-   * `resetAt` as `null`, exactly like a bucket Okta has never spoken about.
-   *
-   * `null` after a service-worker restart is correct rather than lossy — the
-   * activity it would describe did not survive the suspension either, so
-   * nothing is persisted to make it look as though it had.
+   * Not a budget reading, and must never be presented as one: a remembered
+   * bucket whose window has reset reports `limit`/`remaining`/`resetAt` as
+   * `null`. `null` after a service-worker restart is correct, not lossy.
    */
   lastActiveAt: number | null;
 }
 
-/**
- * Scheduler state for UI display
- */
+/** The scheduler snapshot broadcast to the side panel. */
 export interface SchedulerState {
   status: SchedulerStatus;
   queueLength: number;
@@ -203,38 +160,28 @@ export interface SchedulerState {
   errorCount: number;
   lastError: string | null;
   /**
-   * Every bucket currently worth showing, most-pressured first.
-   *
-   * Okta enforces quotas per endpoint family, so one number was never the whole
-   * story: `/api/v1/apps` can be exhausted while `/api/v1/groups` sits
-   * untouched. The scheduler has gated per bucket since ADR-0059; this is that
-   * same view finally reaching the UI.
+   * Every bucket currently worth showing, most-pressured first. Okta enforces
+   * quotas per endpoint family, so `/api/v1/apps` can be exhausted while
+   * `/api/v1/groups` sits untouched.
    */
   buckets: BucketState[];
   /** Active operation plans (`shared/scheduler/plan`), oldest first. */
   plans: PlanSummary[];
   /**
    * The remaining-percentage at or below which the scheduler starts backing
-   * off — learned from the org's own warning-threshold setting.
-   *
-   * Published so the bar can colour "low" at the line the scheduler actually
-   * acts on. It previously hardcoded its own number, which meant the bar could
-   * read "fine" while the scheduler was already cooling down.
+   * off, learned from the org's own warning-threshold setting. Published so the
+   * bar colours "low" at the line the scheduler actually acts on.
    */
   minRemainingThresholdPercent: number;
   /**
    * Tabs whose Okta session the scheduler has watched expire (a 401), and for
-   * which it is therefore holding requests rather than spending them.
+   * which it is holding requests rather than spending them (`D-007b`). Riding
+   * the `schedulerStateChanged` broadcast is what makes one 401 a single
+   * masthead statement rather than an error on every mounted surface. Per tab,
+   * because a tab holds one org's session.
    *
-   * This is what carries session expiry to the panel: it rides the existing
-   * `schedulerStateChanged` broadcast, so one 401 becomes **one** statement in
-   * the masthead instead of a failed-request error state on every mounted
-   * surface (ADR-0054, `D-007b`). Per tab because a tab is what holds a session
-   * — two orgs in two tabs do not lose their sessions together.
-   *
-   * Empty is the normal case. Optional because a `SchedulerState` built by hand
-   * (a fixture, an older background build) predates the field; absent reads the
-   * same as empty — *nothing is known to have expired* — and never as "expired".
+   * Absent reads the same as empty — *nothing is known to have expired* — and
+   * never as "expired".
    */
   expiredSessionTabIds?: number[];
 }
@@ -262,11 +209,9 @@ export interface RequestSuccess {
  * A request that did not succeed — and that can say *how* it failed.
  *
  * `status` is **not optional here**: every failure carries either the real HTTP
- * status Okta returned (401, 404, 429, 500…) or `NO_HTTP_STATUS` (`shared/scheduler/requestResult`) when the
- * request never produced an HTTP response at all (a transport throw, or a
- * boundary guard rejecting the request before it was sent). A caller that has
- * narrowed to this arm therefore always has a status to branch on, instead of
- * every failure mode reading identically at the type level.
+ * status Okta returned or `NO_HTTP_STATUS`
+ * (`shared/scheduler/requestResult`) when there was no HTTP response at all. A
+ * caller narrowed to this arm always has a status to branch on.
  *
  * @see {@link RequestResult}
  */
@@ -299,9 +244,7 @@ export interface RequestFailure {
  */
 export type RequestResult = RequestSuccess | RequestFailure;
 
-/**
- * Scheduler metrics for debugging
- */
+/** Counters the scheduler keeps for debugging and the Activity Bar. */
 export interface SchedulerMetrics {
   totalRequests: number;
   successfulRequests: number;

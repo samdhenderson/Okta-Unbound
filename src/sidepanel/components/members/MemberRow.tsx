@@ -1,89 +1,31 @@
 /**
  * @module sidepanel/components/members/MemberRow
- * @description Single member row: name, email, login, status badge, MFA factor
- * tags, and a disclosure explaining the member.
+ * @description Single member row: name, email, login, status badge, MFA factor tags, and a disclosure explaining the member.
  *
- * Memoized (large lists). The card is
- * {@link sidepanel/components/shared/ListRow} at `compact` density (ADR-0029) —
- * the row used to carry its own hand-written chrome string. The interior follows
- * the typography contract in `docs/design-system.md`, which retired three
- * arbitrary sizes here (`text-[11px]` on the login, `text-[10px]` on the factor
- * tags and the status badge).
+ * Memoized (large lists). The card is shared `ListRow` at `compact` density.
  *
- * ## Why the row is no longer a link
+ * The row is **not** a link: a disclosure chevron or a remove control inside an
+ * anchor is axe's `nested-interactive`, so the Admin Console deep link lives
+ * inside the disclosure, as it does on `users/GroupMembershipRow` and
+ * `users/UserAppRow`.
  *
- * It used to render `ListRow as="a"` whenever an org origin was known, making the
- * whole card a deep link to the Okta Admin Console. That forecloses everything
- * else: a disclosure chevron — or a remove control — inside an anchor is axe's
- * `nested-interactive`, and `ListRow`'s own guidance names the case ("a button
- * cannot legally contain a checkbox or another button"). So the row stops being a
- * link and the deep link moves **inside** the disclosure, which is where both
- * reference rows already put it (`users/GroupMembershipRow`, `users/UserAppRow`).
+ * The disclosure composes `users/` components rather than growing a second
+ * vocabulary for the same four facts (source line, attributed rules, clause
+ * ledger, "Ask Okta"). **No `groupContext` is passed:** this surface holds one
+ * group's roster, not each member's group list, so `isMemberOf*` clauses
+ * correctly report as undetermined instead of as failures.
  *
- * `StretchedButton` was the other way to keep a whole-row target, and is
- * deliberately not used: its contract requires every sibling control to be
- * `relative z-10`, so a row carrying both a chevron and a remove button would owe
- * two escape hatches for an activation the chevron already owns.
+ * `expanded` is owned by the **list**, not the row, so re-filtering under the
+ * reader does not close an open row.
  *
- * ## The checkbox costs this row nothing
+ * Because the row is not its own click target, it can legally hold a checkbox.
+ * The box is revealed on hover or `:focus-within` through the shared
+ * `REVEAL_ON_HOVER` string and drawn unconditionally while ticked; its accessible
+ * name carries the member's name. No `onToggleSelect` means no checkbox, the same
+ * rule `onRemove` follows.
  *
- * That refusal is what makes selection cheap here. A row that is its own click
- * target — `as="button"`, or a `StretchedButton` overlay — cannot legally hold a
- * checkbox (axe's `nested-interactive`), so every other rung had to give up its
- * whole-row target to grow one. This row gave that up already, for the chevron,
- * so the checkbox is just one more control in a header that already holds two.
- *
- * The treatment is `GroupListItem`'s, through the shared
- * {@link module:sidepanel/components/shared/revealOnHover} string: the box is
- * revealed on hover or `:focus-within`, permanently on touch, and
- * **unconditionally while ticked** — a selection that faded out as the reader
- * scrolled past it would be a pick they could no longer see they had made. The
- * accessible name carries the member (`Select Ada Lovelace`), because a column of
- * bare "Select" checkboxes tells a screen-reader user nothing about which row
- * they are on.
- *
- * `onToggleSelect` absent ⇒ **no checkbox at all**, the same rule `onRemove`
- * follows: a surface that offers no selection draws no control for one
- * (ADR-0039).
- *
- * ## Why it borrows from `users/`
- *
- * The disclosure explains *this membership* — the source line, the attributed
- * rules, the clause-by-clause condition, and ADR-0031's "Ask Okta". Those are the
- * same four things `users/GroupMembershipRow` says about the mirror-image case
- * (one user's many groups vs one group's many users), so this row composes that
- * surface's components rather than growing a second vocabulary for the same
- * facts — which is the failure `shared/membership/sourceLine` was written to fix.
- * `users/MembershipRuleEvidence` already reaches the other way for
- * `shared/ClauseLedger`, so the direction is not new.
- *
- * **No `groupContext` is passed**, and that is deliberate. This surface holds one
- * group's roster, not each member's complete group list, so an `isMemberOf*`
- * clause has nothing here to resolve against. `ClauseLedger` reports those as
- * "Cannot be determined", which is true; a context built from the one group in
- * hand would instead report every *other* group a member belongs to as a clause
- * they failed (ADR-0021).
- *
- * ## Who owns `expanded`
- *
- * The **list**, not the row — the same arrangement as
- * `users/GroupMembershipsList`, and for the same reason: filtering a row out and
- * back in must not close it. That matters more here, where every filter pill
- * click re-filters the list under the reader.
- *
- * ## The restraint pass (2026-08-28)
- *
- * The login line renders **only when it differs from the email** above it. Most
- * Okta orgs provision `login === email`, so the header used to print the same
- * string twice on every row in the list — a real admin tool needs to see the
- * login *when it is a different fact*, not restate one it already stated. The
- * value is never dropped: when the two match, the email line already carries it
- * verbatim.
- *
- * The status badge and the MFA factor/"No MFA" tags now go through the shared
- * {@link sidepanel/components/shared/Badge} rather than a hand-rolled
- * `<span>` + local colour map — the same recipe drift `Badge`'s own module doc
- * describes, just not yet converged here.
+ * The login line renders only when it differs from the email above it; most orgs
+ * provision `login === email`, and the email line already carries the value.
  */
 import React, { useId } from 'react';
 import type { GroupMembership, OktaUser, MemberMfaResult } from '../../../shared/types';
@@ -126,16 +68,15 @@ interface MemberRowProps {
    */
   selected?: boolean;
   /**
-   * Tick or untick this member, called with their id. **Omitted means no
-   * checkbox is rendered at all** — a surface that assembles no cohort draws no
-   * control for one (ADR-0039), exactly as {@link MemberRowProps.onRemove} does.
+   * Tick or untick this member, called with their id. Omitted means no checkbox,
+   * exactly as {@link MemberRowProps.onRemove} works.
    */
   onToggleSelect?: (userId: string) => void;
   /**
-   * Request removal of this member from the group. **Omitted means the control
-   * is not rendered at all** — never rendered `disabled` (ADR-0039). Surfaces
-   * where a membership write would be rejected (`APP_GROUP`, `BUILT_IN`) leave
-   * it out and explain why once, above the list, rather than per row.
+   * Request removal of this member from the group. **Omitted means the control is
+   * not rendered at all**, never `disabled`. Surfaces where a membership write
+   * would be rejected (`APP_GROUP`, `BUILT_IN`) leave it out and explain why once,
+   * above the list.
    */
   onRemove?: (user: OktaUser) => void;
   /**
@@ -149,21 +90,17 @@ interface MemberRowProps {
   /** Where this row's proof request has got to, or `undefined` before anyone asked. */
   proofOutcome?: MembershipProofOutcome;
   /**
-   * Asks Okta about this one membership (ADR-0031) — one API call, from a click
-   * only. Called with this member's id as the row key: a `GroupMembership`
-   * describes a group, not the person it was granted to, and every row on this
-   * surface shares one group.
+   * Asks Okta about this one membership — one API call, from a click only. Called
+   * with this member's id as the row key: a `GroupMembership` describes a group,
+   * not the person it was granted to, and every row here shares one group.
    */
   onProve?: (membership: GroupMembership, rowKey: string) => void;
 }
 
 /**
  * The member's browseable profile attributes — the same set the composition
- * facets offer, so a value that looks wrong in a row is a value the reader can
- * go and filter on. Identity/PII fields are excluded there and excluded here;
- * they carry no spread, and the two that matter are already on the row header.
+ * facets offer, so a value that looks wrong in a row can be filtered on.
  *
- * @param user - The member.
  * @returns `[key, value]` pairs with a non-empty scalar value, key-sorted.
  */
 function browseableAttributes(user: OktaUser): Array<[string, string]> {
@@ -198,8 +135,7 @@ const MemberRow: React.FC<MemberRowProps> = ({
   onProve,
 }) => {
   // The shared helper, not a local `first + last || login`: the remove control's
-  // accessible name is what a caller's test pins, and it has to be the same
-  // string the header shows.
+  // accessible name must be the same string the header shows.
   const fullName = userDisplayName(user);
 
   // `useId`, never the user id: an Okta id is untrusted data and does not belong
@@ -208,17 +144,15 @@ const MemberRow: React.FC<MemberRowProps> = ({
   const attributes = browseableAttributes(user);
   const line = membership ? membershipSourceLine(membership) : null;
   const verdict = membership ? membershipVerdict(membership) : null;
-  // Most Okta orgs provision `login === email` — see the module doc's restraint
-  // note. An exact-string compare so any real difference (case, a suffix) still
-  // shows both lines.
+  // An exact-string compare, so any real difference (case, a suffix) shows both.
   const loginDiffersFromEmail = user.profile.login !== user.profile.email;
 
   return (
     <ListRow
       density="compact"
       state={selected ? 'selected' : 'default'}
-      // The marker `REVEAL_ON_HOVER`'s `group-hover/row` / `group-focus-within/row`
-      // variants are scoped to. Without it the checkbox would never fade in.
+      // The marker `REVEAL_ON_HOVER`'s variants are scoped to; without it the
+      // checkbox would never fade in.
       className="group/row"
       headerClassName="flex items-start gap-(--sp-field)"
       dataAttributes={{ 'data-user-id': user.id }}
@@ -261,11 +195,9 @@ const MemberRow: React.FC<MemberRowProps> = ({
               )}
 
               {/*
-                3. The way out of a deduction. On this surface most rows never need
-                it: `expand=group-rules` hands Okta's own attribution back with the
-                roster, for free (ADR-0020), so the action is offered only where
-                that embed left the answer unknown — spending a request to re-learn
-                a fact already in hand is exactly what ADR-0031 gates against.
+                3. The way out of a deduction. Offered only where the roster's
+                `expand=group-rules` embed left the answer unknown — never to
+                re-learn a fact already in hand.
               */}
               {membership && onProve && proofEnabled && !membership.provenance && (
                 <MembershipProofAction
@@ -281,11 +213,8 @@ const MemberRow: React.FC<MemberRowProps> = ({
         </div>
       }
     >
-      {/*
-        The checkbox column. Hidden at rest and revealed on hover or keyboard
-        focus — except while ticked, when it stays drawn unconditionally, or a
-        pick would vanish out from under the reader as they scrolled.
-      */}
+      {/* Hidden at rest, revealed on hover or keyboard focus, drawn
+          unconditionally while ticked. */}
       {onToggleSelect && (
         <div className={`flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}>
           <Checkbox
@@ -300,17 +229,11 @@ const MemberRow: React.FC<MemberRowProps> = ({
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-neutral-900">{fullName}</div>
           <div className="truncate text-xs text-neutral-600">{user.profile.email}</div>
-          {/* Most orgs provision login === email; printing both would restate the
-              same fact twice on every row of a list that can run to thousands. */}
           {loginDiffersFromEmail && (
             <div className="truncate font-mono text-xs text-neutral-500">{user.profile.login}</div>
           )}
-          {/*
-            One source line, not three. The caption stays its own node so it is
-            findable as a phrase and so a label expecting a value ("Added by
-            rule:") is not glued to the rule names that follow it — the same
-            shape `users/GroupMembershipRow` uses for the mirror-image case.
-          */}
+          {/* The caption stays its own node so it is findable as a phrase and a
+              label expecting a value is not glued to the names that follow it. */}
           {line && (
             <p className="mt-0.5 truncate text-xs text-neutral-600">
               <span>{line.caption}</span>
@@ -332,11 +255,8 @@ const MemberRow: React.FC<MemberRowProps> = ({
           )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-(--sp-inline)">
-          {/*
-            `flex-wrap` because this is a side panel: at the 360px floor the
-            verdict and the status no longer fit one line beside a long name, and
-            wrapping beats squeezing the name to a few characters.
-          */}
+          {/* `flex-wrap`: at the 360px floor the verdict and status do not fit
+              one line beside a long name, and wrapping beats squeezing it. */}
           {verdict && (
             <Badge variant={verdict.variant} title={verdict.title}>
               {verdict.label}
@@ -344,10 +264,8 @@ const MemberRow: React.FC<MemberRowProps> = ({
           )}
           <Badge variant={userStatusVariant(user.status)}>{user.status}</Badge>
           {onRemove && (
-            /* In the header, beside the chevron — not inside the disclosure. A
-               destructive verb a reader has to expand a row to find is worse UX
-               than one in plain sight, and the row is no longer an anchor, so
-               there is no `nested-interactive` cost to a second control here. */
+            /* In the header beside the chevron, not inside the disclosure: a
+               destructive verb should not need a row expanded to be found. */
             <IconButton
               label={`Remove ${fullName} from this group`}
               variant="danger"

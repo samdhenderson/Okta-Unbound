@@ -2,9 +2,8 @@
  * @module sidepanel/components/shared/CopyIconButton.test
  * @description Pins the accessible-name flip, which no story can cover: the
  * headless story runner has no writable clipboard, and `useCopyToClipboard`
- * deliberately swallows a blocked write and leaves `copied` false — so the
- * confirmation is unreachable there by design. Rendering and axe live in
- * `CopyIconButton.stories.tsx`; only the behaviour lives here (ADR-0023).
+ * swallows a blocked write and leaves `copied` false. Rendering and axe live in
+ * `CopyIconButton.stories.tsx`.
  */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,8 +12,7 @@ import CopyIconButton from './CopyIconButton';
 
 /**
  * Must run *after* `userEvent.setup()`, which installs its own clipboard stub —
- * and via `defineProperty`, since `navigator.clipboard` is a getter. Same shape
- * as `EntityLink.test.tsx`'s local helper.
+ * and via `defineProperty`, since `navigator.clipboard` is a getter.
  */
 const stubClipboard = (writeText: ReturnType<typeof vi.fn>): ReturnType<typeof vi.fn> => {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

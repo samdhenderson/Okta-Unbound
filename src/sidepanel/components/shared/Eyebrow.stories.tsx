@@ -3,10 +3,7 @@ import Eyebrow from './Eyebrow';
 import Badge from './Badge';
 import Button from './Button';
 
-/**
- * The single home for the uppercase section-label recipe. Replaces roughly
- * eighteen hand-rolled copies written to four different recipes.
- */
+/** The single home for the uppercase section-label recipe. */
 const meta = {
   title: 'Shared/Eyebrow',
   component: Eyebrow,
@@ -17,19 +14,12 @@ const meta = {
       description: {
         component:
           'The small uppercase label that titles a section — the one place the recipe `text-xs font-semibold uppercase tracking-wide text-neutral-600` lives.\n\n' +
-          'Before this component the same element was hand-rolled in roughly eighteen files under four competing recipes: `tracking-wide` against `tracking-wider`, `text-xs` against the off-scale `text-[10px]` / `text-[11px]`, and `text-neutral-500` against `-600` against `-700`. Several sizes of the same element could appear on one screen.\n\n' +
-          'ADR-0030 already settled the values — `DetailSection`’s `tracking-wide` eyebrow is named there as the survivor of the tracking-wide/tracking-wider split — but settled them in prose, so the drift kept accumulating. This component is that decision made mechanical.\n\n' +
-          'There is deliberately **no colour, size or tracking prop**. A section wanting a different eyebrow treatment is exactly the drift this exists to stop; if a new treatment is genuinely needed it changes here, once, for everyone. `className` is for layout and spacing only.\n\n' +
-          'An eyebrow is a **label, not a control**. A section header that needs a verb composes this beside a `Button` or `IconButton` — the label itself never becomes pressable.\n\n' +
-          'Use `as="h3"` only when the eyebrow is a real section heading that should join the document outline; the default `span` keeps a decorative label out of heading order.',
+          'There is deliberately no colour, size or tracking prop: `className` is for layout and spacing only. An eyebrow is a label, never a control, and `as="h3"` is for when it is a real section heading that should join the document outline.',
       },
     },
   },
   argTypes: {
-    children: {
-      description:
-        'The label text. Keep it short — an eyebrow titles a section, it does not explain it.',
-    },
+    children: { description: 'The label text; short, because an eyebrow titles a section.' },
     as: {
       description:
         'Element to render: `span` (default), `div` for a block box, or `h3` when the eyebrow is a real section heading.',
@@ -51,13 +41,7 @@ type Story = StoryObj<typeof meta>;
 /** The default: a decorative `span` label carrying the one fixed recipe. */
 export const Default: Story = {};
 
-/**
- * All three elements render identically — `as` changes semantics, never the type.
- *
- * That is the whole point of the prop: a heading and a decorative label look the
- * same because they *are* the same recipe, and the choice between them is about
- * the document outline rather than appearance.
- */
+/** All three elements render identically — `as` changes semantics, never the type. */
 export const Elements: Story = {
   parameters: {
     // heading-order disabled: this story renders an `h3` in isolation with no
@@ -78,11 +62,8 @@ export const Elements: Story = {
 };
 
 /**
- * In its real job: a section header, composed with the primitives that sit
- * beside it.
- *
- * The eyebrow names the section, a `Badge` counts it and a `Button` acts on it.
- * The label stays a label — the verb lives in the button, never in the heading.
+ * In its real job: the eyebrow names the section, a `Badge` counts it and a `Button`
+ * acts on it — the verb lives in the button, never in the label.
  */
 export const SectionHeader: Story = {
   parameters: {
@@ -108,12 +89,7 @@ export const SectionHeader: Story = {
   ),
 };
 
-/**
- * Stacked eyebrows in a fact list, the pattern that drifted most.
- *
- * Each label previously picked its own size and neutral step; here they are one
- * element repeated, so the column reads as a column.
- */
+/** Stacked eyebrows in a fact list: one element repeated, so the column reads as a column. */
 export const InAFactList: Story = {
   render: () => (
     <dl className="w-72 space-y-3">
@@ -133,13 +109,7 @@ export const InAFactList: Story = {
   ),
 };
 
-/**
- * At 360px, the narrowest side-panel width.
- *
- * A long label wraps rather than truncating — an eyebrow is short by contract,
- * and the fixed `text-xs` means it never steals a line from the content it
- * titles the way an off-scale copy at `text-[11px]` did.
- */
+/** At 360px, the narrowest side-panel width: a long label wraps rather than truncating. */
 export const Compact: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
   render: () => (

@@ -3,32 +3,22 @@
  * @description The scheduler's ledger of work that has been *declared* but not
  * yet spent.
  *
- * The scheduler has always been honest about the past — `queueLength` and
- * `activeRequests` describe requests that already exist — and blind to the
- * future. A walk that will cost fifty pages is indistinguishable from one that
- * will cost one until the fiftieth page lands, so the Activity Bar could only
- * ever report what had already happened.
+ * A caller about to spend a lot of budget declares its {@link PlanLeg}s up
+ * front — which bucket each spends against, and how many requests it expects —
+ * and the scheduler attributes settled requests back to those legs. The
+ * difference is what the bar shows as *planned*.
  *
- * An {@link OperationPlan} closes that gap. A caller about to spend a lot of
- * budget declares its {@link PlanLeg}s up front — which bucket each will spend
- * against, and how many requests it expects to make — and the scheduler
- * attributes real settled requests back to those legs as they land. The
- * difference is what the bar shows as *planned*: work that is coming, priced in
- * the same units as the headroom it will consume.
+ * Three properties make the ledger trustworthy:
  *
- * Three properties make the ledger trustworthy rather than decorative:
- *
- * - **Estimates are typed by confidence.** `exact` is a number the caller can
- *   actually derive (`items.length`, `ceil(total/200)`); `atLeast` is a walk
- *   mid-flight that will grow; `unknown` is a declared leg that cannot be sized.
- *   The bar renders all three differently, so a guess never reads as a fact.
- * - **Estimates are refined, never stale.** {@link PlanRegistry.refine} lets a
- *   pagination loop raise an `atLeast` as `Link` headers promise more pages, and
- *   settle it to `exact` when the walk ends.
+ * - **Estimates are typed by confidence.** `exact` is derivable
+ *   (`items.length`, `ceil(total/200)`); `atLeast` is a walk mid-flight;
+ *   `unknown` is a leg that cannot be sized. The bar renders all three
+ *   differently, so a guess never reads as a fact.
+ * - **Estimates are refined.** {@link PlanRegistry.refine} raises an `atLeast`
+ *   as `Link` headers promise more pages, and settles it to `exact`.
  * - **The ledger is advisory.** Nothing here gates a request. An undeclared
- *   request still runs and still appears in its bucket's queued/active counts;
- *   it simply has no operation row. That is deliberate — a wrong estimate must
- *   degrade the display, never break a feature.
+ *   request still runs and still counts in its bucket; it has no operation row.
+ *   A wrong estimate degrades the display, never a feature.
  *
  * @see `ApiScheduler` — owns the single registry instance and feeds it on settle.
  */
@@ -41,11 +31,9 @@ const log = createLogger('PlanRegistry');
  * How many requests a leg expects to make, and how much that number can be
  * trusted.
  *
- * The three arms are not interchangeable: a caller that knows `items.length`
- * should say `exact`, a caller walking pages should say `atLeast` and refine,
- * and a caller that genuinely cannot size the work should say `unknown` rather
- * than inventing a number. The bar treats `unknown` as "some, unquantified" and
- * never folds it into a total.
+ * A caller that knows `items.length` says `exact`; one walking pages says
+ * `atLeast` and refines; one that cannot size the work says `unknown`. The bar
+ * treats `unknown` as "some, unquantified" and never folds it into a total.
  */
 export type PlanEstimate =
   { kind: 'exact'; requests: number } | { kind: 'atLeast'; requests: number } | { kind: 'unknown' };
@@ -55,9 +43,8 @@ export interface PlanLeg {
   /** Unique within the owning plan. */
   id: string;
   /**
-   * The Okta rate-limit bucket this leg spends against, as produced by
-   * `bucketOf` (`shared/scheduler/rateLimitDetector`). Callers pass an endpoint
-   * and let {@link PlanRegistry} bucket it, so there is one bucketing rule.
+   * The Okta rate-limit bucket this leg spends against (`bucketOf`). Callers
+   * pass an endpoint and let {@link PlanRegistry} bucket it.
    */
   bucket: string;
   /** HTTP method, for display only — a leg of DELETEs reads differently. */
@@ -76,8 +63,8 @@ export interface OperationPlan {
   /** Opaque id minted by the declaring side and echoed on every request. */
   id: string;
   /**
-   * Human-readable name, the same vocabulary as a request's `reason`
-   * (e.g. `'Export all users'`). Never an endpoint, never an identifier.
+   * Human-readable name, the same vocabulary as a request's `reason` (e.g.
+   * `'Export all users'`). Never an endpoint, never an identifier.
    */
   name: string;
   /** Tab whose content script executes this plan's requests. */
@@ -119,9 +106,7 @@ export interface PlanSummary {
 
 /**
  * How long a plan may sit `active` with no attribution before the registry
- * reaps it. A side panel that closes mid-operation never sends `complete`, and
- * without this a dead plan would hold a row in the bar until the worker
- * suspended.
+ * reaps it. A side panel that closes mid-operation never sends `complete`.
  */
 export const PLAN_STALE_MS = 5 * 60 * 1000;
 
@@ -174,9 +159,8 @@ export class PlanRegistry {
   private legSeq = 0;
 
   /**
-   * @param bucketFor - Maps an endpoint to its rate-limit bucket. Injected
-   * rather than imported so the registry has no opinion about Okta's bucketing
-   * and stays trivially testable.
+   * @param bucketFor - Maps an endpoint to its rate-limit bucket. Injected so
+   * the registry holds no opinion about Okta's bucketing.
    */
   constructor(private readonly bucketFor: (endpoint: string) => string) {}
 
@@ -227,10 +211,9 @@ export class PlanRegistry {
    * Update a leg's estimate mid-flight — how an `atLeast` grows as pages land
    * and settles to `exact` when the walk ends.
    *
-   * A refinement may only be applied to a leg of an `active` plan. Which leg is
-   * addressed by `bucket` rather than by id: the pagination loop doing the
-   * refining knows the URL it is walking, not the id the registry minted in
-   * another process.
+   * Only legs of an `active` plan can be refined. The leg is addressed by
+   * bucket rather than id, because the pagination loop knows the URL it is
+   * walking, not the id the registry minted in another process.
    *
    * @param planId - Plan to refine.
    * @param endpoint - Endpoint (or bucket key) identifying the leg.
@@ -256,9 +239,8 @@ export class PlanRegistry {
    * because that is how many requests Okta actually saw.
    *
    * The leg is chosen by bucket. A request whose bucket no leg declared is
-   * still charged: an extra leg is appended with an `unknown` estimate, which
-   * is how an operation that under-declared shows up honestly in the bar rather
-   * than silently losing requests. That append is bounded by
+   * still charged — an extra leg is appended with an `unknown` estimate, so an
+   * under-declared operation shows up rather than losing requests. Bounded by
    * {@link MAX_LEGS_PER_PLAN}.
    *
    * @param planId - Plan the request declared itself part of.
@@ -313,11 +295,8 @@ export class PlanRegistry {
 
   /**
    * Requests still expected against one bucket, summed across every active
-   * plan. This is the "planned" segment the Activity Bar draws beyond the
-   * queued one.
-   *
-   * Legs with an `unknown` estimate contribute nothing — there is no number to
-   * add, and inventing one would make the segment lie.
+   * plan — the "planned" segment the Activity Bar draws beyond the queued one.
+   * Legs with an `unknown` estimate contribute nothing.
    */
   plannedForBucket(bucket: string): number {
     let planned = 0;
@@ -371,11 +350,8 @@ export class PlanRegistry {
   }
 
   /**
-   * Drop plans that have gone quiet for {@link PLAN_STALE_MS}.
-   *
-   * The side panel closing mid-operation is the ordinary case: nothing sends
-   * `complete`, and without reaping the plan would hold a row in the bar for as
-   * long as the service worker lived.
+   * Drop plans that have gone quiet for {@link PLAN_STALE_MS} — the ordinary
+   * case being a side panel closed mid-operation, which never sends `complete`.
    */
   reap(now: number = Date.now()): void {
     for (const [planId, touched] of [...this.touchedAt.entries()]) {

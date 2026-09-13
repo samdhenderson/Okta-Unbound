@@ -29,11 +29,6 @@ interface CopyButtonProps {
 /**
  * A copy-to-clipboard button that briefly confirms the copy by swapping its icon
  * and label (to `success` styling) for ~1.5s. Wraps the shared {@link Button}.
- *
- * @example
- * ```tsx
- * <CopyButton label="Copy emails" getText={() => users.map((u) => u.email).join('\n')} />
- * ```
  */
 const CopyButton: React.FC<CopyButtonProps> = ({
   getText,

@@ -3,10 +3,8 @@
  * carrying a {@link LeafPredicate} is stated as a sentence, and a leaf without
  * one falls back to the exact clause text.
  *
- * Fixtures come from `explainRuleExpression` with a fake user (`docs/testing.md`),
- * so the sentence asserted here is composed from the same derivation the
- * explainer's own tests pin — not from a hand-written predicate that could
- * describe a clause the explainer never produces.
+ * Fixtures come from `explainRuleExpression` with a fake user, never a
+ * hand-written predicate the explainer would never produce.
  */
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -38,13 +36,7 @@ function leafOf(expression: string): LeafClauseNode {
   return tree;
 }
 
-/**
- * The clause's rendered sentence, with runs of whitespace collapsed.
- *
- * Located through the bold attribute name the phrase always contains — the
- * sentence is that element's parent — so the assertion is about the words on
- * screen rather than about any class or wrapper.
- */
+/** The clause's rendered sentence, located via the bold attribute name it always contains. */
 function sentence(expression: string): string {
   const { container } = render(<ClauseLedgerClause leaf={leafOf(expression)} />);
   const phrase = container.querySelector('b')?.parentElement;

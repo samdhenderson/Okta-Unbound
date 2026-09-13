@@ -3,34 +3,18 @@
  * @description The report an admin opts into before saving a profile edit:
  * **"if I make this change, what happens to this user's group access?"**
  *
- * Two views of one answer, switched by a pill. *Groups* is the consequence —
- * what access is gained, what is lost, and what we decline to call.
- * *Rules* is the cause — which rules move, and which could not be judged at all.
- * The same report backs both; nothing is recomputed by the switch.
+ * Two views of one answer, switched by a pill. *Groups* is the consequence — what
+ * access is gained, lost, or declined to call. *Rules* is the cause. The same
+ * report backs both; nothing is recomputed by the switch.
  *
- * ## Three statuses, three different things to say
- *
- * - `not-computed` renders **nothing**. The rule inventory has not resolved, or
- *   the admin has not asked yet; the parent owns the button that asks. A report
- *   that renders itself before it has been asked for is a report an admin will
- *   read as an answer.
- * - `unavailable` renders an honest line: the org's rule inventory could not be
- *   loaded, so **no prediction is possible**. It is emphatically not "no
- *   changes" — collapsing an inability into a negative is the single move
- *   ADR-0020 forbids, and it is the one this surface would be most tempted by.
- * - `computed` renders the report, and a computed report with zero effects says
- *   so explicitly rather than rendering as an absence.
- *
- * ## Second-order effects
+ * - `not-computed` renders **nothing**: the parent owns the button that asks.
+ * - `unavailable` says no prediction is possible, which is emphatically not "no
+ *   changes".
+ * - `computed` renders the report, and one with zero effects says so explicitly
+ *   rather than rendering as an absence.
  *
  * Second-order effects are **named, not resolved** — one quiet line saying how
  * many other rules read membership of a group this edit would move.
- *
- * ## Security
- *
- * Every string in a report — group names, rule names, condition expressions —
- * is end-user-controllable tenant data. Rendered through React's escaping only,
- * and **nothing in this module logs**.
  */
 import React, { useMemo, useState } from 'react';
 import { AlertMessage, EmptyState, Eyebrow, FilterPill, type GroupNameResolver } from '../shared';
@@ -50,9 +34,8 @@ import type { RuleGroupContext } from '../../../shared/ruleEvaluator';
 /** Props for {@link BlastRadiusReport}. */
 export interface BlastRadiusReportProps {
   /**
-   * The report to render, from `useBlastRadius`. Its `status` decides everything
-   * — `not-computed` renders nothing at all, so a parent may mount this
-   * unconditionally.
+   * The report to render, from `useBlastRadius`. `not-computed` renders nothing,
+   * so a parent may mount this unconditionally.
    */
   report: BlastRadiusReportData;
   /** Extra classes on the outer container — layout and spacing only. */
@@ -65,11 +48,9 @@ export interface BlastRadiusReportProps {
   resolveGroupName?: GroupNameResolver;
   /**
    * The **post-draft** user, threaded to each rule row so its condition can be
-   * broken down clause by clause against the state this edit would create.
-   *
-   * Comes from `useBlastRadius`, which commits it in the same object as the
-   * report — so the breakdown always describes the draft the verdicts describe.
-   * Omitted, the rows render their conditions as flat text.
+   * broken down clause by clause. It comes from the same commit as the report, so
+   * the breakdown describes the draft the verdicts describe. Omitted, the rows
+   * render their conditions as flat text.
    */
   drafted?: OktaUser;
   /**
@@ -84,15 +65,11 @@ type ReportView = 'groups' | 'rules';
 
 /**
  * The transitions that constitute an *affected* rule; the rest are carried but
- * collapsed into the trailing count.
+ * collapsed into the trailing count. Typed against {@link RuleTransition}, so a
+ * new arm has to be classified here rather than defaulting into "unaffected".
  *
- * Typed against {@link RuleTransition} rather than left as a bare string set, so a
- * new arm has to be classified here deliberately instead of defaulting into
- * "unaffected" — which is how a real finding would go missing.
- *
- * `unchanged-unevaluable` sits outside it on purpose: the rule could not be read,
- * but the edit provably does not reach it, and this view answers what the edit
- * changes. Listing it here is what put ~200 rules in front of an admin.
+ * `unchanged-unevaluable` sits outside it: the rule could not be read, but the
+ * edit provably does not reach it, and this view answers what the edit changes.
  */
 const AFFECTED_TRANSITIONS: ReadonlySet<RuleTransition> = new Set<RuleTransition>([
   'starts-matching',
@@ -167,12 +144,8 @@ const RuleSection: React.FC<{
 
 /**
  * The cascade blocks for one rule row: its target groups that the report moved.
+ * `cascadeLines` is keyed only by *affected* groups, so this is scoped for free.
  *
- * `cascadeLines` is keyed only by *affected* groups, so this is scoped for free —
- * a target this rule assigns but that nothing predicted a change for has no
- * entry, which is what keeps the rules view from repeating the groups view.
- *
- * @param effect - The rule row's effect.
  * @param cascadeLines - Affected group id → its cascade lines.
  * @returns One block per affected target group, in the rule's own target order.
  */
@@ -189,11 +162,7 @@ function blocksFor(
     .filter((block): block is CascadeGroupBlock => block.lines !== undefined);
 }
 
-/**
- * The blast-radius report for one proposed profile edit.
- *
- * @param props - See {@link BlastRadiusReportProps}.
- */
+/** The blast-radius report for one proposed profile edit. */
 const BlastRadiusReport: React.FC<BlastRadiusReportProps> = ({
   report,
   className = '',
@@ -202,13 +171,8 @@ const BlastRadiusReport: React.FC<BlastRadiusReportProps> = ({
   groupContext,
 }) => {
   const [view, setView] = useState<ReportView>('groups');
-  /*
-    Open panels live here rather than in the rows because the pill switch below
-    unmounts every row: local row state would silently collapse an open
-    disclosure on a switch. One set serves both views — group ids (`00g…`) and
-    rule ids (`0pr…`) cannot collide, and the two views' rows are different rows,
-    so what this buys is survival across the switch rather than cross-view sync.
-  */
+  // Open panels live here because the pill switch unmounts every row. One set
+  // serves both views: group ids and rule ids cannot collide.
   const [openRowIds, setOpenRowIds] = useState<ReadonlySet<string>>(() => new Set());
   const toggleRow = React.useCallback((rowId: string) => {
     setOpenRowIds((open) => {
@@ -235,9 +199,8 @@ const BlastRadiusReport: React.FC<BlastRadiusReportProps> = ({
       stops: affected.filter((effect) => effect.transition === 'stops-matching'),
       undetermined: affected.filter((effect) => effect.transition === 'undetermined'),
       unaffectedCount: report.rules.length - affected.length,
-      // Counted separately so the tail can say what it is not showing. These rules
-      // were never read — they are unaffected because the edit cannot reach them,
-      // which is a different fact from a verdict that held.
+      // Counted separately: these rules were never read, which is a different
+      // fact from a verdict that held.
       outOfReachCount: report.rules.filter(
         (effect) => effect.transition === 'unchanged-unevaluable',
       ).length,
@@ -367,11 +330,8 @@ const BlastRadiusReport: React.FC<BlastRadiusReportProps> = ({
               {unaffectedCount === 1
                 ? 'And 1 rule is unaffected by this edit.'
                 : `And ${unaffectedCount} rules are unaffected by this edit.`}{' '}
-              {/*
-                Say what the count is hiding. These rows are collapsed because the
-                edit cannot reach them, not because we read them and found no
-                change — and an admin is entitled to know which of the two it is.
-              */}
+              {/* Say what the count is hiding: collapsed because the edit cannot
+                  reach them, not because they were read and held. */}
               {outOfReachCount > 0 &&
                 (outOfReachCount === 1
                   ? '1 of those could not be read, but it reads no attribute this edit changes.'

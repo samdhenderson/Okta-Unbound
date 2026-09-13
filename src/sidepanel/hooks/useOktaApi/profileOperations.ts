@@ -2,36 +2,18 @@
  * @module hooks/useOktaApi/profileOperations
  * @description User-profile reads and the extension's first profile **write**.
  *
- * Split out of `userOperations` because a write has obligations a read does not:
- * a pre-flight refusal of security-sensitive attributes, boundary validation of
- * what comes back, and — the subtle one — an honest answer when we cannot tell
- * whether the write landed.
+ * A write to `/api/v1/users/{id}` is never retried on a dropped MV3 message port
+ * (see `core.ts`), so a non-GET that loses its port throws with the write
+ * possibly already performed. Hence {@link UpdateProfileResult}'s three states:
  *
- * ## The three-state result (read this before touching {@link UpdateProfileResult})
+ * - `'saved'`   — Okta accepted the write and returned a user that validated.
+ * - `'failed'`  — Okta was reached and said no; the profile is unchanged.
+ * - `'unknown'` — the call threw or came back unreadable, and the write may have
+ *   applied. Surface it as "could not confirm — reload to check", never as an
+ *   error implying no change.
  *
- * `makeApiRequest` (see `core.ts`) retries a dropped MV3 message port **only for
- * `GET`**: a port error is ambiguous about whether the scheduled request already
- * executed, and re-enqueuing a write risks a double execute. So a non-GET that
- * loses its port *throws*, and at that point the write may well have been
- * performed by the content script — we simply never heard the answer.
- *
- * That gives three genuinely different outcomes, and collapsing them loses
- * information about someone's data:
- *
- * - `'saved'`  — Okta accepted the write and returned a user we could validate.
- * - `'failed'` — the transport returned `{ success: false }`. Okta was reached
- *   and said no; the profile is unchanged. Safe to tell the admin "not saved".
- * - `'unknown'` — the call **threw**, or came back unreadable. The write MAY
- *   HAVE APPLIED. Reporting this as "failed" is a false statement about the
- *   user's data: the admin would re-check nothing and walk away believing the
- *   old value stands. Callers must surface it as "we could not confirm — reload
- *   to check", never as an error that implies no change.
- *
- * ## Logging
- *
- * Profile attribute names and values are tenant PII. Nothing in this module logs
- * an attribute name, a value, a patch, or a response body — identifiers,
- * counts, and outcomes only.
+ * Profile attribute names and values are tenant PII: nothing here logs an
+ * attribute name, a value, a patch, or a response body.
  */
 
 import type { CoreApi } from './core';
@@ -47,11 +29,9 @@ import { createLogger } from '@/shared/utils/logger';
 const log = createLogger('useOktaApi');
 
 /**
- * The outcome of a profile write — deliberately three-state, not a boolean.
- *
- * See the module header for why `'failed'` and `'unknown'` must not be merged:
- * `'failed'` means Okta answered and rejected the write, `'unknown'` means we
- * never got an answer and the write may have applied.
+ * The outcome of a profile write, three-state rather than boolean: `'failed'`
+ * means Okta answered and rejected the write, `'unknown'` means no answer came
+ * back and the write may have applied. See the module header.
  */
 export type UpdateProfileResult =
   | { readonly kind: 'saved'; readonly user: OktaUser }
@@ -64,16 +44,10 @@ export type UpdateProfileResult =
  * @param patch - The sparse profile patch about to be sent.
  * @throws When any key is {@link isExcludedProfileField security-sensitive}
  * (`password`, `securityQuestion`, `credentials`, …).
- * @remarks Exported and called at the **request boundary** rather than in the
- * editing UI on purpose. The UI already filters these attributes out of the
- * attribute inventory, but that is a rendering decision; making the write itself
- * refuse means no future caller — a bulk editor, an undo replay, a test harness
- * — can reach the endpoint with a credential field in hand by simply forgetting
- * to filter.
- *
- * The thrown message carries a **count, not the offending names**, keeping this
- * module's "identifiers and outcomes only" rule true even for text that may end
- * up rendered or logged by a caller.
+ * @remarks Enforced at the **request boundary**, not in the editing UI, so no
+ * caller — a bulk editor, an undo replay, a test harness — can reach the
+ * endpoint with a credential field by forgetting to filter. The thrown message
+ * carries a count, never the offending attribute names.
  */
 export function assertNoExcludedKeys(patch: Record<string, unknown>): void {
   let excluded = 0;
@@ -105,20 +79,15 @@ export function createProfileOperations(coreApi: CoreApi) {
    * @returns The validated {@link OktaUserProfileSchema}, or `null` when the
    * request fails, returns no data, or returns a payload that does not validate.
    * Never throws.
-   * @remarks One org-wide `GET /api/v1/meta/schemas/user/default`. This is the
-   * only way to learn about an attribute that is **unset** on the user being
-   * viewed — such an attribute is absent from that user's `profile` object, so a
-   * schema-less inventory silently under-reports what the org actually defines.
-   * Cache it under `cacheKeys.userSchema(oktaOrigin)` (org-wide, `TTL_LONG`)
-   * rather than re-asking per user.
+   * @remarks One org-wide `GET /api/v1/meta/schemas/user/default`, the only way
+   * to learn about an attribute that is **unset** on the user being viewed — such
+   * an attribute is absent from that user's `profile` object. Cache under
+   * `cacheKeys.userSchema(oktaOrigin)` (org-wide, `TTL_LONG`).
    *
-   * `null` is a first-class answer, not an error to surface: the caller falls
-   * back to `BASE_PROFILE_ATTRIBUTES` and renders the user's own profile keys, so
-   * a schema-endpoint failure costs custom-attribute *discovery*, never the view.
-   *
-   * Validation is lenient (ADR-0006): a malformed individual property is dropped
-   * and the rest of the schema is kept. Nothing about the response body is logged
-   * — profile schemas carry org-specific attribute names and labels.
+   * `null` is a first-class answer: the caller falls back to
+   * `BASE_PROFILE_ATTRIBUTES`, so a schema failure costs custom-attribute
+   * discovery, never the view. Validation is lenient — a malformed property is
+   * dropped and the rest kept. Nothing about the response body is logged.
    */
   const getUserProfileSchema = async (): Promise<OktaUserProfileSchema | null> => {
     try {
@@ -156,20 +125,14 @@ export function createProfileOperations(coreApi: CoreApi) {
    * @param userId - User id to look up.
    * @returns The validated user, or `null` when the request fails, returns no
    * data, or returns a payload that does not validate. Never throws.
-   * @remarks Deliberately separate from `userOperations.getUserById`, which
-   * returns a flat six-field projection three call sites depend on. Widening
-   * that projection would change its contract for every one of them; an editor
-   * needs the entire `profile` object (every custom attribute included) plus
-   * `credentials.provider` to decide what is editable, so it gets its own read.
+   * @remarks Separate from `userOperations.getUserById`, which returns a flat
+   * six-field projection; an editor needs the whole `profile` object plus
+   * `credentials.provider` to decide what is editable.
    *
-   * Validation is strict here, not lenient (ADR-0006): a single user response
-   * that does not parse is not a row to drop, it is the whole answer — and this
-   * value seeds an edit form whose diff becomes a write. `null` (nothing to
-   * edit) beats a half-understood profile.
-   *
-   * `oktaUserSchema`'s `credentials` block is deliberately **not**
-   * `.passthrough()`, so `credentials.password` / `recovery_question` are
-   * stripped here and never reach React state.
+   * Validation is strict, not lenient: this value seeds an edit form whose diff
+   * becomes a write, so `null` beats a half-understood profile.
+   * `oktaUserSchema`'s `credentials` block is not `.passthrough()`, so
+   * `credentials.password` / `recovery_question` never reach React state.
    */
   const getUserRaw = async (userId: string): Promise<OktaUser | null> => {
     try {
@@ -197,8 +160,8 @@ export function createProfileOperations(coreApi: CoreApi) {
 
       return parsed.data;
     } catch {
-      // Identifier + outcome only: a rejected transport error can carry the
-      // request body in its message on some paths.
+      // Identifier + outcome only: a transport error can carry the request body
+      // in its message on some paths.
       log.error('getUserRaw error', { userId });
       return null;
     }
@@ -215,24 +178,17 @@ export function createProfileOperations(coreApi: CoreApi) {
    * applied and must never be shown as a plain failure.
    * @throws Before issuing any request, when `patch` is empty or contains a
    * security-sensitive key (see {@link assertNoExcludedKeys}). Both rejections
-   * happen strictly *pre-flight*, so a caller can never confuse them with the
-   * `'unknown'` outcome: no request was scheduled.
+   * are strictly pre-flight, so neither can be confused with `'unknown'`.
    *
-   * @remarks
-   * **Merge semantics.** `POST /api/v1/users/{id}` with `{ profile: patch }` is
-   * documented by Okta as a *partial* update: attributes absent from the body
-   * are left untouched. That behavior is **documented-but-unverified in this
-   * repo** — nothing here has exercised it against a live org. If verification
-   * ever shows Okta *replaces* the profile instead, the fallback is to send the
-   * full profile (the user's current attributes merged with the patch) with
-   * every attribute whose schema `mutability !== 'READ_WRITE'` stripped out,
-   * since Okta rejects writes to those. That fallback is deliberately confined
-   * to this function: no caller passes anything but a sparse patch, so the fix
-   * would be one function body, not a call-site migration.
+   * @remarks **Merge semantics.** Okta documents `POST /api/v1/users/{id}` with
+   * `{ profile: patch }` as a partial update: absent attributes are left
+   * untouched. This repo has not exercised that against a live org. Were it to
+   * replace instead, the fix is confined to this function body — send the full
+   * profile merged with the patch, minus every attribute whose schema
+   * `mutability !== 'READ_WRITE'`.
    *
-   * The response is validated with `oktaUserSchema` (ADR-0006) — the returned
-   * user is what the caller renders as the new truth, so an unvalidated body
-   * would put unverified Okta data straight into the view.
+   * The response is validated with `oktaUserSchema`; the returned user is what
+   * the caller renders as the new truth.
    */
   const updateUserProfile = async (
     userId: string,
@@ -240,8 +196,8 @@ export function createProfileOperations(coreApi: CoreApi) {
   ): Promise<UpdateProfileResult> => {
     const attributeCount = Object.keys(patch).length;
     if (attributeCount === 0) {
-      // A no-op write still costs a rate-limit slot and still produces a history
-      // entry that claims something changed. Refuse it at the boundary.
+      // A no-op write still costs a rate-limit slot and produces a history entry
+      // claiming something changed.
       throw new Error('Refusing to write an empty profile patch');
     }
     assertNoExcludedKeys(patch);
@@ -261,10 +217,8 @@ export function createProfileOperations(coreApi: CoreApi) {
 
       const parsed = oktaUserSchema.safeParse(response.data);
       if (!parsed.success) {
-        // The transport reported success, so the write most likely landed — we
-        // just cannot state the resulting profile. That is `'unknown'`, not
-        // `'failed'`: saying "failed" here would tell the admin their edit did
-        // not happen when it probably did.
+        // The transport reported success but the resulting profile is
+        // unreadable: `'unknown'`, never `'failed'`.
         log.error('Profile update response failed validation', {
           userId,
           attributeCount,

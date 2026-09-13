@@ -1,11 +1,10 @@
 /**
  * Tests for the reset timeline.
  *
- * Two properties carry the feature: it must be absent unless a gate is actually
- * armed (an idle bar that grows a timeline has broken the no-reflow contract of
- * ADR-0008), and when several buckets are cooling down it must place them on one
- * axis in the order they come back — which is the question a list of separate
- * countdowns cannot answer.
+ * Two properties carry the feature: it is absent unless a gate is armed (an idle
+ * bar that grows a timeline has broken the no-reflow contract), and when several
+ * buckets are cooling down it places them on one axis in the order they come
+ * back — the question a list of separate countdowns cannot answer.
  */
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';

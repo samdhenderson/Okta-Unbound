@@ -1,23 +1,14 @@
 /**
  * @module shared/snapshot/snapshotSync
- * @description The full-walk sync that fills the org snapshot (ADR-0040).
+ * @description The full-walk sync that fills the org snapshot.
  *
- * Walks an Okta collection page by page, writing each page into
- * {@link orgSnapshotStore} as it lands rather than at the end — so the snapshot
- * is durable against an MV3 worker suspension mid-walk, and the panel can paint
- * per page instead of after the last one.
+ * Each page is written into {@link orgSnapshotStore} as it lands, so a walk
+ * survives an MV3 worker suspension and the panel can paint per page. The page
+ * transport is injected: this module never touches `chrome.*`. A deletion is
+ * only ever concluded from a walk that completed — see {@link runFullWalk}.
  *
- * Two things it deliberately does not do. It does **not** own a transport: the
- * page request is injected, so the background wires it to the `ApiScheduler` and
- * a test wires it to canned pages, and this module never touches `chrome.*`. And
- * it does **not** conclude a deletion from anything but a walk it watched
- * complete — see {@link runFullWalk}'s sweep.
- *
- * Each {@link CollectionSpec} also carries a `parseVersion` recording what its
- * walk asks Okta for and what it does with the answer (ADR-0066). A spec whose
- * version has moved past the one stored for an org re-walks that collection once
- * — the only repair available, since a mapper cannot recover bytes that were
- * never fetched.
+ * Each {@link CollectionSpec} carries a `parseVersion`; a spec whose version has
+ * moved past the one stored for an org re-walks that collection once.
  *
  * @see {@link module:shared/snapshot/syncMeta} for the freshness decisions.
  * @see {@link module:shared/snapshot/parseVersion} for the version comparison.
@@ -54,30 +45,23 @@ import { SHARD_KEY_SEPARATOR, type SnapshotCollection, type SyncMeta } from './t
 const log = createLogger('SnapshotSync');
 
 /**
- * Issues one page request. Injected so this module stays free of Chrome-runtime
- * plumbing; the background supplies a scheduler-routed implementation at `low`
- * priority, and tests supply canned pages.
+ * Issues one page request. Injected; the background supplies a
+ * scheduler-routed implementation at `low` priority.
  *
- * @param reason - Human-readable "why", recorded to the verbose request audit
- * log. One `PageRequest` instance is shared across every collection in a walk
- * (`syncOrg` runs them concurrently), so the reason travels per-call rather
- * than being fixed at construction time — this module passes `spec.context`.
+ * @param reason - Recorded to the verbose request audit log. Passed per call
+ * because one `PageRequest` is shared across every collection in a walk.
  */
 export type PageRequest = (url: string, reason?: string) => Promise<PaginatedPageResult>;
 
 /**
- * One leg of a **sharded** collection: a walk that is only part of the answer.
- *
- * Most collections are a single paginated listing. Some are a fan-out — the
- * org's app-group assignments live at `/api/v1/apps/{id}/groups`, one listing
- * per app, with no endpoint that returns them together. A shard is one of those
- * listings plus the key that says which one it was.
+ * One leg of a **sharded** collection — a fan-out such as app-group
+ * assignments, which Okta exposes only as one listing per app.
  */
 export interface Shard {
   /**
-   * Stable identifier for this leg (an app id). Used as the resume unit and, by
-   * convention, as the prefix that keeps rows from different shards from
-   * colliding — see {@link CollectionSpec.identify}.
+   * Stable identifier for this leg (an app id). The resume unit, and by
+   * convention the key prefix that keeps shards from colliding — see
+   * {@link CollectionSpec.identify}.
    */
   key: string;
   /** First-page URL for this shard's walk. */
@@ -85,11 +69,8 @@ export interface Shard {
 }
 
 /**
- * Produce the shards to walk for an org.
- *
- * Runs against the snapshot rather than the network wherever it can: the shard
- * list for `appGroups` is derived from the already-stored app inventory, so
- * discovering *what to walk* costs no request at all.
+ * Produce the shards to walk for an org. Runs against the snapshot rather than
+ * the network wherever it can, so discovering *what to walk* costs no request.
  */
 export type ShardProvider = (origin: string) => Promise<Shard[]>;
 
@@ -98,37 +79,24 @@ export interface CollectionSpec<T = unknown> {
   /** Which snapshot collection the rows land in. */
   collection: SnapshotCollection;
   /**
-   * Canonical first-page URL, including `limit` and any `expand`.
-   *
-   * For a sharded collection this is the shape shards follow rather than a URL
-   * that is ever fetched; {@link countUrl} still derives the collection's path
-   * from it.
+   * Canonical first-page URL, including `limit` and any `expand`. For a sharded
+   * collection it is the shape shards follow rather than a URL ever fetched;
+   * {@link countUrl} still derives the collection's path from it.
    */
   firstUrl: string;
-  /** Per-row boundary schema; malformed rows drop leniently (ADR-0006). */
+  /** Per-row boundary schema; malformed rows drop leniently. */
   schema: z.ZodType<T, z.ZodTypeDef, unknown>;
   /**
-   * What this build's walk asks Okta for and stores (ADR-0066).
-   *
-   * Persisted per `(origin, collection)` in {@link SyncMeta.parseVersion} when a
-   * walk completes; a mismatch makes the next sync attempt a full walk, once.
+   * What this build's walk asks Okta for and stores. Persisted per
+   * `(origin, collection)` in {@link SyncMeta.parseVersion} when a walk
+   * completes; a mismatch makes the next sync attempt a full walk, once.
    *
    * **Bump it when the request or the write-time transform changes** — a new
    * `expand=`, a different {@link shards} selection or shard-key grammar, a
-   * change to {@link identify}, a move to another endpoint, or a schema that
-   * starts narrowing rather than passing through. None of those can be repaired
-   * later, because the bytes are not in the store.
-   *
-   * **Do not bump it for a read-side change.** The list schemas are
-   * `.passthrough()` and the store persists the parsed row, so a mapper that
-   * learns to read a field Okta was already sending lights up existing rows for
-   * free; a bump there would re-walk the org to buy nothing. The mechanical
-   * question is *is the value already in the stored row?*
-   *
-   * Required rather than optional so a new collection cannot be added without
-   * answering the question — and `parseVersion.test.ts` fingerprints every spec
-   * so a wire change that forgets its bump fails there rather than silently
-   * stranding every already-synced org.
+   * change to {@link identify}, a new endpoint, or a narrowing schema. **Do not
+   * bump it for a read-side change**: the schemas are `.passthrough()`, so a
+   * mapper reading a field Okta already sent works on stored rows. The test is
+   * *is the value already in the stored row?*
    */
   parseVersion: number;
   /** Query parameters Okta may drop from its `rel="next"` link. */
@@ -136,42 +104,29 @@ export interface CollectionSpec<T = unknown> {
   /** Label used in validation and log messages. */
   context: string;
   /**
-   * Present only on a **sharded** collection: what to walk, one leg at a time.
-   * Its presence is what routes {@link syncCollection} to the fan-out walk.
+   * Present only on a **sharded** collection. Its presence routes
+   * {@link syncCollection} to the fan-out walk.
    */
   shards?: ShardProvider;
   /**
    * Override how a row's storage key is derived, for collections where Okta's
-   * `id` is not unique within the collection.
-   *
-   * The default reads `row.id`, which is right for groups, apps and rules. It is
-   * **wrong** for app-group assignments: Okta returns the assigned *group's* id
-   * there, so one group assigned to two apps would collide on a single
-   * `[origin, id]` key and the second app would silently overwrite the first.
-   * Such a spec composes the shard key into the id instead.
+   * `id` is not unique within the collection. The default reads `row.id`; a
+   * spec whose rows can collide (app-group assignments report the assigned
+   * *group's* id) composes the shard key into the id instead.
    */
   identify?: (row: unknown, shard: Shard | null) => { id: string; lastUpdated?: string } | null;
   /**
    * How long this collection may be served before a check is owed. Defaults to
-   * `DRIFT_CHECK_INTERVAL_MS`. A collection whose walk is expensive — a fan-out
-   * costs one walk per shard — is given a longer leash.
+   * `DRIFT_CHECK_INTERVAL_MS`; an expensive fan-out sets a longer leash.
    */
   refreshIntervalMs?: number;
 }
 
 /**
- * How many shards are walked at once.
- *
- * Matched to the scheduler's `maxConcurrentPerBucket` — **not** its global
- * `maxConcurrent` — because every shard of a fan-out walks the same Okta
- * rate-limit bucket (the one sharded spec is `/api/v1/apps/{appId}/groups`, so
- * all of them bucket to `/api/v1/apps`), and that bucket is the only thing the
- * scheduler will actually seat in parallel. A sixth shard could not be
- * dispatched out of turn by anything in its own batch; it would just queue.
- * This keeps the fan-out's slots busy without queueing a hundred
- * `low`-priority requests behind a user who is about to click something.
- * Progress is recorded per completed batch, so an interruption costs at most
- * this many shards. (ADR-0070 §2.)
+ * How many shards are walked at once. Matched to the scheduler's
+ * `maxConcurrentPerBucket`, not its global `maxConcurrent`: every shard of a
+ * fan-out shares one Okta rate-limit bucket, so extra parallelism only queues.
+ * Progress is recorded per batch, so an interruption costs at most this many.
  */
 const SHARD_CONCURRENCY = 4;
 
@@ -188,15 +143,11 @@ export interface WalkOutcome {
   /** Failure message when `complete` is `false` and the walk threw. */
   error?: string;
   /**
-   * The failing page's HTTP status, when the walk stopped on a
-   * {@link PaginatedFetchError} — a real status (401, 403, 429…) or
-   * `undefined` when the transport never produced one (a dropped connection,
-   * a rejected schedule). Lets a reader (`orgFigures.ts`) tell "you are not
-   * allowed to read this" apart from "this failed for some other reason"
-   * instead of every stopped walk reading identically (D-068). Absent for a
-   * walk that never failed, and — for {@link runShardedWalk} — absent even on
-   * failure, since a fan-out's shards can fail with different statuses and
-   * there is no single one to report.
+   * The failing page's HTTP status when the walk stopped on a
+   * {@link PaginatedFetchError}, so a reader can tell a 403 apart from any
+   * other failure. `undefined` when the transport produced no status, when the
+   * walk never failed, and for {@link runShardedWalk} even on failure — a
+   * fan-out's shards can fail with different statuses.
    */
   status?: number;
   /** Which mode actually ran, after any escalation. */
@@ -204,13 +155,10 @@ export interface WalkOutcome {
 }
 
 /**
- * A row's identity and freshness, read defensively off a validated row.
+ * A row's identity and freshness, read defensively off a validated row: the
+ * schemas are `.passthrough()`, so `id` and `lastUpdated` exist at runtime but
+ * not in the narrow inferred types.
  *
- * The schemas are `.passthrough()`, so `id` and `lastUpdated` are present at
- * runtime but not in the narrow inferred types. Reading them here — rather than
- * asking each spec for an accessor — keeps every collection on one rule.
- *
- * @param row - A validated Okta row.
  * @returns The row's id, and its `lastUpdated` when it carries a string one.
  */
 function identify(row: unknown): { id: string; lastUpdated?: string } | null {
@@ -236,14 +184,7 @@ export interface FullWalkOptions {
   now: number;
   /** Notified after each page with the running row count. */
   onPage?: PageSink;
-  /**
-   * Skip the cheap modes and walk in full.
-   *
-   * What the Refresh button means. Without it a manual refresh moments after a
-   * load would resolve to `none` and appear to do nothing, and — more
-   * importantly — an admin who suspects the snapshot is wrong has no way to say
-   * so. A person asking for the expensive answer gets the expensive answer.
-   */
+  /** Skip the cheap modes and walk in full. What the Refresh button means. */
   force?: boolean;
 }
 
@@ -251,18 +192,14 @@ export interface FullWalkOptions {
  * Walk one collection in full and reconcile the snapshot against it.
  *
  * Each page is validated, written with the walk's mark as its `syncedAt`, and
- * announced through `onPage`. The walk's resume cursor and watermark are
- * persisted per page, so an interruption loses at most the page in flight.
+ * announced through `onPage`. The resume cursor and watermark are persisted per
+ * page, so an interruption loses at most the page in flight.
  *
  * **A deletion is only ever concluded from a walk that completed.** On success
- * the sweep drops every row older than the walk's mark, because a full walk
- * returns everything the org still has. On failure nothing is swept and
- * `complete` stays `false`, so the collection is not served as the whole org and
- * {@link nextSyncMode} will full-walk it again — a partial answer rendered as a
- * complete one is the failure this ordering exists to prevent.
+ * the sweep drops every row older than the walk's mark. On failure nothing is
+ * swept and `complete` stays `false`, so {@link nextSyncMode} full-walks it
+ * again rather than serving a partial answer as a complete one.
  *
- * @param spec - The collection to walk.
- * @param options - See {@link FullWalkOptions}.
  * @returns What the walk wrote, swept, and whether it finished. Never throws.
  */
 export async function runFullWalk<T>(
@@ -288,12 +225,10 @@ export async function runFullWalk<T>(
   let watermark = previous.watermark;
   let written = 0;
 
-  // `fetchAllPages` does not await its page callbacks — it cannot, without
-  // changing timing for every existing caller — so the store writes are chained
-  // here instead. Serialising them matters twice over: two `patchMeta` calls in
-  // flight are a read-modify-write race that can lose the cursor, and an unawaited
-  // final page would let the sweep below delete rows that were still being
-  // written. `drained` is awaited before anything reads the store back.
+  // `fetchAllPages` does not await its page callbacks, so the store writes are
+  // chained here. Two `patchMeta` calls in flight are a read-modify-write race
+  // that can lose the cursor, and an unawaited final page would let the sweep
+  // below delete rows still being written.
   let drained: Promise<void> = Promise.resolve();
   const enqueue = (work: () => Promise<unknown>): void => {
     drained = drained.then(() => work()).then(() => undefined);
@@ -338,9 +273,8 @@ export async function runFullWalk<T>(
     );
     await drained;
   } catch (error) {
-    // Let the queued writes finish before reporting: the pages that did land are
-    // real rows, and abandoning their writes would leave the resume cursor
-    // pointing past data that was never stored.
+    // Let the queued writes finish first: abandoning them would leave the resume
+    // cursor pointing past data that was never stored.
     await drained.catch(() => undefined);
     // Identifiers and outcomes only — never a response body or an entity name.
     const message = error instanceof Error ? error.message : 'Walk failed';
@@ -363,9 +297,7 @@ export async function runFullWalk<T>(
     watermark,
     itemCount,
     // Stamped here and nowhere else: only a walk that reached the last page has
-    // rewritten every row under the current question. The failure return above
-    // deliberately leaves the stored version alone, because half a collection at
-    // the new version is the state ADR-0066 exists to make impossible.
+    // rewritten every row under the current question.
     parseVersion: spec.parseVersion,
   });
 
@@ -374,27 +306,18 @@ export async function runFullWalk<T>(
 }
 
 /**
- * A watermark no real row can be newer than.
- *
- * The delta-support probe turns on this: `search=lastUpdated gt "<far future>"`
- * must match nothing. An org that honours the filter answers `x-total-count: 0`;
- * an org that silently ignores it answers with the collection's full size, and
- * the two are impossible to confuse. The `.claude/skills/okta-api` reference
- * warns that an unsupported `search` field may be **ignored with a 200** rather
- * than rejected, which is exactly the failure that would otherwise make a delta
- * look cheap while quietly skipping every real change.
+ * A watermark no real row can be newer than, used by the delta-support probe:
+ * an org that honours `search` answers `x-total-count: 0`, and one that
+ * silently ignores it (Okta answers 200 for an unsupported `search` field)
+ * answers with the collection's full size.
  */
 const UNREACHABLE_WATERMARK = '9999-01-01T00:00:00.000Z';
 
 /**
- * Build a counting URL for a collection: one row, so the answer is the header.
+ * Build a counting URL for a collection: one row, so the answer is the
+ * `x-total-count` header. Built from the spec's path only, dropping its
+ * `expand`s so the probe does not pay for embedded counts nobody reads.
  *
- * Deliberately built from the spec's **path**, dropping its `expand`s and page
- * size — a probe wants the `x-total-count` header, and paying for embedded
- * member counts on a row nobody reads is waste.
- *
- * @param spec - The collection.
- * @param search - Optional `search` expression to count under.
  * @returns A relative Okta path with `limit=1`.
  */
 function countUrl(spec: CollectionSpec, search?: string): string {
@@ -407,9 +330,7 @@ function countUrl(spec: CollectionSpec, search?: string): string {
 /**
  * Build the delta URL: the canonical first page, filtered to what changed.
  *
- * @param spec - The collection.
  * @param watermark - Highest `lastUpdated` the snapshot has seen.
- * @returns The spec's `firstUrl` with a `search` filter appended.
  */
 function deltaUrl(spec: CollectionSpec, watermark: string): string {
   const separator = spec.firstUrl.includes('?') ? '&' : '?';
@@ -420,14 +341,9 @@ function deltaUrl(spec: CollectionSpec, watermark: string): string {
 /**
  * Ask whether this org honours `search=lastUpdated gt …` on this collection.
  *
- * @param spec - The collection to probe.
- * @param request - Page transport.
- * @returns `true` only when the org demonstrably filtered.
- * @remarks Every uncertain answer is `false`. A failed request, an absent
- * `x-total-count`, and a non-zero count all mean the same thing here — the
- * filter was not *proven* to work — and trusting an unproven filter would let
- * every later sync skip real changes while reporting success. Being wrong in
- * this direction costs a full walk; being wrong in the other costs correctness.
+ * @returns `true` only when the org demonstrably filtered. Every uncertain
+ * answer — a failed request, an absent `x-total-count`, a non-zero count — is
+ * `false`, because an unproven filter would let later syncs skip real changes.
  */
 async function probeDeltaSupport(spec: CollectionSpec, request: PageRequest): Promise<boolean> {
   const result = await request(
@@ -439,14 +355,10 @@ async function probeDeltaSupport(spec: CollectionSpec, request: PageRequest): Pr
 }
 
 /**
- * Compare Okta's row count against the snapshot's, in one request.
+ * Compare Okta's row count against the snapshot's, in one request. The half of
+ * freshness a delta cannot supply: nothing is updated when a row is deleted, so
+ * only a count comparison can observe a deletion.
  *
- * This is the half of ADR-0040's freshness argument that a delta cannot supply:
- * **nothing is updated when a row is deleted**, so `lastUpdated` can never
- * observe a deletion, and only a count comparison can.
- *
- * @param spec - The collection to check.
- * @param options - See {@link FullWalkOptions}.
  * @returns Whether the two agree — `unknown` when Okta did not say.
  */
 async function runDriftCheck(
@@ -461,16 +373,10 @@ async function runDriftCheck(
 }
 
 /**
- * Fetch and store only what changed since the watermark.
+ * Fetch and store only what changed since the watermark, in usually zero or one
+ * request. **Nothing is swept**: a filtered listing is not evidence about the
+ * rows it excluded. Only a completed full walk ever sweeps.
  *
- * Usually zero or one request. **Nothing is swept**: a filtered listing is not
- * evidence about the rows it excluded, so concluding a deletion from it would
- * delete every row that simply had not changed. Deletions are the drift check's
- * job, and only a completed full walk ever sweeps.
- *
- * @param spec - The collection.
- * @param options - See {@link FullWalkOptions}.
- * @param meta - The collection's bookkeeping as read by {@link syncCollection}.
  * @returns What the delta wrote. Escalates to a full walk if the org turns out
  * not to honour the filter.
  */
@@ -491,8 +397,8 @@ async function runDelta<T>(
     }
   }
 
-  // Nothing to measure changes from. Not an error — an org whose collection is
-  // empty has no watermark, and there is genuinely nothing to ask for.
+  // No watermark means an empty collection: nothing to measure changes from,
+  // and not an error.
   if (meta.watermark === null) {
     await orgSnapshotStore.patchMeta(collection, origin, { lastDeltaAt: now });
     return { collection, complete: true, written: 0, swept: 0, mode: 'none' };
@@ -540,9 +446,9 @@ async function runDelta<T>(
       collection,
       status,
     });
-    // `complete` is deliberately left alone: the snapshot is still whole as of
-    // its last full walk, it is merely no fresher than it already was. Leaving
-    // `lastDeltaAt` unmoved is what makes the next attempt retry.
+    // `complete` is left alone — the snapshot is still whole as of its last full
+    // walk — and leaving `lastDeltaAt` unmoved is what makes the next attempt
+    // retry.
     return {
       collection,
       complete: meta.complete,
@@ -562,32 +468,21 @@ async function runDelta<T>(
 
 /**
  * Walk a **sharded** collection: N independent listings that together are the
- * collection.
+ * collection. Three rules, each the sharded analogue of one {@link runFullWalk}
+ * keeps:
  *
- * The shape `runFullWalk` cannot express. `/api/v1/apps/{id}/groups` is one
- * listing per app and Okta offers nothing that returns them together, so the
- * collection is assembled from a fan-out. Three things follow, and each is the
- * sharded analogue of a rule {@link runFullWalk} already keeps:
- *
- * - **The mark is shared across every shard.** All shards stamp the same
- *   `walkStartedAt`, so one sweep at the end reconciles the whole collection —
- *   including an app that has disappeared from the org entirely, whose rows
- *   simply never get re-marked.
+ * - **The mark is shared across every shard**, so one sweep at the end
+ *   reconciles the whole collection — including an app that has disappeared,
+ *   whose rows simply never get re-marked.
  * - **The sweep runs only if every shard finished.** A fan-out that lost a leg
- *   is missing rows, not looking at deletions; sweeping on it would delete a
- *   live app's assignments because one request failed. Same reason a partial
- *   page walk never sweeps.
- * - **Progress is recorded per batch, in `completedShards`.** `cursor` cannot
- *   describe "23 of 40 apps done", so the resume unit is the shard. A resumed
- *   walk re-uses the original mark and skips what is already recorded.
+ *   is missing rows, not looking at deletions.
+ * - **Progress is recorded per batch, in `completedShards`**, because `cursor`
+ *   cannot describe "23 of 40 apps done". A resume re-uses the original mark.
  *
- * A sharded collection has no cheap mode — there is no org-wide count to compare
- * and no listing to filter by `lastUpdated` — so `deltaSupported` is written
- * `false` here rather than probed. Its refresh cadence is
- * {@link CollectionSpec.refreshIntervalMs}.
+ * A sharded collection has no cheap mode, so `deltaSupported` is written `false`
+ * rather than probed; its cadence is {@link CollectionSpec.refreshIntervalMs}.
  *
  * @param spec - The collection; must carry {@link CollectionSpec.shards}.
- * @param options - See {@link FullWalkOptions}.
  * @returns What the fan-out wrote, swept, and whether every shard finished.
  * Never throws.
  */
@@ -655,20 +550,17 @@ export async function runShardedWalk<T>(
               onPage: (page) => {
                 for (const row of page) {
                   const item = identifyRow(row, shard);
-                  // A row with no usable id cannot be keyed, so it is dropped
-                  // rather than stored under a synthesised key no later walk
-                  // would match.
+                  // A row with no usable id cannot be keyed, so it is dropped.
                   if (item) rows.push({ id: item.id, entity: row, lastUpdated: item.lastUpdated });
                 }
               },
             },
           );
         } catch {
-          // One app's listing failing is not the collection failing. The shard
-          // is left out of `completedShards`, which both keeps its existing rows
-          // safe from the sweep below and has the next walk retry it. Logged at
-          // batch level rather than per shard so a broadly failing org does not
-          // write one line per app.
+          // One app's listing failing is not the collection failing. Leaving the
+          // shard out of `completedShards` keeps its rows safe from the sweep
+          // and has the next walk retry it. Logged at batch level so a broadly
+          // failing org does not write one line per app.
           return { shard, rows, ok: false };
         }
         return { shard, rows, ok: true };
@@ -676,9 +568,7 @@ export async function runShardedWalk<T>(
     );
 
     // Written after the batch settles rather than inside `onPage`: a shard that
-    // throws mid-walk must not leave a partial listing marked as this walk's,
-    // because `completedShards` would then be the only thing standing between
-    // those rows and a sweep that believes them current.
+    // throws mid-walk must not leave a partial listing marked as this walk's.
     for (const result of settled) {
       if (!result.ok) {
         failed += 1;
@@ -723,9 +613,8 @@ export async function runShardedWalk<T>(
     walkStartedAt: null,
     completedShards: [],
     itemCount,
-    // Only after every shard finished. A fan-out that lost a leg has not
-    // re-walked the whole collection, so it has not earned the new version any
-    // more than it has earned the sweep above (ADR-0066 §3).
+    // Only after every shard finished: a fan-out that lost a leg has not
+    // re-walked the whole collection.
     parseVersion: spec.parseVersion,
   });
 
@@ -736,14 +625,12 @@ export async function runShardedWalk<T>(
 /**
  * Sync one collection by the cheapest mode that keeps the snapshot honest.
  *
- * The ladder is {@link nextSyncMode}'s, with two escalations this function owns:
- * a drift check that does **not** come back `in-sync` becomes a full walk — both
- * `drifted` and `unknown` escalate, because an org that did not answer the
- * question has not answered it in the affirmative (ADR-0040 §7) — and a
- * collection whose stored `parseVersion` is behind its spec's skips the ladder
- * entirely and walks in full, once (ADR-0066).
+ * The ladder is {@link nextSyncMode}'s, plus two escalations this function
+ * owns: a drift check that does not come back `in-sync` becomes a full walk
+ * (`unknown` escalates too — an unanswered question is not an affirmative), and
+ * a collection whose stored `parseVersion` is behind its spec's skips the ladder
+ * and walks in full, once.
  *
- * @param spec - The collection.
  * @param options - See {@link FullWalkOptions}; `force` skips straight to full.
  * @returns The outcome, tagged with the mode that actually ran. Never throws.
  */
@@ -753,16 +640,11 @@ export async function syncCollection<T>(
 ): Promise<WalkOutcome> {
   const meta = await orgSnapshotStore.getMeta(spec.collection, options.origin);
 
-  // A version mismatch outranks every cheap rung, including `refreshIntervalMs`
-  // (ADR-0066 §4). A delta only rewrites rows Okta reports as changed, so it can
-  // never repair a row that is merely old-shaped, and the drift check would
-  // return `in-sync` across a field addition and license that delta — between
-  // them they would keep the gap forever while every check reported agreement.
-  // The interval does not gate this either: it exists to stop a *fresh* snapshot
-  // being re-derived, and a version-mismatched snapshot is not fresh, it is
-  // known-incomplete. The walk stays opportunistic in ADR-0040's sense — it runs
-  // at the next sync *attempt*, at `low` priority. A bump schedules nothing; it
-  // upgrades the next thing that was going to happen anyway.
+  // A version mismatch outranks every cheap rung, including `refreshIntervalMs`.
+  // A delta only rewrites rows Okta reports as changed, so it can never repair a
+  // row that is merely old-shaped, and a drift check reads `in-sync` across a
+  // field addition. The walk stays opportunistic: it runs at the next sync
+  // attempt, at `low` priority.
   const stale = isParseVersionStale(spec, meta);
   if (stale && !options.force) {
     log.debug('Snapshot parse version behind the spec; upgrading with a full walk', {
@@ -776,8 +658,8 @@ export async function syncCollection<T>(
     options.force || stale ? 'full' : nextSyncMode(meta, options.now, spec.refreshIntervalMs);
 
   // A sharded collection has only two honest answers: walk the fan-out, or leave
-  // it alone. There is no org-wide count to drift-check it against and no
-  // listing to filter by `lastUpdated`, so the cheap rungs do not apply.
+  // it alone. The cheap rungs need an org-wide count and a filterable listing,
+  // and it has neither.
   if (spec.shards) {
     if (mode === 'none')
       return { collection: spec.collection, complete: true, written: 0, swept: 0, mode };
@@ -794,8 +676,8 @@ export async function syncCollection<T>(
       log.debug('Drift check escalating to a full walk', { collection: spec.collection, verdict });
       return { ...(await runFullWalk(spec, options)), mode: 'full' };
     }
-    // Counts agree, so nothing was deleted — but an *edit* moves no count, so
-    // the delta still has to run. The drift check answers one question only.
+    // Counts agree, so nothing was deleted — but an edit moves no count, so the
+    // delta still has to run.
     return runDelta(spec, options, meta);
   }
 
@@ -803,34 +685,26 @@ export async function syncCollection<T>(
 }
 
 /**
- * The groups collection.
- *
- * `expand=stats` gives the exact member count and `expand=app` the source app
- * for `APP_GROUP` rows — the second of which replaces one `/api/v1/apps/{id}`
- * request per unique source app, which was the single largest cost in the
- * pre-ADR-0040 Groups load. Both are named in `preserveParams` because Okta
- * echoes `expand=stats` into its `rel="next"` link but is not guaranteed to echo
- * `expand=app`; re-appending one Okta already sent is a no-op, so naming both is
- * cheaper than being wrong about either.
+ * The groups collection. `expand=stats` gives the exact member count and
+ * `expand=app` the source app for `APP_GROUP` rows, saving one
+ * `/api/v1/apps/{id}` request per source app. Both are named in
+ * `preserveParams` because Okta is not guaranteed to echo `expand=app` into its
+ * `rel="next"` link, and re-appending one it did send is a no-op.
  */
 export const GROUPS_SPEC: CollectionSpec = {
   collection: 'groups',
   firstUrl: `/api/v1/groups?limit=${OKTA_PAGE_SIZE}&expand=stats&expand=app`,
   schema: oktaGroupListItemSchema,
-  // 1 is the first knowable version: rows written before ADR-0066 record none at
-  // all, and version 0 cannot be asserted retroactively. Those orgs take one
-  // upgrade walk on the release that adopts this, and nothing after.
+  // 1 is the first knowable version: rows written before parse versioning record
+  // none at all, so those orgs take one upgrade walk and nothing after.
   parseVersion: 1,
   preserveParams: ['expand'],
   context: 'GET /api/v1/groups',
 };
 
 /**
- * The org-wide group rules collection.
- *
- * One paginated listing for the whole org, never one request per group — the
- * property `groupDiscovery.fetchAndCacheAllGroupRules` already relied on and
- * which this inherits.
+ * The org-wide group rules collection: one paginated listing for the whole org,
+ * never one request per group.
  */
 export const RULES_SPEC: CollectionSpec = {
   collection: 'rules',
@@ -841,14 +715,10 @@ export const RULES_SPEC: CollectionSpec = {
 };
 
 /**
- * The org's application inventory.
- *
- * One paginated listing, exactly as `appOperations.getAllApps` walked it — the
- * difference is where the result lands. It is here rather than left on the
- * session-scoped `entityCache` because the Overview's questions are about the
- * *join* between apps, groups and rules ("which app-sourced groups point at a
- * deleted app?"), and a join is only cheap when both sides are local and both
- * sides are as fresh as each other.
+ * The org's application inventory. Stored here rather than on the
+ * session-scoped `entityCache` because the Overview joins apps against groups
+ * and rules, and a join is only cheap when both sides are local and equally
+ * fresh.
  */
 export const APPS_SPEC: CollectionSpec = {
   collection: 'apps',
@@ -870,14 +740,11 @@ interface StoredGroupSource {
 
 /**
  * The app an `APP_GROUP` is sourced from, by the same rule the panel's
- * `toGroupSummary` uses: `source.id` wins, and the id embedded in the
- * `_links.apps` href is the fallback.
+ * `toGroupSummary` uses: `source.id` wins, with the id embedded in the
+ * `_links.apps` href as the fallback. Deriving it differently here would have
+ * the fan-out walk a set of apps that does not match the groups attributed to
+ * them.
  *
- * Deriving it differently here would make the fan-out walk a set of apps that
- * does not match the set of groups the list attributes to them — some rows would
- * show a source app that was never asked about.
- *
- * @param group - A stored group row.
  * @returns The source app id, or `null` when the group has none.
  */
 function sourceAppIdOf(group: StoredGroupSource): string | null {
@@ -891,26 +758,17 @@ function sourceAppIdOf(group: StoredGroupSource): string | null {
 }
 
 /**
- * Which apps to walk for group assignments — answered from the snapshot, at no
- * request cost.
+ * Which apps to walk for group assignments — answered from the stored app
+ * inventory's provisioning `features`, at no request cost.
  *
- * The app inventory already records each app's provisioning `features`, so the
- * apps that push groups can simply be read off it. That is also **wider** than
- * the pre-ADR-0040 pass, which derived its app set from groups of type
- * `APP_GROUP` and therefore only ever saw apps that *import* groups: an app that
- * pushes to Okta groups without importing any was invisible to it, and to both
- * push filters downstream.
+ * An absent `features` array is not evidence of an absent feature, so an
+ * inventory reporting the feature on no app at all falls back to deriving the
+ * app set from `APP_GROUP` source apps rather than concluding the org pushes
+ * nothing.
  *
- * The fallback is the ADR-0040 probe discipline applied to a field instead of a
- * filter: an absent `features` array is not evidence of an absent feature, so an
- * inventory that reports the feature on no app at all falls back to the old
- * source-app derivation rather than concluding the org pushes nothing.
- *
- * @param origin - Org origin.
  * @returns One shard per app worth asking about.
  * @throws When neither source collection has been walked yet — an empty shard
- * list would otherwise be recorded as a successful empty walk, and nothing would
- * re-derive it until the refresh interval elapsed.
+ * list would otherwise be recorded as a successful empty walk.
  */
 async function pushEnabledAppShards(origin: string): Promise<Shard[]> {
   const [apps, appsMeta] = await Promise.all([
@@ -929,9 +787,9 @@ async function pushEnabledAppShards(origin: string): Promise<Shard[]> {
       const sourceId = sourceAppIdOf(group);
       if (sourceId) appIds.add(sourceId);
     }
-    // Nothing found, and no walked inventory to have found it in. "No apps push
-    // groups" and "we have not looked yet" are different facts, and recording
-    // the second as the first would leave the collection empty and satisfied.
+    // "No apps push groups" and "we have not looked yet" are different facts;
+    // recording the second as the first leaves the collection empty and
+    // satisfied.
     if (appIds.size === 0 && !appsMeta.complete) {
       throw new Error('app inventory not yet walked');
     }
@@ -944,23 +802,17 @@ async function pushEnabledAppShards(origin: string): Promise<Shard[]> {
 }
 
 /**
- * The org's app-group assignments — which groups each app pushes or sources.
+ * The org's app-group assignments — which groups each app pushes or sources. A
+ * fan-out, because Okta exposes these only per app.
  *
- * A fan-out: Okta exposes these only per app, so this is one listing per
- * push-enabled app rather than a collection listing. It was the last thing the
- * panel re-derived on every open, roughly one request per app each time,
- * re-asking a question whose answer had been on screen minutes earlier.
- *
- * **`identify` is not optional decoration here.** Okta returns the assigned
- * *group's* id as the assignment's `id`, so two apps assigning the same group
- * both key to `[origin, <groupId>]` and the second would overwrite the first,
- * silently deleting an app's mappings because it shared a group with another.
- * The shard key — the app id — is composed in to keep them distinct.
+ * **`identify` is load-bearing.** Okta returns the assigned *group's* id as the
+ * assignment's `id`, so two apps assigning the same group would collide on
+ * `[origin, <groupId>]`; the shard key (the app id) is composed in.
  */
 export const APP_GROUPS_SPEC: CollectionSpec = {
   collection: 'appGroups',
   // Never fetched: the shards supply the real URLs. Kept accurate because
-  // `countUrl` derives a path from it, and because it documents the shape.
+  // `countUrl` derives a path from it.
   firstUrl: `/api/v1/apps/{appId}/groups?limit=${OKTA_PAGE_SIZE}`,
   schema: oktaAppGroupAssignmentSchema,
   parseVersion: 1,
@@ -971,9 +823,8 @@ export const APP_GROUPS_SPEC: CollectionSpec = {
     const assignment = row as { id?: unknown };
     const groupId = typeof assignment.id === 'string' ? assignment.id : '';
     if (groupId === '') return null;
-    // No `lastUpdated`: this endpoint does not report one, and inventing a
-    // watermark for a collection that can never delta would be a lie the
-    // freshness ladder would then act on.
+    // No `lastUpdated`: this endpoint does not report one, and the freshness
+    // ladder would act on an invented watermark.
     return { id: `${shard.key}${SHARD_KEY_SEPARATOR}${groupId}` };
   },
   refreshIntervalMs: APP_GROUPS_REFRESH_MS,
@@ -982,36 +833,20 @@ export const APP_GROUPS_SPEC: CollectionSpec = {
 /**
  * Fill the snapshot for one org.
  *
- * Groups and rules are **independent collections against different endpoints**,
- * so they are walked concurrently rather than one after the other. The
- * pre-ADR-0040 loader awaited the rules listing after the group walk had
- * finished, which spent a round trip of wall clock on a queue neither collection
- * needed to be in.
+ * Independent collections hit different endpoints, so they are walked
+ * concurrently and each picks its own mode. `force` applies to all of them.
  *
- * Each collection picks its own mode independently: groups may be due for a
- * cheap delta while rules still need their first full walk, and neither should
- * wait on the other's verdict.
+ * **Derived collections wait.** `appGroups` decides what to walk by reading the
+ * app inventory, so it runs in a second pass after the independent collections
+ * have settled. This is the one ordering constraint in the snapshot, and it is
+ * a data dependency.
  *
- * `force` deliberately applies to **all** of them. A person pressing Refresh is
- * saying the snapshot is wrong, and "wrong" is rarely confined to the tab they
- * happen to be looking at; the whole point of one store is one invalidation
- * story. The extra cost is the apps and rules listings — two or three requests
- * against the groups walk's five or more.
- *
- * **Derived collections wait.** `appGroups` decides *what to walk* by reading the
- * app inventory, so running it alongside the walk that fills that inventory would
- * have it ask a cold store and find nothing. It runs in a second pass, after the
- * independent collections have settled. This is the one ordering constraint in
- * the snapshot, and it is a data dependency rather than a preference.
- *
- * @param options - See {@link FullWalkOptions}.
  * @param specs - Independent collections, walked concurrently; defaults to
  * groups, rules and apps.
  * @param derivedSpecs - Collections whose shards are computed from the ones
- * above, walked after them; defaults to app-group assignments.
+ * above; defaults to app-group assignments.
  * @returns One outcome per collection, independent collections first. Never
- * throws: a collection that failed reports `complete: false` and the others
- * still land.
+ * throws: a failed collection reports `complete: false` and the others land.
  */
 export async function syncOrg(
   options: FullWalkOptions,

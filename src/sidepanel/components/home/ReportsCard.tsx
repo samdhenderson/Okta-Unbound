@@ -3,40 +3,23 @@
  * @description Home's fourth region: the questions whose answer is a list of
  * names rather than a number.
  *
- * A sibling of the org card directly above it, because they are two halves of
- * the same reading. The difference is what pressing a row does. A finding sends
- * you to a filtered list; a report **opens in place**, because the dozen or so
- * groups it names are the whole answer and a tab switch to read them would be
- * ceremony. That is also why the two surfaces no longer share a row shape: the
- * card's findings became icon-led cards when the card shrank to two rows, while
- * a report is still a dense, table-like disclosure list (ADR-0029's second
- * sanctioned separator pattern).
+ * A sibling of the org card above it; the difference is what pressing a row
+ * does. A finding sends you to a filtered list; a report **opens in place**,
+ * because the dozen or so groups it names are the whole answer. Every report is
+ * a join over rows the snapshot already holds, so opening one costs nothing.
  *
- * Every report here is a join over rows the snapshot already holds, so opening
- * one costs nothing.
+ * The three non-control states are the org card's: a skeleton while the
+ * collections are read, and a recessed row with an em dash and a sentence when
+ * one was never walked. In that last state the row does not expand — a list of
+ * names drawn from a half-read collection is a partial served as complete. A
+ * report with **zero** findings is the opposite case and reads as a plain row
+ * with nothing to open.
  *
- * ## A report that cannot state a number names nobody
+ * The caveat naming what the join cannot see — Workflows, SCIM, an IdP sync, a
+ * direct API write — sits inside the opened row, above the names, every time.
  *
- * The three non-control states are the org card's, for the same reasons: a
- * skeleton while the collections are still being read, and a recessed row with
- * an em dash and a sentence when one of them was never walked. In that last
- * state the row does not expand at all — the joins ran over whatever rows
- * happened to be on disk, and a list of names drawn from a half-read collection
- * is exactly the partial-served-as-complete defect ADR-0040 §7 exists to stop,
- * just spelled with names instead of a count.
- *
- * A report with **zero** findings is the opposite case and reads as one: a real,
- * trustworthy answer, shown as a plain row with nothing to open.
- *
- * ## The caveat is not fine print
- *
- * An admin reading "empty groups nothing fills" is one step from deleting them,
- * and this extension cannot see Okta Workflows, SCIM, an IdP sync, or a direct
- * API write. So the sentence saying so is inside the opened row, above the
- * names, every time — not in a tooltip, and not once at the top of the tab.
- *
- * Group names are tenant data and are rendered through React's escaping. This
- * component logs nothing.
+ * Group names are tenant data, rendered through React's escaping. This component
+ * logs nothing.
  */
 import React from 'react';
 import Eyebrow from '../shared/Eyebrow';
@@ -56,21 +39,18 @@ export interface ReportsCardProps {
   onOpenGroup: (groupId: string) => void;
   /**
    * Every group the org snapshot holds, for the MFA launcher's chooser. Already
-   * in memory: this card never asks for them, and the chooser never searches
-   * (see {@link module:sidepanel/components/home/EntityChooser}).
+   * in memory: this card never fetches them.
    */
   groupChoices: EntityChoice[];
   /**
    * Read state of the collection behind {@link ReportsCardProps.groupChoices},
-   * which decides whether the launcher offers a chooser, a caveat beside one, or
-   * nothing at all — the same honesty ladder the report rows follow.
+   * deciding whether the launcher offers a chooser, a caveat beside one, or
+   * nothing at all.
    */
   groupChoicesStatus: OrgFigureStatus;
   /**
-   * Open a group's Insights pane with its MFA-coverage scan armed and un-run.
-   *
-   * A verb, not a route: this card knows that picking a group *starts nothing*,
-   * and deliberately not which pane on which tab that lands on.
+   * Open a group's Insights pane with its MFA-coverage scan armed and un-run. A
+   * verb, not a route: this card does not know which pane it lands on.
    */
   onScanGroupMfa: (groupId: string) => void;
 }
@@ -93,9 +73,8 @@ const ReportPanel: React.FC<{
       ))}
     </ul>
     {report.value !== null && report.value > report.findings.length && (
-      // Stated, never silent. A list quietly cut to its first page reads as the
-      // complete answer, which is the same lie the counts on this tab exist to
-      // avoid.
+      // Stated, never silent: a list cut to its first page would read as the
+      // complete answer.
       <p className="mt-2 text-xs text-neutral-600">
         Showing the first {report.findings.length.toLocaleString()} of{' '}
         {report.value.toLocaleString()}.
@@ -122,8 +101,8 @@ const Report: React.FC<{ report: HomeReport; onOpenGroup: (id: string) => void }
     );
   }
 
-  // Nothing to open: either no collection can support the answer (em dash, and
-  // recessed so it does not read as a finding), or the answer is genuinely none.
+  // Nothing to open: either no collection can support the answer (em dash,
+  // recessed), or the answer is genuinely none.
   if (report.value === null || report.findings.length === 0) {
     return (
       <li

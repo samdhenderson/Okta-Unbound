@@ -1,36 +1,16 @@
 /**
  * Unit tests for `useAppsData` — the Applications tab's load pipeline.
  *
- * RETARGETED for ADR-0040. The inventory used to be paged by `getAllApps` into
- * the session-scoped entity cache; it now comes from the background-owned org
- * snapshot. Every assertion below that still has a subject is kept: the org
- * scoping, the auto-load deferral, the missing-tab guard, the forced refresh,
- * and a fatal load reaching the caller's banner rather than being swallowed into
- * an empty list. What moved is the seam they are asserted against — the store
- * and the `syncSnapshot` message, instead of a fetch function and an in-memory
- * map.
- *
- * One case was REMOVED because what it pinned no longer has a mechanism:
- *
- *   - 'serves a second load from the entity cache without refetching' pinned
- *     `getOrFetch`'s de-duplication. The hook no longer decides whether a load
- *     costs a request — the freshness ladder does, in the background — and that
- *     decision is covered directly by `shared/snapshot/snapshotSync.test.ts`
- *     ('does nothing for a snapshot that is complete, fresh and has no
- *     watermark', plus the delta and drift-check cases) and by
- *     `shared/snapshot/syncMeta.test.ts` (`nextSyncMode`). The property that
- *     matters to *this* hook — a warm org paints with no request at all — is
- *     pinned below by 'paints a seeded org without asking the background for
- *     anything'.
+ * The inventory comes from the background-owned org snapshot, so the seam these
+ * assert against is the store plus the `syncSnapshot` message: org scoping, the
+ * auto-load deferral, the missing-tab guard, the forced refresh, and a fatal load
+ * reaching the caller's banner rather than being swallowed into an empty list.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { OktaAppListItem } from '../../shared/schemas/okta';
 
-// ---------------------------------------------------------------------------
-// IndexedDB fake
-// ---------------------------------------------------------------------------
 // jsdom has no IndexedDB and `fake-indexeddb` is not a dependency, so `idb` is
 // faked with a Map, exactly as `shared/snapshot/orgSnapshotStore.test.ts` does.
 const { fakeDB, idbTables } = await vi.hoisted(async () => {
@@ -108,8 +88,8 @@ beforeEach(() => {
 /**
  * Render with the auto-load disabled, so each test drives `loadApps` itself.
  *
- * `enabled: false` also makes `sync()` a no-op (ADR-0018), so the cases that
- * exercise a real load pass `enabled: true` and account for the auto-load.
+ * `enabled: false` also makes `sync()` a no-op, so cases that exercise a real
+ * load pass `enabled: true` and account for the auto-load.
  */
 const renderIdle = (over: Partial<Parameters<typeof useAppsData>[0]> = {}) =>
   renderHook(() =>
@@ -174,9 +154,7 @@ describe('useAppsData', () => {
   });
 
   it('carries the fetch time back when returning to an org already on disk', async () => {
-    // `lastFetchTime` used to be blanked to null on every org change, so a
-    // re-seeded inventory appeared beside "never fetched" — data on screen that
-    // the UI claimed it had never loaded.
+    // A re-seeded inventory must not appear beside "never fetched".
     seedApps(appsA, ORIGIN);
 
     const { result, rerender } = renderHook(
@@ -228,7 +206,7 @@ describe('useAppsData', () => {
       { initialProps: { enabled: false } },
     );
 
-    // ADR-0018: the tab stays mounted when hidden, so the load is gated instead.
+    // The tab stays mounted when hidden, so the load is gated instead.
     expect(syncCalls()).toHaveLength(0);
 
     rerender({ enabled: true });

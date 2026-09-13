@@ -1,21 +1,16 @@
 /**
  * Tests for one lane of the activity bar's bucket rack.
  *
- * The subject is the lane's **geometry**, which is the thing an earlier build got
- * backwards: the track is the bucket's remaining rate-limit budget, not the shape
- * of the current work (ADR-0072). A lane that fills to 100% whenever anything is
- * running looks identical whether the quota is untouched or exhausted, so these
- * assert the widths directly rather than trusting that something got drawn.
+ * The subject is the lane's **geometry**: the track is the bucket's remaining
+ * rate-limit budget, not the shape of the current work. A lane that fills to
+ * 100% whenever anything is running looks identical whether the quota is
+ * untouched or exhausted, so these assert widths directly.
  *
- * Widths are asserted through inline `style.width` on purpose. The headless story
- * runner loads no Tailwind, so a story cannot prove any of this — a class-based
- * fill would be invisible to every gate in the ladder. Inline styles are the one
- * form of geometry a jsdom test can actually see.
+ * Widths are asserted through inline `style.width`, because the headless story
+ * runner loads no Tailwind and a class-based fill would be invisible to it.
  *
- * The second subject is the negative: ADR-0070 retains a bucket's lane for ten
- * minutes after its work drains and retains **only the lane's existence**. So a
- * lane with no budget reading must draw no scale, and several cases here assert
- * that nothing was drawn rather than that something was.
+ * The second subject is the negative: a lane with no budget reading must draw no
+ * scale, so several cases assert that nothing was drawn.
  */
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -45,8 +40,7 @@ function widthOf(testId: string): string | undefined {
 
 describe('headroomPercent', () => {
   it('is null for a bucket Okta has not reported on', () => {
-    // Unknown is not exhausted. A gauge that renders one as the other is a lie
-    // the user might act on.
+    // Unknown is not exhausted.
     expect(headroomPercent(bucket({ bucket: '/api/v1/users', limit: null, remaining: null }))).toBe(
       null,
     );
@@ -65,9 +59,8 @@ describe('headroomPercent', () => {
 
 describe('budgetDenominator', () => {
   it('is the remaining budget, not the limit', () => {
-    // The whole of ADR-0072 in one assertion. Scaling to `limit` would answer
-    // "how much of the quota is gone"; the lane answers "will the queued work
-    // fit in what is left", which is the question a reader can act on.
+    // Scaling to `limit` would answer "how much of the quota is gone"; the lane
+    // answers "will the queued work fit in what is left".
     expect(budgetDenominator(bucket({ bucket: '/api/v1/users', limit: 600, remaining: 150 }))).toBe(
       150,
     );
@@ -101,8 +94,7 @@ describe('laneWidths', () => {
 
   it('folds planned work into the queued extension', () => {
     // Queued and planned are one dashed segment on the track and two words on
-    // the label line: the track answers "how much is coming", the words answer
-    // "how much of it is committed" (ADR-0060).
+    // the label line.
     const widths = laneWidths(
       bucket({ bucket: '/api/v1/users', remaining: 100, queued: 10, planned: 15 }),
       100,
@@ -112,9 +104,8 @@ describe('laneWidths', () => {
   });
 
   it('saturates rather than overflowing when the work exceeds the budget', () => {
-    // The picture worth having: the declared work does not fit in what is left,
-    // said before the cooldown says it. The pale tail must vanish entirely, and
-    // the two segments must still sum to exactly the track.
+    // The declared work does not fit in what is left: the pale tail vanishes
+    // entirely and the two segments sum to exactly the track.
     const widths = laneWidths(
       bucket({ bucket: '/api/v1/users', remaining: 50, active: 20, queued: 400 }),
       50,
@@ -154,9 +145,8 @@ describe('BucketRow forms', () => {
   });
 
   it('draws no scale at all when the budget is unknown', () => {
-    // ADR-0070 §6: the memory never resurrects a lapsed reading, and an
-    // unobserved bucket has no denominator to draw against. The failure mode
-    // being pinned is an invented one — a fill computed from work alone.
+    // An unobserved bucket has no denominator to draw against. The failure mode
+    // pinned here is an invented fill, computed from work alone.
     render(
       <BucketRow
         bucket={bucket({
@@ -272,11 +262,10 @@ describe('BucketRow forms', () => {
 });
 
 /**
- * ADR-0070's load-bearing half. A remembered bucket keeps its lane after its
- * queue drains, its plan is reaped and its header observation expires — and what
- * is retained is the lane's *existence*, never a number. These assert the
- * negative, because the failure mode is not an absent figure but a stale one
- * presented as current.
+ * A remembered bucket keeps its lane after its queue drains, its plan is reaped
+ * and its header observation expires — what is retained is the lane's
+ * *existence*, never a number. These assert the negative, because the failure
+ * mode is a stale figure presented as current.
  */
 describe('a remembered, idle bucket', () => {
   const remembered = bucket({
@@ -299,14 +288,12 @@ describe('a remembered, idle bucket', () => {
     render(<BucketRow bucket={remembered} lowThresholdPercent={10} now={NOW} />);
 
     const row = screen.getByTestId('activity-bucket-/api/v1/users');
-    // No `remaining/limit` pair anywhere in the lane, and no percentage — the
-    // two shapes a stale reading would take. The lane now prints no budget
-    // figure in *any* state; the exact numbers live on the track's accessible
-    // name, where "not reported" is the honest answer here.
+    // No `remaining/limit` pair and no percentage — the two shapes a stale
+    // reading would take. The exact numbers live on the track's accessible name.
     expect(row.textContent).not.toMatch(/\d+\s*\/\s*\d+/);
     expect(row.textContent).not.toMatch(/%/);
-    // Nor any of the work counts, which are genuinely zero and are drawn as an
-    // empty lane rather than printed as "0 running".
+    // Nor the work counts, which are genuinely zero and draw an empty lane
+    // rather than printing "0 running".
     expect(row).not.toHaveTextContent('running');
     expect(row).not.toHaveTextContent('queued');
     expect(row).not.toHaveTextContent('planned');
@@ -315,15 +302,11 @@ describe('a remembered, idle bucket', () => {
   });
 
   it('never prints NaN when the timestamp is missing rather than null', () => {
-    // The bug this pins: `lastActiveAt` is typed `number | null`, so the guard
-    // was written `!== null` — but the value crosses the service-worker
-    // boundary, and `undefined !== null` is `true`. That put `now - undefined`
-    // into the age, and the lane read `NaNh ago`. A panel running ahead of a
-    // worker that has not restarted yet produces exactly this, and so would any
-    // future rename of the field.
-    //
-    // The cast is the point of the test: it reproduces a message this repo's
-    // types say cannot arrive, because the boundary does not enforce them.
+    // `lastActiveAt` is typed `number | null`, but the value crosses the
+    // service-worker boundary and `undefined !== null` is `true`, putting
+    // `now - undefined` into the age and rendering `NaNh ago`. The cast
+    // reproduces a message the types say cannot arrive, because the boundary
+    // does not enforce them.
     const missing = { ...remembered } as Record<string, unknown>;
     delete missing.lastActiveAt;
 
@@ -338,17 +321,15 @@ describe('a remembered, idle bucket', () => {
   });
 
   it('never prints NaN when the clock itself is unreadable', () => {
-    // The other half. `Math.max(0, NaN)` is NaN, so `sinceLabel`'s clamp does
-    // not stop a bad `now` on its own — every comparison after it is false and
-    // it falls through to the hours branch.
+    // `Math.max(0, NaN)` is NaN, so `sinceLabel`'s clamp cannot stop a bad
+    // `now`: every later comparison is false and it falls to the hours branch.
     render(<BucketRow bucket={remembered} lowThresholdPercent={10} now={Number.NaN} />);
 
     expect(screen.getByTestId('activity-bucket-/api/v1/users').textContent).not.toMatch(/NaN/);
   });
 
   it('says only "at rest" when the worker was evicted and lastActiveAt is null', () => {
-    // No timestamp is fabricated and none is persisted to survive eviction: the
-    // activity a timestamp would describe did not survive it either.
+    // No timestamp is fabricated, and none survives eviction.
     render(
       <BucketRow
         bucket={{ ...remembered, lastActiveAt: null }}

@@ -1,14 +1,11 @@
 /**
  * @module sidepanel/components/home/ReportRow
  * @description The two lines and the disclosure every row on Home's reports
- * card is built from — the row idiom itself, factored out of the rows using it.
+ * card is built from.
  *
- * Extracted for the same reason {@link module:sidepanel/components/home/FigureNumber}
- * was: the reports card now carries rows of two different kinds (a report that
- * counts, a launcher that scopes), they sit inside one bordered surface, and any
- * difference between how they set a title, colour a note, or open a panel would
- * read as a mistake rather than as a distinction. There is one place to change
- * it, and a polish pass has one target.
+ * The card carries rows of two kinds — a report that counts, a launcher that
+ * scopes — inside one bordered surface, so how they set a title, colour a note
+ * or open a panel is defined once here.
  *
  * Renders no entity data of its own and logs nothing.
  */
@@ -16,9 +13,7 @@ import React, { useState } from 'react';
 import Icon from '../shared/Icon';
 
 /**
- * The title and the line under it — the two lines every row on this card shows,
- * whether it heads a report or a launcher.
- *
+ * The title and the line under it, for a report row or a launcher row.
  * `recessed` is the "this row states no number" treatment; `warn` colours the
  * note for a read that did not finish.
  */
@@ -44,13 +39,9 @@ export const RowLines: React.FC<{
 
 /**
  * A row that opens in place: the header is a real `<button>` wrapping the row's
- * own content, and the panel is its sibling.
- *
- * Valid here and not in the org card: a row on this card has no controls of its
- * own until it is open, and everything that *is* a control lives in the panel,
- * outside the button. That buys `aria-expanded`/`aria-controls` with no extra
- * element. Shared by the report rows and the launcher so the two cannot drift
- * apart under a polish pass.
+ * content, and the panel is its sibling. Valid here because a row on this card
+ * has no controls of its own until it is open, and everything that is a control
+ * lives in the panel, outside the button.
  */
 export const RowDisclosure: React.FC<{
   /** Stem for the label/panel ids; unique per row on the card. */
@@ -67,7 +58,7 @@ export const RowDisclosure: React.FC<{
   const panelId = `home-report-panel-${rowKey}`;
   return (
     <li>
-      {/* `.press press-subtle` (ADR-0046): this button IS the row, so `:active`
+      {/* `.press press-subtle`: this button IS the row, so `:active`
           applies directly — the same treatment `ListRow` now gives an
           interactive row, and the `active:brightness-90` step `Button`/
           `IconButton` add for the third, darker press state Odyssey specifies

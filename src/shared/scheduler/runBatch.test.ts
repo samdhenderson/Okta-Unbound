@@ -1,11 +1,9 @@
 /**
  * Tests for runBatch — the shared concurrency-bounded batch runner.
  *
- * Every multi-call Okta flow (reads and writes) runs through this so it gets the
- * same three properties for free: bounded concurrency (rate-limit-safe, because
- * each task still routes through the scheduler), a live operation view
- * (total / completed / active / failed), and cancellation that stops launching new
- * work while letting in-flight tasks settle. These tests pin that contract.
+ * The contract every multi-call Okta flow relies on: bounded concurrency, a live
+ * operation view (total / completed / active / failed), and cancellation that
+ * stops launching new work while letting in-flight tasks settle.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { runBatch } from './runBatch';

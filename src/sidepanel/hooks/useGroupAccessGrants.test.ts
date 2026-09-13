@@ -90,10 +90,8 @@ describe('useGroupAccessGrants', () => {
     expect(result.current.appsError).toBe('Internal error');
   });
 
-  // ADR-0069 §7: the app-level refresh control needs a way to re-run a detail
-  // rung's loads, and this hook had none. The re-run must issue a real second
-  // pair of requests — the owed-load latch that makes a tab revisit free is
-  // exactly what a deliberate refresh has to bypass.
+  // A deliberate refresh must issue a real second pair of requests: the
+  // owed-load latch that makes a tab revisit free is what it has to bypass.
   describe('reload', () => {
     it('re-issues both reads and republishes the new answer', async () => {
       let appRows = [makeApp('0oaFAKEAPP1', 'Salesforce')];

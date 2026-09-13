@@ -16,35 +16,16 @@
  * `false`. This is what lets {@link tryEvaluateRuleExpression} promise it will
  * never answer `no-match` when it merely failed to understand the expression.
  *
- * Group-membership functions (`isMemberOfGroup`, `isMemberOfGroupName`,
- * `isMemberOfAnyGroup*`, `…NameStartsWith`, `…NameContains`, `…NameRegex`) are
- * answered only against a caller-supplied group list — see
- * {@link GROUP_MEMBERSHIP_FUNCTIONS} for that seam, including how the regex
- * variant runs its tenant-authored pattern through the linear-time engine in
+ * Group-membership functions are answered only against a caller-supplied group
+ * list ({@link GROUP_MEMBERSHIP_FUNCTIONS}); the regex variant runs its
+ * tenant-authored pattern through the linear-time engine in
  * `shared/rules/safeRegex` rather than a `RegExp` (ADR-0002). App-context
  * (`app.*`) expressions cannot be resolved client-side at all.
  *
- * Parsing is memoised in a bounded, FIFO-evicting cache ({@link PARSE_CACHE_LIMIT}
- * entries) because attribution evaluates the same few rule conditions once per
- * group member. Cached ASTs are shared across calls and users, so both walks
- * treat them as strictly read-only.
- *
- * Both walks take an **options object** rather than positional arguments
- * ({@link RuleEvaluationOptions}). That is deliberate: the deferred
- * group-membership seam threads a resolved group list through every visitor, and
- * an options object makes that one additive field instead of a signature rewrite
- * across eight functions.
- *
- * The AST-level seam ({@link parseRuleExpression}, {@link checkRuleNodeSupport},
- * {@link evaluateRuleNode}, {@link evaluateParsedRule}) exists so a caller that
- * needs to explain an expression clause by clause — `shared/rules/explainExpression`
- * — can reuse the one memoised parse and the one allow-list instead of adding a
- * second parser or a second grammar.
- *
- * There is deliberately **no boolean entry point**. A two-valued API has to
- * collapse "did not match" into "could not tell", and membership attribution
- * reads the resulting `false` as a manual add — the exact defect the three-valued
- * core exists to prevent (ADR-0025).
+ * Parsing is memoised in a bounded, FIFO-evicting cache; cached ASTs are shared
+ * across calls and users, so both walks treat them as strictly read-only. There
+ * is no boolean entry point: a two-valued API collapses "did not match" into
+ * "could not tell", which membership attribution would read as a manual add.
  *
  * @see {@link tryEvaluateRuleExpression} — the three-outcome API new code should use.
  * @see {@link tryEvaluateRuleExpressionDetailed} — same outcomes, plus the reason code.
@@ -78,10 +59,7 @@ for (const [operator, precedence] of WORD_BINARY_OPERATORS) {
 }
 
 /**
- * Okta's documentation names `NOT` alongside `AND` and `OR`, but only the binary
- * word forms were ever registered — so `NOT isMemberOfGroup("00g…")` failed to
- * parse and the whole rule came back `parse-error`, indistinguishable from an
- * expression that was genuinely malformed. jsep's own boundary check keeps
+ * Okta's word form of unary negation. jsep's own boundary check keeps
  * `user.notes` an attribute rather than a `not` applied to `es`.
  */
 const WORD_UNARY_OPERATORS: readonly string[] = ['not', 'NOT'];
@@ -91,17 +69,11 @@ for (const operator of WORD_UNARY_OPERATORS) {
 }
 
 /**
- * Every unary *negation* operator this evaluator understands — symbolic and
- * word forms. Unary minus (`-1`) is handled separately, and only when its
- * argument is a numeric literal (`evaluateNode`/`isSupportedNode`'s own
- * `operator === '-'` branch): it negates a constant rather than negating a
- * boolean, so it does not belong in this set. Anything else (`+`, `~`) is not
- * a group-rule condition and stays unevaluable.
+ * Every unary *negation* operator this evaluator understands, symbolic and word
+ * forms. Unary minus is handled separately, and only for a numeric literal.
  *
- * Exported because `shared/rules/explainExpression` has to recognise the same
- * negations when it describes a clause in words: a second, hand-restated list
- * there would be free to drift, and a negation missed is a description that
- * says the opposite of what the rule asks.
+ * Exported so `shared/rules/explainExpression` recognises the same negations: a
+ * missed negation is a description that says the opposite of the rule.
  */
 export const RULE_NEGATION_OPERATORS: ReadonlySet<string> = new Set(['!', ...WORD_UNARY_OPERATORS]);
 
@@ -122,14 +94,10 @@ type ExprScalar = string | number | boolean | null;
 /**
  * A value an expression operand can resolve to.
  *
- * Arrays are here because Okta states a group-rule condition may use "String,
- * **Arrays**, and user expressions", and a multi-valued profile attribute is
- * ordinary. Before they were modelled, `resolveMember` sent one through
- * `String(raw)` — so `["a","b"]` became the string `"a,b"` and
- * `user.roles == "a,b"` answered a confident `true`. A wrong answer, not a
- * missing one. Arrays are deliberately **one level deep and scalar-valued**: a
- * nested array is a shape Okta's rule surface does not produce and this module
- * does not guess at.
+ * Arrays are modelled because Okta allows a multi-valued profile attribute in a
+ * group-rule condition, and a joined `String(raw)` would answer confidently
+ * wrong. They are one level deep and scalar-valued; a nested array is a shape
+ * Okta's rule surface does not produce and this module does not guess at.
  */
 type ExprValue = ExprScalar | readonly ExprScalar[];
 
@@ -137,14 +105,9 @@ type ExprValue = ExprScalar | readonly ExprScalar[];
  * A value an expression operand can resolve to — the public alias of the
  * evaluator's internal operand type.
  *
- * Values come from the user's Okta profile, so they are **PII**: rendering them
- * is fine (React escapes), logging them is not, and any export path must send
- * them through `csvUtils.escapeCSV`.
- *
- * A multi-valued attribute resolves to a **real array**, never to a joined
- * string — see {@link ExprValue}. A surface rendering one must format it as a
- * list rather than falling through to `String(value)`, which would print the
- * same text a single comma-containing string prints.
+ * Values come from the user's Okta profile, so they are PII: render them, never
+ * log them. A multi-valued attribute resolves to a real array, never a joined
+ * string, so a surface must format it as a list rather than `String(value)`.
  */
 export type RuleExprValue = ExprValue;
 
@@ -179,12 +142,10 @@ export type RuleExprValue = ExprValue;
  *   outside what the operator or function accepts (`user.department > "A"`,
  *   `String.startsWith(user.employeeNumber, "4")`, an object-valued attribute).
  * - `field-not-fetched` — `user.<attribute>` names a **top-level** Okta user field
- *   ({@link USER_TOP_LEVEL_FIELDS}) that this response did not carry. That absence
- *   is a fact about our request, never about the org, so it declines. An attribute
- *   absent from the *profile* is a different fact entirely — it is `null`, the only
- *   way Okta reports "no value" — and resolves rather than declining (ADR-0004).
- *   Keeping the two apart is what stops `user.status == "ACTIVE"` answering
- *   `no-match` for an entire org (D-114).
+ *   ({@link USER_TOP_LEVEL_FIELDS}) that this response did not carry: a fact about
+ *   our request, never about the org, so it declines. An attribute absent from the
+ *   *profile* is a different fact — it is `null`, the only way Okta reports "no
+ *   value" — and resolves rather than declining (ADR-0004).
  * - `not-a-boolean` — fully resolved, but not to a boolean, so it is not a
  *   condition (`user.department`, `"Engineering"`).
  * - `walk-failed` — the walk threw (a pathologically nested expression can
@@ -223,19 +184,10 @@ export interface RuleGroupContextEntry {
 /**
  * The user's resolved group memberships — **every** group they are in.
  *
- * ## This list must be complete, or the answers are wrong
- *
- * The membership functions are answered in *both* directions: finding no match
- * returns `false`, not "don't know". That is only sound when the list is the
- * user's whole membership set, which is why the intended source is Okta's own
- * `GET /api/v1/users/{id}/groups` — authoritative, and inclusive of
- * directory-sourced groups that the side panel's cached Okta group list would
- * miss.
- *
- * Supplying a *partial* list (e.g. only the groups one screen happens to have
- * loaded) turns every unlisted group into a confident `false`. Omit the option
- * entirely rather than passing a subset: absent means the functions stay
- * `group-membership-fn` unevaluable, which is the honest answer.
+ * The list must be complete or the answers are wrong: membership functions answer
+ * in both directions, so an unlisted group becomes a confident `false`. The
+ * intended source is `GET /api/v1/users/{id}/groups`. Omit the option entirely
+ * rather than passing a subset — absent leaves the functions unevaluable.
  */
 export type RuleGroupContext = readonly RuleGroupContextEntry[];
 
@@ -249,10 +201,8 @@ export interface RuleEvaluationOptions {
   /**
    * The user's complete group list, enabling the `isMemberOf*` functions.
    *
-   * Omitted, those functions remain unevaluable (`group-membership-fn`) exactly
-   * as before this option existed — so no existing caller changes behaviour by
-   * upgrading. See {@link RuleGroupContext} for why a partial list is worse than
-   * none at all.
+   * Omitted, those functions remain unevaluable (`group-membership-fn`). See
+   * {@link RuleGroupContext} for why a partial list is worse than none at all.
    */
   readonly groups?: RuleGroupContext;
 }
@@ -261,10 +211,8 @@ export interface RuleEvaluationOptions {
  * Internal evaluation options: {@link RuleEvaluationOptions} plus an optional
  * observer that captures *why* a node could not be resolved.
  *
- * The observer exists because the reason codes were previously written only to
- * `log.debug`, which is a no-op in production builds — so eight distinct "we
- * could not tell" answers collapsed into one. It receives **reason codes only**;
- * never expression text and never resolved values.
+ * The observer receives reason codes only — never expression text, never
+ * resolved values.
  */
 interface EvaluationWalkOptions extends RuleEvaluationOptions {
   readonly onUnresolved?: (reason: RuleUnevaluableReason) => void;
@@ -286,8 +234,7 @@ interface GrammarWalkOptions {
 
 /**
  * Sentinel for "this sub-expression cannot be resolved client-side". Distinct
- * from `false` and from `null` — the whole point of the rewrite is that those
- * three are no longer conflated.
+ * from `false` and from `null`; the three are never conflated.
  */
 const UNRESOLVED: unique symbol = Symbol('unresolved');
 type Unresolved = typeof UNRESOLVED;
@@ -318,9 +265,9 @@ const OR_OPERATORS = new Set(['||', 'or', 'OR']);
 /**
  * The boolean connectives, symbolic and word forms.
  *
- * Exported because a rule condition's *clauses* are exactly the leaves you reach
- * by descending through these operators — `shared/rules/explainExpression` splits
- * on this set rather than restating it and drifting.
+ * Exported because a rule condition's clauses are exactly the leaves reached by
+ * descending through these; `shared/rules/explainExpression` splits on this set
+ * rather than restating it.
  */
 export const RULE_CONNECTIVE_OPERATORS: ReadonlySet<string> = new Set([
   ...AND_OPERATORS,
@@ -330,20 +277,17 @@ export const RULE_CONNECTIVE_OPERATORS: ReadonlySet<string> = new Set([
 /**
  * The conjunctive connectives alone.
  *
- * A rule's independently-reportable *requirements* are the leaves you reach by
- * descending through these and stopping at a disjunction, because the parts of
- * an OR are alternatives rather than requirements: only one has to hold. See
- * {@link RULE_CONNECTIVE_OPERATORS} for the full set, which is still what the
- * evaluator itself walks.
+ * A rule's independently-reportable requirements are the leaves reached by
+ * descending through these and stopping at a disjunction, whose parts are
+ * alternatives rather than requirements.
  */
 export const RULE_CONJUNCTIVE_OPERATORS: ReadonlySet<string> = new Set([...AND_OPERATORS]);
 
 /**
  * The disjunctive connectives alone.
  *
- * The parts either side of one of these are *alternatives*: only one has to
- * hold. Explanation surfaces use this to keep an OR group whole as a single
- * requirement while still naming what it offers.
+ * The parts either side are alternatives: only one has to hold. Explanation
+ * surfaces use this to keep an OR group whole as a single requirement.
  */
 export const RULE_DISJUNCTIVE_OPERATORS: ReadonlySet<string> = new Set([...OR_OPERATORS]);
 
@@ -361,9 +305,8 @@ const SUPPORTED_BINARY_OPERATORS: ReadonlySet<string> = new Set([
  * argument from `pairsFrom` on must come in pairs (`(key, value)` slots) — a
  * lone trailing key with no value is a malformed call, not a zero-argument one.
  *
- * `String.stringSwitch(input, defaultString, key1, value1, key2, value2, …)` is
- * the one function this shape exists for: `minArgs: 2` (the input and the
- * required default), `pairsFrom: 2` (everything after those two must pair up).
+ * `String.stringSwitch(input, defaultString, key1, value1, …)` is the one
+ * function this shape exists for: `minArgs: 2`, `pairsFrom: 2`.
  */
 interface VariadicPairsArity {
   readonly minArgs: number;
@@ -420,15 +363,13 @@ function withTwoStrings(
  * is `null`.
  *
  * The subject — argument 0, in practice a `user.*` read — is the one operand a
- * `null` may reach, because Okta reports "this user holds no value" by omitting the
- * attribute (ADR-0004). A user who holds no value cannot satisfy a containment or
- * prefix test, so the honest answer is `false` rather than a decline.
+ * `null` may reach, because an absent attribute *is* `null` (ADR-0004). A user
+ * who holds no value cannot satisfy a containment or prefix test, so `false` is
+ * the honest answer.
  *
- * **The needle still has to be a real string.** A `null` second argument asks
- * something with no defensible answer — "does this contain nothing?" — so it
- * declines, and so does a subject that is present but the wrong type. This helper is
- * for predicates only; a value-returning function handed `null` would have to invent
- * the value it returns, which is the guess {@link SUPPORTED_FUNCTIONS} refuses.
+ * The needle still has to be a real string: a `null` needle asks "does this
+ * contain nothing?", which has no defensible answer, so it declines. Predicates
+ * only — a value-returning function handed `null` would have to invent a value.
  */
 function withStringPredicate(
   args: readonly ExprValue[],
@@ -459,9 +400,8 @@ function evaluateOverArray(
 /**
  * `Arrays.contains(array, value)` — strict membership, no coercion.
  *
- * Strict because the surrounding evaluator's equality is strict: `"1"` and `1`
- * are different values everywhere else in this module, and a helper that
- * quietly coerced would answer `true` where `==` answers `false`.
+ * Strict because the surrounding evaluator's equality is strict: a coercing
+ * helper would answer `true` where `==` answers `false`.
  */
 function evaluateArraysContains(args: readonly ExprValue[]): EvalResult {
   const items = asArray(args[0]);
@@ -502,9 +442,9 @@ function evaluateReplace(args: readonly ExprValue[]): EvalResult {
 /**
  * `String.substring(str, startIndex, endIndex)`.
  *
- * **Out-of-range gives up rather than clamping.** Java's `substring` throws on a
- * bad range, so there is no defined value to report; clamping would invent one,
- * and the invented one feeds a comparison. Declining is the honest answer.
+ * Out-of-range gives up rather than clamping: Java's `substring` throws on a bad
+ * range, so there is no defined value to report and a clamped one would feed a
+ * comparison.
  */
 function evaluateSubstring(args: readonly ExprValue[]): EvalResult {
   const source = asString(args[0]);
@@ -518,11 +458,9 @@ function evaluateSubstring(args: readonly ExprValue[]): EvalResult {
 /**
  * `String.substringAfter` / `String.substringBefore`, **for the found case only**.
  *
- * When the separator is absent the two functions disagree in the library Okta's
- * expression language is built on — one yields the empty string, the other the
- * whole input — and Okta does not publish which convention it follows. Rather
- * than pick, the not-found case resolves to nothing: a true answer where the
- * separator is present, and a named absence where it is not.
+ * When the separator is absent the underlying library's two functions disagree
+ * and Okta does not publish which convention it follows, so the not-found case
+ * resolves to nothing rather than picking one.
  */
 function substringAfter(source: string, separator: string): ExprValue | Unresolved {
   const at = source.indexOf(separator);
@@ -538,19 +476,10 @@ function substringBefore(source: string, separator: string): ExprValue | Unresol
 /**
  * `String.stringSwitch(input, defaultString, key1, value1, key2, value2, …)`.
  *
- * Okta's own documented examples pin every branch, and none of them is
- * equality: `String.stringSwitch("Substrings count", "default", "ring", "value1")`
- * returns `"value1"` because `"Substrings"` **contains** `"ring"` — matching is
- * substring containment, the same discipline `String.stringContains` already
- * uses. Pairs are tried **in the order supplied**, and the first key contained
- * in the input wins even when a later key also matches — Okta's own worked
- * example (`stringSwitch("First match wins", "default", "absent", "value1",
- * "wins", "value2", "match", "value3")` → `"value2"`) picks the pair listed
- * second over a substring match ("match") that occurs later in the key list
- * but is also present in the input. No pair matching falls through to
- * `defaultString` — a required positional argument, not an optional slot — so
- * there is no branch left this function has to guess at. See
- * docs/adr/0003-stringswitch-matched-cases.md.
+ * Matching is substring containment, not equality: `"Substrings"` contains
+ * `"ring"`. Pairs are tried in the order supplied and the first key contained in
+ * the input wins; no pair matching falls through to the required `defaultString`.
+ * Every branch is pinned by Okta's own documented examples — see ADR-0003.
  */
 function evaluateStringSwitch(args: readonly ExprValue[]): EvalResult {
   const input = asString(args[0]);
@@ -569,45 +498,16 @@ function evaluateStringSwitch(args: readonly ExprValue[]): EvalResult {
  * The Okta Expression Language functions this evaluator implements, keyed by
  * their fully-qualified name.
  *
- * A function is listed only when its Okta semantics are **unambiguous**, because
- * an approximation produces a confidently wrong answer, which is strictly worse
- * than reporting the expression unevaluable. That bar, not the size of the list,
- * is what this map is defending.
+ * A function is listed only when its Okta semantics are unambiguous: an
+ * approximation produces a confidently wrong answer, which is worse than
+ * reporting the expression unevaluable.
  *
- * ## What is deliberately absent, and why
- *
- * - **`Time.*` and `Convert.*`** — Okta rejects both families inside a group-rule
- *   condition outright, so implementing them would model a rule Okta will not run.
- * - **`Instant` / `DateTime`** — the timezone the org evaluates in is not
- *   something this panel can read, so every answer would be right or wrong by up
- *   to a day depending on a fact we do not have. That is the definition of
- *   ambiguous.
- * - **`String.replaceFirst`** — Java, which Okta's expression language is built
- *   on, takes a **regular expression** as `replaceFirst`'s target. Implementing
- *   it as a literal replace would be wrong for any rule that relies on that.
- *   Implementing it faithfully needs more than `isMemberOfGroupNameRegex` does:
- *   that function only asks a yes/no question, which `shared/rules/safeRegex`
- *   answers without backtracking (ADR-0002), whereas `replaceFirst` needs the
- *   matched *span* — capture and submatch tracking the safe engine deliberately
- *   does not implement. So the function stays unlisted until it does.
- *   `String.replace` is safe by contrast: its target is a literal.
- *
- * ## `Arrays.*` is available, contrary to this map's former comment
- *
- * Okta's documentation states group-rule conditions allow "String, **Arrays**,
- * and user expressions". This map previously asserted the opposite and listed
- * none, so every rule over a multi-valued profile attribute was unevaluable.
- * `Arrays.add` and `Arrays.flatten` remain absent: they *return* collections
- * rather than answering anything, so no group-rule condition ends in one.
- *
- * ## `String.stringSwitch` is supported, contrary to this map's former comment
- *
- * It used to sit in the "deliberately absent" list above on the theory that its
- * no-match behaviour was unpinned. Okta's own published examples say otherwise:
- * matching is substring containment (not equality), pairs are tried in the
- * order supplied, and the fall-through case is a **required** `defaultString`
- * argument, not an optional one — every branch has a documented answer. See
- * {@link evaluateStringSwitch} and docs/adr/0003-stringswitch-matched-cases.md.
+ * Notable absences: `Time.*` and `Convert.*` (Okta rejects both inside a
+ * group-rule condition), `Instant`/`DateTime` (the org's evaluation timezone is
+ * not readable here), `String.replaceFirst` (its target is a regular expression,
+ * and a faithful implementation needs the matched span — capture tracking
+ * `shared/rules/safeRegex` does not implement), and `Arrays.add`/`Arrays.flatten`
+ * (they return collections rather than answering anything).
  */
 export const SUPPORTED_FUNCTIONS: ReadonlyMap<string, SupportedFunction> = new Map<
   string,
@@ -667,24 +567,16 @@ export const SUPPORTED_FUNCTIONS: ReadonlyMap<string, SupportedFunction> = new M
  * Okta EL functions that ask whether the user is in some other group.
  *
  * Answered against a {@link RuleGroupContext} when the caller supplies one, and
- * reported as `group-membership-fn` unevaluable when it does not — the module's
- * behaviour before the group list existed, preserved for every caller that has no
- * list to give. Note `isMemberOfGroupName` matches across all group sources — an
- * Okta group and a directory-sourced group sharing a name both match — which is
- * why `RuleGroupContext` insists on the user's *complete* membership set rather
- * than the Okta groups a screen happens to have cached.
+ * reported as `group-membership-fn` unevaluable when it does not.
+ * `isMemberOfGroupName` matches across all group sources, which is why the
+ * context must be the user's complete membership set.
  *
- * ## `isMemberOfGroupNameRegex` is answered too, without a `RegExp`
- *
- * It was the one member of this set that stayed unevaluable even with a group
- * list: the pattern is tenant-authored text, and building a `RegExp` from it
- * hands an untrusted author a catastrophic-backtracking lever over the side
- * panel's only thread. ADR-0002 kept that ban and removed the refusal — the
- * pattern is run by `shared/rules/safeRegex`, a hand-written linear-time engine
- * (parser → Thompson NFA → breadth-wise simulation) with hard caps and full-match
- * (Java `matches()`) semantics. Patterns outside its supported subset, and inputs
- * past its caps, are **declined**, surfacing as `regex-unsupported-syntax` or
- * `regex-too-complex` — never as a guessed answer.
+ * `isMemberOfGroupNameRegex` never builds a `RegExp` from a tenant-authored
+ * pattern — that would hand an untrusted author a catastrophic-backtracking
+ * lever over the panel's only thread. It runs through `shared/rules/safeRegex`,
+ * a linear-time engine with full-match (Java `matches()`) semantics, and
+ * patterns or inputs past its caps are declined as `regex-unsupported-syntax` /
+ * `regex-too-complex` rather than guessed (ADR-0002).
  */
 export const GROUP_MEMBERSHIP_FUNCTIONS: ReadonlySet<string> = new Set([
   'isMemberOfGroup',
@@ -700,10 +592,8 @@ export const GROUP_MEMBERSHIP_FUNCTIONS: ReadonlySet<string> = new Set([
  * One argument's answer against the user's whole group list: a definite
  * membership verdict, or the reason none could be produced.
  *
- * A decline is **not** a `false`. Only the id/name comparisons can always answer;
- * `isMemberOfGroupNameRegex` runs a tenant pattern through a bounded engine that
- * is entitled to say it has no opinion, and collapsing that into "not a member"
- * is exactly the confident-wrong answer this module exists to avoid.
+ * A decline is not a `false`. Only the id/name comparisons can always answer;
+ * the bounded regex engine is entitled to have no opinion.
  */
 type GroupArgumentVerdict =
   | { readonly kind: 'answer'; readonly matched: boolean }
@@ -720,9 +610,8 @@ interface GroupMembershipFunction {
   /**
    * Whether the user is in a group matching one argument.
    *
-   * Takes the **whole list** rather than one group so a function with
-   * per-argument setup cost pays it once per evaluation: the regex variant
-   * compiles its pattern here, not once per group name.
+   * Takes the whole list rather than one group so per-argument setup is paid
+   * once: the regex variant compiles its pattern here, not per group name.
    */
   readonly matchesAny: (groups: RuleGroupContext, argument: string) => GroupArgumentVerdict;
   /** Whether Okta allows more than one group argument. */
@@ -749,11 +638,10 @@ function byField(
 /**
  * Map a `safeRegex` decline onto this module's vocabulary.
  *
- * The split is fixed by ADR-0002: the two codes that mean "this pattern is not
- * something the engine implements" become `regex-unsupported-syntax`, and the
- * five that mean "the engine stopped rather than spend unbounded work" become
- * `regex-too-complex`. Both are reason **codes**, safe to log; the pattern and
- * the group names are not, and never leave this function.
+ * The codes meaning "the engine does not implement this pattern" become
+ * `regex-unsupported-syntax`; those meaning "the engine stopped rather than
+ * spend unbounded work" become `regex-too-complex` (ADR-0002). Both are reason
+ * codes, safe to log; the pattern and the group names are not.
  */
 function regexDeclineReason(reason: SafeRegexDeclineReason): RuleUnevaluableReason {
   return reason === 'unsupported-syntax' || reason === 'parse-error'
@@ -763,15 +651,12 @@ function regexDeclineReason(reason: SafeRegexDeclineReason): RuleUnevaluableReas
 
 /**
  * `isMemberOfGroupNameRegex`, run through the linear-time engine (ADR-0002).
+ * The pattern is compiled once and matched against each group name in full
+ * (Java `matches()` semantics, as Okta evaluates it server-side).
  *
- * The pattern is compiled **once** and then matched against each group name in
- * full (Java `matches()` semantics, as Okta evaluates it server-side).
- *
- * A per-name decline — one group name past the engine's input cap, say — is not
- * allowed to silently drop that group from the list. A definite `true` from any
- * other name still answers `true` (a found match is a found match), but a
- * definite `false` is only claimable when **every** name actually evaluated;
- * otherwise the whole call declines.
+ * A per-name decline must not silently drop that group: any definite `true`
+ * still answers `true`, but a `false` is only claimable when every name
+ * evaluated. Otherwise the whole call declines.
  */
 function matchesAnyByRegex(groups: RuleGroupContext, pattern: string): GroupArgumentVerdict {
   const program = compileSafeRegex(pattern);
@@ -860,38 +745,25 @@ function calleeName(node: jsep.CallExpression): string | undefined {
 }
 
 /**
- * Hard cap on {@link parseCache} entries. Bounded on purpose — see the cache's
- * own note. 128 comfortably covers every distinct rule condition a group (or a
- * whole org's worth of open tabs) realistically feeds through the evaluator,
- * while keeping worst-case retention trivially small.
+ * Hard cap on {@link parseCache} entries. 128 covers every distinct rule
+ * condition a group realistically feeds through the evaluator.
  */
 const PARSE_CACHE_LIMIT = 128;
 
 /**
  * Bounded memo of parsed expressions, keyed by the raw expression text.
  *
- * Membership attribution evaluates the same handful of rule conditions once per
- * member, so a 500-member group re-parses the same 3 strings 1,500 times. The
- * memo makes that one parse each.
+ * Membership attribution evaluates the same handful of conditions once per
+ * member, so the memo turns a 500-member group's 1,500 parses into 3.
  *
- * **Bounded, with FIFO eviction.** Expressions are untrusted, user-controllable
- * Okta data and the side panel is long-lived, so an unbounded `Map` keyed by
- * expression text is unbounded memory growth. `Map` preserves insertion order,
- * so deleting the first key evicts the oldest entry. Entries are only ever
- * inserted *after* the empty/length gates in {@link parseExpression}, so every
- * retained key is at most {@link MAX_EXPRESSION_LENGTH} characters by
- * construction. Keys are primitive strings, so a `WeakMap` is not applicable.
- *
- * **Parse failures are cached too** (as `undefined`), read back with `has`
- * rather than a truthiness check — otherwise an ungrammatical expression, which
- * is exactly what an adversarial tenant would supply, re-parses on every member.
- *
- * **Cached ASTs are shared across calls and across users, so every consumer must
- * treat them as strictly read-only.** Both walks ({@link isSupportedNode} and
- * {@link evaluateNode}) only read; neither annotates or rewrites nodes.
- *
- * Nothing about this cache is ever logged — its keys are expression text, which
- * can carry tenant PII.
+ * Bounded with FIFO eviction, because expressions are untrusted tenant data and
+ * the panel is long-lived; entries are inserted only after
+ * {@link parseExpression}'s empty/length gates, so every key is at most
+ * {@link MAX_EXPRESSION_LENGTH} characters. Parse failures are cached too (as
+ * `undefined`, read back with `has`), or an ungrammatical expression re-parses
+ * per member. Cached ASTs are shared across calls and users, so every consumer
+ * treats them as strictly read-only. Nothing here is ever logged: the keys are
+ * expression text, which can carry tenant PII.
  */
 const parseCache = new Map<string, jsep.Expression | undefined>();
 
@@ -934,10 +806,9 @@ function parseExpression(expression: string): jsep.Expression | undefined {
 /**
  * Truthiness of a resolved value, propagating {@link UNRESOLVED}.
  *
- * An **array is never a truth value** here. `Boolean([])` is `true` in
- * JavaScript, so an empty multi-valued attribute standing alone in a conjunction
- * would read as satisfied — a confident answer drawn from a language rule Okta
- * does not share. It resolves to nothing instead.
+ * An array is never a truth value here: `Boolean([])` is `true` in JavaScript,
+ * so an empty multi-valued attribute in a conjunction would read as satisfied on
+ * a language rule Okta does not share. It resolves to nothing instead.
  */
 function truthiness(result: EvalResult): boolean | Unresolved {
   if (isUnresolved(result) || Array.isArray(result)) return UNRESOLVED;
@@ -954,11 +825,7 @@ function giveUp(reason: RuleUnevaluableReason, options: EvaluationWalkOptions): 
   return UNRESOLVED;
 }
 
-/**
- * {@link giveUp}, for the sites that have always emitted a debug line. Kept
- * separate so attributing the previously-silent give-up sites to the observer
- * does not change what (or how much) this module logs.
- */
+/** {@link giveUp}, for the sites that also emit a debug line. */
 function giveUpLogged(reason: RuleUnevaluableReason, options: EvaluationWalkOptions): Unresolved {
   log.debug('Rule expression not evaluable', { reason });
   return giveUp(reason, options);
@@ -967,19 +834,14 @@ function giveUpLogged(reason: RuleUnevaluableReason, options: EvaluationWalkOpti
 /**
  * Top-level `OktaUser` fields a rule may reference as `user.<name>`.
  *
- * Okta's rule conditions do not distinguish "profile attribute" from "user
- * property" in their syntax — `user.status` and `user.department` are written
- * identically — but this extension's `OktaUser` does, keeping the first group
- * beside `profile` rather than inside it. Reading only `profile` therefore made
- * `user.status == "ACTIVE"` resolve `null == "ACTIVE"` → `false` for **every**
- * user in the org: the evaluator stating with confidence that nobody matches a
- * rule that in fact matches everybody (D-114).
+ * Okta's rule syntax does not distinguish a profile attribute from a user
+ * property — `user.status` and `user.department` are written identically — while
+ * `OktaUser` keeps the first group beside `profile` rather than inside it.
  *
- * Listed explicitly rather than derived, so that adding a field to `OktaUser`
- * that Okta does *not* expose to rule conditions cannot silently become
- * addressable from a tenant-authored expression. `managedBy` and `credentials`
- * are deliberately absent: they are objects, not scalars, and `credentials` in
- * particular is adjacent to material that must never reach an expression.
+ * Listed explicitly rather than derived, so a field Okta does *not* expose to
+ * rule conditions cannot silently become addressable from a tenant-authored
+ * expression. `managedBy` and `credentials` are absent: they are objects, and
+ * `credentials` is adjacent to material that must never reach an expression.
  */
 const USER_TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set([
   'id',
@@ -996,13 +858,10 @@ const USER_TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set([
  * Top-level `OktaUser` fields a rule may name that this evaluator **cannot** read.
  *
  * These exist on Okta's user object but not on the value reaching us: the zod
- * boundary strips `credentials` deliberately (it carries credential material) and
- * does not carry the rest. They are listed rather than left to fall through because
- * of what the fall-through now means — an unlisted name resolves to `null`, the
- * value Okta reports for "this user holds no value" (ADR-0004). That reading is
- * right for a profile attribute nobody filled in and **wrong** here: the org may
- * well hold a value, we simply do not address the field. Answering `null` would be
- * the D-114 mistake in a new place, so these decline instead.
+ * boundary strips `credentials` (credential material) and does not carry the
+ * rest. Listed rather than left to fall through, because the fall-through
+ * resolves to `null` — right for a profile attribute nobody filled in (ADR-0004),
+ * wrong here, where the org may hold a value we simply do not address.
  */
 const USER_FIELDS_NOT_FETCHED: ReadonlySet<string> = new Set([
   'credentials',
@@ -1016,10 +875,9 @@ const USER_FIELDS_NOT_FETCHED: ReadonlySet<string> = new Set([
 /**
  * Narrow one raw attribute value to an operand, or decline.
  *
- * Three outcomes, and the distinction between the first two is the whole point:
- * a scalar resolves; an array resolves as an array (never a joined string); an
- * object resolves to nothing, because `String({})` is `"[object Object]"` and
- * comparing *that* is a confident answer about a value nobody has read.
+ * A scalar resolves; an array resolves as an array, never a joined string; an
+ * object resolves to nothing, because comparing `"[object Object]"` is a
+ * confident answer about a value nobody has read.
  */
 function asOperand(raw: unknown, options: EvaluationWalkOptions): EvalResult {
   // `undefined` alongside `null`: a draft that clears an attribute leaves the key
@@ -1057,15 +915,13 @@ function asOperand(raw: unknown, options: EvaluationWalkOptions): EvalResult {
  * (`user["cost center"]`); `app.*`, `session.*`, a non-literal or nested
  * computed key, and any deeper path are unresolvable.
  *
- * **An absent profile attribute *is* `null`** (ADR-0004). Okta reports a null
- * attribute by omitting it from the profile object — absence is not a gap in what
- * we read, it is the value itself — and Okta EL is SpEL, where `null == 'x'` is
- * `false` and `null != 'x'` is `true`. So absence resolves rather than declining,
- * exactly as an attribute the profile carries explicitly set to `null` always has.
+ * An absent profile attribute *is* `null` (ADR-0004): Okta reports a null
+ * attribute by omitting it, and Okta EL is SpEL, where `null == 'x'` is `false`.
+ * So absence resolves rather than declining.
  *
- * The one absence that still declines is a **top-level** field the response did
- * not carry: that is a fact about our request, not about the org, and it keeps its
- * own reason code so the two can never be conflated.
+ * The one absence that still declines is a top-level field the response did not
+ * carry — a fact about our request, not about the org — which keeps its own
+ * reason code.
  */
 function resolveMember(node: jsep.MemberExpression, options: EvaluationWalkOptions): EvalResult {
   const { object, property } = node;
@@ -1109,9 +965,8 @@ function resolveMember(node: jsep.MemberExpression, options: EvaluationWalkOptio
   if (USER_FIELDS_NOT_FETCHED.has(attributeName)) {
     return giveUp('field-not-fetched', options);
   }
-  // Not on the profile, not a readable top-level field, and not one we know we are
-  // missing: the org holds no value for this name, which is what Okta means by
-  // null. See ADR-0004.
+  // Not on the profile, not a readable top-level field, and not one we know we
+  // are missing: the org holds no value for this name (ADR-0004).
   return null;
 }
 
@@ -1188,16 +1043,14 @@ function evaluateBinary(node: jsep.BinaryExpression, options: EvaluationWalkOpti
 /**
  * Answer one `isMemberOf*` call against the supplied group list.
  *
- * Returns {@link UNRESOLVED} only for reasons that are genuinely unknowable here
- * — no group list, a bad arity, a non-string argument, or a tenant pattern the
- * safe regex engine declined. Otherwise the answer is definite in both
- * directions: finding no matching group is `false`, which is sound precisely
- * because {@link RuleGroupContext} is documented to be the user's complete
- * membership set.
+ * Returns {@link UNRESOLVED} only for genuinely unknowable reasons — no group
+ * list, bad arity, a non-string argument, a declined tenant pattern. Otherwise
+ * the answer is definite in both directions, which is sound only because
+ * {@link RuleGroupContext} is the user's complete membership set.
  *
- * The arguments of a variadic `…Any…` call are an **eager OR**: one matching
- * argument answers `true` even if another declined, and only an all-false pass
- * in which nothing declined answers `false`.
+ * A variadic `…Any…` call's arguments are an eager OR: one match answers `true`
+ * even if another declined; only an all-false pass with no decline answers
+ * `false`.
  */
 function evaluateGroupMembershipCall(
   node: jsep.CallExpression,
@@ -1265,11 +1118,9 @@ function evaluateCall(node: jsep.CallExpression, options: EvaluationWalkOptions)
  * Whether two resolved values are the *same* value, under the same equality
  * discipline {@link evaluateBinary} applies to `==`.
  *
- * Strict and scalar-only: an array operand is never comparable here, because
- * `===` on two arrays is reference equality — a confident "these differ" about
- * collections that may well be identical. Two array branches are therefore not
- * the same value, which is what keeps {@link evaluateConditional} from claiming
- * an answer it has not established.
+ * Strict and scalar-only: `===` on two arrays is reference equality, a confident
+ * "these differ" about collections that may be identical, so two array branches
+ * are never the same value.
  */
 function isSameValue(left: ExprValue, right: ExprValue): boolean {
   if (Array.isArray(left) || Array.isArray(right)) return false;
@@ -1279,18 +1130,13 @@ function isSameValue(left: ExprValue, right: ExprValue): boolean {
 /**
  * Three-valued conditional (`test ? consequent : alternate`).
  *
- * The test goes through the same {@link truthiness} discipline the connectives
- * use — one truthiness for the whole module, and an array is never a truth
- * value — so a resolved test simply selects its branch, and the selected
- * branch's own {@link UNRESOLVED} propagates.
+ * The test goes through the module's one {@link truthiness} discipline, so a
+ * resolved test selects its branch and that branch's {@link UNRESOLVED}
+ * propagates.
  *
- * **An unresolved test does not automatically poison the conditional.** Both
- * branches are evaluated, and if they resolve to the same value the structure
- * has already determined the answer whatever the test would have said. That is
- * the eager posture {@link evaluateAnd}/{@link evaluateOr} already take —
- * `unresolvable || true` is `true` — applied to the one other place where a
- * sub-expression we cannot read does not actually change the result. Anything
- * else stays unresolved: never a guess.
+ * An unresolved test does not automatically poison the conditional: both branches
+ * are evaluated, and if they resolve to the same value the structure has already
+ * determined the answer. Anything else stays unresolved.
  */
 function evaluateConditional(
   node: jsep.ConditionalExpression,
@@ -1345,9 +1191,9 @@ function evaluateNode(node: jsep.Expression, options: EvaluationWalkOptions): Ev
  * Walk an already-parsed AST. Returns {@link UNRESOLVED} for anything outside
  * the allow-list, and never throws.
  *
- * Takes the AST rather than the expression text so callers that also need the
- * {@link canEvaluateAst} gate can parse once and share the tree. **Read-only:**
- * the node may come from {@link parseCache} and be shared with other calls.
+ * Takes the AST rather than the expression text so a caller that also needs the
+ * {@link canEvaluateAst} gate can parse once and share the tree. Read-only: the
+ * node may come from {@link parseCache}.
  */
 function evaluateAst(ast: jsep.Expression, options: EvaluationWalkOptions): EvalResult {
   try {
@@ -1516,11 +1362,9 @@ function canEvaluateAst(ast: jsep.Expression, options: GrammarWalkOptions = {}):
   }
 }
 
-// ---------------------------------------------------------------------------
-// AST seam — for callers that need to explain an expression rather than just
-// evaluate it. Everything below reuses the ONE memoised parse and the ONE
-// allow-list above; none of it parses, and none of it mutates a node.
-// ---------------------------------------------------------------------------
+// AST seam — for callers that explain an expression rather than just evaluate
+// it. Everything below reuses the one memoised parse and the one allow-list
+// above; none of it parses, and none of it mutates a node.
 
 /**
  * Outcome of {@link parseRuleExpression}: the shared AST, or why there isn't one.
@@ -1546,9 +1390,8 @@ export type ParsedRuleExpression =
  * *why* it could not be parsed.
  *
  * Delegates to the same private parser {@link tryEvaluateRuleExpression} uses, so
- * a given expression is handed to jsep at most once no matter how many callers
- * ask for it; the reason is classified afterwards from the input, not by a second
- * parse attempt.
+ * jsep sees a given expression at most once; the reason is classified afterwards
+ * from the input, not by a second parse attempt.
  *
  * @param expression - The rule's condition expression (untrusted Okta data).
  * @returns The shared AST, or a {@link RuleUnevaluableReason} for the failure.
@@ -1570,11 +1413,9 @@ export type RuleNodeSupport =
  * Grammar-gate one already-parsed node, surfacing the reason code the walk would
  * otherwise only have written to a debug line.
  *
- * This is the same allow-list walk {@link tryEvaluateRuleExpression} applies as
- * its grammar gate, exposed so it can be run against a sub-tree instead of a
- * whole expression — a clause-level explainer therefore cannot drift from what
- * the evaluator will actually answer. Pair it with {@link parseRuleExpression} to
- * gate an expression from text.
+ * The same allow-list walk {@link tryEvaluateRuleExpression} applies as its
+ * grammar gate, exposed so it can run against a sub-tree — a clause-level
+ * explainer therefore cannot drift from what the evaluator answers.
  *
  * @param node - A node from {@link parseRuleExpression}. Treated as read-only.
  * @param options - Set `hasGroupContext` when a {@link RuleGroupContext} will be
@@ -1607,9 +1448,8 @@ export type RuleNodeEvaluation =
  * Evaluate one already-parsed node against a user, surfacing {@link UNRESOLVED}
  * as a reason code instead of silently collapsing it.
  *
- * The `resolved: false` case is the {@link UNRESOLVED} sentinel — the module's
- * existing, Kleene-aware "cannot determine" mechanism — reported rather than
- * discarded. A caller must **never** present it as "did not match".
+ * The `resolved: false` case is the {@link UNRESOLVED} sentinel reported rather
+ * than discarded. A caller must never present it as "did not match".
  *
  * @param node - A node from {@link parseRuleExpression}. Treated as read-only.
  * @param options - {@link RuleEvaluationOptions}; the seam for future context.
@@ -1634,9 +1474,8 @@ export function evaluateRuleNode(
 /**
  * {@link RuleMatchOutcome} plus the reason behind an `unevaluable` answer.
  *
- * The companion payload type: `RuleMatchOutcome` stays a bare 3-string union
- * (it is pinned by many callers and tests), and this discriminated union carries
- * the detail alongside it. `reasonCode` is reachable **only** on the
+ * `RuleMatchOutcome` stays a bare 3-string union; this discriminated union
+ * carries the detail alongside it. `reasonCode` is reachable only on the
  * `unevaluable` arm, so no caller can read a reason off a real match.
  */
 export type RuleMatchResult =
@@ -1648,10 +1487,9 @@ export type RuleMatchResult =
  * Evaluate an already-parsed rule condition, with the reason for an
  * `unevaluable` answer.
  *
- * Applies the same two **independent** gates as {@link tryEvaluateRuleExpression}:
- * the grammar gate, then the "did it reduce to a boolean?" gate. They stay
- * separate on purpose — `user.department`, `"Engineering"` and
- * `String.toUpperCase(user.department)` are all fully allow-listed yet are not
+ * Applies the same two independent gates as {@link tryEvaluateRuleExpression}:
+ * the grammar gate, then "did it reduce to a boolean?". They stay separate
+ * because `user.department` and `"Engineering"` are allow-listed yet are not
  * conditions, and collapsing the gates would report them as `no-match`.
  *
  * @param ast - A node from {@link parseRuleExpression}. Treated as read-only.
@@ -1681,10 +1519,9 @@ export function evaluateParsedRule(
  * {@link tryEvaluateRuleExpression} with the reason code attached.
  *
  * Returns exactly the same outcome as `tryEvaluateRuleExpression` for every
- * input — a test table pins that agreement — and adds the payload the UI needs
- * to say *why* it cannot tell ("needs group context") rather than a bare
- * "cannot evaluate". Like that function it will **never** answer `no-match` for
- * an expression it merely failed to understand.
+ * input — a test table pins that agreement — and adds the payload the UI needs to
+ * say *why* it cannot tell. Like that function it never answers `no-match` for an
+ * expression it merely failed to understand.
  *
  * @param expression - The rule's condition expression (untrusted Okta data).
  * @param user - The user to evaluate the condition against.

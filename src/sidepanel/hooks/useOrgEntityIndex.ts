@@ -1,58 +1,21 @@
 /**
  * @module sidepanel/hooks/useOrgEntityIndex
- * @description The Home tab's one read of the background-owned org snapshot
- * (ADR-0040): an id → entity lookup over groups, rules and apps, plus the
- * app-group assignments the snapshot card joins against.
+ * @description The panel's one read of the background-owned org snapshot: an
+ * id → entity lookup over groups, rules and apps, a local name search over the
+ * same rows, and the app-group assignments the snapshot card joins against. Every
+ * answer here costs zero requests.
  *
- * Home asks the org two questions, and this hook is the single place either is
- * answered from:
+ * The mount belongs to exactly one owner,
+ * {@link module:sidepanel/contexts/OrgEntityIndexContext} in `App`, which is the
+ * only caller of {@link useOrgEntityIndexSource}; surfaces read the published value
+ * through `useOrgEntityIndex`. A second mount would double four IndexedDB reads and
+ * four `snapshotUpdated` listeners (`I-033`).
  *
- * - **"What is `00gFAKE…`?"** — the jump bar resolving a pasted id. Groups,
- *   rules and apps are already stored locally, so the answer costs **zero
- *   requests**; only a miss falls through to Okta.
- * - **"How big is this org?"** — the snapshot card's counts, which are
- *   `rows.length` over the same three collections, plus the sub-counts joined
- *   from them and from `appGroups`.
- * - **"What is called `eng`?"** — {@link OrgEntityIndex.searchByName}, the same
- *   zero-request answer for a name that `lookup` gives for an id. Added for the
- *   ⌘K palette, which searches names rather than resolving pasted ids.
- *
- * `appGroups` is the one collection here that is not an entity kind: nothing
- * resolves to an app-group assignment, and {@link OrgEntityIndex.lookup} never
- * looks in it. It is mounted here anyway because it is read for the same reason
- * and at the same moment as the other three, and a second hook reading it would
- * open a second IndexedDB read and register a second broadcast listener for one
- * number.
- *
- * Both are served from one mount. Two hooks each calling `useOrgSnapshot` for
- * the same collection would open two IndexedDB reads and register two
- * `snapshotUpdated` listeners for one answer, so the collections are read here
- * and the consumers take what they need.
- *
- * ## One mount, enforced by a provider
- *
- * That invariant used to be a convention, and the convention broke: Home mounted
- * this hook and the ⌘K palette mounted a second one, which is eight reads and
- * eight listeners for one org's four collections (`I-033`). So the mount now
- * belongs to exactly one owner —
- * {@link module:sidepanel/contexts/OrgEntityIndexContext}, mounted once in `App`
- * — and this module exports it as {@link useOrgEntityIndexSource}, which nothing
- * but that provider may call. Surfaces read the published value through
- * `useOrgEntityIndex`, the provider's hook, so a second mount is now something
- * you have to go out of your way to write.
- *
- * ## `complete` is load-bearing, not decoration
- *
- * A walk that was interrupted leaves real rows behind, and an id that is simply
- * *not in them yet* is indistinguishable from one that does not exist. Serving
- * "no such group" from a partial snapshot is ADR-0040 §7's
- * partial-served-as-complete defect wearing a different hat, so
- * {@link OrgEntityIndex.isAuthoritative} gates every negative answer: a miss on
- * an incomplete collection is `'unknown'`, and the caller spends a request
- * rather than reporting an absence it cannot support.
- *
- * A *positive* hit needs no such gate — a row that is present was returned by
- * Okta, whether or not the walk that fetched it finished.
+ * `complete` is load-bearing: an interrupted walk leaves real rows behind, and an
+ * id not in them yet is indistinguishable from one that does not exist. So
+ * {@link OrgEntityIndex.isAuthoritative} gates every negative answer — a miss on an
+ * incomplete collection is `'unknown'`, and the caller spends a request. A positive
+ * hit needs no gate: the row came from Okta either way.
  */
 import { useCallback, useMemo } from 'react';
 import { useOrgSnapshot, type UseOrgSnapshotResult } from '../cache/useOrgSnapshot';
@@ -66,18 +29,13 @@ import type { RawOktaGroup } from '../components/groups/groupSummary';
 export type IndexedKind = Extract<OktaIdKind, 'group' | 'rule' | 'app'>;
 
 /**
- * The one fact a rule row can state for free, and the one an admin looking up a
- * rule most often wants: is it actually running?
+ * Whether a rule is actually running, as the secondary line of its jump-result row.
  *
- * Exhaustive over {@link GroupRuleStatus} rather than a two-way ternary (D-085).
- * The old `status === 'INACTIVE' ? 'Paused' : 'Active'` had no arm for `INVALID`
- * and so defaulted a rule Okta can no longer evaluate into the *Active* label —
- * the most confidently wrong thing a search result can say about a rule that
- * places nobody. Neither existing word fits it: nobody paused it, and it is not
- * running. The word comes from {@link ruleStatusBadge}, the one place that names
- * a rule's status, so a broken rule reads *Broken* here and on its card alike;
- * `ACTIVE`/`INACTIVE` keep the sentence-case wording this surface has always
- * used, since a jump result is prose, not a badge.
+ * Exhaustive over {@link GroupRuleStatus}, never a two-way ternary (D-085): a
+ * ternary has no arm for `INVALID` and defaults a rule Okta can no longer evaluate
+ * into *Active*. The word for `INVALID` comes from {@link ruleStatusBadge}, the one
+ * place that names a rule's status; `ACTIVE`/`INACTIVE` keep this surface's
+ * sentence-case prose wording.
  *
  * @param status - The rule's status exactly as Okta reported it.
  * @returns The secondary line for the rule's jump-result row.
@@ -108,11 +66,10 @@ export interface IndexedEntity {
    */
   secondary?: string;
   /**
-   * An app row's Okta `name` — the app *type* key (`oidc_client`,
-   * `salesforce`), which {@link name} deliberately hides behind the human
-   * label. Only `kind: 'app'` rows carry it, and only when the snapshot row
-   * reported one; it exists because the Admin Console's app route is
-   * `/admin/app/{appName}/instance/{id}` and cannot be built from the id.
+   * An app row's Okta `name` — the app type key (`oidc_client`, `salesforce`),
+   * which {@link name} hides behind the human label. Only `kind: 'app'` rows carry
+   * it, and only when the snapshot row reported one. The Admin Console's app route
+   * is `/admin/app/{appName}/instance/{id}`, which cannot be built from the id.
    */
   appName?: string;
 }
@@ -142,15 +99,10 @@ export interface OrgEntityIndex {
   /**
    * Search one collection by name, locally.
    *
-   * The zero-request half of a *name* search, the way {@link lookup} is the
-   * zero-request half of an id resolution. It scans the same flattened
-   * {@link IndexedEntity} rows `lookup` returns, so a group found by name and a
-   * group found by id are the same row with the same fallbacks — there is no
-   * second place that decides what an app is called.
-   *
-   * Deliberately returns rows and nothing else: it cannot report absence. A
-   * collection whose walk never finished still matches what it has, and it is
-   * the caller's job to say so — see {@link isAuthoritative}.
+   * Scans the same flattened {@link IndexedEntity} rows {@link lookup} returns, so
+   * a row found by name and one found by id carry the same fallbacks. Returns rows
+   * and nothing else: it cannot report absence, because a collection whose walk
+   * never finished still matches what it has — see {@link isAuthoritative}.
    *
    * @param kind - Which collection to scan.
    * @param query - Case-insensitive substring of the entity's name. Blank
@@ -185,7 +137,7 @@ export interface UseOrgEntityIndexSourceOptions {
   targetTabId: number | null;
   /**
    * When `false` the store is still read and broadcasts still tracked, but no
-   * sync is issued — a hidden tab must not drive org-wide traffic (ADR-0018).
+   * sync is issued — a hidden tab must not drive org-wide traffic.
    */
   enabled?: boolean;
 }
@@ -210,10 +162,9 @@ function appName(app: OktaAppListItem): string {
 /**
  * Index one org's groups, rules and apps from the local snapshot.
  *
- * **Call this from `OrgEntityIndexProvider` and nowhere else.** It is the mount:
- * four `useOrgSnapshot` reads and four `snapshotUpdated` listeners. A surface
- * that wants the index reads the provider's published value with
- * `useOrgEntityIndex` — see
+ * Call this from `OrgEntityIndexProvider` and nowhere else: it is the mount, four
+ * `useOrgSnapshot` reads and four `snapshotUpdated` listeners. Surfaces read the
+ * provider's published value with `useOrgEntityIndex` — see
  * {@link module:sidepanel/contexts/OrgEntityIndexContext}.
  *
  * @param options - See {@link UseOrgEntityIndexSourceOptions}.
@@ -308,10 +259,9 @@ export function useOrgEntityIndexSource({
 
   const lookup = useCallback(
     (kind: OktaIdKind, id: string): LocalLookup => {
-      // Users are deliberately not in the snapshot: ADR-0040 §5 keeps the
-      // largest and most personal collection in the org out of local storage.
-      // So a user id is always 'unknown' here and always costs one request —
-      // stated rather than silently returning a miss.
+      // Users are not in the snapshot — the largest and most personal collection
+      // stays out of local storage — so a user id is always 'unknown' here and
+      // always costs one request, stated rather than returned as a miss.
       if (kind === 'user') return { status: 'unknown' };
 
       const byId = kind === 'group' ? groupsById : kind === 'rule' ? rulesById : appsById;
@@ -322,10 +272,9 @@ export function useOrgEntityIndexSource({
     [groupsById, rulesById, appsById, isAuthoritative],
   );
 
-  // Memoized because the published value is now shared: `useOrgFigures`,
-  // `useHomeReports`, `useEntitySearchSources` and `useJumpResolver` all memoize
-  // on the index object, and a fresh literal per provider render would re-derive
-  // in four hooks for every unrelated re-render of the shell.
+  // Memoized because the published value is shared: four consumer hooks memoize on
+  // the index object, so a fresh literal per provider render would re-derive in all
+  // four for every unrelated re-render of the shell.
   return useMemo(
     () => ({ lookup, searchByName, isAuthoritative, groups, rules, apps, appGroups }),
     [lookup, searchByName, isAuthoritative, groups, rules, apps, appGroups],

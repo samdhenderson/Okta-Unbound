@@ -2,11 +2,9 @@
  * @module sidepanel/hooks/useExportTab.snapshot.test
  * @description Tests for the snapshot row-acquisition arm of the Export tab hook.
  *
- * Pins the branch ADR-0065 puts here and nowhere else: a snapshot-sourced
- * descriptor is resolved from the mounted collections, issues nothing, and does
- * not get to publish an answer its collections cannot support. `canExport`
- * false is what removes the Download control from the tab — a verb whose result
- * cannot be trusted is a verb with no wire (ADR-0039).
+ * A snapshot-sourced descriptor resolves from the mounted collections, issues
+ * nothing, and cannot publish an answer those collections do not support.
+ * `canExport: false` removes the Download control from the tab.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';

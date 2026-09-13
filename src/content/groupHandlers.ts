@@ -1,13 +1,8 @@
 /**
  * @module content/groupHandlers
- * @description Group-oriented message handlers for the content script.
- *
- * Covers resolving the current group's info (URL/DOM/API fallback chain). Every
- * network call routes through the same-origin fetch primitive; Okta responses are
+ * @description Resolves the current page's group via a URL/DOM/API fallback chain.
+ * Network calls route through `content/apiRequest`; Okta responses are
  * zod-validated at the boundary.
- *
- * @see `content/apiRequest` for the transport primitive.
- * @see `content/index` for message routing.
  */
 
 import type { MessageResponse, GroupInfo } from '../shared/types';
@@ -46,7 +41,6 @@ export async function handleGetGroupInfo(): Promise<MessageResponse<GroupInfo>> 
     let groupName = extractGroupNameFromPage();
     log.debug('Extracted groupName from page', { found: Boolean(groupName) });
 
-    // Fallback: fetch from API if not found in DOM
     if (!groupName) {
       log.debug('Fetching group name from API');
       try {

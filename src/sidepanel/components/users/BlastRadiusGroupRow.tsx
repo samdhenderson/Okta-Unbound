@@ -4,37 +4,17 @@
  * predicted to do to the user's membership of it, and — with equal standing —
  * what it declines to predict, and why.
  *
- * ## Three kinds, three glyphs, three palettes, three sentences
+ * `added` is `success`, `removed` is `warning` (a consequence to flag, not a
+ * failure that occurred), and `not-predicted` is **neutral**: painting a withheld
+ * prediction `danger` would restate in colour what {@link withheldReasonText}'s
+ * sentences carefully avoid saying.
  *
- * `added` is `success`, `removed` is `warning`, and
- * `not-predicted` is **neutral**. That last one is the load-bearing choice:
- * `ClauseLedger` already settled that a clause this panel declines to
- * evaluate is *not evaluated*, never *failed*, and painting a withheld
- * prediction `danger` would restate in colour exactly what
- * {@link withheldReasonText}'s sentences carefully avoid saying. A removal is
- * `warning` rather than `danger` for the neighbouring reason: losing access is a
- * consequence to flag, not a failure that has occurred.
+ * The visible label asserts the prediction — `Added` / `Removed`. `not-predicted`
+ * is the one place this component declines to say anything, and it always names
+ * why.
  *
- * ## The label asserts the prediction
- *
- * The visible label is `Added` / `Removed`: the row states what the edit does to
- * the membership rather than qualifying it. `not-predicted` remains the one
- * place this component declines to say anything, and it always names why.
- *
- * ## The marker is a status, not a control
- *
- * A `role="img"` span with a label, borrowing the silhouette of a chip without
- * being interactive — the pattern `ComparisonAttributeRow`'s `=`/`≠` marker
- * established. It carries its own accessible name because it is the row's only
- * statement of the verdict: the `Eyebrow` above the block is a section label,
- * and a row read out of that context must still say what it means.
- * `not-predicted` wears the `?` that `membershipVerdict` uses for every hedged
- * badge, so a reader who has learned it on the Groups pane already knows it here.
- *
- * ## Security
- *
- * Group names and rule names are end-user-controllable tenant data. They are
- * rendered through React's escaping only, and **nothing in this module logs**.
+ * The marker is a status, not a control: a `role="img"` span carrying its own
+ * accessible name, because it is the row's only statement of the verdict.
  */
 import React, { useId } from 'react';
 import { Badge, Button, ListRow } from '../shared';
@@ -47,9 +27,8 @@ import type { GroupEffect, GroupEffectKind } from '../../../shared/membership/bl
 /** Props for {@link BlastRadiusGroupRow}. */
 export interface BlastRadiusGroupRowProps {
   /**
-   * The predicted effect on one group, straight from
-   * `BlastRadiusReport.groups`. Its `groupName`, `ruleName` and
-   * `blockingRuleName` are untrusted — render only.
+   * The predicted effect on one group, straight from `BlastRadiusReport.groups`.
+   * Its `groupName`, `ruleName` and `blockingRuleName` are untrusted.
    */
   effect: GroupEffect;
   /**
@@ -59,11 +38,8 @@ export interface BlastRadiusGroupRowProps {
    */
   cascade?: readonly CascadeLine[];
   /**
-   * Whether the cascade panel is open.
-   *
-   * Owned by the report rather than this row: the groups/rules pill switch
-   * unmounts every row, so local state would silently collapse an open panel on
-   * a switch.
+   * Whether the cascade panel is open. Owned by the report rather than this row:
+   * the groups/rules pill switch unmounts every row.
    */
   expanded?: boolean;
   /** Toggle the panel. Absent, no trigger renders — a verb with no handler is omitted. */
@@ -80,10 +56,7 @@ interface KindPresentation {
   readonly markerClass: string;
 }
 
-/**
- * Effect kind → presentation. `not-predicted` is deliberately **neutral** — see
- * the module header.
- */
+/** Effect kind → presentation. `not-predicted` is **neutral**. */
 const kindPresentation: Record<GroupEffectKind, KindPresentation> = {
   added: {
     label: 'Added',
@@ -111,18 +84,12 @@ const bucketTitle: Record<MembershipBucket, string> = {
 };
 
 /**
- * Why a prediction was withheld — one complete sentence per reason, each naming
- * the honest cause rather than implying "nothing happens".
+ * Why a prediction was withheld — one complete sentence per reason. The reason
+ * code is the engine's; the prose is the UI's, since `blastRadiusTypes` ships no
+ * copy.
  *
- * The reason code is the engine's; the prose is the UI's, kept here because
- * `blastRadiusTypes` ships no copy on purpose. Module-private: a component file
- * that also exports a helper breaks fast refresh, and the sentences are asserted
- * through the rendered row rather than by importing the table.
- *
- * @param effect - The withheld effect. `blockingRuleName` is interpolated where
- *   the reason names a specific rule.
- * @returns A complete sentence, always — including for an effect that somehow
- *   arrives without a reason code.
+ * @returns A complete sentence, always — including for an effect that arrives
+ *   without a reason code.
  */
 function withheldReasonText(effect: GroupEffect): string {
   switch (effect.withheldReason) {
@@ -137,11 +104,9 @@ function withheldReasonText(effect: GroupEffect): string {
     case 'rule-unevaluable-after':
       return 'Another rule targeting this group could not be evaluated here, so we cannot say the membership ends.';
     case 'rule-inactive':
-      // Deliberately does not say "inactive": this reason fires whenever no
-      // candidate rule is ACTIVE, and since D-085 that set includes INVALID —
-      // a rule Okta can no longer evaluate, which nobody chose to pause. The
-      // engine's `active` boolean collapses the two, so the honest sentence
-      // names both. Distinguishing them needs a reason code of its own (D-101).
+      // Does not say "inactive": this reason fires whenever no candidate rule is
+      // ACTIVE, and that set includes INVALID — a rule nobody chose to pause. The
+      // engine's `active` boolean collapses the two (D-101).
       return 'Okta is not applying this rule — it is deactivated or no longer evaluable — so it grants nothing either way.';
     case 'app-mastered-group':
       return 'This group is managed by its application, not by group rules.';
@@ -151,11 +116,9 @@ function withheldReasonText(effect: GroupEffect): string {
 }
 
 /**
- * The row's explanatory line: what moved, or why we declined to say.
- *
- * `ruleName` is set by the engine **iff** exactly one rule is implicated, so an
- * effect without one is a genuinely multi-rule (or rule-less) case and says so,
- * rather than naming whichever rule happened to sort first.
+ * The row's explanatory line: what moved, or why we declined to say. `ruleName` is
+ * set by the engine **iff** exactly one rule is implicated, so an effect without
+ * one is a genuinely multi-rule (or rule-less) case and says so.
  */
 function effectSentence(effect: GroupEffect): string {
   const count = effect.contributingRuleIds.length;
@@ -176,13 +139,8 @@ function effectSentence(effect: GroupEffect): string {
 }
 
 /**
- * One group's predicted effect, as a bordered `<li>`.
- *
- * Sits in a `space-y-(--sp-rung)` list (ADR-0029's default separator pattern,
- * spaced through the ADR-0048 role), so the row owns its own border and adds no
- * divider of its own.
- *
- * @param props - See {@link BlastRadiusGroupRowProps}.
+ * One group's predicted effect, as a bordered `<li>`. It sits in a
+ * `space-y-(--sp-rung)` list, so it owns its border and adds no divider.
  */
 const BlastRadiusGroupRow: React.FC<BlastRadiusGroupRowProps> = ({
   effect,
@@ -191,12 +149,10 @@ const BlastRadiusGroupRow: React.FC<BlastRadiusGroupRowProps> = ({
   onToggle,
 }) => {
   const presentation = kindPresentation[effect.kind];
-  // Only a withheld row shows how Okta credits the membership today: it is the
-  // fact that makes "we are not predicting this" legible.
+  // Only a withheld row shows how Okta credits the membership today.
   const bucket = effect.kind === 'not-predicted' ? effect.currentBucket : undefined;
 
-  // Never the group id: a DOM id built from untrusted Okta data is a selector
-  // waiting to break, the reason `GroupMembershipRow` gives at its own.
+  // Never the group id: a DOM id built from untrusted Okta data is a hazard.
   const disclosureId = useId();
   const discloses = Boolean(cascade?.length) && onToggle !== undefined;
 
@@ -206,12 +162,9 @@ const BlastRadiusGroupRow: React.FC<BlastRadiusGroupRowProps> = ({
       density="compact"
       body={
         discloses ? (
-          /*
-            `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the
-            panel collapses to zero height with no JS measurement and stays
-            mounted while closed — held out of the tab order and the
-            accessibility tree by `inert`.
-          */
+          /* `.disclose` animates `grid-template-rows` 0fr→1fr, so the panel
+             collapses with no JS measurement and stays mounted, held out of the
+             tab order by `inert`. */
           <div
             id={disclosureId}
             className="disclose"

@@ -3,61 +3,29 @@
  * @description Group-membership attribution heuristic — the app's single
  * *client-side* classifier, and the **fallback** attribution path.
  *
- * Okta's API does not directly say whether a user was placed in a group by a
- * group rule or added manually, so `analyzeMemberships` infers it. This is the
- * unified, exclusion-aware heuristic shared by `UsersTab` and
- * `hooks/useUserMemberships.ts` (which powers `UserOverview` and the user
- * comparison). It DOES consult rule exclusion lists: a user on the exclusion
- * list of every rule targeting a group is treated as a manual (DIRECT) add.
- * It ALSO evaluates each targeting rule's condition against the user
- * (`shared/ruleEvaluator`): when every condition can be evaluated client-side
- * and none matches, the user must have been added by hand, so the membership is
- * DIRECT. Only when some condition is unevaluable does the legacy coarse
- * heuristic apply, and the result is then labelled `inferred` or `ambiguous`.
+ * Okta's API does not say whether a user was placed in a group by a rule or
+ * added by hand, so `analyzeMemberships` infers it: it honours rule exclusion
+ * lists, and it evaluates each targeting rule's condition against the user
+ * (`shared/ruleEvaluator`). Only when some condition is unevaluable does the
+ * coarse heuristic apply, and the result is labelled `inferred` or `ambiguous`.
  *
- * ## "Single source of truth" is now **conditional** — read this before relying on it
+ * **It is the source of truth only where Okta itself said nothing.** The group
+ * path (`shared/membership/groupSource`) reads Okta's own
+ * `_embedded['group-rules']` first, and that answer outranks this module; the
+ * user path has no such embed, so this module is all that screen knows. The
+ * contract `shared/membership/attributionParity.test.ts` pins: the two paths
+ * agree whenever `readEmbeddedGroupRules` returns `unknown`, and where it does
+ * not, the difference is **provenance**, carried beside the attribution
+ * (`RuleMemberCounts.oktaAttributedCount`) rather than inside it.
  *
- * There are two attribution mechanisms in the app, not one, and they do not
- * cover the same ground (ADR-0020):
- *
- * - The **group** path (`shared/membership/groupSource`) reads Okta's own
- *   `_embedded['group-rules']` first. When Okta answers — `rules` or the
- *   positive `no-rules` — that answer *outranks this module entirely*.
- * - The **user** path (`sidepanel/hooks/useUserMemberships`) has no such source:
- *   `GET /api/v1/users/{id}/groups` carries no attribution embed, so this module
- *   is the whole of what that screen knows.
- *
- * So this module is the single source of truth **only where Okta itself said
- * nothing**. The contract that replaces the old unconditional claim, and the one
- * `shared/membership/attributionParity.test.ts` pins, is:
- *
- * > For a given user and group, the two paths produce the **same** verdict
- * > whenever `readEmbeddedGroupRules` returns `unknown`. Where it does not, the
- * > group path is Okta-asserted, the user path is client-evaluated, and the
- * > difference is **provenance** — which the UI states rather than hides.
- *
- * Provenance is deliberately *not* a fourth {@link MembershipAttribution} value.
- * Attribution answers "how strong is the evidence?"; provenance answers "who
- * produced it?", and the two compose rather than nest. It is already carried
- * beside the attribution — `RuleMemberCounts.oktaAttributedCount` vs
- * `clientAttributedCount` on the group path — and that is where it belongs.
- *
- * ## What `exact` does and does not promise
- *
- * `exact` means *exact given the inputs supplied* — it is not a claim about
- * Okta's own books. Two input gaps can make a truthful-looking `exact` wrong,
- * and both are the caller's responsibility, not this module's:
- *
- * 1. **An incomplete rule inventory.** Classifying against a partial (or empty)
- *    rule list makes every group look untargeted, i.e. `DIRECT` / `exact`. A
- *    caller that failed to load the org's rules must report
- *    {@link unclassifiedMemberships} instead of calling this function.
- * 2. **An incomplete user profile.** `shared/ruleEvaluator` resolves an absent
- *    profile attribute to `null`, which compares as a definitive `no-match`
- *    rather than `unevaluable`. Feed this function the full profile.
+ * **`exact` means exact given the inputs supplied**, not a claim about Okta's
+ * books. Two caller-side gaps can make one wrong: a partial rule inventory makes
+ * every group look untargeted (use {@link unclassifiedMemberships} instead), and
+ * a partial user profile resolves an absent attribute to `null`, which compares
+ * as a definitive `no-match` rather than `unevaluable`.
  *
  * Any change to the classification behavior belongs in its own commit with the
- * characterization assertions flipped — do not "improve" it here.
+ * characterization assertions flipped.
  */
 
 import type {
@@ -94,13 +62,9 @@ export interface AttributionSemantics {
 }
 
 /**
- * How each attribution class is to be acted on.
- *
- * A `Record` keyed by {@link MembershipAttribution} on purpose: it is one of the
- * two exhaustive tables (the other is
- * `sidepanel/components/groups/memberSourceBuckets.ATTRIBUTION_BUCKET`) that
- * make widening the union a compile error instead of a silent fall-through into
- * the confident branch.
+ * How each attribution class is to be acted on. A `Record` keyed by
+ * {@link MembershipAttribution} so widening the union is a compile error rather
+ * than a silent fall-through into the confident branch.
  */
 const ATTRIBUTION_SEMANTICS: Record<MembershipAttribution, AttributionSemantics> = {
   exact: { evidence: 'fact', namesRules: true },
@@ -111,7 +75,6 @@ const ATTRIBUTION_SEMANTICS: Record<MembershipAttribution, AttributionSemantics>
 /**
  * How to act on one attribution class — see {@link AttributionSemantics}.
  *
- * @param attribution - The classification's attribution label.
  * @returns Its evidence kind and whether its rules may be named as the source.
  */
 export function attributionSemantics(attribution: MembershipAttribution): AttributionSemantics {
@@ -122,7 +85,6 @@ export function attributionSemantics(attribution: MembershipAttribution): Attrib
  * Whether an attribution is a deduction rather than a fact — i.e. whether a
  * caller must present it as unconfirmed.
  *
- * @param attribution - The classification's attribution label.
  * @returns `true` for every guessing class, `false` only for `exact`.
  */
 export function isDeducedAttribution(attribution: MembershipAttribution): boolean {
@@ -130,10 +92,10 @@ export function isDeducedAttribution(attribution: MembershipAttribution): boolea
 }
 
 /**
- * Whether an attribution licenses naming the rules it carries as the membership's
- * source (crediting them in a per-rule tally, deep-linking them as "added by").
+ * Whether an attribution licenses naming the rules it carries as the
+ * membership's source — crediting them in a tally, deep-linking them as
+ * "added by".
  *
- * @param attribution - The classification's attribution label.
  * @returns `true` when each carried rule is at least a plausible source.
  */
 export function attributionNamesRules(attribution: MembershipAttribution): boolean {
@@ -144,17 +106,11 @@ export function attributionNamesRules(attribution: MembershipAttribution): boole
  * Whether `userId` is explicitly excluded from a rule. Excluded users are not
  * affected by the rule even if they otherwise match its conditions.
  *
- * Reads **both** shapes a rule can arrive in, because the two attribution paths
- * do not agree on one. A raw Okta rule carries its exclusions under
- * `conditions.people.users.exclude`; a formatted rule
- * (`shared/ruleUtils.formatRuleForDisplay`, the only shape the user path ever
- * sees) carries them as {@link MembershipRule.excludedUserIds}. Reading only the
- * raw field is what let this function answer `false` for every cache-served
- * rule, so an explicitly-excluded user was still attributed to the rule that
- * excludes them (D-048).
+ * Reads **both** shapes a rule can arrive in: a raw Okta rule carries its
+ * exclusions under `conditions.people.users.exclude`, and a formatted rule (all
+ * the user path ever sees) carries {@link MembershipRule.excludedUserIds}.
  *
  * @param rule - The rule, raw or formatted.
- * @param userId - The user being attributed.
  * @returns `true` when the rule names this user in its exclusion list.
  */
 function isUserExcludedFromRule(rule: MembershipRule, userId: string): boolean {
@@ -168,22 +124,15 @@ function isUserExcludedFromRule(rule: MembershipRule, userId: string): boolean {
 }
 
 /**
- * Whether a rule excludes the user by **group** — `conditions.people.groups.exclude`.
- *
- * The sibling of {@link isUserExcludedFromRule}, and it had no reader at all:
- * the field was typed on `RuleConditions` and consulted by nothing, so a user
- * inside an excluded group was credited to the very rule that excludes them.
- * Same two shapes for the same reason — a formatted rule carries
- * {@link MembershipRule.excludedGroupIds}, a raw one carries `conditions`.
+ * Whether a rule excludes the user by **group** —
+ * `conditions.people.groups.exclude`. Reads both rule shapes for the same reason
+ * {@link isUserExcludedFromRule} does.
  *
  * **Answerable only with a group context.** Without the user's complete group
- * list there is no way to tell "not in any excluded group" from "we do not know
- * which groups they are in", and the second must not be reported as the first.
- * So a caller with no context gets `false` — the rule is not *established* to
- * exclude them — and the evaluation that follows is where the uncertainty is
- * reported, exactly as before this function existed.
+ * list, "not in any excluded group" cannot be told from "we do not know which
+ * groups they are in", so a caller with no context gets `false` and the
+ * evaluation that follows reports the uncertainty.
  *
- * @param rule - The rule, raw or formatted.
  * @param groups - The user's complete group list, or `undefined`.
  * @returns `true` when the user is in a group the rule excludes.
  */
@@ -202,16 +151,11 @@ function isUserExcludedByGroup(
 }
 
 /**
- * Either exclusion route: the rule names this user, or names a group they are in.
- *
- * Exported because the comparison's access-cause classifier asks the same
- * question of the same rules, and kept its own copy that read only
- * `conditions.people.users.exclude` — so every cache-served `FormattedRule`
- * answered `false` there, which is precisely the defect D-048 removed from this
- * module. Two implementations of "does this rule exclude them" is two answers.
+ * Either exclusion route: the rule names this user, or names a group they are
+ * in. Exported so the comparison's access-cause classifier asks this question
+ * through one implementation rather than keeping its own.
  *
  * @param rule - The rule, raw or formatted.
- * @param userId - The user being attributed.
  * @param groups - The user's complete group list, or `undefined` when the caller
  *   has none; the group route is then not answerable and is not claimed.
  * @returns `true` when the rule is established to exclude this user.
@@ -225,23 +169,15 @@ export function isUserExcluded(
 }
 
 /**
- * Legacy coarse scorer, used only for candidate rules whose conditions could not
- * be evaluated.
+ * Coarse scorer, used only for candidate rules whose conditions could not be
+ * evaluated. Returns every candidate whose referenced user attribute values
+ * appear as a lowercased substring of its own condition text — crude, and the
+ * only positive evidence this heuristic can produce. When it produces none, the
+ * caller must not treat the first array element as an answer.
  *
- * Returns **every** candidate whose referenced user attributes have values that
- * appear (as a lowercased substring — this is deliberately crude) in that
- * candidate's own condition text. That is the only positive evidence this
- * heuristic can produce; when it produces none, the caller must not pretend the
- * first array element is an answer.
- *
- * Callers must pass only rules the evaluator did **not** already rule out: a
- * definitive `no-match` outranks any amount of substring coincidence, and
- * scoring such a rule would credit a rule proven not to apply.
- *
- * @param rules - Candidate rules, already filtered to exclusions and `no-match`.
- * @param user - The user being attributed.
- * @returns The candidates with positive scoring evidence, in input order.
- *   Possibly empty.
+ * @param rules - Candidate rules, already filtered to exclusions and `no-match`;
+ *   a definitive `no-match` outranks any amount of substring coincidence.
+ * @returns The candidates with positive scoring evidence, possibly empty.
  */
 function scoreCandidateRules(rules: MembershipRule[], user: OktaUser): MembershipRule[] {
   return rules.filter((rule) => {
@@ -282,21 +218,15 @@ const direct = (): Classification => ({
 });
 
 /**
- * The honest answer for a set of groups that could **not** be classified at all,
- * because the inputs the classifier needs were unavailable.
+ * The answer for groups that could **not** be classified, because the inputs the
+ * classifier needs were unavailable. Use it instead of calling
+ * {@link analyzeMemberships} with a partial rule list, which would come back
+ * `DIRECT`/`exact` — a fact claim manufactured out of a failed fetch.
  *
- * The failure mode this exists to prevent: calling {@link analyzeMemberships}
- * with an empty or partial rule list. Every group then looks untargeted and
- * comes back `DIRECT` with `attribution: 'exact'` — a *fact* claim ("this person
- * was added by hand") manufactured out of a failed rules fetch. `UNKNOWN` plus
- * `ambiguous` is the vocabulary's sanctioned way to say "not classified"
- * (see {@link MembershipAttribution}), and every consumer already renders it as
- * an absence of an answer rather than as an answer.
+ * `UNKNOWN` plus `ambiguous` is the vocabulary's way to say "not classified".
+ * Callers must not cache the result as an analysis: it describes the load that
+ * failed, not the org.
  *
- * Callers must not cache the result as if it were an analysis — it describes the
- * load that failed, not the org.
- *
- * @param groups - The user's groups, exactly as fetched.
  * @returns One unclassified {@link GroupMembership} per group, in input order.
  */
 export function unclassifiedMemberships(groups: OktaGroup[]): GroupMembership[] {
@@ -312,22 +242,13 @@ export function unclassifiedMemberships(groups: OktaGroup[]): GroupMembership[] 
 export interface MembershipAnalysisOptions {
   /**
    * The user's **complete** group list, which turns every `isMemberOf*` clause
-   * and every group-based rule exclusion from an unevaluable shrug into a real
-   * verdict.
+   * and every group-based rule exclusion from unevaluable into a real verdict.
    *
-   * ## Opt-in on purpose — never derived from the `groups` argument
-   *
-   * It would be tempting to build this from the `groups` this function is
-   * already given, and for the user-detail path that is exactly the right list.
-   * But `shared/membership/groupSource` and `shared/membership/memberSourceIndex`
-   * both call this function with a **one-group** array — they are classifying one
-   * member of one group, not a person's whole access — and deriving a context
-   * there would turn every other group that member belongs to into a confident
-   * "they are not in it". A wrong answer where there is currently an honest
-   * unevaluable.
-   *
-   * So the caller states it, and only a caller holding the whole set may. Omit it
-   * rather than passing a subset; see {@link RuleGroupContext}.
+   * **Never derived from the `groups` argument.** `groupSource` and
+   * `memberSourceIndex` call this with a one-group array — one member of one
+   * group, not a person's whole access — so deriving a context there would turn
+   * every group that member belongs to into a confident "they are not in it".
+   * Omit it rather than passing a subset; see {@link RuleGroupContext}.
    */
   readonly groups?: RuleGroupContext;
 }
@@ -335,7 +256,7 @@ export interface MembershipAnalysisOptions {
 /**
  * Classify each of a user's groups as `RULE_BASED` or `DIRECT`.
  *
- * Heuristics, in order:
+ * The ladder, in order:
  * 1. `APP_GROUP`s are always application-managed → `RULE_BASED`, no rule,
  *    `attribution: 'exact'`.
  * 2. A group with no targeting ACTIVE rule → `DIRECT` (`exact`).
@@ -356,13 +277,10 @@ export interface MembershipAnalysisOptions {
  *
  * Only case 6 guesses, and it says which kind of guess it made.
  *
- * @param groups - The user's groups (raw Okta group objects).
- * @param rules - Candidate group rules to attribute memberships to.
- * @param user - The user whose memberships are being analysed.
  * @param options - See {@link MembershipAnalysisOptions}. Supplying `groups` is
  *   what lets an `isMemberOf*` rule be answered rather than deferred.
  * @returns One {@link GroupMembership} per input group, annotated with the
- *   evidence behind its classification and (when rule-based) the attributed
+ *   evidence behind its classification and, when rule-based, the attributed
  *   rules.
  */
 export function analyzeMemberships(
@@ -384,12 +302,9 @@ export function analyzeMemberships(
 }
 
 /**
- * The per-group decision behind {@link analyzeMemberships}, split out so the
- * six branches read as one ordered list instead of six early returns threading
- * the group object through.
- *
- * Logging here is reason codes and identifiers only — never condition text,
- * group names, or resolved profile values.
+ * The per-group decision behind {@link analyzeMemberships}. Logging here is
+ * reason codes and identifiers only — never condition text, group names, or
+ * resolved profile values.
  */
 function classify(
   group: OktaGroup,
@@ -471,10 +386,9 @@ function classify(
     return { membershipType: 'RULE_BASED', rules: scored, attribution: 'inferred' };
   }
 
-  // Nothing scored. A single surviving candidate is still evidence — nothing
-  // else could have granted the membership. Several are not: naming one would be
-  // array order dressed up as an answer, so carry the whole candidate set and
-  // say plainly that it is unresolved.
+  // Nothing scored. A single surviving candidate is still evidence; several are
+  // not, so carry the whole candidate set and report it unresolved rather than
+  // dressing array order up as an answer.
   const attribution: MembershipAttribution = unevaluated.length === 1 ? 'inferred' : 'ambiguous';
   log.debug(
     `Group ${group.id}: RULE_BASED (${unevaluated.length} unevaluable candidate(s), evidence: ${attribution === 'inferred' ? 'sole-candidate' : 'none'})`,

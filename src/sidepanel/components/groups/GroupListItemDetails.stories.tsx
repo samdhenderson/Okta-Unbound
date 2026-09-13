@@ -54,8 +54,7 @@ const meta = {
         component:
           "The preview a group row reveals when its chevron is expanded — the untruncated description, the copyable group id, Okta's own timestamps, the push mappings, and the member-source legend *if* one is already cached.\n\n" +
           'Deliberately a preview and not a second detail view: nothing here fetches, and every field shown is already on the loaded `GroupSummary`. Anything that costs a request lives in the full Group Detail view, which the row body opens.\n\n' +
-          "**A push target is named, or its name is stated as missing.** A mapping's `appName` is optional, and this panel used to fall back to printing the raw `appId` in the name's own slot — an opaque `0oa…` that read as though it *were* the app's name. A named mapping is now a shared `EntityLink` (opens the app, copies its id); an un-named one says \"App name not loaded\" beside the raw id in the identifier register.\n\n" +
-          '**Related internals:** [EntityLink](?path=/docs/shared-entitylink--docs)',
+          'A push target is named, or its name is stated as missing: a named mapping renders as an `EntityLink`, an un-named one says "App name not loaded" beside its raw id. The id is never printed in the name\'s own slot.',
       },
     },
   },
@@ -86,11 +85,7 @@ type Story = StoryObj<typeof meta>;
 /** Description, id and timestamps, with no push mappings on the record. */
 export const Default: Story = {};
 
-/**
- * A push mapping whose app came back named. The app opens from the chip, and the
- * copy control names the *id* rather than the app — two apps can share a label,
- * and several mappings can share this panel.
- */
+/** A push mapping whose app came back named: it opens from the chip, and the copy control names the id. */
 export const NamedPushTarget: Story = {
   args: { group: { ...baseGroup, pushMappings: [namedMapping] } },
   play: async ({ canvasElement }) => {
@@ -102,13 +97,7 @@ export const NamedPushTarget: Story = {
   },
 };
 
-/**
- * The same mapping with **no `appName`**. The gap is stated rather than papered
- * over with the id, the id itself is copyable, and the app still **opens** — a
- * valid id is a valid destination whether or not a name came with it (I-017).
- * The stated absence stays un-chipped: a chip is a proven answer, and this is not
- * one.
- */
+/** The same mapping with no `appName`: the gap is stated, the id stays copyable, and the app still opens. */
 export const UnnamedPushTarget: Story = {
   args: { group: { ...baseGroup, pushMappings: [unnamedMapping] } },
   play: async ({ canvasElement }) => {
@@ -117,10 +106,8 @@ export const UnnamedPushTarget: Story = {
     await expect(
       canvas.getByRole('button', { name: `Copy application id ${unnamedMapping.appId}` }),
     ).toBeInTheDocument();
-    // Retargeted (ADR-0022): the old assertion was that nothing claimed to open an
-    // app whose name was never resolved — the capability gap I-017 closed. What still
-    // holds, and is what I-003 cared about, is that the id is never presented as a
-    // name; the "App name not loaded" assertion above pins that.
+    // A valid id is a valid destination even with no name attached, and the
+    // control says so rather than presenting the id as the app's name.
     await expect(
       canvas.getByRole('button', {
         name: `App name not loaded — open app ${unnamedMapping.appId}`,
@@ -147,11 +134,7 @@ export const AppSourcedGroup: Story = {
   },
 };
 
-/**
- * A cached member-source split, rendered as the legend. Absent from every other
- * story on purpose: computing one costs a paginated walk per group, so the row
- * shows a meter only when the answer is already banked.
- */
+/** A cached member-source split, rendered as the legend; the row shows a meter only when the answer is already banked. */
 export const WithMemberSourceBreakdown: Story = {
   args: {
     breakdown: {

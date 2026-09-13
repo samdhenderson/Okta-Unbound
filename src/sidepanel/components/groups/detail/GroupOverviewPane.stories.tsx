@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import GroupOverviewPane from './GroupOverviewPane';
 import type { MemberSourceBreakdown } from '../../../../shared/membership/groupSource';
 import type { GroupSummary } from '../../../../shared/types';
@@ -58,15 +58,13 @@ const meta = {
       description: {
         component:
           "The Group Detail view's landing pane: verdict tiles, each a derived claim, that " +
-          'drill into the tab that answers it. Presentational only — every figure is a re-read ' +
-          'of state `GroupDetailView` already computes; this pane issues no fetch of its own.\n\n' +
-          'A tile never restates a fact `PageHeader` already owns (name, id, member count, rule ' +
-          'count, timestamps — ADR-0032). A fact that has not loaded yet is **omitted**, never a ' +
-          'zero: the membership-source tile renders a call-to-action until the gated analysis has ' +
-          'run, the Access and Rules tiles are simply absent until their automatic reads resolve, ' +
-          'and the app-push tile only exists when the group carries at least one mapping — never a ' +
-          '"0 mappings" card.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs)',
+          'drill into the tab that answers it. Presentational only — every figure re-reads ' +
+          'state `GroupDetailView` already computes, and the pane issues no fetch of its ' +
+          'own.\n\n' +
+          'A tile never restates a fact `PageHeader` already owns, and a fact that has not ' +
+          'loaded is omitted rather than shown as zero: the Access and Rules tiles are absent ' +
+          'until their reads resolve, and the app-push tile exists only when the group carries ' +
+          'at least one mapping.',
       },
     },
   },
@@ -108,21 +106,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Nothing has loaded yet: the membership-source tile shows its call-to-action
- * (never a fake number), and the Access/Rules tiles are simply absent while
- * their automatic reads are still in flight. The membership-source tile's
- * `idle` state is the minority case in practice — `GroupDetailView`
- * auto-runs that analysis for any group at or under `AUTO_LOAD_MEMBER_CAP`
- * (1,000 members) on open with no click; `idle` only persists for a larger
- * group or a disconnected Okta tab. The other tiles' loading states here are
- * unaffected by that cap since they never gated on it.
+ * Nothing has loaded yet: the membership-source tile shows its call-to-action and the
+ * Access/Rules tiles are absent. Pressing the tile routes to the tab that answers it.
  */
-export const NotAnalyzed: Story = {};
+export const NotAnalyzed: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /Where membership comes from/i }));
+    await expect(args.onNavigate).toHaveBeenCalledWith('members');
+  },
+};
 
-/**
- * Every read has resolved and the group has a live push mapping: all four
- * tiles render, each a derived claim rather than a header fact restated.
- */
+/** Every read resolved and a live push mapping: all four tiles render. */
 export const AllTilesLoaded: Story = {
   args: {
     group: groupWithPush,
@@ -139,13 +134,7 @@ export const AllTilesLoaded: Story = {
   },
 };
 
-/**
- * A confirmed "grants nothing, reaches nowhere, all-manual" group, never
- * pushed to an app. Every count here is a real, loaded zero — not the
- * omitted-until-loaded state `NotAnalyzed` shows — and the push tile is
- * absent because `pushMappings` is empty, never rendered as a "0 mappings"
- * card.
- */
+/** A confirmed all-manual group: real loaded zeros, and no push tile at all. */
 export const Empty: Story = {
   args: {
     group: groupWithoutPush,

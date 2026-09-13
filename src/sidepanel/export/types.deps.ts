@@ -3,10 +3,9 @@
  * @description Runtime API dependencies the Export tab hands to descriptor factories.
  *
  * `search-to-select` descriptors need a live "search for the parent entity"
- * function (search groups, search apps). Rather than couple descriptors to
- * `coreApi`, the Export tab assembles this thin {@link ExportApiDeps} object from
- * `useOktaApi` and passes it to {@link module:sidepanel/export/registry.buildRegistry}.
- * Descriptors receive only what they need — no Chrome-runtime plumbing.
+ * function. The Export tab assembles this thin object from `useOktaApi` and
+ * passes it to {@link module:sidepanel/export/registry.buildRegistry}, so a
+ * descriptor never touches `coreApi` or Chrome-runtime plumbing.
  */
 
 import type { EntityContextOption } from './types';

@@ -7,9 +7,8 @@
  * `maxRows` cap, cancellation between pages, transport-failure surfacing, the
  * cheap first-page `countRows` probe, and `runExport`'s catalog-ordered CSV
  * projection + filename + fire-and-forget audit write. The transport
- * (`CoreApi`), the CSV download, and the audit store are mocked; the real lenient
- * `oktaUserListItemSchema` drives validation so the tests exercise the true
- * boundary contract.
+ * (`CoreApi`), the CSV download, and the audit store are mocked; validation runs
+ * against the real `oktaUserListItemSchema`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createExportEngineOperations } from './exportEngine';

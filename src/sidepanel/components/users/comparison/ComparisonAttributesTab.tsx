@@ -1,69 +1,26 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonAttributesTab
- * @description The comparison's fourth dimension: what is *different about these
- * two people*, attribute by attribute, in the admin's own categories and order.
+ * @description What is different about these two people, attribute by attribute, in the admin's own categories and order.
  *
- * Groups and apps answer "who has what access". Neither answers the question an
- * admin actually arrives with when two people have different access, and the
- * attributes are the evidence group rules read — so an attribute diff is very
- * often the whole explanation.
+ * Borrows `ComparisonDiffTab`'s chrome — filter pills, a search field, one
+ * bordered container of `divide-y` `<li>` rows — and departs from it in two
+ * places: cells carry **values, not checkmarks**, and rows group under category
+ * eyebrows in the admin's configured order, exactly as the Profile pane groups
+ * them. {@link ComparisonAttributeRow} holds the row itself.
  *
- * ## It borrows `ComparisonDiffTab`'s chrome, and departs from it in three places
+ * Hidden differences are disclosed, never dropped: `hiddenDifferences` is stated
+ * above the list with a control that reveals those rows inline, each marked
+ * `Hidden`. A hidden row carrying a draft is listed whether or not the
+ * disclosure is open, so collapsing it cannot take an edit off screen while
+ * leaving it in the patch.
  *
- * The chrome is deliberately the same: filter pills, a search field, and one
- * bordered container whose rows are separated by `divide-y divide-neutral-100`
- * (ADR-0029's second sanctioned separator pattern, for a dense table-like
- * surface — the rows are `<li>` and carry no card border of their own, so this is
- * not a `ListRow` surface). {@link ComparisonAttributeRow} holds the row itself,
- * including the three-track parity strip and the equality marker.
+ * Either user's profile is editable from here (controls in
+ * {@link ComparisonAttributesToolbar}, cells from `useProfileEdit`, joined to a
+ * row by bare attribute `name`). The verdicts, ordering and pill counts describe
+ * what Okta holds, never the form.
  *
- * What differs from the groups/apps list, and why:
- *
- * 1. **The cells carry values, not checkmarks.** Set membership is a yes/no;
- *    `department` is a string, and "both users have a department" is not the fact
- *    an admin needs.
- * 2. **Rows group under category eyebrows**, in the admin's configured order with
- *    Uncategorized last, exactly as the Profile pane groups them. Two different
- *    groupings from one config would be a bug an admin could never explain.
- *
- * ## Hidden differences are disclosed, never dropped
- *
- * The display config can hide an attribute, and the one it hides may be the one
- * explaining an access gap. A comparison that silently omitted it would be worse
- * than no comparison, so {@link ComparisonAttributesTabProps.hiddenDifferences}
- * is stated above the list with a control that reveals the hidden rows inline,
- * each marked as hidden. The admin's configuration is still honoured by default;
- * it is just never allowed to be invisible.
- *
- * ## Editable, per side, without the marker following the typing
- *
- * Either user's profile can be edited from here — which user is right is exactly
- * what a value diff leaves the admin to decide, so the affordance has to work in
- * both directions. The controls live in {@link ComparisonAttributesToolbar}, one
- * cluster per user and each naming its user; the per-attribute cells come from a
- * {@link module:sidepanel/hooks/useProfileEdit} instance per side and are joined
- * to a row by the bare attribute `name`. `AttributeParityRow` is unchanged and
- * stays a derived fact about a pair of users — nothing here edits one in place.
- *
- * The prior-state capture and audit entry that used to make this "a separate
- * change" now exist: `useProfileEdit` records every write through
- * {@link module:shared/undoManager} and `ProfileSaveModal` restates every change
- * first. What has **not** changed is the arithmetic — the verdicts, the ordering
- * and the three pill counts still describe what Okta holds, never the form.
- *
- * ## A dirty hidden row is shown whether or not hidden rows are revealed
- *
- * A row the config hides can be revealed, edited, and then the disclosure
- * collapsed again — at which point the edit would be on screen nowhere and still
- * in the patch. Any row carrying a draft on either side is therefore listed
- * regardless of the disclosure, still marked `Hidden`.
- *
- * ## Security
- *
- * Attribute names, labels and values are end-user-controllable tenant data and
- * frequently PII, as are the rule names in a chip's tooltip. They are rendered
- * through React's escaping only — `dangerouslySetInnerHTML` and hand-built HTML
- * are banned — and **nothing in this module logs**.
+ * Attribute names, labels and values are untrusted tenant data and frequently
+ * PII: rendered through React's escaping, never logged.
  */
 import React, { useMemo, useState } from 'react';
 import { EmptyState, Eyebrow } from '../../shared';
@@ -82,9 +39,7 @@ export interface ComparisonAttributesTabProps {
   comparedName: string;
   /**
    * The config-visible rows from `attributeParityRows`, already ordered
-   * differences-first, then the config's order, then A–Z. **Never re-sorted
-   * here** — the ordering is the pure module's decision, and one of the two
-   * counts would otherwise disagree with the list.
+   * differences-first, then the config's order, then A–Z. **Never re-sorted here.**
    */
   rows: readonly AttributeParityRow[];
   /** Rows the config hides, kept whole so this surface can reveal them on demand. */
@@ -104,9 +59,8 @@ export interface ComparisonAttributesTabProps {
    */
   ruleReads: Record<string, string[]>;
   /**
-   * The context user's editor, from `useComparisonProfileEdit`. Absent leaves
-   * the left column read-only — which is what every non-editing host, and every
-   * story of this tab that is about the diff rather than the editing, passes.
+   * The context user's editor, from `useComparisonProfileEdit`. Absent leaves the
+   * left column read-only.
    */
   contextEdit?: ComparisonEditSide;
   /** The compared user's editor. Same contract as `contextEdit`. */
@@ -126,8 +80,7 @@ const isDifference = (verdict: AttributeVerdict): boolean =>
 
 /**
  * Group rows into the admin's categories, in the admin's order, Uncategorized
- * last. Empty blocks are dropped — a category the admin defined but filed nothing
- * into is not a finding, and an empty heading would read as one.
+ * last. Empty blocks are dropped: an empty heading would read as a finding.
  */
 function buildBlocks(
   rows: readonly AttributeParityRow[],
@@ -183,13 +136,9 @@ const ComparisonAttributesTab: React.FC<ComparisonAttributesTabProps> = ({
     return names;
   }, [contextCells, comparedCells]);
 
-  // Revealed rows join the list in their own categories rather than in a separate
-  // block: an attribute's category is a fact about the attribute, not about
-  // whether it happens to be hidden, and a second block would file the same
-  // attribute in two places.
-  //
-  // A hidden row holding a draft is listed either way. Collapsing the disclosure
-  // over one would take the edit off screen without taking it out of the patch.
+  // Revealed rows join the list in their own categories, never a separate block:
+  // an attribute's category is a fact about the attribute, not about whether it
+  // is hidden. A hidden row holding a draft is listed either way.
   const listed = useMemo(
     () =>
       revealHidden
@@ -267,10 +216,9 @@ const ComparisonAttributesTab: React.FC<ComparisonAttributesTabProps> = ({
                       comparedName={comparedName}
                       showApiNames={config.showApiNames}
                       readers={config.showRuleChips ? ruleReads[row.name] : undefined}
-                      // Joined by the bare attribute name, which is the key the
-                      // parity row, the display config, the rule reads and both
-                      // editors already share. Undefined — the read-only case —
-                      // whenever that column is not editing.
+                      // Joined by the bare attribute name, the key the parity
+                      // row, the config, the rule reads and both editors share.
+                      // Undefined whenever that column is not editing.
                       contextCell={contextCells?.[row.name]}
                       comparedCell={comparedCells?.[row.name]}
                     />

@@ -1,35 +1,16 @@
 /**
  * @module sidepanel/components/shared/ClauseLedger
- * @description Explains a rule condition against one user as a **tree**, not a
- * flattened clause list — `explainRuleExpression`'s `tree` projection rendered
- * with its `&&`/`||` structure intact, so a nested `isMemberOfAnyGroup(...) ||
- * (user.department == "Engineering" && user.title != "Intern")` reads as the
- * grouping the tenant actually wrote rather than three flattened rows that lose
- * which alternative goes with which.
+ * @description Explains a rule condition against one user as a tree —
+ * `explainRuleExpression`'s `tree` projection rendered with its `&&`/`||`
+ * structure intact, so nested alternatives keep their grouping.
  *
- * The component family is `ClauseLedger`/`ClauseLedgerBranch`/
- * `ClauseLedgerClause`/`GroupReferenceChip`/`RawExpressionWell`. It replaced the
- * flat row-per-clause `groups/detail/ClauseChecklist`, which no longer exists;
- * {@link module:sidepanel/components/users/MembershipRuleEvidence} is its sole
- * production adopter.
+ * A clause the evaluator could not resolve renders neutrally with a
+ * plain-language reason, never the `danger` treatment reserved for a clause that
+ * resolved to `false`; the raw view likewise prints the reason rather than
+ * rounding "cannot tell" to `false`.
  *
- * ## `not-evaluated` is never a failure
- *
- * A clause the evaluator could not resolve renders neutrally, with a
- * plain-language reason. It never borrows the `danger` treatment reserved for a
- * clause that genuinely resolved to `false`.
- *
- * ## Raw view never rounds "cannot tell" to `false`
- *
- * The raw-expression footer states `true`, `false`, or — for an unevaluable
- * expression — the reason sentence in its place. It never prints `false` for a
- * condition nobody could evaluate (`docs/claims.md`).
- *
- * ## Security
- *
- * `expression` and every value the tree carries are untrusted, end-user-
- * controllable tenant data (rule text and Okta profile attributes). Rendered
- * through React's escaping only; this module logs nothing.
+ * `expression` and every value the tree carries are untrusted tenant data,
+ * rendered through React's escaping only; this module logs nothing.
  */
 import React from 'react';
 import StableWidth from './StableWidth';
@@ -46,26 +27,20 @@ import type { OktaUser } from '../../../shared/types';
 export interface ClauseLedgerProps {
   /**
    * The rule's condition expression — untrusted Okta rule text. Callers read it
-   * through the same fallback every consumer of this module uses
-   * (`rule.conditionExpression || rule.conditions?.expression?.value || ''`).
+   * as `rule.conditionExpression || rule.conditions?.expression?.value || ''`.
    */
   expression: string;
   /** The user the condition is explained against. Their profile values drive every leaf. */
   user: OktaUser;
   /**
    * The user's **complete** group list — turns every `isMemberOf*` clause from a
-   * neutral "not evaluated" into a real pass/fail. **Omit it rather than
-   * passing a subset**: see {@link UseClauseLedgerOptions.groupContext} for why
-   * a partial list is worse than none.
+   * neutral "not evaluated" into a real pass/fail. Omit it rather than passing a
+   * subset; see {@link UseClauseLedgerOptions.groupContext}.
    */
   groupContext?: RuleGroupContext;
   /** Cap on the clause rows / tree leaves. Defaults to the explainer's own default. */
   maxClauses?: number;
-  /**
-   * Names group ids the {@link groupContext} cannot — see
-   * {@link UseClauseLedgerOptions.resolveGroupName} for the two-source merge
-   * this feeds.
-   */
+  /** Names group ids the {@link groupContext} cannot. Feeds a two-source merge in {@link UseClauseLedgerOptions.resolveGroupName}. */
   resolveGroupName?: GroupNameResolver;
   /** Initial state of the raw/tree toggle. Defaults to `false` (tree view). */
   defaultShowRaw?: boolean;
@@ -112,13 +87,9 @@ const LedgerSummary: React.FC<{ summary: RuleExplanationSummary }> = ({ summary 
 };
 
 /**
- * The raw-expression view toggle.
- *
- * §3 exception (`docs/components.md`): this copies `FilterToggle`'s raw-button
- * pattern rather than reusing it. `FilterToggle` hardcodes a funnel glyph and an
- * applied-filter count badge, neither of which fits a plain view toggle with no
- * icon in the shared registry that reads as "raw text" — so the shape is copied,
- * not the component.
+ * The raw-expression view toggle. Copies `FilterToggle`'s shape rather than
+ * reusing it, because `FilterToggle` hardcodes a funnel glyph and a filter-count
+ * badge (a §3 exception, `docs/components.md`).
  */
 const RawToggleButton: React.FC<{ pressed: boolean; onToggle: () => void }> = ({
   pressed,
@@ -142,14 +113,6 @@ const RawToggleButton: React.FC<{ pressed: boolean; onToggle: () => void }> = ({
  * Explains one rule condition against one user as a tree: the counts sentence
  * and whole-rule verdict, a raw/tree view toggle, and either the nested
  * `&&`/`||` structure or the raw EL text.
- *
- * @example
- * ```tsx
- * <ClauseLedger
- *   expression={rule.conditionExpression || rule.conditions?.expression?.value || ''}
- *   user={user}
- * />
- * ```
  */
 const ClauseLedger: React.FC<ClauseLedgerProps> = ({
   expression,

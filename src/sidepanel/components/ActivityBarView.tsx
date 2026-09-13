@@ -2,83 +2,24 @@
  * @module sidepanel/components/ActivityBarView
  * @description Pure presentation of the unified activity bar.
  *
- * Renders the merged scheduler + operation state ({@link ActivityView}) as one
- * fixed bottom bar with a deliberately STABLE layout: the identity cluster, the
- * standing slot and the action area are always mounted, so values coming and
- * going swap text in place instead of adding and removing DOM (which is what
- * made the old two-bar design reflow). All state comes in as props; timers and
- * context wiring live in {@link useActivityBar}.
+ * Renders merged scheduler + operation state ({@link ActivityView}) as one fixed
+ * bottom bar with a **stable layout**: the identity cluster, the standing slot and
+ * the action area are always mounted, so values coming and going swap text in place
+ * instead of adding and removing DOM. All state arrives as props; timers and context
+ * wiring live in {@link useActivityBar}. Expanded, it is one header row, then the
+ * operation ledger, the reset timeline, and the bucket rack.
  *
- * The bar collapses to a condensed line — status, rate-limit and a
- * processed/progress tally, and **no bars at all** ({@link CondensedBar}). That
- * toggle is offered at **every** width: the bar is docked chrome, and a wide
- * panel having room for the full row is not a reason to deny the reader the
- * space back. `collapsed` comes from the container; this view just renders it.
+ * The bar is `position: fixed`, so it measures itself and publishes `--activity-h`
+ * on the document root — the app scroll root consumes it as bottom padding, which
+ * keeps the reserve from drifting as the bar's height changes. Document root rather
+ * than a scope, because there is exactly one activity bar in the panel.
  *
- * ## The bar publishes its own height
- *
- * It is `position: fixed`, so it is out of flow and would otherwise sit on top
- * of the last rung of whatever is scrolling behind it — most visibly at the
- * bottom of a long list, where the final row is the one a reader has scrolled
- * all the way down to reach. Rather than have the shell reserve a hard-coded
- * strip of padding that drifts the moment this bar's padding, wrapping or
- * bucket rack changes, the bar measures itself and publishes `--activity-h` on
- * the document root, exactly as `PageHeader` publishes `--header-h` for the
- * sticky stack above. The app scroll root consumes it as bottom padding. One
- * owner, always measured, so the reserve cannot drift.
- *
- * It publishes to the document root rather than to a scope because — unlike a
- * `PageHeader`, of which seven are mounted at once — there is exactly one
- * activity bar in the panel.
- *
- * ## What the expanded bar is, top to bottom
- *
- * One header row, then the operation ledger, then the reset timeline, then the
- * **bucket rack** — every rate-limit family the scheduler is tracking, as
- * parallel lanes of identical geometry (`activity/BucketList`).
- *
- * The header carries two clusters and the actions, and nothing else. On the
- * left, *what is happening*: the status dot, the operation's name (or the
- * scheduler's status), and how far through it we are. On the right, *the
- * standing*: the ETA range while an operation runs, the cooldown countdown while
- * one is armed, and otherwise the number of buckets the rack below is
- * accounting for.
- *
- * Three things used to live between them and no longer do, each for the same
- * reason — the rack says it better:
- *
- * - **Four boxed metric tiles**, then the `Queue · Rate · ETA` line that replaced
- *   them. `Rate` was one org-wide pair standing in for a per-family quantity,
- *   which is the confusion ADR-0059 exists to end; every lane now draws its own.
- *   `Queue` is the sum of the lanes' queued segments. `ETA` moved right.
- * - **The `N done · N active` breakdown.** `done` is `current / total` restated,
- *   and `active` is a scheduler-internal that changes several times a second and
- *   that every lane draws. Only `N failed` survives, because a failure is the one
- *   thing here a reader has to act on.
- * - **The processed tally.** A lifetime counter no decision depends on. It is
- *   still on the condensed line, which is the at-a-glance surface; the expanded
- *   bar's job is detail, and its detail is the rack.
- *
- * ## Motion policy: values animate, layout does not
- *
- * ADR-0008 exists because this bar used to reflow. So the only motion here is on
- * things that cannot move their neighbours: the progress track's `width` and the
- * collapse chevron's `rotate`. Both the busy pulse dot and the progress width
- * carry `.motion-exempt` — they encode live state, so they keep animating under
- * `prefers-reduced-motion`. The rack's lanes do not animate at all: their fills
- * are static and the cooldown hatch is a still pattern, so there is no
- * reduced-motion form to switch to.
- *
- * The condensed and full layouts are deliberately **not** cross-faded into one
- * another. A crossfade needs both trees in the DOM at once, and each tree
- * carries a Cancel button, the collapse toggle and the bar's `role="status"`
- * live region: overlapping them would duplicate two interactive controls in the
- * tab order and announce the bar's state twice, while the two trees' differing
- * heights would move the bar's top edge — the exact reflow ADR-0008 forbids.
- *
- * The bar's own horizontal inset consumes `--sp-gutter` and the gap between its
- * clusters consumes `--sp-inline` (ADR-0048), so the docked band narrows and
- * widens with the same rule the scrolling content follows.
+ * Motion policy: values animate, layout does not. The only motion is the progress
+ * track's `width` and the collapse chevron's `rotate`; the busy dot and progress
+ * width carry `.motion-exempt` because they encode live state. The condensed and
+ * full layouts are not cross-faded — both trees in the DOM at once would duplicate
+ * two controls in the tab order, announce the `role="status"` region twice, and move
+ * the bar's top edge.
  */
 import React, { useRef } from 'react';
 import { Button, IconButton } from './shared';
@@ -132,10 +73,8 @@ const ActivityBarView: React.FC<ActivityBarViewProps> = ({
   // behaviour has always been to drain the whole queue.
   const cancelsEverything = view.operations.length > 1;
 
-  // The right-hand slot answers "when does this end?" while anything is running,
-  // and "what is the rack accounting for?" when nothing is. Ordered by urgency,
-  // and never empty when there is something to say — but deliberately allowed to
-  // be empty on a cold panel, because "0 buckets" is noise, not information.
+  // Answers "when does this end?" while anything is running, and "what is the rack
+  // accounting for?" when nothing is. Empty on a cold panel: "0 buckets" is noise.
   const standing = view.operationActive
     ? (view.eta?.label ?? null)
     : (view.cooldownLabel ?? null) !== null
@@ -155,13 +94,9 @@ const ActivityBarView: React.FC<ActivityBarViewProps> = ({
       >
         <CollapseChevron collapsed={collapsed} />
       </IconButton>
-      {/*
-        `xs` (24px) rather than the strip's `sm` (36px). The bar is docked
-        chrome sitting under the content for the whole session, and its own
-        height is the thing being paid for — a 36px control set the condensed
-        line's floor at 60px. See `Button`'s size docblock, which names this as
-        the second sanctioned use of the recessed tier.
-      */}
+      {/* `xs` (24px) rather than the strip's `sm`: the bar is docked chrome whose
+          own height is the cost, and a 36px control set the condensed line's floor
+          at 60px. `Button`'s size docblock sanctions this use of the recessed tier. */}
       <Button
         variant="danger"
         size="xs"
@@ -229,7 +164,7 @@ const ActivityBarView: React.FC<ActivityBarViewProps> = ({
 
         {/* Standing: when this ends, or — with nothing running — how much of the
             rate-limit surface the rack below is accounting for. One slot, always
-            mounted, so a value arriving never reflows the row (ADR-0008). */}
+            mounted, so a value arriving never reflows the row. */}
         <div
           data-testid="activity-standing"
           className="ms-auto flex shrink-0 items-baseline gap-2 text-neutral-600"

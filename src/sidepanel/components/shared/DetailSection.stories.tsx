@@ -8,10 +8,7 @@ import Input from './Input';
 import EntityLink from './EntityLink';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 
-/**
- * The card-shaped section every detail view is built from — eyebrow heading,
- * optional explanation, optional header slot, body.
- */
+/** The card-shaped section every detail view is built from. */
 const meta = {
   title: 'Shared/DetailSection',
   component: DetailSection,
@@ -21,46 +18,30 @@ const meta = {
     docs: {
       description: {
         component:
-          'White card wrapper for one section of a detail view. Elevation comes from the 1px border alone, per the Odyssey surface model — no drop shadow on cards.\n\n' +
-          'Originally scoped to the Group Detail view; promoted to the shared barrel when the detail pages adopted one layout language, because four other surfaces were hand-rolling near-copies with a drifting eyebrow (`tracking-wider` elsewhere against `tracking-wide` here).\n\n' +
-          '**`title` is optional.** A tab already names its pane, so a section titled "Members" inside a tab labelled "Members" is the tab-level echo of ADR-0032\'s *the header describes the entity; the body must not repeat it*. A tab whose whole body is one section renders it untitled; a tab holding several titles each.\n\n' +
-          "**`band` is a slot, not call-site markup.** Filter chrome has to reach the card's edges to read as chrome rather than as content, and a call site cannot do that from inside a padded body without a negative margin. The card holds the padding boundary; the band sits outside it. `overflow-hidden` is applied only when a band is present, so a section without one keeps the box model it always had.\n\n" +
-          '**What belongs in `actions`:** a verb scoped to *this section\'s data* — a gate button that loads it, a control that mutates it, a count of it. A verb whose object is the whole page belongs in `ActionBar`. The split is not cosmetic: a page-level slot has no view of whether this section is loaded, so putting "Add member" there would let a reader mutate a list still behind its gate.\n\n' +
-          "**`collapsible` is a capability of this card, not a second card.** It lives here rather than in `CollapsibleSection` because that component's *entire header* is one `<button>`, so it can carry a title and a count and nothing else. A section that folds **and** owns a gate button cannot be built there without nesting a button inside a button. Here the trigger is scoped to the heading and `description`/`actions` stay beside it, outside the control. Every disclosure prop is additive — a call site that passes none renders exactly the markup it always did.\n\n" +
-          '**A folded section still answers something.** `summary` is the headline fact, shown while the section is closed. A stack of sections that all start closed is otherwise a column of bare headers, and a reader has to open each one to find out whether it was worth opening. It yields once the section opens — at that point it is a second copy of a number the reader can already see, one line above it.',
+          'White card wrapper for one section of a detail view — eyebrow heading, optional ' +
+          'explanation, optional header slot, body. Elevation comes from the 1px border ' +
+          'alone, per the Odyssey surface model.\n\n' +
+          '`title` is optional: omit it when the surrounding tab already names the content. ' +
+          "`actions` takes a verb scoped to this section's data — a verb whose object is the " +
+          'whole page belongs in `ActionBar`. `band` is a full-bleed slot for filter chrome, ' +
+          'and `summary` is the headline fact a folded section states in place of its body.',
       },
     },
   },
   argTypes: {
-    title: {
-      description:
-        'Section heading, rendered as an uppercase eyebrow `<h2>`. Optional — omit when the surrounding tab already names this content.',
-    },
-    band: {
-      description:
-        "Optional full-bleed band above the body, for a section's filter chrome. Supply contents only; padding, background and separator are the component's.",
-    },
+    title: { description: 'Section heading, rendered as an uppercase eyebrow `<h2>`.' },
+    band: { description: "Full-bleed band above the body, for a section's filter chrome." },
     description: { description: 'Optional one-line explanation under the heading.' },
-    actions: {
-      description:
-        'Optional right-aligned header node (a count badge, a gated action button). Section-scoped verbs only.',
-    },
-    headingId: {
-      description:
-        'Id for the heading element, so a body region can point at it with `aria-labelledby`.',
-    },
+    actions: { description: 'Right-aligned header node. Section-scoped verbs only.' },
+    headingId: { description: "Id for the heading, for a body region's `aria-labelledby`." },
     collapsible: {
-      description:
-        "Fold the body behind the heading. Requires `title` — the heading text is the trigger's accessible name. The body stays mounted while collapsed (`inert`), so it keeps its own state.",
+      description: 'Fold the body behind the heading. Requires `title`; the body stays mounted.',
     },
     defaultOpen: {
       description: 'Whether a `collapsible` section starts expanded. Defaults to `true`.',
     },
     itemCount: { description: 'Optional count rendered as a badge beside the title.' },
-    summary: {
-      description:
-        "The section's headline fact, shown in the header while the section is closed and hidden once it opens, where the body states it better. Ignored on a non-collapsible section.",
-    },
+    summary: { description: "The section's headline fact, shown only while it is closed." },
     children: { description: 'Section body.' },
   },
   args: {
@@ -136,11 +117,7 @@ export const Stacked: Story = {
   ),
 };
 
-/**
- * Untitled — the shape a tab uses when its whole body is one section. The header
- * row is dropped entirely rather than rendered empty, so the body sits at the
- * card's own padding. The tab panel above supplies the accessible name.
- */
+/** Untitled: the shape a tab uses when its whole body is one section. */
 export const Untitled: Story = {
   args: {
     title: undefined,
@@ -153,11 +130,7 @@ export const Untitled: Story = {
   },
 };
 
-/**
- * A full-bleed filter band above the body — search, pills, and whatever else is
- * chrome rather than content. Note the band reaches both card edges and clips
- * against the radius; the body below keeps its own padding.
- */
+/** A full-bleed filter band reaching both card edges; the body below keeps its padding. */
 export const WithBand: Story = {
   args: {
     title: undefined,
@@ -205,10 +178,7 @@ export const TitledWithBand: Story = {
   },
 };
 
-/**
- * The 360px panel floor, which is the width this actually ships at (ADR-0030).
- * The band's controls wrap rather than overflowing the card.
- */
+/** The 360px panel floor: the band's controls wrap rather than overflowing the card. */
 export const NarrowWithBand: Story = {
   args: WithBand.args,
   decorators: [
@@ -220,16 +190,23 @@ export const NarrowWithBand: Story = {
   ],
 };
 
-/**
- * Folded behind its heading. The chevron rotates, the body animates on
- * `grid-template-rows` rather than toggling `display`, and it stays mounted while
- * closed so nothing inside it resets.
- */
+/** Folded behind its heading: the body stays mounted while closed, so nothing resets. */
 export const Collapsible: Story = {
   args: {
     title: 'About this group',
     collapsible: true,
     children: <p className="font-mono text-xs text-neutral-500">00gFAKEGROUP0001</p>,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('button', { name: /about this group/i });
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   },
 };
 
@@ -241,11 +218,7 @@ export const CollapsibleClosed: Story = {
   },
 };
 
-/**
- * The case `CollapsibleSection` cannot express: a section that folds *and* owns a
- * gate button. The trigger is the heading alone, so the `Analyze` button is a
- * sibling of the control rather than nested inside it.
- */
+/** A section that folds and owns a gate button: the trigger is the heading alone. */
 export const CollapsibleWithActions: Story = {
   args: {
     title: 'Attribute spread',
@@ -262,10 +235,7 @@ export const CollapsibleWithActions: Story = {
   },
 };
 
-/**
- * A closed section that still states its headline fact. Without the summary the
- * reader has to open the section to learn whether opening it was worth it.
- */
+/** A closed section that still states its headline fact. */
 export const CollapsibleWithSummary: Story = {
   args: {
     title: 'MFA coverage',
@@ -311,14 +281,7 @@ export const ClosedStack: Story = {
   ),
 };
 
-/**
- * The summary yields to the body. It stands in for the section while folded; once
- * the section is open it would be a second copy of a fact already on screen.
- *
- * Note this is a real unmount of the header line, not a visibility trick — the
- * *body* is the thing that stays mounted while collapsed, so a test that just
- * counted matching text would find both copies either way.
- */
+/** The summary yields to the body: it is unmounted once the section opens, not hidden. */
 export const SummaryYieldsWhenOpened: Story = {
   args: {
     ...CollapsibleWithSummary.args,

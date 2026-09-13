@@ -70,24 +70,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'The same split `MemberSourceMeter` reads out, where the reader can act on it: the bar ' +
-          'for proportion at a glance, and one pill per segment to narrow the member list to the ' +
-          'people in it.\n\n' +
-          '**The bar is not the click target.** "Click a segment to filter" is the obvious reading ' +
-          'of a meter and the wrong control here — at the 360px panel floor a one-member segment ' +
-          'is a `min-w-1` sliver, which is not a button. The pills carry the same colour swatch, ' +
-          'so the mapping stays legible, and each is a full-size target with its own accessible ' +
-          'name and count.\n\n' +
-          'The bar stays `aria-hidden`, as it is in `MemberSourceMeter`: every number it encodes ' +
-          'is printed on the pills beside it, so a screen reader gets the whole answer as text ' +
-          'rather than an unlabelled graphic.\n\n' +
-          'Zero-count segments are dropped rather than drawn as an empty slice or offered as a ' +
-          'pill that would filter to nobody.\n\n' +
-          '**This is the whole readout on the Members tab** — `MemberSourceMeter` is not rendered ' +
-          'beside it, because a legend and a pill row carrying the same numbers is the same fact ' +
-          'twice down a 360px column. So each pill states its bucket, its count *and* its share, ' +
-          'and an aggregated tail says how many rules it folded in — as a line of text, not a ' +
-          '`title`, because a fact nobody can read without hovering is not stated.',
+          'The membership-source split where the reader can act on it: the bar for proportion at a glance, and one full-size pill per segment to narrow the member list. The bar itself is `aria-hidden` and is never the click target — each pill states its bucket, its count and its share as text.\n\n' +
+          'Zero-count segments are dropped rather than offered as a pill that filters to nobody, and an aggregated tail says in words how many rules it folded in.',
       },
     },
   },
@@ -123,20 +107,14 @@ export const MultipleSelected: Story = {
   args: { activeKeys: new Set(['direct', 'unattributed']) },
 };
 
-/**
- * A group nothing has split yet — one rule explains everyone. A single full-width
- * segment still gets its pill, because "all 100 are rule-managed" is an answer.
- */
+/** One rule explains everyone; the single full-width segment still gets its pill. */
 export const SingleSegment: Story = {
   args: {
     segments: [{ ...engineering, count: 100, percent: 100 }],
   },
 };
 
-/**
- * A zero-count segment is dropped entirely, not drawn as an empty slice or offered
- * as a pill that filters to nobody. Only the two non-empty buckets render.
- */
+/** A zero-count segment is dropped entirely: only the two non-empty buckets render. */
 export const DropsEmptySegments: Story = {
   args: {
     segments: [
@@ -153,12 +131,7 @@ export const DropsEmptySegments: Story = {
   },
 };
 
-/**
- * Past the chart ramp's stops the remaining rules fold into `Other rules`. The
- * count of what got folded is printed, never silently truncated — the invariant
- * `memberSourceBuckets` states for the meter, kept here because this is the only
- * readout on the Members tab.
- */
+/** Past the chart ramp's stops the remaining rules fold into `Other rules`, with the folded count printed. */
 export const AggregatedTail: Story = {
   args: {
     segments: [
@@ -182,10 +155,7 @@ export const AggregatedTail: Story = {
   },
 };
 
-/**
- * Every bucket's label and share, as text. The bar above them is `aria-hidden`,
- * so these pills are the entire accessible answer.
- */
+/** Every bucket's label and share as text: the pills are the entire accessible answer. */
 export const StatesEveryShare: Story = {
   play: async ({ canvas }) => {
     await expect(

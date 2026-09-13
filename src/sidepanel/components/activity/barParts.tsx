@@ -3,22 +3,18 @@
  * @description The three pieces the activity bar's condensed and full trees both
  * need: the status dot, the progress track, and the collapse chevron.
  *
- * They live here rather than in `ActivityBarView` because ADR-0008 keeps the two
- * layouts as **separate trees that are swapped, not cross-faded** — so anything
- * common to both is duplicated at the call site unless it is a component. That
- * swap is deliberate and is not to be "fixed": a crossfade needs both trees
- * mounted at once, which would duplicate the Cancel control and the bar's
- * `role="status"` live region, and their differing heights would move the bar's
- * top edge.
+ * The two layouts are separate trees that are **swapped, not cross-faded**, so
+ * anything common to both has to be a component to avoid duplication at the call
+ * site. A crossfade would need both trees mounted at once, duplicating the
+ * Cancel control and the bar's `role="status"` live region.
  */
 import React from 'react';
 import Icon from '../shared/Icon';
 
 /**
- * The bar's live-state dot.
- *
- * `.motion-exempt`: the pulse encodes "the scheduler is busy", not a decorative
- * entrance, so it keeps animating under `prefers-reduced-motion`.
+ * The bar's live-state dot. `.motion-exempt`: the pulse encodes "the scheduler
+ * is busy", not a decorative entrance, so it keeps animating under
+ * `prefers-reduced-motion`.
  */
 export const StatusDot: React.FC<{
   /** Whether to pulse — anything other than fully idle. */
@@ -34,13 +30,10 @@ export const StatusDot: React.FC<{
 );
 
 /**
- * The hairline progress track along the bar's bottom edge.
- *
- * Stays mounted at 0% when idle, so gaining progress never changes the bar's
- * height. `.motion-exempt` for the same reason as the dot; `--dur-tell` because
- * each scheduler tick advances the fill by a fraction of a percent, and over
- * half a second a stream of them blends into one sweep instead of a twitching
- * stub. Width only — the height is fixed, so nothing around it can move.
+ * The hairline progress track along the bar's bottom edge. Stays mounted at 0%
+ * when idle, so gaining progress never changes the bar's height. `--dur-tell`
+ * blends the scheduler's fractional ticks into one sweep instead of a twitching
+ * stub; width only, so nothing around it can move.
  */
 export const ProgressTrack: React.FC<{
   /** Completion, 0–100. */
@@ -62,12 +55,9 @@ export const ProgressTrack: React.FC<{
 );
 
 /**
- * Chevron glyph that points right when collapsed and down when expanded.
- *
- * One glyph rotated rather than two swapped, so the transition is a rotation the
- * eye can follow instead of a substitution it cannot. The glyph itself comes
- * from the `Icon` registry; it is decorative here because the `IconButton` that
- * wraps it carries the accessible name.
+ * Chevron glyph that points right when collapsed and down when expanded — one
+ * glyph rotated, not two swapped. Decorative: the wrapping `IconButton` carries
+ * the accessible name.
  */
 export const CollapseChevron: React.FC<{
   /** Whether the bar is currently condensed. */

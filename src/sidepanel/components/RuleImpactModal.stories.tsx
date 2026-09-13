@@ -62,9 +62,9 @@ const mockEmptySummary: RuleImpactSummary = {
 };
 
 /**
- * D-047: `totalHeldSolely === 0` alone cannot tell "nothing to check this rule
- * against" apart from "checked, and nothing collides" — both `Default`-shape
- * summaries below share that count but must render distinct copy.
+ * `totalHeldSolely === 0` alone cannot tell "nothing to check this rule against" apart
+ * from "checked, and nothing collides" — the two summaries below share the count and
+ * must render distinct copy.
  */
 const targetNoOverlap: TargetGroupImpact = {
   groupId: 'grp4',
@@ -107,10 +107,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'Read-only "what does this rule hold up?" preview for a group rule.\n\n' +
-          "Shows a rule's target groups with live member counts and, crucially, how many members are held by this rule **alone** — nobody else's rule explains their membership. Doubles as the confirmation gate for a deactivation: in `deactivate` mode its footer commits the change. Computation is read-only — see `shared/membership/ruleImpact`.\n\n" +
-          'It used to call that population "lose access" in both modes, which was wrong for the only verb it can perform (D-052): deactivating a rule removes nobody, it merely leaves those members unattributed. Removal exists only on delete, via `removeUsers`, irreversibly.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), [Shared utilities](?path=/docs/internals-shared-utilities--docs)',
+          'Read-only "what does this rule hold up?" preview for a group rule: its target groups with live member counts, and how many members are held by this rule **alone**.\n\n' +
+          'In `deactivate` mode it doubles as the confirmation gate for the deactivation. Deactivating removes nobody — it leaves those members unattributed — so the copy never says they lose access.',
       },
     },
   },
@@ -126,9 +124,7 @@ const meta = {
     onConfirmDeactivate: {
       description: 'Commit the deactivation (only used in `deactivate` mode).',
     },
-    onNavigateToGroup: {
-      description: "Jump to a target group in the Groups tab (reverse of A2's rule deep-link).",
-    },
+    onNavigateToGroup: { description: 'Jump to a target group in the Groups tab.' },
   },
   args: {
     isOpen: true,
@@ -180,9 +176,8 @@ export const LargeSoleHoldList: Story = {
 };
 
 /**
- * D-047: the org genuinely has no other group rules, so there was nothing to
- * check this rule against — distinct from `EvaluatedNoOverlap` below, which
- * reads identically on the stat tile alone (`totalHeldSolely` is 0 either way).
+ * The org has no other group rules, so there was nothing to check this rule against —
+ * distinct from `EvaluatedNoOverlap`, which reads identically on the stat tile alone.
  */
 export const NoOtherRulesInOrg: Story = {
   args: { ruleName: 'Only Rule', summary: mockNoRuleInventorySummary },
@@ -200,9 +195,8 @@ export const NoOtherRulesInOrg: Story = {
 };
 
 /**
- * D-047: other group rules exist and were checked against this one — none of
- * them collide. Same `totalHeldSolely` as `NoOtherRulesInOrg` above, but a
- * different fact, so the copy must not read the same.
+ * Other group rules exist and were checked against this one; none collide. Same
+ * `totalHeldSolely` as `NoOtherRulesInOrg`, a different fact, so different copy.
  */
 export const EvaluatedNoOverlap: Story = {
   args: { summary: mockEvaluatedNoOverlapSummary },

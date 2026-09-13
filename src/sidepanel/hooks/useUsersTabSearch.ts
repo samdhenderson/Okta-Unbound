@@ -2,17 +2,13 @@
  * @module sidepanel/hooks/useUsersTabSearch
  * @description Debounced Okta user search for the Users tab's search box.
  *
- * Owns the query, debounced results and in-flight flag, searching Okta users
- * through the rate-limited scheduler (§8: `makeApiRequest` at `interactive`
- * priority, via `searchUsersRequest`). Unlike the generic {@link useUserSearch},
- * it reports failures through the tab's single merged error channel and clears
- * the selected user / memberships when a fresh search begins, preserving the
- * orchestrator's last-write-wins behavior. Thin wrapper over the shared
- * {@link useDebouncedUserSearch} engine.
+ * A thin wrapper over the shared {@link useDebouncedUserSearch} engine, searching through
+ * the rate-limited scheduler. Unlike the generic {@link useUserSearch}, it reports
+ * failures through the tab's single merged error channel and clears the selected user and
+ * memberships when a fresh search begins.
  *
- * Quirk preserved verbatim from the pre-decomposition inline effect: backspacing
- * to a single character early-returns WITHOUT clearing the on-screen results; only
- * reaching zero characters clears them. See UsersTab.test.tsx §1.
+ * Characterized behaviour: backspacing to a single character early-returns WITHOUT
+ * clearing the on-screen results; only reaching zero characters clears them.
  */
 
 import type { OktaUser } from '../../shared/types';
@@ -48,7 +44,10 @@ interface UseUsersTabSearchOptions {
   enabled?: boolean;
 }
 
-/** Return shape of {@link useUsersTabSearch}. */
+/**
+ * Return shape of {@link useUsersTabSearch}. `setSearchResults` lets the orchestrator
+ * clear or seed the list on auto-load.
+ */
 interface UseUsersTabSearchReturn {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
@@ -58,13 +57,8 @@ interface UseUsersTabSearchReturn {
 }
 
 /**
- * Hook backing the Users tab search box: debounced, tab-scoped user search wired
- * into the orchestrator's merged error channel and selection reset.
- *
- * @param options - See {@link UseUsersTabSearchOptions}.
- * @returns `searchQuery` / `setSearchQuery` (drives the debounced search),
- *   `searchResults` / `setSearchResults` (so the orchestrator can clear or seed
- *   them on auto-load / clear), and `isSearching`.
+ * Hook backing the Users tab search box: debounced, tab-scoped user search wired into the
+ * orchestrator's merged error channel and selection reset.
  */
 export function useUsersTabSearch({
   targetTabId,

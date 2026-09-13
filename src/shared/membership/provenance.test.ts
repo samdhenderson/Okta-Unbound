@@ -1,6 +1,6 @@
 /**
  * Tests for the join between Okta's three-state answer and the additive
- * `provenance` field a membership carries (ADR-0031).
+ * `provenance` field a membership carries.
  *
  * Two things are load-bearing and pinned here:
  *
@@ -10,7 +10,7 @@
  *    them would manufacture a confident "added directly" out of a failed request.
  * 2. **Provenance is additive.** It never rewrites `membershipType`, `rules` or
  *    `attribution`, so nothing that branches on the attribution union changes
- *    behaviour (ADR-0020 §3).
+ *    behaviour.
  *
  * Fixtures use only fake placeholders (`00gFAKE…`, `0prFAKE…`) per CLAUDE.md.
  */
@@ -75,7 +75,7 @@ describe('withMembershipProvenance', () => {
     const proven = withMembershipProvenance(guessed, { state: 'no-rules' });
 
     expect(proven.provenance).toEqual({ source: 'okta', rules: [] });
-    // Additive, per ADR-0020 §3: the classifier's verdict is still readable.
+    // Additive: the classifier's verdict is still readable.
     expect(proven.membershipType).toBe('RULE_BASED');
     expect(proven.attribution).toBe('ambiguous');
     expect(proven.rules).toEqual(guessed.rules);
@@ -139,12 +139,9 @@ describe('membershipSourceLine — a membership Okta answered about', () => {
     // The classifier guessed a rule; Okta says nobody's rule feeds this membership.
     expect(sourceLineLabel(answered)).not.toMatch(/Contractors/);
 
-    // RETARGETED (ADR-0022 §3). This used to assert the guess still read
-    // `^Possible rule:` — but the captions no longer hedge, so a wording check
-    // is no longer what separates the two. Two properties still do, and neither
-    // is a rewording of the other: the deduced line does not credit Okta, and it
-    // does not claim to be proven. Asserting the caption alone would now pass
-    // even if the provenance branch were deleted.
+    // Two properties separate the lines, and neither is a rewording of the
+    // other: the deduced line does not credit Okta, and does not claim to be
+    // proven. Asserting the caption alone would pass with the branch deleted.
     expect(sourceLineLabel(deduced)).toMatch(/Contractors/);
     expect(sourceLineLabel(deduced)).not.toMatch(/Okta confirms/);
     expect(deduced.proven).toBe(false);

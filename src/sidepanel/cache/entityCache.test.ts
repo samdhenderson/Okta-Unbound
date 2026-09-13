@@ -40,8 +40,8 @@ describe('entityCache', () => {
       expect(peekEntry('k')).toEqual({
         data: 'v',
         isFresh: false,
-        // Present since `PeekedEntry` gained a write timestamp; the exact epoch is
-        // not what this case is about. `fetchedAt`'s own behaviour is covered below.
+        // The exact epoch is not what this case is about; `fetchedAt` has its own
+        // cases below.
         fetchedAt: expect.any(Number),
       });
     });
@@ -199,9 +199,8 @@ describe('entityCache', () => {
 
     it('evicts the least recently read entry first', () => {
       // Fake timers, not wall clock: 500 writes can land inside one millisecond,
-      // which would leave every `lastRead` tied and the eviction order decided by
-      // sort stability rather than by recency. Advancing the clock explicitly is
-      // what makes "e/0 was read more recently" true rather than probable.
+      // leaving every `lastRead` tied and the eviction order decided by sort
+      // stability rather than recency.
       vi.useFakeTimers();
       try {
         fill(MAX_ENTRIES);

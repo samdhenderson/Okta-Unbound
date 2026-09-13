@@ -2,33 +2,20 @@
  * @module sidepanel/hooks/useRuleLifecycle
  * @description Activate/deactivate a group rule, with undo + audit logging.
  *
- * Extracted from `RulesTab` during its §7 decomposition. The two flows were
- * near-identical ~120-line blocks; they are unified here behind one
- * `runLifecycle(ruleId, kind)` while preserving the exact audit-entry shape,
- * undo metadata, current-user attribution, and post-mutation reload behavior.
- *
- * @remarks §8: routes through the rate-limited scheduler path — the current-user
+ * Both flows run through one `runLifecycle(ruleId, kind)`: the current-user
  * lookup via the facade's `getCurrentUser()` and the mutation via
- * `activateGroupRule`/`deactivateGroupRule` (both `useOktaApi` ops that post
- * through the background `ApiScheduler`). No direct `chrome.tabs.sendMessage`.
+ * `activateGroupRule`/`deactivateGroupRule`, both scheduler-routed.
  *
- * Audit attribution comes from `coreApi.getCurrentUser()` — the validated,
- * per-tab-cached lookup — and is written verbatim: a resolved admin's email, or
+ * Audit attribution is written verbatim — a resolved admin's email, or
  * `performedBy: null` with `actorResolution: 'unavailable'`. There is no
  * placeholder identity, and an unresolved actor never blocks the rule change
- * (`D-013`/`D-013b`). When it is unresolved the hook also raises
- * {@link UseRuleLifecycleReturn.actorNotice} so the admin is told at the time
- * rather than discovering the gap in a later export (`D-013c`).
+ * (`D-013`/`D-013b`); the hook raises
+ * {@link UseRuleLifecycleReturn.actorNotice} instead, so the gap is not
+ * discovered later in an export (`D-013c`).
  *
- * ## Cache
- *
- * Activating or deactivating a rule changes both that rule's cached `status` and
- * the org-wide snapshot's active/inactive totals. This hook makes no
- * invalidation call of its own: the write layer drops the snapshot as part of the
- * successful `activateGroupRule`/`deactivateGroupRule` write
- * ({@link module:hooks/useOktaApi/ruleWrites}, ADR-0064). Before that, this was
- * the one rule-write path that had never remembered to (`D-095`), which is the
- * whole argument for putting the effect under the write instead of above it.
+ * The write layer drops the org-wide rules snapshot as part of a successful
+ * write ({@link module:hooks/useOktaApi/ruleWrites}), so this hook makes no
+ * invalidation call of its own.
  */
 
 import { useCallback } from 'react';
@@ -46,7 +33,7 @@ const log = createLogger('RulesTab');
 /** Which lifecycle transition to run. */
 type LifecycleKind = 'activate' | 'deactivate';
 
-/** Per-kind copy/action wiring, keeping the two flows byte-faithful to the original. */
+/** Per-kind copy and action wiring for the two lifecycle flows. */
 const LIFECYCLE = {
   activate: {
     auditAction: 'activate_rule' as const,
@@ -96,9 +83,6 @@ interface UseRuleLifecycleReturn {
 /**
  * Build the rule activate/deactivate actions, each logging an undo entry and an
  * audit-trail record and reloading the rule list on success.
- *
- * @param options - See {@link UseRuleLifecycleOptions}.
- * @returns `{ activateRule, deactivateRule }`.
  */
 export function useRuleLifecycle({
   targetTabId,
@@ -106,8 +90,8 @@ export function useRuleLifecycle({
   reload,
   onError,
 }: UseRuleLifecycleOptions): UseRuleLifecycleReturn {
-  // §8: own a useOktaApi slice so both the current-user lookup and the mutation
-  // route through the rate-limited scheduler instead of a direct content call.
+  // Own a useOktaApi slice so both the current-user lookup and the mutation
+  // route through the rate-limited scheduler.
   const { getCurrentUser, activateGroupRule, deactivateGroupRule } = useOktaApi({
     targetTabId: targetTabId ?? null,
   });
@@ -120,21 +104,19 @@ export function useRuleLifecycle({
       const cfg = LIFECYCLE[kind];
       const startTime = Date.now();
       /**
-       * The acting admin, or `null` if the lookup had not run yet when the
-       * catch below built its entry. `getCurrentUser` reports its own failures
-       * as `kind: 'unavailable'` and never throws, so every audit entry below
-       * records what we actually knew.
+       * The acting admin, or `null` if the lookup had not run yet when the catch
+       * below built its entry. `getCurrentUser` never throws; it reports failure
+       * as `kind: 'unavailable'`.
        */
       let actor: Actor | null = null;
 
       try {
         log.debug(`${cfg.gerund} rule:`, ruleId);
 
-        // Resolve the acting admin for audit attribution (validated + per-tab
-        // cached inside the facade; no placeholder identity on failure).
+        // Resolve the acting admin for audit attribution. No placeholder
+        // identity on failure.
         actor = await getCurrentUser();
-        // Tell the admin their identity could not be confirmed, then carry on:
-        // the notice is informational and never gates the mutation (`D-013c`).
+        // Informational only: the notice never gates the mutation (`D-013c`).
         noteActor(actor);
 
         // Find the rule to get its name for undo logging

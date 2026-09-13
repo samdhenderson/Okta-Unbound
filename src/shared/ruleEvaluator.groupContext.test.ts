@@ -1,21 +1,12 @@
 /**
  * The `isMemberOf*` functions, answered against a supplied group list.
  *
- * These were unevaluable for the module's whole life — `group-membership-fn`, "we
- * would need the user's groups". `RuleEvaluationOptions` was built as the seam to
- * close that, and this pins both halves of the bargain:
- *
- * - **With** a group list, the answer is definite in *both* directions. Finding no
- *   match is `no-match`, not "don't know", which is only sound because the option
- *   is documented to carry the user's complete membership set.
- * - **Without** one, nothing changes. Every existing caller keeps the old
- *   behaviour, so upgrading the module cannot silently turn a shrug into a verdict.
- *
- * `isMemberOfGroupNameRegex` was the deliberate exception — unevaluable even with a
- * list, because building a `RegExp` from tenant-authored text hands its author a
- * backtracking lever over the panel's only thread. ADR-0002 kept that ban and
- * answered the function anyway, through the linear-time engine in
- * `shared/rules/safeRegex`; it is pinned separately below, decline included.
+ * Pins both halves of the bargain: with a group list the answer is definite in
+ * both directions, which is sound only because the option carries the user's
+ * complete membership set; without one every call stays
+ * `group-membership-fn` unevaluable. `isMemberOfGroupNameRegex` is pinned
+ * separately below, decline included — it answers through
+ * `shared/rules/safeRegex`, never a `RegExp` built from tenant text.
  */
 import { describe, it, expect } from 'vitest';
 import { tryEvaluateRuleExpression, tryEvaluateRuleExpressionDetailed } from './ruleEvaluator';
@@ -102,10 +93,8 @@ describe('isMemberOf* without a group context', () => {
 
 describe('isMemberOfGroupNameRegex is answered like its siblings', () => {
   it('resolves against the group list instead of refusing', () => {
-    // Was `unevaluable`, under a refusal code of its own, for the module's whole
-    // life. ADR-0002
-    // kept the ban on building a RegExp from tenant text and removed the refusal:
-    // the pattern runs in `shared/rules/safeRegex`, which cannot backtrack.
+    // The pattern runs in `shared/rules/safeRegex`, which cannot backtrack, so
+    // the function answers rather than refusing.
     expect(
       tryEvaluateRuleExpressionDetailed('isMemberOfGroupNameRegex(".*")', user, groups),
     ).toEqual({ outcome: 'match' });

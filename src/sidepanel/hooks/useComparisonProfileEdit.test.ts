@@ -138,7 +138,7 @@ describe('useComparisonProfileEdit', () => {
     expect(result.current.context.isEditing).toBe(true);
   });
 
-  it('stays inert while the comparison is off screen (ADR-0018)', () => {
+  it('stays inert while the comparison is off screen', () => {
     const { result } = render({ enabled: false, onContextUserUpdated: vi.fn() });
 
     expect(result.current.compared.canEdit).toBe(false);
@@ -240,8 +240,8 @@ describe('useComparisonProfileEdit', () => {
     });
 
     await waitFor(() => expect(result.current.pendingSave).toBeNull());
-    // `warning`, never `danger` — the write may well have applied, and saying it
-    // failed would be a different, wrong finding (ADR-0002 vocabulary).
+    // `warning`, never `danger`: the write may well have applied, and saying it failed
+    // would be a different, wrong finding.
     expect(result.current.compared.message?.type).toBe('warning');
     expect(result.current.compared.message?.text).toContain('Bo Compared');
     expect(result.current.compared.isEditing).toBe(false);

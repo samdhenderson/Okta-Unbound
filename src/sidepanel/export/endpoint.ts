@@ -22,8 +22,6 @@ export interface EndpointOptions {
 /**
  * Build the first-page list endpoint for a descriptor.
  *
- * @param descriptor - The entity descriptor.
- * @param options - Context id and/or filter text.
  * @returns An origin-relative path (e.g. `/api/v1/users?limit=200&search=...`).
  * @throws If a `search-to-select` descriptor is missing a `contextId`, or a
  *   `whole-org` descriptor has no `endpoint`.

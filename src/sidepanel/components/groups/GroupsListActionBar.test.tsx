@@ -1,21 +1,18 @@
 /**
  * @module sidepanel/components/groups/GroupsListActionBar.test
- * @description The two structural properties of the groups-list strip that a
- * story cannot state.
+ * @description The two structural properties of the groups-list strip that a story
+ * cannot state.
  *
- * Everything about *which verb is where* is asserted in
- * `GroupsListActionBar.stories.tsx`, which runs as a headless-browser render test
- * (ADR-0011), and this file deliberately does not duplicate it (ADR-0023). What
- * is here is the pair that needs a **re-render** to mean anything — you cannot
- * compare two selection sizes inside one story — plus the accessible explanation
- * a disabled control owes its reader.
+ * Which verb is where is asserted in `GroupsListActionBar.stories.tsx`, which runs
+ * as a headless-browser render test; this file does not duplicate it. What is here
+ * is the pair that needs a **re-render** to mean anything — you cannot compare two
+ * selection sizes inside one story — plus the accessible explanation a disabled
+ * control owes its reader.
  *
- * Note what jsdom can and cannot see. It loads no stylesheet and defines no
- * `ResizeObserver`, so the strip renders its no-measurement fallback: every
- * bar-eligible action stays in its row and no measurement probe is rendered. That
- * makes the *structure* completely deterministic, which is exactly what the
- * no-reflow property is about — and it makes any claim about tone, elevation or
- * pixels meaningless here, which is why none is made.
+ * jsdom loads no stylesheet and defines no `ResizeObserver`, so the strip renders
+ * its no-measurement fallback: every bar-eligible action stays in its row and no
+ * measurement probe is rendered. Structure is therefore deterministic; any claim
+ * about tone, elevation or pixels would be meaningless, so none is made.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -44,15 +41,13 @@ const register = (): HTMLElement =>
 
 describe('the selection register shares its row rather than stacking a new one', () => {
   /*
-    The defect this shape exists to prevent: a register that materialises on the
-    first tick pushes everything below the band down by a row — under the pointer
-    that was ticking a checkbox — so the reader's next click lands on the row
-    beneath the one they meant.
+    A register that materialises on the first tick pushes everything below the band
+    down by a row, under the pointer that was ticking a checkbox.
 
-    Asserted as *structure*, not as pixels: the band's rows are its direct
-    children, so "no new row appeared" is "the child count did not change", and
-    "the register was not remounted" is "it is the same DOM node". jsdom has no
-    layout, so a height assertion here would be a number that is always zero.
+    Asserted as *structure*: the band's rows are its direct children, so "no new row
+    appeared" is "the child count did not change" and "the register was not
+    remounted" is "it is the same DOM node". jsdom has no layout, so a height
+    assertion here would always be zero.
   */
   it('adds no row to the band when the first group is ticked', () => {
     const { rerender } = render(bar(0));
@@ -94,7 +89,7 @@ describe('the selection register shares its row rather than stacking a new one',
   });
 });
 
-describe('position one of the register is a selection control (ADR-0051 §2)', () => {
+describe('position one of the register is a selection control', () => {
   it.each([0, 1, 2, 3, 6, 42])('leads with a selection control at %i selected', (selected) => {
     render(bar(selected));
 
@@ -127,8 +122,7 @@ describe('a disabled control says why', () => {
     render(bar(42));
 
     const selectAll = screen.getByRole('button', { name: 'Select all (42)' });
-    // Still there, still stating the filtered count — the strip's only statement
-    // of how many rows the filter matches.
+    // Still there, still stating the filtered count.
     expect(selectAll).toBeDisabled();
     expect(selectAll).toHaveAccessibleDescription(
       'All 42 groups matching the filter are already selected',

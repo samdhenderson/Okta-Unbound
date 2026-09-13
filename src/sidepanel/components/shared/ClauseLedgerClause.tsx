@@ -4,40 +4,18 @@
  * a {@link ClauseLedger} tree: what the clause asks, its outcome chip, the group
  * references it named, and the profile evidence that drove it.
  *
- * ## A clause is read, not printed
- *
- * A leaf carrying a
- * {@link module:shared/rules/explainExpression.LeafPredicate} is stated as a
- * sentence by {@link ClausePhrase} — **department** (lowercased) equals
- * `"sales"` — **instead of** its expression text, not as well as it: printing
- * both would make the reader diff two renderings of one fact. The verbatim
+ * A leaf carrying a predicate is stated as a sentence by {@link ClausePhrase}
+ * *instead of* its expression text, never as well as it; a group-membership clause
+ * gets its own plain-language label; anything the explainer could not describe
+ * falls back to verbatim text through {@link RuleExpressionText}. The raw
  * expression stays one toggle away in the ledger's raw view.
  *
- * A group-membership clause keeps its own plain-language label, and a clause the
- * explainer could not describe exactly falls back to its verbatim text through
- * {@link RuleExpressionText} — exact text is always better than an approximate
- * sentence (`docs/claims.md`).
+ * `not-evaluated` renders neutrally with a reason sentence from
+ * {@link UNEVALUABLE_REASON_TEXT}, never the `danger` treatment reserved for a
+ * clause that genuinely resolved to `false`.
  *
- * ## `not-evaluated` is never a failure
- *
- * A clause the evaluator could not resolve renders neutrally, with a reason sentence sourced
- * from {@link UNEVALUABLE_REASON_TEXT} — never the `danger` treatment reserved
- * for a clause that genuinely resolved to `false`.
- *
- * ## The four attribute states
- *
- * Each {@link module:shared/rules/explainExpression.AttributeRead} is one of
- * four distinct facts (`docs/claims.md`): a present value, an explicit `null`,
- * an absent attribute (rendered as the words "not set", never a dash or `0`),
- * or — silently, because it is omitted from `reads` entirely — a read that
- * failed for any other reason. This component only ever sees the first three.
- *
- * ## Security
- *
- * `leaf.expressionText`, `leaf.resolvedValue`, group reference values/names, and
- * every `AttributeRead.value` are untrusted, end-user-controllable tenant data
- * (rule text and Okta profile attributes). Rendered through React's escaping —
- * never `dangerouslySetInnerHTML` — and never logged; this module logs nothing.
+ * Clause text, resolved values, group names and attribute values are untrusted
+ * tenant data: rendered through React's escaping and never logged.
  */
 import React from 'react';
 import Icon, { type IconType } from './Icon';
@@ -69,10 +47,7 @@ interface StatusPresentation {
   readonly iconClass: string;
 }
 
-/**
- * Clause status → presentation. `not-evaluated` is the neutral palette on
- * purpose — see the module header.
- */
+/** Clause status → presentation. `not-evaluated` takes the neutral palette. */
 const statusPresentation: Record<ClauseStatus, StatusPresentation> = {
   pass: {
     label: 'Pass',
@@ -112,10 +87,8 @@ const StatusChip: React.FC<{ presentation: StatusPresentation }> = ({ presentati
 );
 
 /**
- * Plain-language label for a group-membership clause, in place of its raw EL
- * text: an admin reads "Member of any of these groups" faster than
- * `isMemberOfAnyGroup("00g1", "00g2")`. Polarity is stated in words — `Not` is
- * the only thing that changes between the two readings of the same call.
+ * Plain-language label for a group-membership clause, in place of its raw EL text.
+ * Polarity is stated in words.
  */
 const GroupClauseLabel: React.FC<{ leaf: LeafClauseNode }> = ({ leaf }) => {
   const count = leaf.groupReferences?.length ?? 0;
@@ -134,13 +107,13 @@ const GroupClauseLabel: React.FC<{ leaf: LeafClauseNode }> = ({ leaf }) => {
   );
 };
 
-/** One `path → value` evidence line. Absent is never zero — see the module header. */
+/** One `path → value` evidence line. Absent is never zero. */
 const AttributeReadLine: React.FC<{ read: AttributeRead }> = ({ read }) => (
   <p className="text-xs text-neutral-500">
     <span className="font-mono">{read.path}</span> →{' '}
     {read.value === null ? (
       // `null` is what Okta reports for an attribute a user holds no value for
-      // (ADR-0004), and "not set" is what that means to an admin reading a row.
+      // (ADR-0004); "not set" is what that means to an admin reading a row.
       <span>not set</span>
     ) : (
       <span className="font-mono text-xs text-neutral-700">{formatRuleValue(read.value)}</span>
@@ -177,12 +150,8 @@ const ClauseLedgerClause: React.FC<ClauseLedgerClauseProps> = ({ leaf, resolveGr
         </StableWidth>
       </div>
 
-      {/*
-        `groupReferences` is only ever populated when the explanation was given a
-        `RuleGroupContext` (`explainExpression.ts`'s `groupClauseFactsOf` returns
-        early without one), so a reference row rendered here always has a real
-        satisfied/unsatisfied verdict behind it.
-      */}
+      {/* `groupReferences` is populated only when the explanation was given a
+          `RuleGroupContext`, so a reference row always has a real verdict behind it. */}
       {leaf.groupReferences && leaf.groupReferences.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
           {leaf.groupReferences.map((reference) => (

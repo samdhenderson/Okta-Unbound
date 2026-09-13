@@ -1,6 +1,6 @@
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import ComparisonAttributeRow from './ComparisonAttributeRow';
 import type { AttributeParityRow, AttributeVerdict } from './attributeParity';
 import type { AttributeEditCell } from '../../../hooks/useProfileEdit';
@@ -56,25 +56,15 @@ const meta = {
     docs: {
       description: {
         component:
-          "One row of the comparison's Attributes tab: the attribute's name and annotations, then the two " +
-          "users' **values** with an equality marker between them.\n\n" +
-          'The strip is a three-track grid (`minmax(0,1fr) 2rem minmax(0,1fr)`) with `min-h-9` cells rather than ' +
-          '`flex-1` boxes — under flex a padded cell keeps its own chrome before the free space is split, which ' +
-          'put the marker 9px off-centre and made the `=` column stagger down the list.\n\n' +
-          'The marker is **not a control**: a `role="img"` span showing `=` or `≠`. Two different glyphs, so the ' +
-          'state never depends on colour. Both sides are always named, and there is no arrow.\n\n' +
-          '**Values wrap; they never truncate.** A truncated value is actively dangerous in a diff — two values ' +
-          'differing only in their tails would render identically beside a `≠` nobody could explain. An unset ' +
-          'value is stated as `— not set` in the muted italic non-answer register `AppScopeIndicator` and ' +
-          '`GroupSourceIndicator` share.\n\n' +
-          '**Either side is editable.** Given a cell for a side, that side delegates to `ProfileEditCell` — the ' +
-          "same cell the Users tab's Profile pane renders, so an attribute locked in one surface is locked " +
-          'identically in the other, with the same sentence saying why.\n\n' +
-          '**The marker does not follow the typing.** `=` / `≠` is a statement about what Okta holds; flipping ' +
-          'it on an unsaved keystroke would claim two users now agree while the directory still says they ' +
-          'differ, and re-verdicting live would pull the row being typed in out from under the cursor (the ' +
-          'list is ordered differences-first). A dirty side is marked with an `Edited` badge whose tooltip ' +
-          'says what saving *would* make true.',
+          "One row of the comparison's Attributes tab: the attribute's name and annotations, " +
+          "then the two users' values with an equality marker between them. The marker is not " +
+          'a control — a `role="img"` span showing `=` or `≠`, two glyphs so the state never ' +
+          'rides on colour — and values wrap rather than truncate, because two values differing ' +
+          'only in their tails would render identically beside a `≠` nobody could explain.\n\n' +
+          'Either side is editable: given a cell for a side, that side delegates to ' +
+          '`ProfileEditCell`, so an attribute locked in the Profile pane is locked identically ' +
+          'here. The marker does not follow the typing — `=` / `≠` is a statement about what ' +
+          'Okta holds — and a dirty side carries an `Edited` badge instead.',
       },
     },
   },
@@ -129,10 +119,7 @@ export const OnlyCompared: Story = {
   args: { row: row('costCenter', 'Cost center', '', 'CC-42', 'onlyCompared') },
 };
 
-/**
- * `bothEmpty` — the org defines the attribute and neither user has a value. That
- * is an agreement, not a difference, so the marker is `=`.
- */
+/** `bothEmpty` — neither user has a value, which is an agreement, so the marker is `=`. */
 export const BothEmpty: Story = {
   args: { row: row('nickName', 'Nickname', '', '', 'bothEmpty') },
 };
@@ -156,10 +143,7 @@ export const HiddenByConfig: Story = {
   },
 };
 
-/**
- * Long values at 360px — the case the no-truncation rule exists for. Both cells
- * wrap and stay the same height, and the marker stays on the centre line.
- */
+/** Long values at 360px: both cells wrap, stay the same height, and the marker holds centre. */
 export const LongValuesCompact: Story = {
   args: {
     row: row(
@@ -173,11 +157,7 @@ export const LongValuesCompact: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
 };
 
-/**
- * The compared column is editing: its value cell becomes a control while the
- * context column stays as it was. The marker is untouched — it still describes
- * Okta.
- */
+/** The compared column is editing; the context column and the marker are untouched. */
 export const EditingOneSide: Story = {
   args: { comparedCell: editCell('department') },
   play: async ({ canvasElement }) => {
@@ -187,10 +167,7 @@ export const EditingOneSide: Story = {
   },
 };
 
-/**
- * A drafted value. The `Edited` badge names the side holding it and hedges what
- * saving would make true; the `≠` stays put, because Okta has not changed.
- */
+/** A drafted value: the `Edited` badge names the side holding it, and the `≠` stays put. */
 export const EditedDraft: Story = {
   args: {
     comparedCell: editCell('department', { draft: 'Engineering', dirty: true }),
@@ -212,11 +189,7 @@ export const BothSidesEdited: Story = {
   },
 };
 
-/**
- * An attribute an external system masters. In edit mode the lock is stated with
- * its reason rather than rendering a bare value the admin might think they can
- * change — the same treatment, and the same sentence, as the Profile pane.
- */
+/** An externally-mastered attribute: the lock is stated with its reason, as in the Profile pane. */
 export const LockedWhileEditing: Story = {
   args: {
     comparedCell: editCell('department', {
@@ -242,14 +215,47 @@ export const InvalidDraft: Story = {
   },
 };
 
-/**
- * Editing at 360px: two controls plus the marker in the same three-track grid the
- * read-only row uses, so nothing shifts on entering edit mode.
- */
+/** Editing at 360px: the same three-track grid, so nothing shifts on entering edit mode. */
 export const EditingCompact: Story = {
   args: {
     contextCell: editCell('department'),
     comparedCell: editCell('department', { draft: 'Engineering', dirty: true }),
   },
   parameters: { viewport: { value: 'sidepanelCompact' } },
+};
+
+/**
+ * Typing into an editing cell, live. The value follows the keystrokes and the
+ * `Edited` badge appears — and the marker still reads `≠`, because Okta has not
+ * changed and the row never claims otherwise.
+ */
+export const TypingDoesNotMoveTheMarker: Story = {
+  render: function Live(args) {
+    const [draft, setDraft] = useState<string | undefined>(undefined);
+    return (
+      <ComparisonAttributeRow
+        {...args}
+        comparedCell={{
+          name: 'department',
+          editability: { editable: true, control: 'text', required: false },
+          draft,
+          dirty: draft !== undefined && draft !== args.row.comparedValue,
+          onChange: setDraft,
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByLabelText('Department');
+
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Engineering');
+
+    await expect(field).toHaveValue('Engineering');
+    await expect(canvas.getByTitle(/Bo Compared has an unsaved change/)).toBeInTheDocument();
+    await expect(
+      canvas.getByRole('img', { name: 'The two users have different values' }),
+    ).toBeVisible();
+  },
 };

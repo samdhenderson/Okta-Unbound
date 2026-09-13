@@ -13,32 +13,24 @@ const meta = {
     docs: {
       description: {
         component:
-          "⌘K jump-to palette for the side panel's nine top-level sections.\n\n" +
-          'The primary nav is an icon rail, so inactive tabs are icon-only — compact, but it asks the user to aim at a small target. This palette is the keyboard route to the same destinations: it costs no horizontal space and no clicks. Filtering is a case-insensitive substring match on the section label; the section you are already on is marked `aria-current="page"` and labelled **Current**; choosing a result calls the same `onTabChange` the rail calls and then closes.\n\n' +
-          '**Two halves, one list.** Sections filter synchronously on every keystroke; org entities — groups, apps, rules, policies, users — arrive from `useJumpResolver` on their own debounced schedule, handed in by the `CommandPalette` container. A section jump must not get slower because the org is also being searched, so only one of the two waits. Section headings are a render-time partition over **one** flat rows array, which is what keeps the roving-focus arithmetic (wrapping Up/Down, Enter takes the top row) working unchanged across the boundary; the headings are `role="presentation"` so they can never land in the roving order.\n\n' +
-          '**Every entity prop is optional.** Omit them all — as the stories below that do not name them do — and this is exactly the sections-only palette it has always been. That is the property that keeps these stories free of API mocking.\n\n' +
-          '**Keyboard model — roving focus, not a combobox.** The shared `Input` does not spread arbitrary props, and bending a shared primitive with `role`/`aria-expanded`/`aria-controls`/`aria-activedescendant` for one consumer is the wrong trade. So: Down leaves the field for the first result, Up/Down move within the list (Up off the top returns to the field), Enter or Space activates, Escape closes. Exactly one row is in the tab order at a time.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs) — the ⌘K listener itself lives in `useCommandPalette`, called once by `App`, because every tab stays mounted (ADR-0018) and a `window` listener inside a tab would be registered once per tab.',
+          "⌘K jump-to palette for the side panel's nine top-level sections, and the " +
+          'keyboard route to the same destinations the icon rail offers. Sections filter synchronously ' +
+          'on a case-insensitive substring of the label; org entities — groups, apps, rules, ' +
+          'policies, users — are handed in by the `CommandPalette` container on their own ' +
+          'debounced schedule, so a section jump never waits on an org search.\n\n' +
+          'Navigation is roving focus, not a combobox: Down leaves the field for the first ' +
+          'result, Up/Down move within one flat row list (Up off the top returns to the ' +
+          'field), Enter or Space activates, Escape closes. Every entity prop is optional — ' +
+          'omit them and this is the sections-only palette, which is why these stories mock ' +
+          'nothing.',
       },
     },
   },
   argTypes: {
-    isOpen: {
-      description:
-        'When false the palette closes; the underlying `Modal` holds the panel for one exit animation, hidden from the accessible tree.',
-    },
-    onClose: {
-      description:
-        'Invoked on Escape, overlay click, the header close button, and after a result is chosen.',
-    },
-    activeTab: {
-      description:
-        'The section currently on screen — marked `aria-current="page"` and labelled "Current".',
-    },
-    onSelect: {
-      description:
-        'Called with the chosen section id. Must be the same handler the icon rail uses.',
-    },
+    isOpen: { description: 'When false the palette closes and leaves the accessible tree.' },
+    onClose: { description: 'Invoked on Escape, overlay click, close button, and after a pick.' },
+    activeTab: { description: 'The section on screen — marked `aria-current="page"`.' },
+    onSelect: { description: "Called with the chosen section id — the icon rail's own handler." },
   },
   args: {
     isOpen: true,
@@ -67,22 +59,14 @@ export const ActiveSectionMarked: Story = {
   args: { activeTab: 'policies' },
 };
 
-/**
- * A query narrowing the list. "or" appears mid-label in every match — Exp**or**t,
- * Expl**or**er, Hist**or**y — which is the substring (not prefix) behaviour.
- */
+/** "or" appears mid-label in every match, which is the substring (not prefix) behaviour. */
 export const Filtered: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const field = await canvas.findByRole('searchbox', { name: 'Search sections' });
     await userEvent.type(field, 'or');
 
-    /*
-      The matches are named, not just counted. A bare count rots silently every
-      time a section is added — which is exactly how this story broke: `history`
-      landed as the ninth section, "or" started matching three labels, and a
-      count told nobody *which* three.
-    */
+    // Named, not just counted: a bare count rots the moment a section is added.
     await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('3 sections'));
     await expect(canvas.getByRole('button', { name: /Export/ })).toBeVisible();
     await expect(canvas.getByRole('button', { name: /Explorer/ })).toBeVisible();
@@ -101,12 +85,7 @@ export const Empty: Story = {
   },
 };
 
-/**
- * Both halves at once: sections on top, then org results grouped by kind.
- *
- * Prop-fed, like every story here — the container owns the hooks, so nothing is
- * mocked to get this on screen.
- */
+/** Both halves at once: sections on top, then org results grouped by kind. */
 export const WithEntityResults: Story = {
   args: {
     onEntityQueryChange: fn(),
@@ -124,8 +103,6 @@ export const WithEntityResults: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Named, not counted: a bare count rots the moment a section is added, which
-    // is exactly how the `Filtered` story below broke once.
     await expect(canvas.getByRole('button', { name: /^Home/ })).toBeVisible();
     await expect(
       canvas.getByRole('button', { name: 'Engineering — open in Groups' }),
@@ -135,14 +112,8 @@ export const WithEntityResults: Story = {
       canvas.getByRole('button', { name: 'Ada Lovelace — open in Users' }),
     ).toBeVisible();
 
-    // The asymmetry is stated in the headings, not buried in a footnote: apps
-    // and rules came from the local snapshot for free, users could not.
-    //
-    // Finding a heading needs both filters. A bare text query is ambiguous —
-    // two sections carry the same mark — and `startsWith` alone matches the
-    // *section row* of the same name sitting in the tab half above ("Apps",
-    // "Users"). What separates them is structural, not textual: a heading is the
-    // one `<li>` in the list holding no control at all.
+    // A heading is separated structurally, not textually: it is the one `<li>`
+    // in the list holding no control at all.
     const heading = (name: string) =>
       canvas
         .getAllByRole('listitem')
@@ -165,8 +136,7 @@ export const EntitySearching: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Held across a refining search: emptying the list mid-word would replay the
-    // entrance animation and read as the palette losing its place.
+    // Held across a refining search rather than emptied mid-word.
     await expect(
       canvas.getByRole('button', { name: 'Engineering — open in Groups' }),
     ).toBeVisible();
@@ -189,10 +159,7 @@ export const EntityError: Story = {
   },
 };
 
-/**
- * A snapshot walk that has not finished. The heading says so rather than letting
- * a partial collection pass for the whole org (ADR-0040 §7).
- */
+/** A snapshot walk that has not finished: the heading says so. */
 export const PartialSnapshot: Story = {
   args: {
     onEntityQueryChange: fn(),
@@ -232,10 +199,7 @@ export const BelowMinChars: Story = {
   },
 };
 
-/**
- * A kind this build cannot open renders a working Okta link rather than a
- * control that only refuses (ADR-0039).
- */
+/** A kind this build cannot open renders a working Okta link, not a control that refuses. */
 export const UnreachableKind: Story = {
   args: {
     onEntityQueryChange: fn(),
@@ -263,16 +227,28 @@ export const UnreachableKind: Story = {
   },
 };
 
-/** Closed — the palette renders nothing at all. */
+/** The roving-focus model: Down enters the list, Down moves, Enter jumps and closes. */
+export const KeyboardNavigation: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole('searchbox', { name: 'Search sections' });
+    await userEvent.click(field);
+
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(field).not.toHaveFocus());
+
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onSelect).toHaveBeenCalledTimes(1);
+    await expect(args.onClose).toHaveBeenCalled();
+  },
+};
+
+/** Closed: the palette renders nothing at all. */
 export const Closed: Story = {
   args: { isOpen: false },
 };
 
-/**
- * Motion enabled, so the overlay/panel entrance and the staggered `rise-in` of
- * the result rows run at their real durations. No `play` function — an
- * interaction assertion would race the animation.
- */
+/** Motion enabled, so the entrance runs at its real duration. No `play`: it would race. */
 export const MotionShowcase: Story = {
   parameters: { motion: 'on' },
   globals: { viewport: { value: 'sidepanelDefault' } },

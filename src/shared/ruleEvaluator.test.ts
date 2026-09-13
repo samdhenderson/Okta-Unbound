@@ -13,12 +13,9 @@ import { MAX_INPUT_LENGTH, MAX_PATTERN_LENGTH } from './rules/safeRegex';
 import type { OktaUser } from './types';
 
 /**
- * The whole-expression grammar gate, rebuilt from the two live entry points that
- * replaced the retired `canEvaluateClientSide` wrapper (ADR-0025).
- *
- * `checkRuleNodeSupport(ast, {})` runs the identical allow-list walk on the
- * identical memoised parse, so every assertion below is unchanged in meaning —
- * only the surface it goes through moved.
+ * The whole-expression grammar gate, composed from the two live entry points:
+ * `checkRuleNodeSupport(ast, {})` runs the same allow-list walk on the same
+ * memoised parse the evaluator uses.
  */
 const gateAccepts = (expression: string): boolean => {
   const parsed = parseRuleExpression(expression);
@@ -26,13 +23,11 @@ const gateAccepts = (expression: string): boolean => {
 };
 
 /**
- * The three-valued walk with **no grammar gate in front of it** — what the
- * retired boolean API exposed, minus its lossy `false`.
+ * The three-valued walk with no grammar gate in front of it.
  *
- * `tryEvaluateRuleExpression` gates first, so it answers `unevaluable` for every
- * expression the ungated blocks below use and the Kleene core stops being
- * observable through it. `evaluateRuleNode` is that core, and it reports
- * "could not resolve" separately from "resolved to false".
+ * `tryEvaluateRuleExpression` gates first, so the Kleene core is not observable
+ * through it. `evaluateRuleNode` is that core, reporting "could not resolve"
+ * separately from "resolved to false".
  */
 const walkUngated = (expression: string, user: OktaUser): RuleNodeEvaluation => {
   const parsed = parseRuleExpression(expression);
@@ -71,8 +66,8 @@ describe('tryEvaluateRuleExpression', () => {
     // Okta reports "this user holds no value" by omitting the attribute from the
     // profile object, and Okta EL is SpEL, where `null == 'x'` is false and
     // `null != 'x'` is true. So absence resolves; it is not a failure to read
-    // (ADR-0004). The D-114 guard this must not undo is the `user.status` test
-    // further down: a top-level field resolves from the user root, not the profile.
+    // (ADR-0004). The guard this must not undo is the `user.status` test further
+    // down: a top-level field resolves from the user root, not the profile.
     it('answers no-match for an equality against an attribute the profile lacks', () => {
       expect(tryEvaluateRuleExpression('user.costCenter == "1234"', user)).toBe('no-match');
     });
@@ -101,9 +96,9 @@ describe('tryEvaluateRuleExpression', () => {
   });
 
   describe('a string predicate over an attribute with no value', () => {
-    // ADR-0004 §3, and the weakest-footed part of it: Okta documents no null
-    // behaviour for its String functions, so this rests on the argument that no
-    // value cannot satisfy a positive string test.
+    // The weakest-footed part of ADR-0004: Okta documents no null behaviour for
+    // its String functions, so this rests on the argument that no value cannot
+    // satisfy a positive string test.
     it('answers no-match for containment, prefix and suffix', () => {
       expect(tryEvaluateRuleExpression('String.stringContains(user.costCenter, "CC")', user)).toBe(
         'no-match',
@@ -177,10 +172,7 @@ describe('tryEvaluateRuleExpression', () => {
       expect(tryEvaluateRuleExpression('!(user.department == "Sales")', user)).toBe('match');
     });
 
-    // The three cases below were the only ones the retired boolean API's suite
-    // covered that this table did not — ported here rather than dropped
-    // (ADR-0025). Each now states which of `no-match`/`unevaluable` it is not,
-    // which the boolean form could not express.
+    // Each case below states which of `no-match`/`unevaluable` it is not.
     it('returns match when only the second disjunct of an `or` holds', () => {
       expect(
         tryEvaluateRuleExpression('user.department == "Sales" or user.title == "Developer"', user),
@@ -616,10 +608,8 @@ describe('supported subset', () => {
 
   // The Kleene core, observed through `evaluateRuleNode` — the same walk the
   // gated API runs, minus the grammar gate that would answer `unevaluable` for
-  // every expression here before the walk ever started. These assertions were
-  // previously made through the retired boolean API, which collapsed "resolved
-  // to false" and "could not resolve" into one `false`; the two are now
-  // distinguished, which is the whole point of the three-valued core (ADR-0025).
+  // every expression here before the walk started. "Resolved to false" and
+  // "could not resolve" stay distinct, which is the point of the core.
   describe('three-valued logic', () => {
     it('resolves an OR whose other side is true', () => {
       expect(
@@ -986,9 +976,9 @@ describe('conditional expressions', () => {
       division: 'EMEA',
       contractor: false,
       roles: ['admin', 'dev'],
-      // `roles` does double duty here: an array is never a truth value, so reading
-      // it is how a test operand is made UNRESOLVED rather than false. An absent
-      // attribute no longer serves — it resolves to `null` now (ADR-0004).
+      // `roles` does double duty: an array is never a truth value, so reading it
+      // is how a test operand is made UNRESOLVED rather than false. An absent
+      // attribute would not serve — it resolves to `null` (ADR-0004).
     },
   } as unknown as OktaUser;
 
@@ -1100,12 +1090,9 @@ describe('conditional expressions', () => {
 
 // ===========================================================================
 // isMemberOfGroupNameRegex — answered by the linear-time engine, not refused.
-//
-// This function was a standing refusal, under a reason code of its own, for the
-// module's whole life, because a `RegExp` built from a tenant pattern is a backtracking
-// lever pointed at the panel's only thread. ADR-0002 kept that ban and removed
-// the refusal: `shared/rules/safeRegex` runs the pattern in linear time, and
-// says so explicitly when it will not run one.
+// A `RegExp` built from a tenant pattern is a backtracking lever pointed at the
+// panel's only thread, so `shared/rules/safeRegex` runs the pattern in linear
+// time instead, and says so explicitly when it will not run one (ADR-0002).
 // ===========================================================================
 
 describe('isMemberOfGroupNameRegex', () => {

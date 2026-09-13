@@ -3,13 +3,13 @@
  * @description Shared debounced Okta user-search engine.
  *
  * The single parameterized implementation behind {@link useUserSearch} (local
- * error state) and {@link useUsersTabSearch} (orchestrator error channel +
- * search-start reset). Behavior is preserved verbatim from their previously
- * duplicated effects — §8: searches route through the rate-limited scheduler
- * (`makeApiRequest` at `interactive` priority, via {@link searchUsersRequest}),
- * with a debounce and minimum-length gate. CHARACTERIZED quirk (preserved):
- * backspacing below the minimum length early-returns WITHOUT clearing the
- * on-screen results; only reaching zero characters clears them.
+ * error state) and {@link useUsersTabSearch} (orchestrator error channel plus
+ * search-start reset). Searches route through the rate-limited scheduler at
+ * `interactive` priority via {@link searchUsersRequest}, behind a debounce and a
+ * minimum-length gate.
+ *
+ * CHARACTERIZED: backspacing below the minimum length early-returns without
+ * clearing the on-screen results; only reaching zero characters clears them.
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react';
@@ -79,8 +79,8 @@ export function useDebouncedUserSearch({
   const [isSearching, setIsSearching] = useState(false);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // §8: own a useOktaApi slice for the scheduler path. `makeApiRequest` is stable
-  // per `targetTabId`, so it does not widen the debounce effect's re-fire surface.
+  // Own a useOktaApi slice for the scheduler path. `makeApiRequest` is stable per
+  // `targetTabId`, so it does not widen the debounce effect's re-fire surface.
   const { makeApiRequest } = useOktaApi({ targetTabId: targetTabId ?? null });
 
   const performSearch = useCallback(
@@ -125,15 +125,13 @@ export function useDebouncedUserSearch({
 
   // Debounced search effect — trigger the search as the user types.
   useEffect(() => {
-    // Clear any existing timer
+    // Clear any existing timer.
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
 
-    // Nothing typed can change while the host is hidden, so the only thing this
-    // effect could do there is re-issue the standing query against a new
-    // `targetTabId` — an Okta call with no reader. Coming back re-runs it for the
-    // query still on screen.
+    // While the host is hidden the only thing this effect could do is re-issue the
+    // standing query against a new `targetTabId` — an Okta call with no reader.
     if (!enabled) return;
 
     // Empty query: clear results and the error channel.
@@ -143,9 +141,8 @@ export function useDebouncedUserSearch({
       return;
     }
 
-    // Don't search if the query is too short. NOTE: this early-returns WITHOUT
-    // clearing results — backspacing to below the minimum deliberately leaves the
-    // last results on screen (characterized quirk).
+    // CHARACTERIZED: too short early-returns without clearing results, so
+    // backspacing below the minimum leaves the last results on screen.
     if (searchQuery.trim().length < minQueryLength) {
       return;
     }

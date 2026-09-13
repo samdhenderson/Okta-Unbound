@@ -1,17 +1,15 @@
 /**
  * Behaviour tests for the blast-radius report.
  *
- * The stories already render every status and both views (ADR-0011), so this
- * suite deliberately does **not** re-assert what a screenshot would show. It
- * pins the two things that are invisible in a render and expensive to get wrong:
+ * The stories render every status and both views, so this suite does not
+ * re-assert what a screenshot would show. It pins the two things invisible in a
+ * render:
  *
- * 1. **The view switch is one report, two projections.** Pressing a pill must
- *    change what is on screen and the pills' `aria-pressed`, and must not lose
- *    the caveats that qualify both views.
- * 2. **An inability never renders as a negative.** `unavailable` must not
- *    produce any of the reassuring copy the `computed`-and-empty state owns.
- *    That is the ADR-0020 invariant this surface is most tempted to break, and
- *    it is an assertion about what is *absent*, which no story expresses well.
+ * 1. **The view switch is one report, two projections.** Pressing a pill changes
+ *    what is on screen and the pills' `aria-pressed`, without losing the caveats
+ *    that qualify both views.
+ * 2. **An inability never renders as a negative.** `unavailable` produces none
+ *    of the reassuring copy the `computed`-and-empty state owns.
  */
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -149,12 +147,9 @@ describe('BlastRadiusReport', () => {
   });
 
   it('breaks a rule condition into clauses against the DRAFTED user, not the current one', async () => {
-    // The point of the ledger here: an admin looking at a verdict needs to see
-    // which clause produced it, and it has to be evaluated against the state the
-    // edit would create — the same side the badge describes. A fixture whose draft
-    // *changes* the attribute the clause reads is what catches a pre/post swap:
-    // the current user is in Engineering, the draft moves them to Sales, and only
-    // the drafted value makes this clause pass.
+    // The ledger is evaluated against the state the edit would create — the same
+    // side the badge describes. The fixture's draft changes the attribute the
+    // clause reads, which is what catches a pre/post swap.
     render(
       <BlastRadiusReport
         report={computed}
@@ -174,8 +169,8 @@ describe('BlastRadiusReport', () => {
   });
 
   it('renders the condition as flat text when no drafted user is supplied', async () => {
-    // No user, no breakdown — and never a breakdown against the wrong user. The
-    // flat condition is the honest fallback, which is what the row did before.
+    // No user, no breakdown — never a breakdown against the wrong user. The flat
+    // condition is the honest fallback.
     render(<BlastRadiusReport report={computed} />);
     await userEvent.click(screen.getByRole('button', { name: /^Rules \d+$/ }));
 
@@ -184,11 +179,9 @@ describe('BlastRadiusReport', () => {
   });
 
   it('says how many of the unaffected rules were never read', async () => {
-    // A rule that could not be read but that this edit cannot reach is collapsed
-    // into the tail count rather than listed as a finding — that is the whole
-    // point of the arm. But the tail must not let it pass silently: "unaffected"
-    // and "unread" are different facts, and the count would otherwise read as the
-    // first when half of it is the second.
+    // A rule that could not be read but that this edit cannot reach collapses
+    // into the tail count rather than being listed as a finding — but the tail
+    // still says so: "unaffected" and "unread" are different facts.
     const outOfReach: RuleEffect = {
       ruleId: '0prFAKErule00006',
       ruleName: 'Contractor pattern',
@@ -221,17 +214,15 @@ describe('BlastRadiusReport', () => {
   it('keeps an open cascade across a switch, and hedges nothing else', async () => {
     render(<BlastRadiusReport report={computed} />);
 
-    // Retargeted from the flat second-order footnote this replaced. The invariant
-    // is the same one: what the report says about the cascade survives the pill
-    // switch, and nothing on screen is hedged.
+    // What the report says about the cascade survives the pill switch, and
+    // nothing on screen is hedged.
     const trigger = screen.getByRole('button', { name: /Rules that use this group/ });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     await userEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(/prediction stops at one hop/i)).toBeInTheDocument();
-    // The standing "predictions are likely, not certain" footnote is gone: the
-    // report asserts its predictions rather than qualifying them.
+    // The report asserts its predictions rather than qualifying them.
     expect(screen.queryByText(/Predictions are likely, not certain/i)).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Rules 1' }));

@@ -1,52 +1,20 @@
 /**
  * @module sidepanel/components/users/comparison/attributeParity
- * @description The pure row model behind the two-user comparison's Attributes
- * dimension — a value diff, not a set diff.
+ * @description The pure row model behind the comparison's Attributes dimension — a value diff, not a set diff.
  *
- * No React and no I/O, like its neighbour
- * {@link module:sidepanel/components/users/comparison/comparisonAnalytics} — the
- * whole projection is unit-testable without rendering anything.
+ * A row is a derived fact and never carries edit state: the Attributes tab's
+ * editors keep their own drafts and join back by `name`. `verdict` states what
+ * Okta holds, so an unsaved keystroke never moves it. Attributes feed no part of
+ * `overallSimilarity`, which averages the groups and apps Jaccard terms only.
  *
- * **Why this is not a widened `ParityRow`.** Groups and apps are *set
- * membership*: a row exists because at least one user holds the item, which is
- * exactly what `ParityRow`'s `inContext`/`inCompared` pair encodes and why those
- * two are never both `false`. Profile attributes do not work that way — both
- * users usually *have* `department`, and what an admin needs to see is that the
- * two values disagree. Folding a value diff into a presence-only type would break
- * that invariant and hand every group and app row two fields they can never use.
- * (`DiffItem.membership` is the precedent for a facet-specific payload, but that
- * is an extra fact *about* a presence row, not a different kind of row.)
+ * Categories, order, labels and visibility come from the same
+ * {@link ProfileDisplayConfig} the Profile pane uses, and category resolution
+ * matches `profileAttributeBlocks` — an assignment pointing at a deleted category
+ * falls to Uncategorized in both places.
  *
- * **The tab is editable; a row is still not.** Either user's profile can be
- * edited from the Attributes tab, and none of that arrives here. The editors are
- * keyed on `(user, attributes)` and hand back cells keyed by the bare attribute
- * `name`, which the row component joins to `AttributeParityRow.name` at render
- * time — so one editor serves both columns and this type keeps carrying exactly
- * what it always did. Widening it with a draft or a dirty flag would make a
- * derived fact carry mutable state, which is the same objection this module
- * already raises about `ParityRow`. The `verdict` likewise never moves for a
- * draft: it is a statement about what Okta holds, and re-verdicting an unsaved
- * keystroke would claim two users agree while the directory says they differ.
- *
- * **Attributes are deliberately excluded from the similarity score.**
- * `overallSimilarity` averages exactly two Jaccard terms — groups and apps — and
- * publishes the result as a number in the hero. Attributes are not access, and
- * folding them in would silently change what that number means to anyone who has
- * read it before. Nothing here feeds it.
- *
- * **The admin's display configuration is honoured, not reinvented.** Categories,
- * order, labels and visibility come from the same {@link ProfileDisplayConfig}
- * the Profile pane uses, and category resolution matches
- * {@link module:sidepanel/components/users/profileAttributeBlocks} exactly — an
- * assignment pointing at a category the admin has since deleted falls to
- * Uncategorized rather than vanishing, in both places. Two different groupings
- * from one config would be a bug an admin could never explain.
- *
- * Security: attribute names, labels and values are untrusted tenant data and
- * frequently PII. **Nothing here logs**, values are only ever compared and handed
- * back for React to escape, and security-sensitive keys are already removed
- * upstream by `allProfileAttributes`'s `isExcludedProfileField` filter — this
- * module adds no source that could reintroduce one.
+ * Security: names, labels and values are untrusted tenant data and frequently
+ * PII. Nothing here logs; security-sensitive keys are filtered upstream by
+ * `allProfileAttributes`.
  */
 import type { OktaUser } from '../../../../shared/types';
 import type { OktaUserProfileSchema } from '../../../../shared/schemas/okta';
@@ -64,25 +32,14 @@ import { UNCATEGORIZED } from '../profileAttributeBlocks';
  * - `same` — both sides non-empty and equal.
  * - `differs` — both sides non-empty and unequal.
  * - `onlyContext` / `onlyCompared` — exactly one side has a value.
- * - `bothEmpty` — neither side has one; the attribute exists in the org but is
- *   unset on both users.
+ * - `bothEmpty` — the attribute exists in the org but is unset on both users.
  *
- * Only the middle three count as "a difference" (see {@link isDifference}):
- * `bothEmpty` is an absence of information, not a disagreement, and counting it
- * would bury the rows an admin can act on under every unused custom attribute in
- * the org.
+ * Only the middle three count as a difference (see {@link isDifference}):
+ * `bothEmpty` is an absence of information, not a disagreement.
  */
 export type AttributeVerdict = 'same' | 'differs' | 'onlyContext' | 'onlyCompared' | 'bothEmpty';
 
-/**
- * One attribute, and how the two users' values for it compare.
- *
- * All fields `readonly`, matching `ParityRow` — a row is a derived fact
- * about a pair of users, and nothing downstream may edit it in place. That holds
- * even now the tab writes to profiles: an edit lives in the editor's own draft
- * and is joined back to a row by {@link AttributeParityRow.name}, never merged
- * into one.
- */
+/** One attribute, and how the two users' values for it compare. */
 export interface AttributeParityRow {
   /** {@link AttributeDescriptor.key} — `'status'` for a top-level field, `'profile.<name>'` for a profile one. */
   readonly key: string;
@@ -105,13 +62,9 @@ export interface AttributeParityRow {
 }
 
 /**
- * The Attributes dimension for one pair of users.
- *
- * `rows` and `hiddenRows` are disjoint, and both are ordered the same way. The
- * split exists so the UI can be honest about what it is not showing: a compare
- * that silently omitted the one differing attribute explaining an access gap
- * would be worse than no compare at all, so the hidden rows are kept and counted
- * rather than dropped.
+ * The Attributes dimension for one pair of users. `rows` and `hiddenRows` are
+ * disjoint and identically ordered; hidden rows are kept and counted rather than
+ * dropped, so the UI can say what it is not showing.
  */
 export interface AttributeParityResult {
   /** Rows the admin's configuration makes visible, differences first. */
@@ -125,10 +78,8 @@ export interface AttributeParityResult {
 }
 
 /**
- * Whether a verdict represents something an admin might act on.
- *
- * One definition, used by the ordering and both counts, so "differences first"
- * and "3 differences" can never disagree about what a difference is.
+ * Whether a verdict represents something an admin might act on. One definition,
+ * used by the ordering and both counts, so they cannot disagree.
  */
 function isDifference(verdict: AttributeVerdict): boolean {
   return verdict === 'differs' || verdict === 'onlyContext' || verdict === 'onlyCompared';
@@ -145,12 +96,9 @@ function verdictOf(contextValue: string, comparedValue: string): AttributeVerdic
 }
 
 /**
- * Index one user's inventory by Okta name, first occurrence winning.
- *
- * Keyed by `name` rather than `key` for the same reason `buildAttributeBlocks`
- * is: `name` is the vocabulary the config's `assign`, `attrOrder` and `hidden`
- * maps all speak, so a top-level field and a same-named profile key cannot both
- * claim one configured slot.
+ * Index one user's inventory by Okta name, first occurrence winning. Keyed by
+ * `name`, not `key`, because that is the vocabulary the config's `assign`,
+ * `attrOrder` and `hidden` maps speak.
  */
 function indexByName(
   descriptors: readonly AttributeDescriptor[],
@@ -164,28 +112,14 @@ function indexByName(
 
 /**
  * Compare two users attribute by attribute, honouring the admin's profile
- * display configuration.
- *
- * The row set is the **union** of both users' inventories, never one side's: an
- * attribute the compared user carries and the context user's profile has never
- * mentioned still gets a row, because omitting it would hide precisely the kind
- * of difference this surface exists to find.
+ * display configuration. The row set is the **union** of both inventories, so an
+ * attribute only one user carries still gets a row.
  *
  * @param contextUser - The baseline user (the left/`context` side).
- * @param comparedUser - The user being compared against the baseline.
  * @param schema - The org's profile schema, or `null` when that call failed;
- *   passed straight through to `allProfileAttributes`, which falls back to the
- *   static base-attribute list.
- * @param config - The admin's reconciled display configuration: categories and
- *   their order, per-attribute placement, `attrOrder`, `hidden` and `showEmpty`.
+ *   `allProfileAttributes` then falls back to the static base-attribute list.
  * @returns Visible rows, hidden rows, and the two difference counts. Rows are
- *   ordered differences first, then the config's `attrOrder`, then A–Z by label —
- *   mirroring `byDifferenceThenName`: the rows an admin can act on rise on their
- *   own, so filtering stays a convenience rather than the only way to find them.
- *
- * @example
- * const { rows, hiddenDifferences } = attributeParityRows(a, b, schema, config);
- * const firstDisagreement = rows.find((row) => row.verdict === 'differs');
+ *   ordered differences first, then the config's `attrOrder`, then A–Z by label.
  */
 export function attributeParityRows(
   contextUser: OktaUser,
@@ -220,9 +154,8 @@ export function attributeParityRows(
     const comparedValue = comparedByName.get(name)?.value ?? '';
     const verdict = verdictOf(contextValue, comparedValue);
 
-    // `showEmpty` governs ONLY the rows where neither user has a value. A
-    // one-sided value is a difference and survives regardless — suppressing it
-    // here would hide exactly the differences that matter most.
+    // `showEmpty` governs ONLY the rows where neither user has a value; a
+    // one-sided value is a difference and survives regardless.
     if (verdict === 'bothEmpty' && !config.showEmpty) continue;
 
     const assigned = config.assign[name];

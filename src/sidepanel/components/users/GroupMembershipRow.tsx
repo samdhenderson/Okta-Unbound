@@ -3,41 +3,22 @@
  * @description One row of the Groups pane: what the group is, one verdict, one
  * source line — and everything else behind the disclosure.
  *
- * The row this replaces stacked three separate hedges on top of each other, put
- * the raw membership enum and a second group-type badge beside them, and offered
- * a "Prove it" action on every **collapsed** row. Four statements about
- * provenance, and the reader left to work out which to believe. Here the
- * collapsed row says exactly two things — {@link membershipVerdict}'s badge and
- * `membershipSourceLine`'s sentence — and the evidence, the caveat, the proof
- * action and the deep link all live inside the disclosure.
+ * The collapsed row says exactly two things — {@link membershipVerdict}'s badge
+ * and `membershipSourceLine`'s sentence. The evidence, the caveat, the proof
+ * action and the deep link live inside the disclosure, closed by default because
+ * this list is as long as the user has groups.
  *
- * ## Why the evidence is closed by default
- *
- * This list is as long as the user has groups. Open blocks meant a twelve-group
- * user scrolled past twelve clause checklists to reach the one they came for.
  * `.disclose` animates `grid-template-rows` with no JS measurement and holds the
- * panel `inert` while collapsed, so nothing inside it is tabbable, announced, or
- * clickable until it is open — which is also what keeps ADR-0031's proof action
- * off a row nobody has opened.
+ * panel `inert` while collapsed, so nothing inside it is tabbable, announced or
+ * clickable until it is open — which is what keeps the proof action off a row
+ * nobody has opened.
  *
- * ## Security
+ * Group names, rule names and condition text are untrusted Okta data: rendered as
+ * escaped React text, never logged, and parsed by the shared rule parser only.
  *
- * Group names, rule names and condition text are untrusted, end-user-controllable
- * Okta data. They are rendered as escaped React text and never logged; the
- * condition is parsed by the shared rule parser, never by a regex or `eval`
- * (ADR-0017).
- *
- * ## The checkbox costs this row nothing
- *
- * The row is not, and has never been, its own click target — the chevron owns
- * the only activation here, exactly the arrangement `members/MemberRow`
- * documents. A row that is `ListRow as="button"` or carries a `StretchedButton`
- * overlay cannot legally hold a checkbox (axe's `nested-interactive`); this row
- * gave up nothing to grow one. The treatment is `GroupListItem`'s, through the
- * shared {@link module:sidepanel/components/shared/revealOnHover} string: hidden
- * at rest, revealed on hover or `:focus-within`, and drawn unconditionally while
- * ticked, or a selection would fade out from under the reader as they scrolled.
- * `onToggleSelect` absent ⇒ no checkbox at all (ADR-0039).
+ * The selection checkbox uses {@link module:sidepanel/components/shared/revealOnHover}
+ * — hidden at rest, revealed on hover or `:focus-within`, drawn unconditionally
+ * while ticked. No `onToggleSelect`, no checkbox.
  */
 import React, { useId } from 'react';
 import {
@@ -62,25 +43,20 @@ export interface GroupMembershipRowProps {
   /** The membership this row is about, as the classifier produced it. */
   membership: GroupMembership;
   /**
-   * The user the membership belongs to. Supplied, each attributed rule's
-   * condition is explained clause by clause against them; omitted, the raw
-   * condition is shown, since an explanation would have nothing to evaluate.
+   * The user the membership belongs to. Supplied, each attributed rule's condition
+   * is explained clause by clause against them; omitted, the raw condition shows.
    */
   user?: OktaUser;
   /**
    * The same user's **complete** group list, built once by the pane and passed
-   * through unchanged, so an explained condition's `isMemberOf*` clauses resolve
-   * rather than reading "Cannot be determined".
-   *
-   * The row never derives this: it holds one membership, and a context built from
-   * one membership would report every *other* group the user is in as a clause
-   * they failed (ADR-0021).
+   * through unchanged, so an explained condition's `isMemberOf*` clauses resolve.
+   * The row never derives it: a context built from one membership would report
+   * every other group the user is in as a clause they failed.
    */
   groupContext?: RuleGroupContext;
   /**
    * Names the group ids {@link groupContext} cannot — the ones this user is not
-   * in. Built once by the pane, like the context beside it, and passed through
-   * unchanged: the row fetches nothing.
+   * in. Built once by the pane; the row fetches nothing.
    */
   resolveGroupName?: GroupNameResolver;
   /** Whether this group is the one being browsed elsewhere in the panel. */
@@ -95,15 +71,14 @@ export interface GroupMembershipRowProps {
   flash?: boolean;
   /**
    * Applications this group grants, when the caller knows them. **Absent is not
-   * empty** — the line is omitted entirely rather than claiming the group grants
-   * nothing (`docs/components.md`, "Unknown is not zero").
+   * empty** — the line is omitted rather than claiming the group grants nothing.
    */
   appNames?: string[];
   /** Whether the surface can prove a membership at all (a resolver was supplied). */
   proofEnabled: boolean;
   /** Where this row's proof request has got to, or `undefined` before anyone asked. */
   proofOutcome?: MembershipProofOutcome;
-  /** Asks Okta about this one membership (ADR-0031) — one API call, from a click only. */
+  /** Asks Okta about this one membership — one API call, from a click only. */
   onProve: (membership: GroupMembership) => void;
   /**
    * Whether this group sits in the selection basket. A ticked row paints
@@ -113,7 +88,7 @@ export interface GroupMembershipRowProps {
   /**
    * Tick or untick this group, called with its id. **Omitted means no checkbox
    * is rendered at all** — a pane that assembles no cohort draws no control for
-   * one (ADR-0039).
+   * one, never a disabled one.
    */
   onToggleSelect?: (groupId: string) => void;
 }
@@ -121,8 +96,6 @@ export interface GroupMembershipRowProps {
 /**
  * One membership row: name, verdict, source line, and a disclosure holding the
  * evidence.
- *
- * @param props - See {@link GroupMembershipRowProps}.
  */
 const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
   membership,
@@ -145,7 +118,7 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
   const line = membershipSourceLine(membership);
   const verdict = membershipVerdict(membership);
   // `useId`, not the group id: a DOM id built from untrusted Okta data is a
-  // selector waiting to break, and React already hands out a unique one.
+  // hazard, and React already hands out a unique one.
   const disclosureId = useId();
   const groupName = group.profile.name;
 
@@ -159,12 +132,9 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
       className="group/row"
       dataAttributes={{ 'data-group-id': group.id }}
       body={
-        /*
-          `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the
-          panel collapses to zero height with no JS measurement and stays mounted
-          while closed — held out of the tab order and the accessibility tree by
-          `inert`, which is what stops a collapsed row offering the proof action.
-        */
+        /* `.disclose` animates `grid-template-rows` 0fr→1fr, so the panel
+           collapses with no JS measurement and stays mounted, held out of the tab
+           order by `inert` — which is what keeps the proof action off a closed row. */
         <div
           id={disclosureId}
           className="disclose"
@@ -173,7 +143,7 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
         >
           <div>
             <div className="space-y-(--sp-rung) border-t border-neutral-200 px-(--sp-row-x) pb-3 pt-2">
-              {/* 1. The caveat in full — the collapsed row only had room for its first clause. */}
+              {/* 1. The caveat in full. */}
               <p className="text-xs text-pretty text-neutral-600">{line.description}</p>
 
               {/* 2. The evidence: one card per attributed rule. */}
@@ -187,10 +157,8 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
                 />
               ))}
 
-              {/*
-                3. The link across to the Apps pane, and only when the caller
-                actually knows the answer — this row never fetches it.
-              */}
+              {/* 3. The link across to the Apps pane, only when the caller knows
+                  the answer — this row never fetches it. */}
               {appNames && appNames.length > 0 && (
                 <p className="text-xs text-neutral-600">
                   <span className="font-medium text-neutral-700">Also grants:</span>{' '}
@@ -198,12 +166,9 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
                 </p>
               )}
 
-              {/*
-                4. The way out of the deduction. One explicit call asks Okta about
-                this one membership and states the answer as a fact (ADR-0031). It
-                sits below the evidence deliberately: the row reads as "here is
-                what we worked out — and here is what Okta says".
-              */}
+              {/* 4. The way out of the deduction: one explicit call, below the
+                  evidence, so the row reads "here is what we worked out — and
+                  here is what Okta says". */}
               {proofEnabled && (
                 <MembershipProofAction
                   membership={membership}
@@ -236,22 +201,11 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
         )}
         <div className="min-w-0 flex-1">
           {/*
-            Name, then verdict, then "On page" — the same order the other two
-            rows of this shape use (`GroupListItem`, `BlastRadiusGroupRow`): the
-            classification badge is what the row is *about*, so it reads as part
-            of the name line rather than as trailing chrome beside the chevron.
-            "On page" follows it because it describes where the reader is, not
-            what the membership is.
-
-            `flex-wrap` because this is a side panel: at the 360px floor a long
-            name plus two `shrink-0` badges no longer fit one line, and wrapping
-            the badges under a full-width name beats squeezing the name to a few
-            characters. The `<h4>` keeps `truncate` so a single unbroken token
-            still clips instead of overflowing the card. `title` carries the
-            untruncated name for a hover/focus reveal — the name is already in
-            the accessibility tree via the visible text, so this is purely for
-            the visual reader; omitted rather than set to `""` when the name
-            is empty.
+            Name, then verdict, then "On page" — the order `GroupListItem` and
+            `BlastRadiusGroupRow` use. `flex-wrap` because at the 360px floor a
+            long name plus two `shrink-0` badges do not fit one line; the `<h4>`
+            keeps `truncate` so a single unbroken token still clips. `title` is
+            the untruncated name for the visual reader, omitted when empty.
           */}
           <div className="flex min-w-0 flex-wrap items-center gap-(--sp-inline)">
             <h4
@@ -270,11 +224,8 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
             )}
           </div>
 
-          {/*
-            One source line, not three. The caption stays its own node so it is
-            findable as a phrase and so a label expecting a value ("Added by
-            Rule:") is not glued to the rule names that follow it.
-          */}
+          {/* The caption stays its own node so it is findable as a phrase and a
+              label expecting a value is not glued to what follows it. */}
           <p className="mt-0.5 truncate text-xs text-neutral-600">
             <span>{line.caption}</span>
             {line.detail && <span> {line.detail}</span>}

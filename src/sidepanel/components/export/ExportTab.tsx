@@ -3,23 +3,15 @@
  * @description The Export tab: a descriptor-driven hub for downloading Okta reports.
  *
  * Builds the {@link ExportApiDeps} from `useOktaApi`, assembles the descriptor
- * registry, and drives the whole flow through {@link useExportTab}. A `pick` phase
- * lists exportable entities ({@link EntityPicker}); a `configure` phase composes the
- * context picker, filter box, column picker, preset controls, action buttons, and
- * preview table. Every Okta read routes through the rate-limited scheduler path; no
- * entity-specific code lives here, so new descriptors need zero tab changes.
+ * registry, and drives the flow through {@link useExportTab}. A `pick` phase
+ * lists exportable entities; a `configure` phase composes the context picker,
+ * filter box, column picker, preset controls, actions, and preview table. No
+ * entity-specific code lives here, so a new descriptor needs no tab change.
  *
- * ## The org snapshot, read-only
- *
- * A snapshot-sourced descriptor (ADR-0065) joins its rows out of the collections
- * the shell already mounts, so this tab reads
- * {@link module:sidepanel/contexts/OrgEntityIndexContext.useOrgEntityIndex} and
- * projects the four handles onto the narrow
- * {@link module:sidepanel/export/snapshot.OrgSnapshotView}. That projection is
- * the guard: it carries rows and read-state and **no `sync`**, so nothing on
- * this tab can issue a request, mount a listener, or trigger a top-up from the
- * snapshot. `useOrgFigures` keeps sole ownership of the one top-up a mount may
- * spend (ADR-0040). An export from here costs zero requests.
+ * A snapshot-sourced descriptor joins its rows out of the collections the shell
+ * already mounts, so the tab projects `useOrgEntityIndex`'s handles onto the
+ * narrow {@link module:sidepanel/export/snapshot.OrgSnapshotView}. That
+ * projection carries no `sync`, so nothing here can fetch from the snapshot.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader, AlertMessage, Button } from '../shared';
@@ -38,14 +30,11 @@ import PresetControls from './PresetControls';
 import ExportPreviewTable from './ExportPreviewTable';
 
 /**
- * A one-shot request to open the Export tab pre-scoped to a specific descriptor, and
- * optionally to a context entity (e.g. from the group Overview's "Export Members").
+ * A one-shot request to open the Export tab pre-scoped to a descriptor, and
+ * optionally to a context entity (e.g. Overview's "Export Members").
  *
- * The context is optional because not every descriptor has one. A whole-org export —
- * `group-rules`, reached from the Rules rung's *Export rules* verb — is scoped by nothing
- * but itself, and seeding it with a context entity would be inventing a scope the
- * descriptor does not have. Absent context selects the descriptor and clears the context,
- * which is the state the tab opens in when a reader picks that entity by hand.
+ * Context is optional because a whole-org descriptor has none; absent context
+ * selects the descriptor and clears the context.
  */
 export interface ExportRequest {
   /** Descriptor id to select (e.g. `'group-memberships'`). */
@@ -74,9 +63,7 @@ interface ExportTabProps {
   isActive?: boolean;
 }
 
-/**
- * Renders the Export tab and orchestrates the descriptor-driven export flow.
- */
+/** Renders the Export tab and orchestrates the descriptor-driven export flow. */
 const ExportTab: React.FC<ExportTabProps> = ({
   targetTabId,
   oktaOrigin,
@@ -117,9 +104,8 @@ const ExportTab: React.FC<ExportTabProps> = ({
 
   const registry = useMemo(() => buildRegistry(deps), [deps]);
 
-  // Read-only, and narrowed on purpose: `OrgSnapshotView` has no `sync`, so a
-  // report descriptor cannot fetch to repair an unread collection — it reports
-  // the collection as unread instead (ADR-0065 §3).
+  // Narrowed on purpose: `OrgSnapshotView` has no `sync`, so a report descriptor
+  // cannot fetch to repair an unread collection — it reports it as unread.
   const index = useOrgEntityIndex();
   const snapshot = useMemo<OrgSnapshotView>(
     () => ({
@@ -238,9 +224,9 @@ const ExportTab: React.FC<ExportTabProps> = ({
               canSave={tab.enabledCount > 0}
             />
 
-            {/* A report whose collections cannot support an answer has no export
-                — the controls are omitted, not disabled, and the row's own
-                sentence says which read is missing (ADR-0039, ADR-0065). */}
+            {/* A report whose collections cannot support an answer has no
+                export — the controls are omitted, not disabled, and the note
+                says which read is missing. */}
             {tab.snapshotStatus === 'unavailable' ? (
               <AlertMessage message={{ type: 'info', text: tab.snapshotNote ?? '' }} />
             ) : (

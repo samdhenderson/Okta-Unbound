@@ -1,15 +1,8 @@
 /**
- * Tests for PageHeader.
- *
- * Focus is the additive leading slot added for `useViewStack` sub-navigation
- * (`onBack` / `backLabel` / `leading` / `breadcrumbs`) — including the regression
- * guard that a header rendered without any of them is unchanged, since every
- * existing call site (App, GroupsTab, UsersTab, RulesTab, AppsTab,
- * AuthPoliciesTab, ExportTab) passes only title/subtitle/badge/actions.
- *
- * Plus the identity region: what crossfades (the region), what deliberately does not
- * (the `<h1>` and its badge), and the one-heading invariant that rules out holding an
- * outgoing headline on screen.
+ * Tests for PageHeader: the leading slot for `useViewStack` sub-navigation
+ * (`onBack` / `backLabel` / `leading` / `breadcrumbs`), and the identity region —
+ * what crossfades, what does not (the `<h1>` and its badge), and the one-heading
+ * invariant.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';

@@ -2,19 +2,11 @@
  * @module sidepanel/components/users/userIdentity
  * @description Turns a user into the header's identity descriptor.
  *
- * The one place a user's header vocabulary is decided. The status badge now resolves
- * through the shared {@link sidepanel/components/shared/status.userStatusVariant} *and* the
- * shared `Badge` palette; the former `UserIdentityCard` consumed the shared variant
- * decision but then re-coloured it through a local `VARIANT_CLASSES` map built on raw
- * Tailwind hues (`bg-emerald-50`, `bg-amber-50`) rather than tokens.
- *
  * Pure by design: an `OktaUser` in, plain data out, no JSX and no `oktaOrigin`.
  *
  * The header's loud trailing badge is reserved for `danger` — `LOCKED_OUT` and
- * `DEPROVISIONED` — because a locked or deactivated user should shout. Every calmer status
- * (`ACTIVE`, `PROVISIONED`, `STAGED`, `SUSPENDED`, `RECOVERY`, `PASSWORD_EXPIRED`) is demoted
- * to a dot-marked `status` fact in the identity rows instead, so the header no longer varies
- * in height depending on how alarming a user's status is.
+ * `DEPROVISIONED`. Every calmer status is a dot-marked `status` fact in the
+ * identity rows instead, so the header's height does not vary with the status.
  */
 import type { OktaUser } from '../../../shared/types';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
@@ -36,13 +28,9 @@ export interface UserIdentityOptions {
   groupCount?: number;
   /**
    * How many applications are assigned to the user, when the tab has already loaded
-   * them. Omitted while the apps request is still outstanding — same rule as
-   * {@link UserIdentityOptions.groupCount}, and for the same reason: a user with no
-   * apps and a user whose apps have not been fetched are different answers, and only
-   * one of them is `0`.
-   *
-   * The count must come from the full assignment list the Apps pane already
-   * resolves, not from a first-page count.
+   * them. Omitted while the apps request is outstanding — a user with no apps and a
+   * user whose apps have not been fetched are different answers. The count must come
+   * from the full assignment list, not a first-page count.
    */
   appCount?: number;
 }

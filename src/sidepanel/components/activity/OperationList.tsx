@@ -3,11 +3,8 @@
  * @description The operation ledger at the top of the expanded activity bar.
  *
  * Renders every operation that has declared a budget, oldest first, so
- * concurrent work is legible as several rows rather than collapsed into one
- * progress bar. Renders nothing when nothing has been declared — an idle bar
- * stays exactly as slim as it was (ADR-0008).
- *
- * @see `ADR-0060` — the declared-work ledger.
+ * concurrent work is legible as several rows rather than one progress bar.
+ * Renders nothing when nothing has been declared, so an idle bar stays slim.
  */
 import React from 'react';
 import type { PlanSummary } from '@/shared/scheduler/plan';
@@ -19,10 +16,7 @@ export interface OperationListProps {
   operations: PlanSummary[];
   /** Stops one operation. Omit to render the ledger read-only. */
   onCancelOperation?: (planId: string) => void;
-  /**
-   * Cap on rows. Beyond it the overflow is counted rather than listed, because a
-   * bar taller than the content it sits under has stopped being a status bar.
-   */
+  /** Cap on rows. Beyond it the overflow is counted rather than listed. */
   maxRows?: number;
 }
 

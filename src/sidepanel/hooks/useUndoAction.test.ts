@@ -1,24 +1,21 @@
 /**
  * Tests for {@link useUndoAction} — the extension's first undo executor.
  *
- * What these pin, in order of how badly getting them wrong would hurt:
+ * What these pin:
  *
- * - **Only `UPDATE_USER_PROFILE` is undoable.** Table-driven over all seven other
- *   `ActionType`s, each of which must come back with a reason rather than an
- *   attempt.
- * - **Drift refuses, and reports names only.** Including the subtle case: a third
- *   party set the attribute *back* to its old value, so it differs from what we
- *   wrote while matching what it was before. "Is it still what we wrote?" catches
- *   that; "does it still differ from before?" does not.
- * - **The write order.** `updateUserProfile` → `logProfileUpdateAction` →
+ * - **Only `UPDATE_USER_PROFILE` is undoable.** Table-driven over the other seven
+ *   `ActionType`s, each of which must come back with a reason rather than an attempt.
+ * - **Drift refuses, and reports names only.** Including the case where a third
+ *   party set the attribute *back* to its old value: "is it still what we wrote?"
+ *   catches that; "does it still differ from before?" does not.
+ * - **The write order** `updateUserProfile` → `logProfileUpdateAction` →
  *   `markActionUndone`, recorded through a shared call-order array. Reversing the
  *   last two lets the log's stale read clobber the status flag.
- * - **An evicted original is not a failure**, and an already-undone entry costs
- *   no API call at all.
+ * - **An evicted original is not a failure**, and an already-undone entry costs no
+ *   API call.
  *
- * The Okta API is mocked at the `useOktaApi` facade (this repo does not use MSW —
- * the side panel never calls `fetch`; see `docs/component-explorer.md`), and the
- * undo manager is mocked so history writes are observable without storage.
+ * The Okta API is mocked at the `useOktaApi` facade, and the undo manager is mocked
+ * so history writes are observable without storage.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
@@ -109,10 +106,7 @@ const liveUser = (profile: Record<string, unknown>): OktaUser =>
 
 const renderUndo = () => renderHook(() => useUndoAction({ targetTabId: 1 })).result;
 
-/**
- * Drive one undo to completion inside `act`, so the `undoingActionId` flag's
- * flip and flip-back are both settled before the assertions run.
- */
+/** Drive one undo to completion inside `act`, so `undoingActionId` has settled. */
 async function runUndo(action: UndoAction): Promise<UndoOutcome> {
   const result = renderUndo();
   let outcome!: UndoOutcome;
@@ -286,9 +280,8 @@ describe('drift', () => {
   });
 
   it('detects drift even when the live value equals the value before the edit', async () => {
-    // The subtle one: someone else set `department` back to `Platform`. It
-    // "matches before", but it is no longer what our write set — so the
-    // attribute is theirs now, and undoing would overwrite their change.
+    // Someone else set `department` back to `Platform`: it "matches before", but it
+    // is no longer what our write set, so undoing would overwrite their change.
     api.getUserRaw.mockResolvedValue(liveUser({ department: 'Platform' }));
     const action = profileAction([captured('department', 'Platform', 'Engineering')]);
 

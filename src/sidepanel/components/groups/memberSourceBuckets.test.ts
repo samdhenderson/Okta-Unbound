@@ -332,13 +332,10 @@ describe('toRuleAttributionRows', () => {
   });
 });
 
-// ===========================================================================
-// The attribution → bucket table. This is the enforcement device for
-// `MembershipAttribution`: a `Record` keyed by the union is what makes adding a
-// new member a compile error here rather than a silent fall-through into the
-// confident blue "Rule-managed" segment. These cases guard the *values*; the
-// compiler guards the *coverage*.
-// ===========================================================================
+// The attribution → bucket table. A `Record` keyed by `MembershipAttribution`
+// makes a new union member a compile error rather than a silent fall-through
+// into the "Rule-managed" segment: these cases guard the values, the compiler
+// guards the coverage.
 describe('ATTRIBUTION_BUCKET', () => {
   const ALL_ATTRIBUTIONS: MembershipAttribution[] = ['exact', 'inferred', 'ambiguous'];
 

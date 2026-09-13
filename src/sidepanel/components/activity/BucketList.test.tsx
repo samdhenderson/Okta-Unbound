@@ -1,16 +1,10 @@
 /**
  * Tests for the bucket rack of the expanded activity bar.
  *
- * The subject used to be a filter — which buckets earn a full row and which
- * collapse to a summary line. That filter is gone (ADR-0072): the scheduler's
- * published set already answers "which buckets matter", bounded at twelve with
- * LRU eviction by ADR-0070 §5, and filtering it again in the view meant the rack
- * answered a second, differently-shaped question that disagreed with the first at
- * exactly the wrong moment.
- *
- * So the subject is now the absence of a filter, which needs pinning just as
- * hard: a bucket that has never settled anything gets a lane, a bucket that has
- * just gone quiet keeps its lane, and nothing is dropped or summarised away.
+ * The subject is the **absence of a filter**: the scheduler's published set
+ * already answers "which buckets matter", so a bucket that has never settled
+ * anything gets a lane, a bucket that has just gone quiet keeps its lane, and
+ * nothing is dropped or summarised away.
  *
  * Per-lane geometry lives in `BucketRow.test.tsx`.
  */
@@ -38,16 +32,14 @@ function bucket(overrides: Partial<BucketState> & { bucket: string }): BucketSta
 describe('BucketList', () => {
   it('renders nothing at all when no bucket is being tracked', () => {
     // Not an empty state: a scheduler that has not touched Okta yet is not a
-    // condition to report, and a placeholder would grow the bar for no
-    // information (ADR-0008).
+    // condition to report, and a placeholder would grow the bar.
     const { container } = render(<BucketList buckets={[]} lowThresholdPercent={10} now={NOW} />);
 
     expect(container).toBeEmptyDOMElement();
   });
 
   it('gives every published bucket a lane, including one that has never settled anything', () => {
-    // The behaviour change. These three would previously have produced no lanes
-    // at all and one line of prose naming them.
+    // All three get lanes: nothing is summarised away into a line of prose.
     render(
       <BucketList
         buckets={[
@@ -66,10 +58,8 @@ describe('BucketList', () => {
   });
 
   it('keeps the lane of a bucket that has just gone quiet', () => {
-    // The case ADR-0070's memory exists for: the queue drained, so the bucket is
-    // no longer under strain — and it must not vanish from under the user at
-    // that exact instant. It survived the old strain filter only by way of a
-    // second clause; now there is no filter to survive.
+    // The case the scheduler's memory exists for: the queue drained, so the
+    // bucket is no longer under strain, and it must not vanish at that instant.
     render(
       <BucketList
         buckets={[bucket({ bucket: '/api/v1/users', lastActiveAt: NOW - 4_000 })]}
@@ -85,8 +75,7 @@ describe('BucketList', () => {
   });
 
   it('summarises nothing away', () => {
-    // Seven buckets. The old rack capped at six lanes and named the overflow in
-    // prose; this asserts there is no such line left to hide behind.
+    // Seven buckets, seven lanes: no row cap and no overflow line.
     render(
       <BucketList
         buckets={[
@@ -127,9 +116,8 @@ describe('BucketList', () => {
   });
 
   it('keys the lane vocabulary once, beneath the lanes', () => {
-    // The legend is what lets six lanes be read by shape in one look instead of
-    // six label lines in sequence, and it carries the one thing no single lane
-    // can say: that a pale tail is headroom, not absence.
+    // The legend lets six lanes be read by shape in one look, and carries the
+    // one thing no single lane can say: a pale tail is headroom, not absence.
     render(
       <BucketList
         buckets={[bucket({ bucket: '/api/v1/users', active: 2 })]}

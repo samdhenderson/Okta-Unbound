@@ -3,17 +3,12 @@
  * @description Picks the *other* group for a membership comparison from the
  * Group Detail rung.
  *
- * Comparing groups already exists: `GroupComparisonModal` and `api.compareGroups`
- * do the overlap analysis, and the Groups list opens them by ticking two to five
- * rows. A detail page has no rows to tick, so this modal supplies the missing
- * second operand and then hands both groups to that same modal. The comparison
- * itself is not reimplemented here.
+ * A detail page has no rows to tick, so this modal supplies the second operand
+ * and hands both groups to `GroupComparisonModal`, which does the overlap
+ * analysis. The comparison is not reimplemented here.
  *
- * A pure view over {@link sidepanel/hooks/useGroupComparison.useGroupComparison},
- * exactly as `AddGroupMemberModal` is a pure view over `useAddGroupMember`: every
- * piece of state — the query, the debounced search, the chosen group — lives in
- * the hook, and this component only renders it. That is also what keeps it
- * storyable, since a story has no Okta tab to search.
+ * A pure view over {@link sidepanel/hooks/useGroupComparison.useGroupComparison}:
+ * the query, the debounced search and the chosen group all live in the hook.
  */
 import React from 'react';
 import { AlertMessage, Button, Modal, SearchDropdown } from '../../shared';

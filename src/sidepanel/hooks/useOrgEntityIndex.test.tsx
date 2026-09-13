@@ -1,22 +1,12 @@
 /**
  * Tests for useOrgEntityIndexSource — the panel's one read of the org snapshot.
+ * `OrgEntityIndexProvider` is its only caller and every surface reads the
+ * published value (`I-033`).
  *
- * The hook is the mount; `OrgEntityIndexProvider` is its only caller and every
- * surface reads the published value (`I-033`). What it answers is unchanged, so
- * the cases below are the same cases under the mounting hook's name.
- *
- * The subject is the **negative** answer. A hit needs no defending: a row that
- * is present was returned by Okta. A miss is the dangerous one, because an
- * interrupted walk leaves real rows behind and an id that is merely *not
- * fetched yet* looks exactly like one that does not exist. Reporting the second
- * when it is the first is ADR-0040 §7's partial-served-as-complete defect, so
- * every case below is about which of `miss` and `unknown` comes back.
- *
- * `useOrgSnapshot` is mocked: its own reads, broadcasts and sync ladder have
- * their own subject, and driving IndexedDB here would test that module twice
- * instead of testing this one.
- *
- * All ids are fake, per the repo's no-secrets rule.
+ * The subject is the **negative** answer: an interrupted walk leaves real rows
+ * behind, so an id that is merely not fetched yet looks exactly like one that
+ * does not exist. Every case is about which of `miss` and `unknown` comes back.
+ * `useOrgSnapshot` is mocked; its reads and sync ladder have their own suite.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
@@ -163,23 +153,20 @@ describe('useOrgEntityIndexSource', () => {
 
   describe('users', () => {
     it('never answers for a user, however complete the other collections are', () => {
-      // ADR-0040 §5 keeps the largest and most personal collection in the org
-      // out of local storage. So the index cannot confirm OR deny a user id,
-      // and says so rather than returning a miss the caller would trust.
+      // Users are deliberately not stored locally, so the index can neither
+      // confirm nor deny a user id and says so rather than returning a miss.
       expect(stage().current.lookup('user', USER_ID)).toEqual({ status: 'unknown' });
     });
   });
 
   it('reads each collection exactly once, and passes the enabled gate through', () => {
-    // Two consumers each mounting their own `useOrgSnapshot` for the same
-    // collection would open two IndexedDB reads and register two broadcast
-    // listeners to answer one question; the whole point of this hook is that
-    // Home mounts them once.
+    // Two consumers each mounting their own `useOrgSnapshot` for one collection
+    // would open two IndexedDB reads and two broadcast listeners; Home mounts
+    // them once.
     stage();
     const collections = useOrgSnapshot.mock.calls.map((call) => call[0]);
-    // `appGroups` joins the other three: nothing resolves to an assignment, but
-    // the snapshot card joins against it for "apps pushing nothing", and reading
-    // it here is what keeps that a single mount.
+    // Nothing resolves to an assignment, but the snapshot card joins against
+    // `appGroups` for "apps pushing nothing", so it is mounted here too.
     expect([...new Set(collections)].sort()).toEqual(['appGroups', 'apps', 'groups', 'rules']);
     for (const call of useOrgSnapshot.mock.calls) {
       expect(call[1]).toBe(ORIGIN);

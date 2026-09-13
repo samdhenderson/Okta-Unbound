@@ -3,35 +3,15 @@
  * @description One
  * {@link module:shared/rules/explainExpression.ConnectiveNode} of a
  * {@link ClauseLedger} tree — an `&&`/`||` group, its children indented under a
- * rail, and — when the Kleene walk decided the group's outcome without waiting
- * on every child — the one sentence explaining why an unevaluated child cannot
- * change the answer.
+ * rail, and the Kleene-shortcut sentence when the group's outcome was decided
+ * without waiting on every child.
  *
- * Also exports {@link ClauseTreeNodeView}, the leaf-or-branch dispatcher both
- * this component's recursion and {@link ClauseLedger}'s root use, so the two
- * callers cannot drift into different rules for "which component renders this
- * node".
+ * Also exports {@link ClauseTreeNodeView}, the leaf-or-branch dispatcher shared by
+ * this component's recursion and {@link ClauseLedger}'s root.
  *
- * ## The Kleene note is read off structured fields, never re-derived from prose
- *
- * `docs/claims.md`: a correctness decision never reads a string written for a
- * human. The note's existence and wording come entirely from
- * {@link module:shared/rules/explainExpression.ConnectiveNode.verdict},
- * `.undecidedChildCount` and `.decidedByChildIndices` — never by counting
- * anything already rendered — and it is never shown when
- * `decidedByChildIndices` is empty, which is also true whenever the verdict
- * itself is `not-evaluated`.
- *
- * The truncation warning works the same way: which of the two sentences appears
- * is keyed off `ConnectiveNode.truncation`, a two-valued union, so the copy says
- * what was actually lost — nesting folded up, or clauses left off the list —
- * rather than one sentence covering both and being wrong half the time.
- *
- * ## Security
- *
- * This module renders only structural facts (a connective kind, counts, and
- * indices) plus its children's own untrusted content — it introduces no new
- * untrusted string of its own, and logs nothing.
+ * Both the Kleene note and the truncation warning are keyed off structured fields
+ * (`verdict`, `undecidedChildCount`, `decidedByChildIndices`, `truncation`), never
+ * re-derived from what has already been rendered.
  */
 import React from 'react';
 import Eyebrow from './Eyebrow';
@@ -67,14 +47,9 @@ const CONNECTIVE_LABEL: Record<ConnectiveNode['kind'], string> = {
 };
 
 /**
- * Which bound dropped something → what the reader is actually not seeing.
- *
- * Two different losses, so two different sentences: a depth collapse still shows
- * the sub-expression and its verdict on one line and has only folded up the
- * structure beneath it, whereas the clause cap has left whole clauses off the
- * screen. Keyed off {@link module:shared/rules/explainExpression.ClauseTruncation}
- * — a structured field — so neither sentence can be rewritten into the other's
- * meaning by accident.
+ * Which bound dropped something → what the reader is not seeing. A depth collapse
+ * still shows the sub-expression and its verdict and has only folded up the
+ * structure beneath it; the clause cap has left whole clauses off the screen.
  */
 const TRUNCATION_TEXT: Record<ClauseTruncation, string> = {
   depth:
@@ -84,17 +59,9 @@ const TRUNCATION_TEXT: Record<ClauseTruncation, string> = {
 };
 
 /**
- * The Kleene-shortcut sentence, or `undefined` when none applies.
- *
- * Fires only when there was something left unevaluated to shortcut
- * (`undecidedChildCount > 0`) and the group's own verdict is already decided by
- * at least one child (`decidedByChildIndices` non-empty) — an AND that fails on
- * two evaluated children with no unevaluated sibling has nothing to excuse, so
- * it gets no note even though `decidedByChildIndices` is non-empty for it too.
- * Only two combinations ever carry that non-empty list
- * (`explainExpression.ts`'s own `decidedByChildIndices`): a passing OR and a
- * failing AND. Every other combination, and every `not-evaluated` verdict,
- * returns `undefined` here.
+ * The Kleene-shortcut sentence, or `undefined` when none applies — which is
+ * whenever nothing was left unevaluated to shortcut, or the group's verdict was
+ * not decided by a child. Only a passing OR and a failing AND ever produce one.
  */
 function kleeneNote(node: ConnectiveNode): string | undefined {
   if (node.verdict === 'not-evaluated') return undefined;

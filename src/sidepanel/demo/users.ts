@@ -23,11 +23,9 @@ import {
 export const DEMO_USER_COUNT = 250;
 
 /**
- * The status mix.
- *
- * Weighted so the org reads as healthy but not sterile: a demo with 250 ACTIVE
- * users shows none of the status treatments the UI actually has, and one with
- * an even split looks like a test fixture.
+ * The status mix, weighted so the org reads as healthy but not sterile: 250
+ * ACTIVE users would show none of the status treatments the UI has, and an even
+ * split looks like a test fixture.
  */
 const STATUS_WEIGHTS: readonly { status: UserStatus; weight: number }[] = [
   { status: 'ACTIVE', weight: 82 },
@@ -51,10 +49,8 @@ function pickStatus(rng: SeededRandom): UserStatus {
 
 /**
  * Strip accents/punctuation so a display name becomes a mail-safe local part.
- *
- * The combining-mark range is written as an escape rather than as literal
- * characters so the class survives `npm run lint:control-chars` and stays
- * legible in a diff.
+ * The combining-mark range is an escape rather than literal characters so the
+ * class survives `npm run lint:control-chars`.
  */
 function loginSlug(first: string, last: string): string {
   return `${first}.${last}`
@@ -90,7 +86,7 @@ function buildUsers(): OktaUser[] {
     const login = `${seen === 1 ? slug : `${slug}${seen}`}@example.com`;
 
     // Contractors cluster in Engineering and IT, which is what makes the
-    // "contractors in a privileged group" beat in the rules worth showing.
+    // "contractors in a privileged group" beat worth showing.
     const employeeType =
       department.name === 'Engineering' || department.name === 'IT'
         ? rng.chance(0.18)
@@ -138,10 +134,8 @@ function buildUsers(): OktaUser[] {
 }
 
 /**
- * The demo org's ~250 people, in a stable order.
- *
- * Built once at module load. Every consumer shares the array, so a scene must
- * treat it as read-only.
+ * The demo org's ~250 people, in a stable order. Built once at module load and
+ * shared by every consumer, so a scene must treat it as read-only.
  */
 export const demoUsers: OktaUser[] = buildUsers();
 
@@ -151,12 +145,10 @@ export const demoUsersById: ReadonlyMap<string, OktaUser> = new Map(
 );
 
 /**
- * The two people the comparison scene puts side by side.
- *
- * Pinned rather than picked at random so the scene's badges (group diff, app
- * diff, attribute diff) are the same on every take, and so the cut can be
- * narrated. They are overwritten below to guarantee an interesting contrast:
- * same department, different seniority, different office, one a contractor.
+ * The two people the comparison scene puts side by side. Pinned so the scene's
+ * group/app/attribute diffs are the same on every take, and overwritten below to
+ * guarantee the contrast: same department, different seniority, different
+ * office, one a contractor.
  */
 export const DEMO_COMPARISON_PAIR = {
   /** The left-hand, longer-tenured engineer. */
@@ -198,18 +190,13 @@ if (heroRight) {
 }
 
 /**
- * The new hire whose department is mis-typed.
+ * The new hire whose `department` is mis-typed as `Enginering`.
  *
- * Created this week for onboarding. Whoever set up the account fat-fingered
- * `department` as `Enginering`, and it was never caught. Because group
- * membership here is derived from the same predicate each rule expresses
- * (`memberships.ts`), that typo is not decorative: she genuinely falls out of
- * `Engineering - All` (rule 2), `GitHub - Engineering` (rule 3) and
- * `Datadog - Engineering`, the same way a real mistyped attribute would strand
- * a real new hire out of the groups their rules were supposed to catch them
- * in. Nothing about her group membership is hand-listed to make that happen —
- * it falls out of the typo on its own. Do not "fix" the spelling; the typo is
- * the point of the fixture.
+ * Because membership is derived from each rule's own predicate
+ * (`memberships.ts`), the typo is not decorative: she genuinely falls out of
+ * `Engineering - All`, `GitHub - Engineering` and `Datadog - Engineering`.
+ * Nothing about her membership is hand-listed. Do not "fix" the spelling; the
+ * typo is the point of the fixture.
  */
 export const DEMO_ONBOARDING_USER = fakeId('00u', 31);
 
@@ -220,7 +207,7 @@ if (heroOnboarding) {
   heroOnboarding.profile.lastName = 'Achterberg';
   heroOnboarding.profile.login = 'priya.achterberg@example.com';
   heroOnboarding.profile.email = 'priya.achterberg@example.com';
-  // Deliberately mis-typed; this is the point. See the doc comment above.
+  // Deliberately mis-typed. See the doc comment above.
   heroOnboarding.profile.department = 'Enginering';
   heroOnboarding.profile.title = 'Software Engineer';
   heroOnboarding.profile.city = 'Seattle';

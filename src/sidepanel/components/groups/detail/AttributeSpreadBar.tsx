@@ -2,36 +2,17 @@
  * @module sidepanel/components/groups/detail/AttributeSpreadBar
  * @description One attribute's value composition as a single segmented bar.
  *
- * Replaces the fill meter the Insights card used to carry. A fill meter answers
- * "how much of this is populated", which the card already states in words; the
- * bar answers "and how is the populated part *distributed*", which nothing on a
- * collapsed card answered before.
+ * The bar describes populated members only — a blank is the absence of a value,
+ * not a value people share, so the blank count gets its own line in the card's
+ * expanded body instead of a segment. The aggregated `Other` row is drawn with
+ * {@link CHART_TAIL_HATCH} rather than a flat neutral, so "this is the rest, not a
+ * thing" survives greyscale.
  *
- * ## Blanks are not a segment
- *
- * The bar describes populated members only. A blank is the absence of a value,
- * not a value people share, and giving it a segment put "nobody filled this in"
- * on the same footing as "forty people are in Engineering". The blank count gets
- * its own line in the card's expanded body instead.
- *
- * ## The tail is hatched, never tinted
- *
- * The aggregated `Other` row is drawn with {@link CHART_TAIL_HATCH} rather than a
- * flat neutral. A flat fill on a bar whose every other segment is a value reads
- * as one more value; a hatch reads as an aggregate, and it survives greyscale —
- * so "this is the rest, not a thing" is not carried by colour alone.
- *
- * ## Why it is `aria-hidden`
- *
- * The bar states proportions and no labels, so on its own it is not readable by
- * anybody: sighted readers get shares without names and have to expand the card
- * for the value list, and the segment tooltips are pointer-only. Rather than
- * synthesise a long `aria-label` that duplicates that list badly, the bar is
- * decoration over content the card states in text — the value count and fill
- * rate beside it, the itemised list one disclosure away. That rule now lives on
- * the shared {@link SpreadBar} this component draws through; what stays here is
- * the half that is specific to an attribute — which paint a value takes, and the
- * fact that blanks are not a segment.
+ * `aria-hidden`, because the bar states proportions and no labels: it is
+ * decoration over content the card states in text — the value count and fill rate
+ * beside it, the itemised list one disclosure away. That rule lives on the shared
+ * {@link SpreadBar} this draws through; what is specific here is which paint a
+ * value takes and the exclusion of blanks.
  */
 import React from 'react';
 import { SpreadBar } from '../../shared';
@@ -47,13 +28,8 @@ export interface AttributeSpreadBarProps {
 }
 
 /**
- * A segmented proportion bar for one attribute's populated value spread, with
- * the folded-away tail hatched rather than tinted.
- *
- * @example
- * ```tsx
- * <AttributeSpreadBar rows={summary.rows} />
- * ```
+ * A segmented proportion bar for one attribute's populated value spread, with the
+ * folded-away tail hatched rather than tinted.
  *
  * @param props - See {@link AttributeSpreadBarProps}.
  */

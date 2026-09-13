@@ -4,28 +4,16 @@
  *
  * Pins the container's own job — composing the read-only loads, the action bar,
  * and which of the five tabbed panes is on screen — not the panes' own
- * rendering, which each already has its own suite
- * (`GroupMembersSection.test.tsx`,
- * `GroupRulesSection.test.tsx`; `GroupOverviewPane`, `GroupAccessSection`,
- * `GroupPushSection` and `GroupInsightsPane` are pure-render leaves with only a
- * story, per ADR-0023). Every pane (including `GroupInsightsPane`, which now
- * owns the folded `GroupMetadataSection` internally — see that pane's own
- * module doc) and the action bar's modal are stubbed test doubles here so a
- * tab switch reads as "which stub is mounted" — the same pattern
- * `GroupsTab.test.tsx` uses for its feature children.
+ * rendering, which each has its own suite or story. Every pane and the action
+ * bar's modal are stubbed here so a tab switch reads as "which stub is mounted".
  *
- * `GroupActionBar` is rendered for real: it is a pure-render leaf with no
- * hooks of its own, and "Export omitted/present, Add wired, Create feeding rule
- * behind **More**" is exactly the kind of user-visible behavior a mock would
- * hide.
+ * `GroupActionBar` is rendered for real: it is a pure-render leaf, and "Export
+ * omitted/present, Add wired, Create feeding rule behind **More**" is
+ * user-visible behavior a mock would hide.
  *
- * The seven loading/mutating hooks (`useGroupSource`, `useGroupRuleReferences`,
- * `useGroupAccessGrants`, `useMemberMfaScan`, `useGroupMembersSection`,
- * `useAddGroupMember`, `useCreateFeedingRule`) are mocked at the hook boundary — the established
- * pattern for a container test, e.g. `UserComparisonPanel.scroll.test.tsx`'s
- * `useUserComparison` mock. The one exception is `useOwedLoad`, left real,
- * because the `initialPane` coverage below is exactly about the gating it
- * provides.
+ * The loading/mutating hooks are mocked at the hook boundary. The exception is
+ * `useOwedLoad`, left real, because the `initialPane` coverage below is about
+ * the gating it provides.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -33,9 +21,7 @@ import userEvent from '@testing-library/user-event';
 import GroupDetailView from './GroupDetailView';
 import type { GroupSummary } from '../../../../shared/types';
 
-// ---------------------------------------------------------------------------
-// Hook test doubles
-// ---------------------------------------------------------------------------
+// Hook test doubles.
 const groupSource = vi.hoisted(() => ({
   open: vi.fn(),
   analyzeMembers: vi.fn(),
@@ -148,23 +134,16 @@ vi.mock('../../../hooks/useCreateFeedingRule', () => ({
   useCreateFeedingRule: () => createFeedingRule,
 }));
 
-// ---------------------------------------------------------------------------
 // Section test doubles — each renders one identifiable node so a tab switch
-// reads as "which stub is mounted", not a rendered section's own internals.
-// ---------------------------------------------------------------------------
+// reads as "which stub is mounted".
 vi.mock('./GroupOverviewPane', () => ({
   default: () => <div data-testid="stub-overview" />,
 }));
 /*
   These two stubs take part in the Insights → Members jump rather than ignoring
-  it, because the jump is the one thing this rung does that neither pane can do
-  alone: Insights raises a request, this view routes it, Members receives it.
-
-  Note what is asserted downstream: not "GroupDetailView passed a prop to a mock"
-  — ADR-0023 bans that, and it would pass even if the panes never switched — but
-  that pressing a control in one pane lands the reader in the other with the
-  filter in hand. The stubs behave like the real components at that seam so the
-  routing is what is under test.
+  it: Insights raises a request, this view routes it, Members receives it. What
+  is asserted downstream is that pressing a control in one pane lands the reader
+  in the other with the filter in hand, not that a prop reached a mock.
 */
 vi.mock('./GroupMembersSection', () => ({
   default: ({ pendingFilter }: { pendingFilter?: { label: string } | null }) => (
@@ -207,9 +186,7 @@ vi.mock('./CreateFeedingRuleModal', () => ({
   default: () => <div data-testid="stub-create-rule-modal" />,
 }));
 
-// ---------------------------------------------------------------------------
 // Fixture — obviously fake id only.
-// ---------------------------------------------------------------------------
 function makeGroup(over: Partial<GroupSummary> = {}): GroupSummary {
   return {
     id: '00gFAKEgroup00001',
@@ -242,13 +219,6 @@ describe('GroupDetailView', () => {
     expect(screen.queryByTestId('stub-insights')).not.toBeInTheDocument();
   });
 
-  /*
-    One section, not two. `GroupMembershipSourceSection` is gone: it rendered a
-    second card, a second gate and a second idle/loading/error ladder over the
-    *same* `useGroupSource` state this pane reads, so a reader could load the
-    roster and still be looking at an un-analyzed meter. Its readout is the strip
-    inside the roster now, and its commentary is `MemberSourceNotes`.
-  */
   it('carries an Insights row click to the Members pane with its filter applied', async () => {
     const user = userEvent.setup();
     render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
@@ -256,10 +226,7 @@ describe('GroupDetailView', () => {
     await user.click(screen.getByRole('tab', { name: 'Insights' }));
     await user.click(screen.getByRole('button', { name: 'Filter Members' }));
 
-    // Both halves matter. Landing on Members without the filter would strand the
-    // reader on an unfiltered roster having asked a specific question; applying
-    // the filter without switching panes would apply it somewhere they cannot
-    // see. Neither half is a valid outcome on its own.
+    // Both halves matter: the pane switches *and* the filter arrives with it.
     expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('stub-members')).toHaveTextContent('filtered by department is blank');
     expect(screen.queryByTestId('stub-insights')).not.toBeInTheDocument();
@@ -336,7 +303,7 @@ describe('GroupDetailView', () => {
     ]);
   });
 
-  it('omits Export members from the action bar when onExportGroup is not provided (ADR-0039)', () => {
+  it('omits Export members from the action bar when onExportGroup is not provided', () => {
     render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
     expect(screen.queryByRole('button', { name: /export members/i })).not.toBeInTheDocument();
   });
@@ -352,12 +319,10 @@ describe('GroupDetailView', () => {
   });
 
   /*
-    ADR-0068 §2: an export descriptor never sits in the row, on any rung. It does
-    not produce a file in place — it forwards to the Export tab with its column
-    picker and presets — so it is navigation wearing a verb's clothes. Asserted
-    through the region the **More** control names, the same way *Create feeding
-    rule* is above: jsdom honours neither `inert` nor CSS, so "is it visible"
-    would pass either way.
+    An export descriptor never sits in the row: it forwards to the Export tab
+    rather than producing a file in place. Asserted through the region the
+    **More** control names — jsdom honours neither `inert` nor CSS, so "is it
+    visible" would pass either way.
   */
   it('keeps Export members in the disclosure tier, not the action row', () => {
     render(<GroupDetailView group={makeGroup()} targetTabId={1} onExportGroup={vi.fn()} />);
@@ -382,11 +347,9 @@ describe('GroupDetailView', () => {
   });
 
   /*
-    ADR-0039 §2: *Create feeding rule* is the rung's one verb with no symmetric
-    undo — a rule grants memberships as it matches and deleting it leaves them in
-    place — so it starts in the strip's disclosure tier rather than in the row.
-    Asserted structurally, through the region the **More** control names: jsdom
-    honours neither `inert` nor CSS, so "is it visible" would pass either way.
+    *Create feeding rule* has no symmetric undo — deleting a rule leaves the
+    memberships it granted in place — so it starts in the disclosure tier.
+    Asserted through the region the **More** control names.
   */
   it('keeps Create feeding rule in the disclosure tier, not the action row', () => {
     render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
@@ -414,11 +377,9 @@ describe('GroupDetailView', () => {
   });
 
   /*
-    The comparison itself belongs to `GroupComparisonModal`, which the Groups list
-    already opens from a multi-select and which has its own coverage. What this
-    rung adds is the missing half of that modal's input, so what is pinned here is
-    the container's own job: the strip's verb opens the picker, and no comparison
-    is running behind it until a group has actually been chosen.
+    The comparison belongs to `GroupComparisonModal` and has its own coverage.
+    Pinned here is the container's job: the verb opens the picker, and no
+    comparison runs until a group has been chosen.
   */
   it("wires the action bar's Compare button to the group picker", async () => {
     const user = userEvent.setup();
@@ -451,8 +412,7 @@ describe('GroupDetailView', () => {
     expect(groupSource.analyzeMembers).toHaveBeenCalledTimes(1);
 
     // It lands where the result is visible: `initialPane` picks Members as the
-    // initial tab instead of the plain-drill-in default of Overview (see that
-    // prop's doc on `GroupDetailView`).
+    // initial tab instead of the plain-drill-in default of Overview.
     expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
   });
 

@@ -1,24 +1,18 @@
 /**
  * `useSearchWithDropdown`'s debounced search effect, branch by branch.
  *
- * The effect has three post-await guards — one on the success path, one in the
- * `catch`, one in the `finally` — all reading the same `isMounted` ref. They
- * exist because the debounce timer can fire, and `searchFn` can still be in
- * flight, when the component that owns the type-ahead goes away — the side panel
- * closing mid-search is the everyday case.
+ * The effect has three post-await guards — success, `catch`, `finally` — all reading the
+ * same `isMounted` ref, because the debounce can fire and `searchFn` still be in flight
+ * when the owning component goes away.
  *
- * A note on what the unmounted cases can prove. React 19 silently drops a state
- * update aimed at an unmounted tree — no throw, no warning — so the guard has no
- * *state-visible* consequence to assert. What the unmounted cases below do
- * assert is that the continuation genuinely ran past the await while unmounted
- * (via `filterFn` / the logged search error, both of which sit before the guard)
- * and that the search settles without escaping as an unhandled rejection. The
- * mounted cases carry the load-bearing assertions: they fail the moment the
- * guarded body stops running.
+ * React 19 silently drops a state update aimed at an unmounted tree, so the unmounted
+ * cases have no state-visible consequence to assert. What they do assert is that the
+ * continuation ran past the await while unmounted (via `filterFn` and the logged search
+ * error, both before the guard) and that the search settles without an unhandled
+ * rejection. The mounted cases carry the load-bearing assertions.
  *
- * Every `searchFn` here is a stable reference. The effect lists `searchFn` and
- * `filterFn` in its deps, so an inline arrow would rebuild the debounce timer on
- * every render and search forever.
+ * Every `searchFn` here is a stable reference: the effect lists `searchFn` and `filterFn`
+ * in its deps, so an inline arrow would rebuild the debounce timer every render.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';

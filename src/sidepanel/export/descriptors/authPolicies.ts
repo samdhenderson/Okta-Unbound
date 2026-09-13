@@ -3,14 +3,11 @@
  * @description The Auth Policies export descriptor — a whole-org descriptor.
  *
  * Exports every app authentication policy (`ACCESS_POLICY`) in the org with its
- * identity, lifecycle status, evaluation priority and timestamps. Reuses the shared
- * {@link oktaPolicyListItemSchema} so the export validates rows with exactly the
- * same lenient contract as the Auth Policies tab (ADR-0006).
+ * identity, lifecycle status, evaluation priority and timestamps, validated with
+ * the shared {@link oktaPolicyListItemSchema}.
  *
- * The policies list endpoint exposes no useful search parameter, so there is no raw
- * filter box. No `linkify`: `oktaAdminEntityUrl` models group/user/app only, and
- * widening it for policies is out of scope here. The `type=ACCESS_POLICY` selector
- * is carried in `defaultQuery` (see the note on the descriptor below).
+ * The policies list endpoint exposes no useful search parameter, so there is no
+ * filter box, and no `linkify`: `oktaAdminEntityUrl` models group/user/app only.
  */
 
 import type { EntityExport, ExportColumn } from '../types';

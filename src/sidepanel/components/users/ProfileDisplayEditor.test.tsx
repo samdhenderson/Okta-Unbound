@@ -8,15 +8,13 @@ import { fixtureAttributes, fixtureConfig } from './profileDisplayStoryFixture';
 /**
  * Behaviour tests for customize mode.
  *
- * The editor holds a **local draft** — that is the whole behaviour change from
- * the configuration modal it replaces, which wrote live. So every assertion here
- * is about what is on screen while editing, or about the one whole
- * `ProfileDisplayConfig` handed to `onCommit` when Done is pressed.
+ * The editor holds a **local draft**, so every assertion here is about what is on
+ * screen while editing, or about the one whole `ProfileDisplayConfig` handed to
+ * `onCommit` when Done is pressed.
  *
- * The fixture (`profileDisplayStoryFixture`) is deliberately *interleaved* — the
- * two Identity attributes are separated in `attrOrder` by an uncategorized one —
- * so a reorder that swapped with the visual neighbour instead of the section
- * neighbour cannot pass.
+ * The fixture (`profileDisplayStoryFixture`) is *interleaved* — the two Identity
+ * attributes are separated in `attrOrder` by an uncategorized one — so a reorder
+ * that swapped with the visual neighbour instead of the section neighbour fails.
  */
 
 /** Render the editor and hand back the two spies. */
@@ -81,9 +79,8 @@ describe('ProfileDisplayEditor', () => {
     expect(screen.getByRole('button', { name: 'Reorder Identity' })).toBeDisabled();
     expect(screen.getByText('Clear the filter to reorder')).toBeInTheDocument();
 
-    // Organization keeps its true "1 field" badge — that count is what the
-    // delete consequence is measured in — so the section has to say where the
-    // row went rather than sit empty under a badge that claims one.
+    // Organization keeps its true "1 field" badge, so the section has to say where
+    // the row went rather than sit empty under a badge that claims one.
     expect(screen.getByText('1 field, hidden by the filter')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Done' }));

@@ -8,12 +8,10 @@ const mockRuntimeSendMessage = vi.fn();
 const mockTabsSendMessage = vi.fn();
 globalThis.chrome = {
   runtime: {
-    // Plan-ledger control messages (ADR-0060) are answered inline rather than
-    // from the scripted queue below. They ride the same channel as API requests
-    // but are not requests, and letting them consume a `mockResolvedValueOnce`
-    // would desynchronise every scripted sequence in this file. Keeping them off
-    // it also preserves what `mockRuntimeSendMessage`'s call counts have always
-    // meant: Okta API requests, not runtime chatter.
+    // Plan-ledger control messages are answered inline rather than from the
+    // scripted queue below: they ride the same channel but are not requests, and
+    // letting them consume a `mockResolvedValueOnce` would desynchronise every
+    // scripted sequence in this file.
     sendMessage: (message: { action?: string }) =>
       message?.action === 'updateOperationPlan'
         ? Promise.resolve({ success: true })
@@ -44,10 +42,8 @@ describe('useOktaApi', () => {
     vi.restoreAllMocks();
   });
 
-  // Regression: the hook used to rebuild coreApi and all nine operation objects on
-  // every render, so every function it returned had a fresh identity each time. Any
-  // effect listing one in its deps re-ran forever — UsersTab's Add-to-Group search
-  // re-queried /api/v1/groups roughly 3x/sec for as long as the modal was open.
+  // Regression: every function the hook returns must keep its identity across
+  // renders, or an effect listing one in its deps re-runs forever.
   describe('referential stability', () => {
     it('keeps every returned operation identity-stable across re-renders', () => {
       const stableOnResult = vi.fn();

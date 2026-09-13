@@ -1,38 +1,16 @@
 /**
  * @module sidepanel/components/rules/RuleDetailView
- * @description The rule detail rung: one rule's condition, the attributes it reads, the
- * groups it feeds, its conflicts and its provenance — under the rung's own `ActionBar`.
+ * @description The rule detail rung: one rule's condition, the attributes it
+ * reads, the groups it feeds, its conflicts and its provenance — under the
+ * rung's own `ActionBar`.
  *
- * ## Why a rung and not a bigger card
+ * A `DetailSection` **stack**, not tabbed panes: the tabbed shape is for a rung
+ * answering several questions about one entity, and a rule has one condition and
+ * three facts about it, all already in hand.
  *
- * All of this was the expanded body of `RuleCard`, and ADR-0030's inventory named that
- * body as one of the five layout dialects the app had for what is conceptually one thing —
- * eyebrow blocks on `bg-neutral-50`, `tracking-wider`, a hand-laid action row. It was the
- * last of the five never converted. Three things follow from converting it:
- *
- * - **The verbs get a strip.** Four of them were flex-wrapped at the bottom of a card
- *   body, which is exactly the "the page's main verb read as a section's property" failure
- *   ADR-0030 §2 exists to stop. They are now {@link RuleActionBar}, split by the
- *   consequence test rather than by what fitted.
- * - **The sections get the shared primitive.** `DetailSection`'s `tracking-wide` eyebrow
- *   is the survivor of the `tracking-wide`/`tracking-wider` split this body was on the
- *   wrong side of.
- * - **There is room.** Feature H — the clause-level rule explainer — names "a rule's card
- *   in the Rules tab" as its surface (`docs/features-plan.md` §H), and a per-clause pass /
- *   fail breakdown against a picked user does not fit in a list row's disclosure. It fits
- *   here.
- *
- * A `DetailSection` **stack**, not tabbed panes. `docs/components.md` reserves the tabbed
- * shape for a rung answering several questions about one entity — Groups and Users each
- * have five or more sections and two independent loads. A rule has one condition and
- * three facts about it, all already in hand, and splitting four short sections across tabs
- * would hide three of them to save a scroll that does not exist.
- *
- * ## What it does not do
- *
- * **It fetches nothing.** Everything here is already on the `FormattedRule` the list was
- * rendering; pushing the rung costs no API call. That is what lets `RulesTab` push it
- * straight from a row without a loading state.
+ * **It fetches nothing.** Everything here is on the `FormattedRule` the list was
+ * rendering, which is what lets `RulesTab` push the rung straight from a row
+ * with no loading state.
  */
 import React, { useMemo } from 'react';
 import {
@@ -54,10 +32,8 @@ export interface RuleDetailViewProps {
   oktaOrigin?: string | null;
   /**
    * Names the group ids inside the condition. Supplied by `RulesTab`, which owns
-   * `useGroupNameResolver`; this rung fetches nothing.
-   *
-   * `rule.allGroupNamesMap` remains the first source when the rules were loaded
-   * on a path that populates it — see the `When` section.
+   * `useGroupNameResolver`; this rung fetches nothing. `rule.allGroupNamesMap`
+   * is the first source when the load path populated it.
    */
   resolveGroupName?: GroupNameResolver;
   /** Open the read-only impact preview. Omitted when the rule targets no groups. */
@@ -84,12 +60,11 @@ export interface RuleDetailViewProps {
  * A target id the org has no group for — a rule assigning users into a group
  * that was deleted (D-061).
  *
- * Distinct from the id-only mode of {@link sidepanel/components/shared/EntityLink},
- * which is what an unresolved target renders as, and the distinction is the point:
- * one says *this view has not learned the name*, the other says *there is nothing
- * left to name*. The second is only ever rendered when the group walk finished,
- * so it is a proven answer and takes a warning's weight; the first is a
- * non-answer and keeps its muted, un-chipped register.
+ * Distinct from the id-only mode of
+ * {@link sidepanel/components/shared/EntityLink}: that says *this view has not
+ * learned the name*, this says *there is nothing left to name*. Only rendered
+ * when the group walk finished, so it is a proven answer and takes a warning's
+ * weight.
  */
 const MissingGroupChip: React.FC<{ groupId: string }> = ({ groupId }) => (
   <span
@@ -106,8 +81,8 @@ const MissingGroupChip: React.FC<{ groupId: string }> = ({ groupId }) => (
  * The rule detail rung.
  *
  * The header is not here — `RulesTab` keeps one `PageHeader` and feeds it
- * {@link ruleIdentity}, per ADR-0032. So this opens on the strip and then on its first
- * real section, and never repeats the rule's name, status, id or counts.
+ * {@link ruleIdentity} — so this opens on the strip and then on its first real
+ * section, and never repeats the rule's name, status, id or counts.
  *
  * @param props - See {@link RuleDetailViewProps}.
  */
@@ -131,9 +106,8 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   const missingTargetCount = rule.missingGroupIds?.length ?? 0;
 
   // Per-rule map first, host resolver second. `allGroupNamesMap` is populated
-  // only when the rules were fetched with `resolveGroupNames: true` **and** the
-  // org's group walk had rows — so on a cold snapshot it is empty and the host's
-  // resolver is the one that answers.
+  // only when the rules were fetched with `resolveGroupNames: true` and the
+  // org's group walk had rows, so a cold snapshot falls through to the resolver.
   const names = rule.allGroupNamesMap;
   const resolveGroupName = useMemo<GroupNameResolver>(
     () => (groupId: string) => names?.[groupId] ?? resolveFromHost?.(groupId),
@@ -162,12 +136,10 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         description="The condition Okta evaluates against every user in the org."
       >
         {/*
-          The shared well, not a hand-styled card around the shared renderer.
           This rung has no user in scope — `RulesTab` pushes it straight from a
           row, evaluating nothing — so `result` is omitted and the well's footer
-          simply does not render (absent is not zero: no "Resolved value" row,
-          never a placeholder). The expression text itself still gets the shared
-          renderer's group-id badging, via `resolveGroupName` below.
+          does not render. The expression still gets the shared renderer's
+          group-id badging via `resolveGroupName`.
         */}
         <RawExpressionWell
           expression={rule.conditionExpression || rule.condition}
@@ -209,8 +181,8 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
               // "unresolved" marker, not a name.
               const resolvedName = groupName !== groupId ? groupName : undefined;
               // Only the producer knows whether the group inventory was complete
-              // enough to read an absence as a deletion, so this reads its verdict
-              // rather than re-deriving one from a missing name (D-061).
+              // enough to read an absence as a deletion, so this reads its
+              // verdict rather than re-deriving one (D-061).
               const isMissing = rule.missingGroupIds?.includes(groupId) ?? false;
 
               if (isMissing) return <MissingGroupChip key={groupId} groupId={groupId} />;
@@ -226,10 +198,10 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
                 />
               ) : (
                 /*
-                  Known only by id. `EntityLink` with no `name` states the absence in
-                  the non-answer register, shows the id, and — unlike the local chip
-                  this replaced (I-017) — still opens the group, since a valid id is a
-                  valid destination whether or not this view learned its name.
+                  Known only by id. `EntityLink` with no `name` states the
+                  absence, shows the id, and still opens the group: a valid id is
+                  a valid destination whether or not this view learned its name
+                  (I-017).
                 */
                 <EntityLink
                   key={groupId}
@@ -242,10 +214,9 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
           </div>
         ) : (
           /*
-            Stated, not omitted. A rule with no target groups matches users and then does
-            nothing with them, which is a finding — and it is why the strip omits
-            *Preview impact* here, so without this sentence the page would be quietly
-            missing both the fact and its consequence.
+            Stated, not omitted. A rule with no target groups matches users and
+            does nothing with them, which is a finding — and it is why the strip
+            omits *Preview impact* here.
           */
           <p className="text-sm text-neutral-500">
             This rule assigns to no groups, so it adds nobody anywhere. Its condition is evaluated
@@ -291,11 +262,9 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
       {oktaOrigin && (
         <DetailSection title="In Okta">
           {/*
-            A real `<a>`, not an `OpenInOktaLink` and not a strip descriptor. Okta's Admin
-            Console has **no per-rule route** — `OktaAdminTarget` is group / user / app
-            — so the honest target is the org's rules list, and the copy says so rather
-            than implying this opens the rule. See `ruleIdentity` for why the header's own
-            link slot is left empty instead of pointed here.
+            A real `<a>`, not an `OpenInOktaLink` and not a strip descriptor.
+            Okta's Admin Console has **no per-rule route**, so the honest target
+            is the org's rules list and the copy says so.
           */}
           <a
             href={`${oktaOrigin}/admin/groups#rules`}

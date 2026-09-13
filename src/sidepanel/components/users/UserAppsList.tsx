@@ -2,47 +2,30 @@
  * @module sidepanel/components/users/UserAppsList
  * @description The Users tab's Apps pane: which apps this user has, and which group grants each one.
  *
- * ## The group is named on load
+ * The granting group arrives with the list: `getUserApps` asks for
+ * `expand=user/{id}` and Okta names the group in that embed, so there is no
+ * per-row "name the group" button. `useUserApps` handles the minority of rows the
+ * embed left silent, once.
  *
- * An earlier design put a "Name the group" button on every group-granted row,
- * because naming the grantor was assumed to cost a request per app. It does not:
- * `getUserApps` already asks for `expand=user/{id}`, and Okta names the granting
- * group in that embed. So the answer arrives with the list, and there is no
- * per-row button here at all — `useUserApps` handles the minority of rows the
- * embed left silent, once, as a tracked and cancellable operation.
+ * Three things this pane will not do:
  *
- * ## Three things this pane will not do
- *
- * - **Render a `Direct` badge as "direct only".** Okta reports one scope per
+ * - **Render a `Direct` badge as "direct only"** — Okta reports one scope per
  *   app-user and prefers `USER`, so a `Direct` row that also names a group shows
- *   both, and the caveat rides on the badge's `title` in every state.
- * - **Render an unknown source as an empty line.** A row with no known grantor
- *   says so, in italic, in `AppScopeIndicator`'s own words.
- * - **Render a partial walk as a complete answer.** `complete: false` raises a
- *   standing warning above the list rather than letting a short list read as
- *   this user's whole access.
+ *   both, with the caveat on the badge's `title`.
+ * - **Render an unknown source as an empty line** — such a row says so, in italic.
+ * - **Render a partial walk as a complete answer** — `complete: false` raises a
+ *   standing warning above the list.
  *
- * Filter, bucket and disclosure state are local `useState`. The panes are hidden
- * rather than unmounted (ADR-0016/0018), so that state survives a pane switch
- * without being lifted into the tab (`docs/state-management.md`).
+ * Filter, bucket and disclosure state are local `useState`: the panes are hidden
+ * rather than unmounted, so that state survives a pane switch. All display state
+ * is derived by {@link module:sidepanel/components/users/appSourceSummary}, which
+ * has no I/O.
  *
- * All display state is derived by {@link module:sidepanel/components/users/appSourceSummary},
- * which has no I/O — scrolling this list cannot trigger a request.
- *
- * ## Selection
- *
- * Rows carry a checkbox, backed by the panel-wide basket through
- * {@link module:sidepanel/selection/useRungSelection}. Ticking an app here is
- * the same basket entry as ticking it wherever else the app appears — the
- * basket is keyed by `{kind, id}`.
- *
- * Resolution runs against `apps`, the user's **complete** assignment list, never
- * the filtered `visible` rows — a pick must survive a filter or bucket-pill
- * change, which is exactly {@link module:sidepanel/selection/useRungSelection}'s
- * documented invariant. Select-all acts on `visible`, because narrowing the list
- * is how the reader says who they mean; a refused batch (the basket's cap) is
- * reported through the same `AlertMessage` this pane already uses for the
- * incomplete-walk warning, dismissible rather than standing.
+ * Rows carry a checkbox backed by the panel-wide basket through
+ * {@link module:sidepanel/selection/useRungSelection}. Resolution runs against
+ * `apps`, the complete assignment list, never the filtered `visible` rows, so a
+ * pick survives a filter change; select-all acts on `visible`, and a batch the
+ * basket refuses is reported through a dismissible `AlertMessage`.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { AlertMessage, Button, EmptyState, FilterPill, Input, Skeleton } from '../shared';
@@ -70,8 +53,8 @@ const FILTER_ORDER: readonly AppFilter[] = ['all', 'direct', 'viaGroup', 'unknow
 /** Props for {@link UserAppsList}. */
 export interface UserAppsListProps {
   /**
-   * The user's app assignments, with `grantGroupId` already filled in wherever it
-   * is known. Supplied by `useUserApps`; this component performs no I/O.
+   * The user's app assignments, with `grantGroupId` filled in wherever it is
+   * known. Supplied by `useUserApps`; this component performs no I/O.
    */
   apps: UserAppAssignment[];
   /**
@@ -83,19 +66,14 @@ export interface UserAppsListProps {
   isLoading: boolean;
   /**
    * Whether the pagination walk behind {@link apps} finished. `false` raises a
-   * non-dismissible warning: a list short by an unknown amount must never be read
-   * as this user's complete access.
+   * non-dismissible warning.
    */
   complete: boolean;
   /** Okta origin for the per-row admin-console deep links; they hide when absent. */
   oktaOrigin?: string | null;
 }
 
-/**
- * Lists a user's app assignments with the group behind each one.
- *
- * @param props - See {@link UserAppsListProps}.
- */
+/** Lists a user's app assignments with the group behind each one. */
 const UserAppsList: React.FC<UserAppsListProps> = ({
   apps,
   memberships,
@@ -121,8 +99,7 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
     return rows.filter(
       (row) =>
         (filter === 'all' || row.bucket === filter) &&
-        // `filterText` already carries the app label and the granting group name,
-        // so one field matches both halves of the placeholder's promise.
+        // `filterText` carries both the app label and the granting group name.
         (needle === '' || row.filterText.includes(needle)),
     );
   }, [rows, filter, query]);
@@ -170,8 +147,7 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
   return (
     <div className="space-y-(--sp-rung)">
       {!complete && (
-        // Deliberately not dismissible. The caveat describes the list itself, so
-        // it must remain true for as long as the list is on screen.
+        // Not dismissible: the caveat describes the list itself.
         <AlertMessage
           message={{
             type: 'warning',
@@ -250,9 +226,8 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
             key={key}
             active={filter === key}
             onClick={() => setFilter(key)}
-            // The count is on the pill rather than only in the summary, so a
-            // reader can see that filtering to an empty bucket found nothing
-            // because there is nothing, not because the filter is broken.
+            // The count is on the pill so an empty bucket reads as empty rather
+            // than as a broken filter.
             title={key === 'all' ? `${rows.length} apps` : `${counts[key]} apps`}
           >
             {FILTER_LABELS[key]} {key === 'all' ? rows.length : counts[key]}

@@ -172,12 +172,10 @@ describe('useStaggerReveal', () => {
   });
 
   /**
-   * The regression case. Every real list in this app renders its stagger container
-   * conditionally — `{rows.length > 0 && …}`, inside a `ScrollableList` that returns
-   * early while loading or empty — so the container mounts on a LATER commit than
-   * the hook. Against the previous `RefObject` API this failed: `ref.current` was
-   * null when the effect ran, the effect bailed, and a stable ref identity meant it
-   * never re-ran. Every list silently fell back to the eight-child CSS stagger.
+   * Every real list renders its stagger container conditionally, inside a
+   * `ScrollableList` that returns early while loading or empty, so the container
+   * mounts on a LATER commit than the hook. A callback ref is what makes that
+   * arrive; a stable `RefObject` never re-runs the effect.
    */
   it('engages when the container mounts on a later commit than the hook', () => {
     stubObserver();
@@ -208,12 +206,9 @@ describe('useStaggerReveal', () => {
   });
 
   /**
-   * The other half of the same defect, and the one `MemberList` hit. There the
-   * container IS in the first commit, so the old hook engaged — but a reload swaps
-   * the list for a skeleton, unmounting the container, and the list comes back as a
-   * brand-new element. Keyed on a stable `RefObject` the effect never re-ran, so
-   * the replacement carried no hold and the list stayed degraded for the rest of
-   * the session. Keying on the element makes its departure a trigger too.
+   * The other half: the container is in the first commit, but a reload swaps the
+   * list for a skeleton and the list returns as a brand-new element. Keying on
+   * the element makes its departure a trigger too.
    */
   it('re-arms on a fresh container when the list swaps to a placeholder and back', () => {
     stubObserver();

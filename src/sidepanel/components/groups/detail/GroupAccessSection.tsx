@@ -3,49 +3,25 @@
  * @description "What does membership in this group actually buy?" — the apps
  * this group is assigned to, plus any admin roles it grants to every member.
  *
- * The Group Detail view answers where members come from
- * ({@link GroupMembersSection}) and what rules touch the group
- * ({@link GroupRulesSection}), but never what membership *does* until this
- * section: the two grant axes surfaced by
- * {@link sidepanel/hooks/useGroupAccessGrants.useGroupAccessGrants}.
- *
  * Presentational: the caller owns
  * {@link sidepanel/hooks/useGroupAccessGrants.useGroupAccessGrants} and passes
- * its state through, so this component can be storied in every state without a
- * network.
+ * its state through, so this can be storied in every state without a network.
  *
- * ## Roles carry a caveat, never a bare claim
+ * **Roles carry a caveat, never a bare claim.** `GET /api/v1/groups/{id}/roles`
+ * reports the role *type* but not which apps or groups it is scoped to, so each
+ * role renders as a {@link Badge} labelled "role assigned (scope not shown)"
+ * rather than as a resolved permission.
  *
- * `GET /api/v1/groups/{id}/roles` reports which role *type* is granted but not
- * which apps or groups it is scoped to — so printing the bare role name would
- * overstate what is actually known. Each role is rendered as a plain
- * {@link Badge} labelled "role assigned (scope not shown)" rather than as a
- * fully-resolved permission.
+ * Apps are {@link GroupAppRow} disclosures fed by the pure
+ * {@link module:sidepanel/components/groups/groupAppSource}, at no extra request:
+ * the app-assignment read already carries status, sign-on mode and timestamps.
+ * Push mappings are joined in as an annotation; {@link GroupPushSection} stays
+ * authoritative, because a group can be pushed to an app it is not assigned to.
  *
- * ## Apps are rows, not chips
- *
- * Each assigned app used to be a 24px `EntityLink` pill carrying a label and
- * nothing else — a reader could not tell an `ACTIVE` SAML app from a deactivated
- * bookmark without leaving the page. {@link GroupAppRow} is the same disclosure
- * shape the Users tab's app list and the roster's member rows use, fed by the
- * pure {@link module:sidepanel/components/groups/groupAppSource}. It costs no
- * extra request: `GET /api/v1/groups/{id}/apps` already returned the status,
- * sign-on mode and timestamps this list was discarding at the boundary.
- *
- * Push mappings are joined in as an **annotation** on the apps that appear here.
- * {@link GroupPushSection} stays, and stays authoritative: a group is pushed to
- * an app from that app's Push Groups tab, which does not require the group to be
- * assigned to it, so an app can carry a mapping and never appear in this list.
- *
- * ## "Unavailable" is not "no roles"
- *
- * The admin-roles read commonly `403`s for a non-super-admin session — an
- * expected permission gap, not a failure — so `rolesStatus === 'unavailable'`
- * hides the roles subsection entirely rather than showing an alert or an empty
- * list. That is deliberately distinct from `rolesStatus === 'available'` with
- * an empty list, a *confirmed* "this group carries no admin role," which
- * renders as explicit text. Conflating the two would misreport a permission gap
- * as proof the group grants no admin access.
+ * **"Unavailable" is not "no roles".** The roles read commonly `403`s for a
+ * non-super-admin session, so `'unavailable'` hides the subsection entirely —
+ * distinct from `'available'` with an empty list, a confirmed "this group
+ * carries no admin role", which renders as explicit text.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { AlertMessage, Badge, DetailSection, EmptyState, LoadingSpinner } from '../../shared';
@@ -110,11 +86,8 @@ const GroupAccessSection: React.FC<GroupAccessSectionProps> = ({
 }) => {
   const rows = useMemo(() => toGroupAppRows(apps, pushMappings), [apps, pushMappings]);
 
-  /*
-    Open rows live here rather than in each row, so a re-render of the section
-    cannot close one — the same arrangement `MemberList` and
-    `GroupMembershipsList` use, for the same reason.
-  */
+  /* Open rows live here rather than in each row, so a re-render of the section
+     cannot close one. */
   const [openAppIds, setOpenAppIds] = useState<ReadonlySet<string>>(() => new Set());
   const toggleRow = useCallback((appId: string) => {
     setOpenAppIds((previous) => {
@@ -125,9 +98,8 @@ const GroupAccessSection: React.FC<GroupAccessSectionProps> = ({
   }, []);
 
   const loading = appsStatus === 'loading' || rolesStatus === 'loading';
-  // A *confirmed* zero — the roles read actually succeeded and came back
-  // empty. `rolesStatus === 'unavailable'` must never satisfy this: that is
-  // "couldn't read," not "read, and there are none" (see module doc).
+  // A *confirmed* zero: the roles read succeeded and came back empty.
+  // `'unavailable'` must never satisfy this — that is "couldn't read".
   const confirmedNoRoles = rolesStatus === 'available' && roles.length === 0;
   const genuinelyEmpty = !loading && appsStatus === 'done' && apps.length === 0 && confirmedNoRoles;
 

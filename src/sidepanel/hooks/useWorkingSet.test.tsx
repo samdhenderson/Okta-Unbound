@@ -1,15 +1,10 @@
 /**
  * Tests for useWorkingSet — the read side of the Home tab's working set.
  *
- * Two behaviours here are worth pinning and easy to lose. **Switching orgs
- * blanks the list before the new read lands**, because a group name from the
- * org you just left must not sit on screen under the new org's identity, even
- * for a frame. And **a write repaints immediately**, because
- * `chrome.storage.onChanged` does not fire in the page that wrote it — waiting
- * for a broadcast would leave the pin unpressed until some unrelated change
- * came along.
- *
- * All ids and names are fake, per the repo's no-secrets rule.
+ * Two behaviours: **switching orgs blanks the list before the new read lands**,
+ * so no name from the org just left sits under the new identity, and **a write
+ * repaints immediately**, because `chrome.storage.onChanged` does not fire in
+ * the page that wrote it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';

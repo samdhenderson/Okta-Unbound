@@ -1,29 +1,19 @@
 /**
  * @module sidepanel/components/rules/RulesDuplicatesPanel
- * @description The Rules rung's duplicate-condition panel: rule sets that can be safely
- * merged, opened from the strip's *Duplicates (N)* verb.
+ * @description The Rules rung's duplicate-condition panel: rule sets that can be
+ * safely merged, opened from the strip's *Duplicates (N)* verb.
  *
- * Rules that share a match expression but target different groups are redundant —
- * they can be consolidated into one rule carrying the union of their target
- * groups with no change to who is matched. This panel offers that merge (A4).
+ * Rules that share a match expression but target different groups are redundant
+ * — they consolidate into one rule carrying the union of their target groups
+ * with no change to who is matched.
  *
- * Each set expands to reveal the shared condition and its member rules — each with a
- * "View" link that scrolls to the rule's card so the expression can be reviewed
- * before merging. Merging opens a preview wizard; nothing is written until the
- * admin confirms there.
+ * Each set expands to reveal the shared condition and its member rules, each
+ * with a "View" link that scrolls to the rule's card. Merging opens a preview
+ * wizard; nothing is written until the admin confirms there.
  *
- * ## It used to hide behind two disclosures, and that was one too many
- *
- * This was `RulesMergeBanner`: a `bg-primary-light` band that sat permanently above the
- * rules list, **started collapsed**, and put its sets behind a *Review* pill — which then
- * put each set's contents behind a second chevron. Two presses before the reader saw a
- * single duplicate, on a card most of them scrolled straight past. It is the most
- * valuable read-only analysis the tab performs and it was the least reachable thing on it.
- *
- * The outer disclosure is gone. The strip's `Duplicates (N)` verb is now the one that
- * holds this closed, which also means the count is stated where the reader decides
- * whether to open it rather than inside the thing they have to open first. The per-set
- * chevrons stay: with several sets, expanding all of them at once is a wall.
+ * The strip's `Duplicates (N)` verb is what holds this closed, so the count is
+ * stated where the reader decides whether to open it. The per-set chevrons stay:
+ * with several sets, expanding all of them at once is a wall.
  */
 import React, { useState } from 'react';
 import { Badge, Button } from '../shared';
@@ -41,17 +31,10 @@ interface RulesDuplicatesPanelProps {
 }
 
 /**
- * A member rule's status mark.
- *
- * Was a hand-rolled pill rendering everything that was not `ACTIVE` as *Inactive* —
- * two defects in nine lines. It carried a fourth private badge palette (CLAUDE.md
- * bans hand-rolling a badge), and it told a reader that a rule Okta reports as
- * `INVALID` — one it can no longer evaluate, usually because a group its expression
- * names was deleted — had been deliberately switched off (D-085). The shared `Badge`
- * fed by {@link shared/ruleUtils.ruleStatusBadge} fixes both: one palette, and a
- * `danger` **Broken** mark that says what a broken rule is, with the explanation on
- * the `title`. It matters most here of all places, because this panel's whole
- * purpose is to offer these rules for merging.
+ * A member rule's status mark: the shared `Badge` fed by
+ * {@link shared/ruleUtils.ruleStatusBadge}, so a rule Okta reports as `INVALID`
+ * reads as `danger` **Broken** rather than as a deliberate pause (D-085). It
+ * matters most here, because this panel offers these rules for merging.
  */
 const RuleStatusMark: React.FC<{ status: OktaGroupRule['status'] }> = ({ status }) => {
   const { text, variant, title } = ruleStatusBadge(status);
@@ -151,10 +134,9 @@ const MergeClusterRow: React.FC<{
 /**
  * Renders the duplicate-condition sets, or nothing when there are none.
  *
- * The `clusters.length === 0` guard is kept even though the strip omits the verb that
- * opens this panel in that case: the component is also rendered directly by its stories
- * and by the Storybook docs, and a panel that decides for itself what to do with an empty
- * list cannot be opened onto a blank card by a caller that forgets the check.
+ * The `clusters.length === 0` guard is kept even though the strip omits the verb
+ * that opens this panel: stories render the component directly, and a caller
+ * that forgets the check must not open it onto a blank card.
  */
 const RulesDuplicatesPanel: React.FC<RulesDuplicatesPanelProps> = ({
   clusters,

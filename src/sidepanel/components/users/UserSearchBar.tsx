@@ -30,12 +30,8 @@ interface UserSearchBarProps {
  * Search bar for user search with an inline loading indicator and a clear button
  * that refocuses the input.
  *
- * `size="lg"` reproduces the original hand-rolled field exactly: `lg`'s
- * `pl-11`/`pr-12`/`py-3` match the pre-migration `pl-11 pr-12 py-3`. The spinner
- * and clear button share `Input`'s single `trailing` slot (the original could
- * show both at once — the clear button flush against the edge, the spinner
- * offset further in) laid out as a row so both can appear together without
- * overlapping.
+ * The spinner and the clear button share `Input`'s single `trailing` slot, laid
+ * out as a row so both can appear together without overlapping.
  */
 const UserSearchBar: React.FC<UserSearchBarProps> = ({
   searchQuery,
@@ -47,7 +43,6 @@ const UserSearchBar: React.FC<UserSearchBarProps> = ({
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input on clear
   const handleClear = () => {
     onClear();
     inputRef.current?.focus();

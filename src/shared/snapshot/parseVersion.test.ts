@@ -1,17 +1,10 @@
 /**
  * @module shared/snapshot/parseVersion.test
- * @description Tests for ADR-0066's parse version and its lock fixture.
+ * @description Tests for the snapshot's parse version and its lock fixture.
  *
- * Two jobs here. The first is that "no version" has exactly one meaning: a
- * record written before ADR-0066 landed genuinely has no field, and reading that
- * as anything other than *not knowable* would leave those orgs serving rows
- * written under an older question forever.
- *
- * The second is the lock. `SPEC_FINGERPRINTS` records, per collection, the
- * declared version alongside everything about the spec that decides what ends up
- * stored. Change the wire without changing `parseVersion` and this suite fails,
- * naming the collection — which is the whole point, because the alternative
- * failure is silent, per-org, and found months later.
+ * Two jobs: that "no version" has exactly one meaning (not knowable, resolved
+ * by one upgrade walk), and that `SPEC_FINGERPRINTS` fails when the wire
+ * changes without `parseVersion`.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -43,9 +36,8 @@ describe('readParseVersion', () => {
   });
 
   it('reads an absent field as "not knowable" rather than as version zero', () => {
-    // Every record written before ADR-0066 is this case. Version 0 cannot be
-    // asserted retroactively, so the honest answer is `null` — which costs one
-    // upgrade walk per collection, once.
+    // Version 0 cannot be asserted retroactively, so the honest answer is
+    // `null` — one upgrade walk per collection, once.
     const legacy = emptySyncMeta(ORIGIN, 'groups');
     expect('parseVersion' in legacy).toBe(false);
     expect(readParseVersion(legacy)).toBeNull();
@@ -62,8 +54,8 @@ describe('readParseVersion', () => {
     ['a boolean', true],
   ])('treats %s on disk as no version at all', (_label, value) => {
     // IndexedDB is plaintext and locally modifiable, so a stored value is
-    // validated rather than trusted. "I cannot read this" and "this predates
-    // versions" have the same correct remedy: walk the collection again.
+    // validated rather than trusted; unreadable and never-written share one
+    // remedy.
     expect(readParseVersion(metaWith(value))).toBeNull();
   });
 });
@@ -79,8 +71,7 @@ describe('isParseVersionStale', () => {
 
   it('is stale when the stored version is ahead — a downgrade re-walks too', () => {
     // `parseVersion` is reversible on purpose (unlike `DB_VERSION`), so a build
-    // that renumbers downward must still re-walk: rows written by a *different*
-    // question are wrong in either direction.
+    // that renumbers downward must still re-walk.
     expect(isParseVersionStale(specAt(1), metaWith(2))).toBe(true);
   });
 
@@ -134,13 +125,10 @@ describe('fingerprintSpec', () => {
  * The lock. One entry per shipped collection, recording the declared version
  * beside everything the spec contributes to the wire and to the write.
  *
- * **If a case below fails, do not re-record the value on reflex.** Ask the
- * ADR-0066 question first: did the *request* or the *write-time transform*
- * change? If yes, bump that spec's `parseVersion` in the same commit — every
- * already-synced org is otherwise left holding rows written under the old
- * question, with nothing anywhere able to tell. If the change is read-side only,
- * or a pure reformat of `identify`, re-recording the line is correct and costs
- * one deliberate look.
+ * **If a case below fails, do not re-record the value on reflex.** Ask first
+ * whether the request or the write-time transform changed; if so, bump that
+ * spec's `parseVersion` in the same commit. Re-recording is correct only for a
+ * read-side change or a pure reformat of `identify`.
  */
 const SPEC_FINGERPRINTS: Record<SnapshotCollection, SpecFingerprint> = {
   groups: {

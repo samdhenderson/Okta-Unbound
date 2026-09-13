@@ -40,14 +40,11 @@ const chipClasses =
 const nonAnswerClasses = 'italic text-neutral-400';
 
 /**
- * Per-state label, hover description, and styling, keyed by
- * {@link AppScopeIndicatorState}.
+ * Per-state label, hover description, and styling.
  *
- * The labels are deliberately non-exclusive. Okta returns a **single** scope per
- * app-user and reports `'USER'` when a user is both directly assigned *and* in an
- * assigned group, so `'Direct'` can only mean "there is a direct assignment" —
- * never "direct only", "not via group", or anything a reader could act on as if
- * the group path had been ruled out.
+ * The labels are non-exclusive: Okta returns a single scope per app-user and
+ * reports `'USER'` when a user is both directly assigned and in an assigned
+ * group, so `'Direct'` means "a direct assignment exists", never "direct only".
  */
 const stateStyles: Record<
   AppScopeIndicatorState,
@@ -90,13 +87,9 @@ interface AppScopeIndicatorProps {
 }
 
 /**
- * Renders one app row's assignment-source marker: a neutral chip for a scope Okta
- * reported, or muted italic text naming why no scope can be shown.
- *
- * The visible words are the accessible name — the distinction is never carried by
- * colour or by an icon — and the fuller caveat rides on `title`.
- *
- * @param props - See {@link AppScopeIndicatorProps}.
+ * One app row's assignment-source marker: a neutral chip for a scope Okta
+ * reported, or muted italic text naming why no scope can be shown. The visible
+ * words are the accessible name; the fuller caveat rides on `title`.
  */
 const AppScopeIndicator: React.FC<AppScopeIndicatorProps> = ({ state }) => {
   const s = stateStyles[state];

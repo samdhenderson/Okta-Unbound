@@ -2,15 +2,13 @@
  * @module shared/scheduler/runBatch
  * @description Concurrency-bounded batch runner for Okta API work.
  *
- * The single primitive every multi-call flow (reads and writes) should use. Given a
- * list of items and a `task` that performs the API call (through the rate-limited
- * scheduler), it runs at most `concurrency` at once and surfaces a live operation
- * view — `total / completed / active / failed` — after every state change, polls a
- * cancellation guard so "Cancel" stops launching new work (in-flight tasks are
- * allowed to settle), and can halt early on a fatal error (e.g. a 403 wall).
+ * Given a list of items and a `task` that performs the API call, it runs at most
+ * `concurrency` at once, reports `total / completed / active / failed` after
+ * every state change, polls a cancellation guard so "Cancel" stops launching new
+ * work (in-flight tasks settle), and can halt early on a fatal error.
  *
- * It is deliberately pure and framework-free so it can be unit-tested directly;
- * `ProgressContext`/`useOktaApi` adapt it to React and the shared cancellation token.
+ * Pure and framework-free; `ProgressContext`/`useOktaApi` adapt it to React and
+ * the shared cancellation token.
  */
 
 /** Live counts for an in-flight batch. `pending = total - completed - failed - active`. */

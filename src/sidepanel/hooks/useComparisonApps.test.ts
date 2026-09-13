@@ -3,11 +3,8 @@
  * @description The one branch the end-to-end comparison tests cannot reach: an
  * app read that fails for **one** of the two users.
  *
- * `UsersTab.test.tsx` drives the whole surface through a single
- * `appsResponse` stub, so it can only fail both walks together. The buckets are a
- * set difference, though, so a short list on one side alone is enough to invent a
- * "only the other user has this" row — which makes the asymmetric case the one
- * that actually needs pinning.
+ * The buckets are a set difference, so a short list on one side alone invents a
+ * "only the other user has this" row.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
@@ -37,9 +34,8 @@ const result = (complete: boolean, labels: string[] = []) => ({
 
 /**
  * Mount the hook with a compared user selected and let the two loads settle.
- *
- * `getUserApps` is stubbed per call in the order the hook issues them — context
- * user first, then compared user — which is what lets a test fail exactly one side.
+ * `getUserApps` is stubbed per call in issue order — context user, then compared
+ * user — so a test can fail exactly one side.
  */
 const load = async (context: ReturnType<typeof result>, compared: ReturnType<typeof result>) => {
   api.getUserApps.mockImplementation(async (userId: string) =>
@@ -80,8 +76,7 @@ describe('useComparisonApps', () => {
   });
 
   it('keeps the rows a partial walk did return', async () => {
-    // A partial answer is still an answer: the apps in hand are real, and
-    // discarding them would lose information the flag already qualifies.
+    // A partial answer is still an answer; the flag qualifies it.
     const { result: hook } = await load(result(false, ['Slack']), result(true, ['Zoom']));
 
     expect(hook.current.appsIncomplete).toBe(true);
@@ -89,8 +84,7 @@ describe('useComparisonApps', () => {
   });
 
   it('clears the flag along with the lists on reset', async () => {
-    // The flag describes the lists. Left set after a reset it would caveat a
-    // comparison that has not been made yet.
+    // Left set after a reset the flag would caveat a comparison not yet made.
     const { result: hook } = await load(result(false), result(false));
     expect(hook.current.appsIncomplete).toBe(true);
 
@@ -101,15 +95,11 @@ describe('useComparisonApps', () => {
   });
 
   /*
-   * `appsLoaded` exists for one reason: both app arrays start `[]` with
-   * `appsIncomplete` false, which is indistinguishable from a completed walk
-   * that found nothing. The profile-editability gate reads exactly that shape as
-   * "this user is attached to no profile source" and unlocks every mastered
-   * attribute — so before this flag, the whole loading window and every reset
-   * rendered attributes editable that Okta owns.
-   *
-   * Paired on purpose: a flag that were simply always false would satisfy the
-   * first two assertions and be useless.
+   * `appsLoaded` distinguishes "not walked yet" from "walked, found nothing":
+   * both arrays start `[]` with `appsIncomplete` false, and the
+   * profile-editability gate reads that shape as "attached to no profile source"
+   * and unlocks every mastered attribute. The cases are paired, since a flag
+   * that were always false would satisfy the first two alone.
    */
   describe('appsLoaded distinguishes "nothing yet" from "nothing"', () => {
     it('is false before a walk has returned, even though the lists are empty', async () => {

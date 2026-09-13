@@ -1,36 +1,11 @@
 /**
- * Tests for the rule-impact capture: zod validation at the response boundary
- * (ADR-0006) — malformed rule rows are dropped leniently by `parseOktaList`, so
- * they cannot skew the "held by this rule alone" set math — and the snapshot-first
- * raw-rules read (rows stored for the connected org mean no re-pagination of
- * `/api/v1/groups/rules`).
- *
- * RETARGETED for D-029a. The raw-rules read moved from `shared/rulesCache` to
- * the background-owned org snapshot, so the four cases that pinned the
- * cache-first read are retargeted assertion-by-assertion onto the new source
- * rather than dropped (ADR-0022): "serves from a fresh cache entry with no
- * pagination" → "serves from the org snapshot with no pagination"; "still
- * paginates when the cache entry is expired" → "ignores a RulesCache entry now
- * that the snapshot is the source of rules" (the TTL it pinned no longer
- * exists, and the property that replaced it — the second source is not
- * consulted at all — is what makes the two sources unable to disagree); "still
- * paginates on a missing/legacy entry" → "still paginates on a cold snapshot".
- * Two cases the old source had no equivalent for are added: no origin yet, and
- * a snapshot holding a different org.
- *
- * D-038 changed the gate from "the snapshot returned rows" to "the collection's
- * walk completed", so `seedSnapshotRules` now also records the completion a real
- * walk would, and two cases pin the two directions the row count got wrong: a
- * mid-walk snapshot must not be served, and a complete-but-empty one must be.
- *
- * Fixtures use only fake placeholders (`0prFAKE…`, `00gFAKE…`, `00uFAKE…`,
- * `example.com`) per CLAUDE.md.
+ * Tests for the rule-impact capture: boundary validation — malformed rule rows
+ * are dropped leniently by `parseOktaList`, so they cannot skew the "held by
+ * this rule alone" set math — and the snapshot-first raw-rules read, whose gate
+ * is the collection's completed walk rather than its row count.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// ---------------------------------------------------------------------------
-// IndexedDB fake
-// ---------------------------------------------------------------------------
 // jsdom has no IndexedDB and `fake-indexeddb` is not a dependency, so `idb` is
 // faked with a Map, exactly as `shared/snapshot/orgSnapshotStore.test.ts` does.
 const { fakeDB, idbTables } = await vi.hoisted(async () => {
@@ -41,8 +16,8 @@ const { fakeDB, idbTables } = await vi.hoisted(async () => {
 
 vi.mock('idb', () => ({ openDB: vi.fn(async () => fakeDB) }));
 
-// D-051: the group-meta fetch's catch must log a narrowed string, never the
-// raw caught error object — `warn` always emits, including in production.
+// The group-meta fetch's catch logs a narrowed string, never the raw caught
+// error object — `warn` always emits, including in production.
 const { logWarn } = vi.hoisted(() => ({ logWarn: vi.fn() }));
 vi.mock('../../../shared/utils/logger', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: logWarn, error: vi.fn() }),
@@ -89,9 +64,9 @@ describe('captureRuleImpact boundary validation', () => {
       status: 'ACTIVE',
       actions: { assignUserToGroups: { groupIds: ['00gFAKE1'] } },
     };
-    // Numeric `id` fails the schema — the lenient list parser drops the row. If
-    // it were NOT dropped, it would read as a second active rule targeting the
-    // group and wrongly flip the member from "heldSolelyByRule" to "unaffected".
+    // Numeric `id` fails the schema, so the lenient list parser drops the row.
+    // Kept, it would read as a second active rule targeting the group and flip
+    // the member from "heldSolelyByRule" to "unaffected".
     const malformedRule = {
       id: 999,
       name: 'Broken Rule',
@@ -168,9 +143,7 @@ describe('captureRuleImpact group-meta fetch failure logging (D-051)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Snapshot-first raw-rules read (D-029a)
-// ---------------------------------------------------------------------------
+// Snapshot-first raw-rules read.
 
 const ORIGIN = 'https://example.okta.com';
 const WALKED_AT = 1_800_000_000_000;
@@ -221,8 +194,8 @@ function seedSnapshotRules(rules: OktaGroupRule[], origin = ORIGIN) {
     table.set(`${origin}::${entity.id}`, { origin, id: entity.id, entity, syncedAt: WALKED_AT });
   }
   idbTables.set('rules', table);
-  // A completed walk records its own completion; the rows alone are not the
-  // contract a reader is allowed to trust (ADR-0040 §7, D-038).
+  // A completed walk records its own completion; the rows alone are not a
+  // contract a reader may trust.
   seedRulesMeta({ complete: true, lastFullWalkAt: WALKED_AT, itemCount: rules.length }, origin);
 }
 
@@ -267,7 +240,7 @@ describe('fetchRawRules snapshot consultation', () => {
   it('ignores a RulesCache entry now that the snapshot is the source of rules', async () => {
     // A warm legacy cache and a cold snapshot: the cache must not be consulted,
     // so the capture pays for the listing rather than reading a second source
-    // that can disagree with the snapshot by up to its own TTL (D-029).
+    // that can disagree with the snapshot by up to its own TTL.
     seedRulesCache([cachedRawRule]);
     const makeApiRequest = vi.fn(async (endpoint: string): Promise<RequestResult> => {
       if (endpoint.startsWith('/api/v1/groups/rules')) {
@@ -341,9 +314,9 @@ describe('fetchRawRules snapshot consultation', () => {
     expect(rulesListings).toHaveLength(1);
   });
 
-  // The target-group loads now run through coreApi.runOperation (ADR-0009); a
-  // cancel reported by the runner surfaces as an OperationCancelledError so the
-  // caller's error path (not a bogus empty summary) handles it.
+  // The target-group loads run through coreApi.runOperation; a cancel reported
+  // by the runner surfaces as an OperationCancelledError, so the caller's error
+  // path handles it rather than a bogus empty summary.
   it('raises OperationCancelledError when the target-group load is cancelled', async () => {
     seedSnapshotRules([cachedRawRule]); // rules come from the snapshot; no rules fetch
     const cancelledOutcome = {
@@ -387,18 +360,13 @@ describe('fetchRawRules snapshot consultation', () => {
     expect(rulesListings).toHaveLength(1);
   });
 
-  // -------------------------------------------------------------------------
-  // D-038: `complete`, not row count, is the gate
-  // -------------------------------------------------------------------------
+  // `complete`, not row count, is the gate.
 
   it('does not serve a mid-walk snapshot as the org, paginating instead', async () => {
-    // Rows are present but the walk was interrupted mid-cursor, so the rows are
-    // a prefix of the org, not the org. Trusting them can leave a rule that Okta
-    // has already deleted in the set — which reads as "another active rule still
-    // covers this member" and understates the impact of a deactivation. The
-    // partial snapshot below holds exactly that ghost (`0prFAKE1`, targeting the
-    // same group) alongside the analyzed rule, while the authoritative listing
-    // shows the analyzed rule alone.
+    // Rows present but the walk was interrupted mid-cursor, so they are a prefix
+    // of the org. Trusting them can leave a rule Okta already deleted in the set,
+    // which reads as "another active rule still covers this member". The partial
+    // snapshot below holds exactly that ghost (`0prFAKE1`, same target group).
     const analyzedRule: OktaGroupRule = { ...cachedRawRule, id: '0prFAKE9', name: 'Rule Nine' };
     const staleGhostRule: OktaGroupRule = { ...cachedRawRule, id: '0prFAKE1' };
     seedSnapshotRules([analyzedRule, staleGhostRule]);
@@ -433,8 +401,7 @@ describe('fetchRawRules snapshot consultation', () => {
 
   it('serves a complete-but-empty snapshot without re-paginating', async () => {
     // An org with genuinely zero group rules: the walk finished and stored
-    // nothing. A row-count gate can never be satisfied by that, so it re-listed
-    // `/api/v1/groups/rules` on every impact preview of a fully synced org.
+    // nothing. A row-count gate could never be satisfied by that.
     seedRulesMeta({ complete: true, lastFullWalkAt: WALKED_AT, itemCount: 0 });
     const makeApiRequest = routeMetaOnly();
     const core = makeCore({ makeApiRequest });

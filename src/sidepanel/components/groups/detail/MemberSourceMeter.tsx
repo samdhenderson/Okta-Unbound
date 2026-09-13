@@ -2,23 +2,15 @@
  * @module sidepanel/components/groups/detail/MemberSourceMeter
  * @description Stacked bar + legend showing where a group's members came from — one segment per rule.
  *
- * The bar itself is decorative (`aria-hidden`): every number it encodes is also
- * printed in the legend beneath it, so a screen reader gets the full answer as
- * text rather than an unlabelled graphic. Segment order, labels, colours and
- * percentages come from the pure
- * {@link sidepanel/components/groups/memberSourceBuckets} module — including the
- * mutual exclusivity that lets the segments be added up at all.
+ * The bar is decorative (`aria-hidden`): every number it encodes is also printed
+ * in the legend beneath it. Segment order, labels, colours and percentages come
+ * from the pure {@link sidepanel/components/groups/memberSourceBuckets} module,
+ * including the mutual exclusivity that lets the segments be added up at all.
  *
- * Three details are deliberate:
- *
- * - **A one-member segment stays legible.** Segments carry a `min-w-1` floor, so
- *   the single two-rule member in a 70-member group is still a visible sliver
- *   with its own legend row rather than a rounding error.
- * - **A zero-count segment is dropped entirely** rather than rendered as an
- *   empty slice or a legend row that says nothing.
- * - **An aggregated tail states what it hid.** Past the chart ramp's six stops
- *   the remaining rules fold into `Other rules`, which prints `+N more rules`;
- *   nothing is silently truncated.
+ * Segments carry a `min-w-1` floor so a one-member segment stays a visible sliver;
+ * a zero-count segment is dropped entirely; and the tail past the ramp's six stops
+ * folds into `Other rules`, which prints `+N more rules` rather than truncating
+ * silently.
  */
 import React from 'react';
 import type { MemberSourceBreakdown } from '../../../../shared/membership/groupSource';

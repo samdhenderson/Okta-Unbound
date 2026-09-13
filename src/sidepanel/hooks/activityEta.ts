@@ -1,39 +1,25 @@
 /**
  * @module sidepanel/hooks/activityEta
- * @description The activity bar's time-remaining estimate, as a **range** rather
- * than a point.
+ * @description The activity bar's time-remaining estimate, as a range rather than
+ * a point.
  *
- * The bar used to divide elapsed time by items done, multiply by the total, and
- * print one number. That number ignores every gate the scheduler has already
- * armed, so an operation that is about to sit out a ninety-second cooldown was
- * told "~20s left" — a claim the user catches falsifying itself within seconds,
- * after which they stop believing the bar at all.
- *
- * So the estimate says what it knows and admits what it does not:
- *
- * - **Throughput sets the floor.** The observed per-item cost extrapolated over
- *   the items left is the *best* case: no gate blocks any of the remainder.
- * - **Known cooldowns widen the ceiling.** Gates are served concurrently, so the
- *   ceiling adds the *longest* armed gate, never the sum — summing would
- *   overstate a delay that elapses in parallel.
- * - **Too few samples is not "fast".** Under {@link MIN_SAMPLES} settled items
- *   there is no throughput to extrapolate, and the estimate reports
- *   {@link EtaUnknown} rather than an optimistic number.
+ * Observed throughput over the items left sets the floor; the longest armed
+ * scheduler gate — `max`, never `sum`, since gates elapse concurrently — widens
+ * the ceiling. Below {@link MIN_SAMPLES} settled items there is no throughput to
+ * extrapolate and the result is {@link EtaUnknown}, which carries words rather
+ * than an optimistic number.
  */
 
 /**
- * Settled items required before throughput is extrapolated at all.
- *
- * Below this the sample is one or two round-trips, whose variance swamps the
- * signal — an early fast pair would promise a finish time the rest of the run
- * cannot keep.
+ * Settled items required before throughput is extrapolated at all. Below this the
+ * sample is one or two round-trips, whose variance swamps the signal.
  */
 export const MIN_SAMPLES = 3;
 
 /** The estimate has no throughput sample yet and declines to guess. */
 export interface EtaUnknown {
   kind: 'unknown';
-  /** Words, deliberately not a number — see the module description. */
+  /** Words, never a number, so it cannot read as a fast finish. */
   label: string;
 }
 
@@ -82,10 +68,8 @@ export function cooldownClock(ms: number): string {
 /**
  * The widest gate the scheduler currently has armed, as a duration from `now`.
  *
- * `max`, never `sum`: gates elapse concurrently, so the work resumes when the
- * last of them lifts. Summing them would overstate a delay that is already
- * running in parallel, which is the mirror image of the point estimate's error
- * and no more honest.
+ * `max`, never `sum`: gates elapse concurrently, so work resumes when the last
+ * one lifts.
  *
  * @param gatedUntil - Each bucket's gate deadline in epoch milliseconds, `null`
  * when that bucket is not gated.
@@ -113,9 +97,9 @@ export interface EtaInput {
   /** Wall-clock elapsed since the operation started. */
   elapsedMs: number;
   /**
-   * The longest gate the scheduler currently has armed, as a duration from now.
-   * Zero when nothing is gated. Callers pass a duration rather than a deadline
-   * so the estimate stays a pure function of its inputs.
+   * The longest gate the scheduler currently has armed, as a duration from now;
+   * zero when nothing is gated. A duration rather than a deadline keeps
+   * {@link estimateEta} pure.
    */
   longestGateMs: number;
 }
@@ -123,10 +107,8 @@ export interface EtaInput {
 /**
  * Estimate the time remaining in an operation as a range.
  *
- * @param input - See {@link EtaInput}.
- * @returns An {@link EtaEstimate}. The `unknown` form is returned whenever
- * throughput cannot be measured, and it carries words rather than a number so it
- * is never mistaken for a fast finish.
+ * @returns An {@link EtaEstimate}; the `unknown` form whenever throughput cannot
+ * be measured.
  *
  * @example
  * estimateEta({ done: 10, total: 20, elapsedMs: 20_000, longestGateMs: 0 });

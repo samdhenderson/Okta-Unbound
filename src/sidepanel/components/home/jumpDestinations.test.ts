@@ -32,9 +32,8 @@ describe('DESTINATION_TAB', () => {
 
 describe('destinationLabel', () => {
   it('reads the label from the rail rather than restating it', () => {
-    // Not asserted against hardcoded strings: the point of the function is that
-    // TAB_DEFS is the only place a tab is named, so the test resolves through it
-    // too. A rename in tabs.ts must move both, or neither.
+    // Resolved through TAB_DEFS rather than hardcoded strings, since that is
+    // the only place a tab is named: a rename in tabs.ts moves both or neither.
     for (const kind of ALL_KINDS) {
       const railLabel = TAB_DEFS.find((def) => def.id === DESTINATION_TAB[kind])?.label;
       expect(destinationLabel(kind)).toBe(railLabel);
@@ -42,8 +41,8 @@ describe('destinationLabel', () => {
   });
 
   it('produces the labels the design specifies', () => {
-    // The one place the expected copy is written down, so a rail rename that
-    // breaks the design's contract is visible here.
+    // The one place the expected copy is written down, so a rail rename is
+    // visible here.
     expect(destinationLabel('group')).toBe('Groups');
     expect(destinationLabel('rule')).toBe('Rules');
     expect(destinationLabel('user')).toBe('Users');

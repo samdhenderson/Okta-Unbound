@@ -2,38 +2,19 @@
  * @module sidepanel/components/users/UserAppRow
  * @description One app on the Users tab's Apps pane: which app, how Okta says it was granted, and — once known — which group grants it.
  *
- * ## Two facts, one row
- *
  * Okta reports a single assignment scope per app-user and prefers `USER` when a
- * user is both directly assigned *and* in an assigned group. So the `Direct`
- * badge and a `Through {group}` line are **not** in tension: the badge says what
- * Okta reported, the line says which group Okta credited in the same response,
- * and a row that has both shows both. That combination is the thing the
- * comparison view could never express (ADR-0020), and it is why this row keeps
- * the badge and the source line as separate statements rather than folding them
- * into one verdict.
+ * user is both directly assigned *and* in an assigned group, so the `Direct` badge
+ * and a `Through {group}` line are not in tension — the badge says what Okta
+ * reported, the line says which group it credited, and a row with both shows both.
  *
- * ## An absent source is spelled out
+ * When no group is known the second line states that absence in italics rather
+ * than going blank. The row derives everything from an {@link AppSourceRow} and
+ * owns no I/O, so scrolling a long list cannot start work.
  *
- * When no group is known the second line is not blank — it is the caveat
- * `AppScopeIndicator` owns for that state, rendered *italic* so a stated absence
- * never reads with the weight of a stated fact. The row therefore never leaves a
- * reader to infer a source from an empty line.
- *
- * The row derives everything from an {@link AppSourceRow} and owns no I/O, so
- * scrolling a long list cannot start work (`docs/components.md` §"List rows
- * derive; they never fetch").
- *
- * ## The checkbox costs this row nothing
- *
- * The row's only activation is the trailing disclosure `IconButton` — there is
- * no whole-row target, `as="button"` or otherwise, exactly the arrangement
- * `members/MemberRow` documents. So a checkbox costs nothing to add: hidden at
- * rest, revealed on hover or `:focus-within` through the shared
- * {@link module:sidepanel/components/shared/revealOnHover} string, and drawn
- * unconditionally while ticked, or a selection would fade out from under the
- * reader as they scrolled. `onToggleSelect` absent ⇒ no checkbox at all
- * (ADR-0039).
+ * The row's only activation is the trailing disclosure `IconButton`, so the
+ * selection checkbox is hidden at rest, revealed on hover or `:focus-within`,
+ * and drawn unconditionally while ticked — otherwise a selection would fade out
+ * from under a scrolling reader. No `onToggleSelect` means no checkbox at all.
  */
 import React, { useId, useState } from 'react';
 import {
@@ -62,8 +43,7 @@ export interface UserAppRowProps {
   selected?: boolean;
   /**
    * Tick or untick this app, called with its id. **Omitted means no checkbox is
-   * rendered at all** — a surface that assembles no cohort draws no control for
-   * one (ADR-0039).
+   * rendered at all** — a surface that assembles no cohort draws no control for one.
    */
   onToggleSelect?: (appId: string) => void;
 }

@@ -3,11 +3,10 @@
  * @description Merges scheduler state and operation progress into one display model
  * for the unified {@link ActivityBarView}, and owns the single Cancel path.
  *
- * The side panel previously showed two independent fixed bars (scheduler status and
- * operation progress) that overlapped and reflowed. This hook is the join point: it
- * reads {@link useScheduler} + {@link useProgress}, derives every field the bar renders
- * (the elapsed clock, cooldown countdowns, and the ETA range — whose arithmetic lives
- * in `./activityEta`), and exposes a `cancel` that stops the operation AND the queue.
+ * Reads {@link useScheduler} + {@link useProgress}, derives every field the bar
+ * renders (elapsed clock, cooldown countdowns, and the ETA range, whose
+ * arithmetic lives in `./activityEta`), and exposes a `cancel` that stops both
+ * the operation and the queue.
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useScheduler } from '../contexts/SchedulerContext';
@@ -41,12 +40,9 @@ export interface ActivityView {
   /** Elapsed wall-clock label, e.g. `0:12`. */
   elapsedLabel?: string;
   /**
-   * Time remaining as a **range**, or `null` when no operation is running.
-   *
-   * Never a bare point estimate: the old single number ignored every gate the
-   * scheduler had already armed, so an operation about to sit out a cooldown was
-   * told it had seconds left. See {@link estimateEta}, including the `unknown`
-   * form — words, never an optimistic number.
+   * Time remaining as a range, or `null` when no operation is running. Never a
+   * bare point estimate — a point ignores armed scheduler gates. See
+   * {@link estimateEta}.
    */
   eta: EtaEstimate | null;
   /** API calls made during the current operation. */
@@ -74,17 +70,17 @@ export interface ActivityView {
   /** Whether there is anything to cancel (active operation or non-empty queue). */
   canCancel: boolean;
   /**
-   * Every rate-limit bucket the scheduler is tracking, most-pressured first
-   * (ADR-0060). Empty until Okta has answered at least once.
+   * Every rate-limit bucket the scheduler is tracking, most-pressured first.
+   * Empty until Okta has answered at least once.
    */
   buckets: BucketState[];
   /** The org-learned percentage at which the scheduler starts backing off. */
   lowThresholdPercent: number;
   /**
    * Every operation that has declared a request budget and not yet finished,
-   * oldest first (ADR-0060). This is the scheduler's own ledger rather than the
-   * panel's progress state, which is why several concurrent operations show as
-   * several rows where the progress bar can only ever describe one.
+   * oldest first. The scheduler's own ledger, not the panel's progress state, so
+   * concurrent operations show as several rows where the progress bar describes
+   * only one.
    */
   operations: PlanSummary[];
   /**
@@ -101,9 +97,8 @@ export interface UseActivityBar {
   /** Stop the current operation and drain the scheduler queue. */
   cancel: () => void;
   /**
-   * Stop one declared operation, leaving the rest of the queue alone. The
-   * requests it has already dispatched are left to settle: they have spent
-   * their budget, so killing them would cost the quota and save nothing.
+   * Stop one declared operation, leaving the rest of the queue alone. Requests it
+   * already dispatched are left to settle — they have spent their budget.
    */
   cancelOperation: (planId: string) => void;
 }
@@ -167,10 +162,9 @@ export function useActivityBar(): UseActivityBar {
     void clearQueue();
   }, [cancelOperation, clearQueue]);
 
-  // Deliberately does not touch the shared progress token: that token is global,
-  // so tripping it here would stop every other operation too — the exact thing
-  // this control exists to avoid. The scheduler rejecting that plan's requests
-  // is what unwinds its loop.
+  // Does not touch the shared progress token: it is global, so tripping it here
+  // would stop every other operation too. The scheduler rejecting this plan's
+  // requests is what unwinds its loop.
   const cancelSingleOperation = useCallback(
     (planId: string) => {
       void cancelPlan(planId);
@@ -200,10 +194,9 @@ export function useActivityBar(): UseActivityBar {
       })
     : null;
 
-  // "Low" is the line the *scheduler* backs off at, not a number of the bar's
-  // own. The org's warning threshold is learned in the background and published
-  // on the state; reading it here is what stops the bar showing comfortable
-  // headroom while the scheduler is already cooling down.
+  // "Low" is the line the scheduler backs off at, not a number of the bar's own:
+  // the org's warning threshold is learned in the background and published on the
+  // state.
   const lowThreshold = state?.minRemainingThresholdPercent ?? DEFAULT_LOW_THRESHOLD_PERCENT;
   const rl = state?.rateLimitInfo ?? null;
   const rateLimit =

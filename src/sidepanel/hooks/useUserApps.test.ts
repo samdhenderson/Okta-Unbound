@@ -24,8 +24,8 @@ const api = vi.hoisted(() => ({
       task: (item: T, index: number, planId?: string) => Promise<R>,
       options?: { plan?: unknown },
     ) => {
-      // Faithful to the real runOperation: a planId reaches the task only when
-      // the caller declared a plan (ADR-0060).
+      // Faithful to the real runOperation: a planId reaches the task only when the
+      // caller declared a plan.
       const planId = options?.plan ? 'fake-plan' : undefined;
       const results = [];
       let failed = 0;
@@ -172,8 +172,8 @@ describe('useUserApps — the granting-group fallback', () => {
   });
 
   it('runs as one tracked operation, never as a loose fan-out', async () => {
-    // ADR-0009: the cost is linear in app count, so it belongs in the ActivityBar
-    // with a working cancel rather than in N unattributed promises.
+    // The cost is linear in app count, so it belongs in the ActivityBar with a working
+    // cancel rather than in N unattributed promises.
     api.getAppGroupAssignments.mockResolvedValue([GROUP_ID]);
     await load([app({ scope: 'GROUP' })]);
 

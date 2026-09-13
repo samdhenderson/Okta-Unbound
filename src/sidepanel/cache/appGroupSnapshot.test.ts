@@ -1,12 +1,7 @@
 /**
- * Tests for `readAppGroupsFromSnapshot`.
- *
- * The one thing this must never do is turn "nobody asked about this app" into
- * "this app has no groups". The snapshot's `appGroups` fan-out covers
- * `GROUP_PUSH` apps only, so an app with no rows is almost always an app the
- * walk skipped — and a caller that read absence as an empty assignment list
- * would manufacture a confident "no group grants this" out of a question never
- * put (ADR-0020). Hence: only apps with rows appear in the map at all.
+ * Tests for `readAppGroupsFromSnapshot`. The one thing it must never do is turn
+ * "nobody asked about this app" into "this app has no groups": the `appGroups`
+ * fan-out covers `GROUP_PUSH` apps only, so only apps with rows appear in the map.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readAppGroupsFromSnapshot } from './appGroupSnapshot';
@@ -52,9 +47,8 @@ describe('readAppGroupsFromSnapshot', () => {
   });
 
   it('keeps two apps that assign the SAME group distinct', async () => {
-    // The reason the app id is composed into the stored key at all: Okta returns
-    // the assigned group's id as the assignment's id, so without it the second
-    // app would overwrite the first.
+    // Okta returns the assigned group's id as the assignment's id, so without the
+    // app id in the key the second app would overwrite the first.
     getRecords.mockResolvedValue([row('0oaFAKE1', '00gSHARED'), row('0oaFAKE2', '00gSHARED')]);
 
     const byApp = await readAppGroupsFromSnapshot(ORIGIN);

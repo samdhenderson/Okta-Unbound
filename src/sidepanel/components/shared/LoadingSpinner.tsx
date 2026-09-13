@@ -12,14 +12,8 @@
 import React from 'react';
 
 /**
- * Spinner diameter. The scale is name-for-name identical to the `Icon` registry
- * over the sizes they share, so a spinner can sit beside a glyph and match it:
- *
- * - `sm` — 16px (inline, beside `text-sm` body copy or an `Icon size="sm"`)
- * - `md` — 20px (inline in a form control or list row — matches `Icon size="md"`)
- * - `lg` — 24px (matches `Icon size="lg"`)
- * - `xl` — 32px (section-level busy state; the default)
- * - `2xl` — 48px (full-view / tab-level busy state)
+ * Spinner diameter: `sm` 16 / `md` 20 / `lg` 24 / `xl` 32 (default) / `2xl` 48.
+ * Name-for-name identical to the `Icon` registry over the sizes they share.
  */
 export type SpinnerSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
@@ -35,9 +29,8 @@ interface LoadingSpinnerProps {
 }
 
 /**
- * Maps a {@link SpinnerSize} to its Tailwind diameter and ring-thickness classes.
- * The border thickness grows with the diameter so the ring reads at the same
- * visual weight at every size.
+ * {@link SpinnerSize} → diameter and ring-thickness classes. The border grows with
+ * the diameter so the ring reads at the same weight at every size.
  */
 const sizeClasses: Record<SpinnerSize, string> = {
   sm: 'h-4 w-4 border-2',
@@ -48,21 +41,12 @@ const sizeClasses: Record<SpinnerSize, string> = {
 };
 
 /**
- * A standardized loading spinner component.
+ * A standardized loading spinner.
  *
  * @example
  * ```tsx
- * // Inline beside 16px body copy or an `Icon size="sm"`
  * <LoadingSpinner size="sm" />
- *
- * // Inline in a search field, matching an `Icon size="md"` (20px)
- * <LoadingSpinner size="md" />
- *
- * // Section-level busy state (32px — the default)
  * <LoadingSpinner centered message="Loading rule…" />
- *
- * // Full-view busy state (48px)
- * <LoadingSpinner size="2xl" message="Loading data..." centered />
  * ```
  */
 const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({

@@ -41,12 +41,10 @@ interface UseGroupLiveSearchOptions {
  * pass an inline `onError` — an unstable handler makes the effect re-fire the
  * search on every render.
  *
- * §8: routes through the rate-limited scheduler (`makeApiRequest` at the
- * `interactive` priority, which jumps the soft cooldown so a typed search stays
- * instant) instead of a direct content-script `searchGroups` message. The request
- * is the same single `GET /api/v1/groups?q=…&limit=20&expand=stats` the content
- * handler used to issue. CHARACTERIZED (preserved): still no stale-response guard —
- * the last-resolving request wins.
+ * One `GET /api/v1/groups?q=…&limit=20&expand=stats` per settle, routed through the
+ * scheduler at `interactive` priority so a typed search jumps the soft cooldown.
+ *
+ * CHARACTERIZED: no stale-response guard — the last-resolving request wins.
  *
  * @returns `liveSearchQuery` + `setLiveSearchQuery` (drives the debounce),
  * `liveSearchResults`, the `isLiveSearching` flag, and `resetLiveSearch`.
@@ -62,9 +60,8 @@ export function useGroupLiveSearch({
   const [isLiveSearching, setIsLiveSearching] = useState(false);
   const debouncedQuery = useDebouncedValue(liveSearchQuery, 300);
 
-  // §8: own a useOktaApi slice for the scheduler path. `makeApiRequest` is stable
-  // per `targetTabId` (memoized in useOktaApi), so it does not widen the debounce
-  // effect's re-fire surface below.
+  // Own a useOktaApi slice for the scheduler path. `makeApiRequest` is stable per
+  // `targetTabId`, so it does not widen the debounce effect's re-fire surface.
   const { makeApiRequest } = useOktaApi({ targetTabId });
 
   const handleLiveSearch = useCallback(
@@ -107,12 +104,10 @@ export function useGroupLiveSearch({
     [targetTabId, setError, makeApiRequest],
   );
 
-  // Debounced search effect: fires once the query has been stable for 300ms, and
-  // re-fires with the settled query when the handler identity changes (i.e. a new
-  // `targetTabId`) or the mode flips back to live. Suppressed entirely while the
-  // tab is hidden, so a mounted-but-invisible tab never calls Okta. Coming back
-  // runs it once for the query still in the box (a no-op when that box is empty),
-  // which is the point of a *live* search: what it shows should be current.
+  // Fires once the query has been stable for 300ms, and re-fires with the settled
+  // query when the handler identity changes (a new `targetTabId`) or the mode flips
+  // back to live. Suppressed while the tab is hidden, so a mounted-but-invisible tab
+  // never calls Okta; coming back runs it once for the query still in the box.
   useEffect(() => {
     if (enabled && searchMode === 'live') {
       handleLiveSearch(debouncedQuery);

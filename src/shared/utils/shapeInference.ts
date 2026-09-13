@@ -2,16 +2,12 @@
  * @module shared/utils/shapeInference
  * @description Infer a type-only structural outline from an arbitrary JSON value.
  *
- * Built for the API Explorer's "Shape" view: walks a parsed response and renders
- * its structure — field names and primitive/array/object types — with **no actual
- * values**. Because it never touches a value, this view is immune to any gap in
- * `redact.ts`'s pattern-based redaction, which is why the Explorer opens on this
- * view by default rather than the redacted-values one.
+ * Built for the API Explorer's "Shape" view: field names and primitive/array/
+ * object types with **no actual values**, which is why that view is immune to
+ * any gap in `redact.ts` and is what the Explorer opens on.
  *
- * Array items are merged into one representative shape: a field present in only
- * some items is marked optional, and items whose shapes disagree collapse to a
- * union — this mirrors how Okta list responses actually vary (e.g. `secondEmail`
- * present on some users, absent on others).
+ * Array items merge into one representative shape: a field present in only some
+ * items is optional, and items whose shapes disagree collapse to a union.
  */
 
 /** A structural type node — never carries a value, only shape. */

@@ -277,10 +277,8 @@ describe('AuditStore', () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // Timestamp-index paths (jsdom has no IndexedDB, so IDBKeyRange is stubbed
-  // with tagged marker objects we can assert against).
-  // -------------------------------------------------------------------------
+  // Timestamp-index paths. jsdom has no IndexedDB, so IDBKeyRange is stubbed
+  // with tagged marker objects the assertions can read.
   describe('timestamp index paths', () => {
     const fakeIDBKeyRange = {
       bound: vi.fn((lower: Date, upper: Date) => ({ kind: 'bound', lower, upper })),
@@ -392,10 +390,8 @@ describe('AuditStore', () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // D-032: the DB predates `actorResolution`, so a row can lack it. `getHistory`
-  // must neither invent a value nor promise one in its type.
-  // -------------------------------------------------------------------------
+  // `D-032`: the DB predates `actorResolution`, so a row can lack it.
+  // `getHistory` must neither invent a value nor promise one in its type.
   describe('rows persisted before actorResolution existed', () => {
     /**
      * Compile-time assertion helper: accepts only a value that is definitely an
@@ -422,17 +418,14 @@ describe('AuditStore', () => {
 
       const [row] = await auditStore.getHistory();
 
-      // No back-fill: the absent field stays absent, rather than becoming
-      // 'resolved' (a claim the writer never made) or 'unavailable' (a claim
-      // contradicted by the actor string the row does carry).
+      // No back-fill: 'resolved' is a claim the writer never made, and
+      // 'unavailable' is contradicted by the actor string the row carries.
       expect('actorResolution' in row).toBe(false);
       expect(row.actorResolution).toBeUndefined();
       expect(row.performedBy).toBe('admin@example.com');
 
-      // @ts-expect-error `PersistedAuditLogEntry.actorResolution` is optional, so
-      // a reader is told about the gap by the compiler instead of meeting a bare
-      // `undefined` at runtime. Without D-032's split type this line compiles and
-      // the expect-error is reported as unused.
+      // @ts-expect-error `PersistedAuditLogEntry.actorResolution` is optional,
+      // so the compiler reports the gap instead of a bare runtime `undefined`.
       requireResolution(row.actorResolution);
     });
   });
@@ -531,11 +524,8 @@ describe('AuditStore', () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // D-043: nothing validated a row read back out of IndexedDB. A row can be
-  // corrupted by anything with devtools access to the (plaintext) database, or
-  // written by a build whose shape has since changed.
-  // -------------------------------------------------------------------------
+  // `D-043`: a row read back out of IndexedDB is untrusted — the database is
+  // plaintext, and a row may predate the current shape.
   describe('malformed rows read back from storage (D-043)', () => {
     const goodRow = (): PersistedAuditLogEntry => ({
       id: 'good-1',
@@ -583,9 +573,8 @@ describe('AuditStore', () => {
 
       const degraded = result.find((r) => r.id === 'garbage-actor-resolution');
       // Degraded, not dropped, and not passed through as the garbage string:
-      // the field reverts to the same "attribution unknown" state a genuinely
-      // legacy pre-D-013a row reports, rather than inventing or keeping a claim
-      // nobody made.
+      // the field reverts to the "attribution unknown" state a legacy
+      // pre-`D-013a` row reports.
       expect(degraded?.actorResolution).toBeUndefined();
       expect(degraded?.performedBy).toBe('admin@example.com');
 
@@ -604,9 +593,8 @@ describe('AuditStore', () => {
 
       const stats = await auditStore.getStats();
 
-      // Only the valid row is counted; the corrupted `apiRequestCount` never
-      // reaches the sum (a string there would otherwise coerce `+=` into
-      // concatenation and corrupt the aggregate silently).
+      // Only the valid row is counted: a string `apiRequestCount` would coerce
+      // `+=` into concatenation and corrupt the aggregate silently.
       expect(stats.totalOperations).toBe(1);
       expect(stats.totalApiRequests).toBe(1);
     });

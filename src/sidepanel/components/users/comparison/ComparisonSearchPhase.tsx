@@ -2,13 +2,9 @@
  * @module sidepanel/components/users/comparison/ComparisonSearchPhase
  * @description Phase 1 of the comparison surface: search for and pick the second user.
  *
- * The screen is the search box and its results, and nothing else. It previously
- * opened with an intro card naming the context user and a dashed "Start typing to
- * search" panel, which between them pushed the only control on the screen below
- * the fold in a 360px panel. Neither stated a fact the screen does not already
- * carry: the admin arrived here through the **Compare** action and the header
- * names what they are comparing, so the card explained the button they had just
- * pressed and the panel explained the field beneath it.
+ * The screen is the search box and its results, and nothing else. Any intro card
+ * would push the only control below the fold at 360px while restating what the
+ * header already says.
  */
 import React from 'react';
 import Icon from '../../shared/Icon';
@@ -33,9 +29,7 @@ interface ComparisonSearchPhaseProps {
   onSelectUser: (u: OktaUser) => void;
 }
 
-/**
- * Phase 1 of the comparison surface: pick a second user to compare against.
- */
+/** Phase 1 of the comparison surface: pick a second user to compare against. */
 const ComparisonSearchPhase: React.FC<ComparisonSearchPhaseProps> = ({
   contextUser,
   searchQuery,
@@ -49,11 +43,9 @@ const ComparisonSearchPhase: React.FC<ComparisonSearchPhaseProps> = ({
   return (
     <div className="space-y-(--sp-rung)">
       {/*
-        No `autoFocus`: neither host has ever produced focus here (Modal's own
-        effect focuses its close button after the child commit — characterized in
-        the retired Overview dialog), and the pushed host mounts this input while
-        the view is popped, where autofocusing would steal focus from the tab.
-        Focus into a pushed view is `useViewStack`'s job, and it lands here.
+        No `autoFocus`: the pushed host mounts this input while the view is
+        popped, where autofocusing would steal focus from the tab. Focus into a
+        pushed view is `useViewStack`'s job.
       */}
       <Input
         size="lg"

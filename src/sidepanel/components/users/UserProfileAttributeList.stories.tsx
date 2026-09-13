@@ -33,11 +33,7 @@ const attributes: AttributeDescriptor[] = [
   attribute('employeeType', 'Employee Type', 'custom', 'FULL_TIME'),
 ];
 
-/**
- * The two attributes that broke the card this component replaces: a street
- * address and a long login, clipped by fixed-width tiles with no way to see the
- * rest. Both must wrap here, in every layout.
- */
+/** A street address, a long login and a long identifier — all must wrap, in every layout. */
 const longValues: AttributeDescriptor[] = [
   attribute(
     'streetAddress',
@@ -56,18 +52,10 @@ const longValues: AttributeDescriptor[] = [
 ];
 
 /**
- * The cells `useProfileEdit` hands down in edit mode. `department` is a plain
- * text field, `employeeType` a schema `select`, `costCenter` carries a
- * validation message, and `id` is locked.
- *
- * A locked cell has **no `onChange`**, exactly as `useProfileEdit` builds it —
- * and `onChange` is `ProfileEditCell`'s mode switch, so a locked attribute
- * renders as its plain read-only value here rather than as the lock-plus-reason
- * state that cell can also draw. The distinction on screen is that its
- * neighbours have grown a control and it has not.
- *
- * `onChange` is a spy rather than real state: these stories are about which
- * state each `<dd>` swaps to, not about typing.
+ * The cells `useProfileEdit` hands down in edit mode: `department` is a text field,
+ * `employeeType` a schema `select`, `costCenter` carries a validation message, and `id`
+ * is locked — a locked cell has no `onChange`, which is `ProfileEditCell`'s mode switch,
+ * so it renders as its plain read-only value.
  */
 const editCells: Readonly<Record<string, AttributeEditCell>> = {
   id: {
@@ -126,23 +114,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'The label/value half of `UserProfilePane`: one category block, in whichever of the three ' +
-          'layouts the admin chose.\n\n' +
-          '**No truncation, ever.** The card this replaces laid attributes out as fixed two-column ' +
-          'tiles and clipped anything that did not fit — which meant a street address and a long ' +
-          'login, the two attributes most likely to be *why* an admin opened the profile, were the ' +
-          'two that could not be read. Every layout here wraps (`break-words` + `text-pretty`) and ' +
-          'the value takes whatever height it needs. A future `truncate` here would be a regression, ' +
-          'not a tidy-up.\n\n' +
-          'The layout decision is one `Record<layout, string>` lookup rather than three branches: ' +
-          '`rows` is a wide label column beside a value, `compact` narrows the column and the gap, ' +
-          'and `grid` becomes `auto-fit` cards that hold two per line at the 360px floor and grow ' +
-          'to three or four when the panel is docked wider.\n\n' +
-          'Rendered as a `<dl>`, so each label is programmatically tied to its value rather than ' +
-          'merely sitting to its left — which is what makes the pane readable in a screen ' +
-          "reader's list-of-terms view. An empty attribute renders `—` with a `No value` tooltip " +
-          'rather than a blank line.\n\n' +
-          '**Related internals:** [Components](?path=/docs/internals-components--docs)',
+          'The label/value half of `UserProfilePane`: one category block, in whichever of the three layouts the admin chose — `rows`, `compact`, or `auto-fit` `grid` cards.\n\n' +
+          'Nothing here truncates: every layout wraps and the value takes whatever height it needs, because the long values are the ones an admin most often opened the profile to read. Rendered as a `<dl>`, so each label is programmatically tied to its value, and an empty attribute renders `—` with a `No value` tooltip rather than a blank line.',
       },
     },
   },
@@ -174,12 +147,10 @@ const meta = {
     },
     showRuleChips: { description: 'Whether the "read by rules" chips render at all.' },
     ruleReads: {
-      description:
-        'Attribute name → the rules that read it. An attribute absent from the map gets no chip.',
+      description: 'Attribute name → the rules that read it; an absent name gets no chip.',
     },
     cells: {
-      description:
-        'Attribute name → its edit cell while the surface is editing. Absent is the read-only path.',
+      description: 'Attribute name → its edit cell while editing; absent is the read-only path.',
     },
   },
 } satisfies Meta<typeof UserProfileAttributeList>;
@@ -210,10 +181,7 @@ export const GridLayout: Story = {
 // Values
 // ---------------------------------------------------------------------------
 
-/**
- * `costCenter` has no value on this user. It renders an em dash carrying a
- * `No value` tooltip — a stated absence, not a blank the reader has to interpret.
- */
+/** `costCenter` has no value: an em dash with a `No value` tooltip, not a blank to interpret. */
 export const EmptyValue: Story = {
   args: { attributes: [attributes[4], attributes[5]] },
   play: async ({ canvasElement }) => {
@@ -222,10 +190,7 @@ export const EmptyValue: Story = {
   },
 };
 
-/**
- * The regression this component exists to prevent: long, unbroken values. In
- * `rows` they wrap over as many lines as they need — nothing here truncates.
- */
+/** Long, unbroken values in `rows`: they wrap over as many lines as they need. */
 export const LongValues: Story = {
   args: { attributes: longValues, layout: 'rows' },
 };
@@ -257,10 +222,7 @@ export const ApiNames: Story = {
   },
 };
 
-/**
- * The rules chip. It never says "rules" for one — `department` is read by a
- * single rule and `employeeType` by three, and the tooltip names them.
- */
+/** The rules chip never says "rules" for one: `department` is read by a single rule, `employeeType` by three. */
 export const WithRuleChips: Story = {
   args: { showRuleChips: true },
   play: async ({ canvasElement }) => {
@@ -279,11 +241,7 @@ export const WithoutRuleChips: Story = {
   },
 };
 
-/**
- * The 360px floor, in `rows`, with the values that used to be clipped. The label
- * column holds its width and the value wraps beside it; the `grid` layout is the
- * one that reflows to two cards per line here.
- */
+/** The 360px floor in `rows`: the label column holds its width and the value wraps beside it. */
 export const Compact: Story = {
   args: {
     // `login` appears in both fixtures; the long one is the interesting one here.
@@ -298,14 +256,8 @@ export const Compact: Story = {
 // ---------------------------------------------------------------------------
 
 /**
- * Edit mode. Only the attributes with a cell swap their `<dd>` for a control —
- * `login` and `firstName` have none here and render exactly as they do in read
- * mode, which is the property that keeps the no-truncation contract above a
- * fact about this file rather than about whichever branch ran.
- *
- * `costCenter` is required and empty, so it carries its validation message;
- * `employeeType` is a schema `select`; `id` is locked and therefore has no
- * control at all.
+ * Edit mode: only the attributes with a cell swap their `<dd>` for a control, and a
+ * locked one grows none at all.
  */
 export const Editing: Story = {
   args: { cells: editCells },
@@ -339,4 +291,58 @@ export const EditingInGrid: Story = {
 export const EditingNarrow: Story = {
   args: { cells: editCells },
   parameters: { viewport: { value: 'sidepanelCompact' } },
+};
+
+/**
+ * Edit cells wired to real draft state, so typing into a control changes the value it
+ * shows and clears the validation message the moment the required field is filled.
+ */
+const LiveEditingHarness = (args: React.ComponentProps<typeof UserProfileAttributeList>) => {
+  const [drafts, setDrafts] = React.useState<Record<string, string>>({
+    department: 'Identity Platform',
+    costCenter: '',
+  });
+
+  const cell = (
+    name: string,
+    editability: AttributeEditCell['editability'],
+    original: string,
+  ): AttributeEditCell => ({
+    name,
+    editability,
+    draft: drafts[name],
+    dirty: drafts[name] !== original,
+    invalid:
+      name === 'costCenter' && drafts.costCenter === ''
+        ? 'Okta requires a value for this attribute.'
+        : undefined,
+    onChange: (next: string) => setDrafts((previous) => ({ ...previous, [name]: next })),
+  });
+
+  return (
+    <UserProfileAttributeList
+      {...args}
+      cells={{
+        department: cell(
+          'department',
+          { editable: true, control: 'text', required: false },
+          'Platform Engineering',
+        ),
+        costCenter: cell('costCenter', { editable: true, control: 'text', required: true }, ''),
+      }}
+    />
+  );
+};
+
+/** Type into a required field: the value follows the keystrokes and the error clears. */
+export const EditingLive: Story = {
+  render: (args) => <LiveEditingHarness {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByText('Okta requires a value for this attribute.')).toBeInTheDocument();
+
+    const costCenter = canvas.getByRole('textbox', { name: 'Cost Center' });
+    await userEvent.type(costCenter, 'CC-100');
+    await expect(costCenter).toHaveValue('CC-100');
+    await expect(canvas.queryByText('Okta requires a value for this attribute.')).toBeNull();
+  },
 };

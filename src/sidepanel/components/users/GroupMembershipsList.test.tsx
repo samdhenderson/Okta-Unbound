@@ -1,13 +1,9 @@
 /**
  * Behaviour tests for the Groups pane.
  *
- * Retargeted, not rewritten, when the rung's rows moved into this pane
- * (ADR-0022 §3): every assertion below is the one that was here before, with the
- * queries pointed at where the same fact now lives. The two structural moves are
- * that a row's evidence sits behind a disclosure it names ("Show how {group} was
- * granted") and that ADR-0031's proof action is **inside** that disclosure,
- * renamed "Ask Okta" — so a test that presses it opens the row first, exactly as
- * a reader does.
+ * A row's evidence sits behind a disclosure it names ("Show how {group} was
+ * granted"), and the proof action is **inside** that disclosure, so a test that
+ * presses it opens the row first, exactly as a reader does.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -68,12 +64,9 @@ const openRow = (groupName: string) =>
   userEvent.click(screen.getByRole('button', { name: `Show how ${groupName} was granted` }));
 
 /**
- * Every clause sentence the ledger rendered, flattened.
- *
- * `ClauseLedgerClause` now states a recognised clause in words
- * (**department** equals `"Engineering"`) instead of printing its expression
- * text, so a clause is asserted by the sentence it reads as. Each sentence is
- * the parent of the bold attribute name at its head.
+ * Every clause sentence the ledger rendered, flattened. A clause is asserted by
+ * the sentence it reads as; each sentence is the parent of the bold attribute
+ * name at its head.
  */
 const clauseSentences = (): string[] =>
   Array.from(document.querySelectorAll('b')).map((bold) =>
@@ -99,8 +92,6 @@ describe('GroupMembershipsList', () => {
     render(<GroupMembershipsList {...base} user={user} />);
     await openRow('Engineering');
 
-    // Previously this surface rendered nothing at all: it read
-    // `rule.conditions.expression.value`, which a FormattedRule never has.
     expect(clauseSentences()).toContain('department equals "Engineering"');
     expect(screen.getByText('Pass')).toBeInTheDocument();
   });
@@ -140,14 +131,9 @@ describe('GroupMembershipsList', () => {
   });
 
   /**
-   * Retargeted for D-001, not weakened (ADR-0022 §3). This case used to reach the
-   * unevaluable branch through `isMemberOfGroup("00gFAKE2")`, which the pane can
-   * now answer from the user's own membership list — so it would be asserting the
-   * bug rather than the invariant. The invariant is unchanged and still pinned,
-   * against a condition that stays genuinely unevaluable. ADR-0002 since taught
-   * the evaluator to run tenant regexes through a linear-time engine, so the
-   * stand-in is now a pattern **outside** that engine's subset — a lookahead,
-   * which is declined rather than approximated whatever group list is handed in.
+   * Pinned against a condition that stays genuinely unevaluable: a lookahead,
+   * which is outside the linear-time regex engine's subset (ADR-0002) and is
+   * declined rather than approximated whatever group list is handed in.
    */
   it('explains an unevaluable condition neutrally rather than as a failure', async () => {
     render(
@@ -174,12 +160,9 @@ describe('GroupMembershipsList', () => {
   });
 
   /**
-   * The deep link is an `EntityLink` (ADR-0030's typed chip) rather than a
-   * bespoke "View Rule" button, so it navigates through `NavigationContext`
-   * instead of a threaded callback — which is why this surface no longer takes
-   * one. Without a provider every kind reports unreachable and the chip degrades
-   * to plain text, so what is asserted here is that the rule is still named and
-   * still identified as a rule.
+   * The deep link is an `EntityLink`, which navigates through `NavigationContext`.
+   * Without a provider the chip degrades to plain text, so what is asserted here
+   * is that the rule is still named and still identified as a rule.
    */
   it('states the answer on the row and keeps the evidence collapsed until asked', async () => {
     render(<GroupMembershipsList {...base} user={user} />);
@@ -187,9 +170,7 @@ describe('GroupMembershipsList', () => {
     // The answer is one line, always visible.
     expect(screen.getByText('Added by Rule:')).toBeInTheDocument();
 
-    // The evidence is present but collapsed — this list is as long as the user
-    // has groups, and twelve open clause checklists is what it used to cost to
-    // find the one row you came for.
+    // The evidence is present but collapsed.
     const toggle = screen.getByRole('button', { name: 'Show how Engineering was granted' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
@@ -256,11 +237,8 @@ describe('GroupMembershipsList', () => {
                 id: '0prFAKE2',
                 name: 'On-call rotation',
                 status: 'ACTIVE',
-                // Retargeted for D-001 for the same reason as the case above:
-                // an `isMemberOfGroup` call is now answerable from the pane's own
-                // membership list, so it no longer exercises "not evaluated".
-                // The pattern carries a lookahead, which the safe regex engine
-                // declines (ADR-0002) — the remaining shape of "not evaluated".
+                // A lookahead, which the safe regex engine declines
+                // (ADR-0002) — the remaining shape of "not evaluated".
                 conditionExpression: 'isMemberOfGroupNameRegex("(?=On-call).*")',
               },
             ],
@@ -270,13 +248,9 @@ describe('GroupMembershipsList', () => {
     );
     await openRow('Engineering');
 
-    // The caption is stated ONCE, on the row's source line, rather than repeated
-    // per rule — the qualification belongs to the answer, not to each piece of
-    // evidence, and stacking it three times for one unresolved answer was how
-    // this row used to read. Both rules are still named and still explained;
-    // none is credited. The caption no longer says "Possible", so the count is
-    // where "none of these is the answer" survives in visible text — asserted
-    // here rather than dropped.
+    // The caption is stated once, on the row's source line, rather than repeated
+    // per rule. Both rules are named and explained; none is credited, and the
+    // count is where "none of these is the answer" survives in visible text.
     expect(screen.getByText('Rule:')).toBeInTheDocument();
     expect(screen.queryByText('Added by Rule:')).not.toBeInTheDocument();
     expect(
@@ -307,13 +281,10 @@ describe('GroupMembershipsList', () => {
 });
 
 /**
- * D-001. This pane holds the user's whole group list, so a rule clause asking
- * whether they are in some *other* group is a question it can answer — yet every
- * `isMemberOf*` clause here used to render "Cannot be determined" while Compare
- * Users, handed the identical rule and user, resolved it. These pin the wiring
- * that closes that gap, and the two ways it could go wrong: a filtered view must
- * not narrow the context, and a clause the evaluator genuinely declines must stay
- * unevaluated.
+ * This pane holds the user's whole group list, so a rule clause asking whether
+ * they are in some *other* group is a question it can answer. These pin that
+ * wiring and the two ways it could go wrong: a filtered view must not narrow the
+ * context, and a clause the evaluator genuinely declines must stay unevaluated.
  */
 describe('GroupMembershipsList — isMemberOf* resolves against the loaded memberships', () => {
   /** The rule-based row, whose condition asks about a group the user is also in. */
@@ -350,9 +321,9 @@ describe('GroupMembershipsList — isMemberOf* resolves against the loaded membe
   });
 
   /**
-   * The other half of ADR-0021's two-valued contract: given the user's complete
-   * list, a group absent from it is a confident "they are not in it". Reporting
-   * that as `fail` is only correct *because* the list is complete.
+   * Given the user's complete list, a group absent from it is a confident "they
+   * are not in it" — reporting that as `fail` is correct only because the list is
+   * complete.
    */
   it('reports a group the user is genuinely not in as a fail, not as unknown', async () => {
     renderPane([
@@ -375,10 +346,8 @@ describe('GroupMembershipsList — isMemberOf* resolves against the loaded membe
   });
 
   /**
-   * The hazard the wiring has to avoid. The context is built from `memberships`,
-   * never from the filtered `visible` list — a subset would report a group the
-   * user really is in as a clause they failed, which is worse than the "Cannot be
-   * determined" this whole item replaces.
+   * The context is built from `memberships`, never from the filtered `visible`
+   * list: a subset would report a group the user really is in as a failed clause.
    */
   it('does not narrow the context when a filter hides the group a clause asks about', async () => {
     renderPane([gatedByPeerGroup, peerGroup]);
@@ -405,10 +374,9 @@ describe('GroupMembershipsList — isMemberOf* resolves against the loaded membe
   });
 
   /**
-   * The fallback stays exactly as it was. A group list answers `isMemberOf*`,
-   * including the regex variant (ADR-0002) — but not a pattern outside the safe
-   * engine's subset, so this one still declines, with the reason spelled out and
-   * never as a failure.
+   * A group list answers `isMemberOf*`, including the regex variant (ADR-0002) —
+   * but not a pattern outside the safe engine's subset, so this one declines, with
+   * the reason spelled out and never as a failure.
    */
   it('still declines a clause no group list could answer', async () => {
     renderPane([
@@ -433,9 +401,8 @@ describe('GroupMembershipsList — isMemberOf* resolves against the loaded membe
 });
 
 /**
- * The row's verdict badge — one word standing in for a whole hedged sentence.
- * `membershipVerdict.test.ts` pins the mapping itself; these pin that the badge
- * reaches the reader and that the two things it replaced are gone.
+ * The row's verdict badge. `membershipVerdict.test.ts` pins the mapping itself;
+ * these pin that the badge reaches the reader.
  */
 describe('GroupMembershipsList — the row says one thing about provenance', () => {
   it('wears one verdict badge for the membership', () => {
@@ -582,11 +549,9 @@ describe('GroupMembershipsList — the pane header', () => {
 });
 
 /**
- * The hole this surface carried for a long time: only `RULE_BASED`-with-rules and
- * `DIRECT` drew an explanation, so three real membership shapes fell past every
- * branch and rendered blank space — while the comparison view, given the identical
- * membership, showed a full sentence. These pin that a reader is never shown
- * nothing, and that the wording is the shared one rather than a second opinion.
+ * Every membership shape draws an explanation: these pin that a reader is never
+ * shown nothing, and that the wording is the shared one rather than a second
+ * opinion.
  */
 describe('GroupMembershipsList — memberships with no rule to name', () => {
   const withSource = (over: Partial<GroupMembership>) =>
@@ -635,11 +600,8 @@ describe('GroupMembershipsList — memberships with no rule to name', () => {
   });
 
   /**
-   * RETARGETED (ADR-0022 §3). The two DIRECT captions converged on "Added
-   * directly", so the old assertion on "Likely added directly" has no string
-   * left to find and re-pointing it at the new caption would assert nothing
-   * about the deduction. What still distinguishes a deduced manual add is the
-   * explanation the verdict badge carries on hover.
+   * Both DIRECT captions read "Added directly"; what distinguishes a deduced
+   * manual add is the explanation the verdict badge carries on hover.
    */
   it('discloses that a direct membership the classifier only deduced was not fully evaluated', () => {
     withSource({ membershipType: 'DIRECT', rules: [], attribution: 'inferred' });
@@ -648,11 +610,7 @@ describe('GroupMembershipsList — memberships with no rule to name', () => {
     expect(screen.getByTitle(/not every rule condition could be evaluated/i)).toBeInTheDocument();
   });
 
-  /**
-   * The caveat a reader needs before acting on any of these is longer than the
-   * line itself, so it rides on the verdict badge's `title` rather than being
-   * dropped.
-   */
+  /** The caveat is longer than the line, so it rides on the badge's `title`. */
   it('carries the full caveat on hover', () => {
     withSource({ membershipType: 'UNKNOWN', rules: [], attribution: 'ambiguous' });
 
@@ -661,13 +619,9 @@ describe('GroupMembershipsList — memberships with no rule to name', () => {
 });
 
 /**
- * The per-row "Ask Okta" action (ADR-0031). Every other line on this surface is a
- * deduction — this is the one call that replaces one of them with Okta's own
- * answer, and the assertions below are about what the row is then allowed to
- * claim.
- *
- * The most important one is the negative: Okta *saying nothing* must not read
- * like Okta saying "no rule". They are one API failure apart.
+ * The per-row "Ask Okta" action: the one call that replaces a deduction with
+ * Okta's own answer. The most important assertion is the negative — Okta *saying
+ * nothing* must not read like Okta saying "no rule".
  */
 describe('GroupMembershipsList — proving one membership against Okta', () => {
   const guessed: GroupMembership = {
@@ -684,11 +638,9 @@ describe('GroupMembershipsList — proving one membership against Okta', () => {
         user={user}
         memberships={memberships}
         onProveMembershipSource={onProveMembershipSource}
-        // RETARGETED: these cases are about the **manual** button, and the pane
-        // now also asks automatically about anything it could not settle (the
-        // ladder's backstop rung, covered in its own describe below). Rendering
-        // them off screen keeps that rung inert, so what a click does is still
-        // observable in isolation. Nothing about the assertions moved.
+        // These cases are about the **manual** button. The pane also asks
+        // automatically about anything it could not settle; rendering off screen
+        // keeps that backstop rung inert, so a click stays observable alone.
         isActive={false}
       />,
     );
@@ -790,8 +742,7 @@ describe('GroupMembershipsList — proving one membership against Okta', () => {
     await userEvent.click(askOkta()[0]);
     await screen.findByText(/Okta confirms/);
 
-    // The clause-by-clause explanation of the candidate rule is still there: the
-    // proof adds Okta's answer, it does not delete the evidence behind the guess.
+    // The proof adds Okta's answer; it does not delete the evidence behind it.
     expect(clauseSentences()).toContain('department equals "Engineering"');
     expect(screen.getByText('Rule:')).toBeInTheDocument();
   });
@@ -809,13 +760,9 @@ describe('GroupMembershipsList — proving one membership against Okta', () => {
 });
 
 /**
- * The backstop rung of the certainty ladder: ADR-0031's endpoint, fired without
- * a click, for the memberships rungs 1-3 could not settle.
- *
- * The manual button above is unchanged and still the only path for a settled
- * row. What is new is that a row the panel *cannot* answer is no longer left
- * hedged until somebody happens to open it — hedging is not an option
- * (`docs/claims.md`), so the panel goes and asks.
+ * The backstop rung of the certainty ladder: the same endpoint, fired without a
+ * click, for the memberships rungs 1-3 could not settle. The manual button stays
+ * the only path for a settled row.
  */
 describe('GroupMembershipsList — asking Okta about what it could not settle', () => {
   const unsettled: GroupMembership = { ...formattedRuleMembership, attribution: 'ambiguous' };
@@ -863,8 +810,7 @@ describe('GroupMembershipsList — asking Okta about what it could not settle', 
 
     await waitFor(() => expect(onProve).toHaveBeenCalledTimes(1));
 
-    // `unknown` is terminal and must not be retried: re-asking a question Okta
-    // declined once is how a backstop becomes a loop.
+    // `unknown` is terminal and must not be retried, or the backstop loops.
     rerender(
       <GroupMembershipsList
         {...base}
@@ -886,8 +832,7 @@ describe('GroupMembershipsList — asking Okta about what it could not settle', 
   });
 
   it('issues nothing until the membership list has finished loading', async () => {
-    // A partial list is not a smaller answer; asking about it would spend calls
-    // on rows whose classification is not final.
+    // A partial list is not a smaller answer: the classification is not final.
     const onProve = vi.fn().mockResolvedValue({ state: 'no-rules' as const });
     renderList(onProve, [unsettled], { isLoading: true });
 

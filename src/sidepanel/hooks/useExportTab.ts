@@ -3,31 +3,18 @@
  * @description Orchestration hook for the descriptor-driven Export tab.
  *
  * Owns the `pick | configure` state machine and every piece of export state the
- * tab's presentational components render: the chosen descriptor, the enabled
- * column set, the search-to-select context, the raw filter text and its debounced
- * live match-count, saved presets / last-used selection, and the fetched preview
- * rows shared by Preview and Download. All Okta reads route through the injected
- * `api` (the rate-limited scheduler path); the hook never calls Okta directly.
+ * tab's presentational components render. All Okta reads route through the injected
+ * `api` (the rate-limited scheduler path); the hook never calls Okta directly, and
+ * it is generic over the descriptor contract — a new
+ * {@link module:sidepanel/export/types.EntityExport} needs no change here.
  *
- * The hook is 100% generic over the descriptor contract — adding a new
- * {@link module:sidepanel/export/types.EntityExport} needs zero changes here.
- *
- * ## Two ways rows arrive, one place that branches
- *
- * A descriptor either names a list endpoint (the default, and what every
- * endpoint descriptor does) or declares `source: { kind: 'snapshot' }` and joins
- * its rows out of the already-mounted org snapshot (ADR-0065). This hook is the
- * single place that branch lives. The snapshot path **issues nothing**: it reads
- * the handles it is handed, which expose no `sync`, so an export cannot fetch,
- * top up, or mount a listener. It also never probes for a match-count — there is
- * no endpoint to probe and no filter box to hint at.
- *
- * The snapshot path does not get to decide what happens next. Its source returns
- * a `CountResolution` alongside the rows, and an `unavailable` verdict means
- * **there is no export**: {@link UseExportTab.canExport} is false, the tab
- * renders {@link UseExportTab.snapshotNote} instead of a Download control, and
- * the source has already returned zero rows. A verb whose result cannot be
- * trusted is a verb with no wire (ADR-0039).
+ * A descriptor either names a list endpoint or declares `source: { kind: 'snapshot' }`
+ * and joins its rows out of the already-mounted org snapshot; this hook is the single
+ * place that branch lives. The snapshot path issues nothing — it reads handles that
+ * expose no `sync` — and never probes for a match-count. Its source returns a
+ * `CountResolution`, and an `unavailable` verdict means there is no export:
+ * {@link UseExportTab.canExport} is false and the tab renders
+ * {@link UseExportTab.snapshotNote} instead of a Download control.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -95,12 +82,9 @@ export interface UseExportTabOptions {
   /** Live search functions, used to resolve a search-to-select descriptor's context search. */
   deps: ExportApiDeps;
   /**
-   * The mounted org snapshot, for snapshot-sourced descriptors.
-   *
-   * Read-only and optional: a build with no snapshot mounted simply reports
-   * those descriptors as unavailable rather than fetching to repair it — an
-   * unread collection is not a reason to fetch, it is a reason to say so
-   * (ADR-0065 §3). Memoize it; the join re-runs on a new identity.
+   * The mounted org snapshot, for snapshot-sourced descriptors. Read-only: with no
+   * snapshot mounted those descriptors report as unavailable rather than fetching to
+   * repair it. Memoize it; the join re-runs on a new identity.
    */
   snapshot?: OrgSnapshotView;
   /** Okta org origin used to build per-row deep links in the preview. */
@@ -110,11 +94,9 @@ export interface UseExportTabOptions {
   /** Report a user-facing error (or `null` to clear). Owned by the tab shell. */
   onError: (message: string | null) => void;
   /**
-   * Whether the Export tab is the visible one. The tab stays mounted while hidden
-   * (so a half-built export survives a trip to another tab), and the live
-   * match-count probe re-fires whenever `api` changes identity — i.e. on a new
-   * `targetTabId`. Gating it keeps a hidden tab from probing Okta. Defaults to
-   * `true`.
+   * Whether the Export tab is the visible one. The tab stays mounted while hidden, and
+   * the match-count probe re-fires on a new `api` identity; gating it keeps a hidden
+   * tab from probing Okta. Defaults to `true`.
    */
   enabled?: boolean;
 }
@@ -253,10 +235,8 @@ export function useExportTab({
 
   const snapshotSource = descriptor?.source?.kind === 'snapshot' ? descriptor.source : null;
 
-  // The join, run eagerly rather than on Preview: its verdict is what decides
-  // whether a Download control may be rendered at all, and that has to be known
-  // before the reader presses anything. Pure, synchronous, and zero requests —
-  // it reads handles that expose no `sync`.
+  // Run eagerly rather than on Preview: its verdict decides whether a Download
+  // control may be rendered at all. Pure, synchronous, and zero requests.
   const snapshotResult = useMemo(
     () => (snapshotSource && snapshot ? snapshotSource.read(snapshot) : null),
     [snapshotSource, snapshot],
@@ -373,9 +353,9 @@ export function useExportTab({
     // Never probe from a hidden tab: the count is a live hint for a filter box
     // nobody can see, and the effect re-fires on a `targetTabId` change.
     if (!enabled) return;
-    // A snapshot-sourced descriptor has no endpoint to probe. Guarded on the
-    // source rather than only on `filter.kind`, so a future snapshot descriptor
-    // that does offer a filter still cannot reach the wire from here.
+    // A snapshot-sourced descriptor has no endpoint to probe. Guarded on the source
+    // rather than on `filter.kind`, so a filtered snapshot descriptor cannot reach
+    // the wire from here either.
     if (snapshotSource) {
       setMatchCount(null);
       return;
@@ -442,9 +422,8 @@ export function useExportTab({
 
   const fetchRows = useCallback(
     async (target: EntityExport): Promise<unknown[]> => {
-      // The snapshot arm. No endpoint is built, no request is issued, and no
-      // progress bar is started — there is nothing to wait for. `snapshotResult`
-      // is already computed; this only publishes it as the preview.
+      // The snapshot arm: no endpoint, no request, nothing to wait for.
+      // `snapshotResult` is already computed; this publishes it as the preview.
       if (snapshotResult) {
         setPreviewRows(snapshotResult.rows);
         setFetched(snapshotResult.rows.length + snapshotResult.dropped);
@@ -528,10 +507,8 @@ export function useExportTab({
   ]);
 
   const contextReady = descriptor?.context.kind !== 'search-to-select' || contextId !== null;
-  // A snapshot-sourced descriptor's answer must be publishable before either
-  // control is offered. `value === null` covers both `reading` and `unavailable`
-  // — nothing to show yet, and nothing that may ever be shown — and it is the
-  // resolution's own verdict rather than a second reading of the collections.
+  // A snapshot-sourced descriptor's answer must be publishable before either control
+  // is offered. `value === null` covers both `reading` and `unavailable`.
   const snapshotReady =
     snapshotSource === null || (snapshotResult?.resolution.value ?? null) !== null;
   const canExport =

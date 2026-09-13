@@ -2,10 +2,10 @@
  * Tests for the scheduler's plan ledger — the declared-but-unspent side of
  * `SchedulerState`.
  *
- * `PlanRegistry` is unit-tested in isolation (`plan.test.ts`). What these pin is
- * the seam: that the scheduler charges plans from its single settle path, that
- * `getState()` publishes a bucket view an operation can be read against, and
- * that cancelling one plan drops that plan's work and nothing else.
+ * `PlanRegistry` is unit-tested in isolation (`plan.test.ts`); these pin the
+ * seam — the scheduler charges plans from its single settle path, `getState()`
+ * publishes a bucket view an operation can be read against, and cancelling one
+ * plan drops that plan's work and nothing else.
  *
  * Like its sibling suites, this runs under real timers because the scheduler
  * dispatches on a 50ms loop.
@@ -357,9 +357,8 @@ describe('ApiScheduler plan ledger', () => {
     });
 
     it('refuses the next request the cancelled operation-s loop sends', async () => {
-      // Dropping the queue is only half a cancel. The loop that filled it is
-      // still running and will enqueue its next page a moment later; without a
-      // tombstone the operation carries on after the user stopped it.
+      // Dropping the queue is only half a cancel: the loop that filled it is
+      // still running and would enqueue its next page a moment later.
       sendMessage.mockImplementation(respondHealthy());
       scheduler = new ApiScheduler({ maxRetries: 0 });
 

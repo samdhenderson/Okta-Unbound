@@ -1,10 +1,7 @@
 /**
- * Tests for `useRulesData`'s cache population: a rules load stores the REAL raw
- * rules (from the same single fetch that produced the formatted ones) in the
- * RulesCache entry, so raw-rule consumers (rule-impact analysis) stop
- * re-paginating `/api/v1/groups/rules`.
- *
- * Fixtures use only fake placeholders (`0prFAKE…`, `00gFAKE…`) per CLAUDE.md.
+ * Tests for `useRulesData`'s cache population: a rules load stores the raw rules
+ * from the same single fetch that produced the formatted ones in the `RulesCache`
+ * entry, so raw-rule consumers never re-paginate `/api/v1/groups/rules`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
@@ -110,17 +107,13 @@ describe('useRulesData cache population', () => {
 });
 
 /**
- * The cache-HIT branch (`useRulesData.ts` — `RulesCache.get()` → `setRules(...)`).
- * The suite's `beforeEach` forces a MISS, so this block re-stubs the getter.
+ * The cache-hit branch. The suite's `beforeEach` forces a miss, so this block
+ * re-stubs the getter.
  *
- * These are characterization tests: they pin what the hit branch produces TODAY,
- * including the fact that rules served from the cache carry a falsy
- * `affectsCurrentGroup` regardless of `currentGroupId`. That is the WRITE side
- * behaving correctly and deliberately — `groupDiscovery.fetchAndCacheAllGroupRules`
- * formats with `formatRuleForDisplay(rule, undefined, conflicts)` because the cache
- * entry is org-wide, and baking one group's flag into a shared entry would be
- * wrong. Any later fix belongs in the READER; the writer's contract pinned here
- * stays true either way.
+ * CHARACTERIZED: rules served from the cache carry a falsy `affectsCurrentGroup`
+ * regardless of `currentGroupId`, because the cache entry is org-wide and
+ * `groupDiscovery.fetchAndCacheAllGroupRules` formats it without one. Any fix
+ * belongs in the reader; the writer's contract pinned here holds either way.
  */
 describe('useRulesData cache hit', () => {
   /** A second raw rule that targets a DIFFERENT group, so filtering is observable. */
@@ -201,9 +194,9 @@ describe('useRulesData cache hit', () => {
   });
 
   it('serves rules with a falsy affectsCurrentGroup even when currentGroupId targets them', async () => {
-    // 00gFAKE1 IS the group `Rule One` assigns to, yet the org-wide cache entry
-    // was formatted without a currentGroupId — so the flag is false for every
-    // rule the cache serves. Pinning the writer's contract (groupDiscovery.ts).
+    // 00gFAKE1 is the group `Rule One` assigns to, yet the org-wide cache entry
+    // was formatted without a `currentGroupId`, so the flag is false for every rule
+    // the cache serves.
     const { result } = renderHook(
       () => useRulesData({ targetTabId: 1, onError: vi.fn(), currentGroupId: '00gFAKE1' }),
       { wrapper },

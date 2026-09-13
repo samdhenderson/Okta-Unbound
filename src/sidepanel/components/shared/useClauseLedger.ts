@@ -2,10 +2,6 @@
  * @module sidepanel/components/shared/useClauseLedger
  * @description Logic for {@link ClauseLedger}: memoises the tree explanation and
  * owns the tree/raw view toggle, so the component itself is pure layout.
- *
- * Extracted per `docs/state-management.md` — a component composes primitives and
- * a hook carries the state, rather than growing the JSX with `useMemo`/`useState`
- * calls of its own.
  */
 import { useMemo, useState } from 'react';
 import {
@@ -21,16 +17,13 @@ export interface UseClauseLedgerOptions {
   /** Cap on clause rows / tree leaves. See {@link module:shared/rules/explainExpression.ExplainRuleOptions.maxClauses}. */
   maxClauses?: number;
   /**
-   * The user's **complete** group list, which turns every `isMemberOf*` clause
-   * from a neutral "not evaluated" into a real `pass`/`fail`.
+   * The user's **complete** group list, which turns every `isMemberOf*` clause from
+   * a neutral "not evaluated" into a real `pass`/`fail`.
    *
-   * **Omit it rather than passing a subset.** `isMemberOf*` is two-valued over
-   * the list it is given (ADR-0021): a group missing from here is not
-   * "unknown", it is a confident "they are not in it". A filtered or
-   * still-loading list would report groups the user *is* in as clauses they
-   * failed — worse than the honest "not evaluated" this prop replaces.
+   * Omit it rather than passing a subset: `isMemberOf*` is two-valued over the list
+   * it is given, so a group missing from here reads as a confident "not in it", and
+   * a filtered or still-loading list reports groups the user *is* in as failures.
    *
-   * Absent, the ledger behaves exactly as it would with no group data at all.
    * With it, all seven `isMemberOf*` functions answer — `isMemberOfGroupNameRegex`
    * included, via the linear-time engine in `shared/rules/safeRegex` (ADR-0002),
    * which declines a pattern outside its subset rather than guessing at it.
@@ -47,10 +40,8 @@ export interface UseClauseLedgerResult {
   /** The explanation — `tree` is what `ClauseLedger` renders. */
   explanation: RuleExplanation;
   /**
-   * The merged name resolver: `groupContext` entries first (Okta returned these
-   * rows for this user), then the host's own resolver. `undefined` when neither
-   * source can name anything, so callers keep the same raw-id fallback they had
-   * before either existed.
+   * The merged name resolver: `groupContext` entries first, then the host's own.
+   * `undefined` when neither source can name anything, leaving the raw-id fallback.
    */
   resolveGroupName?: GroupNameResolver;
   /** Whether the raw-expression view is showing. */

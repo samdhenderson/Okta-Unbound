@@ -8,11 +8,7 @@
  * which keys reach the request body, which of the three write outcomes reaches
  * the caller, what survives a rejection, and when a draft is thrown away.
  *
- * The two that matter most are the ones a green suite would otherwise let slip:
- * a locked attribute leaking into the patch, and an `'unknown'` outcome being
- * recorded as though nothing had happened.
- *
- * Security: every fixture uses fake identifiers (`00uFAKE…`, `@example.com`).
+ * Every fixture uses fake identifiers (`00uFAKE…`, `@example.com`).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';

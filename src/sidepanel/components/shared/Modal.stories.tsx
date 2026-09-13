@@ -14,9 +14,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Accessible modal dialog — the canonical overlay for all pop-up UI.\n\n' +
-          'Provides `role="dialog"` + `aria-modal`, a Tab focus-trap, autofocus into the panel, focus restoration on close, and Escape / overlay-click to dismiss. Four width presets (`sm | md | lg | xl`) and an optional footer bar for action buttons. Renders nothing when `isOpen` is false. Always use this rather than a bespoke overlay.\n\n' +
-          'Closing is animated: the panel is held in the DOM for one exit animation, but is `aria-hidden` + `inert` for that window and focus returns to the trigger immediately — so `isOpen === false` means "gone" to every consumer from the first frame. Under `prefers-reduced-motion` the hold is skipped entirely. See the **Motion Showcase** story.',
+          'The canonical overlay for all pop-up UI: `role="dialog"` + `aria-modal`, a Tab ' +
+          'focus-trap, autofocus into the panel, focus restoration on close, and Escape / ' +
+          'overlay-click to dismiss. Four width presets and an optional footer bar. Always use ' +
+          'this rather than a bespoke overlay.\n\n' +
+          'Closing is animated: the panel is held in the DOM for one exit animation, but is ' +
+          '`aria-hidden` + `inert` for that window and focus returns to the trigger at once, so ' +
+          '`isOpen === false` means "gone" to every consumer from the first frame.',
       },
     },
   },
@@ -94,7 +98,7 @@ export const WithLongContent: Story = {
   args: {
     title: 'Terms and Conditions',
     children: (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="flex flex-col gap-4">
         <p>
           Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt
           ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation
@@ -151,12 +155,8 @@ const ExitDemo: React.FC<React.ComponentProps<typeof Modal>> = (args) => {
 };
 
 /**
- * Motion showcase — open it, then dismiss with Escape, the overlay, or Cancel to
- * watch the exit. Entrance and exit are the `overlay-in`/`panel-in` and
- * `overlay-out`/`panel-out` animations; the exit is one step faster than the
- * entrance. The rest of the story suite runs with motion suppressed, so this is
- * the one place the transition is visible — and it deliberately has no `play`
- * function, which would race the animation.
+ * Motion showcase — open it, then dismiss with Escape, the overlay, or Cancel to watch
+ * the exit. It deliberately has no `play` function, which would race the animation.
  */
 export const MotionShowcase: Story = {
   parameters: { motion: 'on' },
@@ -167,15 +167,7 @@ export const MotionShowcase: Story = {
   render: (args) => <ExitDemo {...args} />,
 };
 
-/**
- * Interaction test for the exit mount-hold. Runs with motion suppressed (the
- * suite default), where the exit animation collapses to `1ms` but still fires
- * `animationend` — so this exercises the event-driven release of the hold, which
- * jsdom cannot (it never runs animations, leaving only the timeout fallback
- * covered there). The removal is asserted inside a window shorter than the
- * `EXIT_MS` fallback: if the event path regressed, the panel would linger past it
- * and this would fail rather than silently fall back.
- */
+/** The exit mount-hold running: the panel leaves the DOM and focus returns to the trigger. */
 export const ExitInteraction: Story = {
   args: {
     title: 'Confirm removal',
@@ -202,17 +194,36 @@ export const ExitInteraction: Story = {
   },
 };
 
+/** Escape closes the dialog, and Tab never leaves it while it is open. */
+export const EscapeAndFocusTrap: Story = {
+  args: {
+    title: 'Confirm removal',
+    children: <p>Tab cycles inside this dialog; Escape dismisses it.</p>,
+  },
+  render: (args) => <ExitDemo {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('button', { name: 'Open modal' });
+
+    await userEvent.click(trigger);
+    const dialog = await canvas.findByRole('dialog');
+
+    // Tab all the way round: focus never escapes the panel.
+    for (let i = 0; i < 5; i += 1) {
+      await userEvent.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+  },
+};
+
 /**
- * Harness for the D-009 regression story: an app-shaped shell with a fixed bottom
- * band standing in for the `ActivityBar`, plus the modal layer the overlay portals
- * into.
- *
- * The modal opens only once the layer node is in the DOM — the order the real
- * shell produces, since `App` mounts with every modal closed and the user opens
- * one later. That is driven by the layer's own ref callback (which fires in the
- * commit that inserts the node) rather than an effect. Keeping the layer inside
- * the story canvas rather than on `document.body` means the canvas-scoped queries
- * and the story's axe run still reach the dialog.
+ * Harness for {@link OverTheActivityBar}: an app-shaped shell with a fixed bottom band
+ * standing in for the `ActivityBar`, plus the modal layer the overlay portals into. The
+ * modal opens only once the layer node exists, which is the order the real shell produces.
  */
 const OverActivityBar: React.FC<React.ComponentProps<typeof Modal>> = (args) => {
   const [open, setOpen] = useState(false);
@@ -233,20 +244,15 @@ const OverActivityBar: React.FC<React.ComponentProps<typeof Modal>> = (args) => 
 };
 
 /**
- * Regression story for D-009. The `ActivityBar` is a `fixed bottom-0 z-50` band and
- * the overlay is `fixed inset-0 z-50` — the same rung of the ladder — so whichever
- * comes later in the document paints on top. The bar used to, covering the bottom
- * of any open modal including its footer actions; the overlay now portals into the
- * shell's modal layer, which is mounted after the scroll root the bar lives in.
- *
- * The content is deliberately long so the panel reaches its `max-h` and its footer
- * sits in the band the bar occupies — the overlap the bug was visible in.
+ * The overlay portals into the shell's modal layer, which is mounted after the fixed
+ * `ActivityBar` band, so the footer actions stay clickable over it. The content is long
+ * enough that the panel reaches its `max-h` and the footer sits in the bar's band.
  */
 export const OverTheActivityBar: Story = {
   args: {
     title: 'Confirm removal',
     children: (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="flex flex-col gap-4">
         {Array.from({ length: 12 }, (_, i) => (
           <p key={i}>
             Removing this group takes its {i + 1} members with it. Scroll to the end to confirm —

@@ -93,14 +93,10 @@ const sub = (
 ) => boxes.flatMap((box) => box.subCounts).find((s) => s.key === key);
 
 /**
- * Render through the real lifecycle: one commit while the snapshot reads are in
- * flight, then the settled one.
- *
- * Not a formality. `useOrgSnapshot` starts at `isReading: false` and flips it
- * true inside its own mount effect, so the first commit looks *settled and
- * never walked* — the exact shape of a cold org. A helper that skipped straight
- * to the settled state would hide the top-up firing against a snapshot nobody
- * had read yet.
+ * Render through the real lifecycle: one commit while the snapshot reads are in flight,
+ * then the settled one. `useOrgSnapshot` starts at `isReading: false` and flips it true
+ * in its own mount effect, so the first commit looks settled and never walked — the
+ * exact shape of a cold org.
  */
 const render = (index: OrgEntityIndex, over: { enabled?: boolean; connected?: boolean } = {}) => {
   const reading = { ...index, groups: { ...index.groups, isReading: true } } as OrgEntityIndex;
@@ -124,9 +120,8 @@ describe('useOrgFigures', () => {
   });
 
   it('derives one entry per collection the card speaks about — two, not four', () => {
-    // Applications and app-group assignments are mounted (the jump bar and the
-    // reports use them) and are deliberately absent here: no row on this card
-    // may depend on an apps walk. See the row budget in the hook's header.
+    // Applications and app-group assignments are mounted elsewhere and are absent
+    // here: no row on this card may depend on an apps walk.
     const { result } = render(makeIndex());
     expect(result.current.boxes.map((b) => b.key)).toEqual(['rules', 'groups']);
     expect(result.current.boxes.map((b) => b.value)).toEqual([3, 2]);
@@ -148,10 +143,8 @@ describe('useOrgFigures', () => {
   });
 
   it('counts the INTERSECTION, not either half of it', () => {
-    // The two rows this one replaced were each a superset of it. `g2` is empty
-    // and unfilled; `g3` is empty but a rule fills it, so it is a cohort
-    // waiting for its first hire rather than a finding. A stub where the two
-    // coincided could not tell a merge from a rename.
+    // `g2` is empty and unfilled; `g3` is empty but a rule fills it, so it is a cohort
+    // waiting for its first hire rather than a finding.
     const base = makeIndex();
     const index = {
       ...base,
@@ -181,10 +174,8 @@ describe('useOrgFigures', () => {
   });
 
   it('agrees with a denominator of one — the nouns are declared plural (I-024)', () => {
-    // End to end, because the fix lives in `orgFigures` while the nouns are
-    // declared here: an org with a single application rendered "of 1
-    // applications" on the panel's landing surface. The singular is derived
-    // from the declared plural, so this passes with the literals untouched.
+    // End to end, because the singular is derived in `orgFigures` from the plural noun
+    // declared here: an org with one application must not read "of 1 applications".
     const base = makeIndex();
     const index = {
       ...base,
@@ -220,9 +211,8 @@ describe('useOrgFigures', () => {
   });
 
   it('suppresses a subtracting finding when the collection it subtracts was never walked', () => {
-    // Groups walked cleanly; rules never did. The finding is computed by
-    // subtracting the rule-filled groups, so a rule list that does not exist
-    // would have it report every group those missing rules fill as unfilled.
+    // Groups walked cleanly; rules never did. The finding subtracts the rule-filled
+    // groups, so a missing rule list would report every group they fill as unfilled.
     // There is no honest caveat for that, so the number is withheld outright.
     const { result } = render(makeIndex({ rulesOver: { lastFullWalkAt: null, complete: false } }));
     expect(sub(result.current.boxes, 'groups-empty-unfilled')?.value).toBeNull();
@@ -232,9 +222,9 @@ describe('useOrgFigures', () => {
   });
 
   /**
-   * A groups handle with no rows and no finished walk, so `figureStatus`
-   * lands on `unavailable` rather than `partial` — the branch
-   * `unavailableNote` actually names a permission problem from.
+   * A groups handle with no rows and no finished walk, so `figureStatus` lands on
+   * `unavailable` rather than `partial` — the branch `unavailableNote` names a
+   * permission problem from.
    */
   function unwalkedGroupsIndex(status: number | null): OrgEntityIndex {
     const index = makeIndex();
@@ -245,10 +235,8 @@ describe('useOrgFigures', () => {
   }
 
   it('names the permission problem when a collection’s last walk stopped on a 403 (D-068)', () => {
-    // The status is threaded from the snapshot handle into `FigureSource`, so
-    // `unavailableNote` can tell a 401/403 apart from any other failure — this
-    // is the wiring D-068 closes: before it, `toSource` dropped the status and
-    // this note read the generic "have not been read yet" line instead.
+    // The status is threaded from the snapshot handle into `FigureSource` so
+    // `unavailableNote` can tell a 401/403 apart from any other failure (D-068).
     const { result } = render(unwalkedGroupsIndex(403));
     const groupsBox = result.current.boxes.find((box) => box.key === 'groups');
     expect(groupsBox?.note).toBe('You are not allowed to read groups.');
@@ -263,12 +251,9 @@ describe('useOrgFigures', () => {
   });
 
   it('drops the permission note once a later walk succeeds', () => {
-    // The recovery case: a stale 403 must not outlive the walk that cleared
-    // it. Pinned here at the render boundary — `useOrgSnapshot` persisting
-    // `SyncMeta.status: null` on a successful sync is pinned separately in
-    // `orgSnapshotStore.test.ts` — this proves the card stops showing the
-    // permission copy the moment the handle it reads reports `status: null`
-    // again.
+    // The recovery case: a stale 403 must not outlive the walk that cleared it. The
+    // card stops showing the permission copy the moment its handle reports
+    // `status: null` again.
     const { result, rerender } = render(unwalkedGroupsIndex(403));
     expect(result.current.boxes.find((box) => box.key === 'groups')?.note).toBe(
       'You are not allowed to read groups.',
@@ -312,8 +297,7 @@ describe('useOrgFigures', () => {
   });
 
   it('spends nothing from a hidden tab', async () => {
-    // Tabs stay mounted (ADR-0018); a tab nobody is looking at drives no
-    // org-wide traffic.
+    // Tabs stay mounted; a tab nobody is looking at drives no org-wide traffic.
     render(makeIndex({ lastFullWalkAt: null, complete: false }), { enabled: false });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(syncs).toEqual([]);
@@ -335,10 +319,9 @@ describe('useOrgFigures', () => {
   });
 
   it('does not top up on the first commit, before any read has started', async () => {
-    // The exact sequence `useOrgSnapshot` produces for a WARM org: it holds
-    // `isReading: false` and `lastFullWalkAt: null` until its own mount effect
-    // runs, so the opening commit is indistinguishable from a cold org. Acting
-    // on it would spend a drift check on every single mount of Home.
+    // The sequence `useOrgSnapshot` produces for a warm org: it holds
+    // `isReading: false` and `lastFullWalkAt: null` until its mount effect runs, so the
+    // opening commit is indistinguishable from a cold org and must not be acted on.
     const beforeRead = makeIndex({ lastFullWalkAt: null, complete: false });
     const reading = {
       ...beforeRead,
@@ -374,9 +357,8 @@ describe('useOrgFigures', () => {
   });
 
   it('does not let a collection the card never shows date it', () => {
-    // Applications re-walk on a slower schedule than the two collections the
-    // card is drawn from. Quoting one would date the card by something the
-    // reader cannot see, and send them to Refresh for numbers already current.
+    // Applications re-walk on a slower schedule than the two collections the card is
+    // drawn from, so quoting one would date the card by something the reader cannot see.
     const index = makeIndex();
     (index.apps as { lastFullWalkAt: number | null }).lastFullWalkAt = NOW - 9_000_000;
     const { result } = render(index);

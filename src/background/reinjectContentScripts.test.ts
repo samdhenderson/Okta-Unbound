@@ -1,25 +1,14 @@
 /**
- * Tests for the post-install/update content-script re-injection
- * (`src/background/reinjectContentScripts.ts`).
+ * Tests for post-install/update content-script re-injection: files and match
+ * patterns come from `chrome.runtime.getManifest()` (the built paths, never
+ * hardcoded), one tab refusing injection never stops the others, and no matching
+ * tabs is a clean no-op.
  *
- * These pin the contract that keeps the "Disconnected" side panel from surviving an
- * extension update:
- *  - the files and match patterns come from `chrome.runtime.getManifest()` (the BUILT,
- *    crxjs-rewritten paths) — nothing is hardcoded;
- *  - one tab refusing injection never stops the others;
- *  - no matching tabs, or a manifest with no content scripts, is a clean no-op.
- *
- * Harness notes:
- * - Mirrors `src/background/index.test.ts`: `globalThis.chrome` is replaced per test
- *   with inspectable `vi.fn()`s, and the module under test is imported fresh after
- *   `vi.resetModules()`.
+ * `globalThis.chrome` is replaced per test and the module imported fresh after
+ * `vi.resetModules()`, mirroring `src/background/index.test.ts`.
  */
 
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-
-// ============================================================================
-// Harness
-// ============================================================================
 
 /** The built path crxjs rewrites `src/content/index.ts` to — never hardcoded in src. */
 const BUILT_CONTENT_SCRIPT = 'assets/content.index-abc12345.js';
@@ -69,10 +58,6 @@ beforeEach(() => {
   setupChrome([{ matches: OKTA_MATCHES, js: [BUILT_CONTENT_SCRIPT] }]);
 });
 
-// ============================================================================
-// Happy path
-// ============================================================================
-
 describe('reinjectContentScripts', () => {
   it('injects the manifest-declared files into every matched tab', async () => {
     tabsQuery.mockResolvedValue([{ id: 1 }, { id: 2 }, { id: 3 }]);
@@ -117,10 +102,6 @@ describe('reinjectContentScripts', () => {
     expect(injectedTabIds()).toEqual([5]);
   });
 });
-
-// ============================================================================
-// Per-tab failure isolation
-// ============================================================================
 
 describe('per-tab failures', () => {
   it('swallows a rejected executeScript and still injects the remaining tabs', async () => {
@@ -174,10 +155,6 @@ describe('per-tab failures', () => {
     expect(injectedTabIds()).toEqual([9]);
   });
 });
-
-// ============================================================================
-// No-op paths
-// ============================================================================
 
 describe('no-op paths', () => {
   it('does not call executeScript when no tabs match', async () => {

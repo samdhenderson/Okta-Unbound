@@ -8,12 +8,11 @@
  * `<GROUP_ID>`, …) so a response can be copied out of the extension without
  * carrying live-org data with it.
  *
- * Deliberately pattern-based, not field-name-based: a value is redacted because of
- * its *shape*, never because of the key it sits under. This catches the identifiers
- * that turn up unpredictably in `_links`/`_embedded` regardless of field name, but
- * it does not catch unstructured PII with no matching pattern (a bare city or
- * person name) — an accepted limitation for a "safe enough to paste" tool, not a
- * compliance-grade DLP system. See the API Explorer ADR for the full rationale.
+ * Pattern-based, not field-name-based: a value is redacted for its *shape*,
+ * never for the key it sits under, which catches the identifiers that turn up
+ * unpredictably in `_links`/`_embedded`. It does **not** catch unstructured PII
+ * with no matching pattern (a bare city or person name) — an accepted limitation
+ * for a "safe enough to paste" tool, not a compliance-grade DLP system.
  */
 
 /** One redaction pass over a JSON value, plus how many substitutions it made. */
@@ -59,13 +58,10 @@ const KNOWN_ID_RE = new RegExp(
 
 /**
  * Fallback for an Okta-id-shaped token whose prefix isn't in
- * {@link KNOWN_OKTA_ID_PREFIXES}: a 3-character lowercase-start prefix (Okta ids
- * always start lowercase) followed by exactly 17 more alphanumeric characters —
- * 20 characters total, matching the real length of Okta's generated ids exactly
- * rather than an open-ended minimum. This narrows, but cannot eliminate, the risk
- * of relabeling an unrelated token that happens to be exactly Okta-id-shaped
- * (e.g. a 20-char lowercase-start hash); that residual risk is an accepted
- * limitation of a pattern-based, field-name-blind redactor.
+ * {@link KNOWN_OKTA_ID_PREFIXES}: a 3-character lowercase-start prefix plus
+ * exactly 17 alphanumerics — 20 total, Okta's real generated-id length rather
+ * than an open-ended minimum. An unrelated 20-char lowercase-start token can
+ * still be relabelled; that residual risk is accepted.
  */
 const GENERIC_ID_RE = /\b[a-z][a-z0-9]{2}[A-Za-z0-9]{17}\b/g;
 
@@ -89,11 +85,11 @@ function extractHostname(oktaOrigin: string): string | null {
 }
 
 /**
- * Redact one string value in place, in order: org hostname, email, phone, known
- * Okta id prefixes, then the generic id fallback. Order matters — email before
- * phone so a phone-shaped digit run embedded in an email local-part is claimed by
- * the email match first; known ids before the generic fallback so a recognized
- * prefix gets its specific label instead of the generic one.
+ * Redact one string value, in order: org hostname, email, phone, known Okta id
+ * prefixes, then the generic id fallback. Order matters — email before phone so
+ * a phone-shaped digit run inside an email local-part is claimed by the email
+ * match, and known ids before the fallback so a recognised prefix keeps its
+ * specific label.
  */
 function redactString(input: string, orgHostname: string | null, bump: () => void): string {
   let out = input;
@@ -148,15 +144,10 @@ function walk(value: unknown, orgHostname: string | null, bump: () => void): unk
  * Redact PII and Okta entity ids from an arbitrary parsed JSON value.
  *
  * @param value - Parsed JSON (object, array, or primitive) to redact.
- * @param oktaOrigin - The live org's origin (e.g. `https://acme.okta.com`), used to
- * scrub the org's own hostname out of embedded URLs (`_links.self.href` and
- * similar). Omit when unavailable — hostname redaction is simply skipped.
- * @returns The redacted value plus a count of substitutions made, for a UI badge.
- *
- * @example
- * ```ts
- * const { data, redactedCount } = redactJson(response.data, oktaOrigin);
- * ```
+ * @param oktaOrigin - The live org's origin, used to scrub the org's own
+ * hostname out of embedded URLs. Omit when unavailable; hostname redaction is
+ * then skipped.
+ * @returns The redacted value plus a count of substitutions made.
  */
 export function redactJson(value: unknown, oktaOrigin?: string): RedactionResult {
   let redactedCount = 0;

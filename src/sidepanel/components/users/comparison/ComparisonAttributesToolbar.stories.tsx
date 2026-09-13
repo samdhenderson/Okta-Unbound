@@ -40,19 +40,13 @@ const meta = {
     docs: {
       description: {
         component:
-          "Everything above the comparison's attribute list: the three filter pills, the search field, the " +
-          'hidden-differences disclosure, and — one per user — the Edit / Cancel / Save controls.\n\n' +
-          '**Both edit affordances name their user.** The tab writes to a *profile*, and there are two profiles ' +
-          'on screen, so an unqualified "Edit" would be a live write to whichever user the admin was not ' +
-          'thinking about. `Edit` states the name visibly; `Cancel` and `Save` shorten it once the column is ' +
-          'unambiguously in edit mode and keep the name in their **accessible** names, so the two columns never ' +
-          'present two identically-named buttons to a screen reader. At 360px the two columns stack.\n\n' +
-          '**A column with no host to publish a save shows nothing at all** rather than a disabled control: ' +
-          '`canEdit` is false when the surface is hidden, when there is no user, or when nothing can lift the ' +
-          'saved result — and a disabled button would invite a hunt for the condition that enables it.\n\n' +
-          'The save outcome lands here only when there is no confirmation left to carry it: `danger` for a ' +
-          'rejected write, `warning` for one whose result could not be confirmed.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs)',
+          "Everything above the comparison's attribute list: the three filter pills, the search " +
+          'field, the hidden-differences disclosure, and — one per user — the Edit / Cancel / ' +
+          'Save controls.\n\n' +
+          'Both edit affordances name their user, because two profiles are on screen and an ' +
+          'unqualified "Edit" would write to whichever one the admin was not thinking about. A ' +
+          'column whose host cannot publish a save (`canEdit: false`) shows nothing at all ' +
+          'rather than a disabled control.',
       },
     },
   },
@@ -112,11 +106,7 @@ export const BothEditable: Story = {
   },
 };
 
-/**
- * The context column has no host that can publish a save, so it offers nothing —
- * not a disabled button. This is the state until a host passes
- * `onContextUserUpdated` into `useUserComparison`.
- */
+/** The context column has no host that can publish a save, so it offers nothing at all. */
 export const ContextColumnReadOnly: Story = {
   args: { contextEdit: side('context', 'Ada Context', { canEdit: false }), comparedEdit: COMPARED },
   play: async ({ canvasElement }) => {
@@ -198,9 +188,8 @@ export const ErrorState: Story = {
 };
 
 /**
- * The write may have applied and may not have. `warning`, not `danger` — the two
- * are genuinely different findings, and collapsing them would report an
- * ambiguous write as a failed one.
+ * The write may have applied and may not have — `warning`, not `danger`, since
+ * collapsing the two would report an unconfirmed write as a failed one.
  */
 export const UnconfirmedOutcome: Story = {
   args: {
@@ -225,9 +214,8 @@ export const HiddenRevealed: Story = {
 };
 
 /**
- * The compact side panel. Two named edit affordances do not fit on one 360px
- * line, so the columns stack rather than truncating a name — a control that
- * writes to a profile must never be ambiguous about whose.
+ * The compact side panel: two named edit affordances do not fit on one 360px line, so
+ * the columns stack rather than truncating a name.
  */
 export const CompactPanel: Story = {
   args: {

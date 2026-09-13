@@ -2,13 +2,10 @@
  * @module hooks/useOktaApi
  * @description Public barrel for the module-per-concern Okta API client.
  *
- * @remarks
- * Re-exports the shared types plus each `create*Operations` factory and the
- * standalone {@link parseNextLink}/{@link deepMergeProfiles} utilities. The
- * consuming `useOktaApi` hook wires a single `CoreApi` (see {@link createCoreApi})
- * through these factories to assemble the flat operations object the UI calls.
- * Each factory owns one concern (members, cleanup, discovery, users, export, …),
- * keeping this layer free of god-object growth.
+ * @remarks The consuming `useOktaApi` hook wires a single `CoreApi` (see
+ * {@link createCoreApi}) through these factories to assemble the flat operations
+ * object the UI calls. Each factory owns one concern — members, cleanup,
+ * discovery, users, export, and so on.
  */
 
 export * from './types';

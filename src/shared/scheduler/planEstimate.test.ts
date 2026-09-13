@@ -23,8 +23,7 @@ describe('pagesFor', () => {
   });
 
   it('costs one request for an empty collection', () => {
-    // The walk has to ask before it can learn there is nothing there. An
-    // estimate of 0 would show a plan that predicted nothing and then spent one.
+    // The walk has to ask before it can learn there is nothing there.
     expect(pagesFor(0)).toBe(1);
   });
 

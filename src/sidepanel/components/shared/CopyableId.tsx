@@ -1,17 +1,10 @@
 /**
  * @module sidepanel/components/shared/CopyableId
- * @description An Okta identifier shown inline, with a one-click copy.
+ * @description An Okta identifier shown inline, with a one-click copy — a
+ * truncating `<code>` beside a ghost copy control.
  *
- * The single home for the inline id recipe — a truncating `<code>` beside a ghost
- * {@link IconButton} whose glyph and accessible name flip to a confirmation for ~1.5s.
- * It was hand-rolled identically in `ContextBar` and the user identity card, both of
- * which also pinned the glyph to an arbitrary `w-3.5 h-3.5` and the text to an arbitrary
- * `text-[11px]` — sizes the design system's identifier contract (`font-mono text-xs
- * text-neutral-500`) and `Icon`'s own scale already answer.
- *
- * Distinct from {@link CopyButton}, which is a labelled `Button` for copying a *body* of
- * text (a list of emails, a CSV). This is for a single identifier sitting in a line of
- * metadata, where a full button would outweigh the value beside it.
+ * Distinct from {@link CopyButton}, a labelled `Button` for copying a body of text
+ * (a list of emails, a CSV). This is for a single identifier in a line of metadata.
  */
 import React from 'react';
 import CopyIconButton from './CopyIconButton';
@@ -20,10 +13,8 @@ import CopyIconButton from './CopyIconButton';
 export interface CopyableIdProps {
   /** The identifier to render and copy, e.g. an Okta group id. */
   value: string;
-  /**
-   * Accessible name for the copy control, e.g. `"Copy group id"`. Required: several of
-   * these can share a screen, and "Copy" alone would not say copy *what*.
-   */
+  /** Accessible name for the copy control, e.g. `"Copy group id"` — several of
+      these can share a screen. */
   label: string;
   /** Extra classes merged onto the wrapper. */
   className?: string;

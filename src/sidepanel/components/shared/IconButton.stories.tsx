@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import Icon from '../shared/Icon';
 import IconButton from './IconButton';
 
@@ -13,8 +13,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'Icon-only button primitive (close, remove, clear, expand) — the `label` prop is required and becomes the button’s accessible name (`aria-label`) plus default tooltip.\n\n' +
-          'Three low-emphasis variants (`ghost`, `subtle`, `danger`) and two sizes. Can act as a toggle via `active` (reflected as `aria-pressed`), and supports a disabled state. For text CTAs use `Button`; for filter chips use `FilterPill`.',
+          'Icon-only button primitive (close, remove, clear, expand). `label` is required and ' +
+          'becomes the accessible name plus default tooltip. Three low-emphasis variants ' +
+          '(`ghost`, `subtle`, `danger`), two sizes, and optional toggle (`active` → ' +
+          '`aria-pressed`) or disclosure (`expanded` + `controls`) semantics.',
       },
     },
   },
@@ -52,6 +54,11 @@ type Story = StoryObj<typeof meta>;
 /** Ghost variant — lowest emphasis. */
 export const Default: Story = {
   args: { variant: 'ghost' },
+  play: async ({ args, canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: 'Close' });
+    await userEvent.click(button);
+    await expect(args.onClick).toHaveBeenCalledTimes(1);
+  },
 };
 
 /**
@@ -79,9 +86,15 @@ export const Danger: Story = {
   args: { variant: 'danger', label: 'Delete' },
 };
 
-/** Disabled state. */
+/** Disabled — the click never reaches the handler. */
 export const Disabled: Story = {
   args: { disabled: true },
+  play: async ({ args, canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: 'Close' });
+    await expect(button).toBeDisabled();
+    await userEvent.click(button);
+    await expect(args.onClick).not.toHaveBeenCalled();
+  },
 };
 
 /** Toggle button — aria-pressed set when active. */
@@ -89,11 +102,7 @@ export const Active: Story = {
   args: { active: true, label: 'Settings active' },
 };
 
-/**
- * Disclosure trigger — `expanded` + `controls` emit `aria-expanded` and
- * `aria-controls`, so assistive tech can tell the region is open and jump to it.
- * The label flips with the state, which is what a screen reader announces.
- */
+/** Disclosure trigger — `expanded` + `controls` emit `aria-expanded` and `aria-controls`. */
 export const Disclosure: Story = {
   render: (args) => (
     <div>
@@ -117,10 +126,10 @@ export const Medium: Story = {
   args: { size: 'md' },
 };
 
-/** Three sizes side by side. */
+/** Both sizes side by side. */
 export const Sizes: Story = {
   render: (args) => (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+    <div className="flex items-center gap-3">
       <IconButton {...args} size="sm" label="Small">
         <Icon type="trash" size="sm" />
       </IconButton>
@@ -134,7 +143,7 @@ export const Sizes: Story = {
 /** All three variants side by side. */
 export const Variants: Story = {
   render: (args) => (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+    <div className="flex items-center gap-3">
       <IconButton {...args} variant="ghost" label="Ghost">
         <Icon type="trash" />
       </IconButton>
@@ -158,10 +167,7 @@ export const Focus: Story = {
   parameters: { pseudo: { focusVisible: true } },
 };
 
-/**
- * Pressed state (forced via the pseudo-states addon): `.press`'s `scale(.955)`
- * depress plus `active:brightness-90` (ADR-0046).
- */
+/** Pressed state (forced via the pseudo-states addon). */
 export const Pressed: Story = {
   parameters: { pseudo: { active: true } },
 };

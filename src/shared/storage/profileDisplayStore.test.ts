@@ -2,12 +2,11 @@
  * @module shared/storage/profileDisplayStore.test
  * @description Unit tests for the IndexedDB-backed profile display config store.
  *
- * `fake-indexeddb` is not a dependency of this repo, so `idb`'s `openDB` is mocked
- * with a Map-backed in-memory stub implementing the three methods the store uses
- * (`get`/`put`/`delete`), matching the approach in `presetStore.test.ts`. These
- * tests pin the store's own contract: per-origin round-tripping, upsert-by-origin,
- * the `updatedAt`/`version` bookkeeping, clearing, and the fire-and-forget
- * behaviour that swallows DB errors and degrades a read to `null`.
+ * `fake-indexeddb` is not a dependency here, so `idb`'s `openDB` is mocked with
+ * a Map-backed stub, as in `presetStore.test.ts`. These pin the store's
+ * contract: per-origin round-tripping, upsert-by-origin, the
+ * `updatedAt`/`version` bookkeeping, clearing, and the fire-and-forget behaviour
+ * that swallows DB errors and degrades a read to `null`.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { ProfileDisplayConfig, StoredProfileDisplay } from './profileDisplayStore';

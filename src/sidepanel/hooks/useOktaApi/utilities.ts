@@ -2,9 +2,8 @@
  * @module hooks/useOktaApi/utilities
  * @description Shared utility functions for API operations.
  *
- * The pagination primitives (`parseNextLink`, `nextPageUrl`) moved to the
- * canonical `shared/utils/oktaPagination` module; they are re-exported here so
- * existing imports (and the barrel) keep working unchanged.
+ * The pagination primitives (`parseNextLink`, `nextPageUrl`) live in
+ * `shared/utils/oktaPagination` and are re-exported here for the barrel.
  */
 
 export { parseNextLink, nextPageUrl } from '@/shared/utils/oktaPagination';
@@ -30,23 +29,17 @@ export function deepMergeProfiles(
   for (const [key, overrideValue] of Object.entries(overrideProfile)) {
     const baseValue = result[key];
 
-    // Skip null/undefined override values (keep base)
     if (overrideValue === null || overrideValue === undefined) {
       continue;
     }
 
-    // Handle arrays (e.g., Salesforce permission sets)
     if (Array.isArray(overrideValue)) {
       if (arrayStrategy === 'merge' && Array.isArray(baseValue)) {
-        // Merge arrays, dedupe
         result[key] = [...new Set([...baseValue, ...overrideValue])];
       } else {
-        // Replace array entirely
         result[key] = [...overrideValue];
       }
-    }
-    // Handle nested objects (not arrays)
-    else if (
+    } else if (
       typeof overrideValue === 'object' &&
       typeof baseValue === 'object' &&
       !Array.isArray(baseValue)
@@ -56,9 +49,7 @@ export function deepMergeProfiles(
         overrideValue as Record<string, unknown>,
         arrayStrategy,
       );
-    }
-    // Primitive values
-    else {
+    } else {
       result[key] = overrideValue;
     }
   }

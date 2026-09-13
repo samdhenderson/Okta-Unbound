@@ -8,22 +8,12 @@
  * `deactivate` mode its footer commits the change. Computation is read-only —
  * see `shared/membership/ruleImpact`.
  *
- * **It used to call that population "lose access" in both modes, which was wrong
- * for the only verb it can perform (D-052).** Deactivating a rule removes
- * nobody: Okta keeps every existing membership and merely stops applying the
- * rule to new users, so the honest deactivate headline is that these members
- * stay put and become *unattributed*. Removal exists only on **delete**, where
- * `removeUsers` decides it and both branches are irreversible — stated here as
- * context because the panel does not offer delete. Per ADR-0036 the population
- * itself is still hedged: a manual add cannot always be told from a rule-placed
- * membership, which is what the closing footnote says.
- *
- * `TargetGroupRow`'s member-list disclosure is the shared `IconButton` (with a
- * real `aria-controls`), not a hand-rolled `<button>` — it used to be one, with
- * no `aria-controls` at all. Modal-body spacing consumes the `--sp-card`/
- * `--sp-rung` roles (ADR-0048) so the stack breathes with the panel's measured
- * width; each `TargetGroupRow` is itself a small card, so the gap between rows
- * is `--sp-rung` (card-to-card), not `--sp-inline`.
+ * **Deactivating a rule removes nobody** (D-052): Okta keeps every existing
+ * membership and merely stops applying the rule to new users, so the deactivate
+ * headline is that these members stay put and become *unattributed*. Removal exists
+ * only on delete, which this panel does not offer. The population itself carries a
+ * stated limit: a manual add cannot always be told from a rule-placed membership,
+ * which is what the closing footnote says.
  */
 import React, { useId, useState } from 'react';
 import Modal from './shared/Modal';
@@ -60,7 +50,7 @@ interface RuleImpactModalProps {
   onClose: () => void;
   /** Commit the deactivation (only used in `deactivate` mode). */
   onConfirmDeactivate?: () => void;
-  /** Jump to a target group in the Groups tab (reverse of A2's rule deep-link). */
+  /** Jump to a target group in the Groups tab. */
   onNavigateToGroup?: (groupId: string) => void;
 }
 
@@ -93,12 +83,9 @@ const TargetGroupRow: React.FC<{
       }`}
     >
       <div className="flex items-center justify-between gap-3 px-(--sp-row-x) py-(--sp-row-y)">
-        {/*
-          Group name — deep-links to the Groups tab when navigation is wired.
-          §3 exception — raw <button>: this is a name-plus-icon link, not a text
-          CTA, so `Button`'s centred layout doesn't fit. `press-subtle`
-          (ADR-0046) since it spans most of the row's width.
-        */}
+        {/* Group name — deep-links to the Groups tab when navigation is wired.
+            §3 exception — raw <button>: this is a name-plus-icon link, not a text
+            CTA, so `Button`'s centred layout doesn't fit. */}
         {onNavigateToGroup ? (
           <button
             type="button"
@@ -182,12 +169,9 @@ const TargetGroupRow: React.FC<{
 };
 
 /**
- * Renders the rule-impact preview / deactivation-confirmation modal.
- *
- * Shows a loading state while target-group members load, an error state on
- * failure, and — on success — the count of members held by this rule alone plus
- * a per-target-group breakdown. The lead paragraph names the consequence of the
- * verb in play: on `deactivate`, that nobody is removed.
+ * Renders the rule-impact preview / deactivation-confirmation modal: the count of
+ * members held by this rule alone plus a per-target-group breakdown. The lead
+ * paragraph names the consequence of the verb in play.
  */
 const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
   isOpen,
@@ -262,7 +246,6 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
 
         {status === 'done' && summary && (
           <>
-            {/* Summary metrics — mirrors the Overview stat tiles for cohesion. */}
             <div className="grid grid-cols-2 gap-(--sp-rung)">
               <StatCard
                 title="Held by this rule alone"
@@ -282,9 +265,9 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
               />
             </div>
 
-            {/* D-047: totalHeldSolely === 0 reads the same whether this rule was
-                checked against a real inventory of other rules or there was no
-                inventory to check it against at all — call out which one this is. */}
+            {/* `totalHeldSolely === 0` reads the same whether this rule was checked
+                against a real inventory of other rules or there was none to check it
+                against — say which one this is (D-047). */}
             {totalHeldSolely === 0 &&
               (summary.emptyRuleInventory ? (
                 <p className="text-sm text-neutral-500">

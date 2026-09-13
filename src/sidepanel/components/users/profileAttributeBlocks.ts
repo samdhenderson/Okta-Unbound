@@ -4,22 +4,13 @@
  * configuration and the Profile pane's live filters — the derivation half of
  * `UserProfilePane`.
  *
- * Pure and I/O-free, like its neighbours
- * {@link module:sidepanel/components/users/profileAttributes} and
- * {@link module:sidepanel/components/users/profileRuleReads}. The pane renders
- * what this returns and decides nothing about ordering or placement itself, which
- * is what keeps the pane inside its size budget and the placement rules readable
- * in one screen.
+ * Pure and I/O-free. **The Uncategorized block can never silently vanish:** an
+ * attribute the config has not placed, and an attribute filed under a category the
+ * admin has since deleted, both land there rather than dropping out of the list,
+ * which is what makes deleting a category reversible.
  *
- * **The Uncategorized block can never silently vanish.** An attribute the config
- * has not placed, and an attribute filed under a category the admin has since
- * deleted, both land there rather than dropping out of the list — that invariant
- * is what makes deleting a category a safe, reversible act instead of a way to
- * lose sight of an attribute.
- *
- * Security: attribute labels, names and values are untrusted tenant data and
- * frequently PII. Nothing here logs, and values are only ever compared, never
- * emitted anywhere but back to the caller for React to escape.
+ * Attribute labels, names and values are untrusted tenant data and frequently PII.
+ * Nothing here logs, and values are only compared, never emitted.
  */
 import type { ProfileDisplayConfig } from '../../../shared/storage/profileDisplayStore';
 import type { AttributeDescriptor } from './profileAttributes';

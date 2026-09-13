@@ -60,7 +60,7 @@ interface MemberListProps {
    * only.
    */
   memberSourceIndex?: MemberSourceIndex;
-  /** Per-row ADR-0031 proof state, keyed by user id. Absent ⇒ no row offers the action. */
+  /** Per-row membership-proof state, keyed by user id. Absent ⇒ no row offers the action. */
   proofs?: MembershipProofs;
   /**
    * Which members are in the selection basket. Reported by the basket rather
@@ -79,9 +79,9 @@ interface MemberListProps {
 const PAGE = 50;
 
 /**
- * Scrollable member list that only mounts the first `visibleCount` rows, with a
- * "Load more" footer plus an IntersectionObserver sentinel for auto-paging on
- * scroll. This caps DOM size regardless of group size (up to ~64k members).
+ * Scrollable member list that mounts only the first `visibleCount` rows, with a
+ * "Load more" footer plus an IntersectionObserver sentinel, capping DOM size
+ * regardless of group size (up to ~64k members).
  */
 const MemberList: React.FC<MemberListProps> = ({
   members,
@@ -100,15 +100,9 @@ const MemberList: React.FC<MemberListProps> = ({
   const setStaggerRef = useStaggerReveal();
 
   /*
-    Open rows live here rather than in each row, so that filtering a row out and
-    back in does not close it — the same arrangement, for the same reason, as
-    `users/GroupMembershipsList`. It matters more on this surface, where every
-    filter pill click re-filters the list under the reader.
-
-    Note this is deliberately *not* lifted to `MemberExplorer` beside
-    `visibleCount`, even though both are list state. `visibleCount` is up there
-    because it has to **reset** when the filters change; this must not. Same
-    shape, opposite requirement.
+    Open rows live here, not in each row, so filtering a row out and back in does
+    not close it. Not lifted to `MemberExplorer` beside `visibleCount` either:
+    that has to reset when the filters change, and this must not.
   */
   const [openUserIds, setOpenUserIds] = useState<ReadonlySet<string>>(() => new Set());
   const toggleRow = useCallback((userId: string) => {

@@ -1,16 +1,12 @@
 /**
  * @module sidepanel/contexts/SchedulerContext
- * @description React context that mirrors the background {@link SchedulerState} and
- * {@link SchedulerMetrics} into the side panel and exposes pause/resume/clear controls.
+ * @description Read-through view of the background `ApiScheduler`: mirrors
+ * {@link SchedulerState} and {@link SchedulerMetrics} into the side panel and
+ * exposes pause/resume/clear controls.
  *
- * All state lives in the background `ApiScheduler`; this context is a read-through
- * view of it. State is fetched once on mount and then kept current purely by the
- * `schedulerStateChanged` push messages the background emits on every state
- * transition — there is no polling. (Cooldown countdowns tick locally in
- * `useActivityBar` off the absolute `cooldownEndsAt` timestamp, so no periodic
- * re-fetch is needed for a smooth countdown.) The control methods
- * (`pause`/`resume`/`clearQueue`) round-trip through `chrome.runtime.sendMessage`
- * and re-read state afterwards for immediate feedback.
+ * State is fetched once on mount and then kept current purely by the background's
+ * `schedulerStateChanged` push messages — there is no polling. Cooldown countdowns
+ * tick locally in `useActivityBar` off the absolute `cooldownEndsAt` timestamp.
  */
 
 import React, {
@@ -44,9 +40,8 @@ interface SchedulerContextType {
   /** Drop all queued requests in the background scheduler, then re-read state. */
   clearQueue: () => Promise<void>;
   /**
-   * Cancel a single declared operation: drop only the queued requests carrying
-   * that `planId` and refuse any more of them, leaving every other operation
-   * running. The narrow counterpart to {@link SchedulerContextType.clearQueue}.
+   * Cancel one declared operation: drop only the queued requests carrying that
+   * `planId` and refuse any more, leaving every other operation running.
    */
   cancelPlan: (planId: string) => Promise<void>;
   /** Force an immediate re-fetch of {@link SchedulerContextType.state}. */
@@ -58,11 +53,8 @@ interface SchedulerContextType {
 const SchedulerContext = createContext<SchedulerContextType | undefined>(undefined);
 
 /**
- * Provides scheduler state and controls to the side panel. Polls the background for
- * state once per second and subscribes to `schedulerStateChanged` push messages so
- * cooldown countdowns and queue depth stay current.
- *
- * @param props.children - Subtree that may call {@link useScheduler}.
+ * Provides scheduler state and controls to the side panel: one fetch on mount,
+ * then `schedulerStateChanged` push messages keep queue depth and cooldown current.
  */
 export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [state, setState] = useState<SchedulerState | null>(null);
@@ -96,20 +88,17 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   }, []);
 
-  // Fetch initial state once on mount. Live updates arrive via the
-  // `schedulerStateChanged` push listener below — the background scheduler now
-  // notifies on every state transition, so there is no polling interval.
+  // One fetch on mount; live updates arrive via the push listener below.
   useEffect(() => {
-    // Fetch initial data in an async IIFE to avoid setState-in-effect warning
+    // An async IIFE, to avoid the setState-in-effect warning.
     (async () => {
       await refreshState();
       await refreshMetrics();
     })();
   }, [refreshState, refreshMetrics]);
 
-  // Listen for scheduler state changes from background. The broadcast carries a
-  // metrics snapshot alongside the state (see SchedulerStateChangedMessage), so
-  // failed/coalesced counters stay live instead of freezing at mount time.
+  // The broadcast carries a metrics snapshot alongside the state, so the
+  // failed/coalesced counters stay live rather than freezing at mount time.
   useEffect(() => {
     const listener = (message: Partial<SchedulerStateChangedMessage> & { action?: string }) => {
       if (message.action === 'schedulerStateChanged') {
@@ -170,9 +159,8 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
     [refreshState],
   );
 
-  // Memoize the provider value so consumers only re-render when the scheduler
-  // snapshot actually changes — every callback above is useCallback-stable, so
-  // a parent re-render no longer mints a fresh context object.
+  // Every callback above is `useCallback`-stable, so a parent re-render does not
+  // mint a fresh context object.
   const contextValue = useMemo(
     () => ({
       state,

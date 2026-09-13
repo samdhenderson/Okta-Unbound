@@ -1,11 +1,9 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import ExportFilterBox from './ExportFilterBox';
 
-/**
- * Raw filter input with the descriptor's inline help text and a debounced live
- * match-count readout (driven by the tab hook's first-page probe).
- */
+/** Raw filter input for the Export tab, with a live match-count readout. */
 const meta = {
   title: 'Export/ExportFilterBox',
   component: ExportFilterBox,
@@ -15,12 +13,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'Raw filter input for the Export tab with a debounced live match-count.\n\n' +
-          "Wraps the shared `Input` with the descriptor's inline help text and a live " +
-          '"N matching" readout driven by the tab hook\'s first-page probe. The readout has ' +
-          'three states: `Checking…` while a probe is in flight, `No matches` (warning tone) ' +
-          'for a zero-result query, and `N+ matching` when rows are found. Presentational ' +
-          'only — the filter text and match-count are owned by the hook.',
+          "The shared `Input` plus the descriptor's help text and a readout driven by the tab " +
+          "hook's first-page probe: `Checking…` while the probe is in flight, `No matches` for " +
+          'a zero-result query, `N+ matching` when rows are found. The filter text and the ' +
+          'count both belong to the hook.',
       },
     },
   },
@@ -60,7 +56,7 @@ export const Matching: Story = {
   args: { value: 'status eq "ACTIVE"', matchCount: { count: 200, hasMore: true } },
 };
 
-/** The filter matched nothing (likely a typo). */
+/** The filter matched nothing. */
 export const NoMatches: Story = {
   args: { value: 'status eq "TYPO"', matchCount: { count: 0, hasMore: false } },
 };
@@ -68,4 +64,32 @@ export const NoMatches: Story = {
 /** Disabled until a context entity is chosen. */
 export const Disabled: Story = {
   args: { disabled: true },
+};
+
+/**
+ * The box wired to real state and a probe: typing an expression puts it in the
+ * field and resolves the match-count line beneath it.
+ */
+export const Typing: Story = {
+  render: (args) => {
+    const Harness = () => {
+      const [value, setValue] = useState('');
+      return (
+        <ExportFilterBox
+          {...args}
+          value={value}
+          onChange={setValue}
+          matchCount={value.trim() ? { count: 200, hasMore: true } : null}
+        />
+      );
+    };
+    return <Harness />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('searchbox');
+    await userEvent.type(field, 'status eq "ACTIVE"');
+    await expect(field).toHaveValue('status eq "ACTIVE"');
+    await expect(canvas.getByText('200+ matching')).toBeInTheDocument();
+  },
 };

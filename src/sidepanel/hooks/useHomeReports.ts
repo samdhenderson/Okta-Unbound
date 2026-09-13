@@ -2,30 +2,18 @@
  * @module sidepanel/hooks/useHomeReports
  * @description The Home tab's reports, derived from rows already on disk.
  *
- * Reads nothing of its own and issues nothing. The collections are mounted once
- * by {@link module:sidepanel/hooks/useOrgEntityIndex} for the jump bar and
- * shared with {@link module:sidepanel/hooks/useOrgFigures}, so every report is a
- * join over the same handles: **zero requests, zero extra IndexedDB reads,
- * zero extra broadcast listeners.**
+ * Reads nothing of its own and issues nothing: the collections are mounted once by
+ * {@link module:sidepanel/hooks/useOrgEntityIndex} and shared with
+ * {@link module:sidepanel/hooks/useOrgFigures}, so every report is a join over the same
+ * handles — zero requests, zero extra IndexedDB reads, zero extra listeners. There is no
+ * sync ladder here for the same reason: `useOrgFigures` owns the one top-up Home spends
+ * per mount.
  *
- * One report, and that is a budget rather than an accident. "Empty groups
- * nothing fills" was promoted onto the org card above, because it costs no walk
- * of its own; the dormant-access report left Home entirely, because "dormant"
- * is a threshold this panel does not own. Both survive where their cost is
- * already paid: the Groups tab's cleanup panel, and the org-report export. The
- * four tests a Home finding has to pass are written down in
- * {@link module:sidepanel/hooks/useOrgFigures}.
- *
- * There is no sync ladder here for the same reason. `useOrgFigures` already owns
- * the one top-up Home is allowed to spend per mount; a second consumer deciding
- * independently that the snapshot looked stale would double it.
- *
- * The joins live in {@link module:sidepanel/components/groups/ruleOrphans} and
- * the honesty rules in {@link module:sidepanel/components/home/homeReports},
- * both pure. What is left here is the projection from snapshot rows onto their
- * inputs — and the one detail that only exists at this layer: an app-group
- * assignment's app is recoverable only from the snapshot's compound record id,
- * so this reads `records`, never `rows`.
+ * The joins live in {@link module:sidepanel/components/groups/ruleOrphans} and the
+ * honesty rules in {@link module:sidepanel/components/home/homeReports}, both pure. What
+ * is left here is the projection from snapshot rows onto their inputs — and the one
+ * detail only this layer has: an app-group assignment's app is recoverable only from the
+ * snapshot's compound record id, so this reads `records`, never `rows`.
  */
 import { useMemo } from 'react';
 import { buildReport, type HomeReport } from '../components/home/homeReports';
@@ -50,13 +38,9 @@ export interface UseHomeReportsResult {
   /** The report rows, in display order. */
   reports: HomeReport[];
   /**
-   * Every group in the snapshot, as the MFA launcher's chooser offers them.
-   *
-   * The same projection the reports themselves count, so a group named by a
-   * report and a group offered by the chooser cannot disagree about its name.
-   * Uncapped on purpose: the chooser filters locally and states its own visible
-   * cap, and truncating here would hide groups from a filter that could have
-   * found them.
+   * Every group in the snapshot, as the MFA launcher's chooser offers them — the same
+   * projection the reports count, so the two cannot disagree about a name. Uncapped:
+   * the chooser filters locally and states its own visible cap.
    */
   groupChoices: EntityChoice[];
   /**
@@ -90,12 +74,7 @@ function toSource(snapshot: {
   };
 }
 
-/**
- * Derive the Home tab's report rows.
- *
- * @param options - See {@link UseHomeReportsOptions}.
- * @returns See {@link UseHomeReportsResult}.
- */
+/** Derive the Home tab's report rows. */
 export function useHomeReports({ index }: UseHomeReportsOptions): UseHomeReportsResult {
   const { groups, rules, apps, appGroups } = index;
 
@@ -164,10 +143,9 @@ export function useHomeReports({ index }: UseHomeReportsOptions): UseHomeReports
       buildReport({
         key: 'unmaintained-app-access',
         label: 'App access no rule maintains',
-        // The population comes *out of* the assignments, so an unfinished
-        // assignment walk shortens this list without corrupting it — a floor,
-        // and the row says "at least". The app inventory rides along because it
-        // supplies the names. Rules stay a gate: they are subtracted.
+        // The population comes out of the assignments, so an unfinished walk shortens
+        // this list without corrupting it — a floor, and the row says "at least". The
+        // app inventory supplies the names; rules stay a gate and are subtracted.
         counted: groupsNamed,
         floors: [appGroupsNamed, appsNamed],
         gates: [rulesNamed],

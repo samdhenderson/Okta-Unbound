@@ -3,33 +3,14 @@
  * @description One entry in the action history: what happened, when, and — for a
  * profile write — the way back.
  *
- * This replaces a hand-rolled disclosure: a `<div className="cursor-pointer"
- * onClick>` with no `role` and no `aria-expanded`, an inline `<svg>` chevron and
- * a `<span>` wearing badge classes. That shape was already inaccessible, and it
- * became untenable the moment the row had to carry an **Undo** button, because
- * putting a real control inside a clickable `div` nests interactive elements.
+ * Shared `ListRow` owns the card and its `body` slot holds the disclosure; a real
+ * `IconButton` carries `aria-expanded`/`aria-controls`. **Undo is offered, or it is
+ * absent** — the button renders only when {@link AuditLogRowProps.undoability} says
+ * the entry can be undone, and the reason it cannot is a sentence inside the
+ * expanded body rather than a disabled control.
  *
- * So the row is built the way ADR-0029 says: shared `ListRow` owns the card and
- * its `body` slot holds the disclosure, a real `IconButton` carries
- * `aria-expanded`/`aria-controls`, and the type mark is a shared `Badge`.
- *
- * ## Undo is offered, or it is absent
- *
- * The button appears only when {@link AuditLogRowProps.undoability} says the
- * entry can be undone. A disabled button with no explanation reads as a bug; the
- * *reason* an entry cannot be undone is a quiet line inside the expanded body,
- * where there is room to say it in a sentence.
- *
- * Security: group names, rule names, user names, attribute names and attribute
- * values in this metadata are all tenant PII, rendered through React's escaping.
- * This component logs nothing.
- *
- * The disclosure toggle and Undo both carry `.press` (ADR-0046) directly —
- * this row's `ListRow` has no `onHeaderClick` of its own (the description
- * text isn't itself a control), so the two real controls are where the
- * response has to live. Disclosure-body padding and the badge run consume
- * the `--sp-row-x`/`--sp-row-y`/`--sp-inline` roles (ADR-0048), matching the
- * row's own `compact` density rather than a card's.
+ * Security: group, rule, user and attribute names and values in this metadata are
+ * tenant PII, rendered through React's escaping. This component logs nothing.
  */
 import React, { useId } from 'react';
 import { Badge, Button, IconButton, ListRow } from './shared';
@@ -39,11 +20,8 @@ import type { ActionType, CapturedAttribute, UndoAction } from '../../shared/und
 import type { UseUndoActionReturn } from '../hooks/useUndoAction';
 
 /**
- * The human name of each action type.
- *
- * A `Record`, not the `switch` with a `default:` this row inherited — that
- * default rendered both `CONSOLIDATE_RULE` and `UPDATE_USER_PROFILE` as the
- * uninformative "Action", and would have absorbed the next type just as quietly.
+ * The human name of each action type. A `Record`, not a `switch` with a `default:`,
+ * so a newly added action type is a type error rather than a silent "Action".
  */
 const TYPE_LABEL: Record<ActionType, string> = {
   REMOVE_USER_FROM_GROUP: 'User Removal',
@@ -82,8 +60,7 @@ export interface AuditLogRowProps {
   onUndo?: (action: UndoAction) => void;
   /**
    * The pure eligibility test from `useUndoAction`. The row asks rather than
-   * deciding: the rules for what can be undone live with the executor that has
-   * to honour them.
+   * deciding: the rules for what can be undone live with the executor.
    */
   undoability: UseUndoActionReturn['undoability'];
 }
@@ -97,12 +74,10 @@ const DetailRow: React.FC<{ label: string; value: string }> = ({ label, value })
 );
 
 /**
- * The label/value rows for one entry, ported from the viewer this row replaces.
+ * The label/value rows for one entry, in display order.
  *
- * @param action - The entry to describe.
- * @returns Rows in display order. `UPDATE_USER_PROFILE` contributes only the
- * *who*; its per-attribute diff renders separately, since it is a list rather
- * than a pair.
+ * @returns `UPDATE_USER_PROFILE` contributes only the *who*; its per-attribute diff
+ * renders separately, since it is a list rather than a pair.
  */
 function detailRows(action: UndoAction): Array<[string, string]> {
   const metadata = action.metadata;
@@ -127,8 +102,6 @@ function detailRows(action: UndoAction): Array<[string, string]> {
     rows.push(['Rule', metadata.ruleName]);
     rows.push(['Rule ID', metadata.ruleId]);
   } else if (metadata.type === 'CONSOLIDATE_RULE') {
-    // The viewer had no branch for this type at all, so a consolidation opened
-    // to an empty body. Added rather than re-inherited.
     rows.push(['New rule', metadata.createdRuleName]);
     rows.push(['New rule ID', metadata.createdRuleId]);
     rows.push(['Target groups', String(metadata.createdGroupIds.length)]);
@@ -199,8 +172,7 @@ const AuditLogRow: React.FC<AuditLogRowProps> = ({
       dataAttributes={{ 'data-action-id': action.id }}
       body={
         // `.disclose` animates `grid-template-rows` 0fr → 1fr with no JS
-        // measurement, and `inert` keeps the closed body out of the tab order and
-        // the accessibility tree.
+        // measurement; `inert` keeps the closed body out of the tab order.
         <div
           id={disclosureId}
           className="disclose"
@@ -221,11 +193,8 @@ const AuditLogRow: React.FC<AuditLogRowProps> = ({
                 </ul>
               )}
 
-              {/*
-                Why there is no Undo button on this row. It lives here rather than
-                as a disabled control with a tooltip: a disabled button says "not
-                now" where this needs to say "not ever, and here is why".
-              */}
+              {/* Why there is no Undo button: a disabled control says "not now"
+                  where this has to say "not ever, and here is why". */}
               {!verdict.undoable && (
                 <p className="text-xs text-pretty text-neutral-600">{verdict.reason}</p>
               )}

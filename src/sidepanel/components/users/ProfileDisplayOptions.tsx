@@ -3,14 +3,12 @@
  * @description The four display options at the top of customize mode: how the
  * profile is laid out, and the three marks it can carry.
  *
- * Lifted from the Categories tab of the configuration modal this replaces, so
- * nothing lost a home when the modal went away. Every control is controlled by
- * the caller's draft config and emits a single field change — this component
- * holds no state at all.
+ * Every control is driven by the caller's draft config and emits a single field
+ * change; this component holds no state.
  *
  * The "show attributes with no value" checkbox states the exact count it governs
- * ("1 of 5 attributes are empty on this user."), because the option is otherwise
- * a guess about a profile the admin cannot currently see.
+ * ("1 of 5 attributes are empty on this user."), because the option is otherwise a
+ * guess about a profile the admin cannot currently see.
  *
  * Security: attribute names and values are untrusted tenant data. Nothing here
  * logs, and only the empty *count* is rendered — never a value.

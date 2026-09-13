@@ -4,10 +4,7 @@
  * inventory, single-app lookup, assignment counts, and the app's assigned-group
  * list (the fallback for naming an app's granting group).
  *
- * Powers the Export tab's search-to-select for app-scoped exports (App Users /
- * App Groups) and the Applications tab's inventory. Like every read here,
- * requests go through the scheduler path and responses are zod-validated at the
- * boundary. There are no write operations in this module.
+ * Read-only: there are no write operations in this module.
  */
 
 import { z } from 'zod';
@@ -39,12 +36,9 @@ export interface AppAssignmentCounts {
 }
 
 /**
- * The outcome of {@link createAppOperations}'s `getAppById`.
- *
- * Four outcomes, not one nullable app. "Okta says there is no such app" and
- * "we could not ask Okta" are different answers with different remedies, and a
- * shared `null` let a rate-limited or unauthenticated lookup render as an
- * authoritative absence (`D-007a`).
+ * The outcome of {@link createAppOperations}'s `getAppById`. Four outcomes, not
+ * one nullable app: "Okta says there is no such app" and "we could not ask
+ * Okta" are different answers with different remedies (`D-007a`).
  */
 export type AppLookup =
   /** Okta returned the app and it validated. */
@@ -67,11 +61,9 @@ export interface AppSummary {
   /** Display label (falls back to the app name/key, then the id). */
   label: string;
   /**
-   * The app's Okta `name` — the app *type* key (`oidc_client`, `salesforce`),
-   * which {@link AppSummary.label} hides behind the human label. Kept because
-   * the Admin Console's app route is `/admin/app/{name}/instance/{id}`, so a
-   * summary without it cannot produce an "Open in Okta" link. Absent when the
-   * org reported no name.
+   * The app's Okta `name` — the app *type* key (`oidc_client`, `salesforce`).
+   * The Admin Console route is `/admin/app/{name}/instance/{id}`, so a summary
+   * without it cannot produce an "Open in Okta" link.
    */
   name?: string;
   /** Lifecycle status (e.g. `ACTIVE`), when present. */
@@ -120,16 +112,10 @@ export function createAppOperations(coreApi: CoreApi) {
    * @param appId - App instance id to look up.
    * @returns An {@link AppLookup} saying which of the four outcomes happened.
    * Never throws.
-   * @remarks Validation follows the `getRawGroupRule` precedent for
-   * single-entity reads: strict {@link parseOkta} against the same lenient
-   * list-item schema, logging the outcome only.
-   *
-   * It does **not** follow that precedent's `T | null` return. A single `null`
-   * for both "Okta says 404" and "the request never landed" is what let a
-   * throttled lookup read as a deleted app — the defect `D-007a` names. A 404 is
-   * the only answer that earns `missing`; a 401 is `session-expired` (via the
-   * shared {@link isSessionExpired} predicate, so 403 and 429 are not mistaken
-   * for it); everything else, including a response that failed validation, is
+   * @remarks Strict {@link parseOkta} against the lenient list-item schema,
+   * logging the outcome only. A 404 is the only answer that earns `missing`; a
+   * 401 is `session-expired` (via {@link isSessionExpired}, so 403 and 429 are
+   * not mistaken for it); everything else, validation failure included, is
    * `failed` with the status that caused it.
    */
   const getAppById = async (appId: string): Promise<AppLookup> => {
@@ -155,9 +141,8 @@ export function createAppOperations(coreApi: CoreApi) {
       return { kind: 'failed', status: response.status };
     }
 
-    // A 2xx with nothing readable in it is not an absence — it is an answer we
-    // could not use. Report the status that carried it rather than inventing a
-    // 404 Okta never sent.
+    // A 2xx with nothing readable in it is not an absence: report the status
+    // that carried it rather than inventing a 404 Okta never sent.
     const status = response.status ?? NO_HTTP_STATUS;
     if (!response.data) return { kind: 'failed', status };
     try {
@@ -175,26 +160,18 @@ export function createAppOperations(coreApi: CoreApi) {
    * Count one collection under an app by asking Okta for the total instead of
    * walking to it.
    *
-   * A `limit=1` request returns one row of payload and, where Okta supplies it,
-   * an exact `x-total-count` header — so a 10,000-user app costs **one** request
-   * rather than the fifty its full walk costs. That is the whole point of this
-   * helper: the numbers it feeds are two integers in a disclosure panel, and
-   * paginating an entire assignment list to render them was the single largest
-   * avoidable consumer of the `/api/v1/apps` rate-limit bucket.
+   * A `limit=1` request returns one row plus, where Okta supplies it, an exact
+   * `x-total-count` header, so a 10,000-user app costs one request instead of
+   * fifty.
    *
-   * **The header is probed, never assumed.** Its availability is not universal
-   * across Okta endpoints, and this repo has only ever verified it on
-   * `/api/v1/users/{id}/groups`. So an absent or unusable header is treated as
-   * *count unknown* — not as zero, and not as a failure — and this falls back to
-   * the full validated walk it replaced. An org that does not send the header
-   * therefore behaves exactly as it did before this change.
+   * **The header is probed, never assumed** — its availability is not universal
+   * across Okta endpoints. An absent or unusable header means *count unknown*,
+   * not zero and not failure, and falls back to the full validated walk.
    *
    * @param probeUrl - The `limit=1` probe URL.
    * @param walkUrl - The paginated URL to fall back to.
-   * @param schema - Boundary schema for the fallback walk's rows (ADR-0006).
-   * @param context - Validation context for the fallback walk.
-   * @returns The count. Throws only if the fallback walk throws, which is what
-   * the caller's `catch` turns into `null`.
+   * @param schema - Boundary schema for the fallback walk's rows.
+   * @returns The count. Throws only if the fallback walk throws.
    */
   const countAssignments = async <T>(
     probeUrl: string,
@@ -213,10 +190,9 @@ export function createAppOperations(coreApi: CoreApi) {
 
     const probe = await request(probeUrl);
     if (probe.success) {
-      // `readTotalCount` is the shared reader: case-insensitive keys (header
-      // casing is not guaranteed across the messaging hops) and, crucially,
-      // `null` rather than `0` for an empty header — "Okta said nothing" and
-      // "Okta said none" are different answers.
+      // `readTotalCount` reads case-insensitively (casing is not guaranteed
+      // across the messaging hops) and returns `null`, not `0`, for an absent
+      // header — "Okta said nothing" and "Okta said none" differ.
       const total = readTotalCount(probe.headers);
       if (total !== null) return total;
     }
@@ -231,26 +207,19 @@ export function createAppOperations(coreApi: CoreApi) {
    * @param appId - App to size.
    * @returns `{ users, groups }`, or `null` if either count could not be
    * obtained. Never throws.
-   * @remarks Each collection is counted independently by {@link countAssignments}
-   * — a `limit=1` probe first, the full walk only where Okta withholds
-   * `x-total-count` — so one may probe while the other falls back. Everything is
-   * issued at `low` priority so this bulk read yields to interactive work (the
-   * `getAppPushGroupMappings` precedent).
+   * @remarks Each collection is counted independently by
+   * {@link countAssignments}, so one may probe while the other falls back.
+   * Issued at `low` priority so this bulk read yields to interactive work.
    *
-   * A walked count reflects *validated* rows: malformed rows are dropped at the
-   * boundary (ADR-0006). A probed count is Okta's own total and is not filtered
-   * that way, so the two paths can disagree by however many rows an org sends
-   * that fail validation. That is the right trade for a headline number — the
-   * probe is what Okta itself would report — but it is a real difference, not an
-   * equivalence, and it is stated here rather than glossed.
+   * A walked count reflects *validated* rows; a probed count is Okta's own total
+   * and is not filtered that way, so the two paths can disagree by however many
+   * rows an org sends that fail validation.
    */
   const getAppAssignmentCounts = async (appId: string): Promise<AppAssignmentCounts | null> => {
     const encodedId = encodeURIComponent(appId);
     try {
-      // Two probes is the floor and the overwhelmingly common case; each falls
-      // back to a full walk only where the org withholds `x-total-count`. That
-      // makes the total a floor, not a prediction — `atLeast 2` — and the walk's
-      // extra pages land on the plan as spend if they happen (ADR-0059, ADR-0060).
+      // Two probes is the floor and the common case, hence `atLeast 2`; a
+      // fallback walk's extra pages land on the plan as spend if they happen.
       const { users, groups } = await coreApi.withPlan(
         'Count app assignments',
         [{ endpoint: `/api/v1/apps`, method: 'GET', estimate: { kind: 'atLeast', requests: 2 } }],
@@ -286,31 +255,23 @@ export function createAppOperations(coreApi: CoreApi) {
    * List the ids of every group assigned to an app.
    *
    * **Fallback only.** The primary answer to "which group grants this app?" is
-   * already in hand: `userOperations.getUserApps` reads `grantGroupId` off the
-   * `expand=user/{userId}` embed for zero additional requests. This operation
-   * exists for the rows where that embed was silent, and it answers a strictly
-   * weaker question — the groups assigned to the app, not the group that granted
-   * it to a particular user. Intersecting it with a user's memberships narrows
-   * the candidates; it does not by itself name the grantor.
+   * `grantGroupId` off `userOperations.getUserApps`, for zero extra requests.
+   * This answers a strictly weaker question — the groups assigned to the app,
+   * not the group that granted it to a particular user — so intersecting it with
+   * a user's memberships narrows candidates without naming the grantor.
    *
-   * **A caller must gate it behind an explicit, per-row action.** It costs at
-   * least one request per app (more for apps with over 200 assigned groups), so
-   * firing it across a user's app list is linear in app count — the cost lesson
-   * ADR-0031 records for the per-membership proof, and the reason that read is
-   * user-initiated rather than automatic.
+   * **Gate it behind an explicit, per-row action.** It costs at least one
+   * request per app (more past 200 assigned groups), so firing it across a
+   * user's app list is linear in app count.
    *
    * @param appId - App whose group assignments to list.
    * @returns Every assigned group id across all pages, or `null` when the walk
    * failed. Never throws.
-   * @remarks `null` and `[]` are deliberately different answers: `[]` is Okta
-   * positively reporting **no groups assigned**, `null` is **no answer**.
-   * Collapsing them would manufacture a confident "no group grants this" out of
-   * a failed request, which is exactly the defect ADR-0020 removed from the
-   * attribution paths. Rows are validated with
-   * {@link oktaAppGroupAssignmentSchema}, so a malformed row is dropped
-   * leniently (ADR-0006) rather than failing the walk. Issued at `low` priority
-   * like its neighbour {@link getAppAssignmentCounts}, so a bulk read never
-   * starves interactive work. Cache under `cacheKeys.appGroups(appId)`.
+   * @remarks `null` and `[]` are different answers: `[]` is Okta reporting **no
+   * groups assigned**, `null` is **no answer**. Rows are validated with
+   * {@link oktaAppGroupAssignmentSchema}, so a malformed row is dropped rather
+   * than failing the walk. Issued at `low` priority. Cache under
+   * `cacheKeys.appGroups(appId)`.
    */
   const getAppGroupAssignments = async (
     appId: string,

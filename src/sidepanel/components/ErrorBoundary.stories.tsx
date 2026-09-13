@@ -25,8 +25,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Top-level React error boundary for the side panel.\n\n' +
-          'Passes children through normally, and when a descendant throws during render it catches the error, logs it via the shared logger, and shows a recoverable fallback with expandable error details plus "Try Again" (reset the boundary) and "Reload Extension" actions.',
+          'Top-level React error boundary for the side panel. Children pass through normally; when a descendant throws during render it logs via the shared logger and shows a recoverable fallback with expandable details, "Try Again" and "Reload Extension".',
       },
     },
   },
@@ -45,9 +44,8 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * A descendant throws during render, triggering the fallback UI with error
- * details. Excluded from the Vitest runner (`!test`) — it deliberately throws,
- * which the runner would surface as an unhandled error; it stays in the explorer.
+ * A descendant throws during render, triggering the fallback UI. Excluded from the
+ * Vitest runner (`!test`), which would surface the deliberate throw as an unhandled error.
  */
 export const CaughtError: Story = {
   tags: ['!test'],

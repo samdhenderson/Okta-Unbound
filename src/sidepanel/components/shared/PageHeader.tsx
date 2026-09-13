@@ -3,33 +3,19 @@
  * @description Top-of-view header bar — title with optional subtitle, status badge, leading
  * back affordance, breadcrumb trail, trailing actions, and an expanding identity region.
  *
- * All leading-slot props (`onBack`, `leading`, `breadcrumbs`) are additive and
- * optional: a header rendered without them is byte-identical to the pre-existing
- * layout. They exist so a tab using
- * {@link sidepanel/hooks/useViewStack.useViewStack} can keep **one** header mounted
- * and swap its contents in place as views are pushed and popped, rather than each
- * view rendering its own header (ADR-0008's stable-region precedent).
+ * All leading-slot props (`onBack`, `leading`, `breadcrumbs`) are additive, so a
+ * tab using {@link sidepanel/hooks/useViewStack.useViewStack} keeps **one**
+ * header mounted and swaps its contents as views are pushed and popped.
  *
- * ## The identity region
+ * {@link PageHeaderProps.identity} makes this the single place the entity you
+ * are browsing is described, so a detail view does not open with a card
+ * repeating the title. This component owns chrome only — it never learns what a
+ * group or a user is; tabs pass an opaque node, normally an
+ * {@link sidepanel/components/shared/EntityIdentity.EntityIdentity}.
  *
- * {@link PageHeaderProps.identity} extends that idea downward: the header is the single
- * place the entity you are browsing is described, so a detail view no longer opens with a
- * card repeating the name and type already in the title. The region grows and shrinks with
- * its content and crossfades when {@link PageHeaderProps.identityKey} changes.
- *
- * This component owns **chrome only** (ADR-0029) — the expansion, the transition, the
- * layout. It never learns what a group or a user is: tabs pass an opaque node, normally an
- * {@link sidepanel/components/shared/EntityIdentity.EntityIdentity} built from a
- * per-entity descriptor.
- *
- * ## What is deliberately outside the transition
- *
- * The `<h1>`, its badge and the breadcrumbs update **synchronously**; only the identity
- * region crossfades. Two reasons, one visual and one structural: the title is the anchor
- * the whole panel is read against, so it is the last thing that should flicker; and holding
- * an outgoing headline on screen while the incoming one mounts would put two `<h1>`s in the
- * tree mid-transition, which `GroupsTab`/`UsersTab` navigation tests assert can never
- * happen.
+ * Only the identity region crossfades: the `<h1>`, its badge and the breadcrumbs
+ * update synchronously, because holding an outgoing headline on screen while the
+ * incoming one mounts would put two `<h1>`s in the tree mid-transition.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../shared/Icon';
@@ -41,12 +27,9 @@ import { useStuck } from '../../hooks/useStuck';
 
 /**
  * How long the outgoing identity is held before the incoming one replaces it.
- *
- * Hand-kept mirror of `--dur-move` (`docs/design-system.md` — same arrangement as
- * `Modal`'s `EXIT_MS` and `useCountUp`'s `COUNT_UP_MS`; there is no lint gate). The region
- * collapses to `0fr` over that duration while the old content fades over the shorter
- * `--dur-quick`, so the swap lands exactly as the region reaches zero height and the new
- * content expands from nothing rather than jumping.
+ * Hand-kept mirror of `--dur-move`, with no lint gate: the region collapses to
+ * `0fr` over that duration while the old content fades over the shorter
+ * `--dur-quick`, so the swap lands exactly as the region reaches zero height.
  */
 const SWAP_MS = 220;
 
@@ -63,13 +46,9 @@ interface PageHeaderProps {
   actions?: React.ReactNode;
   /**
    * Optional node parked in the **bottom-right corner** of the header, below
-   * {@link PageHeaderProps.actions} — today the working-set pin.
-   *
-   * A separate slot rather than another entry in `actions` because it is a
-   * different weight of thing: `actions` holds the page's verbs, and a small
-   * optional convenience sitting among them would read as one. In flow rather
-   * than absolutely positioned, so it cannot land on top of a long identity
-   * region at 360px.
+   * {@link PageHeaderProps.actions} — today the working-set pin. A separate slot
+   * because `actions` holds the page's verbs and a small convenience among them
+   * would read as one. In flow, not absolutely positioned.
    */
   cornerAction?: React.ReactNode;
   /**
@@ -95,17 +74,11 @@ interface PageHeaderProps {
    * Optional coloured mark rendered in the trailing cluster, immediately before
    * {@link PageHeaderProps.actions}. Defaults to `neutral`.
    *
-   * For an **entity-identity rung** (a group or user detail view), this is reserved for
-   * the one status that must shout — `danger` (a deactivated or locked entity). Every
-   * calmer status is demoted to a dot-marked `status` fact inside
-   * {@link PageHeaderProps.identity} instead (see
-   * {@link sidepanel/components/shared/identityDescriptor.IdentityFact}'s `status` kind
-   * and the per-entity builders `groupIdentity`/`userIdentity`), so the header's height
-   * stops depending on how many statuses an entity carries — "demoted to facts", the
-   * chosen treatment for badges crowding the title. List-rung callers with no identity
-   * region (`GroupsTab`, `AppsTab`, `RulesTab`, `AuthPoliciesTab` passing counts like
-   * "412 Apps" or "3 Conflicts") are unaffected; this guidance is about entity status,
-   * not every use of the prop.
+   * On an **entity-identity rung** (a group or user detail view) this is reserved
+   * for the one status that must shout — `danger`. Every calmer status is demoted
+   * to a dot-marked `status` fact inside {@link PageHeaderProps.identity}, so the
+   * header's height stops depending on how many statuses an entity carries.
+   * List-rung callers with no identity region are unaffected.
    */
   badge?: {
     text: string;
@@ -122,10 +95,8 @@ interface PageHeaderProps {
    * Stable key for whatever {@link PageHeaderProps.identity} describes — normally the
    * entity's Okta id.
    *
-   * A **changed** key means a different entity and plays the crossfade. An **unchanged**
-   * key means the same entity's data refreshed (a member count arriving, a status
-   * changing) and swaps silently, because animating a background refresh would report
-   * navigation that did not happen.
+   * A **changed** key means a different entity and plays the crossfade. An
+   * **unchanged** key means the same entity's data refreshed and swaps silently.
    */
   identityKey?: string;
   /**
@@ -133,39 +104,14 @@ interface PageHeaderProps {
    * identity region so the title, its badge and the back button stay on screen through a
    * long list. Defaults to `false`, which leaves the header scrolling away as before.
    *
-   * Pass the tab's `isActive`, not a bare `true`: a hidden panel is `display: none`, so
-   * its sentinel never intersects and it would otherwise report a permanently pinned
-   * header and publish a stale height (ADR-0018).
+   * Pass the tab's `isActive`, not a bare `true`: a hidden panel is
+   * `display: none`, so its sentinel never intersects and the header would report
+   * itself permanently pinned and publish a stale height.
    */
   sticky?: boolean;
 }
 
-/**
- * Standardized header bar rendered at the top of a tab/view.
- *
- * @example
- * ```tsx
- * <PageHeader
- *   title="Groups"
- *   subtitle="Manage Okta group membership"
- *   badge={{ text: 'Beta', variant: 'primary' }}
- *   actions={<Button icon="plus">New</Button>}
- * />
- * ```
- *
- * @example Drilled-in view of a {@link sidepanel/hooks/useViewStack.useViewStack} stack
- * ```tsx
- * const identity = detailGroup ? groupIdentity(detailGroup) : undefined;
- * <PageHeader
- *   title={identity?.name ?? 'Groups'}
- *   badge={identity?.badge}
- *   identityKey={identity?.key}
- *   identity={identity && <EntityIdentity lines={identity.lines} />}
- *   onBack={nav.isRoot ? undefined : nav.pop}
- *   breadcrumbs={nav.isRoot ? undefined : <Breadcrumbs items={nav.trail} />}
- * />
- * ```
- */
+/** Standardized header bar rendered at the top of a tab/view. */
 const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   subtitle,
@@ -186,20 +132,17 @@ const PageHeader: React.FC<PageHeaderProps> = ({
 
   const pinned = useStuck(sentinelRef, headerRef, sticky);
 
-  // The action strip of a detail view parks directly beneath this header, so it needs to
-  // know how tall the header currently is — including mid-collapse, which is what keeps
-  // the two flush as the region animates shut (ADR-0032).
+  // The action strip parks beneath this header, so it needs the header's current
+  // height — including mid-collapse, which keeps the two flush as the region shuts.
   usePublishedHeight(headerRef, '--header-h', {
     scopeSelector: '[data-header-scope]',
     enabled: sticky,
   });
 
-  // The outgoing identity has to survive its own fade, so it is held in state while the
-  // incoming one waits. `latest` keeps the current node reachable from the swap timer
-  // without making it an effect dependency — `identity` is a fresh element on every
-  // render, so depending on it would re-arm the timer continuously. Written from an
-  // effect rather than during render (refs are commit-phase state), which is early
-  // enough: the timer cannot fire before the commit that armed it.
+  // The outgoing identity has to survive its own fade, so it is held in state while
+  // the incoming one waits. `latest` reaches the current node from the swap timer
+  // without being an effect dependency — `identity` is a fresh element every render,
+  // so depending on it would re-arm the timer continuously.
   const latest = useRef(identity);
   useEffect(() => {
     latest.current = identity;
@@ -211,8 +154,8 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   });
   const [fading, setFading] = useState(false);
 
-  // Adjusting state during render on a prop change, the same pattern `Modal` uses for its
-  // exit hold: React re-renders immediately without committing the intermediate frame.
+  // Adjusting state during render on a prop change: React re-renders immediately
+  // without committing the intermediate frame.
   if (held.key !== identityKey && !fading) {
     setHeld({ key: identityKey, node: held.node });
     setFading(true);
@@ -248,8 +191,6 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   const shownIdentity = fading ? held.node : identity;
   const regionOpen = Boolean(shownIdentity) && !fading && !pinned;
 
-  // A header that has never been given an identity renders exactly the markup it did
-  // before this region existed — the five call sites that do not use it are untouched.
   const hasRegion = Boolean(identity) || fading;
   const align = hasRegion ? 'items-start' : 'items-center';
 
@@ -274,13 +215,8 @@ const PageHeader: React.FC<PageHeaderProps> = ({
               </h1>
               {/*
                 The subtitle collapses when the header pins, through the same
-                `.disclose` grid the identity region uses. It is orientation — what
-                this rung is for — and orientation is worth a line while you are
-                arriving and nothing once you are reading. A list rung has no
-                identity region to collapse, so without this its header pinned at
-                full height: on the Groups tab at 360px that measured 114px of
-                permanently parked header over 91px of chrome, and the subtitle
-                wrapping to three lines was most of it.
+                `.disclose` grid the identity region uses — a list rung has no
+                identity region, so without this its header pins at full height.
               */}
               {subtitle && (
                 <div className="disclose" data-open={pinned ? 'false' : 'true'}>
@@ -312,10 +248,8 @@ const PageHeader: React.FC<PageHeaderProps> = ({
             </div>
           </div>
           {/*
-            The badge is a trailing mark, not part of the title: at 360px a badge beside
-            the `<h1>` pushes a long entity name into a second and third line before the
-            region below it has said anything. Here it sits with the actions, immediately
-            left of the Okta link, and the title gets the width.
+            The badge is a trailing mark, not part of the title: at 360px a badge
+            beside the `<h1>` pushes a long entity name onto a third line.
           */}
           {(badge || actions || cornerAction) && (
             <div
@@ -328,11 +262,9 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                 </div>
               )}
               {/*
-                `mt-auto` is what parks this in the corner: with an identity
-                region the column is stretched to the header's full height and
-                the margin pushes the node to the bottom; without one the column
-                is content-height and the margin collapses, so a header with no
-                region renders exactly as it did before this slot existed.
+                `mt-auto` parks this in the corner: with an identity region the
+                column is stretched to the header's full height and the margin
+                pushes the node down; without one the margin collapses.
               */}
               {cornerAction && <div className="mt-auto">{cornerAction}</div>}
             </div>

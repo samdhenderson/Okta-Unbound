@@ -1,5 +1,6 @@
+import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import ActivityBarView from './ActivityBarView';
 import type { ActivityView } from '../hooks/useActivityBar';
 import { inSidePanelFrame } from '../../../.storybook/decorators';
@@ -13,17 +14,15 @@ const meta = {
   title: 'Sidepanel/ActivityBarView',
   component: ActivityBarView,
   tags: ['autodocs'],
-  // `position: fixed` bottom bar — frame it so every state renders in view here
-  // and in autodocs rather than pinned to the bottom of a blank page.
+  // `position: fixed` bottom bar — frame it so every state renders in view.
   decorators: [inSidePanelFrame],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'Pure presentation of the unified activity bar — a fixed bottom bar with a deliberately stable layout.\n\n' +
-          'The status region, the one-line summary (queue · rate · ETA) and the action area stay mounted, so values coming and going swap text in place instead of reflowing the row. Four boxed metric tiles used to sit where the summary line is; **Active** is gone from them entirely, because the in-flight count changes several times a second and the bucket rack below already draws it.\n\n' +
-          'Beneath the row sits the rack: one lane per rate-limit family that has been exercised, with badges and cooldown hatching folded onto the lane. Behind a chevron toggle — offered at **every** panel width, because the bar is docked over the content whatever the width — it collapses to a 36px condensed line: status + rate + a processed/progress tally, and **no bars at all**. That condensed line is the state the bar boots into. All state arrives as an already-merged `ActivityView`; timers and context wiring live in `useActivityBar`.',
+          'Pure presentation of the unified activity bar: a fixed bottom bar whose status region, one-line summary (queue · rate · ETA) and action area stay mounted, so values coming and going swap text in place instead of reflowing the row. Beneath it sits the bucket rack, one lane per rate-limit family the scheduler has exercised. A chevron condenses the whole thing to a 36px line — status, rate and a processed/progress tally — which is the state the bar boots into.\n\n' +
+          'Every figure arrives as an already-merged `ActivityView`; timers and context wiring live in `useActivityBar`.',
       },
     },
   },
@@ -36,10 +35,7 @@ const meta = {
     onCancelOperation: {
       description: 'Stops one declared operation, leaving every other one running.',
     },
-    collapsed: {
-      description:
-        'Whether the bar is currently condensed to its essentials. The chevron that toggles it is always rendered — there is no width or prop that withdraws it.',
-    },
+    collapsed: { description: 'Whether the bar is condensed to its essentials.' },
     onToggleCollapse: { description: 'Toggles between the condensed and full layouts.' },
   },
   args: {
@@ -52,10 +48,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * A frozen clock. Countdowns are derived from `now`, so a real one would make
- * every story a moving target for the visual-diff run.
- */
+/** A frozen clock — countdowns derive from `now`, so a real one would make every story a moving target. */
 const FIXED_NOW = 1_760_000_000_000;
 
 const idleView: ActivityView = {
@@ -180,11 +173,7 @@ export const ProcessedWithFailures: Story = {
   },
 };
 
-/**
- * Condensed to essentials — status, rate and the processed tally, with a chevron
- * to reveal the rest. This is the bar's default state at every panel width, and
- * the 36px line the scroll root reserves space for.
- */
+/** Condensed to essentials — status, rate and the processed tally. This is the state the bar boots into. */
 export const CollapsedIdle: Story = {
   args: {
     collapsed: true,
@@ -272,10 +261,7 @@ export const Cancelling: Story = {
   },
 };
 
-/**
- * Helper for bucket fixtures below. `resetAt` is fixed so nothing drifts between
- * story runs.
- */
+/** Helper for the bucket fixtures below; `resetAt` is fixed so nothing drifts between runs. */
 function bucket(
   overrides: { bucket: string } & Partial<ActivityView['buckets'][number]>,
 ): ActivityView['buckets'][number] {
@@ -292,11 +278,7 @@ function bucket(
   };
 }
 
-/**
- * Idle, but the scheduler has seen five families. Every one is at full headroom,
- * so all five collapse to a single grey line and the bar stays as slim as it is
- * with no buckets at all.
- */
+/** Five families seen, all at full headroom, so the rack collapses to a single grey line. */
 export const BucketsAllQuiet: Story = {
   args: {
     view: {
@@ -313,10 +295,7 @@ export const BucketsAllQuiet: Story = {
   },
 };
 
-/**
- * An export under way: `/api/v1/users` has 812 requests declared against it
- * before most of them exist, while the untouched families stay collapsed.
- */
+/** An export under way: `/api/v1/users` has 812 requests declared against it before most of them exist. */
 export const BucketsWithPlannedWork: Story = {
   args: {
     view: {
@@ -344,10 +323,7 @@ export const BucketsWithPlannedWork: Story = {
   },
 };
 
-/**
- * One family exhausted and cooling, the rest untouched — the case per-bucket
- * gating exists for (ADR-0059). The countdown is that bucket's own gate.
- */
+/** One family exhausted and cooling while the rest stay untouched; the countdown is that bucket's own gate. */
 export const BucketCoolingDown: Story = {
   args: {
     view: {
@@ -376,16 +352,9 @@ export const BucketCoolingDown: Story = {
 };
 
 /**
- * The rack a minute after a walk finished. `/api/v1/users` and `/api/v1/groups`
- * kept their lanes because the scheduler remembers a bucket for ten minutes
- * after its work drains (ADR-0070) — and they say **at rest** with an empty
- * lane and no budget figure, because what is retained is the lane's existence,
- * never a number.
- *
- * `/api/v1/apps` also has a lane and no timestamp: the service worker was
- * evicted, so `lastActiveAt` is `null`. It says "at rest" and nothing more
- * rather than inventing a time. `/api/v1/policies` never settled anything and
- * collapses to the summary line.
+ * The rack a minute after a walk finished: retained lanes say **at rest** with no
+ * budget figure, and one with a `null` `lastActiveAt` says only that, rather than
+ * inventing a time.
  */
 export const RackAtRest: Story = {
   args: {
@@ -414,12 +383,7 @@ export const RackAtRest: Story = {
   },
 };
 
-/**
- * A run with no throughput sample yet: three items settled is the floor, and
- * below it the ETA slot says **estimating…** rather than a number. "Does not
- * know" has to look different from "fast" — an optimistic figure here is the
- * lie the range exists to remove.
- */
+/** A run with no throughput sample yet: the ETA slot says **estimating…** rather than a number. */
 export const EtaNotKnownYet: Story = {
   args: {
     view: {
@@ -453,12 +417,7 @@ export const EtaNotKnownYet: Story = {
   },
 };
 
-/**
- * The same run once throughput is measurable *and* a gate is armed. The floor is
- * what throughput alone predicts; the ceiling adds the longest armed gate, so
- * the cooldown the user is about to sit out is inside the number rather than
- * contradicting it thirty seconds later.
- */
+/** Throughput is measurable and a gate is armed, so the ETA ceiling absorbs the cooldown. */
 export const EtaRangeWidenedByCooldown: Story = {
   args: {
     view: {
@@ -512,12 +471,7 @@ function leg(bucket: string, estimated: number | null, spent = 0) {
   };
 }
 
-/**
- * Two operations at once — the case the single progress bar above cannot
- * express. Each row carries its own stop control; the queue-wide button becomes
- * "Cancel all", because with two ✕s already on screen a bare "Cancel" no longer
- * says which.
- */
+/** Two operations at once: each row carries its own stop control and the queue-wide button becomes "Cancel all". */
 export const ConcurrentOperations: Story = {
   args: {
     view: {
@@ -622,5 +576,83 @@ export const GatedWithLedger: Story = {
         },
       ],
     },
+  },
+};
+
+/**
+ * Holds `collapsed` in real state so the chevron actually toggles the layout
+ * when a reader clicks it, rather than firing a spy and staying put.
+ */
+const CollapsibleHarness = (args: React.ComponentProps<typeof ActivityBarView>) => {
+  const [collapsed, setCollapsed] = React.useState(true);
+  return (
+    <ActivityBarView
+      {...args}
+      collapsed={collapsed}
+      onToggleCollapse={() => setCollapsed((c) => !c)}
+    />
+  );
+};
+
+/** Operate the chevron: the condensed line expands to the full bar, then folds back. */
+export const ToggleCollapse: Story = {
+  args: {
+    view: {
+      ...idleView,
+      statusLabel: 'Processing',
+      statusColorVar: 'var(--color-info)',
+      busy: true,
+      operationActive: true,
+      operationName: 'Removing members',
+      current: 42,
+      total: 120,
+      percentage: 35,
+      eta: { kind: 'point', lowerMs: 34_000, label: '~0:34 left' },
+      opCompleted: 40,
+      opActive: 2,
+      queueLength: 6,
+      activeRequests: 2,
+      rateLimit: { remaining: 90, limit: 600, low: false },
+      canCancel: true,
+      buckets: [bucket({ bucket: '/api/v1/users', remaining: 90, active: 2, queued: 6 })],
+    },
+  },
+  render: (args) => <CollapsibleHarness {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Show all activity stats' }));
+    await expect(await canvas.findByTestId('activity-operation-name')).toHaveTextContent(
+      'Removing members',
+    );
+
+    await userEvent.click(await canvas.findByRole('button', { name: 'Hide extra activity stats' }));
+    await expect(
+      await canvas.findByRole('button', { name: 'Show all activity stats' }),
+    ).toBeInTheDocument();
+  },
+};
+
+/** The queue-wide cancel button reports the confirmed cancellation to its handler. */
+export const CancelRunningWork: Story = {
+  args: {
+    view: {
+      ...idleView,
+      statusLabel: 'Processing',
+      statusColorVar: 'var(--color-info)',
+      busy: true,
+      operationActive: true,
+      operationName: 'Removing members',
+      current: 10,
+      total: 50,
+      percentage: 20,
+      opCompleted: 10,
+      queueLength: 3,
+      canCancel: true,
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Cancel' }));
+    await expect(args.onCancel).toHaveBeenCalled();
   },
 };

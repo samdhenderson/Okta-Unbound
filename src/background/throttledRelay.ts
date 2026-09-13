@@ -2,17 +2,9 @@
  * @module background/throttledRelay
  * @description Leading-edge + trailing-flush throttle for high-frequency relays.
  *
- * The background worker rebroadcasts every scheduler state change over
- * `chrome.runtime.sendMessage`. With event-driven draining the scheduler can
- * settle many requests within a few milliseconds, and relaying each change
- * individually floods the messaging channel. This helper throttles a relay to
- * one send per window while keeping it lossless where it matters:
- *
- * - the first value after a quiet period sends immediately (leading edge);
- * - values arriving inside the window coalesce — only the latest is sent by a
- *   trailing flush when the window closes;
- * - a value the caller marks *urgent* (e.g. a status transition) always sends
- *   immediately, restarting the window.
+ * The first value after a quiet period sends immediately; values arriving inside
+ * the window coalesce so only the latest is sent by a trailing flush; a value the
+ * caller marks urgent always sends immediately and restarts the window.
  */
 
 /** Options for {@link createThrottledRelay}. */
@@ -20,9 +12,8 @@ export interface ThrottledRelayOptions<T> {
   /** Throttle window in milliseconds. Defaults to 150. */
   intervalMs?: number;
   /**
-   * Marks `next` as urgent relative to `previous` (the last value actually
-   * sent): urgent values flush immediately even mid-window. Typical use:
-   * detect a status transition while letting volume-only changes coalesce.
+   * Marks `next` as urgent relative to `previous` (the last value actually sent);
+   * urgent values flush immediately even mid-window.
    */
   isUrgent?: (previous: T, next: T) => boolean;
 }
@@ -32,8 +23,6 @@ const DEFAULT_INTERVAL_MS = 150;
 /**
  * Build a throttled relay around `send`.
  *
- * @param send - The underlying delivery function (e.g. a `chrome.runtime.sendMessage` wrapper).
- * @param options - See {@link ThrottledRelayOptions}.
  * @returns A function accepting values to relay; safe to call at any frequency.
  */
 export function createThrottledRelay<T>(
@@ -62,8 +51,8 @@ export function createThrottledRelay<T>(
   const onWindowClosed = (): void => {
     timer = null;
     if (hasPending) {
-      // Trailing flush: deliver the latest coalesced value (which re-opens a
-      // window, so a steady stream settles into one send per interval).
+      // Trailing flush re-opens a window, so a steady stream settles into one
+      // send per interval.
       doSend(pending as T);
     }
   };

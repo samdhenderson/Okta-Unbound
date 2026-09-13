@@ -89,25 +89,14 @@ const meta = {
     docs: {
       description: {
         component:
-          '**The group is named on load, and it costs nothing extra.** An earlier cut of this design put a ' +
-          '"Name the group" button on every group-granted row, on the assumption that naming the grantor cost a ' +
-          'request per app. It does not: `getUserApps` already asks for `expand=user/{id}`, and Okta names the ' +
-          "granting group in that embed's `_links.group.href` — the panel was parsing it away. So there is no " +
-          'per-row button here at all.\n\n' +
-          '**A `Direct` badge and a `Through {group}` line are not in tension.** Okta reports a *single* scope ' +
-          'per app-user and prefers `USER` when a user is both directly assigned and in an assigned group. ' +
-          '`Direct` can therefore only mean "there is a direct assignment" — never "direct only", never "not via ' +
-          'a group". The first row below carries both statements at once, which is the thing the comparison ' +
-          "view's four-state indicator could never say, and the reason this pane exists.\n\n" +
-          '**An unknown source is spelled out, not left blank.** A row whose grantor is not known shows the ' +
-          'caveat `AppScopeIndicator` owns for that state, in italic, so a stated absence never carries the ' +
-          'weight of a stated fact. The vocabulary — `Direct`, `Via group`, `Source unknown` and their exact ' +
-          'caveats — is reused verbatim from that component; `appSourceSummary.test.ts` renders the real ' +
-          'indicator and fails if the two ever drift apart.\n\n' +
-          '**A partial walk never renders as a complete answer.** `complete: false` raises a standing, ' +
-          'non-dismissible warning: a list short by an unknown number of apps must not be read as this ' +
-          "user's whole access.\n\n" +
-          'Related internals: `sidepanel/components/users/appSourceSummary`, `sidepanel/hooks/useUserApps`.',
+          'Which apps this user has, and which group grants each one. The granting group is ' +
+          'named on load at no extra cost — Okta already names it in the `expand=user/{id}` ' +
+          'embed — so there is no per-row "name the group" button.\n\n' +
+          'A `Direct` badge and a `Through {group}` line are not in tension: Okta reports a ' +
+          'single scope per app-user and prefers `USER`, so `Direct` only means "there is a ' +
+          'direct assignment". A grantor that is not known is spelled out in italic rather than ' +
+          'left blank, and `complete: false` raises a standing, non-dismissible warning — a ' +
+          "partial walk must never read as this user's whole access.",
       },
     },
   },
@@ -152,8 +141,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Every state on one screen: the three badges, the row that states two facts at
- * once, an unresolved row, and a privileged app.
+ * Every state on one screen: the three badges, the row that states two facts at once,
+ * an unresolved row, and a privileged app.
  */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
@@ -183,10 +172,7 @@ export const Default: Story = {
   },
 };
 
-/**
- * The `USER`-scope row that also names a group, on its own — the case the
- * comparison view's single-scope model could not express.
- */
+/** The `USER`-scope row that also names a group: two facts, neither retracting the other. */
 export const DirectAndViaGroup: Story = {
   args: { apps: [APPS[0]] },
   play: async ({ canvasElement }) => {
@@ -222,8 +208,8 @@ export const PrivilegedApp: Story = {
 };
 
 /**
- * A row opened: the caveat in full, the `Granted through` card naming the group
- * and how that group was itself granted, and the admin deep link.
+ * A row opened: the caveat in full, the `Granted through` card naming the group and how
+ * that group was itself granted, and the admin deep link.
  */
 export const OpenDisclosure: Story = {
   args: { apps: [APPS[2]] },
@@ -249,10 +235,7 @@ export const Loading: Story = {
   args: { isLoading: true },
 };
 
-/**
- * The walk did not finish. The warning is not dismissible: it describes the list
- * itself, so it must stay true for as long as the list is on screen.
- */
+/** The walk did not finish, and the warning is not dismissible: it describes the list itself. */
 export const IncompleteWalk: Story = {
   args: { complete: false },
   play: async ({ canvasElement }) => {
@@ -316,9 +299,8 @@ export const FilteredToUnknown: Story = {
 };
 
 /**
- * Every row carries a checkbox, backed by the panel-wide selection basket.
- * Select all replaces the app partition with the currently filtered rows —
- * here, all six — and reports a refusal through a dismissible `AlertMessage`.
+ * Every row carries a checkbox, backed by the panel-wide selection basket. Select all
+ * replaces the app partition with the currently filtered rows.
  */
 export const Selectable: Story = {
   play: async ({ canvasElement }) => {
@@ -335,10 +317,7 @@ export const Selectable: Story = {
   },
 };
 
-/**
- * The 360px floor. The app label truncates before the badge does — the source
- * verdict is the row's answer and must never be the thing that gets cut.
- */
+/** The 360px floor: the app label truncates before the badge does, never the verdict. */
 export const Compact: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
 };

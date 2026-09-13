@@ -104,12 +104,10 @@ describe('the row states the comparison', () => {
   });
 
   it('NAMES BOTH sides, so neither has to be inferred from position', () => {
-    // INVERTED (ADR-0022, "behavior that legitimately changes"). This case used to
-    // assert the opposite — that only the holder was named and the other side was
-    // identified by elimination. That was the defect: the unnamed side was the one
-    // you were about to act on, and the Add button's arrow pointed away from it,
-    // so the row read as the reverse of what clicking it did. The inverted case is
-    // the record of the fix.
+    // INVERTED. This case used to assert the opposite — that only the holder was
+    // named and the other side identified by elimination. That was the defect:
+    // the unnamed side was the one you were about to act on, and the Add button's
+    // arrow pointed away from it. The inverted case records the fix.
     render(<ComparisonDiffTab {...baseProps} rows={[row()]} />);
 
     const li = rowFor('VPN Access');

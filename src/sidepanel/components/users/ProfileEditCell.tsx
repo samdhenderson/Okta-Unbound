@@ -4,48 +4,26 @@
  * states applies: read-only, an editable control, or locked with the reason said
  * out loud.
  *
- * The cell renders the value only — never the label. Its two surfaces disagree
- * about what a label is (the Profile pane pairs a `<dt>` with a `<dd>`; the
- * Compare view puts one label across two user columns), so the label stays with
- * the surface and the control takes its accessible name from
- * {@link AttributeDescriptor.label} via `ariaLabel`. Sharing this cell is what
- * keeps both surfaces inside their line budgets while guaranteeing that an
- * attribute locked in one is locked identically in the other.
+ * The cell renders the value only — never the label, since its two surfaces
+ * disagree about what a label is. The control takes its accessible name from
+ * {@link AttributeDescriptor.label} via `ariaLabel`.
  *
- * ## The three states
+ * | `editing` | `editability` | Renders                            |
+ * | --------- | ------------- | ---------------------------------- |
+ * | `false`   | either        | the saved value, read-only         |
+ * | `true`    | editable      | the control for its type           |
+ * | `true`    | locked        | the value, dimmed, plus the reason |
  *
- * | `editing` | `editability` | Renders                              |
- * | --------- | ------------- | ------------------------------------ |
- * | `false`   | either        | the saved value, read-only           |
- * | `true`    | editable      | the control for its type             |
- * | `true`    | locked        | the value, dimmed, plus the reason   |
+ * A locked attribute explains itself **only in edit mode**; outside it every
+ * attribute is read-only and a lock beside all of them would say nothing.
  *
- * A locked attribute explains itself **only in edit mode**. Outside it there is
- * nothing to explain — every attribute is read-only then, and a lock beside all
- * of them would say nothing.
+ * **`editing` is a prop, not an inference from `onChange`**: a producer that omits
+ * `onChange` for a locked attribute would otherwise make the lock and its reason
+ * unreachable.
  *
- * **`editing` is a prop, not an inference from `onChange`.** It used to be the
- * latter, and that quietly cost the third state: a producer that omits
- * `onChange` for a locked attribute — a reasonable thing to do, since the value
- * cannot be changed — made the lock and its reason unreachable, so an admin in
- * edit mode saw untouchable fields with no explanation of why. Two consumers
- * then diverged, one passing a no-op handler to get the reason back. The mode is
- * the surface's fact to state, so the surface states it.
- *
- * ## No truncation, ever
- *
- * Same contract as {@link module:sidepanel/components/users/UserProfileAttributeList}:
- * values wrap (`break-words` plus `text-pretty`) and the cell takes whatever
- * height it needs. A long login and a street address are exactly the values an
- * admin opened the profile to read, and they were the two the clipped layout
- * could not show. A `truncate` here would be a regression, not a tidy-up.
- *
- * ## Security
- *
- * The attribute's name, label, value and the mastering `source` in a lock reason
- * are all end-user-controllable tenant data, frequently PII. They render through
- * React's escaping only — no `dangerouslySetInnerHTML`, no hand-built HTML — and
- * nothing in this module logs.
+ * No truncation, ever — values wrap (`break-words` plus `text-pretty`) and the
+ * cell takes whatever height it needs, the same contract
+ * {@link module:sidepanel/components/users/UserProfileAttributeList} keeps.
  */
 import React from 'react';
 import { Checkbox, Input, Select } from '../shared';
@@ -62,11 +40,9 @@ export interface ProfileEditCellProps {
   /** The in-flight value. Absent means the reader has not edited this attribute. */
   draft?: string;
   /**
-   * Whether the surface is in edit mode.
-   *
-   * Defaults to `onChange !== undefined`, which is the right answer for an
-   * editable attribute and the wrong one for a locked attribute whose producer
-   * declined to hand out a handler it would never call. Pass it explicitly.
+   * Whether the surface is in edit mode. Defaults to `onChange !== undefined`,
+   * which is wrong for a locked attribute whose producer hands out no handler —
+   * pass it explicitly.
    */
   editing?: boolean;
   /**
@@ -91,14 +67,10 @@ const EmptyValue: React.FC = () => (
 );
 
 /**
- * The choices a `select` offers, widened so the control can always show what it
- * is currently holding.
- *
- * A schema's enum does not always contain the value already on the user — an
- * attribute that was populated before a choice was retired, or an unset optional
- * one. A native `<select>` given a value it has no option for silently displays
- * the first option instead, which would misreport the saved value as a different
- * one and then write that misreading back on save.
+ * The choices a `select` offers, widened so the control can always show what it is
+ * currently holding. A schema's enum does not always contain the value already on
+ * the user, and a native `<select>` given a value it has no option for silently
+ * displays the first option — then writes that misreading back on save.
  */
 function optionsWithCurrent(options: readonly EditOption[], value: string): EditOption[] {
   if (options.some((option) => option.value === value)) return [...options];
@@ -107,20 +79,7 @@ function optionsWithCurrent(options: readonly EditOption[], value: string): Edit
     : [...options, { value, label: value }];
 }
 
-/**
- * One attribute's value cell — read-only, editable, or locked with its reason.
- *
- * @example
- * ```tsx
- * <ProfileEditCell
- *   attribute={attribute}
- *   editability={editability.get(attribute.name)!}
- *   draft={draft[attribute.name]}
- *   onChange={isEditing ? (value) => setDraft(attribute.name, value) : undefined}
- *   invalid={errors[attribute.name]}
- * />
- * ```
- */
+/** One attribute's value cell — read-only, editable, or locked with its reason. */
 const ProfileEditCell: React.FC<ProfileEditCellProps> = ({
   attribute,
   editability,

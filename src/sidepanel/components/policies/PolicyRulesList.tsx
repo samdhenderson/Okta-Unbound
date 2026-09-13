@@ -6,10 +6,9 @@
  * evaluation priority, name, status and a system badge — and owns the small
  * per-policy loading / error / empty states so the surrounding card stays simple.
  *
- * Only the *validated scalar* fields of a rule are rendered: `conditions` and
- * `actions` are `unknown` by contract (their shape varies per policy type) and are
- * deliberately never read here. Names come from end-user-controlled Okta data and
- * are rendered as text through React's escaping — no HTML is ever constructed.
+ * Only validated scalar fields are rendered: `conditions` and `actions` are
+ * `unknown` by contract and never read here. Names are end-user-controlled Okta
+ * data, rendered as text through React's escaping.
  */
 import React from 'react';
 import LoadingSpinner from '../shared/LoadingSpinner';
@@ -26,9 +25,7 @@ interface PolicyRulesListProps {
   error: string | null;
 }
 
-/**
- * Renders the rules of a single auth policy (loading / error / empty / populated).
- */
+/** Renders the rules of a single auth policy (loading / error / empty / populated). */
 const PolicyRulesList: React.FC<PolicyRulesListProps> = ({ rules, isLoading, error }) => {
   if (isLoading) {
     return <LoadingSpinner size="sm" message="Loading rules…" centered />;

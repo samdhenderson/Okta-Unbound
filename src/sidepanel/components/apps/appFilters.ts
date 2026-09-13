@@ -15,25 +15,15 @@ export type AppStatusFilter = '' | 'ACTIVE' | 'INACTIVE';
 /**
  * Group-assignment filter (`''` = all).
  *
- * `no-groups` means **Group Push is on and the app pushes nothing** — a
- * configured integration doing no work.
+ * `no-groups` means Group Push is on and the app pushes nothing — not "no group
+ * is assigned to this app". The snapshot walks `/api/v1/apps/{id}/groups` only
+ * for apps Okta flags `GROUP_PUSH`, so for any other app an absent assignment
+ * means we never asked, and widening the bucket would report the whole
+ * inventory as unassigned.
  *
- * It is deliberately not "no group is assigned to this app", which this
- * extension cannot answer for free. The org snapshot walks
- * `/api/v1/apps/{id}/groups` only for the apps Okta flags `GROUP_PUSH`
- * (`APP_GROUPS_SPEC`'s shards), so for every other app an absent assignment
- * means *we never asked*. Widening the bucket to those apps would report the
- * whole inventory as unassigned. Answering it properly costs one request per
- * app, which is not a list filter.
- *
- * D-060 checked whether Okta offers a single listing that yields app→group
- * assignments for every app at once (an `expand` on `GET /api/v1/apps`, or
- * any equivalent) so this fan-out could collapse to one walk. It does not:
- * `GET /api/v1/apps` supports only `expand=user/{userId}`, paired with a
- * filter for that same user. The only documented routes are the per-app
- * `GET /api/v1/apps/{id}/groups` and the mirror per-group
- * `GET /api/v1/groups/{id}/apps` — a fan-out either way. Do not re-open this
- * question without a new Okta API surface to point at; see
+ * D-060 confirmed Okta offers no single listing of app→group assignments:
+ * `GET /api/v1/apps` supports only `expand=user/{userId}`, so the per-app and
+ * per-group routes are a fan-out either way. See
  * `.claude/skills/okta-api/references/apps-and-policies.md`.
  */
 export type AppGroupsFilter = '' | 'no-groups';
@@ -41,7 +31,7 @@ export type AppGroupsFilter = '' | 'no-groups';
 /** Field the applications list can be sorted by. */
 export type AppSortField = 'label' | 'status' | 'created';
 
-/** Badge variant for an app's lifecycle status (`danger` vocabulary, ADR-0002). */
+/** Badge variant for an app's lifecycle status. */
 export type AppStatusVariant = 'success' | 'neutral' | 'danger';
 
 /** The full filter/sort state driving {@link filterAndSortApps}. */
@@ -54,14 +44,9 @@ export interface AppFilterState {
 }
 
 /**
- * The name to show for an app.
- *
- * `label` is the admin-facing display name, `name` the app-type key; both are
- * optional on the lenient list-item schema (ADR-0006), so the id is the last
- * resort — a row is never rendered nameless.
- *
- * @param app - The validated app list row.
- * @returns The display label.
+ * The name to show for an app. `label` is the admin-facing display name, `name`
+ * the app-type key; both are optional on the lenient list-item schema, so the id
+ * is the last resort — a row is never rendered nameless.
  */
 export function appDisplayLabel(app: OktaAppListItem): string {
   return app.label || app.name || app.id;
@@ -70,13 +55,8 @@ export function appDisplayLabel(app: OktaAppListItem): string {
 /**
  * Whether an app matches the search query, across display label / app name / id.
  *
- * A slash-wrapped query (`/pattern/flags`) is matched as a regex (via the shared
- * {@link parseRegexQuery}); anything else is a case-insensitive substring match.
- * An empty query matches everything.
- *
- * @param app - The app to test.
- * @param query - The raw search text.
- * @returns `true` if the app matches.
+ * A slash-wrapped query (`/pattern/flags`) is matched as a regex; anything else
+ * is a case-insensitive substring match. An empty query matches everything.
  */
 export function matchesAppSearch(app: OktaAppListItem, query: string): boolean {
   const trimmed = query.trim();
@@ -99,14 +79,8 @@ export function matchesAppSearch(app: OktaAppListItem, query: string): boolean {
 }
 
 /**
- * Status bucket predicate.
- *
- * `ACTIVE` matches only an `ACTIVE` app; `INACTIVE` is its complement — anything
- * that is not active, INCLUDING an app whose status the Okta response omitted, so
- * the two buckets partition the list and nothing can hide from both.
- *
- * @param status - The raw Okta app status, when present.
- * @param filter - The selected bucket (`''` = all).
+ * Status bucket predicate. `INACTIVE` is the complement of `ACTIVE`, including
+ * an app whose status the response omitted, so the buckets partition the list.
  */
 export function matchesAppStatus(status: string | undefined, filter: AppStatusFilter): boolean {
   if (!filter) return true;
@@ -117,14 +91,9 @@ export function matchesAppStatus(status: string | undefined, filter: AppStatusFi
 /**
  * Group-push predicate: is this a push app that pushes no groups?
  *
- * Total in the safe direction — an app without the `GROUP_PUSH` feature is
- * `false` whatever `appsWithPushedGroups` holds, because the snapshot never
- * asked about it and silence is not an answer (see {@link AppGroupsFilter}).
- *
- * @param app - The app to test.
- * @param appsWithPushedGroups - Ids of apps the snapshot holds at least one
- * group assignment for.
- * @returns `true` when Group Push is enabled and no assignment is stored.
+ * An app without the `GROUP_PUSH` feature is `false` whatever
+ * `appsWithPushedGroups` holds — the snapshot never asked about it, and silence
+ * is not an answer (see {@link AppGroupsFilter}).
  */
 export function pushesNoGroups(
   app: OktaAppListItem,
@@ -161,17 +130,11 @@ export function compareAppsBy(
 }
 
 /**
- * The filter + sort pipeline: copies the input (never mutates it), applies the
- * search, status and group-push axes conjunctively, then sorts in place on the
- * copy.
+ * The filter + sort pipeline: copies the input, applies the search, status and
+ * group-push axes conjunctively, then sorts the copy.
  *
- * @param apps - The loaded app inventory.
- * @param state - The current filter/sort state.
  * @param appsWithPushedGroups - Ids of apps the snapshot holds a group
- * assignment for. Defaults to empty, which only matters when `groupsFilter` is
- * set — and an empty set there is the honest reading of a snapshot that holds
- * no assignments.
- * @returns A new, filtered and sorted array.
+ * assignment for. Only read when `groupsFilter` is set.
  */
 export function filterAndSortApps(
   apps: OktaAppListItem[],
@@ -201,11 +164,8 @@ export function filterAndSortApps(
 }
 
 /**
- * Badge variant for an app status. `ACTIVE` reads as success, a deleted app as
- * `danger` (never `error` — ADR-0002), and everything else (including an absent
- * status) as an uncoloured neutral badge.
- *
- * @param status - The raw Okta app status, when present.
+ * Badge variant for an app status: `ACTIVE` is success, a deleted app `danger`,
+ * and everything else (including an absent status) a neutral badge.
  */
 export function appStatusVariant(status: string | undefined): AppStatusVariant {
   switch (status?.toUpperCase()) {
@@ -220,8 +180,7 @@ export function appStatusVariant(status: string | undefined): AppStatusVariant {
 
 /**
  * Badge count for the toolbar: one per selected bucket (status, group push). The
- * search query is deliberately NOT counted (the `computeActiveFilterCount`
- * precedent in `groupFilters`).
+ * search query is not counted, matching `groupFilters`.
  */
 export function computeActiveAppFilterCount(
   state: Pick<AppFilterState, 'statusFilter' | 'groupsFilter'>,

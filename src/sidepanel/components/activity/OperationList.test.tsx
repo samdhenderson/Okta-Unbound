@@ -1,10 +1,9 @@
 /**
  * Tests for the operation ledger in the expanded activity bar.
  *
- * What matters here is the thing the old single progress bar could not express:
- * that several operations can be running at once. The per-operation stop
- * control is the second — it has to name and stop exactly one operation, or
- * "cancel" is back to meaning "cancel everything".
+ * The subject is what a single progress bar cannot express: that several
+ * operations run at once, and that the per-operation stop control names and
+ * stops exactly one of them.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -39,8 +38,7 @@ function plan(overrides: Partial<PlanSummary> & { id: string; name: string }): P
 
 describe('budgetLabel', () => {
   it('states the declared total plainly when the plan calls it a floor', () => {
-    // The label no longer qualifies an approximate total: the estimate the
-    // scheduler holds is rendered as-is, with no tilde.
+    // The estimate the scheduler holds is rendered as-is, with no tilde.
     expect(budgetLabel(plan({ id: 'p', name: 'Export', spent: 12, approximate: true }))).toBe(
       '12 / 50',
     );
@@ -79,8 +77,7 @@ describe('OperationList', () => {
   });
 
   it('shows concurrent operations as separate rows', () => {
-    // The single progress bar above can only ever describe one of these. That
-    // it cannot is the reason this component exists.
+    // The single progress bar above can only describe one of these.
     render(
       <OperationList
         operations={[

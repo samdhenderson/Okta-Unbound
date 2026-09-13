@@ -3,68 +3,30 @@
  * @description Group Detail's fifth tab — what this group's data actually looks
  * like, and where it has drifted.
  *
- * Three folded sections, all presentational: the caller owns every load and hands
- * its state through, so this pane can be storied in every state without a network.
+ * Three folded sections, all presentational: the caller owns every load and
+ * hands its state through, so this pane can be storied in every state without a
+ * network.
  *
- * ## A dashboard, not a scroll
+ * Every section arrives **closed** and states its headline fact in its own
+ * header, so the tab is an index a reader skims before deciding what to open.
  *
- * Every section arrives **closed**, and each one states its headline fact in its
- * own header — `11 attributes · 3 flagged`, `2 of 40 members have no MFA factor
- * enrolled`. The tab is therefore an index a reader skims before deciding what to
- * open, rather than a column they scroll past. A section that folded away its
- * finding would make that worse, not better: the reader would have to open all
- * three to learn which one was worth opening.
+ * It is not called "Health" because it delivers material a reader draws a
+ * verdict from, not the verdict — and it will hold more such material over time.
  *
- * The pane used to stack five things, two of which repeated another. The
- * `CompositionReports` panel drew the same `discoverAttributeBreakdowns` output
- * as the attribute cards above it, in an older and smaller card, and its second
- * tab drew the MFA factor distribution that the coverage section summarised in
- * one sentence. Both duplicates are gone. The one capability Composition had that
- * the cards did not — click a value, land on the Members tab filtered by it — did
- * not go with it: it moved into the cards' own value rows, which is where a
- * reader was already looking at the value.
- *
- * ## Why it is not called "Health"
- *
- * "Health" names a verdict, and the pane does not deliver one — it delivers
- * *material* a reader draws a verdict from, and it will hold more of it over time
- * (staleness, orphaned assignments, rule overlap). Naming it for the subject
- * rather than the judgement is what lets those land here without the label going
- * stale. `AttributeHealthCard` keeps its own name: one card genuinely is about
- * one attribute's health.
- *
- * 1. **Attribute spread** — {@link AttributeSpreadSection}: a ranked card per
- *    discovered profile attribute over the group's already-loaded roster, with
- *    the feeding rules layered on as an **annotation and a ranking input**, never
- *    as the filter deciding which cards exist. The ordering rules and the
- *    flagged/quiet split live in that component's own header.
- *
- *    Gated behind the same roster load the Members tab uses
- *    (`memberStatus`/`onAnalyzeMembers` are `useGroupSource`'s
- *    `memberStatus`/`analyzeMembers`, passed straight through) — opening this tab
- *    before ever visiting Members renders its own small idle/loading/error/done
- *    gate that calls the identical `analyzeMembers()`, which `getOrFetch` already
- *    coalesces against a concurrent call from the Members tab. Not a second fetch.
- *
- *    A card discloses in three stages: collapsed (badges, spread bar, value
- *    count), expanded (the value list, in place), then the same
- *    {@link BreakdownDetailsModal} the Members tab uses, over the full
- *    distribution {@link computeDimensionBreakdown} re-derives from the roster
- *    already in hand — no second fetch, and the long list is only paid for when
- *    somebody opens it. A row in that modal *leaves* for the Members tab, so it
- *    runs in `navigate` intent and names its destination before it is clicked;
- *    with no `onFilterMembers` wired the rows stay inert instead.
- * 2. **MFA coverage** — the group's opt-in, explicit MFA-enrollment scan
- *    ({@link module:sidepanel/hooks/useMemberMfaScan}, owned by the caller and
- *    passed through the same way `useGroupSource` is). Never auto-runs. Disabled
- *    with a "load members first" nudge until the roster above has loaded, since
- *    the scan needs the same member set. Reported as two cards in the same
- *    anatomy as the attribute cards — see {@link GroupMfaCoverageSection} for why
- *    it is two and not one.
- * 3. **About this group** — the group's own reference facts
- *    ({@link GroupMetadataSection}). Moved here (and out of its old always-visible
- *    position below the tab card) because it answers the rarest questions of the
- *    five tabs.
+ * 1. **Attribute spread** ({@link AttributeSpreadSection}) — a ranked card per
+ *    discovered profile attribute over the already-loaded roster, with feeding
+ *    rules layered on as an annotation and a ranking input, never as the filter
+ *    deciding which cards exist. Gated behind the same roster load the Members
+ *    tab uses; `getOrFetch` coalesces the two gates, so this is never a second
+ *    fetch. A card discloses in three stages — collapsed, expanded in place, then
+ *    {@link BreakdownDetailsModal} over the full distribution re-derived from the
+ *    roster already in hand.
+ * 2. **MFA coverage** — the opt-in MFA-enrollment scan. Never auto-runs, and
+ *    disabled until the roster above has loaded, since it needs the same member
+ *    set.
+ * 3. **About this group** ({@link GroupMetadataSection}) — the group's own
+ *    reference facts, folded away because they answer the rarest questions of
+ *    the five tabs.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { Button, DetailSection } from '../../shared';
@@ -108,12 +70,9 @@ interface GroupInsightsPaneProps {
   /** Deep-links a dependent rule into the Rules tab. */
   onNavigateToRule?: (ruleId: string) => void;
   /**
-   * Applies one value as a member filter and moves to the Members tab.
-   *
-   * **Omit and every value row stays read-only** — this pane has no member list of
-   * its own, so without a caller able to honour it the rows would offer a filter
-   * that goes nowhere. When it *is* wired, every row says where it goes and what
-   * it will apply before it is clicked.
+   * Applies one value as a member filter and moves to the Members tab. Omit it
+   * and every value row stays read-only — this pane has no member list of its
+   * own, so the rows would otherwise offer a filter that goes nowhere.
    */
   onFilterMembers?: (filter: MemberFilter) => void;
 
@@ -169,11 +128,10 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
   const rosterReady = memberStatus === 'done' && members !== null;
 
   /*
-    Which attribute's hidden "Other" tail is open, if any. The tail is
-    re-derived on demand rather than carried through `AttributeSummary`:
-    `computeDimensionBreakdown` defaults to unlimited rows, is pure, and runs
-    over the roster this pane already holds — so the summary shape stays
-    untouched and the full list costs nothing until it is asked for.
+    Which attribute's hidden "Other" tail is open, if any. Re-derived on demand
+    rather than carried through `AttributeSummary`: `computeDimensionBreakdown`
+    is pure and runs over the roster this pane already holds, so the long list
+    costs nothing until it is asked for.
   */
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const detailRows = useMemo(
@@ -188,13 +146,6 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
     [onFilterMembers],
   );
 
-  /*
-    The attribute cards' own value rows are the jump now. They replace the
-    `CompositionReports` grid that used to sit below them drawing the same
-    distributions in a smaller card: a reader looking at a value in the card is
-    already looking at the thing they want to filter by, and the second grid only
-    ever offered a different-looking route to the same place.
-  */
   const selectAttributeValue = useCallback(
     (attributeKey: string, row: BreakdownRow) =>
       jumpToMembers(attributeKey, row.value, `${dimensionTitle(attributeKey)}: ${row.label}`),
@@ -202,11 +153,9 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
   );
 
   /*
-    What the MFA section says while folded — the one sentence this section used to
-    consist of, now doing the job it was always suited to. Before a scan completes
-    it names the absence rather than reporting a coverage of zero, and it counts
-    over the members the scan actually reached (`computeMfaEnrollment`'s
-    denominator), never over the roster.
+    What the MFA section says while folded. Before a scan completes it names the
+    absence rather than reporting a coverage of zero, and it counts over the
+    members the scan actually reached, never over the roster.
   */
   const enrollment = useMemo(
     () => (rosterReady ? computeMfaEnrollment(members, mfaResults) : null),
@@ -282,10 +231,9 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
       </DetailSection>
 
       {/* Stage three: every value, including the ones a card's tail folded away.
-        A row here *leaves* — it filters the Members tab — so it runs in
-        `navigate` intent, where each row names its destination and its filter
-        before it is taken. Without `onFilterMembers` the pane has nothing that
-        could honour a click, and the rows stay inert rather than promising it. */}
+        A row here *leaves* for the Members tab, so it runs in `navigate` intent.
+        Without `onFilterMembers` the rows stay inert rather than promising a
+        click nothing can honour. */}
       <BreakdownDetailsModal
         isOpen={detailKey !== null}
         onClose={() => setDetailKey(null)}

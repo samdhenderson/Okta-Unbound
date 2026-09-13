@@ -3,21 +3,15 @@
  * @description The activity bar's condensed line — the bar's default state at
  * every width.
  *
- * Status, rate-limit headroom, and a processed/progress tally — and **no bars**.
- * The rack, the reset timeline and the operation ledger are expanded-only, not
- * shrunk-down: a lane at this width is a few pixels of colour that can be read
- * as anything, and the bucket rack is the one section of the bar whose height
- * grows with what the org has been doing. The condensed line is a fixed height
- * by construction.
+ * Status, rate-limit headroom, and a processed/progress tally, and **no bars**:
+ * the rack, the reset timeline and the operation ledger are expanded-only, since
+ * a lane at this width is a few pixels of colour and the rack's height grows
+ * with what the org has been doing. The condensed line is a fixed **36px** —
+ * `py-1` around a 24px control row, plus the 4px progress track — because this
+ * band is docked over the content for the whole session.
  *
- * That height is **36px**: `py-1` (8px) around a 24px control row, plus the
- * bar's 4px progress track. It was 60px, on `py-2.5` around a 36px `sm` button.
- * Every figure on this line is one short string, so the row's height was set
- * entirely by its own chrome — and this band is docked over the content for the
- * whole session, which makes its height the most expensive thing about it.
- *
- * This is a **separate tree** from the full layout, swapped rather than
- * cross-faded (ADR-0008) — see {@link module:sidepanel/components/activity/barParts}.
+ * A **separate tree** from the full layout, swapped rather than cross-faded; see
+ * {@link module:sidepanel/components/activity/barParts}.
  */
 import React from 'react';
 import { StatusDot } from './barParts';

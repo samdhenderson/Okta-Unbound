@@ -1,31 +1,17 @@
 /**
  * @module sidepanel/hooks/useGroupsLoader
  * @description Supplies the Groups tab's list from the background-owned org
- * snapshot (ADR-0040).
+ * snapshot.
  *
- * Before ADR-0040 this hook ran the whole load itself, and it ran it three times
- * over in series: page the org's groups, then — after that finished — page the
- * org's rules, then resolve one `/api/v1/apps/{id}` label per unique source app
- * and page that app's group assignments. In a 1000-group org that was ~92
- * requests, and the list painted once, at the end of all of them.
- *
- * It now **reads**. The background walks groups and rules concurrently and
+ * This hook **reads**. The background walks groups and rules concurrently and
  * streams them into IndexedDB; this hook maps what is there into
- * `GroupSummary`s and repaints as more arrives. A returning visit paints from
- * the store with no request at all.
+ * `GroupSummary`s and repaints as more arrives, so a returning visit paints with
+ * no request at all.
  *
- * Everything it shows is now a join over stored collections, computed here and
- * cached nowhere:
- * - **Rule attribution** — `usedInRuleCount` and `hasRules`, from snapshot rules.
- * - **Push-group mappings** — from the `appGroups` collection. These were the
- *   last thing the panel re-fetched on every open, roughly one request per
- *   push-enabled app; the background walks them now, so a returning visit shows
- *   them with no request at all.
- * - **Source app names** — from the `expand=app` embed on the group walk, and
- *   from the app inventory when the embed did not carry one.
- *
- * Each of those is a function of collections that change on their own schedules,
- * so caching the join would only be a fourth thing to invalidate.
+ * Rule attribution (`usedInRuleCount`, `hasRules`), push-group mappings from the
+ * `appGroups` collection, and source-app names from the `expand=app` embed are
+ * all joined here and cached nowhere: each is a function of collections that
+ * change on their own schedules.
  */
 
 import { useCallback, useEffect, useMemo } from 'react';
@@ -52,7 +38,7 @@ interface UseGroupsLoaderOptions {
   onLoaded: () => void;
   /**
    * Whether the Groups tab is the visible one. The tab stays mounted while
-   * hidden (ADR-0018), so a hidden tab must not drive an org-wide walk.
+   * hidden, and a hidden tab must not drive an org-wide walk.
    */
   enabled?: boolean;
 }
@@ -64,9 +50,8 @@ export interface UseGroupsLoaderResult {
   /** `true` while a sync is in flight. */
   loading: boolean;
   /**
-   * Whether the snapshot's last group walk finished. `false` means the list is
-   * a genuine prefix of the org, not the whole of it — a caller that wants to
-   * caveat has the fact available rather than having to infer it (ADR-0040 §7).
+   * Whether the snapshot's last group walk finished. `false` means the list is a
+   * genuine prefix of the org, not the whole of it.
    */
   complete: boolean;
   /** Epoch millis the groups were last fully walked, or `null`. */
@@ -74,19 +59,15 @@ export interface UseGroupsLoaderResult {
   /**
    * Ask the background to bring this org up to date.
    *
-   * @param force - Skip the cheap delta/drift modes and walk the org in full.
-   * What a user-pressed **Refresh** means. Leave it off for "get me the
-   * groups": the freshness ladder then picks the cheapest honest mode, which
-   * for an org already on disk is one request or none (ADR-0040 §4).
+   * @param force - Skip the cheap delta/drift modes and walk the org in full;
+   * what a user-pressed **Refresh** means. Leave it off for "get me the groups"
+   * so the freshness ladder picks the cheapest honest mode.
    */
   loadAllGroups: (force?: boolean) => Promise<void>;
 }
 
 /**
  * Read the org's groups from the snapshot, rule-annotated and ready for the list.
- *
- * @param options - See {@link UseGroupsLoaderOptions}.
- * @returns See {@link UseGroupsLoaderResult}.
  */
 export function useGroupsLoader({
   targetTabId,
@@ -116,8 +97,7 @@ export function useGroupsLoader({
   const { rows: rawRules } = ruleSnapshot;
   const { rows: rawApps } = appSnapshot;
   // Records, not rows: which app an assignment belongs to lives in the storage
-  // key. Okta returns only the assigned group's id on an assignment, so the app
-  // is not recoverable from the entity alone (ADR-0040, `APP_GROUPS_SPEC`).
+  // key, because Okta returns only the assigned group's id on an assignment.
   const { records: assignmentRecords } = appGroupSnapshot;
 
   /** App id → the label to show for it. */
@@ -158,12 +138,9 @@ export function useGroupsLoader({
     return byGroup;
   }, [appNames, assignmentRecords]);
 
-  // Every derived field is computed here rather than stored: each is a function
-  // of collections that change on their own schedules, so caching the join would
-  // only be another thing to invalidate. `formatRuleForDisplay` is passed no
-  // `currentGroupId` for the reason `groupDiscovery` did not: the rules are
-  // org-wide, so baking one group's `affectsCurrentGroup` flag into them would be
-  // wrong for every other row.
+  // `formatRuleForDisplay` is passed no `currentGroupId`: these rules are
+  // org-wide, so baking one group's `affectsCurrentGroup` flag into them would
+  // be wrong for every other row.
   const groups = useMemo(() => {
     let summaries = rawGroups.map(toGroupSummary);
     if (rawRules.length > 0) {
@@ -193,14 +170,9 @@ export function useGroupsLoader({
     async (force: boolean = false) => {
       setError(null);
       // One request syncs the whole org, so only the groups hook issues it; the
-      // rules hook repaints off the same walk's broadcast.
-      //
-      // Unforced by default, and that default is the point. "Load All Groups"
-      // and the empty-state CTA both mean *get me the groups*, not *discard
-      // what you have and re-walk the org* — answering them with a forced full
-      // walk made the delta and drift modes unreachable from the only flow that
-      // actually loads this tab, so the org paid ~5 requests every time to
-      // re-derive rows it already had. Only Refresh forces.
+      // rules hook repaints off the same walk's broadcast. Unforced by default —
+      // "Load All Groups" and the empty-state CTA mean "get me the groups", so
+      // the delta and drift modes stay reachable. Only Refresh forces.
       const failure = await syncGroups(force);
       if (failure) {
         setError(failure);
@@ -213,9 +185,7 @@ export function useGroupsLoader({
   );
 
   // A seeded snapshot is a cached list, so the tab shows it rather than sitting
-  // in live-search mode with real rows already in hand. This replaces the old
-  // mount-time `chrome.storage.local` rehydrate — and closes the race that came
-  // with it, where a late storage callback could overwrite freshly loaded groups.
+  // in live-search mode with real rows already in hand.
   const hasRows = rawGroups.length > 0;
   useEffect(() => {
     if (hasRows) setSearchMode('cached');

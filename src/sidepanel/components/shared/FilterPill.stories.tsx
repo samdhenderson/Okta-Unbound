@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { useState } from 'react';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import FilterPill from './FilterPill';
 
 /** Small toggle pill for filter panels — active (primary) or inactive (outlined). */
@@ -63,21 +64,13 @@ export const WithTitle: Story = {
   args: { active: false, title: 'Click to toggle filter' },
 };
 
-/**
- * Focus-visible state (forced via the pseudo-states addon). Previously missing
- * entirely — `FilterPill` now carries the same ring `Button`/`IconButton` do
- * (ADR-0046).
- */
+/** Focus-visible state (forced via the pseudo-states addon). */
 export const Focus: Story = {
   args: { active: false },
   parameters: { pseudo: { focusVisible: true } },
 };
 
-/**
- * Pressed state (forced via the pseudo-states addon): `.press`'s `scale(.955)`
- * depress plus `active:brightness-90` (ADR-0046) — previously this pill had no
- * duration token at all on its colour transition, let alone a press state.
- */
+/** Pressed state (forced via the pseudo-states addon). */
 export const Pressed: Story = {
   args: { active: true },
   parameters: { pseudo: { active: true } },
@@ -102,4 +95,27 @@ export const ActiveInactivePair: Story = {
 export const Hover: Story = {
   args: { active: false },
   parameters: { pseudo: { hover: true } },
+};
+
+/** Wired to real state: clicking the pill flips its fill and its `aria-pressed`. */
+export const Toggling: Story = {
+  args: { active: false },
+  render: (args) => {
+    const Harness = () => {
+      const [active, setActive] = useState(false);
+      return (
+        <FilterPill {...args} active={active} onClick={() => setActive((prev) => !prev)}>
+          Active rules only
+        </FilterPill>
+      );
+    };
+    return <Harness />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pill = canvas.getByRole('button', { name: 'Active rules only' });
+    await expect(pill).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(pill);
+    await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  },
 };

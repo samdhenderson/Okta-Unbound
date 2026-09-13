@@ -31,10 +31,8 @@ function rule(over: Partial<OktaGroupRule> = {}): OktaGroupRule {
 
 describe('MAX_RULE_NAME_LENGTH', () => {
   /*
-    D-090: this used to be declared twice, here and in `useCreateFeedingRule`,
-    under two names. It is a fact about Okta's API, so the number itself is
-    pinned — the group rung's create-a-rule draft now imports this declaration,
-    and a change made in one place has to be a change made for both.
+    A fact about Okta's API, so the number itself is pinned. This is the single
+    declaration — the group rung's create-a-rule draft imports it (`D-090`).
   */
   it("is Okta's 50-character group-rule name cap", () => {
     expect(MAX_RULE_NAME_LENGTH).toBe(50);

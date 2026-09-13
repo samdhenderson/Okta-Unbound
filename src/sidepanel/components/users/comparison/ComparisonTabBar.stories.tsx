@@ -14,10 +14,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'Tab bar (Overview / Groups / Apps / Attributes) for the comparison surface.\n\n' +
-          'Shared `Tabs` in its default `underline` variant. Purely presentational — selection is owned by the parent.\n\n' +
-          'It used to be a hand-rolled `role="tablist"`, copied from the primitive for styling. The copy left the keyboard behind: no roving `tabindex`, no arrow keys. Using `Tabs` makes the strip keyboard-navigable for free — see **KeyboardNavigation** below.\n\n' +
-          'The four labels carry no glyphs and no diff-count badges. Both were dropped for width: with them the strip measured 489px against the 328px of track a 360px side panel gives it, and labels alone measure 292px, so all four sections stay reachable without scrolling at the width the panel can actually be dragged to. Each tab states its own difference count in its body instead — see the **Differences** filter pill on Groups, Apps and Attributes.',
+          'Tab bar (Overview / Groups / Apps / Attributes) for the comparison surface — the shared `Tabs` in its default `underline` variant, purely presentational, with selection owned by the parent.\n\n' +
+          'The four labels carry no glyphs and no diff-count badges: with them the strip measured 489px against the 328px of track a 360px side panel gives it. Each tab states its own difference count in its body instead.',
       },
     },
   },
@@ -52,12 +50,7 @@ export const AttributesActive: Story = {
   args: { activeTab: 'attributes' },
 };
 
-/**
- * The compact side panel, which is what made the fourth tab a layout question.
- * Measured here: 292px of strip against 328px of track, so all four labels sit
- * on one line and none of them scrolls out of reach. With glyphs and diff badges
- * the same four tabs measured 489px.
- */
+/** The compact side panel: 292px of strip against 328px of track, so all four labels stay on one line. */
 export const CompactPanel: Story = {
   args: { activeTab: 'attributes' },
   parameters: { layout: 'padded', viewport: { value: 'sidepanelCompact' } },
@@ -74,10 +67,8 @@ const ControlledTabBar = ({ initial }: { initial: TabKey }) => {
 };
 
 /**
- * The reason this bar is no longer hand-rolled. A tablist is one tab stop, and
- * the arrow keys move inside it: Right/Left step and wrap, Home and End jump to
- * the ends, and each of them both selects the tab **and** takes focus to it —
- * the WAI-ARIA tabs pattern with automatic activation.
+ * A tablist is one tab stop and the arrow keys move inside it: Right/Left step and wrap,
+ * Home and End jump to the ends, and each both selects and focuses — automatic activation.
  */
 export const KeyboardNavigation: Story = {
   render: () => <ControlledTabBar initial="overview" />,

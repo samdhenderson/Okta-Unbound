@@ -1,16 +1,16 @@
 /**
  * CHARACTERIZATION TESTS for GroupsTab.
  *
- * These pin the behavior of GroupsTab **as it exists today**, ahead of the §7
- * decomposition. Several assertions below deliberately encode behavior that is
- * arguably wrong (last-resolving-wins live search, the cache/load race, the
- * activeFilterCount vs. clearFilters mismatch, the in-place mutation of the
- * member cache). Do not "fix" a test here — if the behavior should change, change
- * it in its own commit and update the matching test there.
+ * These pin the behavior of GroupsTab **as it exists today**. Several assertions
+ * below deliberately encode behavior that is arguably wrong (last-resolving-wins
+ * live search, the `activeFilterCount` vs. `clearFilters` mismatch, the in-place
+ * mutation of the member cache); each is marked SURPRISE at its case. Do not "fix"
+ * a test here — if the behavior should change, change it in its own commit and
+ * update the matching test there.
  *
- * Message passing is chrome-based (not fetch), so MSW does not apply; we mock the
- * chrome messaging surface exactly as `hooks/useOktaApi.test.ts` does, and drive
- * the REAL useOktaApi so scheduler traffic is observable.
+ * Message passing is chrome-based (not fetch), so MSW does not apply: the chrome
+ * messaging surface is mocked and the REAL `useOktaApi` drives it, so scheduler
+ * traffic is observable.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -31,8 +31,7 @@ import { syncSnapshot } from '../../background/snapshotBridge';
 import { selectionStore } from '../selection/selectionStore';
 
 // GroupsTab reaches ProgressContext through `useOktaApi`, so every render wraps
-// it in a ProgressProvider — the same provider main.tsx gives
-// the app. This only supplies the context; no assertions change.
+// it in the same `ProgressProvider` `main.tsx` gives the app.
 const render = (ui: ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
   rtlRender(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
@@ -41,11 +40,9 @@ const render = (ui: ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
     ...options,
   });
 
-// ---------------------------------------------------------------------------
-// Child test doubles — the feature children are separately-owned units; we stub
-// them so we can observe the props GroupsTab brokers (identity stability, the
-// always-mounted modals, the shared member-cache Map).
-// ---------------------------------------------------------------------------
+// Child test doubles — the feature children are separately-owned units, stubbed so
+// the props GroupsTab brokers are observable (identity stability, the always-mounted
+// modals, the shared member-cache Map).
 const captured = vi.hoisted(() => ({
   props: {} as Record<string, any>,
 }));
@@ -78,27 +75,16 @@ vi.mock('../../shared/undoManager', () => ({
   logBulkAddAction: vi.fn(),
 }));
 
-// ---------------------------------------------------------------------------
-// Deferred push-mapping enrichment
-// ---------------------------------------------------------------------------
-// Push mappings are no longer a stored field. Before ADR-0040 a fixture could
-// declare `pushMappings` because the whole `GroupSummary` was serialized into
-// `chrome.storage.local`; the snapshot stores raw Okta rows, and the mappings are
-// *derived* from the `appGroups` collection the background walks (ADR-0040).
-//
-// So the filter/export cases below seed that collection directly rather than
-// replaying the fan-out. They render without loading, so nothing walks and
-// nothing sweeps what they seeded. The fan-out itself is pinned in
-// `shared/snapshot/snapshotSync.test.ts`, and the derivation in
-// `hooks/useGroupsLoader.test.tsx`.
+// Push mappings are not a stored field: the snapshot stores raw Okta rows, and the
+// mappings are derived from the `appGroups` collection the background walks. The
+// filter/export cases below seed that collection directly rather than replaying the
+// fan-out, which is pinned in `shared/snapshot/snapshotSync.test.ts` and its
+// derivation in `hooks/useGroupsLoader.test.tsx`.
 
-// ---------------------------------------------------------------------------
-// IndexedDB fake
-// ---------------------------------------------------------------------------
-// The group list now comes from the background-owned org snapshot (ADR-0040),
-// which is IndexedDB-backed. jsdom has no IndexedDB and `fake-indexeddb` is not a
-// dependency here, so `idb` is faked with a Map exactly as
-// `shared/snapshot/orgSnapshotStore.test.ts` fakes it.
+// The group list comes from the background-owned org snapshot, which is
+// IndexedDB-backed. jsdom has no IndexedDB and `fake-indexeddb` is not a dependency
+// here, so `idb` is faked with a Map as `shared/snapshot/orgSnapshotStore.test.ts`
+// does.
 const { fakeDB, idbTables } = vi.hoisted(() => {
   const idbTables = new Map<string, Map<string, any>>();
   const keyOf = (key: unknown) => (Array.isArray(key) ? key.join('::') : String(key));
@@ -138,9 +124,6 @@ const { fakeDB, idbTables } = vi.hoisted(() => {
 
 vi.mock('idb', () => ({ openDB: vi.fn(async () => fakeDB) }));
 
-// ---------------------------------------------------------------------------
-// chrome mocks
-// ---------------------------------------------------------------------------
 const runtimeSendMessage = vi.fn();
 const tabsSendMessage = vi.fn();
 const storageGet = vi.fn();
@@ -185,17 +168,16 @@ function schedulerCalls() {
   return (
     runtimeSendMessage.mock.calls
       .map((c) => c[0])
-      // Scheduled API requests only. The same channel also carries plan-ledger
-      // control messages (ADR-0060), which have no endpoint or method and would
-      // otherwise show up as untyped entries in every assertion built on this.
+      // Scheduled API requests only. The same channel carries plan-ledger control
+      // messages, which have no endpoint or method and would otherwise show up as
+      // untyped entries in every assertion built on this.
       .filter((m: any) => m?.action === 'scheduleApiRequest')
   );
 }
 
-// §8: live search now routes through the scheduler as a single
-// `GET /api/v1/groups?q=…&limit=20&expand=stats` at the `interactive` priority
-// (not a direct `searchGroups` content-script message). These helpers isolate and
-// route that traffic.
+// Live search routes through the scheduler as a single
+// `GET /api/v1/groups?q=…&limit=20&expand=stats` at the `interactive` priority.
+// These helpers isolate and route that traffic.
 const SEARCH_RE = /^\/api\/v1\/groups\?q=/;
 /** Scheduler messages that are live group searches (endpoint + tabId + priority). */
 function searchCalls() {
@@ -222,9 +204,6 @@ function routeSiblingCollections(rules: any[] = [], apps: any[] = []) {
   route(/^\/api\/v1\/apps\?limit=200$/, () => ({ success: true, headers: {}, data: apps }));
 }
 
-// ---------------------------------------------------------------------------
-// fixtures
-// ---------------------------------------------------------------------------
 function rawGroup(over: Record<string, any> = {}) {
   return {
     id: 'g1',
@@ -264,13 +243,9 @@ function user(id: string, over: Record<string, any> = {}) {
 }
 
 /**
- * The inverse of `toGroupSummary`, so the existing `cachedGroup()` fixtures can
- * seed the snapshot unchanged.
- *
- * The snapshot stores raw Okta rows, not summaries — the mapping to a
- * `GroupSummary` is now the loader's job. Rather than rewrite forty fixtures
- * into raw shape, this converts them, which keeps every downstream assertion
- * about filtering, sorting and selection reading exactly as it did.
+ * The inverse of `toGroupSummary`, so `cachedGroup()` fixtures can seed the snapshot
+ * unchanged — the snapshot stores raw Okta rows, and mapping them to a
+ * `GroupSummary` is the loader's job.
  */
 function summaryToRaw(summary: Record<string, any>): Record<string, any> {
   const raw: Record<string, any> = {
@@ -322,23 +297,14 @@ function seedSnapshot(
 }
 
 /**
- * Seed the snapshot with `cachedGroup()`-shaped fixtures and render.
- *
- * Async where the old storage-backed helper was synchronous: the snapshot read
- * is a promise, so the first paint lands a microtask later. Awaiting one `act`
- * flush is what replaces the old un-awaited `chrome.storage.local` callback —
- * and is why the "stale wins" race this suite used to pin no longer has a
- * mechanism.
+ * Seed the snapshot with `cachedGroup()`-shaped fixtures and render. Async: the
+ * snapshot read is a promise, so the first paint lands a microtask later.
  */
 /**
- * Stands in for the chrome band's one refresh control (ADR-0069).
- *
- * The rung no longer renders a Refresh button of its own — it registers a
- * subject, and `ContextBar` renders the only control. `ContextBar` is a sibling
- * of the tab rather than a child, so a test that renders `GroupsTab` alone has
- * no button to press. This reads the live registration through the same public
- * hook the real control uses, so pressing it exercises the production seam
- * rather than reaching into the rung.
+ * Stands in for the chrome band's one refresh control. The rung registers a subject
+ * and `ContextBar` — a sibling of the tab, not a child — renders the control, so a
+ * test rendering `GroupsTab` alone has no button to press. This reads the live
+ * registration through the same public hook the real control uses.
  */
 function RefreshHarness() {
   const subject = useCurrentRefreshSubject();
@@ -433,8 +399,8 @@ function section(label: string) {
 /**
  * Fake ONLY the timer functions the debounce uses — vitest's default `toFake` set
  * also stubs queueMicrotask/nextTick, which deadlocks Testing Library's async
- * wrapper. Timer tests drive the UI with `fireEvent` (synchronous) rather than
- * userEvent, whose async wrapper hangs under fake timers.
+ * wrapper. Timer tests drive the UI with `fireEvent` rather than userEvent, whose
+ * async wrapper hangs under fake timers.
  */
 function useDebounceTimers() {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -496,10 +462,8 @@ let walkCalls: string[] = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // Group selection is backed by the panel-wide basket, which is a module
-  // singleton and therefore outlives a `render`. That is correct in the product —
-  // a pick is meant to survive leaving the rung — but it means one case's ticks
-  // would otherwise arrive as another's starting state.
+  // The panel-wide basket is a module singleton, so it outlives a `render` and one
+  // case's ticks would otherwise arrive as another's starting state.
   selectionStore.clearAll();
   routes = [];
   walkCalls = [];
@@ -537,10 +501,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// ===========================================================================
-// 1. Live-search debounce contract — the highest-value pin. A dep-identity
-//    regression here fails silently (search just stops working).
-// ===========================================================================
+// The highest-value pin in this file: a dep-identity regression here fails silently
+// — live search simply stops working.
 describe('live search: debounce contract', () => {
   it('fires exactly one scheduler search 300ms after the last keystroke', async () => {
     useDebounceTimers();
@@ -671,9 +633,6 @@ describe('live search: debounce contract', () => {
   });
 });
 
-// ===========================================================================
-// 2. Live-search error paths
-// ===========================================================================
 describe('live search: error paths', () => {
   it('with no targetTabId: banners "No Okta tab connected", sends nothing, shows no spinner', async () => {
     useDebounceTimers();
@@ -787,9 +746,6 @@ describe('live search: error paths', () => {
   });
 });
 
-// ===========================================================================
-// 3. loadAllGroups
-// ===========================================================================
 describe('loadAllGroups', () => {
   it('maps, enriches with push mappings, caches, and flips to cached mode', async () => {
     const uev = userEvent.setup();
@@ -836,10 +792,8 @@ describe('loadAllGroups', () => {
     // Mode flipped to cached: the cached-mode search placeholder + selection bar appear.
     expect(screen.getByPlaceholderText('Search groups...')).toBeInTheDocument();
     expect(screen.getByText('2 Cached')).toBeInTheDocument();
-    // RETARGETED (ADR-0069): the rung's own Refresh button is gone — one refresh
-    // lives in the chrome band and the rung tells it what "again" means. Same
-    // property, asserted at the seam that now carries it: a cached list is
-    // refreshable, and the control names this list rather than saying "this".
+    // One refresh lives in the chrome band and the rung tells it what "again"
+    // means, so the control names this list rather than saying "this".
     expect(screen.getByRole('button', { name: 'Refresh the groups list' })).toBeInTheDocument();
 
     // Every raw group was mapped to a summary: each row renders its type badge.
@@ -849,11 +803,10 @@ describe('loadAllGroups', () => {
     // Push mappings applied to g1 and the app label resolved for the APP_GROUP.
     expect(screen.getByText('Slack')).toBeInTheDocument();
 
-    // RETARGETED (ADR-0040): the load's durable output is the snapshot, not the
-    // `chrome.storage.local` blob. Same three facts as before — the walk's rows
-    // are persisted, their timestamps survive, and member counts came from the
-    // `expand=stats` payload rather than a per-group fetch — now asserted
-    // against the store the panel actually reads back from.
+    // The load's durable output is the snapshot, so these three facts are
+    // asserted against the store the panel reads back from: the walk's rows are
+    // persisted, their timestamps survive, and member counts came from the
+    // `expand=stats` payload rather than a per-group fetch.
     const storedGroups = idbTables.get('groups')!;
     expect(storedGroups.size).toBe(2);
     const g1 = storedGroups.get(`${ORIGIN}::g1`).entity;
@@ -894,12 +847,10 @@ describe('loadAllGroups', () => {
     await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
     await waitFor(() => expect(renderedGroupNames()).toEqual(['Slack Users']));
 
-    // RETARGETED TWICE, same subject throughout: *which id* wins — `source.id`
-    // over the id parsed out of the `_links.apps` href. It first read that off
-    // the app-label lookup, which the walk's `expand=app` embed now answers; it
-    // now reads it off the app-group fan-out, which is keyed on the same
-    // `sourceAppId`. That fan-out is issued by the *background*, so it lands in
-    // `walkCalls` rather than in the panel's own scheduler messages.
+    // `source.id` wins over the id parsed out of the `_links.apps` href. The
+    // app-group fan-out is keyed on that same `sourceAppId`, and is issued by
+    // the *background*, so it lands in `walkCalls` rather than in the panel's
+    // own scheduler messages.
     expect(walkCalls).toContain('/api/v1/apps/fromSource/groups?limit=200');
     expect(walkCalls.some((e) => e.includes('fromLinks'))).toBe(false);
     // And the name the embed carried is used rather than re-fetched.
@@ -908,10 +859,9 @@ describe('loadAllGroups', () => {
     expect(screen.getByText('Slack Prod')).toBeInTheDocument();
   });
 
-  // RETARGETED (ADR-0040 §7). The old pipeline threw away every page when a later
-  // one failed, so a partial walk showed nothing. The snapshot keeps what it got —
-  // those rows are real — and instead refuses to call the collection complete, so
-  // the list is captioned as a prefix rather than presented as the org.
+  // The snapshot keeps the pages it got — those rows are real — and refuses to
+  // call the collection complete, so the list is captioned as a prefix rather
+  // than presented as the org.
   it('keeps the pages it got when a later page fails, and captions the list as partial', async () => {
     const uev = userEvent.setup();
     routeSiblingCollections();
@@ -944,21 +894,17 @@ describe('loadAllGroups', () => {
     await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
 
     await waitFor(() => expect(screen.getByText('Failed to fetch groups')).toBeInTheDocument());
-    // RETARGETED: nothing durable was written — the same fact the storage
-    // assertion pinned, now read off the store the panel loads from.
+    // Nothing durable was written, read off the store the panel loads from.
     expect(idbTables.get('groups')?.size ?? 0).toBe(0);
     // Still in live mode; the button is enabled again.
     expect(screen.getByRole('button', { name: 'Load All Groups' })).toBeEnabled();
   });
 
-  // Still true, and now structurally rather than by a nested try/catch: the push
-  // pass runs *after* the list is on screen (ADR-0040), so it cannot fail the load.
-  // RETARGETED (ADR-0040). The subject is unchanged — a push-mapping failure must
-  // not take the group list down with it — but the thing that can fail moved. It
-  // used to be the panel's per-app label lookup; it is now the background's
-  // app-group fan-out, so the failure is injected there. Still structural rather
-  // than a nested try/catch: the fan-out is a separate collection, and a
-  // collection that fails leaves the ones that succeeded standing.
+  // A push-mapping failure must not take the group list down with it. This holds
+  // structurally rather than by a nested try/catch: the push pass runs *after*
+  // the list is on screen, and the app-group fan-out (where the failure is
+  // injected) is a separate collection, so a collection that fails leaves the
+  // ones that succeeded standing.
   it('on a failed push-mapping walk: no banner, groups still render, snapshot still written', async () => {
     const uev = userEvent.setup();
     routeSiblingCollections();
@@ -1022,35 +968,18 @@ describe('loadAllGroups', () => {
   });
 });
 
-// ===========================================================================
-// 4. Mount cache rehydrate
-// ===========================================================================
 describe('mount snapshot rehydrate', () => {
-  // RETARGETED from 'mount cache rehydrate' (ADR-0040, ADR-0022). The subject of
-  // this block — the un-awaited `chrome.storage.local` read in `useGroupsLoader`
-  // — was deleted; the list is now seeded from the background-owned snapshot.
-  // The two cases below are the ones whose subject survives, retargeted
-  // assertion-by-assertion onto the new seam.
+  // The list is seeded from the background-owned snapshot. Three cases that
+  // pinned the deleted `chrome.storage.local` path were removed; what each
+  // covered still has a test:
   //
-  // Three cases were REMOVED because what they pinned no longer has a mechanism,
-  // and what still needs covering is covered elsewhere:
-  //
-  //   - 'an expired entry (age >= 24h) is ignored and the mode stays live' and
-  //     'malformed cache JSON does not throw and leaves the mode live' both pinned
-  //     `parseGroupsCache`, a pure function over a JSON blob. Its whole module
-  //     (`components/groups/groupsCache.ts`) has since been deleted — the
-  //     ADR-0022 "the subject was deleted" case — because the snapshot replaced
-  //     the storage slot it parsed. The snapshot's own freshness rules are
-  //     covered by `shared/snapshot/syncMeta.test.ts` (`nextSyncMode`, TTL and
-  //     completeness).
-  //
-  //   - 'a late storage callback overwrites freshly loaded groups (stale wins)'
-  //     pinned a race the SURPRISE comment called out as arguably wrong. It is
-  //     gone by construction: the snapshot read is awaited and guarded by an
-  //     origin ref, so a late resolve for a superseded org is dropped rather than
-  //     applied. `useGroupsLoader.test.tsx` pins that directly ("a late read for
-  //     a superseded org is dropped"), so the concern keeps a test — one that
-  //     asserts the fix instead of the defect.
+  //   - the two `parseGroupsCache` freshness cases — that module is gone, and
+  //     the snapshot's own freshness rules are covered by
+  //     `shared/snapshot/syncMeta.test.ts` (`nextSyncMode`, TTL, completeness).
+  //   - the late-storage-callback race — gone by construction, since the
+  //     snapshot read is awaited and guarded by an origin ref.
+  //     `useGroupsLoader.test.tsx` pins it directly ("a late read for a
+  //     superseded org is dropped").
 
   it('a seeded snapshot rehydrates groups and flips to cached mode', async () => {
     await renderCached([cachedGroup({ id: 'g1', name: 'Engineering' })]);
@@ -1082,9 +1011,6 @@ describe('mount snapshot rehydrate', () => {
   });
 });
 
-// ===========================================================================
-// 5. Filter pipeline
-// ===========================================================================
 describe('filter pipeline (cached mode)', () => {
   const sizeFixtures = [
     cachedGroup({ id: 'a', name: 'Size0', memberCount: 0 }),
@@ -1285,9 +1211,6 @@ describe('filter pipeline (cached mode)', () => {
   });
 });
 
-// ===========================================================================
-// 6. Sorting
-// ===========================================================================
 describe('sorting (cached mode)', () => {
   const fixtures = [
     cachedGroup({
@@ -1364,9 +1287,6 @@ describe('sorting (cached mode)', () => {
   });
 });
 
-// ===========================================================================
-// 7. Live mode isolation
-// ===========================================================================
 describe('live mode isolation', () => {
   it('does not render the filter toggle, filter panel, or selection bar', () => {
     render(<GroupsTab targetTabId={1} />);
@@ -1396,9 +1316,6 @@ describe('live mode isolation', () => {
   });
 });
 
-// ===========================================================================
-// 8. Selection
-// ===========================================================================
 describe('selection', () => {
   const fixtures = [
     cachedGroup({ id: 'a', name: 'AppOne', type: 'APP_GROUP' }),
@@ -1413,13 +1330,9 @@ describe('selection', () => {
     for (const name of ['AppOne', 'OktaOne', 'OktaTwo']) {
       await uev.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
     }
-    // RETARGETED TWICE. `GroupsListActionBar` first replaced the `N of M
-    // selected` readout, moving the denominator onto `Select all (M)` (which
-    // stays visible, disabled, once everything is taken, precisely so the count
-    // survives) and the selected count onto the `PageHeader` badge. The badge
-    // was wrong: a header describes what you are *browsing*, and `3 Selected`
-    // overwrote `3 Cached`. The count is now prose on the list's own line. Same
-    // two numbers throughout, and the line states both at once.
+    // The denominator lives on `Select all (M)`, which stays visible — disabled
+    // — once everything is taken, precisely so the count survives. The selected
+    // count is prose on the list's own line, so both numbers read at once.
     expect(screen.getByRole('button', { name: 'Select all (3)' })).toBeInTheDocument();
     expect(screen.getByText(/Showing 3 of 3 · 3 selected/)).toBeInTheDocument();
 
@@ -1458,14 +1371,14 @@ describe('selection', () => {
     ]);
 
     await uev.click(screen.getByRole('checkbox', { name: 'Select AppOne' }));
-    // RETARGETED: the selection count left the `PageHeader` badge for the list's
-    // own line (ADR-0032 — a header describes what you are browsing). Same number.
+    // The selection count sits on the list's own line, not the `PageHeader`
+    // badge — a header describes what you are browsing.
     expect(screen.getByText(/· 1 selected/)).toBeInTheDocument();
 
     // Refresh replaces `groups` wholesale; the selection is never pruned.
     await uev.click(screen.getByRole('button', { name: /Refresh/ }));
 
-    // RETARGETED (ADR-0040): the reload's durable trace is the snapshot's walk
+    // The reload's durable trace is the snapshot's walk
     // mark, not a `chrome.storage.local` write. Seeded at 1, so a real walk
     // moves it forward.
     await waitFor(() =>
@@ -1497,8 +1410,8 @@ describe('selection', () => {
     expect(screen.getByRole('button', { name: 'Select all (3)' })).toBeEnabled();
   });
 
-  // The `Bulk actions only above 0` half of this case lost its subject with the
-  // bulk panel; the Compare window is unchanged and keeps its assertions verbatim.
+  // The `Bulk actions only above 0` half lost its subject with the bulk panel; the
+  // Compare window is unchanged and keeps its assertions verbatim.
   it('shows Compare only for 2-5 selections', async () => {
     const uev = userEvent.setup();
     await renderCached(fixtures);
@@ -1514,9 +1427,6 @@ describe('selection', () => {
   });
 });
 
-// ===========================================================================
-// 9. Export list CSV — pin the current bytes before any csvUtils swap.
-// ===========================================================================
 describe('Export list CSV', () => {
   let revokeObjectURL: ReturnType<typeof vi.fn>;
   let clickSpy: ReturnType<typeof vi.spyOn>;
@@ -1600,9 +1510,6 @@ describe('Export list CSV', () => {
   });
 });
 
-// ===========================================================================
-// 10. Prop brokering: identity stability, always-mounted modals, snapshots
-// ===========================================================================
 describe('prop brokering', () => {
   it('keeps both modals mounted with isOpen=false on first render', async () => {
     await renderCached([cachedGroup()]);
@@ -1616,7 +1523,7 @@ describe('prop brokering', () => {
     const fetchMembers = captured.props.GroupExportModal.onFetchMembers;
 
     // Churn a genuinely inert prop rather than `oktaOrigin`, which the earlier
-    // version varied. The snapshot is scoped by origin (ADR-0040), so changing it
+    // version varied. The snapshot is scoped by origin, so changing it
     // now means changing org — which correctly blanks the list, and would make
     // this assert identity stability across a list that no longer has Alpha in it.
     for (let i = 0; i < 3; i++) {
@@ -1703,9 +1610,6 @@ describe('prop brokering', () => {
   });
 });
 
-// ===========================================================================
-// 11. The shared member cache Map + compareGroups' in-place mutation
-// ===========================================================================
 describe('groupMembersCache', () => {
   it('onFetchMembers populates the cache immutably, and the new Map reaches the comparison modal', async () => {
     route(/^\/api\/v1\/groups\/a\/users\?limit=200&expand=group-rules$/, () => ({
@@ -1714,11 +1618,9 @@ describe('groupMembersCache', () => {
       data: [user('u1')],
     }));
     await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
-    // RETARGETED (twice). The cached-members count was first a `Button` badge and
-    // then part of the Cross-search label, since an `ActionDescriptor` carries no
-    // JSX. With the Cross-search panel retired, the comparison modal is the one
-    // surface the Map still reaches, so the immutable replacement — a NEW Map, not
-    // a mutation of the old one — is observed there instead.
+    // The comparison modal is the one surface the Map still reaches, so the
+    // immutable replacement — a NEW Map, not a mutation of the old one — is
+    // observed there.
     const before = captured.props.GroupComparisonModal.memberCache;
     expect(before.size).toBe(0);
 
@@ -1735,7 +1637,7 @@ describe('groupMembersCache', () => {
   // SURPRISE (pinned as-is): api.compareGroups writes straight into the state Map
   // (groupAnalysis.ts `memberCache?.set(...)`) with no setState. The caching works
   // (no refetch), but React never learns the Map changed, so nothing downstream
-  // re-renders off it until something else moves.
+  // re-renders off it.
   it('compareGroups mutates the cache Map in place: no refetch, and no state update', async () => {
     const uev = userEvent.setup();
     let memberFetches = 0;
@@ -1769,17 +1671,13 @@ describe('groupMembersCache', () => {
     await runCompare();
     expect(memberFetches).toBe(2);
 
-    // Half 2: ...but React never learned about it. RETARGETED from the Cross-search
-    // label, which used to be the visible proof: the modal is still handed the very
-    // same Map object, filled in behind React's back, so no state update ever ran.
+    // Half 2: ...but React never learned about it — the modal is still handed the
+    // very same Map object, filled in behind React's back.
     expect(cacheBefore.size).toBe(2);
     expect(Object.is(captured.props.GroupComparisonModal.memberCache, cacheBefore)).toBe(true);
   });
 });
 
-// ===========================================================================
-// 12. Empty states
-// ===========================================================================
 describe('empty states', () => {
   it('live + query + not searching: offers Load All Groups', async () => {
     useDebounceTimers();
@@ -1840,19 +1738,12 @@ describe('empty states', () => {
   });
 });
 
-// ===========================================================================
-// 13. PageHeader badge + actions
-// ===========================================================================
 describe('page header', () => {
   /*
-    RETARGETED (ADR-0032). This test used to assert the opposite: that ticking a
-    row REPLACED `1 Cached` with `1 Selected`. That precedence was the defect.
-    `PageHeader` describes what you are *browsing*, and the cached count is a
-    durable property of the rung, so overwriting it with a transient property of
-    the pointer deleted the rung's only statement of what it holds — the moment
-    you started working with it. The selection is prose on the list's own line
-    now, and both numbers are readable at once. Same two numbers, both still
-    covered; what changed is which band each belongs to.
+    `PageHeader` describes what you are *browsing*, so the cached count — a
+    durable property of the rung — is never overwritten by the transient
+    selection. The selection is prose on the list's own line, and both numbers
+    are readable at once.
   */
   it('keeps the cached-count badge when rows are selected, and states the selection on the list', async () => {
     const uev = userEvent.setup();

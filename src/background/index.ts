@@ -1,40 +1,16 @@
 /**
  * @module background/index
- * @description Background service worker for the Okta Unbound Chrome extension.
+ * @description MV3 service worker: owns the global API scheduler, relays its state
+ * to the side panel, persists tab state, and runs the retention/cleanup alarms.
  *
- * This service worker is the core coordination layer that runs persistently in the background.
- * It manages:
+ * Security boundary: every message is dropped unless `sender.id` is this
+ * extension, and any action that drives authenticated Okta traffic or touches
+ * tab state is rejected when it originates from a tab (a content script).
  *
- * **Core Responsibilities:**
- * - Global API request scheduling and rate limit management
- * - Tab state persistence across browser sessions
- * - Audit log retention and cleanup
- * - Extension lifecycle events (install, update, icon clicks)
- * - Message routing between content scripts and sidepanel
- *
- * **API Scheduler:**
- * The global scheduler prevents rate limiting by:
- * - Queuing all API requests with priority levels
- * - Enforcing concurrent request limits
- * - Tracking rate limit headers and implementing cooldowns
- * - Automatically retrying failed requests with exponential backoff
- * - Broadcasting scheduler state to all extension components
- *
- * **Tab State Management:**
- * Preserves user interface state (filters, selections, etc.) across:
- * - Browser restarts
- * - Extension updates
- * - Tab switches
- *
- * **Audit Retention:**
- * Automatically cleans up old audit logs daily based on retention settings.
- *
- * @see {@link ApiScheduler} for rate limiting details
- * @see {@link TabStateManager} for state persistence
- * @see {@link auditStore} for audit logging
+ * @see {@link ApiScheduler}
+ * @see {@link TabStateManager}
  */
 
-// Background service worker for Okta Unbound extension
 import { auditStore } from '../shared/storage/auditStore';
 import { ApiScheduler } from '../shared/scheduler/apiScheduler';
 import { TabStateManager } from '../shared/tabState/tabStateManager';
@@ -52,16 +28,9 @@ const log = createLogger('Background');
 
 log.info('Service worker started');
 
-// ============================================================================
-// Global API Scheduler
-// ============================================================================
-
-// Initialize the global API scheduler
 const globalScheduler = new ApiScheduler({
-  // Ten seats in total, four to any one Okta rate-limit bucket (ADR-0070 §2).
-  // Four is below the five that shipped before, so no single bucket — the only
-  // thing Okta meters — is hit harder than it was; ten is chosen so a snapshot
-  // fan-out and a user's click are not competing for the same five seats.
+  // Ten seats overall, at most four to any one Okta rate-limit bucket (the only
+  // thing Okta meters), so a snapshot fan-out cannot starve a user's click.
   maxConcurrent: 10,
   maxConcurrentPerBucket: 4,
   minRemainingThreshold: 10, // Cooldown at 10% remaining
@@ -73,20 +42,13 @@ const globalScheduler = new ApiScheduler({
 
 log.info('Global API scheduler initialized');
 
-// Broadcast scheduler state changes to all sidepanel instances. Metrics ride
-// along so the side panel's failed/coalesced counters stay live instead of
-// freezing at their mount-time fetch.
-//
-// The relay is throttled: the event-driven scheduler can settle many requests
-// within milliseconds, and rebroadcasting each change would flood the runtime
-// messaging channel. Status transitions (idle→processing, →cooldown, →paused…)
-// flush immediately; volume-only changes (queue length, metrics counters)
-// coalesce into one trailing send per window.
+// Throttled so a burst of settled requests cannot flood the runtime messaging
+// channel: status transitions flush immediately, volume-only changes (queue
+// length, metrics counters) coalesce into one trailing send per window.
 const relaySchedulerState = createThrottledRelay<SchedulerStateChangedMessage>(
   (message) => {
-    // Broadcast to all extension contexts
     chrome.runtime.sendMessage(message).catch(() => {
-      // Ignore errors if no listeners (sidepanel not open)
+      // No listeners when the side panel is closed.
     });
   },
   { isUrgent: (previous, next) => previous.state.status !== next.state.status },
@@ -100,25 +62,16 @@ globalScheduler.onStateChange((state: SchedulerState) => {
   });
 });
 
-// Expired tab states are cleaned up hourly via the `tabStateCleanup` alarm
-// (see the alarms section below) — chrome.alarms survives service-worker
-// suspension, unlike a setInterval that would keep the worker alive.
-
-// ============================================================================
-// Message Handlers for Scheduler and Tab State
-// ============================================================================
-
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOWED_PRIORITIES = new Set(['interactive', 'high', 'normal', 'low']);
 /** Bounds a `reason` string so a malformed/huge value can't bloat the request audit log. */
 const MAX_REASON_LENGTH = 80;
 
 /**
- * Validate the structure of a `scheduleApiRequest` message before it reaches the
- * scheduler: endpoint must be a plain same-origin path (no absolute or
- * protocol-relative URLs), method/priority must come from the closed allow-lists,
- * tabId must be a number, and an optional `reason` (the verbose audit log's
- * "why") must be a short plain string.
+ * Validate a `scheduleApiRequest` message: endpoint must be a same-origin
+ * single-`/` path (no absolute or protocol-relative URLs), method and priority
+ * must come from the closed allow-lists, `tabId` must be an integer, and
+ * `reason` must be a short string.
  */
 function isValidScheduleRequest(request: {
   endpoint?: unknown;
@@ -171,15 +124,9 @@ function isValidPlanEstimate(estimate: unknown): boolean {
 }
 
 /**
- * Validate an `updateOperationPlan` message.
- *
- * The plan ledger is advisory — nothing here can gate, reserve, or redirect a
- * request — so the risk this guards is not privilege but volume and noise: an
- * unbounded `name` reaching the state broadcast, or an unbounded leg array
- * reaching the registry. Every string is therefore length-capped and every
- * endpoint is held to the same same-origin single-`/` shape
- * `isValidScheduleRequest` enforces, since a leg endpoint is bucketed by the
- * same rule a real request is.
+ * Validate an `updateOperationPlan` message. Every string is length-capped and
+ * every leg endpoint is held to the same same-origin single-`/` shape
+ * `isValidScheduleRequest` enforces.
  */
 function isValidPlanUpdate(request: {
   op?: unknown;
@@ -236,13 +183,9 @@ function isValidPlanUpdate(request: {
 }
 
 /**
- * Validate a `syncSnapshot` message before it can drive a walk of the org.
- *
- * The origin must be a parsed Okta host, not a substring match
- * (`shared/utils/oktaUrl`, `docs/security.md` §6): it scopes the IndexedDB rows,
- * so accepting an arbitrary string would let one org's inventory be filed under
- * another's key. `tabId` must be a real integer — it selects the content script
- * whose authenticated session performs every fetch.
+ * Validate a `syncSnapshot` message before it can drive a walk of the org. The
+ * origin must be a parsed Okta host (`shared/utils/oktaUrl`) because it scopes
+ * the IndexedDB rows; `tabId` selects the content script that performs the fetches.
  */
 function isValidSyncSnapshotRequest(request: {
   origin?: unknown;
@@ -255,12 +198,11 @@ function isValidSyncSnapshotRequest(request: {
 }
 
 /**
- * Reject actions that must originate from an extension page (the side panel),
- * never from a tab / content-script context. Extension pages have no
- * `sender.tab`; a content script always does. Returns `true` (and answers via
- * `sendResponse`) when the message came from a tab and must be dropped, so the
- * caller can `return true` to close the channel; `false` when the sender is a
- * legitimate extension page and handling should proceed.
+ * Drop an action that must come from an extension page (the side panel) rather
+ * than a tab; extension pages have no `sender.tab`, a content script always does.
+ *
+ * @returns `true` when the message came from a tab and was answered with an
+ * error, so the caller can `return true` to close the channel.
  */
 function rejectIfFromTab(
   sender: chrome.runtime.MessageSender,
@@ -275,9 +217,7 @@ function rejectIfFromTab(
 }
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  // Only trust messages from this extension's own contexts. `onMessage` never
-  // fires for other extensions or web pages unless externally_connectable is
-  // added later — this guard keeps that invariant explicit and future-proof.
+  // Only this extension's own contexts are trusted senders.
   if (sender.id !== chrome.runtime.id) {
     log.warn('Ignoring message from foreign sender');
     return false;
@@ -287,9 +227,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   switch (request.action) {
     case 'scheduleApiRequest':
-      // API scheduling is driven only by extension pages (the side panel).
-      // Content scripts run inside web pages and must never be able to drive
-      // authenticated Okta API calls — reject any tab-originated request.
+      // A content script must never be able to drive authenticated Okta calls.
       if (rejectIfFromTab(sender, 'scheduleApiRequest', sendResponse)) {
         return true;
       }
@@ -304,9 +242,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
       }
 
-      // Learn this org's own cooldown threshold, once per org per browser
-      // session. Deliberately not awaited: this request must not wait on — or
-      // be failed by — an optional refinement of the backoff policy.
+      // Once per org per browser session. Not awaited: this request must not
+      // wait on, or be failed by, an optional refinement of the backoff policy.
       ensureRateLimitThreshold(globalScheduler, request.tabId);
 
       globalScheduler
@@ -332,9 +269,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true; // Keep message channel open for async response
 
     case 'updateOperationPlan': {
-      // Same sender posture as `scheduleApiRequest`: a plan names and sizes
-      // authenticated Okta traffic, and a content script must never be able to
-      // author what the side panel's own bar reports.
+      // Same sender posture as `scheduleApiRequest`.
       if (rejectIfFromTab(sender, 'updateOperationPlan', sendResponse)) {
         return true;
       }
@@ -372,9 +307,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
 
     case 'syncSnapshot':
-      // Same sender posture as `scheduleApiRequest`, and for the same reason:
-      // this drives authenticated Okta traffic, so a content script running
-      // inside a web page must never be able to trigger it (ADR-0040 §2).
+      // Same sender posture as `scheduleApiRequest`: this drives authenticated
+      // Okta traffic.
       if (rejectIfFromTab(sender, 'syncSnapshot', sendResponse)) {
         return true;
       }
@@ -393,13 +327,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       )
         .then((outcomes) => {
           // A walk that failed mid-way resolves rather than throwing, so
-          // "did every collection finish" is the success verdict — otherwise a
-          // failed load would report success and banner nothing.
+          // "did every collection finish" is the success verdict.
           const failed = outcomes.find((outcome) => !outcome.complete);
           sendResponse({
             success: !failed,
-            // Okta's own error summary, the same string the pre-ADR-0040 loader
-            // surfaced to the admin. Shown, never logged (docs/security.md).
+            // Okta's own error summary: shown, never logged.
             error: failed?.error,
             // Counts and completion flags only — the rows themselves are read
             // back from IndexedDB by the panel, never messaged.
@@ -408,10 +340,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               mode: outcome.mode,
               complete: outcome.complete,
               written: outcome.written,
-              // Relayed so the panel can persist it alongside the rest of the
-              // outcome (`useOrgSnapshot`), which is what lets
-              // `orgFigures.ts` tell a 401/403 apart from any other failure
-              // (D-068). `null` for a walk that succeeded or carried no status.
+              // Relayed so `orgFigures.ts` can tell a 401/403 apart from any
+              // other failure (D-068). `null` when the walk succeeded.
               status: outcome.status ?? null,
             })),
           });
@@ -423,17 +353,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true; // Keep message channel open for async response
 
     case 'getSchedulerState':
-      // Get current scheduler state
       sendResponse({ success: true, state: globalScheduler.getState() });
       return true;
 
     case 'getSchedulerMetrics':
-      // Get scheduler metrics
       sendResponse({ success: true, metrics: globalScheduler.getMetrics() });
       return true;
 
     case 'pauseScheduler':
-      // Scheduler control is a side-panel-only action — never let a tab pause it.
+      // Scheduler control is side-panel-only.
       if (rejectIfFromTab(sender, 'pauseScheduler', sendResponse)) {
         return true;
       }
@@ -442,7 +370,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
 
     case 'resumeScheduler':
-      // Scheduler control is a side-panel-only action — never let a tab resume it.
+      // Scheduler control is side-panel-only.
       if (rejectIfFromTab(sender, 'resumeScheduler', sendResponse)) {
         return true;
       }
@@ -451,7 +379,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
 
     case 'clearSchedulerQueue':
-      // Scheduler control is a side-panel-only action — never let a tab clear it.
+      // Scheduler control is side-panel-only.
       if (rejectIfFromTab(sender, 'clearSchedulerQueue', sendResponse)) {
         return true;
       }
@@ -460,12 +388,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
 
     case 'saveTabState':
-      // Tab-state persistence belongs to the side panel; a content script must
-      // not be able to read or write another tab's UI state.
+      // Tab-state persistence is side-panel-only: a content script must not be
+      // able to read or write another tab's UI state.
       if (rejectIfFromTab(sender, 'saveTabState', sendResponse)) {
         return true;
       }
-      // Save tab state
       if (!request.tabName || !request.state) {
         sendResponse({ success: false, error: 'Missing tabName or state' });
         return true;
@@ -482,12 +409,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
 
     case 'loadTabState':
-      // Tab-state persistence belongs to the side panel; a content script must
-      // not be able to read or write another tab's UI state.
+      // Tab-state persistence is side-panel-only.
       if (rejectIfFromTab(sender, 'loadTabState', sendResponse)) {
         return true;
       }
-      // Load tab state
       if (!request.tabName) {
         sendResponse({ success: false, error: 'Missing tabName' });
         return true;
@@ -504,12 +429,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
 
     case 'clearTabState':
-      // Tab-state persistence belongs to the side panel; a content script must
-      // not be able to read or write another tab's UI state.
+      // Tab-state persistence is side-panel-only.
       if (rejectIfFromTab(sender, 'clearTabState', sendResponse)) {
         return true;
       }
-      // Clear tab state
       if (!request.tabName) {
         sendResponse({ success: false, error: 'Missing tabName' });
         return true;
@@ -526,14 +449,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
 
     default:
-      // Unknown action - don't handle
       return false;
   }
 });
-
-// ============================================================================
-// Installation Handler
-// ============================================================================
 
 chrome.runtime.onInstalled.addListener((details) => {
   const version = chrome.runtime.getManifest().version;
@@ -544,13 +462,10 @@ chrome.runtime.onInstalled.addListener((details) => {
     chrome.storage.sync.set({
       version,
       operationDelay: 100,
-      // Write-only: nothing reads this key, so the rename needs no migration.
-      // Kept accurate anyway — a stale value here would be the first thing to
-      // mislead whoever eventually gives it a reader.
+      // Write-only: nothing reads this key today.
       defaultView: 'home',
     });
 
-    // Set up audit log retention alarm (runs daily at midnight)
     setupAuditRetentionAlarm();
   }
 
@@ -558,22 +473,19 @@ chrome.runtime.onInstalled.addListener((details) => {
     const previousVersion = details.previousVersion;
     log.info(`Extension updated from ${previousVersion} to ${version}`);
 
-    // Ensure alarm is set up after update
     setupAuditRetentionAlarm();
   }
 
   // An install or update orphans the content script in every already-open Okta
-  // tab (invalidated runtime) without injecting the new one, so the side panel
-  // reads "Disconnected" until the user reloads each tab. Re-inject instead.
-  // `chrome_update` / `shared_module_update` don't replace our scripts, so they
-  // are deliberately skipped. Fire-and-forget: nothing else here depends on it.
+  // tab without injecting the new one, so the panel reads "Disconnected" until
+  // the tab is reloaded. `chrome_update` / `shared_module_update` don't replace
+  // our scripts, so they are skipped.
   if (details.reason === 'install' || details.reason === 'update') {
     reinjectContentScripts().catch((error) => {
       log.error('Content script re-injection failed', error);
     });
   }
 
-  // Create context menu
   chrome.contextMenus.create({
     id: 'openSidebar',
     title: 'Open Okta Unbound',
@@ -585,10 +497,6 @@ chrome.runtime.onInstalled.addListener((details) => {
     ],
   });
 });
-
-// ============================================================================
-// Extension Icon Click Handler
-// ============================================================================
 
 chrome.action.onClicked.addListener((tab) => {
   log.debug('Extension icon clicked', { tabId: tab.id });
@@ -607,10 +515,6 @@ chrome.action.onClicked.addListener((tab) => {
   }
 });
 
-// ============================================================================
-// Context Menu Handler
-// ============================================================================
-
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'openSidebar' && tab?.windowId) {
     chrome.sidePanel.open({ windowId: tab.windowId });
@@ -618,12 +522,8 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   }
 });
 
-// ============================================================================
-// Audit Log Retention
-// ============================================================================
-
+/** Daily alarm that prunes audit logs past the configured retention window. */
 function setupAuditRetentionAlarm(): void {
-  // Create alarm to run daily at midnight
   chrome.alarms.create('auditRetentionCleanup', {
     periodInMinutes: 24 * 60, // Every 24 hours
     when: getNextMidnight(),
@@ -646,17 +546,14 @@ function setupTabStateCleanupAlarm(): void {
   log.debug('Tab state cleanup alarm created');
 }
 
-// Listen for alarms
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'auditRetentionCleanup') {
     log.debug('Running audit retention cleanup');
 
     try {
-      // Get retention settings
       const settings = await auditStore.getSettings();
       const retentionDays = settings.retentionDays || 90;
 
-      // Clear old logs
       await auditStore.clearOldLogs(retentionDays);
 
       log.debug('Audit retention cleanup completed', { retentionDays });
@@ -677,15 +574,9 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-// Initialize alarms on service worker start
 setupAuditRetentionAlarm();
 setupTabStateCleanupAlarm();
 
-// ============================================================================
-// Org Snapshot (ADR-0040)
-// ============================================================================
-// Opportunistic, never truly scheduled: the background cannot fetch Okta, so
-// this only notices when a live Okta tab makes a sync *possible*. It registers
-// its own `chrome.tabs.onUpdated` and `chrome.alarms` listeners; no new
-// permission and no manifest change.
+// Opportunistic: the background cannot fetch Okta, so this only notices when a
+// live Okta tab makes a sync possible.
 startSnapshotScheduler(globalScheduler);

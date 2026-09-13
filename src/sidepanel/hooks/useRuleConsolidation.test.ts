@@ -1,22 +1,18 @@
 /**
- * Tests for {@link useRuleConsolidation}, focused on audit attribution.
+ * Tests for {@link useRuleConsolidation}, focused on audit attribution and write
+ * ordering.
  *
- * These pin that a consolidation run records the REAL signed-in admin as the
- * audit entry's `performedBy`, taken from the facade's `getCurrentUser()` (the
- * same mechanism `useRuleLifecycle` uses), and that an actor
- * the facade could not resolve is recorded as `performedBy: null` /
- * `actorResolution: 'unavailable'` — never a placeholder identity, and never a
- * reason to abort the consolidation (`D-013`/`D-013b`) — but is surfaced to the
- * admin at the time as a non-blocking `actorNotice` (`D-013c`). The Okta API
- * (`useOktaApi`), the audit store, and the undo manager are fully mocked.
+ * A run records the signed-in admin as the audit entry's `performedBy`, from the
+ * facade's `getCurrentUser()`. An actor the facade cannot resolve is recorded as
+ * `performedBy: null` / `actorResolution: 'unavailable'` — never a placeholder
+ * identity and never a reason to abort (`D-013`/`D-013b`) — and is surfaced as a
+ * non-blocking `actorNotice` (`D-013c`).
  *
- * Rules-cache invalidation is no longer sequenced by this hook (ADR-0064): it
- * happens inside each write, below the mocked facade, so the `D-089` assertions
- * that used to live here are retargeted onto `useOktaApi/ruleWrites.test.ts`
- * ("drops the org-wide snapshot when a rule is created", the same for a created
- * rule whose response failed validation — the abort path — and "leaves the
- * snapshot alone when the create is rejected"). What stays here is the ordering
- * those assertions depended on: which writes this hook issues before it aborts.
+ * Rules-cache invalidation happens inside each write, below the mocked facade, so
+ * it is pinned in `useOktaApi/ruleWrites.test.ts`. What stays here is the ordering
+ * those assertions depend on: which writes this hook issues before it aborts.
+ *
+ * `useOktaApi`, the audit store and the undo manager are fully mocked.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -119,18 +115,17 @@ describe('useRuleConsolidation audit attribution', () => {
     const entry = mockedAuditStore.logOperation.mock.calls[0][0];
     expect(entry.performedBy).toBeNull();
     expect(entry.actorResolution).toBe('unavailable');
-    // The consolidation itself still completed — an unnamed actor is a labelled
-    // gap in the trail, not a reason to refuse the operation (D-013).
+    // The consolidation still completed: an unnamed actor is a labelled gap in the
+    // trail, not a reason to refuse the operation (D-013).
     expect(result.current.phase).toBe('done');
   });
 });
 
 describe('useRuleConsolidation write ordering', () => {
   /*
-    D-089/ADR-0064: the org-wide snapshot is dropped by the create write itself.
-    What this hook is still responsible for is issuing that write before anything
-    that can abort the run, so these pin which writes each path reaches — the
-    invalidation they imply is pinned at the write layer.
+    The create write drops the org-wide snapshot itself (D-089). This hook is
+    responsible for issuing that write before anything that can abort the run, so
+    these pin which writes each path reaches.
   */
   it('creates the replacement rule before any source is retired', async () => {
     await runMerge();

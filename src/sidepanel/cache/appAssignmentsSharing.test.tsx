@@ -1,21 +1,9 @@
 /**
- * Regression test for the `appAssignmentCounts` entity-cache key collision.
- *
- * Two screens used to cache an app's assignment data under one key while
- * writing **two different shapes** into it: the Applications-tab row stored
- * `{ users, groups }` and the detected-app Overview stored
- * `{ counts, accessPolicyId }`. Because every tab stays mounted (ADR-0018) both
- * could be live at once against the same module-level `entityCache` singleton,
- * so whichever populated first corrupted the other's read — and in the
- * Overview→row direction that meant `data.users` was `undefined` and the row
- * crashed on `undefined.toLocaleString()`.
- *
- * The Overview tab is gone, so this is now a **single-consumer** test, reduced
- * from the two-order version deliberately rather than deleted (ADR-0022). What
- * it keeps is the part a second consumer would break: the *shape* stored under
- * the key, asserted against the cache itself. A future screen writing a wrapper
- * object into this entry fails here rather than in whatever component reads it
- * second.
+ * Regression test for the `appAssignmentCounts` entity-cache key: what is pinned
+ * is the *shape* stored under it, asserted against the cache itself. Two consumers
+ * writing different shapes into one key corrupt each other's reads, and a future
+ * screen writing a wrapper object into this entry fails here rather than in
+ * whatever component reads it second.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -65,9 +53,8 @@ describe('the shared app assignment-counts cache entry', () => {
   it('holds the counts themselves, not a wrapper around them', async () => {
     const { unmount } = await renderExpandedRow();
     await waitFor(() => expect(rowCountBadge().length).toBeGreaterThan(0));
-    // The collision was a *shape* disagreement, so the shape is what is pinned.
-    // A second consumer storing `{ counts, accessPolicyId }` here again fails
-    // this line rather than crashing whichever screen reads the entry second.
+    // A second consumer storing a wrapper object here fails this line rather than
+    // crashing whichever screen reads the entry second.
     expect(peek(cacheKeys.appAssignmentCounts(APP_ID))).toEqual(COUNTS);
     unmount();
   });

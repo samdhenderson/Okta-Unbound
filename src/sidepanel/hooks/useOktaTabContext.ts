@@ -19,6 +19,7 @@ import type { MessageResponse } from '../../shared/types';
 import { createLogger } from '../../shared/utils/logger';
 import { isOktaUrl } from '../../shared/utils/oktaUrl';
 
+/** Liveness of the side panel's link to the target Okta tab. */
 export type ConnectionStatus = 'connecting' | 'connected' | 'error';
 
 /** Tools handed to an entity loader so it can talk to the content script. */
@@ -31,6 +32,7 @@ export interface EntityLoadContext {
   log: ReturnType<typeof createLogger>;
 }
 
+/** Per-entity configuration for {@link useOktaTabContext}. */
 export interface OktaTabContextConfig<T> {
   /** Logger scope, e.g. 'useGroupContext'. */
   scope: string;
@@ -45,14 +47,13 @@ export interface OktaTabContextConfig<T> {
    */
   loadEntity: (ctx: EntityLoadContext) => Promise<T>;
   /**
-   * When `false`, the engine stops re-probing on navigation: tab/activation events
-   * only record that a resync is owed, which is then run once the hook becomes
-   * enabled again (while the panel is visible). Defaults to `true`. Lets callers
-   * scope live detection to, e.g., the active Overview tab.
+   * When `false`, navigation events only record that a resync is owed, run once the
+   * hook is enabled again and the panel is visible. Defaults to `true`.
    */
   enabled?: boolean;
 }
 
+/** What {@link useOktaTabContext} returns to a per-entity wrapper hook. */
 export interface OktaTabContext<T> {
   data: T;
   connectionStatus: ConnectionStatus;
@@ -62,32 +63,24 @@ export interface OktaTabContext<T> {
   refetch: () => Promise<void>;
   oktaOrigin: string | null;
   /**
-   * `true` when a navigation to a different entity was observed while detection
-   * was suppressed (hook disabled or panel hidden) and has not yet been applied.
-   * Lets a caller that intentionally holds context (e.g. a pinned Overview) surface
-   * a "live page changed" hint. Cleared once a fetch runs.
+   * `true` when a navigation to a different entity was observed while detection was
+   * suppressed and has not been applied. Cleared once a fetch runs.
    */
   resyncPending: boolean;
 }
 
-// A freshly-loaded Okta page (or one whose content script was orphaned by an
-// extension reload) can take a moment before its `onMessage` listener is live.
-// Retry generously — on par with the background scheduler's own budget — so the
-// common "panel opened while the page was still settling" race heals silently
-// instead of surfacing as a disconnect.
+// A freshly-loaded Okta page (or one orphaned by an extension reload) can take a
+// moment before its `onMessage` listener is live, so the retry budget is generous.
 const MAX_RETRIES = 5;
 const MAX_RETRY_DELAY_MS = 4000;
 const DEBOUNCE_MS = 150;
 
 /**
- * Reduce a tab URL to its entity identity — `origin + pathname + search`, without
- * the `#fragment`. Okta's in-page section tabs (e.g. `#assignments`, `#applications`)
- * only change the fragment, so hash-only navigation yields the same value and the
- * context engine can skip refetching for it.
+ * Reduce a tab URL to its entity identity — `origin + pathname + search`, without the
+ * `#fragment`. Okta's in-page section tabs only change the fragment, so hash-only
+ * navigation yields the same value and the engine can skip refetching.
  *
- * @param url - A tab URL, or `undefined`.
- * @returns The normalized entity URL, or `null` when no URL was given. Falls back
- *   to the raw string if it cannot be parsed.
+ * @returns `null` when no URL was given; the raw string if it cannot be parsed.
  */
 function normalizeEntityUrl(url?: string): string | null {
   if (!url) return null;
@@ -100,23 +93,12 @@ function normalizeEntityUrl(url?: string): string | null {
 }
 
 /**
- * Shared machinery for the side panel's page-context hooks: find the active Okta
- * tab, resolve its origin, delegate entity detection to `loadEntity`, and refetch
- * (debounced) as the user navigates. The per-entity hooks
- * (`useGroupContext`, `useUserContext`, `useOktaPageContext`) are thin wrappers
- * that supply `loadEntity` and rename `data`.
+ * Shared machinery for the side panel's page-context hooks. The per-entity hooks
+ * (`useGroupContext`, `useUserContext`, `useOktaPageContext`) are thin wrappers that
+ * supply `loadEntity` and rename `data`.
  *
- * Same-entity navigation is suppressed only against the last **successful** probe,
- * and a document (re)load always forces a fresh probe — so an `error` state is
- * always recoverable by reloading the Okta tab.
- *
- * @typeParam T - The entity-detection shape produced by `loadEntity` and exposed
- *   as `data`.
- * @param config - Logger scope, initial / comms-failed fallbacks, and the
- *   `loadEntity` fetcher. All fields must be stable per hook instance (they are
- *   effect dependencies).
- * @returns The detected `data` plus connection status, target tab id, error /
- *   loading flags, a `refetch` trigger, and the resolved `oktaOrigin`.
+ * @param config - Every field must be stable per hook instance; they are effect
+ *   dependencies.
  */
 export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabContext<T> {
   const { scope, initialData, commsFailedData, loadEntity, enabled = true } = config;
@@ -135,9 +117,8 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
   // Track in-flight requests so a stale fetch can't clobber a newer one.
   const fetchIdRef = useRef(0);
   // Entity URL (fragment-stripped) of the last *successful* fetch, to skip hash-only
-  // navigation. Latched on success only and cleared on terminal failure: a failed
-  // attempt must never suppress a later event for the same URL, or a disconnect
-  // becomes unrecoverable (a plain tab reload could never heal it).
+  // navigation. Cleared on terminal failure: a failed attempt must never suppress a
+  // later event for the same URL, or a disconnect becomes unrecoverable.
   const lastEntityUrlRef = useRef<string | null>(null);
   // Set when a navigation was observed while suppressed (hidden/disabled) and a
   // catch-up fetch is owed once the hook is enabled + visible again.
@@ -204,12 +185,9 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
           setError(null);
           setData(entity);
         } catch {
-          // Content script not yet listening (page still loading, or the script
-          // was orphaned by an extension reload). Retry with capped exponential
-          // backoff — it usually appears within a second or two. Keep this at
-          // debug: a transient miss that the retry resolves is not noteworthy,
-          // and logging every attempt across the page-context hooks floods the
-          // console.
+          // Content script not yet listening (page still loading, or the script was
+          // orphaned by an extension reload). Retry with capped exponential backoff.
+          // Debug level: a transient miss the retry resolves is not noteworthy.
           if (retryCount < MAX_RETRIES) {
             const delay = Math.min(Math.pow(2, retryCount) * 500, MAX_RETRY_DELAY_MS);
             log.debug('Content script not ready; retrying', {
@@ -220,10 +198,8 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
             return; // Leave loading state until the retry settles.
           }
 
-          // Genuinely unreachable after the full budget. Report honestly rather
-          // than masquerading as connected (which hid a broken session behind a
-          // green dot); the caller can offer a reconnect that reloads the tab.
-          // targetTabId is left set so that reconnect knows which tab to reload.
+          // Unreachable after the full budget. `targetTabId` is left set so a
+          // reconnect affordance knows which tab to reload.
           log.warn('Content script unreachable after retries', { attempts: retryCount + 1 });
           // Terminal failure: drop the latch so the next event for this same URL
           // (typically the user reloading the tab) is allowed through.
@@ -276,11 +252,9 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
       debounceTimer = setTimeout(() => fetchContextRef.current(), DEBOUNCE_MS);
     };
 
-    // Fetch only for a genuine entity change while active + visible; otherwise
-    // record that a resync is owed for when the panel next becomes so.
-    // `force` bypasses the same-entity latch (document reload — a new content
-    // script exists, so re-probing is correct even from a healthy connection);
-    // the enabled/hidden deferral still applies either way.
+    // Fetch only for a genuine entity change while active + visible; otherwise record
+    // that a resync is owed. `force` bypasses the same-entity latch (a document reload
+    // installs a new content script); the enabled/hidden deferral still applies.
     const requestFetch = (nextUrl?: string, force = false) => {
       if (!force && nextUrl && normalizeEntityUrl(nextUrl) === lastEntityUrlRef.current) {
         return; // hash-only / same-page navigation — nothing to refetch
@@ -302,11 +276,9 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
       tab: chrome.tabs.Tab,
     ) => {
       if ((changeInfo.url || changeInfo.status === 'complete') && isOktaUrl(tab.url)) {
-        // A `complete` with no URL change is a document (re)load — e.g. F5 — which
-        // installs a fresh content script. Force past the same-entity latch so a
-        // reload always re-probes (this is the exit path out of `error`). A
-        // hash-only navigation arrives as `{ url }` with no status and stays
-        // suppressed.
+        // A `complete` with no URL change is a document (re)load, which installs a
+        // fresh content script: force past the latch, the exit path out of `error`.
+        // Hash-only navigation arrives as `{ url }` with no status and stays suppressed.
         const isDocumentLoad = changeInfo.status === 'complete' && !changeInfo.url;
         requestFetch(changeInfo.url ?? tab.url, isDocumentLoad);
       }

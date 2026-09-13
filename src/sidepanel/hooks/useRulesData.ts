@@ -2,14 +2,10 @@
  * @module sidepanel/hooks/useRulesData
  * @description Owns the Rules tab's rule list, stats, and load/cache pipeline.
  *
- * Extracted from `RulesTab` during its §7 decomposition. Holds the loaded rules,
- * aggregate stats, API-cost/last-fetch metadata, and loading flag, and exposes
- * `loadRules(force)` (RulesCache-first, then the scheduler-routed fetch) plus a
- * `hydrate` used by the tab to restore persisted state on mount.
- *
- * @remarks §8: the rule fetch now routes through the background scheduler via
- * {@link fetchGroupRulesRequest} (`makeApiRequest`), not a raw
- * `chrome.tabs.sendMessage`.
+ * Holds the loaded rules, aggregate stats, API-cost/last-fetch metadata, and loading
+ * flag, and exposes `loadRules(force)` (RulesCache-first, then the scheduler-routed
+ * fetch through {@link fetchGroupRulesRequest}) plus a `hydrate` the tab uses to restore
+ * persisted state on mount.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,19 +22,13 @@ const log = createLogger('RulesTab');
 const EMPTY_STATS: RuleStats = { total: 0, active: 0, inactive: 0, conflicts: 0 };
 
 /**
- * Strip the caller-scoped `affectsCurrentGroup` flag from rules on their way
- * into the **org-wide** `RulesCache`.
+ * Strip the caller-scoped `affectsCurrentGroup` flag from rules on their way into the
+ * org-wide `RulesCache`.
  *
- * The cache is a single shared slot read by every group (see
- * `useOktaApi/groupDiscovery.ts`, which formats its own writes with
- * `currentGroupId === undefined` for exactly this reason). This load, by
- * contrast, formats for whichever group the panel currently has open — writing
- * those flags into the shared entry would hand every other group a wrong
- * "Current Group" answer for the next 5 minutes. Consumers derive the relation
- * from `groupIds` instead.
- *
- * @param rules - Rules as returned by this load (possibly group-flagged).
- * @returns The same rules with no `affectsCurrentGroup` field.
+ * The cache is a single shared slot read by every group, while this load formats for
+ * whichever group the panel has open; writing those flags into the shared entry would
+ * hand every other group a wrong "Current Group" answer until the TTL expired.
+ * Consumers derive the relation from `groupIds` instead.
  */
 function toOrgWideRules(rules: FormattedRule[] | undefined): FormattedRule[] {
   return (rules ?? []).map(({ affectsCurrentGroup: _scoped, ...rest }) => rest);
@@ -63,9 +53,8 @@ interface UseRulesDataOptions {
    */
   currentGroupId?: string;
   /**
-   * The connected org's origin. Rules reference group ids, and the names that
-   * label them come from the org snapshot, which is scoped by origin (ADR-0040).
-   * Absent, every referenced id renders as an id.
+   * The connected org's origin. The names labelling referenced group ids come from the
+   * origin-scoped org snapshot; absent, every referenced id renders as an id.
    */
   oktaOrigin?: string | null;
 }
@@ -86,9 +75,6 @@ interface UseRulesDataReturn {
 /**
  * Manage the Rules tab's data: the rule list, stats, load-cost metadata, and the
  * cache-first `loadRules` pipeline.
- *
- * @param options - See {@link UseRulesDataOptions}.
- * @returns The rule data plus `loadRules`/`hydrate`.
  */
 export function useRulesData({
   targetTabId,
@@ -103,17 +89,14 @@ export function useRulesData({
   const [isLoading, setIsLoading] = useState(false);
   const { startProgress, updateProgress, completeProgress } = useProgress();
 
-  // §8: own a useOktaApi slice so the rule fetch routes through the scheduler.
+  // Own a useOktaApi slice so the rule fetch routes through the scheduler.
   const { makeApiRequest } = useOktaApi({ targetTabId: targetTabId ?? null });
 
   // `loadRules` closes the success/cache-hit progress bar on a short delay so the
-  // "Loaded N rules" message has time to be read, via a raw `setTimeout` rather
-  // than an effect (it fires from inside an async callback, not in response to a
-  // render). Nothing cancelled that timer if the hook unmounted first — a `Timeout`
-  // firing after teardown called `completeProgress()` into a torn-down `window`.
-  // `mountedRef` + the pending-timer ref close both gaps: the ref lets a re-fetch
-  // clear a still-pending completion from the previous one, and the mounted check
-  // stops the callback from touching context state after unmount.
+  // "Loaded N rules" message has time to be read, via a raw `setTimeout` (it fires from
+  // an async callback, not in response to a render). The pending-timer ref lets a
+  // re-fetch clear a still-pending completion, and `mountedRef` stops the callback from
+  // touching context state after unmount.
   const mountedRef = useRef(true);
   const completeProgressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -161,13 +144,12 @@ export function useRulesData({
       try {
         log.debug('Fetching rules from tab:', targetTabId);
 
-        // Start progress - we don't know total yet, so use indeterminate progress
+        // Total is unknown at this point, so the bar is indeterminate.
         startProgress('Loading Rules', 'Loading group rules...', 1);
 
-        // Track API requests made
         let apiRequestCount = 0;
 
-        // OPTIMIZED: Check global cache first (unless forced refresh)
+        // Check the global cache first, unless this is a forced refresh.
         if (!force) {
           const cached = await RulesCache.get();
           if (cached) {
@@ -197,11 +179,10 @@ export function useRulesData({
           setStats(response.stats || EMPTY_STATS);
           setLastFetchTime(new Date().toISOString());
 
-          // OPTIMIZED: Populate global cache for other components to use. The
-          // raw rules come from the same single fetch as the formatted ones, so
-          // raw-rule consumers (rule-impact analysis) are served from this cache
-          // instead of re-paginating /api/v1/groups/rules. The entry is org-wide,
-          // so this load's group-scoped flags are stripped first ({@link toOrgWideRules}).
+          // Populate the global cache: the raw rules come from the same fetch as the
+          // formatted ones, so raw-rule consumers are served from here instead of
+          // re-paginating `/api/v1/groups/rules`. The entry is org-wide, so this load's
+          // group-scoped flags are stripped first ({@link toOrgWideRules}).
           await RulesCache.set(
             toOrgWideRules(response.rules),
             response.rawRules || [],
@@ -209,8 +190,7 @@ export function useRulesData({
             response.conflicts || [],
           );
 
-          // Calculate actual API cost based on response metadata
-          // The content script makes 1 request for rules fetch
+          // API cost from the response metadata: the rules fetch is one request.
           apiRequestCount = 1;
           setApiCost(apiRequestCount);
 
@@ -220,7 +200,7 @@ export function useRulesData({
             apiCost: apiRequestCount,
           });
 
-          // Complete progress after a short delay to show success message
+          // Delay completion so the success message is readable.
           scheduleCompleteProgress(1000);
         } else {
           onError(response.error || 'Failed to fetch rules');

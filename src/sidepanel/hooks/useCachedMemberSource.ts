@@ -2,15 +2,11 @@
  * @module sidepanel/hooks/useCachedMemberSource
  * @description Read-only subscription to a group's cached member-source breakdown.
  *
- * The deliberate counterpart to
- * {@link module:sidepanel/hooks/useGroupSource}: that hook *computes* the
- * manual-vs-rule split (an expensive, explicitly gated paginated member read);
- * this one only ever *reads* what has already been computed and re-renders when
- * it lands.
- *
- * It takes no `targetTabId` and imports no API surface, so a consumer — every row
- * in a 5000-group list — structurally cannot trigger a fetch. That is the whole
- * point: rendering a meter must never cost a request.
+ * The counterpart to {@link module:sidepanel/hooks/useGroupSource}, which
+ * computes the manual-vs-rule split behind an explicit gate. This hook only reads
+ * what has already been computed. It takes no `targetTabId` and imports no API
+ * surface, so a consumer — every row in a 5000-group list — structurally cannot
+ * trigger a fetch.
  */
 
 import { useEffect, useState } from 'react';

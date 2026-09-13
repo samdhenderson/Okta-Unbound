@@ -1,25 +1,16 @@
 /**
  * @module sidepanel/export/snapshot
  * @description The read-only view of the org snapshot a snapshot-sourced
- * descriptor is handed (ADR-0065 §3).
+ * descriptor is handed.
  *
- * **A snapshot source reads; it never syncs.** This view is deliberately the
- * narrowest projection of `useOrgEntityIndex`'s handles that a join can work
- * from: the stored rows, the record ids for the one collection whose key carries
- * meaning, and the four read-state fields
- * {@link module:sidepanel/components/home/orgFigures.figureStatus} classifies a
- * collection with. It exposes **no `sync`**, so an export cannot issue a request,
- * mount a listener, or trigger a top-up even by accident —
+ * A snapshot source reads; it never syncs. The view exposes no `sync`, so an
+ * export cannot issue a request, mount a listener, or trigger a top-up —
  * {@link module:sidepanel/hooks/useOrgFigures} keeps sole ownership of the one
- * top-up a mount is allowed to spend (ADR-0040).
+ * top-up a mount may spend.
  *
- * Rows are typed `unknown` on purpose. Cached Okta responses sit in plaintext
- * IndexedDB and a round-trip through disk makes nothing trustworthy, so a
- * descriptor validates them with `parseOktaList` before reading a field
- * (ADR-0006, ADR-0065 §4). Typing them here would hand a descriptor a shape
- * nobody checked.
- *
- * This module logs nothing.
+ * Rows are typed `unknown` on purpose: they are cached Okta responses from
+ * plaintext IndexedDB, so a descriptor validates them with `parseOktaList`
+ * before reading a field. This module logs nothing.
  */
 
 import type { FigureSource } from '../components/home/orgFigures';
@@ -35,13 +26,13 @@ export interface SnapshotCollection {
   records: readonly { id: string }[];
   /** `true` until the first IndexedDB read for the current org resolves. */
   isReading: boolean;
-  /** Whether the last walk for this collection finished (ADR-0040 §7). */
+  /** Whether the last walk for this collection finished. */
   complete: boolean;
   /** Epoch millis of the last completed full walk, or `null` when never. */
   lastFullWalkAt: number | null;
   /** Message from the last failed sync, or `null`. */
   error?: string | null;
-  /** HTTP status of the most recent sync attempt, or `null` (D-068). */
+  /** HTTP status of the most recent sync attempt, or `null`. */
   status?: number | null;
 }
 
@@ -58,13 +49,9 @@ export interface OrgSnapshotView {
 }
 
 /**
- * Project a collection onto the completeness vocabulary `resolveCount` speaks.
- *
- * The same projection `useHomeReports` makes, so a report's number on Home and
- * the same report's export cannot disagree about whether a collection was read.
- *
- * @param collection - The mounted collection.
- * @returns The {@link FigureSource} for it.
+ * Project a collection onto the completeness vocabulary `resolveCount` speaks —
+ * the same projection `useHomeReports` makes, so a report's number on Home and
+ * its export cannot disagree about whether a collection was read.
  */
 export function collectionSource(collection: SnapshotCollection): FigureSource {
   return {

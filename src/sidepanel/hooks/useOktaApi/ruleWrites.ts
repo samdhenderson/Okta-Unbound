@@ -1,32 +1,21 @@
 /**
  * @module hooks/useOktaApi/ruleWrites
- * @description Group-rule write operations for consolidation (Feature A4).
+ * @description Group-rule write operations: create, read-raw, delete, and
+ * (de)activate, with create/read responses zod-validated at the boundary.
  *
- * Create / read-raw / delete / (de)activate group rules, all through the
- * rate-limited scheduler path (following the `suspendUser` pattern). Responses
- * from the create/read paths are validated with zod at the boundary (ADR-0006)
- * so a shape change surfaces as a clear error rather than a bad write downstream.
+ * This layer is transport **plus one cache effect**: every operation here that
+ * changes a rule in Okta drops the org-wide {@link RulesCache} entry, so no
+ * caller can forget. That cache is a single 5-minute-TTL snapshot of the whole
+ * rule inventory and is wrong the instant any rule changes, so the invariant
+ * belongs to the write rather than to a caller's flow (`D-089`, `D-095`).
  *
- * ## This layer is transport **plus one cache effect** (ADR-0064)
+ * Two consequences before adding an operation:
  *
- * It used to be pure transport over {@link CoreApi}, and its doc said so. It is
- * not any more, deliberately: **every operation here that changes a rule in Okta
- * drops the org-wide {@link RulesCache} entry**, so a caller cannot forget. That
- * cache is a single global `chrome.storage.local` slot holding a 5-minute TTL
- * snapshot of the whole rule inventory, and it is wrong the instant any rule is
- * created, deleted, activated or deactivated — the invariant is a property of
- * the write, not of any one caller's flow. Three hooks were re-deriving it and
- * two of them got it wrong (`D-089`, `D-095`), which is the argument ADR-0064
- * records for putting the effect here rather than above.
- *
- * Two consequences worth knowing before adding an operation:
- *
- * - **A read never invalidates.** `getRawGroupRule` is a `GET` and leaves the
- *   entry alone.
- * - **Invalidation follows the *write*, not the returned result.** A create
- *   whose response fails zod validation returns `success: false`, but the rule
- *   exists in Okta, so the snapshot is dropped anyway. A write the transport
- *   rejected changed nothing and drops nothing.
+ * - **A read never invalidates.** `getRawGroupRule` leaves the entry alone.
+ * - **Invalidation follows the *write*, not the returned result.** A create whose
+ *   response fails validation returns `success: false`, but the rule exists in
+ *   Okta, so the snapshot is dropped anyway. A write the transport rejected
+ *   changed nothing and drops nothing.
  */
 
 import type { CoreApi } from './core';
@@ -59,13 +48,9 @@ export interface RuleWriteOperations {
 }
 
 /**
- * Drop the org-wide rule snapshot after a write that landed in Okta.
- *
- * Never lets a cache problem turn a successful write into a failed one:
- * `RulesCache.clear` reports its own storage failures and resolves, but a
- * rejection here would otherwise propagate out of the write and be read by the
- * caller as "the rule was not created". A stale snapshot is the lesser fault,
- * and it expires on its own within the TTL.
+ * Drop the org-wide rule snapshot after a write that landed in Okta. Swallows
+ * failures: a rejection here would propagate out of the write and read as "the
+ * rule was not created", and a stale snapshot expires within the TTL anyway.
  */
 async function invalidateRuleSnapshot(): Promise<void> {
   try {
@@ -79,8 +64,7 @@ async function invalidateRuleSnapshot(): Promise<void> {
  * Build the group-rule write operations.
  *
  * Every returned operation that mutates a rule also invalidates the org-wide
- * {@link RulesCache} when the write reached Okta — see the module note and
- * ADR-0064.
+ * {@link RulesCache} when the write reached Okta — see the module note.
  *
  * @param coreApi - Shared transport surface (see {@link CoreApi}).
  * @returns Create/read/delete/(de)activate rule operations.

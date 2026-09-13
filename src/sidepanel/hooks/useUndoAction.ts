@@ -1,42 +1,22 @@
 /**
  * @module sidepanel/hooks/useUndoAction
- * @description The extension's first undo **executor** — for profile writes only.
+ * @description The undo executor for profile writes — the one action type,
+ * {@link UpdateUserProfileMetadata}, that can be put back.
  *
- * `UndoAction.status` has carried `'undone'` since the history type was written
- * and nothing ever set it: the panel recorded what it did and offered no way
- * back. This hook is the first thing that can put a value back, and it is
- * deliberately narrow — one action type, {@link UpdateUserProfileMetadata}.
+ * Okta has no rollback, so an undo is a new forward write that sets the prior
+ * values. It can fail like any other write; it earns its own history entry, linked
+ * to the original through `metadata.undoOfActionId` and back through
+ * `undoneByActionId`; and it runs only if the attribute is still what the original
+ * write set, so every undo re-reads the user first and refuses on drift.
  *
- * ## Undo is a forward write, not a rollback
+ * The drift check asks "is it still what we wrote?", never "does it still differ
+ * from before?" — the second would wave through an attribute a third party had
+ * already set back to the old value. It compares through {@link toDisplay}, the
+ * stringifier the editor and the capture both used, so `5` and `'5'` cannot
+ * disagree and refuse a valid undo.
  *
- * Okta has no rollback. "Undoing" a profile edit means issuing a *new* write
- * that sets the prior values, which has three consequences the UI must not hide:
- *
- * - It can fail, exactly like any other write.
- * - It earns **its own history entry**, linked to the original through
- *   `metadata.undoOfActionId` (and back through the original's
- *   `undoneByActionId`). Nothing is erased.
- * - It is only safe if the attribute is *still what we wrote*. Between the
- *   original edit and the undo, an admin, an HR import or a directory sync may
- *   have changed the same attribute; writing the old value over that would
- *   silently revert someone else's change. So every undo re-reads the user first
- *   and refuses on drift.
- *
- * ## Drift asks "is it still what we wrote?"
- *
- * Not "does it still differ from before?". Those come apart in the case that
- * matters: a third party sets the attribute back to its old value. The second
- * question would answer "no difference, nothing to do" and the undo would look
- * like a no-op success; the first correctly reports that the value we wrote is
- * gone and someone else owns the attribute now. The comparison uses
- * {@link toDisplay} — the same stringifier the editor and the capture used, so
- * `5` and `'5'` cannot disagree and refuse a valid undo.
- *
- * ## Logging
- *
- * Attribute names and values are tenant PII. Nothing here logs one: ids, counts
- * and outcomes only. `UndoOutcome`'s `attributeNames` exists to be *rendered*,
- * never to be logged, and no message string is ever built from a value.
+ * Attribute names and values are tenant PII: nothing here logs one, and
+ * `UndoOutcome.attributeNames` exists to be rendered, never logged.
  */
 
 import { useCallback, useState } from 'react';
@@ -55,13 +35,10 @@ const log = createLogger('useUndoAction');
 /**
  * Why each non-profile action type cannot be undone, as a sentence the UI shows.
  *
- * **This is a `Record`, not a `switch` with a `default:`, and that is the whole
- * point.** A `default:` arm would silently absorb the ninth `ActionType` someone
- * adds, quietly classifying a brand-new mutating operation as "not undoable"
- * with a generic apology — and no one would find out. Keyed on
- * `Exclude<ActionType, 'UPDATE_USER_PROFILE'>`, adding a member to `ActionType`
- * instead breaks the build here until a human writes down what undoing it would
- * mean. The compile error is the review.
+ * A `Record` keyed on `Exclude<ActionType, 'UPDATE_USER_PROFILE'>`, never a
+ * `switch` with a `default:`: a default arm would silently classify a newly added
+ * mutating operation as "not undoable". Adding an `ActionType` member breaks the
+ * build here until someone writes down what undoing it would mean.
  */
 const NOT_UNDOABLE: Record<Exclude<ActionType, 'UPDATE_USER_PROFILE'>, string> = {
   REMOVE_USER_FROM_GROUP:
@@ -101,12 +78,11 @@ const NOTHING_CAPTURED =
   'No previous values were captured for this edit, so there is nothing to restore.';
 
 /**
- * The outcome of an undo attempt.
- *
- * Five outcomes rather than a boolean because they call for five different
- * things from the admin: nothing (`not-undoable`), a look at who else edited the
- * user (`drifted`), a refresh (`already-undone`), a retry (`failed`), or a note
- * that some attributes were left alone (`undone` with `skipped > 0`).
+ * The outcome of an undo attempt. Five cases rather than a boolean because each
+ * calls for something different from the admin: nothing (`not-undoable`), a look at
+ * who else edited the user (`drifted`), a refresh (`already-undone`), a retry
+ * (`failed`), or a note that some attributes were left alone (`undone` with
+ * `skipped > 0`).
  */
 export type UndoOutcome =
   /** The restoring write landed. `skipped` counts attributes whose prior value was never captured. */
@@ -115,8 +91,8 @@ export type UndoOutcome =
   | { kind: 'not-undoable'; reason: string }
   /**
    * At least one attribute is no longer what the original write set, so undoing
-   * would overwrite someone else's change. **Names only** — a value never leaves
-   * this hook in a string, because a constructed message eventually reaches a log.
+   * would overwrite someone else's change. Names only: a value never leaves this
+   * hook in a string.
    */
   | { kind: 'drifted'; attributeNames: readonly string[] }
   /** The entry was already undone; nothing was requested from Okta. */
@@ -127,12 +103,9 @@ export type UndoOutcome =
 /** Options for {@link useUndoAction}. */
 export interface UseUndoActionOptions {
   /**
-   * Tab hosting the live Okta session every request is scoped to.
-   *
-   * Accepts `null` as well as `undefined` so a caller holding the panel's
-   * `number | null` context value and one holding an optional prop can both pass
-   * it straight through; it is normalised to the facade's `number | null` here
-   * rather than at every call site.
+   * Tab hosting the live Okta session every request is scoped to. Accepts `null` as
+   * well as `undefined`, and normalises to the facade's `number | null` here rather
+   * than at every call site.
    */
   targetTabId: number | null | undefined;
 }
@@ -151,12 +124,10 @@ export interface UseUndoActionReturn {
 
 /**
  * A captured change that still has its prior state, with the optionality gone.
- *
  * `CapturedAttribute` types `beforeDisplay`/`beforeRaw` as optional because they
- * are **absent** — not empty — when the capture policy dropped an over-cap value.
- * Narrowing to this shape once, at the filter, is what lets the rest of the hook
- * use them without a `!` or a `?? ''` that would turn "not captured" into "was
- * empty".
+ * are absent, not empty, when the capture policy dropped an over-cap value.
+ * Narrowing once at the filter keeps a `?? ''` from turning "not captured" into
+ * "was empty".
  */
 interface RestorableChange {
   name: string;
@@ -295,11 +266,10 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
         }));
 
         if (result.kind !== 'saved') {
-          // `'unknown'` means the write may well have applied — so it is
-          // recorded, as `'partial'`, exactly as an unconfirmed original write
-          // is. What we must *not* do is mark the original undone: we cannot
-          // state that. `'failed'` is recorded nowhere, because Okta answered
-          // and nothing changed.
+          // `'unknown'` means the write may have applied, so it is recorded as
+          // `'partial'` — but the original is not marked undone, because that
+          // cannot be stated. `'failed'` is recorded nowhere: Okta answered and
+          // nothing changed.
           if (result.kind === 'unknown') {
             await logProfileUpdateAction(
               metadata.userId,
@@ -317,16 +287,10 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
           return { kind: 'failed', error: result.error };
         }
 
-        // 4 THEN 5, AND THE ORDER IS LOAD-BEARING.
-        //
-        // `logProfileUpdateAction` and `markActionUndone` are both
-        // read-modify-write cycles over the same `chrome.storage.local` key.
-        // Reversed, `markActionUndone` would write the flag, and then
-        // `logProfileUpdateAction` — whose `getUndoHistory()` read happened
-        // before that write — would save its stale copy of the history back over
-        // the top, silently clobbering the `'undone'` status it had just set.
-        // Awaiting the log first means the mark reads a history that already
-        // contains the new entry. There is a test pinning this order.
+        // 4 then 5, and the order is load-bearing: both are read-modify-write
+        // cycles over the same `chrome.storage.local` key. Reversed,
+        // `logProfileUpdateAction` would save its stale copy of the history over
+        // the `'undone'` flag `markActionUndone` had just set. A test pins this.
         const entry = await logProfileUpdateAction(
           metadata.userId,
           metadata.userLogin,

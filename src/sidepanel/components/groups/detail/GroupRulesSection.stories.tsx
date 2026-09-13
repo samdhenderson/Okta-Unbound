@@ -55,8 +55,7 @@ const meta = {
       description: {
         component:
           'The two rule relationships a group can have, listed separately: rules that **assign members into** it, and rules that merely **consult** it in a condition. Those are opposite facts, so they never share a count.\n\n' +
-          'Each row is the same `RuleCard` the Rules tab renders, and pressing it deep-links to that rule’s detail rung. Under the row sits a read-only **When** line carrying the condition expression, so "what does that rule actually say?" is answered without leaving the Group tab (I-031). Group ids inside the expression resolve to named badges through the shared `RuleExpressionText`.\n\n' +
-          'The section wires **no write verb at all** — it cannot activate, deactivate or create a rule, and it renders no control that would pretend otherwise (ADR-0039). Each list carries its own loading, empty and error state.',
+          'Each row is the same `RuleCard` the Rules tab renders, with a read-only **When** line carrying the condition beneath it. The section wires no write verb at all, and renders no control that would pretend otherwise.',
       },
     },
   },
@@ -102,16 +101,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * Both relationships populated. Every row states its condition in place; the second
- * assigning rule and the referencing rule resolve a group id to a named badge.
- */
+/** Both relationships populated, with two rules resolving a group id to a named badge. */
 export const Default: Story = {};
 
-/**
- * A single rule whose condition reads a group by id. The **When** line is the whole
- * point: the expression is on screen without a press and without a tab change.
- */
+/** Pressing a row deep-links that rule into the Rules tab. */
+export const OpeningARule: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    const rows = canvas.getAllByRole('button', { name: 'Open rule in the Rules tab' });
+    await userEvent.click(rows[0]);
+    await expect(args.onNavigateToRule).toHaveBeenCalledWith('0prFAKE1');
+  },
+};
+
+/** A single rule whose condition reads a group by id — the **When** line shows it without a press. */
 export const ConditionInPlace: Story = {
   args: {
     assigningRules: [assigningRules[1]],

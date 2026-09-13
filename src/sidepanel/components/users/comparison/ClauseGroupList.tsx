@@ -2,38 +2,19 @@
  * @module sidepanel/components/users/comparison/ClauseGroupList
  * @description The groups a failing `isMemberOf*` clause names, rendered per polarity.
  *
- * Extracted from {@link module:sidepanel/components/users/comparison/CauseWorklistRow}
- * so both files stay under the ~300-line component bar. Pure: no I/O, no logging.
+ * Pure: no I/O, no logging. The two polarities are **not** mirror images. A
+ * positive clause failed because none of its groups matched, so every candidate
+ * is listed and satisfied entries are marked rather than hidden. A negated clause
+ * failed because one did match, so only the memberships the user actually holds
+ * are shown and the rest of the excluded set is counted.
  *
- * ## The two polarities are not mirror images
+ * Each entry's name/satisfied unit is the shared `GroupReferenceChip`, so a group
+ * named here reads identically on the full clause checklist. This module owns the
+ * polarity heading, the preview limit, and the "blocking"/"already in" words —
+ * stated, never carried by colour alone.
  *
- * A **positive** clause (`isMemberOfAnyGroup(a, b, c)`) failed because *none* of
- * its groups matched, so every candidate is worth listing — that is what makes
- * "it wanted any one of these and you have none" legible. Satisfied entries are
- * marked rather than hidden, so a partially-satisfied list cannot be misread as
- * "all of these are missing".
- *
- * A **negated** clause (`!isMemberOfAnyGroup(…)`) failed because one *did* match.
- * A real rule may exclude twenty groups of which the user is in one, so listing
- * all twenty buries the only actionable fact. Only the memberships they actually
- * hold are shown; the rest are counted and tucked behind a disclosure.
- *
- * ## Each entry is a ledger group-reference chip
- *
- * The name/copy/satisfied-glyph unit of each entry is
- * {@link module:sidepanel/components/shared/GroupReferenceChip} — the same chip
- * {@link module:sidepanel/components/shared/ClauseLedgerClause} renders beneath a
- * leaf clause, so a group named here and a group named on the full clause
- * checklist read identically. This component keeps what is genuinely its own:
- * the polarity heading, the preview limit and expand control, and the
- * "blocking" / "already in" words and background tint that state — never by
- * colour alone — which entry is the actionable one.
- *
- * ## Security
- *
- * Group names and ids are untrusted, end-user-controllable tenant data. Rendered
- * through React's escaping — never `dangerouslySetInnerHTML` — and never logged;
- * this module logs nothing.
+ * Group names and ids are untrusted tenant data: rendered through React's
+ * escaping, never logged.
  */
 import React, { useState } from 'react';
 import { Button, GroupReferenceChip } from '../../shared';
@@ -71,11 +52,7 @@ export interface ClauseGroupListProps {
   renderGroupAction?: (reference: ClauseGroupReference) => React.ReactNode;
 }
 
-/**
- * The prerequisite or disqualifying groups behind a failing clause.
- *
- * @param props - See {@link ClauseGroupListProps}.
- */
+/** The prerequisite or disqualifying groups behind a failing clause. */
 const ClauseGroupList: React.FC<ClauseGroupListProps> = ({
   references,
   requirement,
@@ -123,9 +100,8 @@ const ClauseGroupList: React.FC<ClauseGroupListProps> = ({
       {hiddenCount > 0 &&
         (requirement === 'non-member' ? (
           // Never expandable in place: the other entries are groups the user is
-          // NOT in, which is context rather than a finding. Stating the count is
-          // the honest middle ground between hiding it and burying the one row
-          // that matters under nineteen that do not.
+          // NOT in, which is context rather than a finding. The count states it
+          // without burying the one row that matters.
           <p className="mt-1 text-xs text-neutral-500">
             The rule excludes {hiddenCount} other {hiddenCount === 1 ? 'group' : 'groups'} {who} is
             not in.

@@ -2,26 +2,18 @@
  * @module sidepanel/hooks/useGroupSource
  * @description Loads the "why does this group exist?" insight for one group.
  *
- * Two tiers, mirroring the MFA scan's cheap-then-gated pattern: opening a group
- * loads its feeding rules (cheap, cache-backed); the manual-vs-rule member split
- * is an opt-in analysis that fetches the group's members (one paginated read) and
- * classifies each with the shared membership heuristic. Read-only.
+ * Two tiers, read-only: opening a group loads its feeding rules (cheap,
+ * cache-backed); the manual-vs-rule member split is an opt-in analysis that
+ * paginates the group's members and classifies each with the shared membership
+ * heuristic.
  *
- * This is the **only** place a member-source breakdown is computed. Each result
- * is banked in {@link module:sidepanel/cache/memberSourceCache} so cheap,
- * fetch-less consumers — every row's compact meter in the groups list — can show
- * the split without paying for it again.
+ * The only place a member-source breakdown is computed. Each result is banked in
+ * {@link module:sidepanel/cache/memberSourceCache} so the groups list's row meters
+ * cost nothing. Both halves read through a cache — `RulesCache` for the rules,
+ * `['groupMembers', groupId]` for the members — so re-opening a group is free.
  *
- * `open` is a lifecycle event, not a refresh — it resets the member analysis with
- * the rules. When only the rules changed (an admin created a feeding rule from
- * this rung), `refreshRules` reloads that half alone and leaves the paid-for
- * member walk standing.
- *
- * Both halves of the analysis read through a cache, so re-opening the same group
- * costs nothing: the rules half is served by `RulesCache` inside
- * {@link module:hooks/useOktaApi/groupDiscovery}, and the member half by the
- * shared entity cache under `['groupMembers', groupId]` — the same key
- * `GroupOverview` and {@link module:sidepanel/hooks/useGroupMembersCache} use.
+ * `open` is a lifecycle event, not a refresh: it resets the member analysis along
+ * with the rules. `refreshRules` reloads the rules half alone.
  */
 
 import { useCallback, useRef, useState } from 'react';
@@ -49,16 +41,9 @@ export type SourceStatus = 'idle' | 'loading' | 'done' | 'error';
 /**
  * A rule whose `assignUserToGroups` targets the open group.
  *
- * **The full display model, not a narrowing of it.** `getGroupRulesForGroup`
- * already returns `FormattedRule[]` — the exact shape `RuleCard` renders — and
- * this hook used to copy four fields off each one and drop the rest, so the Group
- * Detail Rules tab could only ever show a name and a status and had to send the
- * reader to the Rules tab to see the rule itself. Keeping the whole object costs
- * nothing: it is the same objects, from the same response.
- *
- * `userAttributes` is what feeds the attribute→rules reverse index built by
- * {@link module:shared/rules/groupAttributeIndex}; it is required on
- * `FormattedRule` (empty when the rule reads none), where it was optional here.
+ * The full `FormattedRule` display model, not a narrowing of it: it is what
+ * `getGroupRulesForGroup` already returns and what `RuleCard` renders, so the
+ * group rung can show the rule itself rather than a name and a status.
  */
 export type FeedingRule = FormattedRule;
 
@@ -75,14 +60,12 @@ export interface UseGroupSourceReturn {
   /** Status of the (gated) member analysis. */
   memberStatus: SourceStatus;
   /**
-   * Per-member source facts for the analyzed roster, or `null` before the
-   * analysis has run. Computed from the same members and rules as
-   * {@link UseGroupSourceReturn.breakdown} and sharing its verdict, so a meter
-   * drawn from the counts and a list filtered through this index cannot
-   * disagree about who is in which bucket.
-   *
-   * Held in state rather than banked in `memberSourceCache`: that cache serves
-   * the groups list's compact row meters, which have no use for a per-user map.
+   * Per-member source facts for the analyzed roster, or `null` before the analysis
+   * has run. Computed from the same members and rules as
+   * {@link UseGroupSourceReturn.breakdown} and sharing its verdict, so the meter
+   * and a list filtered through this index cannot disagree. Held in state rather
+   * than in `memberSourceCache`, which serves row meters that have no use for a
+   * per-user map.
    */
   memberSourceIndex: MemberSourceIndex | null;
   /** Error message for whichever step failed. */
@@ -90,24 +73,18 @@ export interface UseGroupSourceReturn {
   /** Open the insight for a group and load its feeding rules. */
   open: (group: GroupSummary) => void;
   /**
-   * Reload **only** the feeding rules for the group already open, leaving the
-   * member-source analysis exactly as it stands.
+   * Reload only the feeding rules for the group already open, leaving the
+   * member-source analysis as it stands.
    *
-   * This exists because {@link UseGroupSourceReturn.open} is not a refresh: it
-   * resets `breakdown`, `memberSourceIndex` and `memberStatus`, so using it to
-   * pick up a rule the admin just created would silently discard a member walk
-   * they already paid for (`ceil(N/200)` scheduled requests). A rules write
-   * changes the rules, not the roster, so nothing about the analysis is stale —
-   * and this reload does not touch it.
+   * {@link UseGroupSourceReturn.open} is not a refresh — it resets `breakdown`,
+   * `memberSourceIndex` and `memberStatus` — so using it to pick up a rule the
+   * admin just created would discard a member walk they already paid for. A rules
+   * write changes the rules, not the roster.
    *
-   * A no-op while the hook holds no group, which is also the guard for a create
-   * that resolves after the reader closed or left the group. Late responses are
-   * dropped by the same `runIdRef` check every other load in this hook uses.
-   *
-   * One cache-backed `getGroupRulesForGroup`, through the scheduler like every
-   * other call here. It sees the new rule because the write itself dropped the
-   * org-wide `RulesCache` snapshot (ADR-0064) — this reload cooperates with that
-   * invalidation rather than repeating it.
+   * One cache-backed `getGroupRulesForGroup`; it sees the new rule because the
+   * write itself dropped the org-wide `RulesCache` snapshot. A no-op while the hook
+   * holds no group, and late responses are dropped by the same `runIdRef` check
+   * every other load here uses.
    */
   refreshRules: () => void;
   /**
@@ -118,11 +95,8 @@ export interface UseGroupSourceReturn {
   analyzeMembers: () => void;
   /**
    * Recompute the split from a roster that just changed, without touching Okta.
-   *
-   * `breakdown` is React state, so invalidating the cache after a membership
-   * write is not enough on its own — the meter would keep showing pre-mutation
-   * counts for as long as the view stayed mounted. Pure recompute, no request.
-   * A no-op before any analysis has run.
+   * `breakdown` is React state, so invalidating the cache after a membership write
+   * is not enough on its own. A no-op before any analysis has run.
    */
   resummarize: (members: OktaUser[]) => void;
   /** Close and reset. */
@@ -197,15 +171,11 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     if (!group) return;
     const runId = runIdRef.current;
 
-    // Announce `loading` only when there is nothing on screen to preserve.
-    // `GroupRulesSection` renders its spinner *instead of* the list, so a
-    // refresh over a populated pane would blank every row — and the inline
-    // condition blocks under them (I-031) — for the duration of the reload.
-    // The reader just pressed a verb on this pane; the list flinching away is
-    // the opposite of the continuity this reload exists to provide. The
-    // empty-state case, which is the one that prompts the create verb in the
-    // first place, still shows the spinner: there the empty message is what
-    // gets replaced, and holding it would read as "the rule did not land".
+    // Announce `loading` only when there is nothing on screen to preserve:
+    // `GroupRulesSection` renders its spinner instead of the list, so a refresh
+    // over a populated pane would blank every row (I-031). The empty-state case
+    // still shows the spinner — holding the empty message would read as "the rule
+    // did not land".
     if (feedingRules.length === 0) setRulesStatus('loading');
 
     getGroupRulesForGroup(group.id)
@@ -228,27 +198,20 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     setMemberStatus('loading');
     setError(null);
 
-    // The member walk is the expensive half (`ceil(N/200)` scheduled requests),
-    // so it goes through the shared entity cache exactly like every other
-    // expensive entity read: a fresh entry is served with no network call, and
-    // two analyses started concurrently for the same group coalesce onto one
-    // walk. The key and value shape are deliberately identical to
-    // `useGroupMembersCache.fetchMembers` and `GroupOverview` — one `OktaUser[]`
-    // per group, default 5-minute TTL — so members loaded anywhere in the panel
-    // serve this analysis too. Do not give this key a bespoke TTL or shape.
+    // The member walk is the expensive half (`ceil(N/200)` scheduled requests), so
+    // it goes through the shared entity cache: a fresh entry costs no network call,
+    // and concurrent analyses of one group coalesce onto one walk. The key and
+    // value shape match `useGroupMembersCache.fetchMembers` and `GroupOverview` —
+    // one `OktaUser[]` per group, default TTL — so members loaded anywhere serve
+    // this analysis too. Do not give this key a bespoke TTL or shape.
     //
-    // Membership mutations now invalidate this key on every write path:
-    // `createGroupMemberOperations` reports each successful add/remove to
-    // `useOktaApi`, which drops `['groupMembers', groupId]`. The derived
-    // `['memberSource', groupId]` breakdown goes with it, because
-    // `memberSourceCache` registers it as derived from this key and `invalidate`
-    // cascades. The meter above a mutation therefore reflects it immediately
-    // rather than holding a pre-mutation count until the TTL lapses.
+    // Every membership write invalidates `['groupMembers', groupId]`, and the
+    // derived `['memberSource', groupId]` breakdown cascades with it, so the meter
+    // above a mutation reflects it immediately.
     Promise.all([
       getOrFetch(cacheKeys.groupMembers(group.id), () =>
-        // `memberCount` rode in free on the groups listing's `expand=stats`, so
-        // the walk's exact page count is already known — no probe request is
-        // spent to learn what the bar is about to show (ADR-0060 §1).
+        // `memberCount` rides in free on the groups listing's `expand=stats`, so
+        // the walk's page count is known without spending a probe request.
         getAllGroupMembers(group.id, { memberCount: group.memberCount }),
       ),
       getGroupRulesForGroup(group.id),
@@ -262,10 +225,9 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
           rules,
         );
         setBreakdown(summary);
-        // Deliberately **not** banked in `memberSourceCache`: that cache exists
-        // so the groups list's compact row meters are free, and a row meter has
-        // no use for a per-user map. Keeping it in state alone also keeps the
-        // cached payload small — this is one entry per member, not four counters.
+        // Not banked in `memberSourceCache`: that cache serves the groups list's
+        // compact row meters, which have no use for a per-user map, and keeping it
+        // out holds the cached payload to four counters per group.
         setMemberSourceIndex(
           buildMemberSourceIndex(
             { id: group.id, name: group.name, type: group.type },
@@ -288,15 +250,9 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
 
   /**
    * Recompute the split from a roster that just changed, without touching Okta.
-   *
-   * `breakdown` is React state, so invalidating the *cache* after a membership
-   * write is not enough on its own: the meter rendered directly above the Members
-   * section would keep showing pre-mutation counts for as long as the view stayed
-   * mounted. Since `summarizeMemberSources` is pure and the rules from the last
-   * analysis are still in hand, the honest answer is free — no re-walk of the
-   * group's members, no extra request.
-   *
-   * A no-op before any analysis has run: there is no split on screen to correct.
+   * `summarizeMemberSources` is pure and the last analysis's rules are still in
+   * hand, so the corrected answer costs no request. A no-op before any analysis has
+   * run.
    *
    * @param members - The group's roster after the write.
    */

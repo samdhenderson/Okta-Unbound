@@ -1,28 +1,19 @@
 /**
  * Tests for {@link useUsersTabProfileEdit} — the Users tab's profile-edit wiring.
  *
- * The hook composes three tested hooks and adds four decisions of its own. Those
- * decisions are what this file pins, in order of how badly getting them wrong
- * would hurt:
+ * The hook composes three tested hooks and adds four decisions this file pins:
  *
- * - **`'unknown'` is a `warning`, never a `danger`.** A non-GET is never retried,
- *   so a transport error means the write may have applied. Calling that "failed"
- *   is a false statement about somebody's directory — and no Undo may be offered
- *   for a write we cannot confirm happened.
- * - **A confirmed save lifts the refreshed user and offers Undo.** There is no
- *   `user` cache key, so a missing lift leaves the pane showing values Okta no
- *   longer has. The Undo comes from reading the history entry `confirmSave` just
- *   wrote, and every guard on that read is a reason not to offer the button.
- * - **Drift is reported by name only.** Never a value; the same rule
- *   `useUndoAction` keeps, because a constructed message eventually reaches a log.
- * - **Edit is offered only when something is editable**, decided through the real
- *   `attributeEditability` gate — with the locked-verdict-wins tie-break
- *   `useProfileEdit` uses for a duplicated attribute name.
+ * - **`'unknown'` is a `warning`, never a `danger`**, and offers no Undo — a
+ *   non-GET is never retried, so the write may have applied.
+ * - **A confirmed save lifts the refreshed user and offers Undo**, read back
+ *   from the history entry `confirmSave` just wrote.
+ * - **Drift is reported by name only**, never a value.
+ * - **Edit is offered only when something is editable**, through the real
+ *   `attributeEditability` gate and its locked-verdict-wins tie-break.
  *
  * The three composed hooks are mocked at their own module boundary so an outcome
- * can be declared rather than staged through a write; `attributeEditability` is
- * deliberately **not** mocked, because "is the Edit button offered?" is only
- * worth asserting against the real gate.
+ * can be declared; `attributeEditability` is not mocked, because "is the Edit
+ * button offered?" is only worth asserting against the real gate.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
@@ -308,9 +299,8 @@ describe('confirming a save', () => {
     });
 
     expect(refreshed).toHaveLength(1);
-    // The user the write produced, not the one the render closed over. Rules are
-    // evaluated against attributes, so a reload classifying the old profile
-    // fetches the right groups and then calls none of them rule-fed.
+    // The user the write produced, not the one the render closed over: rules are
+    // evaluated against attributes, so the old profile misclassifies every row.
     expect(refreshed[0]).toBe(user);
   });
 
@@ -323,9 +313,8 @@ describe('confirming a save', () => {
       result.current.save.onConfirm();
     });
 
-    // Not a detail. A refresh here would re-fetch and re-render the pane over a
-    // write that never happened, which reads on screen as the edit taking
-    // effect.
+    // A refresh here would re-render the pane over a write that never happened,
+    // which reads on screen as the edit taking effect.
     expect(refreshed).toHaveLength(0);
   });
 

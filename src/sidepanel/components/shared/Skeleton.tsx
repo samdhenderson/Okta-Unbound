@@ -3,11 +3,8 @@
  * @description Shimmering placeholder for known-shape content — member lists, rule
  * cards, stat grids.
  *
- * Skeletons stand in for content whose shape is already known (a list row, a stat
- * tile). For unknown-shape or unknown-duration work — the `Suspense` fallbacks in
- * `TabPanel.tsx`, every error path — keep using {@link LoadingSpinner}; this
- * component does not replace that rule, it adds an option for the cases where the
- * eventual layout is predictable.
+ * For unknown-shape or unknown-duration work — the `Suspense` fallbacks in
+ * `TabPanel.tsx`, every error path — use {@link LoadingSpinner} instead.
  */
 import React from 'react';
 
@@ -31,15 +28,9 @@ interface SkeletonProps {
   width?: string;
   /**
    * Announcement for the single `role="status"` node, applied both as the node's
-   * `aria-label` and as its visually-hidden text content.
-   *
-   * Both are deliberate. A live region announces its *content* when it changes,
-   * so the text is what a screen-reader user actually hears; but `role="status"`
-   * does not support name-from-content under ARIA, so without the `aria-label`
-   * the region would have no accessible name at all. Carrying the text as well
-   * also keeps the message findable by `getByText`, which lets a caller pass the
-   * same string its spinner's `loadingMessage` used and keeps existing
-   * loading-state assertions working. Defaults to `"Loading"`.
+   * `aria-label` and as its visually-hidden text content: the text is what the live
+   * region announces, and the label is what gives the region a name, since
+   * `role="status"` does not support name-from-content. Defaults to `"Loading"`.
    */
   label?: string;
   /** Extra classes merged onto the outer wrapper. */
@@ -75,11 +66,8 @@ function SkeletonBone({
   width: string;
 }) {
   if (variant === 'row') {
-    // Mirrors the real list-row anatomy — title, a badge strip, a meta line and a
-    // trailing control — so the placeholder occupies roughly the height the loaded
-    // row will, and the list doesn't lurch when content arrives. Match `size` to the
-    // row's own padding at the call site (`lg` = p-4 for AppListItem/PolicyCard,
-    // `md` = p-3 for MemberRow, `sm` = the compact GroupListItem).
+    // Mirrors the real list-row anatomy, so the placeholder occupies roughly the
+    // loaded row's height. Match `size` to the row's own padding at the call site.
     return (
       <div aria-hidden="true" className={`${containerClasses.row} ${paddingClasses[size]}`}>
         <div className="flex items-start justify-between gap-3">
@@ -115,12 +103,9 @@ function SkeletonBone({
 }
 
 /**
- * A shimmering placeholder for content whose shape is already known.
- *
- * Renders `count` repeated blocks (staggered entrance via `.rise-in-stagger`,
- * one budgeted cascade) plus one hidden `role="status"` node carrying the
- * accessible name — the visual bones are `aria-hidden` so they never announce
- * as content to assistive tech.
+ * A shimmering placeholder for content whose shape is already known. Renders
+ * `count` blocks (one staggered cascade) plus one hidden `role="status"` node; the
+ * visual bones are `aria-hidden` so they never announce as content.
  *
  * @example
  * ```tsx

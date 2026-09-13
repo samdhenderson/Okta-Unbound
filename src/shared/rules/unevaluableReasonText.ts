@@ -3,16 +3,12 @@
  * @description Plain-language sentences for the reasons a rule expression could
  * not be evaluated here.
  *
- * Shared so `ClauseLedger`, the blast-radius report and every other consumer say
- * the *same* thing about the *same* reason code. Two copies of this table would drift, and
- * the drift would land in the one place it does most harm: a surface predicting
- * someone's access telling them something different from the surface explaining
- * their membership.
+ * Shared so `ClauseLedger`, the blast-radius report and every other consumer say the
+ * same thing about the same reason code.
  *
- * Every sentence is phrased so that **none of them reads as "the user did not
- * qualify"**. That is ADR-0017's honesty rule in copy form: a clause this panel
- * declines to evaluate is *not evaluated*, never *failed*. Rendering them in a
- * danger palette would restate in colour what the words carefully avoid saying.
+ * No sentence reads as "the user did not qualify": a clause this panel declines to
+ * evaluate is *not evaluated*, never *failed*. Rendering them in a danger palette
+ * would restate in colour what the words avoid saying.
  *
  * Reason codes are non-sensitive constants — unlike the expression text and
  * resolved values they sit beside, which are end-user-controllable tenant data
@@ -42,21 +38,12 @@ export const UNEVALUABLE_REASON_TEXT: Record<RuleUnevaluableReason, string> = {
 };
 
 /**
- * The sentence for one reason code, with a fallback for a code this table has
- * not caught up with.
- *
- * The fallback exists because {@link RuleUnevaluableReason} can grow in
- * `ruleEvaluator` and a missing entry must degrade to a vague-but-true sentence
- * rather than rendering `undefined` at an admin.
+ * The sentence for one reason code. {@link RuleUnevaluableReason} can grow in
+ * `ruleEvaluator`, so a missing entry degrades to a vague-but-true sentence rather
+ * than rendering `undefined` at an admin.
  *
  * @param reason - The reason code, or `undefined` when none was reported.
  * @returns A complete sentence, always.
- *
- * @example
- * ```ts
- * unevaluableReasonText('regex-unsupported-syntax');
- * // "Matches group names with a regular expression using syntax this panel does not implement, so it was not run."
- * ```
  */
 export function unevaluableReasonText(reason: RuleUnevaluableReason | undefined): string {
   if (reason === undefined) return 'This panel could not evaluate the condition.';

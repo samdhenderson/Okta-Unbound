@@ -9,25 +9,18 @@
  * can see: the restore can fail, it costs a rate-limit slot, and it appears in
  * the history as its own entry rather than erasing the one it undoes.
  *
- * ## Three bodies, one dialog
+ * Three bodies, one dialog:
  *
- * - **Confirm** — every attribute that will be restored, `after → before`, plus
- *   the ones that cannot be and why. A partial restore is stated as "3 of 5",
- *   never performed quietly: silently restoring a subset would be a lie, and
- *   refusing the whole thing would strand the attributes we *can* put back.
- * - **Drifted** — the executor re-read the user and found an attribute is no
- *   longer what the original write set, so someone else owns it now. This is a
- *   **refusal**, not a failure the admin caused, and it is worded as one. Only
- *   the attribute *names* are shown; a drifted value is never rendered or
- *   messaged.
- * - **Failed** — an ordinary `danger` alert above the confirm body, so the
- *   action can be retried without reopening.
+ * - **Confirm** — every attribute that will be restored, `after → before`, plus the
+ *   ones that cannot be and why. A partial restore is stated as "3 of 5", never
+ *   performed quietly.
+ * - **Drifted** — an attribute is no longer what the original write set, so the undo
+ *   is **refused**. Attribute *names* only; a drifted value is never rendered.
+ * - **Failed** — a `danger` alert above the confirm body, so the action can be
+ *   retried without reopening.
  *
- * Security: attribute names, labels and values here are tenant PII rendered
- * through React's escaping. This component logs nothing.
- *
- * The three bodies' top-level stacks and the drifted-attribute badge run
- * consume the `--sp-card`/`--sp-inline` spacing roles (ADR-0048).
+ * Security: attribute names, labels and values here are tenant PII rendered through
+ * React's escaping. This component logs nothing.
  */
 import React from 'react';
 import { AlertMessage, Badge, Button, Modal } from './shared';
@@ -170,22 +163,7 @@ const DriftedBody: React.FC<{ attributeNames: readonly string[] }> = ({ attribut
   </div>
 );
 
-/**
- * Confirms — or explains the refusal of — an undo of a recorded profile write.
- *
- * @param props - See {@link AuditLogUndoModalProps}.
- *
- * @example
- * ```tsx
- * <AuditLogUndoModal
- *   action={pending}
- *   onClose={() => setPending(null)}
- *   onConfirm={runUndo}
- *   isUndoing={undoingActionId === pending?.id}
- *   drifted={outcome?.kind === 'drifted' ? outcome.attributeNames : undefined}
- * />
- * ```
- */
+/** Confirms — or explains the refusal of — an undo of a recorded profile write. */
 const AuditLogUndoModal: React.FC<AuditLogUndoModalProps> = ({
   action,
   onClose,

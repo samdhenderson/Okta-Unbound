@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/rules/RulesDuplicatesPanel.test
- * @description Behavior of the duplicate-condition panel and its per-set disclosures.
+ * @description Behavior of the duplicate-condition panel and its per-set
+ * disclosures.
  *
- * Retargeted from `RulesMergeBanner.test.tsx` when the panel lost its outer collapsible
- * to the strip's `Duplicates (N)` verb (ADR-0022: the unit was replaced, and each
- * assertion moved rather than being dropped). Every case below is the one it was, minus
- * the click that used to open the outer disclosure. The one assertion that had no home
- * left — "starts collapsed" — is noted where it went.
+ * Retargeted from `RulesMergeBanner.test.tsx` when the panel lost its outer
+ * collapsible to the strip's `Duplicates (N)` verb. Every case below is the one
+ * it was, minus the click that opened the outer disclosure; the one assertion
+ * that had no home left — "starts collapsed" — is noted where it went.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -42,11 +42,10 @@ describe('RulesDuplicatesPanel', () => {
   });
 
   /*
-    Was "starts collapsed and reveals the sets once expanded". The outer collapsible is
-    gone — the strip's `Duplicates (N)` verb holds this panel closed now, and that it does
-    so is asserted by `RulesListActionBar.stories.tsx`'s `TheOpenPanelSaysSo` play
-    function, not here. What survives is the half this component still owns: the heading
-    counts the sets, and a set's member rules stay behind its own chevron.
+    The outer collapsible is gone — the strip's `Duplicates (N)` verb holds this
+    panel closed, asserted by `RulesListActionBar.stories.tsx`'s
+    `TheOpenPanelSaysSo` play function. What this component still owns: the
+    heading counts the sets, and member rules stay behind each set's chevron.
   */
   it('heads the panel with the set count, with member rules still behind each set', () => {
     render(<RulesDuplicatesPanel clusters={[cluster]} onMerge={vi.fn()} />);
@@ -65,16 +64,14 @@ describe('RulesDuplicatesPanel', () => {
     expect(screen.getByText("user.department == 'eng'")).toBeInTheDocument();
     expect(screen.getByText('Eng West')).toBeInTheDocument();
     expect(screen.getByText('Eng East')).toBeInTheDocument();
-    // D-085: the mark is the shared `Badge` fed by `ruleStatusBadge` now, so the
-    // word is Okta's own status rather than the hand-rolled pill's sentence case —
-    // the pill already rendered it `uppercase`, so nothing on screen changed.
+    // D-085: the mark is the shared `Badge` fed by `ruleStatusBadge`, so the
+    // word is Okta's own status.
     expect(screen.getByText('INACTIVE')).toBeInTheDocument();
   });
 
   it('marks a broken rule Broken, not Inactive (D-085)', async () => {
-    // The pill was `status === 'ACTIVE' ? 'Active' : 'Inactive'`, so a rule Okta
-    // reports as INVALID — one it can no longer evaluate — was offered for merging
-    // described as a rule somebody chose to switch off.
+    // A rule Okta reports as INVALID — one it can no longer evaluate — must not
+    // be offered for merging described as one somebody chose to switch off.
     const uev = userEvent.setup();
     const broken: MergeableRuleGroup = {
       ...cluster,

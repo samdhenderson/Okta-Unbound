@@ -7,14 +7,11 @@
  * the attribute's Okta name, so the editor emits one whole config and the row
  * never learns what a `ProfileDisplayConfig` is.
  *
- * **A hidden attribute keeps its row here, struck through.** Removing the row of
- * an attribute you just hid is how an attribute becomes unfindable: the only
- * control that could bring it back would have left the screen with it. The value
- * preview stays too, so an admin can tell which `department` they are restoring.
+ * **A hidden attribute keeps its row here, struck through**, value preview and
+ * all — otherwise the only control that could unhide it leaves with it.
  *
- * Security: the label, the Okta name and the value are untrusted tenant data and
- * frequently PII. They are rendered through React's escaping only, and nothing
- * here logs.
+ * Security: the label, Okta name and value are untrusted tenant data and often
+ * PII; they are rendered through React's escaping only, and nothing here logs.
  */
 import React from 'react';
 import { Badge, IconButton } from '../shared';
@@ -113,9 +110,8 @@ const ProfileDisplayAttributeEditRow: React.FC<ProfileDisplayAttributeEditRowPro
           </Badge>
         )}
       </div>
-      {/* The value preview, in the treatment the configuration modal's row used:
-          one truncated line, and the empty case stated in italics rather than
-          left blank — a blank line reads as a rendering failure. */}
+      {/* One truncated line; the empty case is stated in italics rather than left
+          blank, because a blank line reads as a rendering failure. */}
       <div className={`truncate text-xs text-neutral-500 ${attribute.isEmpty ? 'italic' : ''}`}>
         {attribute.isEmpty ? 'empty on this user' : attribute.value}
       </div>

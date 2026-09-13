@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/components/RuleConsolidationModal
- * @description Wizard for rule consolidation (Feature A4).
+ * @description Wizard for rule consolidation.
  *
  * Add-target flow: search-select a group to add → dry-run diff → confirm. Merge
  * flow: opens straight to the diff for a cluster of identical-expression rules.
@@ -105,7 +105,7 @@ const RuleConsolidationModal: React.FC<RuleConsolidationModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Consolidate rule" size="lg" footer={footer}>
       {/* The run was audited without an actor. Informational: it neither blocks
-          nor gates the wizard's steps (D-013c). */}
+          nor gates the wizard's steps. */}
       {actorNotice && (
         <AlertMessage message={actorNotice} onDismiss={onDismissActorNotice} className="mb-4" />
       )}
@@ -129,15 +129,10 @@ const RuleConsolidationModal: React.FC<RuleConsolidationModalProps> = ({
           <ul className="space-y-1.5 max-h-64 overflow-y-auto scrollable-list">
             {hits.map((hit) => (
               <li key={hit.id}>
-                {/*
-                  §3 exception — raw <button>. Same shape as `TabJumpPalette`'s
-                  result rows: a left-aligned, full-width search-hit row. Shared
-                  `Button` is a centred CTA and doesn't fit; `ListRow as="button"`
-                  would, but this list is a transient search-result overlay, not a
-                  persisted collection, so it stays a plain row rather than taking
-                  on `ListRow`'s card chrome. `press-subtle` (ADR-0046) rather than
-                  `press`: it is a full-width row, not a button-sized target.
-                */}
+                {/* §3 exception — raw <button>: a left-aligned, full-width search-hit
+                    row, where shared `Button`'s centred CTA doesn't fit. This list is a
+                    transient search-result overlay, not a persisted collection, so it
+                    takes no `ListRow` card chrome. */}
                 <button
                   type="button"
                   onClick={() => onChooseGroup(hit.id, hit.name)}

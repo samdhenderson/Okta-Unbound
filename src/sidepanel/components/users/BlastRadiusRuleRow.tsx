@@ -4,44 +4,20 @@
  * moves its verdict about the user, which groups that would touch, and the
  * condition it was judged on.
  *
- * The rule-centric mirror of {@link module:sidepanel/components/users/BlastRadiusGroupRow}.
- * The groups view answers "what access changes"; this one answers "what is
- * driving it", which is the view an admin needs to go and fix a rule rather than
- * a person.
+ * The rule-centric mirror of
+ * {@link module:sidepanel/components/users/BlastRadiusGroupRow}: the groups view
+ * answers "what access changes", this one "what is driving it".
  *
- * ## `undetermined` is neutral, and it is not a fifth shade of "unchanged"
+ * `undetermined` means at least one of the two evaluations produced no answer, so
+ * the pair cannot be compared. Its sentence is read from the shared
+ * `unevaluableReasonText` table, and it renders **neutral** — nothing failed.
  *
- * At least one of the two evaluations produced no answer, so the pair cannot be
- * compared — the row says exactly that, in the same words `ClauseLedger`
- * uses, read from the shared `unevaluableReasonText` table rather than rewritten
- * here. Two surfaces giving different sentences for the same reason code is the
- * drift that table exists to prevent. It renders **neutral**: nothing failed,
- * and a `danger` palette would assert in colour what the sentence declines to
- * assert in words (ADR-0017, ADR-0020).
+ * "Not in force" is not one thing: `effect.active` is `false` for both a
+ * deactivated rule and one Okta reports as `INVALID` (`D-085`). `effect.status`,
+ * when present, resolves that — `INVALID` gets the shared `ruleStatusBadge` mark.
  *
- * ## "Not in force" is not one thing
- *
- * `effect.active` is `false` for both a rule an admin deactivated and one Okta
- * reports as `INVALID` (unevaluable, typically because a group it names was
- * deleted) — a boolean that cannot distinguish "paused on purpose" from
- * "broken" (D-085). `effect.status`, when present, resolves that: `INVALID`
- * gets the shared `ruleStatusBadge` mark — **Broken**, `danger` — the same
- * one every other rule surface uses, instead of the generic neutral "Not in
- * force" pill a deactivated rule keeps.
- *
- * ## The expression wraps; it never truncates
- *
- * A condition clipped at the row's edge and set beside a verdict is actively
- * misleading — the clause that decided the verdict is routinely the one past the
- * ellipsis. It renders in mono and takes whatever height it needs, the rule
- * `ComparisonAttributeRow` applies to a diffed value for the same reason.
- *
- * ## Security
- *
- * Rule names, group names and **condition expressions** are end-user-controllable
- * tenant data. They are rendered through React's escaping only — never
- * `dangerouslySetInnerHTML`, never a hand-built HTML string — and **nothing in
- * this module logs**.
+ * The expression wraps and never truncates: the clause that decided the verdict is
+ * routinely the one past an ellipsis.
  */
 import React, { useId } from 'react';
 import {
@@ -64,63 +40,41 @@ import type { RuleGroupContext } from '../../../shared/ruleEvaluator';
 /** Props for {@link BlastRadiusRuleRow}. */
 export interface BlastRadiusRuleRowProps {
   /**
-   * One rule's before/after verdict, straight from `BlastRadiusReport.rules`.
-   * Its `ruleName`, `expression` and `targetGroupNames` are untrusted — render
-   * only.
+   * One rule's before/after verdict, straight from `BlastRadiusReport.rules`. Its
+   * `ruleName`, `expression` and `targetGroupNames` are untrusted — render only.
    */
   effect: RuleEffect;
   /**
-   * Names the group ids inside {@link effect.expression}.
-   *
-   * The row printed the condition through a bare `<code>` with no resolver at
-   * all, while `useBlastRadius` — one component up — held the whole org's names
-   * and was already using them to label the rule's target groups. So an
-   * `isMemberOfGroup("00g…")` in the very condition being explained read as an
-   * opaque id, on the surface whose job is explaining it.
-   *
-   * Omitted, the text renders exactly as it did: verbatim, in mono.
+   * Names the group ids inside {@link effect.expression}. Omitted, the condition
+   * renders verbatim, in mono.
    */
   resolveGroupName?: GroupNameResolver;
   /**
    * The cascades for the affected groups this rule assigns into — one block per
-   * group. Empty renders **no disclosure and no trigger**, never an absence claim.
-   *
-   * Scoped by the caller to groups the report actually moves, so a target this
-   * rule assigns but that nothing predicted a change for simply has no block.
+   * group, scoped by the caller to groups the report actually moves. Empty renders
+   * **no disclosure and no trigger**, never an absence claim.
    */
   cascadeBlocks?: readonly CascadeGroupBlock[];
   /**
-   * Whether the cascade panel is open.
-   *
-   * Owned by the report rather than this row: the groups/rules pill switch
-   * unmounts every row, so local state would silently collapse an open panel on
-   * a switch.
+   * Whether the cascade panel is open. Owned by the report rather than this row:
+   * the groups/rules pill switch unmounts every row.
    */
   expanded?: boolean;
   /** Toggle the panel. Absent, no trigger renders — a verb with no handler is omitted. */
   onToggle?: (ruleId: string) => void;
   /**
    * The **post-draft** user, so the condition can be broken down clause by clause
-   * against the state this edit would create.
+   * against the state this edit would create — the same side the badge and
+   * {@link RuleEffect.afterReason} describe.
    *
-   * Supplied, the row renders a {@link ClauseLedger} in place of the flat
-   * condition text: an admin looking at "Could not be evaluated" needs to know
-   * *which clause* could not be read, and a single summary sentence cannot say.
-   * Post-draft rather than pre-draft on purpose — it is the state the badge above
-   * describes, the same side {@link RuleEffect.afterReason} reports from.
-   *
-   * Omitted, the condition renders as flat text exactly as it did. It comes from
-   * `useBlastRadius`, which commits it in the same object as the report, so the
-   * breakdown can never describe a different draft than the verdict does.
+   * Supplied, the row renders a {@link ClauseLedger} in place of the flat condition
+   * text; omitted, the condition renders as flat text.
    */
   drafted?: OktaUser;
   /**
    * The user's **complete** group list, so `isMemberOf*` clauses reach a verdict
-   * instead of a neutral "not evaluated".
-   *
-   * **Omit it rather than pass a subset** — see {@link ClauseLedgerProps.groupContext}:
-   * membership is two-valued over the list it is given, so a partial list turns
-   * every omitted group into a confident "not a member".
+   * instead of a neutral "not evaluated". **Omit it rather than pass a subset**:
+   * membership is two-valued over the list it is given.
    */
   groupContext?: RuleGroupContext;
 }
@@ -169,9 +123,7 @@ const transitionPresentation: Record<RuleTransition, TransitionPresentation> = {
     icon: null,
     iconClass: 'text-neutral-500',
   },
-  // Says what it is about — the edit, not the rule. "Still does not match" would
-  // assert a verdict nobody read, and "Could not be evaluated" would put it back
-  // among the findings it is not one of.
+  // Says what it is about — the edit, not the rule.
   'unchanged-unevaluable': {
     label: 'Unaffected by this edit',
     variant: 'neutral',
@@ -189,13 +141,8 @@ const MetaLine: React.FC<{ label: string; value: string }> = ({ label, value }) 
 );
 
 /**
- * One rule's effect, as a bordered `<li>`.
- *
- * Sits in a `space-y-(--sp-rung)` list (ADR-0029's default separator pattern,
- * spaced through the ADR-0048 role), so the row owns its own border and adds no
- * divider of its own.
- *
- * @param props - See {@link BlastRadiusRuleRowProps}.
+ * One rule's effect, as a bordered `<li>`. It sits in a `space-y-(--sp-rung)`
+ * list, so it owns its border and adds no divider.
  */
 const BlastRadiusRuleRow: React.FC<BlastRadiusRuleRowProps> = ({
   effect,
@@ -214,23 +161,16 @@ const BlastRadiusRuleRow: React.FC<BlastRadiusRuleRowProps> = ({
       ? unevaluableReasonText(effect.afterReason ?? effect.beforeReason)
       : null;
   const broken = effect.status === 'INVALID' ? ruleStatusBadge('INVALID') : null;
-  /*
-    One name for "can this row break the condition down", read once. The ledger
-    needs a user to evaluate against; without one there is nothing to break down
-    and the row falls back to flat text.
-  */
+  // The ledger needs a user to evaluate against; without one the row falls back
+  // to flat text.
   const ledgerUser = drafted;
 
-  // Never the rule id: a DOM id built from untrusted Okta data is a selector
-  // waiting to break, the reason `GroupMembershipRow` gives at its own.
+  // Never the rule id: a DOM id built from untrusted Okta data is a hazard.
   const disclosureId = useId();
   const blocks = cascadeBlocks ?? [];
   const discloses = blocks.length > 0 && onToggle !== undefined;
-  /*
-    One disclosure per row, not one per target group. N triggers in the header
-    above a single panel would put the second trigger above the first one's
-    content; the panel captions its blocks instead when there is more than one.
-  */
+  // One disclosure per row, not one per target group: the panel captions its
+  // blocks instead when there is more than one.
   const triggerLabel =
     blocks.length === 1 ? `Rules that use ${blocks[0].groupName}` : 'Rules that use these groups';
 
@@ -269,17 +209,8 @@ const BlastRadiusRuleRow: React.FC<BlastRadiusRuleRowProps> = ({
             {effect.ruleName}
           </span>
           <Badge variant={presentation.variant}>{presentation.label}</Badge>
-          {/*
-            `effect.status` is what makes the second badge specific rather than a
-            shrug. It used to read only `effect.active` — a boolean that collapses
-            a deactivated rule and an `INVALID` one into the same "Not in force"
-            (D-085) — which is true of both but tells an admin nothing about which
-            action to take. When Okta reports `INVALID` this now reuses the shared
-            `ruleStatusBadge` mapping (the same **Broken**, `danger` mark every
-            other rule surface uses) instead of the generic neutral pill; a
-            genuinely deactivated rule, or an older fixture with no `status`,
-            keeps the original neutral "Not in force" treatment.
-          */}
+          {/* `INVALID` reuses the shared `ruleStatusBadge` mark; a deactivated
+              rule, or a fixture with no `status`, keeps the neutral pill. */}
           {broken ? (
             <Badge variant={broken.variant} title={broken.title}>
               {broken.text}
@@ -302,13 +233,7 @@ const BlastRadiusRuleRow: React.FC<BlastRadiusRuleRowProps> = ({
         {effect.touchedAttributes.length > 0 && (
           <MetaLine label="Reads" value={effect.touchedAttributes.join(', ')} />
         )}
-        {/*
-          The summary sentence is suppressed once the ledger is rendering, because
-          the ledger says the same thing per clause and with the clause in hand —
-          two statements of one fact invite the reader to look for a difference.
-          Without a drafted user there is no ledger, and the sentence is all there
-          is.
-        */}
+        {/* Suppressed once the ledger renders: it says the same thing per clause. */}
         {undeterminedReason && !ledgerUser && (
           <p className="text-xs text-neutral-600">{undeterminedReason}</p>
         )}

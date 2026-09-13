@@ -1,13 +1,8 @@
 /**
  * @module content/pageContext
- * @description Pure page-context extraction helpers for the Okta content script.
- *
- * These functions read the current page's URL and DOM to recover the Okta entity
- * (group / user / app / authentication policy) the user is looking at. They perform
- * no network I/O and hold no state — they are the "where am I?" layer that the
- * message handlers build on.
- *
- * @see `content/index` for the message routing that consumes these helpers.
+ * @description Pure "where am I?" helpers: read the current page's URL and DOM to
+ * recover the Okta entity (group / user / app / authentication policy) in view. No
+ * network I/O and no state.
  */
 
 import { createLogger } from '../shared/utils/logger';
@@ -71,10 +66,7 @@ export function extractGroupNameFromPage(): string | null {
 export function extractUserIdFromUrl(url: string): string | null {
   log.debug('extractUserIdFromUrl: parsing URL', { path: url.split('?')[0] });
 
-  // Okta user IDs are typically 20 characters, alphanumeric (e.g., 00u1234567890abcdefg)
-  // Some can be shorter or use different formats
-
-  // Pattern list in order of specificity (most specific first)
+  // Most specific route first.
   const patterns: Array<{ regex: RegExp; name: string }> = [
     // New Okta Identity Engine (OIE) patterns
     {
@@ -111,9 +103,8 @@ export function extractUserIdFromUrl(url: string): string | null {
   for (const { regex, name } of patterns) {
     const match = url.match(regex);
     if (match && match[1]) {
-      // Validate it looks like an Okta ID (starts with 00u or is alphanumeric)
       const potentialId = match[1];
-      // Skip obvious non-IDs like 'settings', 'profile', 'edit', etc.
+      // Path segments that are sub-views, not ids.
       const nonIdKeywords = [
         'settings',
         'profile',
@@ -183,13 +174,12 @@ export function extractUserNameFromPage(): string | null {
       const element = document.querySelector(selector);
       if (element) {
         const text = element.textContent?.trim();
-        // Skip if it's just generic text like "User Profile" or "Settings"
         if (text && !['User Profile', 'Profile', 'Settings', 'User'].includes(text)) {
           return text;
         }
       }
     } catch {
-      // Some selectors might throw on certain pages
+      // A selector can throw on some pages.
       continue;
     }
   }
@@ -209,8 +199,6 @@ export function extractUserNameFromPage(): string | null {
  */
 export function extractAppIdFromUrl(url: string): string | null {
   log.debug('extractAppIdFromUrl: parsing URL', { path: url.split('?')[0] });
-
-  // Okta app IDs are typically 20 characters, alphanumeric (e.g., 0oa1234567890abcdefg)
 
   const patterns: Array<{ regex: RegExp; name: string }> = [
     // Admin app configuration pages
@@ -238,12 +226,10 @@ export function extractAppIdFromUrl(url: string): string | null {
     const match = url.match(regex);
     if (match && match[1]) {
       const potentialId = match[1];
-      // Skip obvious non-IDs
       const nonIdKeywords = ['settings', 'new', 'create', 'list', 'active', 'inactive', 'catalog'];
       if (nonIdKeywords.includes(potentialId.toLowerCase())) {
         continue;
       }
-      // Okta app IDs typically start with '0oa'
       if (potentialId.startsWith('0oa') || potentialId.length >= 18) {
         log.debug('extractAppIdFromUrl: matched pattern', { pattern: name, id: potentialId });
         return potentialId;
@@ -294,7 +280,6 @@ export function extractAppNameFromPage(): string | null {
       const element = document.querySelector(selector);
       if (element) {
         const text = element.textContent?.trim();
-        // Skip generic text
         if (text && !['Application', 'App', 'Settings', 'Configuration'].includes(text)) {
           return text;
         }
@@ -308,18 +293,11 @@ export function extractAppNameFromPage(): string | null {
 }
 
 /**
- * Shape an Okta id must match to be accepted as an authentication/access policy id.
+ * Shape an Okta id must match to be accepted as a policy id. The `rst`/`00p`
+ * prefix is required (unlike the looser app-id rule) because the admin policy
+ * routes sit under generic `/admin/...` paths whose segments are often sub-views.
  *
- * Okta issues policy ids with a `rst` or `00p` prefix followed by an alphanumeric
- * body (18+ chars total). Unlike {@link extractAppIdFromUrl}'s deliberately loose
- * "starts with 0oa **or** is long enough" rule, policy detection requires the
- * prefix: the admin policy routes below sit under generic `/admin/...` paths whose
- * segments are frequently sub-views (`new`, `edit`, `rules`), and a loose match
- * would classify those as policy pages.
- *
- * @remarks Deliberately mirrors `POLICY_ID_PATTERN` in
- * `hooks/useOktaApi/policyOperations` — the same shape guard, applied at the other
- * end of the pipeline.
+ * @remarks Mirrors `POLICY_ID_PATTERN` in `hooks/useOktaApi/policyOperations`.
  */
 const POLICY_ID_PATTERN = /^(?:rst|00p)[A-Za-z0-9]{15,}$/;
 
@@ -358,7 +336,6 @@ export function extractPolicyIdFromUrl(url: string): string | null {
     const match = url.match(regex);
     if (match && match[1]) {
       const potentialId = match[1];
-      // Skip obvious non-IDs (same guard-list posture as the user/app extractors).
       const nonIdKeywords = [
         'settings',
         'new',
@@ -387,12 +364,9 @@ export function extractPolicyIdFromUrl(url: string): string | null {
 }
 
 /**
- * Scrape the policy's display name from the current page DOM, trying a prioritized
- * list of selectors and skipping generic labels like "Policy" or "Authentication".
- *
- * @remarks This reads *identity only* (the page heading), exactly like
- * {@link extractAppNameFromPage}. Policy settings/rule detail are read from the API,
- * never scraped out of the settings page markup.
+ * Scrape the policy's display name from the page DOM, skipping generic labels like
+ * "Policy" or "Authentication". Identity only — policy settings and rules are read
+ * from the API, never scraped from the page markup.
  *
  * @returns The trimmed policy name, or `null` if no usable selector matched.
  */

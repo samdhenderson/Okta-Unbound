@@ -2,16 +2,11 @@
  * @module sidepanel/hooks/useCommandPalette
  * @description Owns the side panel's single global ⌘K / Ctrl+K shortcut.
  *
- * The panel keeps **every tab mounted** (ADR-0018), so a `window` listener
- * registered inside a tab component would be registered once per mounted tab and
- * fire N times for one keypress. This hook therefore exists to be called **once,
- * by the shell** (`App`) — it is the single owner of the shortcut, and the open
- * state it returns is the shell's to pass down.
+ * Every tab stays mounted, so a `window` listener registered inside a tab component would
+ * fire once per mounted tab for one keypress. Call this once, from the shell.
  *
- * The handler calls `preventDefault()` so Chrome's own ⌘K/Ctrl+K (the omnibox
- * search shortcut, and the find-bar on some platforms) does not swallow it, and
- * ignores auto-repeat so holding the chord does not strobe the palette open and
- * shut.
+ * The handler calls `preventDefault()` so Chrome's own ⌘K/Ctrl+K does not swallow it, and
+ * ignores auto-repeat so holding the chord does not strobe the palette.
  */
 import { useCallback, useEffect, useState } from 'react';
 
@@ -26,14 +21,8 @@ export interface CommandPaletteControls {
 }
 
 /**
- * Register the app-wide ⌘K / Ctrl+K shortcut and track whether the jump-to
- * palette is open.
- *
- * Call this exactly once, from the app shell. The chord toggles: pressing it
- * again while the palette is open closes it, matching every other command
- * palette users already know.
- *
- * @returns The palette's {@link CommandPaletteControls}.
+ * Register the app-wide ⌘K / Ctrl+K shortcut and track whether the jump-to palette is
+ * open. Call this exactly once, from the app shell. The chord toggles.
  *
  * @example
  * ```tsx

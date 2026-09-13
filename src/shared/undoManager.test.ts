@@ -1,16 +1,13 @@
 /**
  * Unit tests for the profile-update additions to the action history.
  *
- * Focused on the two rules that are easy to regress and expensive to get wrong:
- * the **capture policy** (an over-cap prior value is omitted *entirely*, never
- * truncated and never stored as `''`, which would be indistinguishable from a
- * genuinely empty value) and `markActionUndone`'s `false` for an evicted entry,
- * which is bookkeeping, not failure.
+ * Focused on two rules: the capture policy (an over-cap prior value is omitted
+ * entirely, never truncated and never stored as `''`, which would be
+ * indistinguishable from a genuinely empty value) and `markActionUndone`'s
+ * `false` for an evicted entry, which is bookkeeping rather than failure.
  *
- * `chrome.storage.local` is the global `vi.fn()` mock from `src/test/setup.ts`,
- * backed here by a tiny in-memory store so a write is readable by the next read.
- *
- * Fixtures use only fake placeholders (`00uFAKE…`, `user@example.com`) per CLAUDE.md.
+ * `chrome.storage.local` is the global mock from `src/test/setup.ts`, backed
+ * here by an in-memory store so a write is readable by the next read.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {

@@ -33,8 +33,7 @@ const meta = {
       description: {
         component:
           "The Group Detail view's Add-member modal: a debounced user type-ahead over the shared Modal — the group-side mirror of the Users tab's AddToGroupModal.\n\n" +
-          "Fully controlled: the parent (via useAddGroupMember) owns the query, the debounced results (with the group's current roster already excluded), the open/searching flags, and the selected user. Renders the type-ahead dropdown, an inline search spinner, the chosen-user chip, and a confirm button that stays disabled until a user is picked and shows its own spinner while the add is in flight.\n\n" +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), [Scheduler & messaging](?path=/docs/internals-scheduler-messaging--docs)',
+          'Fully controlled: the parent (via `useAddGroupMember`) owns the query, the debounced results with the current roster already excluded, the searching flags, and the selected user. The confirm button stays disabled until a user is picked.',
       },
     },
   },
@@ -94,14 +93,7 @@ type Story = StoryObj<typeof meta>;
 /** Empty type-ahead; the confirm button is disabled until a user is chosen. */
 export const Default: Story = {};
 
-/**
- * A query with an open results list to pick from.
- *
- * The play function reaches the **last** row deliberately: the results used to
- * be an absolutely-positioned panel inside the modal's `overflow-y-auto` body,
- * which clipped everything past the first row or two out of view. In flow, every
- * hit is reachable and still reports its selection upward.
- */
+/** A query with an open results list; the play function picks the last row, which must be reachable. */
 export const WithResults: Story = {
   args: {
     addQuery: 'a',

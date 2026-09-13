@@ -7,11 +7,9 @@
  * `displayName`. Descriptors auto-register via `import.meta.glob`, so this guards
  * the shape the entity hub and engine rely on.
  *
- * It also carries the invariant ADR-0065 asks for: **a descriptor resolves its
- * rows exactly one way.** With two acquisition modes on one type, a descriptor
- * that named both an endpoint and a snapshot source — or neither — would be
- * ambiguous at the one place the tab branches, so the ambiguity is refused here
- * rather than discovered at download time.
+ * It also pins the invariant that a descriptor resolves its rows exactly one
+ * way: naming both an endpoint and a snapshot source — or neither — is ambiguous
+ * where the tab branches, so it is refused here rather than at download time.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { buildRegistry, listDescriptors } from './registry';
@@ -51,9 +49,7 @@ describe('row-acquisition invariant', () => {
   });
 
   it('leaves every endpoint descriptor with no source at all', () => {
-    // The safeguard that made this widening free: absent means endpoint, so no
-    // existing descriptor had to be edited. If one grows an explicit
-    // `{ kind: 'endpoint' }` this stays true; if one silently gains a snapshot
+    // Absent `source` means endpoint. If a descriptor silently gains a snapshot
     // source, the invariant above catches it.
     const endpointDescriptors = Object.values(buildRegistry(deps)).filter(
       (descriptor) => descriptor.source?.kind !== 'snapshot',

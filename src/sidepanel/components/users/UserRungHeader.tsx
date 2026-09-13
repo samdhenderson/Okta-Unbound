@@ -3,8 +3,7 @@
  * @description What the Users tab's one `PageHeader` says on each rung of its view stack.
  *
  * The tab keeps **one** `PageHeader` mounted and swaps its contents as views are
- * pushed and popped (ADR-0008, ADR-0016) — this is that swap, extracted so the
- * tab shell stays composition. Three rungs, three subjects:
+ * pushed and popped; this is that swap. Three rungs, three subjects:
  *
  * | Rung | Title | Identity region |
  * | --- | --- | --- |
@@ -19,7 +18,7 @@
  * snapshot, because a lifecycle action patches the selected user in place.
  *
  * It never falls back to the entity detected on the live Okta tab: that is
- * `ContextBar`'s subject, and the two must not converge (ADR-0032 §1).
+ * `ContextBar`'s subject, and the two must not converge.
  */
 import React from 'react';
 import Breadcrumbs from '../shared/Breadcrumbs';
@@ -48,15 +47,15 @@ export interface UserRungHeaderProps {
   isLoadingMemberships: boolean;
   /**
    * How many apps the user has, once the Apps pane has resolved them.
-   * `undefined` omits the fact rather than rendering a zero (ADR-0032 §2a).
+   * `undefined` omits the fact rather than rendering a zero.
    */
   appCount?: number;
   /** Okta org origin for the header's "Open in Okta" link; the link hides without one. */
   oktaOrigin: string | null;
   /**
-   * Whether the Users tab is the visible one. Passed through to `sticky`: a
-   * hidden panel is `display: none`, so its sentinel never intersects and it
-   * would otherwise publish a stale `--header-h` (ADR-0032 §3).
+   * Whether the Users tab is the visible one. Passed through to `sticky`: a hidden
+   * panel is `display: none`, so its sentinel never intersects and it would
+   * otherwise publish a stale `--header-h`.
    */
   isActive: boolean;
 }
@@ -77,10 +76,8 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
   oktaOrigin,
   isActive,
 }) => {
-  // Re-resolve the pushed entry against the live selection: the entry is a
-  // snapshot taken at push time, while `selectedUser` is patched in place (a
-  // lifecycle action rewrites its status) and its memberships reload after a
-  // group is copied.
+  // Re-resolve the pushed entry against the live selection: the entry is a push-time
+  // snapshot, while `selectedUser` is patched in place by lifecycle actions.
   const currentEntry = nav.currentEntry;
   const isLoadedUserThisRung = Boolean(currentEntry && selectedUser?.id === currentEntry.userId);
   const currentName =
@@ -95,11 +92,11 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
 
   const identity = detailUser
     ? userIdentity(detailUser, {
-        // Both counts are omitted until their payload lands, so the region shows
-        // no count rather than a "0" the panel never asked for (ADR-0032 §2a).
+        // Omitted until the payload lands, so the region shows no count rather
+        // than a "0" the panel never asked for.
         groupCount: isLoadingMemberships ? undefined : membershipCount,
-        // From the full assignment list `useUserApps` walks. A first-page count
-        // would silently undercount any user with more than one page of apps.
+        // From the full assignment list `useUserApps` walks: a first-page count
+        // would undercount any user with more than one page of apps.
         appCount,
       })
     : undefined;
@@ -125,11 +122,9 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
       identityKey={identity?.key}
       identity={identity ? <EntityIdentity rows={identity.rows} /> : undefined}
       badge={
-        // On the detail rung the badge is reserved for the alarming statuses
-        // (`LOCKED_OUT`, `DEPROVISIONED`) — `userIdentity` already decided that
-        // and left every calmer status as a `status` fact in the identity rows
-        // instead, so most detail views carry no badge at all. Elsewhere the
-        // group count stays the badge.
+        // On the detail rung `userIdentity` reserves the badge for the alarming
+        // statuses (`LOCKED_OUT`, `DEPROVISIONED`) and states calmer ones as an
+        // identity row. Elsewhere the group count stays the badge.
         identity
           ? identity.badge
           : selectedUser

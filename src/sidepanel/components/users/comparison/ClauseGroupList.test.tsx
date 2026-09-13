@@ -142,7 +142,7 @@ describe('group ids are labelled, not dumped', () => {
   });
 
   it('reads a regex reference as a description too', () => {
-    // `isMemberOfGroupNameRegex` names a pattern, never one group (ADR-0002).
+    // `isMemberOfGroupNameRegex` names a pattern, never one group.
     render(
       <ClauseGroupList
         requirement="member"

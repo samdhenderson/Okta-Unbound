@@ -1,12 +1,8 @@
 /**
- * Unit tests for the pure page-context extractors (`src/content/pageContext.ts`).
- *
- * The group / user / app extractors are covered end-to-end through the message
- * handlers in `index.test.ts` (including their pinned quirks). This file covers the
- * **policy** extractors directly, because policy detection is the one extractor with
- * a strict id-shape guard — the interesting cases (a route that matches but whose
- * segment is not a policy id) are invisible from the handler's success/failure
- * surface alone.
+ * Unit tests for the pure page-context extractors. The group / user / app
+ * extractors are covered end-to-end in `index.test.ts`; this file covers the
+ * policy extractors directly, because policy detection's strict id-shape guard
+ * makes its interesting cases invisible from the handler's surface alone.
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';

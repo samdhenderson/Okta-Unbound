@@ -40,13 +40,7 @@ const memberSource = {
   segments: toMemberSourceSegments(breakdown),
 };
 
-/**
- * The drawer reflects the live filter set back into its own pills, so the
- * stories instantiate the real `useMemberFilters` rather than faking one — the
- * same instance `MemberExplorer` owns. That is why the `component` here is this
- * thin wrapper: `memberFilters` is not a knob a story author sets, and the
- * remaining props are exactly the ones that are.
- */
+/** Wrapper holding a real `useMemberFilters`, since the drawer reflects live filters back. */
 const MemberFilterDrawerWithState = (props: Omit<MemberFilterDrawerProps, 'memberFilters'>) => {
   const memberFilters = useMemberFilters();
   return <MemberFilterDrawer {...props} memberFilters={memberFilters} />;
@@ -62,19 +56,12 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Members tab used to stack seven surfaces above its first member row. This is ' +
-          'the drawer half of the replacement: one visible control line, and everything else ' +
-          'here — the membership-source strip and its notes, the status/MFA/sort panel, the ' +
-          'routes into each profile attribute, and a pointer to the Insights tab where the ' +
-          'composition reports now live.\n\n' +
-          'The disclosure is the shared `.disclose` height animation, so the contents stay ' +
-          '**mounted** while closed and keep their own state across an open/close — and are ' +
-          '`inert`, so they leave the tab order *and* the accessible tree, which a `hidden` ' +
-          'class would only half do. Reduced motion needs nothing here: `tailwind.css` ' +
-          'flattens the transition globally.\n\n' +
-          '**Not observable in this runner:** the collapsed height. The headless story runner ' +
-          'loads no Tailwind, so the `0fr` grid row is not applied and the drawer measures the ' +
-          'same open or closed. The `inert` contract is what these stories assert.',
+          'Every member control the explorer has, behind one disclosure: the ' +
+          'membership-source strip and its notes, the status/MFA/sort panel, the routes into ' +
+          'each profile attribute, and a pointer to the Insights tab. The contents stay ' +
+          'mounted while closed — and `inert`, so they leave the tab order and the accessible ' +
+          'tree — which is the contract these stories assert, since the headless runner loads ' +
+          'no Tailwind and so cannot observe the collapsed height.',
       },
     },
   },
@@ -123,11 +110,7 @@ export const Closed: Story = {
   },
 };
 
-/**
- * The overview surface: no membership-source analysis has run, so there is no
- * strip and no notes. Absent is the correct rendering, not a degraded one —
- * labelling an unclassified roster "Manual" would manufacture a fact.
- */
+/** No membership-source analysis has run: no strip, no notes — absent, not guessed. */
 export const WithoutSourceAnalysis: Story = {
   args: { memberSource: undefined, sourceDetail: undefined },
   play: async ({ canvas }) => {

@@ -10,10 +10,9 @@
  *
  * A descriptor may instead declare `source: { kind: 'snapshot' }`, in which case
  * its rows are joined out of the org snapshot by the tab and handed to
- * `runExport` directly (ADR-0065). `fetchAllRows` and `countRows` never see one.
- * The only thing this module does differently for such a descriptor is honour
- * its verdict: a `partial` answer force-includes the completeness column and
- * marks the filename. Every cell still goes through `escapeCSV`.
+ * `runExport` directly; `fetchAllRows` and `countRows` never see one. Such a
+ * descriptor's `partial` verdict force-includes the completeness column and marks
+ * the filename. Every cell goes through `escapeCSV`.
  *
  * @see {@link module:sidepanel/export/types} for the descriptor contract.
  */
@@ -70,11 +69,9 @@ export interface RunExportArgs<Row> {
   /** Optional label (e.g. a group name) folded into the filename. */
   contextLabel?: string;
   /**
-   * For a snapshot-sourced descriptor, the verdict its source returned.
-   *
-   * A `partial` verdict forces the descriptor's completeness column into the
-   * file and marks the filename `-partial`. Omitted for every endpoint
-   * descriptor, where there is no such verdict to carry.
+   * For a snapshot-sourced descriptor, the verdict its source returned. A
+   * `partial` verdict forces the completeness column into the file and marks the
+   * filename `-partial`. Omitted for endpoint descriptors.
    */
   resolution?: CountResolution;
 }
@@ -105,11 +102,9 @@ export function createExportEngineOperations(coreApi: CoreApi) {
     const cap = descriptor.maxRows ?? DEFAULT_MAX_ROWS;
     const context = `EXPORT ${descriptor.id}`;
 
-    // An export is the extension's longest walk and the one whose length is
-    // least knowable in advance: the filter decides how many rows match. So it
-    // declares a floor of one page and raises it as each page's `Link` header
-    // promises another, settling to an exact count when the walk ends
-    // (ADR-0060 §1). No probe request is spent to learn the total.
+    // The filter decides how many rows match, so the plan declares a floor of
+    // one page and raises it as each `Link` header promises another, settling
+    // exact when the walk ends. No probe request is spent on the total.
     return coreApi.withPlan(
       `Export: ${descriptor.displayName}`,
       [{ endpoint: resolvedEndpoint, method: 'GET', estimate: openingWalkEstimate() }],
@@ -153,8 +148,8 @@ export function createExportEngineOperations(coreApi: CoreApi) {
           plan.refine(resolvedEndpoint, refinedWalkEstimate(pages, nextUrl !== null));
         }
 
-        // Hitting the row cap ends the walk too, and the estimate has to agree
-        // — otherwise the bar would keep promising pages the cap just cancelled.
+        // Hitting the row cap ends the walk, and the estimate has to agree or
+        // the bar keeps promising pages the cap just cancelled.
         if (capped) plan.refine(resolvedEndpoint, refinedWalkEstimate(pages, false));
 
         return { rows, fetched, dropped, capped };
@@ -197,11 +192,9 @@ export function createExportEngineOperations(coreApi: CoreApi) {
     const { descriptor, rows, enabledColumnIds, contextLabel, resolution } = args;
     const startTime = Date.now();
 
-    // The one entity-agnostic honesty rule the engine enforces (ADR-0065): when
-    // a snapshot-sourced answer is a floor, the column carrying *why* it is a
-    // floor goes into the file even if the reader deselected it. The
-    // incompleteness of an answer is not a column preference, and a CSV outlives
-    // the screen that would have caveated it. Appended last so an existing
+    // When a snapshot-sourced answer is a floor, the column carrying why it is a
+    // floor goes into the file even if the reader deselected it: a CSV outlives
+    // the screen that would have caveated it. Appended last, so an existing
     // column order — and any saved preset — is undisturbed.
     const snapshotSource = descriptor.source?.kind === 'snapshot' ? descriptor.source : null;
     const isPartial = snapshotSource !== null && resolution?.status === 'partial';
@@ -232,12 +225,9 @@ export function createExportEngineOperations(coreApi: CoreApi) {
 }
 
 /**
- * Record a successful export to the audit trail (fire-and-forget).
- *
- * Mirrors {@link module:hooks/useOktaApi/exportOperations}: `action: 'export'`,
- * no users modified, actor from `/users/me`. Audit-write failures are swallowed.
- * An unresolved actor is recorded as `performedBy: null` /
- * `actorResolution: 'unavailable'` — never as a placeholder identity.
+ * Record a successful export to the audit trail (fire-and-forget); write failures
+ * are swallowed. An unresolved actor is recorded as `performedBy: null` /
+ * `actorResolution: 'unavailable'`, never as a placeholder identity.
  */
 async function logExportAudit(
   coreApi: CoreApi,

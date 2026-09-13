@@ -1,19 +1,13 @@
 /**
- * App-level tab-lifetime tests (WP8).
+ * App-level tab-lifetime tests.
  *
- * These pin the contract the whole side panel now depends on: a tab **mounts on
- * its first activation and is hidden — never unmounted — thereafter**, so leaving
- * a tab and coming back restores exactly what was on screen. The reported bug was
- * the Groups tab: drill into a group, follow one of its feeding rules to the Rules
- * tab, come back, and the detail view (plus filters and selection behind it) was
- * gone, because `{activeTab === 'groups' && <GroupsTab/>}` unmounted the subtree.
+ * A tab **mounts on its first activation and is hidden — never unmounted —
+ * thereafter**, so leaving a tab and coming back restores what was on screen.
+ * Also pinned: tabs are lazy (a never-visited tab renders nothing), and a hidden
+ * tab stays inert — the Applications inventory auto-load must not fire from a tab
+ * the user cannot see.
  *
- * Also pinned here: tabs are still lazy (a never-visited tab renders nothing), and
- * a hidden tab stays inert — the Applications inventory auto-load must not fire
- * from a tab the user cannot see.
- *
- * Message passing is chrome-based (not fetch), so MSW does not apply — the chrome
- * surface is mocked the same way `GroupsTab.navigation.test.tsx` does.
+ * Message passing is chrome-based (not fetch), so MSW does not apply.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -24,14 +18,10 @@ import { ProgressProvider } from './contexts/ProgressContext';
 /** The org the panel resolves; the snapshot is scoped by it. */
 const ORIGIN = 'https://example.okta.com';
 
-// ---------------------------------------------------------------------------
-// IndexedDB fake
-// ---------------------------------------------------------------------------
-// The Groups list comes from the background-owned org snapshot (ADR-0040), which
-// is IndexedDB-backed. jsdom has no IndexedDB and `fake-indexeddb` is not a
-// dependency, so `idb` is faked with a Map, as `GroupsTab.test.tsx` does.
-// `collectionReads` is what replaces the `chrome.storage.local` read counter the
-// "does not re-run the cache read on return" case used to assert against.
+// The Groups list comes from the background-owned org snapshot, which is
+// IndexedDB-backed. jsdom has no IndexedDB and `fake-indexeddb` is not a
+// dependency, so `idb` is faked with a Map. `collectionReads` counts the reads
+// the "does not re-run the cache read on return" case asserts against.
 const { fakeDB, idbTables, collectionReads } = vi.hoisted(() => {
   const idbTables = new Map<string, Map<string, any>>();
   const collectionReads: string[] = [];
@@ -188,13 +178,9 @@ const renderApp = () =>
   );
 
 /**
- * Click a top-level tab in the app's ARIA tablist.
- *
- * Scoped by its `aria-label` ("Main sections", `TabNavigation.tsx`) rather than
- * the bare role: once a group is drilled into, `GroupDetailView`'s own
- * Members/Access/Rules tab strip (`GroupDetailView.tsx`) is a second `tablist`
- * on screen, and an unscoped `getByRole('tablist')` would ambiguously match
- * both.
+ * Click a top-level tab in the app's ARIA tablist. Scoped by `aria-label` ("Main
+ * sections") rather than the bare role: a drilled-into group puts a second
+ * `tablist` on screen, which an unscoped query would ambiguously match.
  */
 async function openTab(uev: ReturnType<typeof userEvent.setup>, label: string) {
   await uev.click(
@@ -205,16 +191,9 @@ async function openTab(uev: ReturnType<typeof userEvent.setup>, label: string) {
 }
 
 /**
- * How long a wait that crosses a tab's **first** activation gets.
- *
- * Every tab in this file is lazy, which is the whole point of the suite — so the
- * first `openTab` for a given tab pays a dynamic `import()` that later ones do
- * not. Testing Library's default `findBy*` budget is 1s, which is under that
- * cost whenever the module graph is cold or the machine is loaded. That is why
- * this file passed inside a full-suite run (some earlier file had already warmed
- * the chunk) and failed when run on its own. The budget below is the wait these
- * call sites always meant; it matches the explicit budgets already used for
- * multi-step loads in `UsersTab.test.tsx`.
+ * How long a wait that crosses a tab's **first** activation gets. That activation
+ * pays a dynamic `import()`, which can exceed Testing Library's 1s default
+ * whenever the module graph is cold.
  */
 const TAB_MOUNT_TIMEOUT = 5000;
 
@@ -234,12 +213,9 @@ async function drillInto(uev: ReturnType<typeof userEvent.setup>, name: string) 
 }
 
 /**
- * The one element that actually scrolls, with a writable `scrollTop`.
- *
- * jsdom does no layout, so nothing ever overflows and `scrollTop` is permanently a
- * read-only `0` — redefining it as a data property is the only way to observe the
- * offsets the code under test reads and writes. Same trick as
- * `GroupsTab.navigation.test.tsx`.
+ * The one element that actually scrolls, with a writable `scrollTop`. jsdom does
+ * no layout, so `scrollTop` is permanently a read-only `0`; redefining it as a
+ * data property is the only way to observe the offsets the code reads and writes.
  */
 function scrollRoot(): HTMLElement {
   const node = screen.getByTestId('app-scroll-root');
@@ -257,11 +233,9 @@ function scrollTo(node: HTMLElement, top: number) {
 
 /** How many `/api/v1/apps` reads the panel has issued through the scheduler. */
 /**
- * The `syncSnapshot` requests the panel made, newest last.
- *
- * RETARGETED for ADR-0040: the Applications inventory is no longer paged by the
- * panel, so there is no `/apps` scheduler message to count. What the panel still
- * decides — and what these cases are about — is *whether it asks at all*.
+ * The `syncSnapshot` requests the panel made, newest last. The panel no longer
+ * pages the Applications inventory itself; what it still decides is *whether it
+ * asks at all*.
  */
 const syncMessages = () =>
   runtimeSendMessage.mock.calls
@@ -272,11 +246,8 @@ const appCalls = () => syncMessages().length;
 
 /**
  * Point the panel at a different Okta tab, optionally on a different org, and wait
- * for the re-probe to land so the new target has reached every mounted tab.
- *
- * Then give any re-armed auto-load a real chance to fire: a hidden tab must not take
- * it, and asserting that requires waiting long enough that a failure to gate would
- * actually show up.
+ * for the re-probe to reach every mounted tab — then wait long enough that a
+ * re-armed auto-load firing from a hidden tab would actually show up.
  */
 async function retargetTo({ id, origin }: { id: number; origin?: string }) {
   const probesBefore = tabsSendMessage.mock.calls.length;
@@ -370,10 +341,9 @@ describe('App tab lifetime', () => {
     await tabHeading('Group Rules');
     await openTab(uev, 'Groups');
 
-    // Same detail view, still open, on the same group. The group id itself now
-    // lives in the Health tab's folded "About this group" section
-    // (`GroupInsightsPane.tsx`, step 8 of the Group Detail rework) rather than
-    // always-visible below the tab card — switch there before asserting on it.
+    // Same detail view, still open, on the same group. The group id lives in the
+    // Health tab's folded "About this group" section (`GroupInsightsPane.tsx`),
+    // so switch there before asserting on it.
     const detail = screen.getByTestId('group-detail-view');
     expect(detail).toBeVisible();
     await uev.click(
@@ -394,12 +364,9 @@ describe('App tab lifetime', () => {
     const uev = userEvent.setup();
     renderApp();
 
-    // RETARGETED (ADR-0040): the rehydrate reads the snapshot rather than
-    // `chrome.storage.local`, so the read being counted is the IndexedDB one.
-    // RETARGETED again (Home tab): Home reads the `groups` collection at boot to
-    // resolve pasted ids, so the count no longer starts at zero. Measuring the
-    // *delta* isolates the Groups tab's own rehydrate from the shell's, which is
-    // what this case was always about — the absolute total was only ever a proxy.
+    // Home reads the `groups` collection at boot to resolve pasted ids, so the
+    // count does not start at zero. Measuring the *delta* isolates the Groups
+    // tab's own rehydrate from the shell's.
     const groupReads = () => collectionReads.filter((name) => name === 'groups').length;
 
     // Wait for the shell's own snapshot reads to land before taking a baseline.
@@ -480,12 +447,10 @@ describe('App tab lifetime', () => {
     await retargetTo({ id: 2 });
     expect(appCalls()).toBe(before);
 
-    // Showing the tab pays the owed load. RETARGETED (ADR-0040): it used to be
-    // asserted as "costs no request", because the panel owned the cache and could
-    // see the hit. The panel now always asks and the background's freshness
-    // ladder decides — for this same-org re-target, a drift check or nothing at
-    // all. That the ask is cheap is `shared/snapshot/snapshotSync.test.ts`'s to
-    // pin; that it is the SAME org being asked about is this one's.
+    // Showing the tab pays the owed load. The panel always asks and the
+    // background's freshness ladder decides how much it costs — that the ask is
+    // cheap is `shared/snapshot/snapshotSync.test.ts`'s to pin; that it is the
+    // SAME org being asked about is this one's.
     await openTab(uev, 'Apps');
     await waitFor(() => expect(appCalls()).toBe(before + 1));
     expect(syncMessages().at(-1)?.origin).toBe(ORIGIN);

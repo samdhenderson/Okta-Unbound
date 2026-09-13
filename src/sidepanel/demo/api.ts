@@ -2,22 +2,14 @@
  * @module sidepanel/demo/api
  * @description Demo implementations of the `useOktaApi` operations the scenes use.
  *
- * These are **plain async functions**, deliberately free of any Storybook or
- * test-runner import. `.storybook/mocks/demoApi.ts` wraps each one in a spy and
- * merges them into the facade mock; keeping the logic here means it is
- * type-checked, linted and knip-reachable like the rest of `src`, while the
- * spy-wrapping stays in the Storybook layer where it belongs.
+ * Plain async functions with no Storybook or test-runner import, so they are
+ * type-checked, linted and knip-reachable like the rest of `src`;
+ * `.storybook/mocks/demoApi.ts` wraps each one in a spy.
  *
- * Two things are answered here rather than by named operations:
- *
- * - **`makeApiRequest`** — several side-panel hooks bypass the named ops and
- *   call the core transport directly (`getUserGroupsRequest`,
- *   `searchUsersRequest`, `useGroupLiveSearch`, `useDetectedUser`). Those go
- *   through the endpoint router below.
- * - **Rule impact** — computed with the app's real {@link summarizeRuleImpact}
- *   over the demo memberships, not hand-written. The number on screen is
- *   therefore one the app derived, which is the whole reason the dataset models
- *   memberships instead of asserting counts.
+ * `makeApiRequest` is answered here too, through the endpoint router below,
+ * because several hooks call the core transport directly. Rule impact is
+ * computed with the app's real {@link summarizeRuleImpact} over the demo
+ * memberships rather than hand-written.
  */
 import type { MemberMfaResult, OktaGroup, OktaUser } from '../../shared/types';
 import type { OktaUserProfileSchema } from '../../shared/schemas/okta';
@@ -47,13 +39,8 @@ interface DemoResult {
   error?: string;
   /**
    * The HTTP status the real transport reports alongside the body.
-   *
-   * Carried because the envelope claims to match the real one and, until this
-   * was added, did not: `useApiExplorer` reads `outcome.status` and the API
-   * Explorer renders it in a `Badge`, so a demo response with no status
-   * rendered the tab's status as the literal word `unknown`. That is a fixture
-   * gap wearing the costume of a product fault, and it is the sort that only
-   * shows up when something puts the surface on camera.
+   * `useApiExplorer` reads it and renders it in a `Badge`, so an envelope
+   * without one shows the literal word `unknown`.
    */
   status?: number;
 }
@@ -112,11 +99,8 @@ export function demoMembersOf(groupId: string): OktaUser[] {
 }
 
 /**
- * Read one parameter out of a query string.
- *
- * Hand-rolled rather than using `URLSearchParams` because the demo modules are
- * linted under the app's config, where that browser global is not declared —
- * and a lint warning is not worth a dependency on it for one lookup.
+ * Read one parameter out of a query string. Hand-rolled because
+ * `URLSearchParams` is not a declared global under the app's lint config.
  */
 function queryParam(queryString: string, name: string): string {
   for (const pair of queryString.split('&')) {
@@ -130,11 +114,8 @@ function queryParam(queryString: string, name: string): string {
 }
 
 /**
- * Route a raw endpoint to demo data.
- *
- * Covers the endpoints side-panel hooks reach for directly. Anything else
- * returns an empty success, which every caller degrades on cleanly rather than
- * showing an error banner.
+ * Route a raw endpoint to demo data. Anything unrouted returns an empty
+ * success, which every caller degrades on cleanly.
  */
 export async function demoMakeApiRequest(endpoint?: string): Promise<DemoResult> {
   if (typeof endpoint !== 'string') return ok([]);
@@ -220,25 +201,12 @@ export async function demoCaptureRuleImpact(rule: {
 /**
  * The org's one write: a sparse profile patch, applied for real.
  *
- * Mirrors `useOktaApi`'s `updateUserProfile` (`profileOperations.ts`) rather than
- * approximating it, because the reel's payoff turns on the whole chain behaving:
- * the patch applies, every rule-fed membership re-derives from the rules' own
- * predicates, the group rows are re-published, and the panel repaints off its
- * real `snapshotUpdated` listener. A stub that returned `saved` and changed
- * nothing would film an admin correcting an attribute and a group appearing for
- * no reason.
- *
- * Two things it deliberately keeps from the real operation:
- *
- * - **The three-state result.** `saved` / `failed` / `unknown` are not
- *   interchangeable, and the panel branches on `kind`. Note that the Storybook
- *   facade mock's canned `{ outcome: 'saved' }` does not match that shape at all
- *   and never satisfied the `kind === 'saved'` branch; this replaces it.
- * - **`assertNoExcludedKeys`, imported rather than reimplemented.** The real
- *   write refuses credential fields at the request boundary precisely so that no
- *   future caller can reach the endpoint with one in hand. A demo that skipped
- *   the check would be the one caller that can, which is the wrong thing for a
- *   fixture to teach.
+ * Mirrors `useOktaApi`'s `updateUserProfile`: the patch applies, every rule-fed
+ * membership re-derives, the group rows are re-published, and the panel
+ * repaints off its real `snapshotUpdated` listener. It keeps the real
+ * operation's three-state `saved`/`failed`/`unknown` result, which the panel
+ * branches on, and imports `assertNoExcludedKeys` rather than reimplementing
+ * it, so credential fields are refused at the request boundary here too.
  *
  * @param userId - Okta id of the user being written.
  * @param patch - Sparse profile patch; keys absent from it are untouched.
@@ -253,22 +221,19 @@ export async function demoUpdateUserProfile(
 
   const before = currentUserById(userId);
   if (!before) {
-    // Okta answered and said no such user. `failed`, not `unknown`: nothing was
-    // written and we know it.
+    // Okta answered and said no such user: `failed`, not `unknown`.
     return { kind: 'failed', error: 'No user in this org has that id' };
   }
 
   applyProfilePatch(userId, patch as DemoProfilePatch);
-  // Headcounts have moved. Publish them before returning, so the caller's own
-  // re-read cannot land between the patch and the rows that reflect it.
+  // Publish moved headcounts before returning, so the caller's re-read cannot
+  // land between the patch and the rows that reflect it.
   await republishDemoGroups();
 
   const after = currentUserById(userId);
   if (!after) {
-    // Unreachable while `applyProfilePatch` only ever merges, but the real
-    // operation's `unknown` exists for exactly this shape of doubt and
-    // collapsing it to `failed` would tell an admin their edit did not happen
-    // when it did.
+    // Unreachable while `applyProfilePatch` only merges, but collapsing this to
+    // `failed` would tell an admin their edit did not happen when it did.
     return { kind: 'unknown', error: 'The update could not be confirmed' };
   }
   return { kind: 'saved', user: after };
@@ -305,11 +270,8 @@ export async function demoGetUserById(userId: string): Promise<FlatUser | null> 
 }
 
 /**
- * The org's user profile schema.
- *
- * Fixture rather than absence: the edit gate is deny-by-default, so an org that
- * answers `null` here has no editable attribute anywhere. See
- * {@link module:sidepanel/demo/profileSchema}.
+ * The org's user profile schema. The edit gate is deny-by-default, so an org
+ * that answers `null` here has no editable attribute anywhere.
  */
 export async function demoGetUserProfileSchema(): Promise<OktaUserProfileSchema> {
   return DEMO_USER_PROFILE_SCHEMA;
@@ -342,10 +304,8 @@ export async function demoBatchGetUserDetails(userIds: string[]): Promise<Map<st
 }
 
 /**
- * A user's app assignments, derived from their groups' push mappings.
- *
- * Each app-sourced group the user is in contributes its app, so the comparison
- * scene's app diff is a real consequence of the group diff beside it.
+ * A user's app assignments, derived from their groups' push mappings, so the
+ * comparison scene's app diff is a real consequence of the group diff beside it.
  */
 export async function demoGetUserApps(
   userId: string,
@@ -383,30 +343,19 @@ export async function demoGetGroupRulesForGroup(groupId: string): Promise<typeof
 }
 
 /**
- * How long a full scan should take on camera, in milliseconds.
- *
- * The real operation is one `GET /api/v1/users/{id}/factors` per member — the
- * one job in this app that is genuinely irreducible, and therefore the one place
- * the scheduler's progress bar is doing something an admin actually waits on. A
- * demo that resolved it instantly would show the bar for two frames and prove
- * nothing; one that took as long as the real thing would be unwatchable. Seven
- * seconds is long enough to read the bar move and short enough to hold a shot.
+ * How long a full scan takes on camera, in milliseconds. Long enough to read
+ * the progress bar move, short enough to hold a shot.
  */
 const SCAN_WALL_CLOCK_MS = 7000;
 
 /**
  * Scan a set of users for enrolled MFA factors, the way the real operation does.
  *
- * Mirrors `useOktaApi`'s `scanGroupMfa`: same signature, same `Map` return, same
- * per-user summarization through the app's own {@link summarizeFactors}, so the
- * numbers the coverage view renders are derived here exactly as they would be
- * from a live org.
- *
- * The one thing it cannot mirror is the ActivityBar. The real scan drives it via
- * `coreApi.runOperation`, and the scenes have mocked the facade that provides
- * it — so progress is reported through the `__OKTA_DEMO__.progress` bridge the
- * story publishes, which is wired to the same `ProgressContext` the real bar
- * reads. The bar's motion is real; only its source is different.
+ * Mirrors `useOktaApi`'s `scanGroupMfa` — same signature, same `Map` return,
+ * same per-user summarization through {@link summarizeFactors}. It cannot drive
+ * the ActivityBar through `coreApi.runOperation` (the scenes mock that facade),
+ * so progress goes through the `__OKTA_DEMO__.progress` bridge into the same
+ * `ProgressContext` the real bar reads.
  *
  * @param userIds - The members to scan, in the order the bar will count them.
  * @param onProgress - Optional per-item callback, matching the real operation's.
@@ -422,8 +371,8 @@ export async function demoScanGroupMfa(
 
   progress?.start('MFA scan', `Scanning 0/${total} members`, total);
 
-  // Pace by elapsed wall clock rather than by a fixed per-item sleep, so the
-  // scan still lands on its mark when the machine is busy encoding video.
+  // Pace by elapsed wall clock, not a fixed per-item sleep, so the scan still
+  // lands on its mark when the machine is busy encoding video.
   const started = Date.now();
   for (const [i, userId] of userIds.entries()) {
     const completed = i + 1;

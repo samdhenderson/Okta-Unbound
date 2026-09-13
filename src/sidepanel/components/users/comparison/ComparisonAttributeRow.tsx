@@ -1,54 +1,21 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonAttributeRow
- * @description One row of the comparison's Attributes tab: an attribute's name
- * and annotations, then the two users' **values** with an equality marker between.
+ * @description One row of the comparison's Attributes tab: an attribute's name and annotations, then the two users' values with an equality marker between.
  *
- * Split out of {@link ComparisonAttributesTab} so the tab holds its filters,
- * grouping and disclosure state while this holds the row contract, and so the row
- * can be reviewed at every verdict in one Storybook page.
+ * The strip is a grid quoted from {@link ComparisonDiffTab} — grid tracks, not
+ * `flex-1` boxes — and the middle cell borrows the button silhouette without
+ * being interactive. Values **wrap and never truncate**: two values differing
+ * only in their tails would otherwise render identically beside a `≠`.
  *
- * ## The strip is a grid, and the marker is not a control
+ * Given an {@link AttributeEditCell} for a side, that cell delegates to
+ * {@link ProfileEditCell}, so an attribute locked in the Profile pane is locked
+ * identically here. The marker is **not** recomputed from a draft and the row is
+ * never re-sorted: `=`/`≠` states what Okta holds, and re-verdicting live would
+ * both claim an unsaved agreement and pull the row out from under the cursor. A
+ * dirty side gets an `Edited` badge saying what saving would make true.
  *
- * `grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)]` with `min-h-9` cells, quoted
- * from {@link ComparisonDiffTab}: grid *tracks*, not `flex-1` boxes, because
- * under flex a padded cell keeps its own chrome before the free space is split —
- * which put the marker 9px off-centre and made the `=` column stagger down the
- * list. The middle cell borrows the silhouette without being interactive: a
- * `role="img"` span with a label, showing `=` or `≠`. Two different glyphs, so
- * the state never depends on colour. Both sides are always named, and there is no
- * arrow.
- *
- * ## Values wrap; they never truncate
- *
- * A truncated value is actively dangerous in a diff — two values differing only
- * in their tails would render identically beside a `≠` nobody could explain — so
- * the value cell wraps and takes whatever height it needs. Both cells sit in one
- * grid row, so a wrapped value keeps its opposite number the same height.
- *
- * An unset value is stated as `— not set` in the muted italic "non-answer"
- * register {@link AppScopeIndicator} and {@link GroupSourceIndicator} share,
- * never left as an empty box that could read as a rendering failure.
- *
- * ## Either side is editable, and the marker does not follow the typing
- *
- * Given an {@link AttributeEditCell} for a side, that side's value cell
- * delegates to {@link ProfileEditCell} — the same cell the Users tab's Profile
- * pane renders, so an attribute locked in one surface is locked identically in
- * the other, with the same sentence saying why. A side with no cell is unchanged.
- *
- * The marker is **not** recomputed from the draft, and the row is never
- * re-sorted. `=` / `≠` states what Okta holds; flipping it on an unsaved
- * keystroke would claim two users now agree while the directory still says they
- * differ, and re-verdicting live would pull the row being typed in out from
- * under the cursor (the list is ordered differences-first). A dirty side gets an
- * `Edited` badge instead, whose tooltip says what saving *would* make true — a
- * sentence in the row, not an edit to the authoritative marker.
- *
- * ## Security
- *
- * Attribute names, labels and values are end-user-controllable tenant data and
- * frequently PII, as are the rule names in a chip's tooltip. They are rendered
- * through React's escaping only, and **nothing in this module logs**.
+ * Attribute names, labels and values are untrusted tenant data and frequently
+ * PII: rendered through React's escaping, never logged.
  */
 import React from 'react';
 import { Badge } from '../../shared';
@@ -69,9 +36,8 @@ export interface ComparisonAttributeRowProps {
   showApiNames: boolean;
   /**
    * Names of the rules that read this attribute and currently grant either user
-   * access. Absent or empty renders no chip — the map from `profileRuleReads`
-   * never holds an empty array, so `undefined` is the ordinary "no rule reads
-   * this" answer.
+   * access. Absent or empty renders no chip; `undefined` is the ordinary
+   * "no rule reads this" answer.
    */
   readers?: readonly string[];
   /**
@@ -88,11 +54,8 @@ export interface ComparisonAttributeRowProps {
 const ruleChipLabel = (count: number): string => (count === 1 ? '1 rule' : `${count} rules`);
 
 /**
- * Per-verdict marker glyph and its accessible name.
- *
- * `bothEmpty` takes `=` because the two users genuinely agree — they are both
- * unset. It is not counted as a difference anywhere, and a `≠` here would say the
- * opposite of what the row shows.
+ * Per-verdict marker glyph and its accessible name. `bothEmpty` takes `=`: the
+ * two users genuinely agree, and it is counted as a difference nowhere.
  */
 function markerFor(
   verdict: AttributeVerdict,
@@ -115,12 +78,9 @@ function markerFor(
 
 /**
  * The descriptor {@link ProfileEditCell} renders one side from — a **display
- * projection**, not the authoritative one. The parity row carries the same
- * stringified value `allProfileAttributes` put in `value`, plus the label and
- * kind, which is the whole of what the cell reads. `raw` is deliberately not
- * reconstructed: the descriptor the patch and the history entry are built from
- * lives in `useProfileEdit`'s own index, and a second, half-populated copy must
- * never be able to reach a write.
+ * projection**, not the authoritative one. `raw` is left unset: the descriptor
+ * a patch is built from lives in `useProfileEdit`'s own index, and a
+ * half-populated copy must never reach a write.
  */
 const cellAttribute = (row: AttributeParityRow, value: string): AttributeDescriptor => ({
   key: row.key,
@@ -134,10 +94,8 @@ const cellAttribute = (row: AttributeParityRow, value: string): AttributeDescrip
 
 /**
  * One side of a row: the user it belongs to, and their value — read-only, or the
- * control for it when that column is editing.
- *
- * `min-h-9` is `Button`'s own `sm` height, quoted from `ComparisonDiffTab` so an
- * attribute row and a group row stand on the same rhythm.
+ * control for it when that column is editing. `min-h-9` is quoted from
+ * `ComparisonDiffTab` so attribute and group rows share one rhythm.
  */
 const ValueCell: React.FC<{
   userName: string;
@@ -171,11 +129,7 @@ const ValueCell: React.FC<{
   </span>
 );
 
-/**
- * What saving the current drafts *would* make true of this row — the hedge the
- * `Edited` badge carries, so the unchanged `=` / `≠` never has to be read as a
- * claim about the form.
- */
+/** What saving the current drafts would make true — the `Edited` badge's tooltip. */
 function hypothetical(contextValue: string, comparedValue: string): string {
   if (contextValue === comparedValue) {
     return contextValue === ''
@@ -186,9 +140,8 @@ function hypothetical(contextValue: string, comparedValue: string): string {
 }
 
 /**
- * The mark saying one side has an unsaved change here. It names its user in the
- * text as well as the tooltip: both columns can be dirty at once, and two bare
- * `Edited` marks would say nothing about which profile holds which edit.
+ * The mark saying one side has an unsaved change. Names its user in the text as
+ * well as the tooltip, since both columns can be dirty at once.
  */
 const EditedBadge: React.FC<{ userName: string; wouldBe: string }> = ({ userName, wouldBe }) => (
   <Badge
@@ -200,14 +153,9 @@ const EditedBadge: React.FC<{ userName: string; wouldBe: string }> = ({ userName
 );
 
 /**
- * One attribute row of the Attributes tab.
- *
- * Rendered as an `<li>`: the tab is ADR-0029's second sanctioned separator
- * pattern — a dense, table-like surface where one bordered container holds
- * `divide-y divide-neutral-100` rows — so the row carries no card border of its
- * own and is not a `ListRow`.
- *
- * @param props - See {@link ComparisonAttributeRowProps}.
+ * One attribute row of the Attributes tab. An `<li>`, not a `ListRow`: the tab
+ * is a dense table-like surface where one bordered container holds
+ * `divide-y` rows, so the row carries no card border of its own.
  */
 const ComparisonAttributeRow: React.FC<ComparisonAttributeRowProps> = ({
   row,
@@ -219,8 +167,8 @@ const ComparisonAttributeRow: React.FC<ComparisonAttributeRowProps> = ({
   comparedCell,
 }) => {
   const marker = markerFor(row.verdict, contextName, comparedName);
-  // What each side would hold if saved right now — the hedge only, never the
-  // marker. See the module header for why the verdict does not move.
+  // What each side would hold if saved right now — the badge tooltip only, never
+  // the marker.
   const wouldBe = hypothetical(
     contextCell?.draft ?? row.contextValue,
     comparedCell?.draft ?? row.comparedValue,
@@ -254,9 +202,8 @@ const ComparisonAttributeRow: React.FC<ComparisonAttributeRowProps> = ({
         {comparedCell?.dirty && <EditedBadge userName={comparedName} wouldBe={wouldBe} />}
       </span>
 
-      {/* Real equal thirds: grid TRACKS, not `flex-1` boxes. See the module header.
-          `gap-2` stays raw, not a spacing role — same reasoning as
-          `ComparisonDiffTab`'s parity strip, which this one is quoted from. */}
+      {/* Real equal thirds: grid TRACKS, not `flex-1` boxes. `gap-2` stays raw
+          rather than a spacing role, as in `ComparisonDiffTab`'s parity strip. */}
       <span className="grid grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-stretch gap-2">
         <ValueCell userName={contextName} row={row} value={row.contextValue} cell={contextCell} />
         {/* Not a button, not focusable: a status that borrows the silhouette. */}

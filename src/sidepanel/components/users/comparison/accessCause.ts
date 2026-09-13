@@ -1,23 +1,14 @@
 /**
  * @module sidepanel/components/users/comparison/accessCause
- * @description Why does one user have access the other does not — grouped by what you would DO about it.
+ * @description Why one user has access another does not, grouped by the remedy that would close it.
  *
- * The comparison can already say *what* differs. This module answers *why*, and
- * deliberately organises the answer by **remedy** rather than by cause: an admin
- * reading a comparison is deciding what to change, and two different causes that
- * need the same action belong on the same worklist line.
- *
- * ## `cannot-determine` never folds into the others
- *
- * The whole point of this seam is that "we could not work it out" is a first-class
- * answer, never quietly rounded to the nearest confident one. An unevaluable
- * clause (`isMemberOfGroup(...)`, an unsupported operator, an unparseable
- * expression) means the user *might* qualify — reporting that as
- * `blocked-by-attribute` would tell an admin to go change a profile value that was
- * never the problem. See {@link AccessRemedy.cannot-determine}.
+ * `cannot-determine` is a first-class answer and never folds into a confident
+ * bucket: an unevaluable clause means the user *might* qualify, and reporting it
+ * as `blocked-by-attribute` would send an admin to change a value that was never
+ * the problem.
  *
  * @see {@link module:shared/rules/explainExpression} — the clause-level engine this builds on.
- * @see {@link module:shared/utils/membershipAnalysis} — `ATTRIBUTION_SEMANTICS`, the exhaustive attribution table.
+ * @see {@link module:shared/utils/membershipAnalysis} — the attribution table.
  */
 
 import {
@@ -34,48 +25,28 @@ import { isDeducedAttribution, isUserExcluded } from '../../../../shared/utils/m
 import type { GroupMembership, MembershipRule, OktaUser } from '../../../../shared/types';
 
 /**
- * What an admin would DO to close an access difference.
+ * What an admin would DO to close an access difference, most to least actionable.
  *
- * Ordered from most to least actionable. Grouping by remedy rather than by cause
- * is deliberate: "their department is wrong" and "their title is wrong" are
- * different causes needing the same action, and belong together on a worklist.
+ * The remedy follows the **provenance** first — how the compared user actually
+ * holds the membership (`membershipType`, `attribution`, `group.type`) — and only
+ * then refines the rule-based case, so a hand-added group never reports a profile
+ * fix no rule would have applied.
  *
- * ## The remedy follows the PROVENANCE, not merely the rules
- *
- * The first cut asked only "does a rule target this group, and does the context
- * user fail it?". That reported `blocked-by-attribute` for a group the other user
- * had been **added to by hand** — telling an admin to go change a profile value
- * when no rule granted the access in the first place, so no attribute fix could
- * reproduce it. How the compared user actually holds the membership
- * (`membershipType`, `attribution`, `group.type`) is therefore consulted *first*,
- * and rule assessment only refines the rule-based case.
- *
- * - `blocked-by-attribute` — a rule grants the other user the group, and this
- *   user's profile fails at least one clause that was **actually evaluated**.
- *   Remedy: fix the profile value (or the rule). Only ever assigned on a `fail`,
- *   never on a `not-evaluated`.
- * - `needs-group-membership` — the failing clause is an `isMemberOf*` call: they
- *   qualify once they are in one of the groups it names. Remedy: grant the
- *   prerequisite group. Distinguished from `blocked-by-attribute` because no
+ * - `blocked-by-attribute` — a rule grants the other user the group and this
+ *   user's profile fails at least one clause that was actually evaluated. Only
+ *   ever assigned on a `fail`, never on a `not-evaluated`.
+ * - `needs-group-membership` — the failing clause is an `isMemberOf*` call; no
  *   profile edit closes it.
  * - `blocked-by-group-membership` — the failing clause is a **negated**
- *   `isMemberOf*` call: the rule excludes members of certain groups and this user
- *   is in one. Remedy: remove that membership. The mirror image of
- *   `needs-group-membership`, and a separate remedy because the action is the
- *   opposite one — adding a group could never close it. Outranks
- *   `needs-group-membership` when both apply: a group they must leave is a
- *   precondition for any group they might join mattering.
- * - `excluded-by-rule` — the user is on a targeting rule's explicit exclusion
- *   list, so they would otherwise qualify. Remedy: remove the exclusion.
- * - `manual-add` — the other user was added by hand. Remedy: add this user by hand
- *   too. Claimed **whether or not** a rule also targets the group: a rule that did
- *   not grant their access is not the thing to reproduce.
- * - `app-managed` — the group is mastered by an application, which manages its own
- *   members. Remedy: neither a profile edit nor a manual add — assign the app.
- * - `cannot-determine` — at least one relevant clause could not be evaluated, the
- *   attribution was `ambiguous`, or the rule inventory was unavailable. Remedy:
- *   none that can be named — investigate. **Never** merged into another bucket,
- *   and never presented as a failure.
+ *   `isMemberOf*` call. Outranks `needs-group-membership` when both apply: while
+ *   they hold the excluded membership, joining anything else changes nothing.
+ * - `excluded-by-rule` — the user is on a targeting rule's exclusion list.
+ * - `manual-add` — the other user was added by hand. Claimed whether or not a
+ *   rule also targets the group.
+ * - `app-managed` — an application masters the group's roster.
+ * - `cannot-determine` — a relevant clause was unevaluable, the attribution was
+ *   ambiguous, or the rule inventory was unavailable. Never merged into another
+ *   bucket, and never presented as a failure.
  */
 export type AccessRemedy =
   | 'blocked-by-attribute'
@@ -98,11 +69,9 @@ export type UndeterminedReason =
   | 'no-condition';
 
 /**
- * One access difference, classified by what would close it.
- *
- * Carries the evidence rather than a pre-rendered sentence, so the UI decides
- * wording and the module stays free of copy. Nothing here may be logged: clause
- * text and resolved values are tenant data and PII respectively.
+ * One access difference, classified by what would close it. Carries evidence
+ * rather than pre-rendered copy. Nothing here may be logged: clause text and
+ * resolved values are tenant data and PII respectively.
  */
 export interface AccessCause {
   /** The group the compared user has and the context user does not. */
@@ -122,55 +91,36 @@ export interface AccessCause {
   readonly ruleName?: string;
   /**
    * The individual clauses that actually failed, for `blocked-by-attribute` and
-   * `needs-group-membership`. Empty for every other remedy. **Never** populated
-   * from `not-evaluated` rows — that is the distinction this module exists to
-   * preserve.
+   * `needs-group-membership`; empty for every other remedy. Never populated from
+   * `not-evaluated` rows.
    *
-   * These are **leaves** of {@link module:shared/rules/explainExpression.RuleExplanation.tree}
-   * — atomic clauses, never a connective group — collected by walking only the
-   * subtrees whose own verdict is `fail`, so a clause that failed inside a
-   * sibling OR the rule's overall verdict never needed (because that OR still
-   * passed) is never listed here. Carrying tree leaves rather than the top-level
-   * rows the explainer used to flatten out is what lets each one render with its
-   * own `reads` — the attribute evidence ("why does this user lack this") that
-   * the retired flat shape did not carry.
+   * Atomic leaves of the explanation tree, collected by walking only subtrees
+   * whose own verdict is `fail` — so a clause that failed inside a sibling OR the
+   * verdict never needed is not listed.
    *
    * **PII:** `resolvedValue` and `reads[].value` are profile data. Render
    * escaped, never log, and escape for CSV.
    */
   readonly failingClauses: readonly LeafClauseNode[];
   /**
-   * The groups a failing `isMemberOf*` clause asks about — "they would need to be
-   * in one of these to qualify".
+   * The groups a failing `isMemberOf*` clause asks about — ones to join.
    *
-   * Every candidate is listed with its own `satisfied` flag rather than only the
-   * unsatisfied ones, because an `isMemberOfAnyGroup` that failed did so with
-   * *none* satisfied, and showing the whole set is what makes that legible.
-   * Non-empty exactly when a failing clause named groups, which is usually — but
-   * not only — the `needs-group-membership` remedy: a rule that fails on both a
-   * profile clause and a group clause reports `blocked-by-attribute` and still
-   * lists them here.
-   *
-   * Optional rather than always-an-array so that every existing `AccessCause`
-   * literal stays valid: absent and empty mean the same thing here — no failing
-   * clause named a group — unlike the `[]`-vs-`null` distinctions elsewhere in
-   * this module, where the difference is knowledge versus ignorance.
+   * Every candidate is listed with its own `satisfied` flag, not only the
+   * unsatisfied ones. Non-empty exactly when a failing clause named groups, which
+   * includes the `blocked-by-attribute` case where a profile clause failed too.
+   * Absent ≡ empty.
    *
    * **Untrusted:** ids and names are tenant data. Render escaped, never log.
    */
   readonly requiredGroups?: readonly ClauseGroupReference[];
   /**
    * The groups a failing **negated** `isMemberOf*` clause excludes and this user
-   * is nonetheless in — "this membership is what disqualifies them".
+   * is in — ones to leave.
    *
-   * The mirror of {@link requiredGroups}, and deliberately filtered where that one
-   * is not: a rule may exclude twenty groups, of which the user is in one. Listing
-   * all twenty would bury the only actionable fact, so only the **satisfied**
-   * references — the memberships they actually hold — are carried here. The full
-   * excluded set stays on the clause's own `groupReferences` for any surface that
-   * wants to show it.
-   *
-   * Optional for the same reason as {@link requiredGroups}: absent ≡ empty.
+   * Unlike {@link requiredGroups} this is filtered to the **satisfied**
+   * references, since a rule may exclude twenty groups of which the user is in
+   * one. The full excluded set stays on the clause's own `groupReferences`.
+   * Absent ≡ empty.
    *
    * **Untrusted:** ids and names are tenant data. Render escaped, never log.
    */
@@ -188,12 +138,9 @@ export interface AccessCauseInput {
   readonly contextUser: OktaUser;
   /**
    * **All** of the context user's group memberships, which turn `isMemberOf*`
-   * clauses from unevaluable shrugs into real verdicts.
-   *
-   * Must be their complete membership set — the same list the comparison bucketed
-   * — because a rule clause finding no match here is reported as a failure the
-   * admin can act on. Omit it rather than passing a subset; see
-   * {@link RuleGroupContext}.
+   * clauses into real verdicts. Must be the complete set — a clause finding no
+   * match here is reported as an actionable failure. Omit it rather than passing
+   * a subset.
    */
   readonly contextGroups?: readonly GroupMembership[];
   /**
@@ -205,12 +152,9 @@ export interface AccessCauseInput {
 }
 
 /**
- * Classify each access difference by the action that would close it.
+ * Classify each access difference by the action that would close it. Pure — no
+ * API calls, no logging, no I/O.
  *
- * Pure: no API calls, no logging, no I/O. Evaluates the context user's profile
- * against the rules feeding each group the compared user is in.
- *
- * @param input - See {@link AccessCauseInput}.
  * @returns One {@link AccessCause} per input membership, in input order.
  */
 export function classifyAccessCauses(input: AccessCauseInput): AccessCause[] {
@@ -240,8 +184,7 @@ function rulesTargeting(rules: readonly MembershipRule[], groupId: string): Memb
 /**
  * What one targeting rule says about the context user. `grants` is the
  * contradictory case — the rule matches a user who is not in the group — and is
- * deliberately *not* an answer: an attribute fix cannot be the remedy for a rule
- * that already accepts them.
+ * not an answer: no attribute fix closes a rule that already accepts them.
  */
 type RuleAssessment =
   | { readonly kind: 'excluded'; readonly rule: MembershipRule }
@@ -252,8 +195,7 @@ type RuleAssessment =
       /**
        * Whether **every** failing clause was a group-membership call. Decides a
        * group remedy over `blocked-by-attribute`: a rule that also fails a profile
-       * clause needs the profile fixed, so it keeps the attribute remedy and
-       * merely lists the groups alongside.
+       * clause keeps the attribute remedy and lists the groups alongside.
        */
       readonly onlyGroupClausesFailed: boolean;
       /** Groups a failing positive clause named, in clause order — ones to join. */
@@ -271,37 +213,26 @@ type RuleAssessment =
 /**
  * Assess one targeting rule against the user who lacks the access.
  *
- * The pivotal line is the `no-match` gate. `blocked` is claimed only when the
- * engine's three-valued verdict for the **whole** condition is `no-match` — the
- * authoritative answer — *and* at least one clause actually resolved to `false`.
- * A `not-evaluated` clause therefore never produces `blocked` on its own and
- * never enters `failingClauses`:
- *
- * - `a && b` with `a` failed and `b` unevaluable → Kleene conjunction proves
- *   `false`, so the verdict is knowable and the failed clause really is the
- *   blocker: `blocked`, carrying `a` alone.
- * - `a || b` with the same rows → the verdict is `unevaluable`, because `b` may
- *   yet be true. Counting rows would call that "blocked by `a`" and send an
- *   admin to change a value that was never the problem, so it is `unknown`.
+ * `blocked` is claimed only when the three-valued verdict for the **whole**
+ * condition is `no-match` *and* at least one clause resolved to `false`. So
+ * `a && b` with `a` failed and `b` unevaluable is `blocked` on `a` alone, while
+ * `a || b` with the same rows is `unknown` — `b` may yet be true.
  */
 function assessRule(
   rule: MembershipRule,
   contextUser: OktaUser,
   groupContext: RuleGroupContext | undefined,
 ): RuleAssessment {
-  // The shared predicate, not a local one. This module used to read only
-  // `conditions.people.users.exclude`, which a cache-served `FormattedRule`
-  // drops — so the comparison and the memberships pane could disagree about
-  // whether the same rule excludes the same person. It also covers the
-  // group-exclusion route, which nothing read at all.
+  // The shared predicate, not a local read of `conditions.people.users.exclude`:
+  // a cache-served `FormattedRule` drops that field, and it misses the
+  // group-exclusion route entirely.
   if (isUserExcluded(rule, contextUser.id, groupContext)) return { kind: 'excluded', rule };
 
   const expression = conditionExpressionOf(rule);
   if (expression.trim() === '') return { kind: 'unknown', rule, reason: 'no-condition' };
 
   // With the group list in hand, `isMemberOf*` clauses resolve instead of
-  // reporting `needs-group-context` — which is what turns a whole class of rows
-  // from "needs investigation" into a nameable prerequisite.
+  // reporting `needs-group-context`.
   const { tree, summary } = explainRuleExpression(expression, contextUser, {
     groups: groupContext,
   });
@@ -318,11 +249,9 @@ function assessRule(
       onlyGroupClausesFailed: failingClauses.every(
         (clause) => (clause.groupReferences?.length ?? 0) > 0,
       ),
-      // Polarity decides which references explain the failure. A positive clause
-      // failed because none of its groups matched, so every candidate is worth
-      // naming. A negated clause failed because one DID match, so only the
-      // satisfied ones are the problem — the other nineteen an exclusion lists
-      // are noise the admin must not be asked to read.
+      // Polarity decides which references explain the failure: a positive clause
+      // failed because none matched, so name every candidate; a negated one
+      // failed because one DID, so name only the satisfied ones.
       requiredGroups: groupsFromClauses(failingClauses, 'member', () => true),
       blockingGroups: groupsFromClauses(
         failingClauses,
@@ -335,14 +264,10 @@ function assessRule(
   return {
     kind: 'unknown',
     rule,
-    // `needs-group-context` renders as "the rule depends on other group
-    // memberships, which this panel does not have" — a sentence that is only
-    // true when the panel really does not have them. This classifier is always
-    // handed the context user's complete list (see `classifyAccessCauses`), so
-    // claiming it on the strength of `needsGroupContext > 0` described a
-    // condition that had not happened; what actually survives a supplied list is
-    // an `isMemberOfGroupNameRegex` pattern the safe engine declines (ADR-0002).
-    // So the diagnosis is only offered when the list genuinely is absent.
+    // `needs-group-context` claims the panel lacks the group list, so it is only
+    // offered when the list genuinely is absent. What survives a supplied list is
+    // an `isMemberOfGroupNameRegex` pattern the linear-time matcher declines
+    // (ADR-0002), which is an unevaluable clause, not a missing context.
     reason:
       groupContext === undefined && summary.needsGroupContext > 0
         ? 'needs-group-context'
@@ -352,16 +277,10 @@ function assessRule(
 
 /**
  * The failing leaves of one rule's explanation tree — the atomic clauses that
- * actually resolved to `false` and are the reason the whole condition did.
+ * resolved to `false` and are the reason the whole condition did.
  *
- * Descends only into a subtree whose own verdict already reads `fail`: a leaf
- * that individually failed inside a sibling `OR` group the rule's outcome never
- * needed (because that `OR` still passed on another alternative) is never
- * visited, let alone collected. At the top level this is exactly the set the
- * retired flat projection gave, filtered to `fail`; it goes one level deeper,
- * because that projection kept a failing `OR` group whole and this walk reports
- * each of the group's individually-failing leaves — every one of which genuinely
- * failed, since an `OR` fails only when every child does.
+ * Descends only into subtrees whose own verdict reads `fail`, so a leaf that
+ * failed inside a sibling `OR` the outcome never needed is never collected.
  */
 function collectFailingLeaves(node: ClauseTreeNode): readonly LeafClauseNode[] {
   if (node.node === 'leaf') return node.status === 'fail' ? [node] : [];
@@ -411,13 +330,9 @@ function undetermined(
 }
 
 /**
- * Classify one membership.
- *
- * **Provenance decides first.** How the compared user actually holds the group is
- * a fact already carried on the membership; what a rule would do to the *context*
- * user is a separate question that only matters once we know a rule is what
- * granted the access. Asking the second question first is what produced
- * "fix a profile attribute" for a group somebody had simply been added to.
+ * Classify one membership. **Provenance decides first** — how the compared user
+ * holds the group is a fact on the membership, whereas what a rule would do to
+ * the context user only matters once a rule is known to have granted the access.
  *
  * Order: app-mastered → no inventory → any deduction → proven manual add →
  * rule assessment (exclusion → block → undetermined).
@@ -428,9 +343,8 @@ function classifyOne(
   rules: readonly MembershipRule[] | null,
   groupContext: RuleGroupContext | undefined,
 ): AccessCause {
-  // 1. An app masters this group's roster. No rule assigns into it and no manual
-  //    add reproduces it, so neither of those remedies may be offered — this is
-  //    true regardless of what the rule inventory says, hence before the check.
+  // 1. An app masters this group's roster, so neither a rule fix nor a manual add
+  //    is a remedy — true regardless of the rule inventory, hence checked first.
   if (membership.group.type === 'APP_GROUP') return plainCause(membership, 'app-managed');
 
   // 2. "We could not fetch the rules" is not "nobody was added by a rule".
@@ -438,20 +352,16 @@ function classifyOne(
 
   const deduced = isDeducedAttribution(membership.attribution);
 
-  // 3. Proven added-by-hand. Reproduce it by hand — **whatever rules also target
-  //    the group**. A rule that did not grant their access is not the thing to
-  //    copy, and sending an admin to change a profile value to satisfy it would
-  //    be acting on a rule nobody used. Gated on fact-grade evidence because
-  //    `manual-add` claims "nothing but a person put them here".
+  // 3. Proven added-by-hand. Reproduce it by hand, whatever rules also target the
+  //    group — a rule that did not grant their access is not the thing to copy.
+  //    Gated on fact-grade evidence, never a deduction.
   if (!deduced && membership.membershipType === 'DIRECT') {
     return plainCause(membership, 'manual-add');
   }
 
-  // 4. Otherwise a rule is (or may be) what grants it, so what the targeting
-  //    rules do to the CONTEXT user is the question worth asking. Note this is
-  //    reached even on a deduced attribution: how the compared user came to hold
-  //    the group says nothing about why this user is blocked, and a proven
-  //    failing clause about them is a hard finding either way.
+  // 4. Otherwise a rule may be what grants it. Reached even on a deduced
+  //    attribution: how the compared user came to hold the group says nothing
+  //    about why this user is blocked.
   const targeting = rulesTargeting(rules, membership.group.id);
   if (targeting.length === 0) {
     // Nothing to assess. A deduction can support no confident answer; a
@@ -475,17 +385,15 @@ function classifyOne(
   }
 
   // 3. Every clause here resolved to `false` inside a rule whose whole-condition
-  //    verdict was `no-match`. Naming a single rule only when exactly one is
-  //    implicated keeps `ruleId` a fact rather than array order.
+  //    verdict was `no-match`. `ruleId` is named only when exactly one rule is
+  //    implicated, so it is a fact rather than array order.
   const blocked = assessments.filter((a) => a.kind === 'blocked');
   if (blocked.length > 0) {
     const requiredGroups = blocked.flatMap((b) => b.requiredGroups);
     const blockingGroups = blocked.flatMap((b) => b.blockingGroups);
-    // A group to join or a group to leave is a different job from a profile edit,
-    // so each gets its own remedy — but only when nothing else failed. If a
-    // profile clause failed too, the profile still needs fixing and the groups
-    // ride along as evidence. Leaving outranks joining: while they hold an
-    // excluded membership the rule rejects them whatever else they join.
+    // A group remedy applies only when nothing else failed; if a profile clause
+    // failed too, the profile still needs fixing and the groups ride along as
+    // evidence. Leaving outranks joining.
     const onlyGroups = blocked.every((b) => b.onlyGroupClausesFailed);
     const groupRemedy: AccessRemedy =
       blockingGroups.length > 0 ? 'blocked-by-group-membership' : 'needs-group-membership';
@@ -509,8 +417,8 @@ function classifyOne(
 
   // 5. Every targeting rule accepts the context user, yet they are not in the
   //    group: Okta and this evaluation disagree (a rule not yet applied, stale
-  //    membership data, an exclusion invisible on a cache-served rule). There is
-  //    no attribute to fix, so the honest answer is that we cannot name one.
+  //    membership data, an exclusion invisible on a cache-served rule). No
+  //    attribute can be named as the fix.
   return undetermined(membership, 'unevaluable-clause');
 }
 
@@ -521,11 +429,8 @@ function ruleRef(rule: MembershipRule): Pick<AccessCause, 'ruleId' | 'ruleName'>
 
 /**
  * Group classified causes by remedy, preserving input order within each group.
+ * `cannot-determine` is its own group and is never merged into another.
  *
- * `cannot-determine` is returned as its own group and is **never** merged into
- * another, however few rows it holds.
- *
- * @param causes - Output of {@link classifyAccessCauses}.
  * @returns One entry per remedy that has at least one cause, in {@link AccessRemedy} order.
  */
 export function groupCausesByRemedy(

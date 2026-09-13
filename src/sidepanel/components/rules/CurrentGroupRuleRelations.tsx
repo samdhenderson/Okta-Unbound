@@ -1,29 +1,22 @@
 /**
  * @module sidepanel/components/rules/CurrentGroupRuleRelations
- * @description The two ways a loaded rule can relate to the current group, listed apart.
- *
- * A rule touches the group open in Okta in one of two opposite directions:
+ * @description The two ways a loaded rule can relate to the current group,
+ * listed apart.
  *
  * - **Assigns members into it** — the group id is in the rule's
- *   `assignUserToGroups` target set, so the rule *feeds* the group. This is the
- *   relation the Rules tab's "Current Group" filter has always shown.
+ *   `assignUserToGroups` target set, so the rule *feeds* the group.
  * - **References it by id in a condition** — the group id appears inside an
- *   id-taking membership call (`isMemberOfGroup(…)` / `isMemberOfAnyGroup(…)`),
- *   so the group is an *input* to the rule and nobody is added here by it.
+ *   id-taking membership call, so the group is an *input* and nobody is added.
  *
- * Those are opposite edges of the same graph, so they get two headed lists with
- * two separate counts and two separate empty states — never one merged tally.
- * The reference list is deliberately subordinate: (A) explains why members are
- * here, (B) is only a dependency edge.
+ * Opposite edges of the same graph, so two headed lists with two counts and two
+ * empty states, never one merged tally. The reference list is subordinate.
  *
  * **Detection is partial by design, and the copy says so.** Reference detection
  * runs through {@link shared/rules/groupRuleIndex.extractReferencedGroupIds},
- * which matches 2 of Okta's 7 membership functions — the two that take group
- * **ids**. The five name-based variants (`isMemberOfGroupName`,
- * `isMemberOfAnyGroupName`, `…NameStartsWith`, `…NameContains`, `…NameRegex`)
- * take names, which can resolve to groups this extension never sees, so a rule
- * matching on name genuinely reads the group and still will not appear here.
- * Any copy change must keep that caveat visible.
+ * which matches the 2 of Okta's 7 membership functions that take group **ids**.
+ * The five name-based variants resolve to groups this extension never sees, so a
+ * rule matching on name reads the group and still will not appear here. Any copy
+ * change must keep that caveat visible.
  *
  * Presentational: the caller owns the loaded rule list and the focus callback.
  */
@@ -44,14 +37,9 @@ interface CurrentGroupRuleRelationsProps {
 }
 
 /**
- * A rule's lifecycle status mark, from the shared exhaustive mapping.
- *
- * Was a hand-rolled two-way `ACTIVE`/else pill that rendered Okta's `INVALID`
- * status — a rule that can no longer be evaluated, typically because a group
- * its expression names was deleted — as a plain "Inactive" lookalike, which
- * reads as a deliberate pause nobody chose (D-085). {@link ruleStatusBadge}
- * fixes that with the same `danger` **Broken** mark every other rule surface
- * uses, so this panel cannot drift into a second, incompatible palette.
+ * A rule's lifecycle status mark, from the shared exhaustive mapping, so
+ * `INVALID` takes the same `danger` **Broken** mark every other rule surface
+ * uses rather than reading as a pause nobody chose (D-085).
  */
 const RuleStatusPill: React.FC<{ status: GroupRuleStatus }> = ({ status }) => {
   const { text, variant, title } = ruleStatusBadge(status);
@@ -143,9 +131,7 @@ const RelationList: React.FC<{
 /**
  * Renders the current group's two rule relationships as separate labelled lists:
  * the rules that assign members into it, and — visually subordinate — the rules
- * that merely reference it by id in a condition.
- *
- * Renders nothing when no group is detected on the page.
+ * that reference it by id in a condition. Nothing when no group is detected.
  */
 const CurrentGroupRuleRelations: React.FC<CurrentGroupRuleRelationsProps> = ({
   rules,

@@ -32,15 +32,9 @@ export type {
 /**
  * One user-facing status line emitted by an operation.
  *
- * @remarks
- * Deliberately an **object**, not a positional `(message, type)` pair. TypeScript
- * lets a function ignore trailing parameters, so a one-argument
- * `(message: string) => void` was assignable to the old positional signature: the
- * `type` was silently dropped and every line rendered as a danger banner (live in
- * `RulesTab`, where `captureRuleImpact`'s `'info'` pagination lines showed as
- * errors; fixed at the three call sites in `a2f17a4`). With a single object
- * parameter `string` is not assignable to {@link OperationResult}, so `tsc`
- * rejects the mistake instead of the UI absorbing it.
+ * An object, not a positional `(message, type)` pair: TypeScript lets a function
+ * ignore trailing parameters, so a `(message: string) => void` handler would
+ * satisfy a positional signature while silently dropping `type`.
  */
 export interface OperationResult {
   /** The line to show the user. */
@@ -49,9 +43,7 @@ export interface OperationResult {
   type: ResultType;
 }
 
-/**
- * Callbacks operations use to stream feedback to the UI as work proceeds.
- */
+/** Callbacks operations use to stream feedback to the UI as work proceeds. */
 export interface OperationCallbacks {
   /** Emit a discrete status line (toast/log). See {@link OperationResult}. */
   onResult?: (result: OperationResult) => void;
@@ -69,11 +61,10 @@ export interface UseOktaApiOptions {
   /** Content-script tab connected to Okta, or `null` when no Okta page is attached. */
   targetTabId: number | null;
   /**
-   * Connected org origin, used by operations that read the background-owned org
-   * snapshot imperatively (they are factories, not hooks, so they cannot call
-   * `useOrgSnapshot`). Optional: omitting it — or passing `null` before the
-   * origin resolves — degrades those operations to their paginated fetch rather
-   * than reading another org's rows.
+   * Connected org origin, used by operations that read the org snapshot
+   * imperatively. Omitting it — or passing `null` before the origin resolves —
+   * degrades those operations to their paginated fetch rather than reading
+   * another org's rows.
    */
   oktaOrigin?: string | null;
   /** See {@link OperationCallbacks.onResult}. */

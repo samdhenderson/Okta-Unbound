@@ -40,11 +40,10 @@ export function createGroupBulkOperations(
    * @param operation - The operation type + target group ids (+ optional config).
    * @param onProgress - Called per group with `(index, total, currentGroupName)`.
    * @returns One `BulkGroupResult` per target group, in input order.
-   * @remarks
-   * Groups are processed sequentially; within a group, `cleanup_inactive`
-   * removals run through {@link CoreApi.runOperation} (ADR-0009), so they are
-   * scheduler-rate-limited, activity-bar visible, and cancellable — no artificial
-   * pause is needed between groups. Supported `type`s: `cleanup_inactive` (remove
+   * @remarks Groups are processed sequentially; within a group,
+   * `cleanup_inactive` removals run through {@link CoreApi.runOperation}, so they
+   * are rate-limited, activity-bar visible, and cancellable. Supported `type`s:
+   * `cleanup_inactive` (remove
    * `DEPROVISIONED`/`SUSPENDED`/`LOCKED_OUT` members), `export_all` (attach the
    * member list to the result), and `remove_user` (drop one user by
    * `config.userId`); unknown types yield a `failed` result. A thrown error for
@@ -69,7 +68,6 @@ export function createGroupBulkOperations(
       const groupId = operation.targetGroups[i];
 
       try {
-        // Get group name
         const groupResponse = await coreApi.makeApiRequest(`/api/v1/groups/${groupId}`, {
           reason: 'Load group name for bulk operation',
         });
@@ -84,7 +82,6 @@ export function createGroupBulkOperations(
           itemsProcessed: 0,
         };
 
-        // Execute operation based on type
         switch (operation.type) {
           case 'cleanup_inactive': {
             const members = await getAllGroupMembers(groupId);
@@ -93,11 +90,8 @@ export function createGroupBulkOperations(
 
             result.itemsProcessed = inactiveUsers.length;
 
-            // ADR-0009: removals run through the shared operation runner —
-            // scheduler-rate-limited, activity-bar visible, one Cancel. The
-            // first rejection halts the group's remaining removals and is
-            // re-raised so the group is recorded as failed (matching the old
-            // serial loop's abort semantics).
+            // The first rejection halts the group's remaining removals and is
+            // re-raised, so the group is recorded as failed.
             const outcome = await coreApi.runOperation(
               'Remove inactive members',
               inactiveUsers,
@@ -112,8 +106,7 @@ export function createGroupBulkOperations(
               },
             );
             if (outcome.cancelled) {
-              // A cancel mid-removal aborts the whole bulk operation, exactly
-              // like the old loop's propagated OperationCancelledError.
+              // A cancel mid-removal aborts the whole bulk operation.
               throw new OperationCancelledError();
             }
             const rejected = outcome.results.find((r) => r.status === 'rejected');

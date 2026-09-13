@@ -55,11 +55,7 @@ describe('jaccard', () => {
   });
 });
 
-/**
- * Bucket ids, read through the membership wrapper. Phase 3.6 changed the bucket
- * ELEMENT from `OktaGroup` to `GroupMembership`; the assertions below are
- * unchanged, only the path to the id is.
- */
+/** Bucket ids, read through the `GroupMembership` wrapper each bucket holds. */
 const ids = (bucket: GroupMembership[]): string[] => bucket.map((m) => m.group.id);
 
 describe('bucketGroups', () => {
@@ -127,8 +123,8 @@ describe('bucketGroups', () => {
     expect(ids(onlyCompared)).toEqual(['z', 'a', 'm']);
   });
 
-  // Phase 3.6: buckets carry the whole GroupMembership, not the bare group, so
-  // the comparison can say WHY a user is in a group and not merely that they are.
+  // Buckets carry the whole GroupMembership, not the bare group, so the comparison
+  // can say WHY a user is in a group and not merely that they are.
   describe('provenance pass-through', () => {
     const ruleBased = (id: string, over: Partial<GroupMembership> = {}): GroupMembership => ({
       group: group(id),
@@ -255,9 +251,9 @@ describe('bucketApps', () => {
     expect(shared).toEqual([]);
   });
 
-  // Phase 4.1: entries now carry Okta's assignment `scope`. Bucketing is by id
-  // alone, so the scope must ride through every bucket untouched — and an entry
-  // without one must bucket exactly as it did before the field existed.
+  // Entries carry Okta's assignment `scope`, but bucketing is by id alone: the
+  // scope rides through every bucket untouched, and an entry without one buckets
+  // the same way.
   describe('assignment scope pass-through', () => {
     const scoped = (id: string, scope: AppEntry['scope']): AppEntry => ({ id, label: id, scope });
 

@@ -63,19 +63,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'The evidence card behind one membership: a link to the rule, the profile attributes its ' +
-          'condition **reads**, and the condition itself.\n\n' +
-          'It carries **no caption of its own**. The row above already wears the verdict badge that ' +
-          'says how much the attribution is worth, and repeating that hedge once per rule is exactly ' +
-          'how this surface used to read.\n\n' +
-          'The `Reads` chips come from walking the parsed AST, not from a regex over the text: ' +
-          '`user.department == "user.title"` names **one** attribute, and any pattern match over the ' +
-          'expression reports two. An **unparseable** condition therefore yields no chips at all ' +
-          'rather than an empty `Reads` row, which would state as fact that the rule reads nothing.\n\n' +
-          'With a `user`, the condition is rendered by `ClauseLedger` — the tree the tenant actually ' +
-          'wrote, with the profile value that drove each clause. Without one there is nothing to evaluate against, so the ' +
-          'raw condition is shown instead of an explanation nobody could trust.\n\n' +
-          '**Related internals:** [Shared](?path=/docs/internals-shared--docs)',
+          'The evidence card behind one membership: a link to the rule, the profile attributes its condition **reads**, and the condition itself. The `Reads` chips come from walking the parsed AST, so an unparseable condition yields no chips rather than an empty `Reads` row.\n\n' +
+          'With a `user`, the condition is rendered by `ClauseLedger` — the tree the tenant wrote, with the profile value that drove each clause. Without one there is nothing to evaluate against, so the raw condition is shown instead.',
       },
     },
   },
@@ -114,12 +103,8 @@ export const Default: Story = {};
 export const EvaluatedAgainstUser: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // The chips name the attribute the condition reads…
-    //
-    // Twice, since the Clause Ledger landed: once as the attribute chip above the
-    // ledger, and once as the subject of the clause phrase inside it. Both are
-    // correct, so this asserts the pair rather than demanding a single match —
-    // `getByText` throws on more than one, which is what made this go red.
+    // The attribute is named twice — as the chip above the ledger, and as the subject
+    // of the clause phrase inside it — so this asserts the pair.
     await expect(canvas.getAllByText('department')).toHaveLength(2);
     // …and the checklist states the outcome in words, never in colour alone.
     await expect(canvas.getByText('Pass')).toBeInTheDocument();
@@ -127,9 +112,8 @@ export const EvaluatedAgainstUser: Story = {
 };
 
 /**
- * No user, so the card falls back to the raw condition text. This is not a
- * degraded explanation — it is the absence of one, which is the honest rendering
- * when there is nothing to evaluate against.
+ * No user, so the card falls back to the raw condition text: the absence of an
+ * explanation, not a degraded one.
  */
 export const WithoutUser: Story = {
   args: { user: undefined },
@@ -162,18 +146,15 @@ export const AttributeTheUserLacks: Story = {
   args: { rule: missingAttribute },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Named in both places the ledger names an attribute — the chip and the
-    // clause phrase — so the rule reading it survives the attribute being absent
-    // from the user. See `EvaluatedAgainstUser` for why this counts rather than
-    // asserting a single match.
+    // Named in both places the ledger names an attribute, so the rule reading it
+    // survives the attribute being absent from the user.
     await expect(canvas.getAllByText('costCenter')).toHaveLength(2);
   },
 };
 
 /**
- * A clause the evaluator cannot resolve — a group-membership call. It renders
- * **neutrally**, because "we could not check this" must never borrow the
- * treatment reserved for "this person does not qualify".
+ * A clause the evaluator cannot resolve renders neutrally: "we could not check this"
+ * never borrows the treatment reserved for "this person does not qualify".
  */
 export const UnevaluableClause: Story = {
   args: { rule: unevaluable },
@@ -183,10 +164,7 @@ export const UnevaluableClause: Story = {
   },
 };
 
-/**
- * The 360px floor. A long condition wraps inside the card rather than clipping —
- * a condition you cannot finish reading is the one thing this card must not do.
- */
+/** The 360px floor: a long condition wraps inside the card rather than clipping. */
 export const Compact: Story = {
   args: { rule: multiClause },
   parameters: { viewport: { value: 'sidepanelCompact' } },

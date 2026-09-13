@@ -10,11 +10,10 @@
  * members already fetched. What that population means depends on the verb the
  * caller is about to perform — see `shared/membership/ruleImpact`'s header.
  *
- * The rule list this module fetches (`fetchRawRules`, snapshot-served or
- * paginated) is exactly the `rules` inventory `summarizeRuleImpact` classifies
- * against, so `RuleImpactSummary.emptyRuleInventory` — "there was nothing to
- * compare this rule to" versus "this was checked and nothing collided" (D-047)
- * — falls out of that same list with no extra plumbing here.
+ * The rule list `fetchRawRules` returns is exactly the inventory
+ * `summarizeRuleImpact` classifies against, so
+ * `RuleImpactSummary.emptyRuleInventory` — "nothing to compare this rule to"
+ * versus "checked, nothing collided" — falls out of that same list.
  */
 
 import type { CoreApi } from './core';
@@ -66,10 +65,9 @@ export interface RuleImpactOperations {
  * @param getAllGroupMembers - Paginated member fetch (from
  * `createGroupMemberOperations`), reused to read each target group's members.
  * @param oktaOrigin - Connected org origin, threaded from the caller because
- * this is an imperative factory rather than a React hook (so it reads
- * `orgSnapshotStore` directly instead of `useOrgSnapshot`). `null`/`undefined`
- * before the origin resolves, which degrades to the paginated fetch rather than
- * reading some other org's rules.
+ * this factory is not a React hook and reads `orgSnapshotStore` directly.
+ * `null`/`undefined` before the origin resolves, which degrades to the paginated
+ * fetch rather than reading some other org's rules.
  * @returns `{ captureRuleImpact }`.
  */
 export function createRuleImpactOperations(
@@ -84,37 +82,24 @@ export function createRuleImpactOperations(
    * Fetch every group rule (raw, so exclusion lists survive), following `Link`
    * pagination at low priority so it never starves interactive requests.
    *
-   * @remarks Served from the background-owned org snapshot's `rules` collection
-   * (`RULES_SPEC`) when that collection's walk **completed** for this org, so
-   * opening the impact preview does not re-paginate `/api/v1/groups/rules` and
-   * cannot disagree with the rule attribution other surfaces derive from the
-   * same rows (D-029a). A cold or mid-walk snapshot — or no origin yet — falls
-   * through to the fetch below.
+   * @remarks Served from the org snapshot's `rules` collection when that
+   * collection's walk **completed** for this org, so the preview neither
+   * re-paginates `/api/v1/groups/rules` nor disagrees with the attribution other
+   * surfaces derive from the same rows. A cold or mid-walk snapshot — or no
+   * origin yet — falls through to the fetch below.
    *
    * The gate is `complete` from the collection's sync meta, not "the snapshot
-   * returned rows" (D-038). A partial walk is a prefix of the org, not the org
-   * (ADR-0040 §7): a rule already deleted in Okta can survive in it un-swept,
-   * and a surviving stale rule reads as "another active rule still covers this
-   * member", which **understates** who is held by this rule alone — a confident
-   * wrong answer to an access question. The row-count heuristic also failed the
-   * opposite way,
-   * since an org with genuinely zero rules could never satisfy it and so
-   * re-listed the endpoint on every preview even when fully synced.
-   *
-   * ADR-0040 §7 points at the more informative remedy — carry the incompleteness
-   * through to the UI so the admin gets a caveated answer rather than a walk —
-   * and it remains the better end state. It is not taken here only because it
-   * reaches component files outside D-038's scope; refusing to serve is
-   * contained entirely within this module and can never serve a wrong answer.
+   * returned rows" (D-038): a partial walk can still hold a rule already deleted
+   * in Okta, which reads as "another active rule still covers this member" and
+   * understates who this rule holds alone.
    */
   const fetchRawRules = async (): Promise<OktaGroupRule[]> => {
     if (oktaOrigin) {
       const meta = await orgSnapshotStore.getMeta('rules', oktaOrigin);
       if (meta.complete) {
-        // Rows were zod-parsed against `oktaGroupRuleSchema` on write by the
-        // snapshot walk (ADR-0006), so this is a read of already-validated data;
-        // the widen through `unknown` is the same one the fetch path documents
-        // below, for the same passthrough reason.
+        // The snapshot walk zod-parsed these rows on write, so this reads
+        // already-validated data; the widen is the passthrough one documented
+        // on the fetch path below.
         const stored = await orgSnapshotStore.getCollection<OktaGroupRuleResponse>(
           'rules',
           oktaOrigin,
@@ -133,16 +118,14 @@ export function createRuleImpactOperations(
         }),
       `/api/v1/groups/rules?limit=${OKTA_PAGE_SIZE}`,
       {
-        // Validated at the response boundary (ADR-0006): malformed rows are
-        // dropped leniently by parseOktaList, never thrown on.
+        // Malformed rows are dropped leniently by parseOktaList, never thrown on.
         schema: oktaGroupRuleSchema,
         errorMessage: 'Failed to fetch group rules',
       },
     );
     // The lenient schema `.passthrough()`es fields it does not declare
     // (`created`, `lastUpdated`, `type`, …), so validated rows still carry the
-    // domain type's required audit fields at runtime — hence the widen through
-    // `unknown` to the domain `OktaGroupRule` the impact engine consumes.
+    // domain type's required audit fields at runtime — hence the widen.
     return rules as unknown as OktaGroupRule[];
   };
 
@@ -177,11 +160,11 @@ export function createRuleImpactOperations(
    * @param rule - The rule to analyze (id, name, target group ids/names).
    * @param opts - Optional progress callback.
    * @returns A {@link RuleImpactSummary} with per-group and org-level counts.
-   * @remarks Cost is one rules listing (usually free — served from the org
-   * snapshot) plus, per target group, one group-meta read and one paginated
-   * member fetch — no per-member calls. Target groups load through {@link CoreApi.runOperation}
-   * (ADR-0009): cancellable and activity-bar visible. The first failing group
-   * aborts the capture with its error re-raised (matching the old serial loop);
+   * @remarks Cost is one rules listing (usually free, from the org snapshot)
+   * plus, per target group, one group-meta read and one paginated member fetch —
+   * no per-member calls. Target groups load through
+   * {@link CoreApi.runOperation}, so the capture is cancellable and activity-bar
+   * visible. The first failing group aborts the capture with its error re-raised;
    * a cancel raises {@link OperationCancelledError}.
    */
   const captureRuleImpact = async (
@@ -215,8 +198,8 @@ export function createRuleImpactOperations(
         stopOnError: () => true,
         message: (p) => `Loading rule targets (${p.completed}/${p.total})`,
         // The exact part of the cost: one metadata GET per target group. Each
-        // group's member walk is an unknown number of pages on top, and lands
-        // on the plan as spend rather than as a number invented up front.
+        // group's member walk adds an unknown number of pages, which land on the
+        // plan as spend rather than as a number invented up front.
         plan: { endpoint: '/api/v1/groups', method: 'GET' },
       },
     );

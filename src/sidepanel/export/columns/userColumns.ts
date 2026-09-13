@@ -3,10 +3,9 @@
  * @description Shared user schema + column catalog reused by the Users and Group
  * Memberships descriptors.
  *
- * The schema is deliberately **lenient**: only `id` is required and every other
- * field is optional, so a real user row is never dropped just because it lacks a
- * name or carries an org-custom status (an export must dump what the API returns,
- * not enforce a strict shape). Accessors stay null-safe against the optional fields.
+ * The schema is lenient: only `id` is required, so a real user row is never
+ * dropped for lacking a name or carrying an org-custom status. Accessors stay
+ * null-safe against the optional fields.
  */
 
 import { z } from 'zod';
@@ -44,10 +43,8 @@ export const exportUserSchema = z
 export type ExportUser = z.infer<typeof exportUserSchema>;
 
 /**
- * The base-identity + profile columns available when exporting users.
- *
- * `base` columns come from the top-level user object; `profile` columns come from
- * `user.profile` (org-extensible, so accessors are defensive about missing fields).
+ * The columns available when exporting users. `base` columns read the top-level
+ * user object; `profile` columns read the org-extensible `user.profile`.
  */
 export const userColumns: ExportColumn<ExportUser>[] = [
   { id: 'id', label: 'User ID', group: 'base', defaultEnabled: true, accessor: (u) => u.id },

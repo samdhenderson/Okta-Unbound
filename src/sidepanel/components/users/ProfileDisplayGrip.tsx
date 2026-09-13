@@ -3,25 +3,16 @@
  * @description The reorder handle used by both halves of customize mode — one on
  * every attribute row, one on every section.
  *
- * It exists as its own component because a handle that only worked with a
- * pointer would put the whole feature out of reach of a keyboard: the same
- * control has to start a drag on `pointerdown` *and* run a lift-step-drop
- * conversation on its own key events, and writing that twice is how the two
- * inputs drift apart.
+ * The same control starts a pointer drag on `pointerdown` and runs a
+ * lift-step-drop conversation on its own key events: **Space or Enter** lifts
+ * then drops; **arrow keys** move — up/down within and across sections,
+ * left/right a whole section at a time; **Escape** puts it back. `aria-pressed`
+ * carries the lifted state.
  *
- * The keyboard contract is the platform convention for a reorderable list:
- * **Space or Enter** lifts, then drops; **the arrow keys** move — up/down within
- * and across sections, left/right a whole section at a time; **Escape** puts it
- * back. `aria-pressed` carries the lifted state, so a screen reader can tell a
- * held item from a resting one without reading the live region.
+ * The handle takes focus back after every keyboard move, because a move
+ * re-parents (and so remounts) the row and the lift must keep its steering.
  *
- * The handle also **takes focus back after every keyboard move.** A move
- * re-parents the row into another section, which unmounts and remounts it, and a
- * handle that lost focus mid-lift would leave the admin holding an item they can
- * no longer steer — the second arrow press would go nowhere.
- *
- * Security: the label is a tenant-authored attribute or category name. Nothing
- * here logs it.
+ * The label is a tenant-authored name; nothing here logs it.
  */
 import React, { useEffect, useRef } from 'react';
 import { IconButton } from '../shared';

@@ -103,7 +103,7 @@ const unresolved: GroupMembership = {
   rules: [],
 };
 
-/** ADR-0031: someone spent a request, and Okta named the rule. The hedge is gone. */
+/** Someone spent a request and Okta named the rule, so the hedge is gone. */
 const proven: GroupMembership = {
   group: { id: '00gFAKE00000000000008', type: 'OKTA_GROUP', profile: { name: 'VPN Access' } },
   membershipType: 'RULE_BASED',
@@ -140,26 +140,14 @@ const meta = {
     docs: {
       description: {
         component:
-          'The **Groups pane** of the user-detail rung: every group the user is in, what put them ' +
-          'there, and how much that answer is worth.\n\n' +
-          'The pane follows the rung’s shared spine — summary line → filter → source pills → rows → ' +
-          'empty state. The summary names every bucket that has rows in it and omits the ones that ' +
-          'do not; dropping a category silently would be worse than showing no summary at all.\n\n' +
-          'A row says exactly two things: one **verdict badge** (`Rule`, `Rule · n`, ' +
-          '`Direct`, `App`, `Unresolved` — see `membershipVerdict`) and one **source ' +
-          'line** worded by `shared/membership/sourceLine`. The raw membership enum and the second ' +
-          'group-type badge are gone: group type only matters when it explains the source, which ' +
-          'the `App` verdict already does.\n\n' +
-          'Everything else is behind the row’s disclosure, in one order: the full explanation, a card per ' +
-          'attributed rule (the rule, the profile attributes its condition **reads**, and the ' +
-          'condition explained clause by clause against the user), any apps the group also grants, ' +
-          'the **Ask Okta** proof action (ADR-0031 — one API call, and never on a collapsed row; ' +
-          'the pane also fires it automatically for anything it could not settle itself, which is ' +
-          'the last rung of ADR-0001’s certainty ladder), ' +
-          'and the Okta deep link.\n\n' +
-          'Every badge here is a *deduction*: `GET /api/v1/users/{id}/groups` carries no attribution ' +
-          'embed (ADR-0020). A row carrying `provenance` is the exception — that is Okta’s own ' +
-          'answer, and it is the only way a deduced row becomes a proven one.',
+          'The Groups pane of the user-detail rung: every group the user is in, what put them ' +
+          'there, and how much that answer is worth. A row says exactly two things — one verdict ' +
+          'badge (`Rule`, `Rule · n`, `Direct`, `App`, `Unresolved`) and one source line.\n\n' +
+          'Everything else is behind the row’s disclosure: the full explanation, a card per ' +
+          'attributed rule with its condition checked clause by clause against the user, any apps ' +
+          'the group also grants, the **Ask Okta** proof action, and the Okta deep link. The ' +
+          'badges are deductions — the user-groups read carries no attribution embed — and a row ' +
+          'carrying `provenance` is the exception: that is Okta’s own answer.',
       },
     },
   },
@@ -213,7 +201,7 @@ const meta = {
     },
     onProveMembershipSource: {
       description:
-        'Asks Okta which rules manage one membership (`GET /api/v1/groups/{groupId}/users/{userId}/group-rules`). Supplied, each opened row gains an "Ask Okta" action, **and** the pane asks automatically for every row whose `attribution` is not `exact` — the backstop rung of ADR-0001’s certainty ladder. **One API call per row**, once per row, and never for a membership already settled.',
+        'Asks Okta which rules manage one membership. Each opened row gains an "Ask Okta" action, and the pane asks automatically for every unsettled row — one call per row, never for a settled one.',
     },
   },
 } satisfies Meta<typeof GroupMembershipsList>;
@@ -225,9 +213,8 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * Every verdict on screen at once — the comparison that makes a wrong mapping
- * visible. Read down the badges: an answer is `primary`/`success`, a deduction is
- * `warning` and carries a `?`, and the proven row (`VPN Access`) has neither.
+ * Every verdict on screen at once. Read down the badges: an answer is `primary` or
+ * `success`, a deduction is `warning`, and the proven row (`VPN Access`) is an answer.
  */
 export const AllVerdicts: Story = {
   args: { memberships: everyVerdict },
@@ -256,14 +243,9 @@ export const OpenDisclosure: Story = {
 };
 
 /**
- * A condition that asks whether the user is in *another* group. The pane already
- * holds their whole membership list, so it hands that list to the checklist and
- * the clause resolves — where it used to read "Cannot be determined" on every
- * row, while Compare Users answered the identical question for the same rule and
- * user.
- *
- * The group named by the clause (`Ops Handbook`) is a row further down this same
- * list, which is precisely why the answer is knowable here.
+ * A condition asking whether the user is in *another* group. The pane holds their whole
+ * membership list, so it hands that list to the checklist and the clause resolves — the
+ * group named (`Ops Handbook`) is a row further down this same list.
  */
 export const GroupClauseResolvedFromMemberships: Story = {
   args: {
@@ -301,10 +283,7 @@ export const Empty: Story = {
   args: { memberships: [] },
 };
 
-/**
- * The *other* empty state: the user has memberships, but none matches the filter.
- * It offers the way back rather than leaving the reader to clear the field.
- */
+/** The other empty state: memberships exist, none matches the filter, and it offers the way back. */
 export const FilteredToNothing: Story = {
   args: { memberships: everyVerdict },
   play: async ({ canvasElement }) => {
@@ -349,9 +328,8 @@ export const WithOktaOriginLinks: Story = {
 };
 
 /**
- * `appsByGroupId` is the link across to the Apps pane. It is supplied by whoever
- * already knows the answer — this pane never fetches it — and a group with **no
- * entry** renders no line at all rather than claiming it grants nothing.
+ * `appsByGroupId` comes from whoever already knows the answer — this pane never fetches
+ * it — and a group with no entry renders no line rather than claiming it grants nothing.
  */
 export const WithAppGrants: Story = {
   args: {
@@ -368,9 +346,8 @@ export const WithAppGrants: Story = {
 };
 
 /**
- * ADR-0031's way out of a guess. The action lives **inside** the disclosure, so
- * the request is offered to a reader who has already opened the row they care
- * about — never once per group in a list nobody has looked at.
+ * The way out of a guess. The action lives inside the disclosure, so the request is
+ * offered to a reader who has already opened the row they care about.
  */
 export const ProvableAgainstOkta: Story = {
   args: {
@@ -445,13 +422,8 @@ export const ProofUnanswered: Story = {
 };
 
 /**
- * The ladder's last rung, with nobody clicking anything.
- *
- * A membership the panel could not settle for itself is not left hedged until a
- * reader happens to open its row — uncertainty is a defect, not a disclosure. So
- * the pane asks Okta on arrival, once per unsettled row, and the row is already
- * carrying Okta's own answer by the time it is opened. A settled row spends
- * nothing.
+ * Nobody clicks anything: a membership the pane could not settle is asked about on
+ * arrival, once per unsettled row, so the row already carries Okta's answer when opened.
  */
 export const AskedAutomatically: Story = {
   args: {
@@ -487,9 +459,8 @@ export const WithoutUser: Story = {
 };
 
 /**
- * The row for a just-added group plays a one-shot success flash
- * (`animate-affirm-flash`) so the confirmation lands on the group that changed,
- * not only in a banner above the fold.
+ * The row for a just-added group plays a one-shot success flash, so the confirmation
+ * lands on the group that changed rather than only in a banner above the fold.
  */
 export const RecentlyAddedGroupFlash: Story = {
   args: { recentlyAddedGroupId: direct.group.id },
@@ -497,9 +468,8 @@ export const RecentlyAddedGroupFlash: Story = {
 };
 
 /**
- * Every row carries a checkbox, backed by the panel-wide selection basket. The
- * name says which group (`Select Engineering Staff`), and ticking one here is
- * the same basket entry as ticking that group on the Groups tab.
+ * Every row carries a checkbox, backed by the panel-wide selection basket. Ticking one
+ * here is the same basket entry as ticking that group on the Groups tab.
  */
 export const Selectable: Story = {
   args: { memberships: [ruleExact, direct] },
@@ -514,9 +484,8 @@ export const Selectable: Story = {
 };
 
 /**
- * The 360px floor, which is where a verdict badge and a group name compete for
- * the same line. This is why the labels are two words at most and the candidate
- * count lives in the disclosure rather than in the pill.
+ * The 360px floor, where a verdict badge and a group name compete for one line — which
+ * is why the labels are two words at most.
  */
 export const Compact: Story = {
   args: { memberships: everyVerdict, currentGroupId: ruleAmbiguous.group.id },

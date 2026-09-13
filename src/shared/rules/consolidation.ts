@@ -26,12 +26,8 @@ export interface CreateRulePayload {
 export const CONSOLIDATED_SUFFIX = ' (consolidated)';
 
 /**
- * Okta caps a group rule's name at 50 characters.
- *
- * The one declaration of that limit (`D-090`): consolidation keeps its suffix and
- * truncates the base against it, and the group rung's create-a-rule draft checks
- * a typed name against the same number, so a change to Okta's cap lands in one
- * place rather than two that can drift.
+ * Okta caps a group rule's name at 50 characters — the one declaration of that
+ * limit (D-090), shared by consolidation's truncation and the create-a-rule draft.
  */
 export const MAX_RULE_NAME_LENGTH = 50;
 

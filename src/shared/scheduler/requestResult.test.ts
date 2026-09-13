@@ -2,14 +2,13 @@
  * @module shared/scheduler/requestResult.test
  * @description Unit tests for the `RequestResult` union's runtime half (D-007a).
  *
- * Three properties, each of which used to be unavailable to a caller:
- * - a failure always carries a `status`, so the four failure modes stop reading
- *   identically — including the ones that never saw an HTTP response, which
- *   carry {@link NO_HTTP_STATUS} rather than omitting the field;
+ * Three properties:
+ * - a failure always carries a `status`, including the modes that never saw an
+ *   HTTP response, which carry {@link NO_HTTP_STATUS};
  * - `isSessionExpired` means 401 and nothing else — a 403 or a 429 must not be
  *   answered with "sign in again";
- * - narrowing on `success` is what exposes the status (a type-level property,
- *   asserted here by construction rather than by a runtime expectation).
+ * - narrowing on `success` exposes the status (a type-level property, asserted
+ *   here by construction rather than by a runtime expectation).
  */
 import { describe, it, expect } from 'vitest';
 import { isSessionExpired, normalizeRequestResult, NO_HTTP_STATUS } from './requestResult';
@@ -102,9 +101,8 @@ describe('the union discriminates', () => {
       { success: false, status: NO_HTTP_STATUS, error: 'Failed to fetch' },
     ];
 
-    // `status` below is typed `number`, not `number | undefined` — the whole
-    // point of the failure arm. A regression to the old single interface makes
-    // this line a type error, and `npm run type-check` red.
+    // `status` below is typed `number`, not `number | undefined`. A regression
+    // makes this line a type error, and `npm run type-check` red.
     const statuses = results.filter((r) => !r.success).map((r): number => r.status);
 
     expect(statuses).toEqual([429, NO_HTTP_STATUS]);

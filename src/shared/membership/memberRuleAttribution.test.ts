@@ -143,8 +143,8 @@ describe('memberWithGroupRulesSchema', () => {
 /**
  * The same three-state reading, without the `_embedded` unwrapping — what the
  * per-membership endpoint `GET /api/v1/groups/{groupId}/users/{userId}/group-rules`
- * returns as its whole body (ADR-0031). Shared with the embed reader precisely so
- * the second caller cannot quietly read an empty answer as no answer.
+ * returns as its whole body. Shared with the embed reader so the second caller
+ * cannot quietly read an empty answer as no answer.
  */
 describe('interpretGroupRules', () => {
   it('reports the rules Okta names, collapsing a repeated id', () => {

@@ -15,7 +15,7 @@
  * Not covered here on purpose: anything positional (drawer height, chip
  * wrapping, whether the collapsed drawer is visually zero-height). jsdom lays
  * out nothing and the headless Storybook runner loads no Tailwind, so such an
- * assertion would be vacuous (ADR-0023). What *is* asserted about the drawer is
+ * assertion would be vacuous. What *is* asserted about the drawer is
  * the part that is real in the DOM — the disclosure contract and `inert`.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';

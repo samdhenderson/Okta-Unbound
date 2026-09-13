@@ -3,19 +3,17 @@
  * @description React binding over {@link module:shared/storage/profileDisplayStore}
  * for the "Configure profile display" modal and the profile view it drives.
  *
- * Two configs live here and the distinction is the whole point of the module:
+ * Two configs live here:
  *
  * - the **stored** config, written verbatim to IndexedDB, which retains placements
- *   for attributes that are not currently in the schema (a failed schema fetch or
- *   a user missing a field must not erase where the admin filed that attribute);
- * - the **reconciled** config, which is what {@link UseProfileDisplayConfig.config}
- *   returns — the stored config projected onto the attributes that actually exist
- *   right now, with unknown names dropped, brand-new names appended as
- *   uncategorized, and assignments to deleted categories falling back to
- *   uncategorized.
+ *   for attributes not currently in the schema (a failed schema fetch must not
+ *   erase where the admin filed an attribute);
+ * - the **reconciled** config, returned as {@link UseProfileDisplayConfig.config} —
+ *   the stored config projected onto the attributes that exist right now, with
+ *   unknown names dropped, new names appended as uncategorized, and assignments to
+ *   deleted categories falling back to uncategorized.
  *
- * Writes are coalesced behind a short timer so dragging a reorder handle or typing
- * a category name does not thrash IndexedDB; a pending write is flushed on unmount.
+ * Writes are coalesced behind a short timer; a pending write is flushed on unmount.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,11 +46,8 @@ export interface UseProfileDisplayConfig {
 
 /**
  * Merge a patch record over the stored one, keeping only the stored entries whose
- * attribute is currently *unknown*.
- *
- * Known attributes are taken from the patch alone, so an entry the caller dropped
- * is really dropped; unknown attributes are retained untouched, because the patch
- * was computed from the reconciled config and could not have mentioned them.
+ * attribute is currently *unknown* — the patch was computed from the reconciled
+ * config, so it could not have mentioned them.
  */
 function mergeRecord<T>(
   stored: Record<string, T>,
@@ -69,10 +64,9 @@ function mergeRecord<T>(
 /**
  * Merge a reordered list of known attributes back into the stored order.
  *
- * The stored order's known entries are treated as slots: they are refilled, in
- * sequence, from the incoming order, while unknown entries stay pinned where they
- * are so a temporarily-absent attribute returns to roughly its old neighbourhood.
- * Anything left over (newly-known attributes) is appended.
+ * The stored order's known entries are treated as slots, refilled in sequence from
+ * the incoming order, while unknown entries stay pinned so a temporarily-absent
+ * attribute returns to its old neighbourhood. Leftovers are appended.
  */
 function mergeOrder(
   stored: readonly string[],

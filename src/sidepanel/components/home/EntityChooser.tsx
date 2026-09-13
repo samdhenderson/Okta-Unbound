@@ -3,43 +3,28 @@
  * @description Pick one entity out of a list already in memory, and hand its id
  * back. The launcher half of a scoped, opt-in action.
  *
- * This exists for the actions Home cannot afford to run for everybody. Both of
- * the reports above it are joins over rows already on disk, so they can state a
- * number for the whole org for free. An MFA-coverage read is not free — it is a
- * factor lookup per member — so the honest shape is not a number with a list
- * behind it but a **scope first**: name the group, then land where the scan can
- * be started deliberately.
+ * This exists for the actions Home cannot afford to run for everybody. An
+ * MFA-coverage read is a factor lookup per member, so the honest shape is a
+ * **scope first**: name the group, then land where the scan can be started
+ * deliberately.
  *
- * ## It filters; it never searches
- *
- * Everything offered comes in through {@link EntityChooserProps.choices}, and
- * typing narrows that array locally. There is deliberately no `onFilterChange`
- * escape hatch and no async source: a chooser that queried Okta per keystroke
- * would spend requests to *avoid* spending requests, which is the whole reason
- * this is a chooser and not a count. A caller with 20k groups passes 20k rows
- * and pays nothing; what it may not do is make this component the thing that
- * fetches them.
- *
- * ## The cap is stated, never silent
+ * It filters; it never searches. Everything offered arrives through
+ * {@link EntityChooserProps.choices} and typing narrows that array locally —
+ * there is no async source, because a chooser that queried Okta per keystroke
+ * would spend requests to avoid spending requests.
  *
  * Only {@link CHOOSER_VISIBLE_LIMIT} rows render at once, and the panel says so
- * whenever it is truncating — the same rule the reports card applies to a capped
- * finding list. A list quietly cut to its first page reads as the complete
- * answer, and here it would read as "your group isn't in this org".
- *
- * Entity names are tenant data and are rendered through React's escaping. This
- * module logs nothing and fetches nothing.
+ * whenever it truncates. Entity names are tenant data, rendered through React's
+ * escaping; this module logs nothing and fetches nothing.
  */
 import React, { useId, useMemo, useState } from 'react';
 import Icon from '../shared/Icon';
 import { Input, StretchedButton } from '../shared';
 
 /**
- * How many rows the chooser shows at once.
- *
- * Matched to the reports card's own preview cap so the two lists on this card
- * truncate at the same place; the filter field, not a longer list, is how a
- * reader reaches row 400.
+ * How many rows the chooser shows at once. Matched to the reports card's preview
+ * cap so the two lists truncate at the same place; the filter field, not a
+ * longer list, is how a reader reaches row 400.
  */
 export const CHOOSER_VISIBLE_LIMIT = 25;
 
@@ -73,11 +58,8 @@ export interface EntityChoiceRowProps {
  *
  * A {@link StretchedButton} rather than a wrapping `<button>`, so the name and
  * its explanation stay plain text and the row keeps its flush padding. `hover`
- * lands on white because the panel it sits in is already `neutral-50`.
- *
- * Shared by the reports' finding lists and by {@link EntityChooser} on purpose:
- * they are the same row doing the same job one nesting level down, and a
- * difference between them on one card would read as a mistake.
+ * lands on white because the panel it sits in is already `neutral-50`. Shared
+ * by the reports' finding lists and by {@link EntityChooser}.
  *
  * @param props - See {@link EntityChoiceRowProps}.
  */
@@ -88,12 +70,10 @@ export const EntityChoiceRow: React.FC<EntityChoiceRowProps> = ({
 }) => {
   const nameId = useId();
   return (
-    // Padding stays a raw `px-2 py-1.5` rather than the row roles: this is a
-    // nested row inside an already-padded disclosure panel, deliberately
-    // denser than a top-level row so the hierarchy reads. No `.press` on the
-    // row itself — `StretchedButton` carries the response layer's press
-    // feedback on its own `:active` (ADR-0046), since the overlay has no
-    // visible box for a scale to read on.
+    // Raw `px-2 py-1.5` rather than the row roles: a nested row inside an
+    // already-padded disclosure panel, denser than a top-level row so the
+    // hierarchy reads. No `.press` — `StretchedButton` carries press feedback
+    // on its own `:active`, since the overlay has no visible box to scale.
     <li className="relative flex items-center gap-2 rounded-sm px-2 py-1.5 transition-colors duration-(--dur-instant) hover:bg-white">
       <StretchedButton
         label={actionLabel}
@@ -122,8 +102,7 @@ export interface EntityChooserProps {
   choices: EntityChoice[];
   /**
    * Accessible name of the filter field, and its placeholder — "Filter groups".
-   * Required rather than defaulted: the noun is the one thing a second caller
-   * must not inherit from the first.
+   * Required, not defaulted: a second caller must not inherit the first's noun.
    */
   filterLabel: string;
   /** Forwarded to every row. See {@link EntityChoiceRowProps.actionLabel}. */
@@ -140,10 +119,8 @@ export interface EntityChooserProps {
 /**
  * A filter field over a list of entities, and the rows it narrows to.
  *
- * Renders no heading of its own — it is a panel body, and the disclosure that
- * opens it already carries the title. It holds no selection either: pressing a
- * row is a one-shot hand-off, so there is nothing to accumulate and nothing to
- * confirm.
+ * Renders no heading — the disclosure that opens it carries the title — and
+ * holds no selection: pressing a row is a one-shot hand-off.
  *
  * @param props - See {@link EntityChooserProps}.
  */
@@ -156,10 +133,9 @@ const EntityChooser: React.FC<EntityChooserProps> = ({
 }) => {
   const [query, setQuery] = useState('');
 
-  // Substring, case-insensitive, name only. Not fuzzy: an admin filtering a
-  // group list is recalling a name they already know, and a fuzzy match's job is
-  // to surface things they did not type — which here just buries the exact hit.
-  // Not matched against `detail` either: a hit on "412 members" is noise.
+  // Substring, case-insensitive, name only. Not fuzzy — an admin is recalling a
+  // name they know, and fuzzy matching buries the exact hit. Not matched against
+  // `detail` either: a hit on "412 members" is noise.
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return choices;
@@ -194,8 +170,8 @@ const EntityChooser: React.FC<EntityChooserProps> = ({
         </ul>
       )}
       {matches.length > shown.length && (
-        // Stated, never silent — the same rule a capped report list follows. A
-        // list cut to its first page would otherwise read as "not in this org".
+        // Stated, never silent: a list cut to its first page would read as
+        // "not in this org".
         <p className="px-2 text-xs text-neutral-600">
           Showing the first {shown.length.toLocaleString()} of {matches.length.toLocaleString()}.
           Keep typing to narrow it.

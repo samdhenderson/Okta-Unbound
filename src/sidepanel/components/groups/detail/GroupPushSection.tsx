@@ -11,16 +11,11 @@
  * mappings were never loaded" (`undefined` — the group load's push enrichment is
  * non-fatal and can be skipped), so an unknown is never rendered as a zero.
  *
- * The same discipline applies one level down, to the app itself. `appName` is
- * optional, and this section used to fall back to printing `appId` in the name's
- * own slot — an opaque `0oa…` that read as though it *were* the app's name. A
- * named app is now the shared `EntityLink` (opens the app, copies its id); an
- * un-named one is that same component's id-only mode, which states the missing name
- * in the un-chipped non-answer register, shows the raw id, and still opens the app
- * (I-003, then I-017). One component for both keeps a named and an un-named mapping
- * on one type size in one slot — they were a size apart before I-003, the
- * row-inconsistency `docs/design-system.md` calls out by name. Neither path fetches
- * anything to close the gap.
+ * The same discipline applies to the app itself: `appName` is optional, so a named
+ * app renders as the shared `EntityLink` and an un-named one as that component's
+ * id-only mode, which states the missing name in the non-answer register, shows the
+ * raw id, and still opens the app (I-003, I-017). Neither path fetches to close the
+ * gap.
  */
 import React from 'react';
 import { DetailSection, EntityLink } from '../../shared';

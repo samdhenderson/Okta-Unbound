@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import ProfileDisplayGrip from './ProfileDisplayGrip';
 
 /** The reorder handle shared by attribute rows and sections in customize mode. */
@@ -47,8 +47,45 @@ type Story = StoryObj<typeof meta>;
 /** At rest, waiting for a press or a Space. */
 export const Default: Story = {};
 
+/** Space lifts the item; at rest the arrow keys do nothing. */
+export const SpaceLifts: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    const grip = canvas.getByRole('button', { name: 'Reorder Department' });
+    await expect(grip).toHaveAttribute('aria-pressed', 'false');
+
+    grip.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(args.onStep).not.toHaveBeenCalled();
+
+    await userEvent.keyboard(' ');
+    await expect(args.onLift).toHaveBeenCalled();
+  },
+};
+
 /** Lifted: `aria-pressed` is set and the arrow keys now move the item. */
 export const Lifted: Story = { args: { lifted: true } };
+
+/** Once lifted, the arrows step, Escape puts it back, and Space drops it where it stands. */
+export const LiftedKeyboardSteps: Story = {
+  args: { lifted: true },
+  play: async ({ args, canvas, userEvent }) => {
+    const grip = canvas.getByRole('button', { name: 'Reorder Department' });
+    await expect(grip).toHaveAttribute('aria-pressed', 'true');
+
+    grip.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(args.onStep).toHaveBeenCalledWith('down');
+
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(args.onStep).toHaveBeenCalledWith('next-section');
+
+    await userEvent.keyboard('{Escape}');
+    await expect(args.onCancel).toHaveBeenCalled();
+
+    await userEvent.keyboard(' ');
+    await expect(args.onDrop).toHaveBeenCalled();
+  },
+};
 
 /** Off while a filter is active; the tooltip states the reason. */
 export const Disabled: Story = { args: { disabled: true } };

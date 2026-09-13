@@ -1,27 +1,16 @@
 /**
  * @module background/snapshotScheduler
- * @description Decides *when* the org snapshot is topped up (ADR-0040 §2).
+ * @description Decides *when* the org snapshot is topped up.
  *
- * The background cannot fetch Okta — every request exits through a content
- * script in a logged-in Okta tab — so this is not a scheduler in the usual sense.
- * It cannot decide that a sync will happen; it can only notice that one is
- * currently *possible* and take the chance. Two things create that chance:
+ * The background cannot fetch Okta, so this only notices that a sync is possible
+ * and takes the chance: an Okta tab finishing a navigation, or a periodic
+ * `chrome.alarms` tick (which survives service-worker suspension). *How much* to
+ * sync is the freshness ladder's decision, not this module's; its only job is to
+ * keep attempts rare enough that browsing the admin console is not one request
+ * per page view.
  *
- * - **An Okta tab finishing a navigation.** The likeliest moment a live session
- *   exists, and the moment an admin is most likely to open the panel next.
- * - **A periodic alarm.** `chrome.alarms` survives service-worker suspension
- *   where `setInterval` does not, so a long-lived Okta tab still gets its drift
- *   check even if the admin never navigates. The alarm only *re-arms an
- *   attempt*; the attempt no-ops when no Okta tab exists.
- *
- * What it deliberately does not decide is **how much** to sync. That is
- * {@link module:shared/snapshot/syncMeta}'s freshness ladder, reached through
- * `syncSnapshot`, and it is normally one request or none. This module's only job
- * is to keep the attempts rare enough that browsing the admin console does not
- * turn into a request per page view.
- *
- * @see {@link module:background/snapshotBridge} for the transport and the
- * origin verification every attempt passes through.
+ * @see {@link module:background/snapshotBridge} for the transport and the origin
+ * verification every attempt passes through.
  */
 
 import type { ApiScheduler } from '../shared/scheduler/apiScheduler';
@@ -35,20 +24,14 @@ const log = createLogger('SnapshotScheduler');
 export const SNAPSHOT_SYNC_ALARM = 'snapshotSync';
 
 /**
- * How long an Okta tab must sit still before an attempt is made.
- *
- * An admin console navigation fires several `onUpdated` events, and following a
- * link fires another set moments later. Waiting lets a burst of them collapse
- * into one attempt.
+ * How long an Okta tab must sit still before an attempt is made; one navigation
+ * fires several `onUpdated` events, and waiting collapses them into one attempt.
  */
 export const TAB_SETTLE_DEBOUNCE_MS = 3_000;
 
 /**
- * The floor between two attempts for the same org.
- *
- * Without it, every page view in the admin console would resolve to a delta —
- * one request each, forever, for an admin who is doing nothing but browsing.
- * The freshness ladder is cheap, not free, and this is what bounds it.
+ * The floor between two attempts for the same org; without it every admin-console
+ * page view would resolve to a delta and cost a request.
  */
 export const MIN_ATTEMPT_INTERVAL_MS = 60_000;
 
@@ -82,7 +65,6 @@ export interface SnapshotSchedulerHandlers {
 /**
  * Build the trigger policy.
  *
- * @param deps - See {@link SnapshotSchedulerDeps}.
  * @returns Handlers to register, kept separate from registration so a test can
  * drive them directly.
  */
@@ -97,12 +79,7 @@ export function createSnapshotScheduler(deps: SnapshotSchedulerDeps): SnapshotSc
   /** When each origin was last attempted, for the interval floor. */
   const lastAttemptAt = new Map<string, number>();
 
-  /**
-   * Take the chance, if it is still a chance and not too soon.
-   *
-   * @param origin - Org origin to sync.
-   * @param tabId - Tab whose content script would issue the requests.
-   */
+  /** Take the chance, if it is still a chance and not too soon. */
   async function attempt(origin: string, tabId: number): Promise<void> {
     const at = now();
     const last = lastAttemptAt.get(origin);
@@ -116,10 +93,9 @@ export function createSnapshotScheduler(deps: SnapshotSchedulerDeps): SnapshotSc
       // ladder allows; only a person pressing Refresh gets a full walk.
       await sync(scheduler, origin, tabId, at, false);
     } catch (error) {
-      // Expected, routinely: the tab may have navigated away between the
-      // debounce firing and the origin check, which `syncSnapshot` rejects by
-      // design. Identifiers and outcome codes only — never the tab's URL, which
-      // carries the org's tenant identifier.
+      // Routine: the tab may have navigated away between the debounce firing and
+      // the origin check, which `syncSnapshot` rejects. Identifiers and outcome
+      // codes only — never the tab's URL, which carries the tenant identifier.
       log.debug('Opportunistic snapshot sync did not run', {
         code: 'snapshot_attempt_skipped',
         tabId,
@@ -128,12 +104,7 @@ export function createSnapshotScheduler(deps: SnapshotSchedulerDeps): SnapshotSc
     }
   }
 
-  /**
-   * Schedule an attempt for an Okta tab that just settled.
-   *
-   * @param origin - Org origin parsed from the tab's URL.
-   * @param tabId - The tab.
-   */
+  /** Schedule an attempt for an Okta tab that just settled. */
   function scheduleAttempt(origin: string, tabId: number): void {
     const existing = timers.get(origin);
     if (existing !== undefined) clearTimeout(existing);
@@ -141,10 +112,8 @@ export function createSnapshotScheduler(deps: SnapshotSchedulerDeps): SnapshotSc
       origin,
       setTimeout(() => {
         timers.delete(origin);
-        // Deliberately not re-checked here: the tab may have navigated away in
-        // the meantime, and `syncSnapshot` verifies the tab is still on this
-        // origin before issuing anything. One check, in the place that can act
-        // on it (ADR-0040 §7).
+        // Not re-checked here: `syncSnapshot` verifies the tab is still on this
+        // origin before issuing anything.
         void attempt(origin, tabId);
       }, debounceMs),
     );
@@ -153,9 +122,8 @@ export function createSnapshotScheduler(deps: SnapshotSchedulerDeps): SnapshotSc
   return {
     onTabUpdated: (tabId, changeInfo, tab) => {
       if (changeInfo.status !== 'complete') return;
-      // Hostname-parsed, never substring-matched (docs/security.md). A tab the
-      // extension has no host permission for reports no URL at all, which is
-      // also not an Okta origin.
+      // Hostname-parsed, never substring-matched. A tab with no host permission
+      // reports no URL, which is also not an Okta origin.
       const origin = oktaOriginOf(tab.url);
       if (!origin) return;
       scheduleAttempt(origin, tabId);
@@ -164,9 +132,8 @@ export function createSnapshotScheduler(deps: SnapshotSchedulerDeps): SnapshotSc
     onAlarm: async (alarm) => {
       if (alarm.name !== SNAPSHOT_SYNC_ALARM) return;
       const tabs = await chrome.tabs.query({});
-      // One attempt per origin, not per tab: three tabs open on the same org are
-      // three routes to the same inventory, and `syncSnapshot` would collapse
-      // them anyway — but not before paying for the collapse.
+      // One attempt per origin, not per tab: several tabs on the same org are
+      // routes to the same inventory.
       const byOrigin = new Map<string, number>();
       for (const tab of tabs) {
         const origin = oktaOriginOf(tab.url);
@@ -181,15 +148,7 @@ export function createSnapshotScheduler(deps: SnapshotSchedulerDeps): SnapshotSc
   };
 }
 
-/**
- * Register the trigger policy against the real Chrome surfaces.
- *
- * @param scheduler - The background scheduler.
- * @remarks Uses `chrome.alarms`, already granted in `manifest.json`, and
- * `chrome.tabs.onUpdated`, which needs no permission of its own — the tab's URL
- * is only readable because of the Okta host permissions the extension already
- * holds. **No manifest change.**
- */
+/** Register the trigger policy against the real Chrome surfaces. */
 export function startSnapshotScheduler(scheduler: ApiScheduler): void {
   const handlers = createSnapshotScheduler({ scheduler });
   chrome.tabs.onUpdated.addListener(handlers.onTabUpdated);

@@ -141,14 +141,13 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
     setExportProgress('Generating groups CSV...');
 
     try {
-      // Generate groups CSV via the shared assembler (escapeCSV on every cell).
+      // The shared assembler runs escapeCSV on every cell.
       const headers = enabledColumns.map((col) => col.label);
       const rows = groups.map((group) =>
         enabledColumns.map((col) => getColumnValue(group, col.id)),
       );
       const groupsCSV = generateCSV(headers, rows);
 
-      // Generate filename
       const date = getDateForFilename();
       let baseFilename: string;
       if (exportType === 'collection' && collectionName) {
@@ -157,10 +156,8 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
         baseFilename = `groups-export-${groups.length}-groups`;
       }
 
-      // Download groups CSV
       downloadCSV(groupsCSV, `${baseFilename}-${date}.csv`);
 
-      // If member list is requested, fetch and export members
       if (includeMemberList) {
         setExportProgress(`Fetching members for ${groups.length} groups...`);
 
@@ -174,11 +171,10 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
           'Status',
         ];
 
-        // Fetch every group through the shared entity-cache-backed path at once:
-        // cached groups resolve without a network call, and uncached ones are
-        // queued (and rate-limited) by the background scheduler, so there is no
-        // need to serialize here. The progress line counts completions; row
-        // order stays grouped by `groups` order regardless of completion order.
+        // Fetched in parallel: cached groups resolve without a network call and
+        // uncached ones are rate-limited by the background scheduler, so there is
+        // nothing to serialize here. Row order stays grouped by `groups` order
+        // regardless of completion order.
         let completed = 0;
         const perGroupRows = await Promise.all(
           groups.map(async (group): Promise<string[][]> => {
@@ -196,7 +192,6 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
               ]);
             } catch (err) {
               log.error(`Failed to fetch members for group ${group.id}:`, err);
-              // Add error row
               groupRows = [
                 [
                   group.id,
@@ -265,7 +260,6 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
       }
     >
       <div className="space-y-(--sp-rung)">
-        {/* Inline error notice (replaces the old alert() calls) */}
         {exportError && (
           <AlertMessage
             message={{ text: exportError, type: 'danger' }}
@@ -273,7 +267,6 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
           />
         )}
 
-        {/* Column Selection */}
         <div>
           <h4 className="text-sm font-medium text-neutral-700 mb-3">Select columns to include:</h4>
           <div className="grid grid-cols-2 gap-(--sp-field)">
@@ -289,10 +282,8 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
           </div>
         </div>
 
-        {/* Separator */}
         <div className="border-t border-neutral-200" />
 
-        {/* Member List Toggle */}
         <div>
           <Checkbox
             checked={includeMemberList}
@@ -303,7 +294,6 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
           />
         </div>
 
-        {/* Progress */}
         {exportProgress && (
           <div className="flex items-center gap-(--sp-inline) p-(--sp-card) bg-info-light rounded-md border border-primary/20">
             <LoadingSpinner size="sm" />
@@ -311,7 +301,6 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
           </div>
         )}
 
-        {/* Warning for large exports with members */}
         {includeMemberList && groups.length > 20 && (
           <div className="flex items-start gap-(--sp-inline) p-(--sp-card) bg-warning-light rounded-md border border-warning/20">
             <Icon type="alert" size="sm" className="text-warning-text mt-0.5 shrink-0" />

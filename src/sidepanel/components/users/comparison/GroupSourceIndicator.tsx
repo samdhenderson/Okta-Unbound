@@ -2,56 +2,29 @@
  * @module sidepanel/components/users/comparison/GroupSourceIndicator
  * @description The per-row detail on a group diff row: how that membership was granted, and how far the answer may be trusted.
  *
- * The sibling of {@link sidepanel/components/users/comparison/AppScopeIndicator}
- * and deliberately built in the same two visual registers: a **chip** is an
- * answer that was proven, and **muted italic text** is anything the reader must
- * not act on as proven — a deduction, or a classification that never happened.
- * That split is not invented here; it is
- * `shared/utils/membershipAnalysis.isDeducedAttribution` (`evidence: 'fact' |
- * 'deduction'`), whose own contract is that "a `deduction` must never be
- * rendered with the visual weight of an answer".
+ * Two visual registers, shared with {@link AppScopeIndicator}: a **chip** is a
+ * proven answer, **muted italic text** is anything the reader must not act on as
+ * proven. The split is `membershipAnalysis.isDeducedAttribution`'s, not this
+ * component's.
  *
- * ## The three things this component refuses to do
+ * It never names one rule when the classifier holds a candidate set, never
+ * collapses several attributed rules into one, and never renders a missing
+ * classification as "added by hand" — an absent membership renders nothing.
+ * Captions are `GroupMembershipsList`'s vocabulary verbatim, so the same evidence
+ * reads one way on both screens.
  *
- * 1. **Name one rule when the classifier has a candidate set.** With
- *    `attribution: 'ambiguous'`,
- *    `membershipAnalysis.attributionNamesRules` is `false`: the carried rules are
- *    candidates, so none of them may be *credited* as the source. The row still
- *    lists them — enumerating the whole set is how the user-detail surface
- *    ({@link sidepanel/components/users/GroupMembershipsList}) presents the same
- *    evidence — but under the same "Rule:" caption, and with the count spelled
- *    out as candidates rather than as an answer.
- * 2. **Collapse several rules into one.** Two rules really can both put the same
- *    user in the same group, so every attributed rule is named and a row with
- *    more than one says how many.
- * 3. **Turn a missing classification into "added by hand".** `UNKNOWN` exists
- *    precisely so a failed rules fetch cannot masquerade as a confident `DIRECT`
- *    (see `membershipAnalysis.unclassifiedMemberships`), and an *absent*
- *    membership — an app row, or a fixture built without one — renders nothing
- *    at all rather than the weakest of the three answers.
- *
- * The captions are the vocabulary already shipped by `GroupMembershipsList`
- * ("Added by Rule:" / "Added by rule:" / "Rule:"), verbatim: the
- * same evidence must not read two different ways on two screens.
- *
- * Rule and group names are end-user-controllable Okta data. They are rendered as
- * React text (escaped) and truncate rather than overflow their row; nothing here
- * is logged.
+ * Rule and group names are untrusted Okta data: rendered as escaped React text,
+ * truncated rather than overflowing, never logged.
  */
 import React from 'react';
 import { membershipSourceLine, sourceLineLabel } from '../../../../shared/membership/sourceLine';
 import type { GroupMembership } from '../../../../shared/types';
 
 /**
- * Which visual register a line belongs in.
- *
- * - `answer` — proven from the data; rendered as a chip.
- * - `nonAnswer` — a deduction, or an absence of classification; rendered muted
- *   and italic so it never carries the weight of an answer.
- *
- * The *decision* of which one a membership earns is not made here: it is
- * `membershipSourceLine`'s `proven`, shared with the user-detail surface. Only
- * the rendering of that decision is local.
+ * Which visual register a line belongs in: `answer` is proven and rendered as a
+ * chip, `nonAnswer` is a deduction or an absent classification and is rendered
+ * muted italic. The decision is `membershipSourceLine`'s `proven`, not this
+ * module's — only the rendering is local.
  */
 type SourceTone = 'answer' | 'nonAnswer';
 
@@ -60,12 +33,8 @@ const baseClasses = 'min-w-0 truncate text-xs';
 
 /**
  * The neutral chip recipe for a proven answer — a rule grant is not a problem, so
- * no status colour.
- *
- * Deliberately border-less: with one of these on every row of a long diff, the
- * outline read as a grid of boxes rather than as annotation. The neutral fill is
- * what carries "this is a proven answer" (and is pinned by
- * `GroupSourceIndicator.test.tsx`, which is also why it stays).
+ * no status colour. Border-less: on every row of a long diff, outlines read as a
+ * grid of boxes rather than annotation. The neutral fill carries the meaning.
  */
 const chipClasses = 'rounded bg-neutral-100 px-1.5 py-0.5 font-medium text-neutral-700';
 
@@ -81,25 +50,18 @@ const toneClasses: Record<SourceTone, string> = {
 /** Props for {@link GroupSourceIndicator}. */
 interface GroupSourceIndicatorProps {
   /**
-   * The membership behind this row, carried whole on `DiffItem.membership`.
-   *
-   * Optional because `ComparisonDiffTab` is shared with the Apps tab, whose rows
-   * have no membership. Absent renders **nothing** — it is not a synonym for a
-   * manual add, and must never be shown as one.
+   * The membership behind this row. Optional because `ComparisonDiffTab` is
+   * shared with the Apps tab, whose rows have no membership. Absent renders
+   * **nothing** — it is not a synonym for a manual add.
    */
   membership?: GroupMembership;
 }
 
 /**
- * Renders one group row's source marker: a neutral chip naming the rule (or the
- * manual add) when the classification was proven, muted italic text when it was a
- * deduction or never happened, and nothing at all when no membership was supplied.
- *
- * The visible words are the accessible name — no state is distinguished by colour
- * alone — and the fuller caveat rides on `title`, which also recovers a rule name
- * that had to truncate.
- *
- * @param props - See {@link GroupSourceIndicatorProps}.
+ * One group row's source marker: a neutral chip when the classification was
+ * proven, muted italic text when it was a deduction or never happened, nothing at
+ * all when no membership was supplied. The visible words are the accessible name;
+ * the fuller caveat and any truncated rule name ride on `title`.
  */
 const GroupSourceIndicator: React.FC<GroupSourceIndicatorProps> = ({ membership }) => {
   if (!membership) return null;

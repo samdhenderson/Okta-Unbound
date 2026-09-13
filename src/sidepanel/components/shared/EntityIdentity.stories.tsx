@@ -15,11 +15,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'Renders the `rows` of an `EntityIdentityDescriptor` to the secondary-text contract in the design system: `text-xs text-neutral-600`, with a `metric`’s value emphasised so the number reads before its unit, and an `id` through the shared `CopyableId`.\n\n' +
-          'Facts inside a row wrap together and are separated by a middot. An **empty row is dropped** rather than rendered as blank space — that is how "Okta has not told us yet" collapses out of the layout instead of showing a zero.\n\n' +
-          "A `status` fact is a demoted badge: a small dot in the status colour, then the label at the same secondary-text weight as every other fact. `groupIdentity`/`userIdentity` reserve the header's loud trailing badge for `danger` only and route every calmer status here instead, so the header stops growing a third line at 360px just because an entity carries a status.\n\n" +
-          'It renders rows only. The entity’s name, badge and Okta link belong to the header’s title row, which is what keeps all three on screen when the header is pinned and this region is collapsed.\n\n' +
-          '**Related internals:** [Components](?path=/docs/internals-components--docs)',
+          "Renders the `rows` of an `EntityIdentityDescriptor` to the design system's secondary-text contract, with a `metric`'s value emphasised and an `id` through the shared `CopyableId`. Facts inside a row wrap together, separated by a middot.\n\n" +
+          "An **empty row is dropped** rather than rendered as blank space, and a `status` fact is a demoted dot-plus-label rather than the header's loud trailing badge — which stays reserved for `danger`. It renders rows only: the name, badge and Okta link belong to the header's title row.",
       },
     },
   },
@@ -49,10 +46,7 @@ export const Group: Story = {
   },
 };
 
-/**
- * The same group before its rules have loaded. The rule facts are absent rather than zero,
- * and the row shrinks to what is actually known.
- */
+/** The same group before its rules load: the rule facts are absent rather than zero. */
 export const GroupBeforeRulesLoad: Story = {
   args: {
     rows: [
@@ -73,11 +67,7 @@ export const SingleMember: Story = {
   },
 };
 
-/**
- * A user rung: the same vocabulary, a different builder. `ACTIVE` is demoted to a
- * dot-marked `status` fact rather than the header's badge column — a calm status never
- * needed to shout.
- */
+/** A user rung: the same vocabulary, a different builder, with `ACTIVE` demoted to a dot-marked fact. */
 export const User: Story = {
   args: {
     rows: [
@@ -97,11 +87,7 @@ export const User: Story = {
   },
 };
 
-/**
- * Several statuses on one entity at once — the case treatment #2 exists for. Each is a
- * dot-marked fact rather than a badge, so they wrap with the rest of the row instead of
- * each reserving their own trailing column.
- */
+/** Several statuses at once: each is a dot-marked fact, so they wrap with the row instead of reserving a column each. */
 export const MultipleStatuses: Story = {
   args: {
     rows: [

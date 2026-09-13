@@ -1,5 +1,5 @@
 /**
- * Push/pop sub-navigation tests for GroupsTab (WP6).
+ * Push/pop sub-navigation tests for GroupsTab.
  *
  * These pin the contract the Group Detail view depends on: the browse list is
  * **hidden, never unmounted**, the detail view renders as its sibling, focus moves
@@ -24,10 +24,7 @@ const render = (ui: ReactElement, container?: HTMLElement) =>
     ...(container ? { container } : {}),
   });
 
-// ---------------------------------------------------------------------------
-// IndexedDB fake
-// ---------------------------------------------------------------------------
-// The list comes from the background-owned org snapshot (ADR-0040), which is
+// The list comes from the background-owned org snapshot, which is
 // IndexedDB-backed. jsdom has no IndexedDB and `fake-indexeddb` is not a
 // dependency, so `idb` is faked with a Map, as `GroupsTab.test.tsx` does.
 const { fakeDB, idbTables } = vi.hoisted(() => {
@@ -152,13 +149,10 @@ function seedCache(groups: Record<string, any>[]) {
     ]),
   );
 
-  // Push mappings live in the `appGroups` collection now (ADR-0040), keyed
-  // `${appId}::${groupId}` — Okta returns the assigned group's id on an
-  // assignment, so the app it belongs to exists only in the key. Seeded here
-  // rather than replayed: these cases render without loading, so nothing walks.
-  //
-  // The app's *label* comes from the `apps` collection: the walk stores every
-  // app, so naming one costs no request of its own.
+  // Push mappings live in the `appGroups` collection, keyed `${appId}::${groupId}`
+  // — Okta returns only the assigned group's id, so the app it belongs to exists
+  // only in the key. Seeded rather than replayed: these cases render without
+  // loading. The app's *label* comes from the `apps` collection.
   const assignments = new Map<string, any>();
   const apps = new Map<string, any>();
   for (const group of groups) {
@@ -191,9 +185,8 @@ function seedCache(groups: Record<string, any>[]) {
 }
 
 /**
- * Seed the snapshot and render. Async where the storage-backed helper was
- * synchronous — the snapshot read is a promise, so the first paint lands a
- * microtask later.
+ * Seed the snapshot and render. Async: the snapshot read is a promise, so the
+ * first paint lands a microtask later.
  */
 async function renderCached(groups: Record<string, any>[], props: Record<string, any> = {}) {
   seedCache(groups);
@@ -215,7 +208,7 @@ beforeEach(() => {
 });
 
 // The row's expand affordance is an IconButton labelled "Expand <group>" (D-103);
-// still scoped to the row, because two rows can share a display name.
+// scoped to the row, because two rows can share a display name.
 async function expandRow(uev: ReturnType<typeof userEvent.setup>, name: string) {
   const row = screen.getByLabelText(`Select ${name}`).closest('[data-group-id]') as HTMLElement;
   await uev.click(within(row).getByRole('button', { name: `Expand ${name}` }));
@@ -306,12 +299,9 @@ describe('GroupsTab sub-navigation', () => {
   });
 
   /*
-    RETARGETED (ADR-0051 §5): the subject moved, the behaviour did not. The rung
-    gave up its nested `.scrollable-list` box so its action strip could dock, so
-    the offset that has to survive a push now belongs to the panel's shared
-    scroller, handed in as `scrollRootRef`. `display: none` no longer destroys it —
-    a shorter detail view *clamps* it instead — and the repair is the same either
-    way, which is what this asserts.
+    The offset that survives a push belongs to the panel's shared scroller, handed
+    in as `scrollRootRef`. A shorter detail view clamps it rather than destroying
+    it; the repair is the same either way, which is what this asserts.
   */
   it('restores the list scroll offset a push into the detail view cost', async () => {
     const uev = userEvent.setup();
@@ -414,25 +404,21 @@ describe('GroupsTab sub-navigation', () => {
     // strip is also `role="tablist"`.
     const tablist = within(detail.getByRole('tablist', { name: 'Group detail sections' }));
 
-    // RETARGETED (Group Health pane, step 8 of the Group Detail rework):
-    // `GroupMetadataSection` is no longer a standalone section below the tab
-    // card — it is folded into the Health tab's "About this group"
-    // `CollapsibleSection` (`GroupInsightsPane.tsx`). Switch there before
-    // asserting on the group id; the section stays mounted (though visually
-    // collapsed) once its tab is active, so no extra "expand" click is needed.
+    // The group id lives in the Health tab's "About this group"
+    // `CollapsibleSection` (`GroupInsightsPane.tsx`), so switch there first. The
+    // section stays mounted once its tab is active, so no "expand" click is needed.
     await uev.click(tablist.getByRole('tab', { name: 'Insights' }));
     expect(detail.getByText('g1')).toBeInTheDocument();
     expect(detail.getByRole('button', { name: 'Copy ID' })).toBeInTheDocument();
 
-    // RETARGETED (Group Detail tab shell): push state lives in `GroupPushSection`,
-    // stacked under the Access tab (`GroupDetailView.tsx`) rather than the old flat
-    // scroll — switch there before asserting on it.
+    // Push state lives in `GroupPushSection`, under the Access tab — switch there
+    // before asserting on it.
     await uev.click(tablist.getByRole('tab', { name: 'Access' }));
 
     // Awaited, where the rest of this case is synchronous: push mappings are a
-    // separate snapshot collection (ADR-0040), so they land on their own read
-    // rather than riding the group row. Re-queried inside `waitFor` because the
-    // detail view re-renders when they arrive.
+    // separate snapshot collection, so they land on their own read rather than
+    // riding the group row. Re-queried inside `waitFor` because the detail view
+    // re-renders when they arrive.
     await waitFor(() =>
       expect(
         within(screen.getByTestId('group-detail-view')).getByText('Slack'),
@@ -457,11 +443,8 @@ describe('GroupsTab sub-navigation', () => {
 
     const detail = within(screen.getByTestId('group-detail-view'));
     /*
-      RETARGETED: the Members tab used to carry two gates over one analysis —
-      "Analyze" on a membership-source card and "Load members" on the roster.
-      That card is gone and its readout folded into the roster, so there is one
-      gate and one name for it. Same property, same direction: already past the
-      gate, unasked, with the analyzed (empty) result on screen.
+      One gate, one name for it: already past the gate, unasked, with the
+      analyzed (empty) result on screen.
     */
     await waitFor(() =>
       expect(detail.queryByRole('button', { name: 'Load members' })).not.toBeInTheDocument(),
@@ -480,9 +463,8 @@ describe('GroupsTab sub-navigation', () => {
 
     const detail = within(screen.getByTestId('group-detail-view'));
 
-    // RETARGETED (Group Detail Overview tab): a plain drill-in still lands on
-    // the Overview tab's verdict tiles rather than the Members tab directly —
-    // switch there before asserting the analysis has already run, unasked.
+    // A plain drill-in lands on the Overview tab's verdict tiles, not the Members
+    // tab — switch there before asserting the analysis has already run, unasked.
     await uev.click(
       within(detail.getByRole('tablist', { name: 'Group detail sections' })).getByRole('tab', {
         name: 'Members',

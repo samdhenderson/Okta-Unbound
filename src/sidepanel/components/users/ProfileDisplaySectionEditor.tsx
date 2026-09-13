@@ -4,20 +4,14 @@
  * grip, its name, how many attributes it holds, its delete control, and the rows
  * filed under it.
  *
- * **The name is a button until it is clicked.** A section list rendered as a
- * column of text fields reads as a form to be filled in; a name that becomes a
- * field only when you aim at it reads as a label you can correct. Enter and blur
- * both commit, Escape reverts — a rename is undoable by the editor's Cancel in
- * any case, so committing on blur cannot lose work.
+ * **The name is a button until it is clicked.** Enter and blur both commit,
+ * Escape reverts; the editor's Cancel undoes a rename either way.
  *
- * **Deleting confirms inline, and states the consequence.** The count in the
- * confirmation ("Its 4 attributes return to Uncategorized") is the whole point:
- * an admin should not have to guess whether a delete takes attributes off the
- * profile with it. It does not.
+ * **Deleting confirms inline and states the consequence** ("Its 4 attributes
+ * return to Uncategorized") — a delete never takes attributes off the profile.
  *
- * Uncategorized has no grip and no delete, and the editor pins it last: it is the
- * block that guarantees no attribute can drop out of sight, so it can neither be
- * moved nor removed.
+ * Uncategorized has no grip and no delete, and the editor pins it last: it is what
+ * guarantees no attribute can drop out of sight.
  *
  * Security: category names are admin-authored tenant data. Nothing here logs.
  */

@@ -51,14 +51,8 @@ const sampleApps = [
 ] as OktaAppListItem[];
 
 /**
- * Put rows in the org snapshot the way a completed background walk would
- * (ADR-0040). Home resolves ids out of IndexedDB rather than fetching them, so a
- * story stages its content by writing to the real store — which Storybook, in a
- * real browser, actually has.
- *
- * `complete` is the interesting knob: it is what separates "this org has no such
- * group" from "this snapshot cannot say", and the two stories below that differ
- * only in its value cost a different number of requests because of it.
+ * Put rows in the org snapshot the way a completed background walk would. `complete` is
+ * the knob: it separates "this org has no such group" from "this snapshot cannot say".
  */
 async function seedSnapshot({ complete = true }: { complete?: boolean } = {}): Promise<void> {
   await orgSnapshotStore.clearOrigin(ORIGIN);
@@ -153,21 +147,15 @@ const meta = {
     docs: {
       description: {
         component:
-          'The side panel’s first tab. Home replaces the context-aware Overview tab, and the swap ' +
-          'is a change of job rather than a redesign: Overview was *passive* — it described whatever ' +
-          'entity the browser happened to be showing, and paid for that description with requests on ' +
-          'every open. On Home the reader says what they want, and **every fact either arrives free, ' +
-          'arrives in one list request, or is a button**.\n\n' +
-          'The stories below are about that cost rule, which is the part of Home a screenshot cannot ' +
-          'show. Each one asserts the number of Okta requests its interaction actually spends — an ' +
-          'id already in the local org snapshot (ADR-0040) resolves at **zero**, a user id at **one** ' +
-          'because ADR-0040 §5 deliberately keeps user records out of local storage, and an ' +
-          '**incomplete** snapshot spends one rather than reporting an absence it cannot support ' +
-          '(ADR-0040 §7).\n\n' +
-          'Home has no `PageHeader` — one could only say "Home" — so the jump bar is the first thing ' +
-          'in the scroller.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), ' +
-          '[Storage & cache](?path=/docs/internals-storage-cache--docs)',
+          'The side panel’s first tab. The reader says what they want, and every fact ' +
+          'either arrives free, arrives in one list request, or is a button. Home has no ' +
+          '`PageHeader` — one could only say "Home" — so the jump bar is the first thing in ' +
+          'the scroller.\n\n' +
+          'The stories below are about that cost rule, which is the part a screenshot cannot ' +
+          'show: each asserts the number of Okta requests its interaction spends. An id ' +
+          'already in the local org snapshot resolves at zero, a user id costs one because ' +
+          'user records are deliberately kept out of local storage, and an incomplete ' +
+          'snapshot spends one rather than reporting an absence it cannot support.',
       },
     },
   },
@@ -193,8 +181,7 @@ const meta = {
   ],
   argTypes: {
     isActive: {
-      description:
-        'Whether Home is the tab on screen. Tabs stay mounted (ADR-0018), so a hidden Home issues no traffic.',
+      description: 'Whether Home is the tab on screen. A hidden Home issues no traffic.',
     },
     targetTabId: { description: 'Chrome tab id of the connected Okta tab.' },
     oktaOrigin: { description: 'Okta org origin — scopes the snapshot and builds deep links.' },
@@ -219,13 +206,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * Resting state: one empty field, and the placeholder naming what it reaches.
- *
- * The explanatory line that used to sit under the field is gone — it pushed the
- * working set and the org findings down the panel to explain a distinction the
- * bar demonstrates on first use.
- */
+/** Resting state: one empty field, and the placeholder naming what it reaches. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await expect(field(canvasElement)).toHaveValue('');
@@ -236,12 +217,7 @@ export const Default: Story = {
   },
 };
 
-/**
- * A pasted group id, resolved out of the local snapshot. The assertion that
- * matters is the negative one: **`getGroupById` is never called**. A story that
- * only checked the row appeared would pass just as happily if the row had cost a
- * request, which is the one thing this tab promises it does not.
- */
+/** A pasted group id, resolved out of the local snapshot: `getGroupById` is never called. */
 export const IdResolvesWithoutARequest: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -253,12 +229,7 @@ export const IdResolvesWithoutARequest: Story = {
   },
 };
 
-/**
- * The same interaction with a user id. Users are the org's largest and most
- * personal collection and ADR-0040 §5 keeps them out of local storage on
- * purpose, so this one genuinely costs a read — and the footnote says so rather
- * than repeating the cheaper claim.
- */
+/** A user id: kept out of local storage on purpose, so this one costs a read, and says so. */
 export const UserIdCostsOneRequest: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -270,11 +241,7 @@ export const UserIdCostsOneRequest: Story = {
   },
 };
 
-/**
- * An id that is genuinely absent from a **finished** walk. The snapshot can deny
- * it exists, so Home does — still at zero requests, and without asking Okta to
- * confirm an answer it already holds.
- */
+/** An id absent from a finished walk: the snapshot can deny it, at zero requests. */
 export const AbsentIdCostsNothing: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -285,13 +252,7 @@ export const AbsentIdCostsNothing: Story = {
   },
 };
 
-/**
- * The same absent id against an **interrupted** walk. The rows on disk are real
- * but incomplete, so a miss means "not fetched yet" and not "does not exist" —
- * Home spends the request instead of reporting an absence it cannot support.
- * This is ADR-0040 §7's partial-served-as-complete defect, and the guard against
- * it is the only difference between this story and the one above.
- */
+/** The same id against an interrupted walk: a miss means "not fetched yet", so Home asks. */
 export const IncompleteSnapshotFallsThroughToOkta: Story = {
   beforeEach: async () => {
     await seedSnapshot({ complete: false });
@@ -302,11 +263,7 @@ export const IncompleteSnapshotFallsThroughToOkta: Story = {
   },
 };
 
-/**
- * Typing a name instead. Search fans out over exactly the kinds this build can
- * open, so a result row is never a dead control — and it holds until the third
- * character, so a two-letter pause costs nothing.
- */
+/** Typing a name: search holds until the third character, so a two-letter pause costs nothing. */
 export const NameSearch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -321,15 +278,7 @@ export const NameSearch: Story = {
   },
 };
 
-/**
- * A well-formed id **while still typing**. Every intermediate prefix of an id
- * matches nothing, so searching one would spend a request per keystroke to be
- * told so; the bar waits for Enter.
- *
- * The two absences below are the whole story, and they are what it always
- * actually pinned — the copy that used to say so out loud went with the helper
- * line.
- */
+/** A well-formed id while still typing: every prefix matches nothing, so the bar waits. */
 export const IdTypedNotYetSubmitted: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.type(field(canvasElement), ENG_ID);
@@ -339,11 +288,7 @@ export const IdTypedNotYetSubmitted: Story = {
   },
 };
 
-/**
- * Home while another tab is on screen. Tabs stay mounted (ADR-0018), so this is
- * the resting state of every section but one at any moment: the field still
- * renders, and the resolver is inert.
- */
+/** Home while another tab is on screen: the field renders, and the resolver is inert. */
 export const Inactive: Story = {
   args: { isActive: false },
   play: async ({ canvasElement }) => {
@@ -352,12 +297,7 @@ export const Inactive: Story = {
   },
 };
 
-/**
- * A working panel. The jump bar is still the first thing in the scroller, but
- * below it sits what the reader pinned and what they were last looking at — so
- * the common case, returning to something you had open ten minutes ago, costs
- * one press and no request at all.
- */
+/** What the reader pinned and last looked at: one press, and no request at all. */
 export const WithWorkingSet: Story = {
   beforeEach: async () => {
     setStorageSeed({
@@ -398,27 +338,14 @@ export const WithWorkingSet: Story = {
   },
 };
 
-/**
- * The same panel with nothing remembered. `Pinned` holds its space and says how
- * to fill it — the pin lives in the corner of a detail header, which nobody
- * looks at until they know it is there.
- */
+/** Nothing remembered: `Pinned` holds its space and says how to fill it. */
 export const ColdWorkingSet: Story = {
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText(/Nothing pinned yet/)).toBeInTheDocument();
   },
 };
 
-/**
- * The org snapshot region, end to end. The counts come from the rows already on
- * disk, so a warm org renders them **without asking the background for
- * anything** — the assertion that no `syncSnapshot` was issued is what makes
- * that claim testable rather than decorative.
- *
- * Home only asks for a top-up when the figures are older than
- * `ORG_FIGURES_MAX_AGE_MS`, and even then it is `sync(false)` — the 0-to-1
- * request ladder, never a walk.
- */
+/** The org snapshot region: counts come from rows on disk, so no `syncSnapshot` is issued. */
 export const OrgFiguresAreFree: Story = {
   beforeEach: async () => {
     setSyncSnapshotResponder(async () => {
@@ -447,12 +374,8 @@ export const OrgFiguresAreFree: Story = {
 };
 
 /**
- * The four regions arrive as one cascade, not four independent pops.
- * `useStaggerReveal` marks its container `data-stagger-reveal="on"` only once
- * the `IntersectionObserver` it uses to release the hold actually exists — so
- * seeing the attribute here is proof the hook engaged, not just that a class
- * was typed. `test:storybook` runs this in a real Chromium, where
- * `IntersectionObserver` is real; there is nothing to stub.
+ * The four regions arrive as one cascade. `data-stagger-reveal="on"` appears only once
+ * the `IntersectionObserver` exists, so the attribute is proof the hook engaged.
  */
 export const CardStackCascades: Story = {
   play: async ({ canvasElement }) => {

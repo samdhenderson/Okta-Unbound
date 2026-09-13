@@ -3,12 +3,10 @@
  * @description IndexedDB-backed store for Export tab column presets and per-entity
  * last-used selections.
  *
- * Mirrors {@link module:shared/storage/auditStore}: a lazily-opened, reused
- * connection, a {@link https://github.com/jakearchibald/idb | idb} `DBSchema`, and
- * a singleton export ({@link presetStore}). Every method is fire-and-forget —
- * failures are logged and never propagate, and reads degrade to `[]`/`null`. Only
- * non-sensitive UI preferences are stored here (column ids, an optional filter
- * string); never credentials or PII.
+ * Mirrors {@link module:shared/storage/auditStore}: a lazily-opened reused
+ * connection, an `idb` `DBSchema`, and a singleton export ({@link presetStore}).
+ * Every method is fire-and-forget — failures are logged and never propagate,
+ * and reads degrade to `[]`/`null`. Only non-sensitive UI preferences live here.
  */
 
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
@@ -37,9 +35,8 @@ export interface ExportPreset {
 /**
  * The most-recent column selection for one entity, restored on next visit.
  *
- * Deliberately holds no filter text: a raw filter expression may carry PII, so it
- * is persisted only in explicit, individually-deletable {@link ExportPreset}s — not
- * auto-saved here (see the "store no more than needed" hard rule).
+ * Holds no filter text: a raw filter expression may carry PII, so it is
+ * persisted only in explicit, individually-deletable {@link ExportPreset}s.
  */
 export interface LastUsed {
   /** The {@link EntityExport.id}; the object-store key (one row per entity). */

@@ -2,16 +2,13 @@
  * @module sidepanel/components/users/UserComparisonPanel.scroll.test
  * @description The comparison rung's scroll offset across a push/pop cycle (I-005).
  *
- * The comparison owns no scroll box — it scrolls the app root scroller, shared with
- * the detail rung it is pushed on top of and with every other tab. So the offset the
- * admin sees when the comparison arrives is whatever the *other* rung last left
- * there, unless the panel preserves its own. That is what these tests pin: the two
- * user-visible consequences (a first push opens at the top; a return lands where the
- * comparison was left), never the wiring that produces them.
+ * The comparison owns no scroll box — it scrolls the app root scroller it shares
+ * with the rung beneath it — so it must preserve its own offset. Pinned here by the
+ * two user-visible consequences: a first push opens at the top, and a return lands
+ * where the comparison was left.
  *
- * Same shape as `GroupsTab.navigation.test.tsx`'s scroll case: jsdom does no layout,
- * so `scrollTop` is a permanently read-only `0` until it is redefined as a writable
- * data property, and the hide is simulated the way the Users tab performs it.
+ * jsdom does no layout, so `scrollTop` is a read-only `0` until redefined as a
+ * writable data property; the hide is simulated the way the Users tab performs it.
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
@@ -21,10 +18,9 @@ import { DEFAULT_PROFILE_DISPLAY_CONFIG } from '../../../shared/storage/profileD
 import type { UserComparisonState } from '../../hooks/useUserComparison';
 import type { OktaUser } from '../../../shared/types';
 
-// The panel's state source, stubbed: what is under test is the DOM scroll offset the
-// panel preserves, not anything the hook computes. `comparisonState` is a hoisted
-// function declaration, so the mock factory can reach it even though the factory is
-// evaluated before this module's bindings are initialised.
+// The panel's state source, stubbed: under test is the DOM scroll offset, not
+// anything the hook computes. `comparisonState` is a hoisted function declaration so
+// the mock factory can reach it before this module's bindings are initialised.
 vi.mock('../../hooks/useUserComparison', () => ({
   useUserComparison: () => comparisonState(),
 }));
@@ -99,8 +95,8 @@ function comparisonState(): UserComparisonState {
 }
 
 /**
- * The Users tab in miniature: one scroller (the app root), and a rung that is hidden
- * with a class swap rather than unmounted (ADR-0016).
+ * The Users tab in miniature: one scroller (the app root), and a rung hidden with a
+ * class swap rather than unmounted.
  */
 const Harness: React.FC<{ onScreen: boolean }> = ({ onScreen }) => (
   <div data-testid="scroller" style={{ overflowY: 'auto' }}>

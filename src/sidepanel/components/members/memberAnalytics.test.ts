@@ -312,10 +312,9 @@ describe('computeDimensionBreakdown', () => {
   });
 
   /*
-    The Insights card's "Other (N values)" drill-in depends on exactly this:
     `discoverAttributeBreakdowns` keeps only `maxRows` values and folds the rest
-    into an aggregate that *discards* which values they were, so the tail has to
-    be recoverable from the roster instead of carried through the summary.
+    into an aggregate that discards which values they were, so the "Other (N
+    values)" drill-in has to recover the tail from the roster.
   */
   it('recovers the values a truncated summary folded into its Other row', () => {
     // Two members per department, so the distribution has a real spread and is
@@ -449,9 +448,9 @@ describe('filterMembers by membership source', () => {
   });
 
   it('matches nobody — never everybody — when no index was supplied', () => {
-    // The state should be unreachable (source pills only render once the
-    // analysis has run). If it is reached, an unevaluable constraint satisfying
-    // everyone would leave a pill looking active while changing nothing.
+    // Unreachable in practice (source pills render only after analysis), but an
+    // unevaluable constraint satisfying everyone would leave a pill looking
+    // active while changing nothing.
     expect(filterMembers(members, '', [sourceFilter('direct')], null, null)).toEqual([]);
     expect(filterMembers(members, '', [sourceFilter('direct')], null)).toEqual([]);
   });
@@ -463,9 +462,8 @@ describe('filterMembers by membership source', () => {
 
 describe('RESERVED_DIMENSIONS', () => {
   it('keeps a profile attribute from colliding with a built-in dimension', () => {
-    // An org really can define a custom `source` attribute. Discovering it would
-    // produce a facet whose filters are indistinguishable from the
-    // membership-source pills, since `Dimension` is a bare string.
+    // An org can define a custom `source` attribute; discovering it would
+    // produce filters indistinguishable from the membership-source pills.
     const colliding = [
       user('a', { source: 'Workday', status: 'Contractor' } as Partial<OktaUser['profile']>),
       user('b', { source: 'Manual', status: 'Contractor' } as Partial<OktaUser['profile']>),
@@ -588,12 +586,8 @@ describe('outlierValues', () => {
 });
 
 /*
-  The drift heuristic, tested from both ends.
-
-  A near-duplicate check is the kind of rule that goes wrong by being too
-  eager — every case below that must *not* collide is a case where a reader
-  would be told two legitimately different values are one mistake. Those are
-  the tests worth having; the happy path is one line.
+  The drift heuristic, tested from both ends. A near-duplicate check fails by
+  being too eager, so most cases here are values that must *not* collide.
 */
 describe('normalizeAttributeValue', () => {
   it('folds case, outer whitespace and internal whitespace runs — and nothing else', () => {
@@ -647,8 +641,7 @@ describe('nearDuplicateValues', () => {
   });
 
   it('does not flag an abbreviation of another value', () => {
-    // `Eng` may well *mean* `Engineering`, but nothing here can know that, and
-    // saying so would accuse a correct record of being wrong.
+    // `Eng` may mean `Engineering`, but nothing here can know that.
     expect(nearDuplicateValues(['Eng', 'Engineering'])).toEqual([]);
   });
 

@@ -160,10 +160,9 @@ describe('useRuleLifecycle current-user attribution', () => {
       await result.current.activateRule(RULE_ID);
     });
 
-    // One lookup per run, through the cached facade path. The mocked facade
-    // deliberately exposes no `makeApiRequest`: a hook that still hand-rolled
-    // `/api/v1/users/me` would throw here instead of auditing a success
-    // (D-013b/D-014).
+    // One lookup per run, through the cached facade path. The mocked facade exposes no
+    // `makeApiRequest`, so a hook that hand-rolled `/api/v1/users/me` would throw here
+    // instead of auditing a success (D-013b/D-014).
     expect(api.getCurrentUser).toHaveBeenCalledTimes(1);
     expect(onlyAuditEntry().result).toBe('success');
   });
@@ -321,8 +320,7 @@ describe('useRuleLifecycle thrown error', () => {
 });
 
 describe('useRuleLifecycle actor-unavailable notice', () => {
-  // D-013c: the trail already stops lying (D-013a/b); these pin that the admin
-  // is *told* at the time, once, and that the telling never gates the write.
+  // D-013c: the admin is told at the time, once, and the telling never gates the write.
   const NOTICE_TEXT =
     "Couldn't confirm your signed-in identity. This action will be recorded without an actor.";
 

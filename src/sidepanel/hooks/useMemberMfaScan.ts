@@ -2,14 +2,11 @@
  * @module sidepanel/hooks/useMemberMfaScan
  * @description Per-group MFA-enrollment scan state machine.
  *
- * Extracted from `GroupOverview.tsx` so a second surface (Group Detail's
- * attributes/health tab) can reuse the same explicit, opt-in scan without
- * duplicating the confirm/cancel/cache-restore wiring. Owns the scan's
- * lifecycle status, its per-member results, and restoring a previously cached
- * scan for the group on mount. The scan itself is one `GET
- * /api/v1/users/{id}/factors` per member, issued through
- * `useOktaApi().scanGroupMfa` (`low`-priority scheduler requests, cancellable,
- * with progress reported to the shared {@link module:sidepanel/contexts/ProgressContext}).
+ * Owns the scan's lifecycle status, its per-member results, and restoring a previously
+ * cached scan for the group on mount, so both surfaces that offer the scan share one
+ * confirm/cancel/cache-restore wiring. The scan itself is one
+ * `GET /api/v1/users/{id}/factors` per member, issued through `useOktaApi().scanGroupMfa`
+ * as `low`-priority, cancellable scheduler requests.
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useOktaApi } from './useOktaApi';
@@ -21,28 +18,18 @@ import { createLogger } from '../../shared/utils/logger';
 const log = createLogger('useMemberMfaScan');
 
 /**
- * Above this member count, starting a scan requires an explicit confirmation:
- * the scan is one `GET /api/v1/users/{id}/factors` per member, so a press on a
- * large roster is a request storm the reader should have agreed to.
- *
- * It lives here, beside the state machine it gates, rather than in either
- * surface that renders the gate — `MemberExplorer` and
- * `GroupMfaCoverageSection` held identical unexported copies, and a threshold
- * that disagrees between two views of the same operation is a bug waiting for
- * whichever copy gets tuned first.
+ * Above this member count, starting a scan requires explicit confirmation: the scan is
+ * one request per member, so a press on a large roster is a request storm the reader
+ * should have agreed to. It lives beside the state machine it gates so the two surfaces
+ * rendering the gate cannot disagree about the threshold.
  */
 export const MFA_AUTO_THRESHOLD = 500;
 
 /**
- * Whether a roster of `memberCount` members is large enough that scanning
- * should go through the confirmation gate rather than starting immediately.
+ * Whether a roster is large enough that scanning should go through the confirmation gate
+ * rather than starting immediately. Exported as the predicate, not the constant, so the
+ * boundary condition is not re-derived differently at each call site.
  *
- * The predicate rather than the bare constant is what callers want: both
- * surfaces branch on exactly this comparison, and exporting the comparison
- * keeps the boundary condition (`>`, not `>=`) from being re-derived — and
- * re-derived differently — at each call site.
- *
- * @param memberCount - Number of members the scan would cover.
  * @returns `true` when the caller should move to the `'confirming'` gate.
  */
 export function mfaScanNeedsConfirm(memberCount: number): boolean {
@@ -74,14 +61,9 @@ export interface UseMemberMfaScanResult {
 }
 
 /**
- * Owns one group's MFA-enrollment scan: lifecycle status, results, and
- * restoring a previously cached scan for `groupId` on mount (so navigating away
- * and back does not force a rescan). Never auto-runs — `runScan` is always an
- * explicit caller action.
- *
- * @param options - See {@link UseMemberMfaScanOptions}.
- * @returns The scan's state plus `runScan`/`requestConfirm`/`cancelConfirm`. See
- * {@link UseMemberMfaScanResult}.
+ * Owns one group's MFA-enrollment scan: lifecycle status, results, and restoring a
+ * previously cached scan for `groupId` on mount. Never auto-runs — `runScan` is always
+ * an explicit caller action.
  */
 export function useMemberMfaScan({
   groupId,

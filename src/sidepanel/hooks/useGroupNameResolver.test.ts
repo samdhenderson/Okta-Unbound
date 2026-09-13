@@ -2,11 +2,7 @@
  * @module sidepanel/hooks/useGroupNameResolver.test
  * @description The resolver's three rungs, and the fetch rung that did not exist.
  *
- * A group id in a rule condition names a group the reader is usually **not**
- * looking at, so every private id→name map the panel used to carry — one per
- * surface, built from whatever that surface happened to hold — could name the
- * groups the user was already in and nothing else. These pin the ladder that
- * replaced them: caller-held names, then the org snapshot, then one
+ * The ladder: caller-held names, then the org snapshot, then one
  * `GET /api/v1/groups/{id}` per id a surface actually asked about.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';

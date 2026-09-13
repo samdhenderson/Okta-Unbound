@@ -2,62 +2,23 @@
  * @module sidepanel/hooks/useCreateFeedingRule
  * @description The Group Detail rung's create-a-feeding-rule state machine.
  *
- * The group-side answer to the Rules pane's own empty state: *"No rule assigns
- * users to this group."* Creating one used to mean leaving the group, opening
- * the Rules tab and rebuilding the context by hand. This hook owns the draft
- * (name + match expression), the confirm step, and the single
- * `POST /api/v1/groups/rules` that already exists in
- * {@link module:hooks/useOktaApi/ruleWrites} — no new API path, and the write
- * still goes through the scheduler like every other call.
+ * Owns the draft (name + match expression), the confirm step, and the single
+ * `POST /api/v1/groups/rules` in {@link module:hooks/useOktaApi/ruleWrites}.
  *
- * ## Why the write is behind a confirm at all
+ * A rule grants memberships as it matches and deleting it does not take them
+ * back, so the verb sits behind a confirm `Modal`. Okta creates a rule
+ * `INACTIVE`, which is why the success step hands the reader the new rule in the
+ * Rules tab. The drafted expression is parsed by `parseRuleExpression`, which
+ * implements a documented subset of Okta EL — a parse failure is reported as a
+ * notice and never blocks the write. Nothing here predicts how many users the
+ * rule will place: this rung holds no inventory to evaluate against.
  *
- * A rule is the one thing on this rung that cannot be undone by pressing the
- * opposite button: a rule **grants** memberships as it matches, and deleting it
- * afterwards does not take those memberships back. That asymmetry is what puts
- * the verb in the action strip's disclosure tier and behind a `Modal`
- * (ADR-0039), not its importance.
- *
- * The one real mitigation is structural and is stated rather than assumed:
- * Okta creates a rule **`INACTIVE`**, so nothing is granted until somebody
- * activates it. That is why the success step hands the reader the created rule
- * in the Rules tab instead of quietly closing.
- *
- * ## The expression is checked, never gated on
- *
- * `parseRuleExpression` is the same real parser (ADR-0017) every other surface
- * reads tenant expressions with, and it implements a documented **subset** of
- * Okta EL. So a parse failure is reported as a notice — "this panel could not
- * read that" — and never blocks the write: refusing a valid Okta expression
- * because our subset cannot parse it would be the same error ADR-0017 forbids
- * in the other direction, a local `unevaluable` rendered as a verdict.
- *
- * ## What it deliberately does not predict
- *
- * Nothing here counts the people the rule will place in the group. This rung
- * holds no user inventory to evaluate against, and inventing a number from one
- * would be the assertion ADR-0036 exists to forbid; the confirm says
- * *not predicted*, with the reason, which is a peer of an answer rather than
- * its absence. The consequence copy lives in the modal.
- *
- * ## Cache, and the one thing it does not refresh
- *
- * A successful create drops the org-wide rules snapshot — a 5-minute TTL copy of
- * every group rule that would otherwise hide the new one from every surface that
- * reads it. This hook does not make that call: it belongs to the write itself and
- * lives in {@link module:hooks/useOktaApi/ruleWrites} (ADR-0064), so no rule
- * write can skip it.
- *
- * That invalidation is what makes the second half honest: a successful create
- * calls the optional `onCreated`, which the Group Detail rung wires to
+ * The write layer drops the org-wide rules snapshot itself; a successful create
+ * additionally calls `onCreated`, wired to
  * {@link module:sidepanel/hooks/useGroupSource.useGroupSource}'s `refreshRules`,
- * so the open Rules pane shows the new rule without a reopen. `refreshRules`
- * reloads the rules **only** — `open` would reset the member-source analysis and
- * throw away a walk the admin already paid for (`I-032`).
+ * which reloads rules only and leaves the member walk standing (`I-032`).
  *
- * Security: the draft is tenant data (a rule name and an EL expression over
- * profile attributes), so nothing here logs either one — outcomes and the
- * created rule id only.
+ * The draft is tenant data: only outcomes and the created rule id are logged.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -83,15 +44,10 @@ export interface UseCreateFeedingRuleOptions {
   /** The group the new rule assigns users into — the rule's one target. */
   group: GroupSummary;
   /**
-   * Called once the create has landed, so the caller can reload the pane the
-   * admin is looking at — `useGroupSource.refreshRules`, which reloads the rules
-   * alone and leaves the member analysis standing.
-   *
-   * **Read at call time, not at confirm time.** The latest value wins, which is
-   * what lets a caller withdraw it: a Group Detail rung passes `undefined` while
-   * its tab is hidden, so a create that resolves after the reader switched tabs
-   * issues no follow-up read (ADR-0018). Omitted entirely, the create simply
-   * reports its result as before.
+   * Called once the create has landed, so the caller can reload the open pane.
+   * **Read at call time, not at confirm time**, so a caller can withdraw it: a
+   * hidden rung passes `undefined` and the resolved create issues no follow-up
+   * read.
    */
   onCreated?: (() => void) | undefined;
 }
@@ -109,9 +65,8 @@ export interface UseCreateFeedingRuleReturn {
   /** Called with the new rule name on each keystroke. */
   setName: (value: string) => void;
   /**
-   * Why the drafted name is not acceptable, or `null`. Only ever length —
-   * emptiness disables the confirm without shouting at a field nobody has
-   * filled in yet.
+   * Why the drafted name is not acceptable, or `null`. Only ever length;
+   * emptiness disables the confirm silently.
    */
   nameError: string | null;
   /** Controlled match-expression draft. */
@@ -142,9 +97,6 @@ export interface UseCreateFeedingRuleReturn {
  * Drive the Group Detail rung's *Create feeding rule* verb: the draft, its
  * checks, the confirmed `POST`, and the created rule.
  *
- * @param options - See {@link UseCreateFeedingRuleOptions}.
- * @returns Draft state plus the open/close/confirm controls.
- *
  * @example
  * ```tsx
  * const createRule = useCreateFeedingRule({ targetTabId, group });
@@ -167,9 +119,8 @@ export function useCreateFeedingRule({
   const [createdRuleName, setCreatedRuleName] = useState<string | null>(null);
   const [createdRuleId, setCreatedRuleId] = useState<string | null>(null);
 
-  // Held in a ref so `confirm` does not change identity with the callback, and —
-  // the point of it — so the value read after the write is the current one, not
-  // the one captured when the button was pressed.
+  // In a ref so `confirm` keeps its identity and reads the current callback,
+  // not the one captured when the button was pressed.
   const onCreatedRef = useRef(onCreated);
   useEffect(() => {
     onCreatedRef.current = onCreated;
@@ -237,8 +188,7 @@ export function useCreateFeedingRule({
         return;
       }
 
-      // The org-wide rule snapshot was dropped by the write layer itself
-      // (ADR-0064); nothing to invalidate here.
+      // The write layer dropped the org-wide rule snapshot; nothing to do here.
       log.info('Created group rule', { ruleId: created.rule.id, groupId: group.id });
       setCreatedRuleName(created.rule.name);
       setCreatedRuleId(created.rule.id);

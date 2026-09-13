@@ -6,12 +6,12 @@
  * descriptors and the real join, so what is pinned here is the CSV an admin
  * actually receives — not a reconstruction of it. Three things are load-bearing:
  *
- * - **Escaping.** A group name is end-user-authored (ADR-0006) and reaches the
- *   file only through `escapeCSV`, which means RFC 4180 quoting *and* the
- *   formula-injection guard. A name beginning `=`, `+`, `-` or `@` executes on
- *   open in Excel, Sheets and LibreOffice if it is not neutralised.
- * - **The caveat cannot be stripped by the trip** (ADR-0067 §5). It is a cell on
- *   every row, so slicing the file cannot lose it.
+ * - **Escaping.** A group name is end-user-authored and reaches the file only
+ *   through `escapeCSV` — RFC 4180 quoting plus the formula-injection guard. A
+ *   name beginning `=`, `+`, `-` or `@` executes on open in a spreadsheet if it
+ *   is not neutralised.
+ * - **The caveat cannot be stripped by the trip.** It is a cell on every row, so
+ *   slicing the file cannot lose it.
  * - **A `partial` answer says so on every row**, and the column carrying that
  *   sentence is written even when the reader turned it off.
  *
@@ -236,8 +236,8 @@ describe('a partial answer states its shortfall on every row', () => {
     const { csv } = await exportToCsv(
       unmaintainedAppAccessReportDescriptor,
       partialSnapshot(),
-      // Deliberately omits 'completeness'. The incompleteness of the answer is
-      // not a column preference (ADR-0065).
+      // Deliberately omits 'completeness': the incompleteness of the answer is
+      // not a column preference.
       ['group-name'],
     );
 
@@ -267,12 +267,9 @@ describe('a partial answer states its shortfall on every row', () => {
     expect(filename).not.toContain('-partial-');
   });
 
-  it('names the dormant report with the threshold the join actually applies (ADR-0067 §1)', () => {
-    // The hub row is the only place most readers meet this report, so the name
-    // is where the claim gets stated. Deriving it from dormantAccessLabel() is
-    // what stops the label and DORMANT_ACCESS_DAYS drifting apart: change the
-    // constant and this assertion follows it, rather than the file quietly
-    // promising six months while the join measures something else.
+  it('names the dormant report with the threshold the join actually applies', () => {
+    // Deriving the name from dormantAccessLabel() is what stops the label and
+    // DORMANT_ACCESS_DAYS drifting apart.
     expect(dormantAccessReportDescriptor.displayName).toBe(`Report: ${dormantAccessLabel()}`);
     expect(dormantAccessReportDescriptor.displayName).toContain('6 months');
     expect(DORMANT_ACCESS_DAYS).toBe(180);

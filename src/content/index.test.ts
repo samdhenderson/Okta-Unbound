@@ -1,37 +1,23 @@
 /**
- * Characterization tests for the Okta content script (`src/content/index.ts`).
- *
- * These pin behavior EXACTLY AS IT EXISTS TODAY — including quirks and bugs — so
- * the §7 decomposition has a safety net. Where a test looks like it encodes a bug,
- * it does: see the `BUG (pinned)` comments. Do not "fix" these expectations while
- * extracting modules; a behavior change must be its own reviewed commit.
+ * Characterization tests for the Okta content script. These pin behavior exactly
+ * as it exists today, including quirks — see the `BUG (pinned)` comments. A
+ * behavior change must be its own reviewed commit, not an edit here.
  *
  * Harness notes:
- * - The content script registers its `chrome.runtime.onMessage` listener and mounts
- *   the indicator at IMPORT time, so every test re-imports it via `loadContentScript()`
- *   after `vi.resetModules()` and captures the listener from the addListener mock.
- * - The script claims the page with a window-scoped liveness probe
- *   (`__oktaUnboundClaim`, the double-injection guard) that deliberately OUTLIVES a
- *   module reset, so a second `import('./index')` would bail out instead of
- *   re-registering. `beforeEach` installs a no-op accessor for that property so every
- *   import in this suite behaves like a fresh page load; the guard's real behavior is
- *   covered by the dedicated `double-injection guard` test, which removes the stub
- *   first.
- * - Network is stubbed at `globalThis.fetch` rather than via MSW (a deviation from
- *   docs/testing.md). Reason: MSW has no `setupServer` anywhere in this repo today,
- *   and several load-bearing behaviors here are properties of the `RequestInit`
- *   (`credentials: 'include'`, `cache: 'no-store'`, `mode: 'cors'`, XSRF header
- *   presence-vs-absence) and of fetch rejecting outright — none of which are
- *   observable through an MSW handler.
+ * - The script registers its `onMessage` listener and mounts the indicator at
+ *   import time, so every test re-imports it after `vi.resetModules()` and
+ *   captures the listener from the addListener mock.
+ * - The window-scoped claim (`__oktaUnboundClaim`) outlives a module reset, so
+ *   `beforeEach` installs a no-op accessor; the guard's real behavior is covered
+ *   by the dedicated `double-injection guard` test, which removes the stub first.
+ * - Network is stubbed at `globalThis.fetch` rather than via MSW: several
+ *   behaviors here are properties of the `RequestInit` or of fetch rejecting
+ *   outright, neither observable through an MSW handler.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { MessageRequest, MessageResponse, OktaUser } from '../shared/types';
 import { NO_HTTP_STATUS } from '../shared/scheduler/requestResult';
-
-// ============================================================================
-// Harness
-// ============================================================================
 
 type Listener = (
   request: MessageRequest,
@@ -64,9 +50,8 @@ const addListener = vi.fn();
 const CLAIM_FLAG = '__oktaUnboundClaim';
 
 /**
- * Neutralize the double-injection guard: reads always look unclaimed and writes are
- * dropped, so each `import('./index')` in this suite starts from a fresh page. The
- * property is `configurable`, so the guard test can `delete` it to get the real one back.
+ * Neutralize the double-injection guard so each import starts from a fresh page.
+ * The property is `configurable`, so the guard test can `delete` it.
  */
 function stubDoubleInjectionGuard(): void {
   Object.defineProperty(window, CLAIM_FLAG, {
@@ -214,10 +199,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// ============================================================================
-// 1. Router contract (the single most likely silent break)
-// ============================================================================
-
 describe('message router', () => {
   const allActions: Array<Partial<MessageRequest> & { action: string }> = [
     { action: 'getGroupInfo' },
@@ -247,8 +228,8 @@ describe('message router', () => {
 
   it('ignores a message whose sender.id differs from chrome.runtime.id', () => {
     const sendResponse = vi.fn();
-    // A foreign extension / web page sender must be dropped before any branch:
-    // no sendResponse, and a synchronous `false` so the channel closes.
+    // A foreign sender is dropped before any branch: no sendResponse, and a
+    // synchronous `false` so the channel closes.
     const returned = listener(
       { action: 'getOktaOrigin' } as MessageRequest,
       { id: 'some-other-extension' } as chrome.runtime.MessageSender,
@@ -312,20 +293,12 @@ describe('message router', () => {
   });
 });
 
-// ============================================================================
-// 2. makeApiRequest response-shape matrix
-// ============================================================================
-
 describe('makeApiRequest response shapes', () => {
   async function call(endpoint = '/api/v1/test', method?: string, body?: unknown) {
     const { response } = send({ action: 'makeApiRequest', endpoint, method, body });
     return response;
   }
 
-  // RETARGETED (D-087): this case asserted that `content-type` rode along with
-  // `x-rate-limit-remaining` in the forwarded bag. The bag is now an allow-list of
-  // the five keys with named consumers, so `content-type` is deliberately absent;
-  // the lowercase-casing contract it also pinned is unchanged and still asserted.
   it('200 JSON → success with data, lowercase allow-listed headers and status', async () => {
     fetchMock.mockResolvedValue(
       res({ hello: 'world' }, { headers: { 'X-Rate-Limit-Remaining': '99' } }),
@@ -355,10 +328,8 @@ describe('makeApiRequest response shapes', () => {
     expect(result).toEqual({
       success: true,
       data: null,
-      // RETARGETED (D-087): was `expect.objectContaining({ 'content-type': 'text/html' })`.
-      // `content-type` is read off the live `Response` inside `apiRequest` and has no
-      // consumer past the message boundary, so it is no longer forwarded; the behavior
-      // this case is actually about — a non-JSON body is never read — is untouched.
+      // `content-type` is read off the live `Response` inside `apiRequest` and is
+      // not forwarded; what this case is about is that a non-JSON body is never read.
       headers: {},
       status: 200,
     });
@@ -440,13 +411,8 @@ describe('makeApiRequest response shapes', () => {
     });
   });
 
-  // UPDATED (D-064): this previously pinned the header drop as a known bug —
-  // `headers` was collected and then omitted from the `!response.ok` return, so
-  // a 429's `X-Rate-Limit-Reset` never reached `RateLimitDetector` and the
-  // scheduler backed off on a configured guess instead of Okta's own answer.
-  // Retargeted assertion-by-assertion: the status assertion is unchanged, and
-  // the `not.toHaveProperty('headers')` assertion is replaced by its inverse
-  // (ADR-0022 — the unit's behavior legitimately changed).
+  // A 429's `x-rate-limit-reset` is the scheduler's only authoritative statement
+  // of when it may come back, so the failure arm must carry it (D-064).
   it('non-ok response carries its headers, so the scheduler can read rate-limit headers on 429', async () => {
     fetchMock.mockResolvedValue(
       res({}, { status: 429, headers: { 'x-rate-limit-reset': '1700000000' } }),
@@ -458,11 +424,9 @@ describe('makeApiRequest response shapes', () => {
     expect(result.headers).toMatchObject({ 'x-rate-limit-reset': '1700000000' });
   });
 
-  // UPDATED (D-007a): these two pinned the absent `status` that made a transport
-  // failure indistinguishable from every other failure at the type level. The
-  // failure arm of `RequestResult` now guarantees a status, so a throw reports
-  // the explicit no-HTTP-response sentinel instead of omitting the field.
-  // Headers and data are still absent — that half is unchanged.
+  // The failure arm of `RequestResult` guarantees a status, so a throw reports the
+  // explicit no-HTTP-response sentinel rather than omitting the field (D-007a).
+  // Headers and data stay absent.
   it('fetch rejects → success:false with the message and the no-HTTP-status sentinel', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
@@ -487,10 +451,6 @@ describe('makeApiRequest response shapes', () => {
     });
   });
 });
-
-// ============================================================================
-// 3. Request construction
-// ============================================================================
 
 describe('makeApiRequest request construction', () => {
   function lastInit(): RequestInit {
@@ -597,10 +557,6 @@ describe('makeApiRequest request construction', () => {
     expect(logged).not.toContain('123-45-6789');
   });
 });
-
-// ============================================================================
-// 7. Page-context handlers: precedence + degrade paths
-// ============================================================================
 
 describe('getGroupInfo', () => {
   it('is scrape-first: a page name means zero API calls', async () => {
@@ -865,13 +821,6 @@ describe('getAppInfo', () => {
     expect(fetchedEndpoints()).toEqual([]);
   });
 
-  // RETARGETED (D-062): this case's title used to read "(no zod validation here)"
-  // and its fixture omitted `id`, which is what let it assert that an unvalidated
-  // payload was read field-by-field. The handler now parses with
-  // `oktaAppListItemSchema` (ADR-0006), so the fixture is a realistic
-  // `GET /api/v1/apps/{id}` payload and the same name→label→"Unknown" ladder is
-  // still what is asserted. The behavior the old title conceded is now pinned by
-  // the two degrade cases below.
   it('falls back to the API name, then label, then "Unknown" (payload zod-validated)', async () => {
     setPageUrl(`/admin/app/${APP_ID}`);
     routeFetch([[`/api/v1/apps/${APP_ID}`, () => res({ id: APP_ID, label: 'Only Label' })]]);
@@ -898,8 +847,7 @@ describe('getAppInfo', () => {
   it('a payload that fails validation degrades to "Unknown" instead of being read raw (D-062)', async () => {
     setPageUrl(`/admin/app/${APP_ID}`);
     // No `id` — `oktaAppListItemSchema` requires it, so `parseOkta` throws and the
-    // handler degrades exactly as a failed request does. Before D-062 the handler
-    // read `.label` straight off the unvalidated payload and answered 'Only Label'.
+    // handler degrades exactly as a failed request does (D-062).
     routeFetch([[`/api/v1/apps/${APP_ID}`, () => res({ label: 'Only Label' })]]);
 
     await expect(send({ action: 'getAppInfo' }).response).resolves.toEqual({
@@ -910,8 +858,8 @@ describe('getAppInfo', () => {
 
   it('degrades one unexpected identity field without losing the rest of the payload', async () => {
     setPageUrl(`/admin/app/${APP_ID}`);
-    // `name` is `.catch(undefined)` in the schema, so a non-string does not sink the
-    // whole parse — the label still answers (ADR-0006: degrade, never crash).
+    // `name` is `.catch(undefined)` in the schema, so a non-string does not sink
+    // the whole parse — the label still answers.
     routeFetch([
       [`/api/v1/apps/${APP_ID}`, () => res({ id: APP_ID, name: 123, label: 'Real Label' })],
     ]);
@@ -1059,10 +1007,6 @@ describe('getPolicyInfo', () => {
   });
 });
 
-// ============================================================================
-// 16. Bootstrap: listener registration order + indicator lifecycle
-// ============================================================================
-
 describe('bootstrap', () => {
   it('registers the message listener exactly once, before touching the DOM', async () => {
     const appendSpy = vi.spyOn(document.body, 'appendChild');
@@ -1136,16 +1080,11 @@ describe('bootstrap', () => {
     await import('./index');
 
     const indicator = document.getElementById('okta-extension-indicator')!;
-    // Pinned so the extraction to content/ui/indicator.ts is provably byte-faithful.
     expect(indicator.style.position).toBe('fixed');
     expect(indicator.style.zIndex).toBe('999999');
     expect(indicator.style.cssText).toContain('rgb(26, 26, 26)');
   });
 });
-
-// ============================================================================
-// 17. Double-injection guard (background re-injection after install/update)
-// ============================================================================
 
 describe('double-injection guard', () => {
   /** Drop the suite-wide no-op stub so the real window claim is in play. */
@@ -1181,9 +1120,9 @@ describe('double-injection guard', () => {
   });
 
   it('still initializes when the previous claimant is orphaned (invalidated context throws)', async () => {
-    // A pre-update orphaned script wrote the SAME extension id, but calling into
-    // its invalidated context throws — Chrome's real invariant: the id is stable
-    // across updates, the context is not.
+    // A pre-update orphaned script wrote the same extension id, but calling into
+    // its invalidated context throws: the id is stable across updates, the
+    // context is not.
     window.__oktaUnboundClaim = () => {
       throw new Error('Extension context invalidated.');
     };

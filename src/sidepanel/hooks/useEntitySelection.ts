@@ -3,9 +3,8 @@
  * @description Generic checkbox-selection state for any id-bearing entity list.
  *
  * Selection is stored as a set of ids and resolved against the full entity list,
- * so picks survive filtering and live/cached mode switches. Generalized from the
- * Groups tab's selection hook so upcoming sections (Applications, Authentication
- * Policies) can reuse it via a thin typed wrapper.
+ * so picks survive filtering and live/cached mode switches. Each section wraps it
+ * in a thin typed hook.
  */
 
 import { useState, useMemo, useCallback } from 'react';
@@ -25,10 +24,9 @@ export interface EntitySelection<T extends { id: string }> {
 }
 
 /**
- * Owns entity selection. `selectedEntities` derives from the full `entities` list
- * (NOT a filtered view), so a selection deliberately survives filtering and
- * live/cached mode switches — hidden picks stay selected. Do not re-scope this to
- * a filtered list.
+ * Owns entity selection. `selectedEntities` derives from the full `entities` list,
+ * never a filtered view, so hidden picks stay selected across filtering and
+ * live/cached mode switches. Do not re-scope this to a filtered list.
  *
  * @param entities - The full entity list selected ids are resolved against.
  * @returns `selectedIds`, the resolved `selectedEntities`, and the

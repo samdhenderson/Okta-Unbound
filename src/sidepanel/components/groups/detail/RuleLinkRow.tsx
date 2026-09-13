@@ -25,14 +25,7 @@ interface RuleLinkRowProps {
 const rowClasses =
   'flex w-full items-center justify-between gap-3 rounded-md border px-(--sp-row-x) py-(--sp-row-y)';
 
-/**
- * Renders one rule row, as a button when it can deep-link into the Rules tab.
- *
- * @example
- * ```tsx
- * <RuleLinkRow name="All Engineers" trailing={<Badge variant="success">ACTIVE</Badge>} onSelect={open} />
- * ```
- */
+/** Renders one rule row, as a button when it can deep-link into the Rules tab. */
 const RuleLinkRow: React.FC<RuleLinkRowProps> = ({ name, trailing, detail, onSelect }) => {
   const body = (
     <>
@@ -62,9 +55,8 @@ const RuleLinkRow: React.FC<RuleLinkRowProps> = ({ name, trailing, detail, onSel
       type="button"
       onClick={onSelect}
       aria-label={`Open rule ${name} in the Rules tab`}
-      /* `press press-subtle` (ADR-0046): a row-weight target, not a button —
-         `.press`'s own transition already covers the border/background hover
-         step this used to spell out with `transition-colors`. */
+      /* `press press-subtle`: a row-weight target, not a button — `.press` already
+         carries the border/background hover transition. */
       className={`press press-subtle ${rowClasses} border-neutral-200 text-left hover:border-primary hover:bg-primary-light focus:outline-2 focus:outline-offset-2 focus:outline-primary`}
     >
       {body}

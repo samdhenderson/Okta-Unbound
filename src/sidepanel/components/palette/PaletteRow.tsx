@@ -3,37 +3,14 @@
  * @description One row in the ⌘K palette's result list — a section to jump to,
  * or an entity to open.
  *
- * ## §3 exception — a raw `<button>`
+ * A raw `<button>`/`<a>` under the `docs/components.md` §3 exception: the row
+ * needs a roving `tabIndex`, an `onKeyDown`, and a ref for programmatic focus,
+ * and neither `Button` nor `ListRow` exposes that set.
  *
- * A palette row is a left-aligned icon + label + trailing-mark row carrying a
- * roving `tabIndex` and a ref for programmatic focus. Neither shared primitive
- * can host that today, and the gap is structural rather than stylistic, so a new
- * variant would not discharge it:
- *
- * - **`Button`** is a centred CTA and exposes neither `tabIndex` nor a ref.
- * - **`ListRow`** exposes `elementRef`, which is half of what is needed, but no
- *   `tabIndex` and no `onKeyDown` — so it cannot carry the roving anchor or the
- *   Up/Down handler either.
- *
- * See `docs/components.md` §3.
- *
- * ## Button or link, never both
- *
- * A row whose kind this build cannot open in-panel has one route left: the Okta
- * admin console. That route is a **link**, and a link inside a button is a
- * `nested-interactive` axe violation — the row's own story caught it. So the row
- * renders as an `<a>` when it is given an `href`, and as a `<button>` otherwise.
- * `home/JumpResultRow` solves the same problem the same way (`as={onSelect ?
- * 'button' : 'div'}`): one interactive element per row, chosen by what the row
- * can actually do.
- *
- * Both forms are focusable and carry the same roving `tabIndex`, so the list's
- * Up/Down arithmetic stays a plain walk over its rows — no skipping, no second
- * index space.
- *
- * `press-subtle` (ADR-0046), not `press`: the row spans the full palette width,
- * so a button-scale depress would read as a lurch. Padding and the icon/label gap
- * consume the `--sp-row-x`/`--sp-row-y`/`--sp-inline` roles (ADR-0048).
+ * The row renders as an `<a>` when given an `href` and a `<button>` otherwise —
+ * one interactive element per row, since a link inside a button is a
+ * `nested-interactive` axe violation. Both forms carry the same roving
+ * `tabIndex`, so the list's Up/Down arithmetic stays a plain walk over its rows.
  */
 import React from 'react';
 import Icon, { type IconType } from '../shared/Icon';
@@ -47,15 +24,13 @@ export interface PaletteRowProps {
   /** Optional second line: a description, a status, a login. */
   secondary?: string;
   /**
-   * Right-edge mark. The palette uses it to name where a row goes
-   * (`Groups ›`), or to carry an "Open in Okta" link when a kind is
-   * unreachable — so a row that cannot navigate still has a route.
+   * Right-edge mark: where the row goes (`Groups ›`), or an "Open in Okta" link
+   * when a kind is unreachable in-panel.
    */
   trailing?: React.ReactNode;
   /**
    * Whether this row is the section the reader is already on. Marks the row
-   * `aria-current="page"` and tints it, so the palette says where you are rather
-   * than only where you could go.
+   * `aria-current="page"` and tints it.
    */
   isCurrent?: boolean;
   /**
@@ -64,48 +39,24 @@ export interface PaletteRowProps {
    */
   tabIndex: number;
   /**
-   * Focus target for the list's Up/Down handling. Typed `HTMLElement` (not
-   * `HTMLButtonElement`) only because eslint's `no-undef` runs off the explicit
-   * DOM globals allow-list in `eslint.config.js`; all the caller does is
-   * `.focus()`, which `HTMLElement` already has.
+   * Focus target for the list's Up/Down handling. Typed `HTMLElement` because the
+   * row may be an `<a>` or a `<button>`; the caller only calls `.focus()`.
    */
   rowRef?: (element: HTMLElement | null) => void;
   /**
-   * Open this row in the Okta admin console instead of in-panel. Setting it
-   * makes the row an `<a>` rather than a `<button>` — see the module note. The
-   * caller has already validated the origin (`oktaAdminEntityUrl`).
+   * Open this row in the Okta admin console instead of in-panel; makes the row an
+   * `<a>`. The caller has already validated the origin (`oktaAdminEntityUrl`).
    */
   href?: string;
   /** Activate this row. Ignored, and unnecessary, when {@link PaletteRowProps.href} is set. */
   onClick?: () => void;
   /** Arrow-key handling, owned by the list so it can see its neighbours. */
   onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
-  /**
-   * Accessible name, when the visible label alone is ambiguous — an entity row
-   * says where it goes, because "Engineering" on its own does not.
-   */
+  /** Accessible name, when the visible label alone is ambiguous. */
   ariaLabel?: string;
 }
 
-/**
- * Render one palette row.
- *
- * @param props - See {@link PaletteRowProps}.
- *
- * @example
- * ```tsx
- * <PaletteRow
- *   icon="users"
- *   label="Engineering"
- *   secondary="All engineers"
- *   trailing={<span>Groups ›</span>}
- *   tabIndex={index === activeIndex ? 0 : -1}
- *   rowRef={(el) => { rowRefs.current[index] = el; }}
- *   onClick={() => open(result)}
- *   onKeyDown={(event) => handleRowKeyDown(event, index)}
- * />
- * ```
- */
+/** Render one palette row. */
 const PaletteRow: React.FC<PaletteRowProps> = ({
   icon,
   label,

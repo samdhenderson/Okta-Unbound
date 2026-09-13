@@ -8,10 +8,8 @@
  * redaction, truncation, and 50-entry cap behavior.
  *
  * `chrome.storage.local` is the global `vi.fn()` mock from `src/test/setup.ts`,
- * backed here by a tiny in-memory store so a write is readable by the next read
- * (same convention as `shared/undoManager.test.ts`).
- *
- * Fixtures use only fake placeholders (`00uFAKE…`, `user@example.com`) per CLAUDE.md.
+ * backed here by an in-memory store so a write is readable by the next read.
+ * Fixtures use only fake placeholders (`00uFAKE…`, `user@example.com`).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {

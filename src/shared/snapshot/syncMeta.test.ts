@@ -1,12 +1,11 @@
 /**
  * @module shared/snapshot/syncMeta.test
- * @description Unit tests for ADR-0040's freshness decisions.
+ * @description Unit tests for the snapshot's freshness decisions.
  *
- * These are the rules that decide whether a snapshot may be trusted, so they are
- * tested without a database or a network. Three of them encode a distinction the
- * ADR is explicit about and which a plausible implementation collapses:
- * "not probed" is not "unsupported", a missing `x-total-count` is not agreement,
- * and an incomplete walk is not a snapshot to top up with a delta.
+ * These decide whether a snapshot may be trusted, so they are tested without a
+ * database or a network. Three encode a distinction a plausible implementation
+ * collapses: "not probed" is not "unsupported", a missing `x-total-count` is not
+ * agreement, and an incomplete walk is not a snapshot to top up with a delta.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -137,12 +136,9 @@ describe('nextSyncMode', () => {
     expect(nextSyncMode(complete(NOW, { complete: false }), NOW)).toBe('full');
   });
 
-  // RETARGETED, not relaxed. The subject is unchanged — an org with no cheap mode
-  // can only refresh by walking again — but it used to be asserted at `NOW`, which
-  // pinned the defect: the short-circuit fired before any interval was consulted,
-  // so such a collection re-walked in full on every single sync attempt. The
-  // property now reads on the clock, which is what makes it a ladder rung rather
-  // than a bypass.
+  // RETARGETED, not relaxed: an org with no cheap mode can only refresh by
+  // walking again, and the property reads on the clock so it is a ladder rung
+  // rather than a bypass.
   it('full-walks an org probed as not honouring the delta filter, once it is due', () => {
     const meta = complete(NOW, { deltaSupported: false });
     expect(nextSyncMode(meta, NOW + DRIFT_CHECK_INTERVAL_MS)).toBe('full');

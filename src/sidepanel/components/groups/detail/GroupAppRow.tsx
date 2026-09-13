@@ -3,25 +3,14 @@
  * @description One app the group is assigned to: what it is, whether it is live,
  * and — behind the disclosure — how it is wired.
  *
- * Replaces the `EntityLink` chip this list used to be. A chip could say only
- * "Slack", so a reader could not tell an `ACTIVE` SAML app from a deactivated
- * bookmark without leaving the page, and there was nothing to interact with
- * beyond a jump to the Apps tab. The row is the same shape as `users/UserAppRow`
- * and `members/MemberRow`: two facts in the header, everything else disclosed.
+ * Same shape as `users/UserAppRow` and `members/MemberRow`: two facts in the
+ * header, everything else disclosed. Nothing the row shows costs a request —
+ * `AppGrant` carries exactly what `GET /api/v1/groups/{id}/apps` returned, and an
+ * absent field renders as absent rather than as "Unknown".
  *
- * ## What is *not* here
- *
- * Nothing this row shows costs a request, and nothing it does not show is
- * fetched to fill a gap. `AppGrant` carries exactly what
- * `GET /api/v1/groups/{id}/apps` already returned; an absent field is rendered
- * as absent (no badge, no line) rather than as "Unknown", because the schema
- * catches unexpected values precisely so a row degrades instead of vanishing.
- *
- * ## Security
- *
- * App labels, sign-on modes and target group names are end-user-controllable
- * Okta data: escaped React text, never logged. The deep link is built by the
- * shared `OpenInOktaLink` from a validated origin plus a validated id.
+ * Security: app labels, sign-on modes and target group names are
+ * end-user-controllable Okta data — escaped React text, never logged. The deep
+ * link is built by `OpenInOktaLink` from a validated origin plus a validated id.
  */
 import React, { useId } from 'react';
 import {

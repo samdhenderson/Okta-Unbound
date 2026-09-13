@@ -1,128 +1,32 @@
 /**
  * @module sidepanel/hooks/useViewStack
- * @description Generic push/pop sub-navigation stack for a tab shell — the primitive behind
- * "list → detail → deeper detail" drill-downs, with a breadcrumb trail and focus management.
+ * @description Generic push/pop sub-navigation stack for a tab shell, with a breadcrumb trail
+ * and focus management.
  *
- * A tab has no router. Before this hook, drilling into a detail view meant either
- * an overlay ({@link Modal}) or swapping the whole tab body and losing everything
- * the list had accumulated. `useViewStack` gives a tab a small, typed navigation
- * stack instead: the tab shell instantiates it **once**, renders its list at the
- * root and a detail view for the current entry, and gets `push`/`pop`/`popTo`/
- * `reset` plus a breadcrumb `trail` for free.
+ * A tab shell instantiates this once, renders its list at the root and a detail view
+ * for the current entry. Render the detail view as a **sibling** of the list and hide
+ * the list (`hidden`) rather than unmounting it: the hook preserves navigation state
+ * only, so any component-local list state — and the trigger element focus is restored
+ * to — dies if the list unmounts. `display: none` still destroys `scrollTop`, so
+ * capture and restore scroll position separately.
  *
- * Per [docs/state-management.md](../../../docs/state-management.md) a custom hook is
- * the default home for this kind of state — a third React context is reserved for
- * distant, unrelated consumers, which sub-navigation inside one tab is not. Each
- * tab owns its own independent stack.
+ * The container ref is the consumer's own and is passed **in** as an option rather
+ * than returned: React Compiler's `react-hooks/refs` rule treats any object carrying
+ * a ref as a ref, and would reject every `nav.<field>` read during render.
  *
- * ## How a consumer wires it up
- *
- * ```tsx
- * const viewRef = useRef<HTMLDivElement>(null);
- * const nav = useViewStack<GroupDetailEntry>({
- *   rootLabel: 'Groups',
- *   getLabel: (entry) => entry.name,
- *   getKey: (entry) => entry.id,
- *   viewRef,
- * });
- *
- * return (
- *   <div className="flex flex-col h-full">
- *     <PageHeader
- *       title={nav.currentEntry?.name ?? 'Groups'}
- *       onBack={nav.isRoot ? undefined : nav.pop}
- *       breadcrumbs={nav.isRoot ? undefined : <Breadcrumbs items={nav.trail} />}
- *     />
- *     <div hidden={!nav.isRoot} className={nav.transition === 'pop' ? 'animate-pop-in' : ''}>
- *       <GroupsListPanel onOpenDetail={nav.push} />
- *     </div>
- *     {nav.currentEntry && (
- *       <div ref={viewRef} tabIndex={-1} className="animate-push-in">
- *         <GroupDetailView group={nav.currentEntry} />
- *       </div>
- *     )}
- *   </div>
- * );
- * ```
- *
- * The container ref is **the consumer's own** and is handed to the hook as an
- * option rather than returned by it. React Compiler's `react-hooks/refs` lint rule
- * treats any object carrying a ref as a ref, and would then reject every
- * `nav.<field>` read during render.
- *
- * One `PageHeader` stays mounted and its contents swap in place, following
- * ADR-0008's precedent for the activity bar; the list is hidden rather than
- * unmounted so its accumulated state survives.
- *
- * ## What a consumer must lift for `pop` to preserve list state
- *
- * The hook preserves **navigation** state, not the list's state. Anything the list
- * holds in component-local `useState` dies the moment the list unmounts and comes
- * back reset when it remounts on `pop`. Two ways out, in order of preference:
- *
- * 1. **Keep the list mounted** and hide it (`hidden` / `className="hidden"`) while a
- *    detail view is on the stack, rendering the detail as a **sibling** rather than
- *    a replacement. Every `useState` inside the list — however deep — survives, and
- *    so does the trigger element focus is restored to.
- * 2. **Lift the state** into a hook owned by the tab shell, above the list. Needed
- *    per piece of state, and cannot reach state owned by a row.
- *
- * Concretely, for the Groups tab:
- *
- * - `useGroupsLoader` / `useGroupFilters` / `useGroupSelection` / `useGroupMembersCache`
- *   already live in `GroupsTab`, so loaded groups, filters and selection survive
- *   automatically **provided the detail view is a sibling of the tab shell's list,
- *   not a replacement for the tab shell**.
- * - `GroupsListPanel`'s `visibleCount` (its progressive-reveal window) is
- *   component-local — keep the panel mounted, or lift it into a hook alongside the
- *   other group hooks.
- * - Per-row `expanded` state in `GroupListItem` is component-local and is only
- *   realistically preserved by keeping the panel mounted (option 1) — lifting it
- *   would mean hoisting a map of per-row state into the tab shell.
- * - **Scroll position** is DOM state on the scroll container and needs its own
- *   handling either way: `hidden`/`className="hidden"` is `display: none`, which
- *   destroys the scroll box, so `scrollTop` comes back as `0`. Capture `scrollTop`
- *   before pushing and restore it after popping (or hide the list with a technique
- *   that keeps it laid out, e.g. an `inert`, visually-hidden overlay).
- *
- * ## Focus
- *
- * Mirrors {@link Modal}'s approach: the element that had focus is recorded at
- * `push` time, focus moves into the pushed view once it mounts, and `pop` restores
- * focus to the element that triggered the push. There is deliberately **no focus
- * trap** — a pushed view replaces the list in place rather than overlaying it, so
- * the surrounding chrome (tab bar, activity bar) must stay reachable by keyboard.
- *
- * Restoring focus needs the trigger to still be in the document, which is another
- * reason to keep the list mounted: if the list unmounted on push, the row that was
- * clicked no longer exists on pop and focus is left where it is rather than being
- * moved somewhere arbitrary.
- *
- * ## Motion
- *
- * {@link ViewStack.transition} reports the direction of the most recent navigation
- * so a consumer can animate the arriving surface: `animate-push-in` (from the
- * right) for a push, `animate-pop-in` (from the left) for a pop, both over
- * `--dur-travel`. It is `null` until the first navigation, so nothing animates on
- * the tab's initial render.
- *
- * The animation is **purely decorative CSS on the incoming element and gates
- * nothing**. The focus effect below runs on the same commit that mounts the pushed
- * view, before a single frame of the animation has played, so a keyboard or screen
- * reader user is never made to wait out a transition — exactly as ADR-0016
- * requires. And because the outgoing surface is hidden with `display: none` (the
- * sibling-rendering contract above), it is out of the tab order and out of the
- * accessibility tree for the whole flight: it cannot take focus back or be read
- * while the incoming view animates in.
+ * Focus mirrors {@link Modal} — recorded at `push`, moved into the pushed view, restored
+ * on `pop` — but there is no focus trap, because a pushed view sits in the page flow
+ * and the surrounding chrome must stay keyboard-reachable. {@link ViewStack.transition}
+ * is a decorative CSS hint that gates nothing; focus lands before the first animation
+ * frame.
  */
 
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /**
- * Selector for the tabbable elements a pushed view may receive focus on. Kept
- * identical to the one in `components/shared/Modal.tsx` so focus behaves the same
- * whether a view is pushed or opened as a dialog.
+ * Tabbable-element selector. Kept identical to `components/shared/Modal.tsx` so focus
+ * behaves the same whether a view is pushed or opened as a dialog.
  */
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -150,34 +54,21 @@ export interface UseViewStackOptions<TEntry> {
   rootLabel: string;
   /** Projects a pushed entry to its breadcrumb label. */
   getLabel: (entry: TEntry) => string;
-  /**
-   * Projects a pushed entry to a stable React key. Defaults to the entry's depth,
-   * which is fine unless the same trail can be re-rendered with reordered entries.
-   */
+  /** Projects a pushed entry to a stable React key. Defaults to the entry's depth. */
   getKey?: (entry: TEntry, depth: number) => string;
   /**
-   * Ref on the pushed view's container element, owned by the consumer — the hook
-   * only reads it inside its focus effect. Give that element `tabIndex={-1}` so it
-   * can receive focus when it holds no focusable child. Omit it to skip the
-   * focus-into-the-pushed-view half of focus management (focus restoration on
-   * `pop` still works).
-   *
-   * The ref is passed **in** rather than returned so that consumers can read
-   * `nav.currentEntry` in render: React Compiler's `react-hooks/refs` lint rule
-   * rejects any property access on an object that carries a ref.
+   * Ref on the pushed view's container, owned by the consumer. Give that element
+   * `tabIndex={-1}` so it can take focus when it holds no focusable child. Omit it to
+   * skip moving focus into the pushed view; restoration on `pop` still works.
    */
   viewRef?: React.RefObject<HTMLElement | null>;
-  /**
-   * Set `false` to opt out of the focus move/restore behaviour (e.g. when the
-   * consumer manages focus itself). Defaults to `true`.
-   */
+  /** Set `false` when the consumer manages focus itself. Defaults to `true`. */
   manageFocus?: boolean;
 }
 
 /**
- * Direction of the most recent navigation, for picking an entrance animation.
- * `null` before the first push — the tab's initial render is not a navigation and
- * must not animate.
+ * Direction of the most recent navigation, for picking an entrance animation. `null`
+ * before the first push, so the tab's initial render does not animate.
  */
 export type ViewStackTransition = 'push' | 'pop' | null;
 
@@ -194,9 +85,8 @@ export interface ViewStack<TEntry> {
   /** Root crumb plus one crumb per pushed entry, in order. */
   trail: ViewStackCrumb[];
   /**
-   * Direction of the most recent navigation — `'push'`, `'pop'`, or `null` before
-   * the first one. Apply `animate-push-in` / `animate-pop-in` to whichever surface
-   * is arriving; it is a hint for CSS only and never gates focus.
+   * Direction of the most recent navigation. Apply `animate-push-in` /
+   * `animate-pop-in` to the arriving surface; a CSS hint only, it never gates focus.
    */
   transition: ViewStackTransition;
   /** Pushes a new entry on top of the stack and moves focus into the pushed view. */
@@ -205,7 +95,7 @@ export interface ViewStack<TEntry> {
   pop: () => void;
   /**
    * Pops back to a given depth (`0` = root), restoring focus to the element that
-   * triggered the first popped push. No-op when `depth` is already at or below it.
+   * triggered the first popped push.
    */
   popTo: (depth: number) => void;
   /** Clears the whole stack back to the root view. Equivalent to `popTo(0)`. */
@@ -216,29 +106,11 @@ export interface ViewStack<TEntry> {
  * Owns a tab's push/pop sub-navigation stack: the pushed entries, the breadcrumb
  * trail, and focus move/restore across a push and pop.
  *
- * Instantiate it **once per tab shell** and render the detail view as a sibling of
- * the list rather than in place of it — see the module docs for exactly which list
- * state a consumer has to lift (or keep mounted) for `pop` to look like a real
- * "back".
+ * Instantiate it once per tab shell, and render the detail view as a sibling of the
+ * list rather than in place of it (see the module docs).
  *
- * @typeParam TEntry - Whatever a tab needs to identify a pushed view. Usually a
- * small descriptor (`{ id, name }`) rather than a whole loaded entity, so the
- * detail view stays responsible for its own fetching.
- * @param options - Breadcrumb labelling and focus configuration.
- * @returns The current entry, depth, breadcrumb `trail`, and the
- * `push`/`pop`/`popTo`/`reset` mutators.
- *
- * @example
- * ```tsx
- * const nav = useViewStack<{ id: string; name: string }>({
- *   rootLabel: 'Groups',
- *   getLabel: (g) => g.name,
- *   getKey: (g) => g.id,
- * });
- *
- * nav.push({ id: '00gFAKE0000000000001', name: 'Engineering' });
- * nav.trail; // [{ label: 'Groups', onSelect }, { label: 'Engineering', isCurrent: true }]
- * ```
+ * @typeParam TEntry - A small descriptor identifying a pushed view (`{ id, name }`)
+ * rather than a whole loaded entity, so the detail view owns its own fetching.
  */
 export function useViewStack<TEntry>({
   rootLabel,
@@ -247,10 +119,9 @@ export function useViewStack<TEntry>({
   viewRef,
   manageFocus = true,
 }: UseViewStackOptions<TEntry>): ViewStack<TEntry> {
-  // Entries and the navigation direction move together in one state object so a
-  // push commits the arriving view and its entrance animation in the *same* render.
-  // Deriving the direction in an effect instead would paint one un-animated frame
-  // before the class landed, which reads as a flicker.
+  // Entries and direction share one state object so a push commits the arriving view
+  // and its entrance animation in the same render; deriving direction in an effect
+  // would paint one un-animated frame first.
   const [{ entries, transition }, setState] = useState<{
     entries: readonly TEntry[];
     transition: ViewStackTransition;

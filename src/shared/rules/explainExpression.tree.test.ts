@@ -1,14 +1,9 @@
 /*
  * The clause explainer's one projection: `RuleExplanation.tree`.
  *
- * The tree and the `summary` above it are built from ONE walk, so the properties
- * asserted here are mostly agreement properties — a leaf carries the clause facts
- * the counts were tallied from, a connective's verdict is the verdict the app
- * acts on, and the root can never contradict `summary.result`. The last of those
- * is the load-bearing one: a tree that disagreed with the summary above it would
- * put two different answers to the same question on one screen.
- *
- * Fixtures use obviously fake placeholders only.
+ * The tree and the `summary` above it come from ONE walk, so most properties here
+ * are agreement properties — a leaf carries the clause facts the counts were
+ * tallied from, and the root can never contradict `summary.result`.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -78,9 +73,7 @@ function leaves(node: ClauseTreeNode): LeafClauseNode[] {
   return node.children.flatMap(leaves);
 }
 
-// ===========================================================================
 // Shape
-// ===========================================================================
 describe('tree shape', () => {
   it('flattens a chain of one connective into a single n-ary node', () => {
     const { tree } = explainRuleExpression(
@@ -162,9 +155,7 @@ describe('tree shape', () => {
   });
 });
 
-// ===========================================================================
 // Verdicts and the structured basis for explaining them
-// ===========================================================================
 describe('connective verdicts', () => {
   it('passes an OR on one passing alternative, naming it, and counts the undecided one', () => {
     // Eager Kleene: `true || unresolvable` is `true`. The unreadable alternative
@@ -268,9 +259,7 @@ describe('connective verdicts', () => {
   });
 });
 
-// ===========================================================================
 // Leaves carry the same facts as the rows
-// ===========================================================================
 describe('leaves and the summary are the same walk', () => {
   it('gives a leaf the full clause facts, and a disjunction its alternatives as children', () => {
     const { tree, summary } = explainRuleExpression(
@@ -285,8 +274,8 @@ describe('leaves and the summary are the same walk', () => {
       resolvedValue: 'Engineering',
       status: 'pass',
       reads: [{ path: 'user.department', value: 'Engineering' }],
-      // "The full clause facts" now include what the clause *asks*, which is
-      // what lets the ledger state it in words instead of printing it.
+      // The clause facts include what the clause *asks*, which is what lets the
+      // ledger state it in words instead of printing it.
       predicate: {
         form: 'compare',
         subject: { path: 'user.department', transforms: [] },
@@ -295,8 +284,7 @@ describe('leaves and the summary are the same walk', () => {
       },
     });
 
-    // The alternatives of the OR are its children — the only place they live now
-    // that the flat `alternatives` list is gone.
+    // The alternatives of the OR are its children — the only place they live.
     const or = connective(childAt(root, 1));
     expect(or.verdict).toBe('pass');
     expect(or.children.map((child) => leaf(child).expressionText)).toEqual([
@@ -331,9 +319,7 @@ describe('leaves and the summary are the same walk', () => {
   });
 });
 
-// ===========================================================================
 // Attribute reads
-// ===========================================================================
 describe('attribute reads', () => {
   it('records the path and value of each attribute a leaf compares', () => {
     const { tree } = explainRuleExpression('user.department == user.title', user);
@@ -423,9 +409,7 @@ describe('attribute reads', () => {
   });
 });
 
-// ===========================================================================
 // Bounds
-// ===========================================================================
 describe('bounded depth', () => {
   const LEAF = 'user.department == "Engineering"';
 
@@ -544,9 +528,7 @@ describe('bounded depth', () => {
   });
 });
 
-// ===========================================================================
 // The invariant that keeps one screen from holding two answers
-// ===========================================================================
 describe('the root verdict always agrees with summary.result', () => {
   const expressions = [
     '',

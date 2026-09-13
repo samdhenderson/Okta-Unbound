@@ -2,18 +2,13 @@
  * @module shared/rules/similarity
  * @description Pure ordering of rules so similar ones sit next to each other.
  *
- * The Rules tab loads rules in Okta's arbitrary order, which scatters
- * near-duplicates across the list and makes them hard to review or consolidate.
- * This module clusters rules that are alike — same or similar match expression,
- * same attribute shape, or same/similar name — and produces an ordering that
- * keeps each cluster contiguous, tightest and largest clusters first, so a
- * reviewer sees "these three all key off department" as an adjacent block.
+ * Clusters rules that are alike — same or similar match expression, same attribute
+ * shape, or same/similar name — and orders the list so each cluster stays
+ * contiguous, largest first.
  *
- * It is deliberately separate from `consolidation.findMergeableRuleGroups`, which
- * only surfaces *identical*-expression rules that are provably safe to auto-merge.
- * Similarity here is fuzzier and for the human eye, not for a write.
- *
- * All pure — no I/O, deterministic for a given input.
+ * Separate from `consolidation.findMergeableRuleGroups`, which surfaces only
+ * *identical*-expression rules that are safe to auto-merge. Similarity here is
+ * fuzzier and for the human eye, never for a write. Pure and deterministic.
  *
  * @see {@link sortRules}
  * @see {@link clusterSimilarRules}

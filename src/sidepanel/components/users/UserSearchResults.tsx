@@ -3,83 +3,23 @@
  * @description Clickable list of user search results with status badges, and the
  * checkbox that turns a sequence of searches into one cohort.
  *
- * ## The heading is a label, not a headline
+ * The match count is a quiet {@link sidepanel/components/shared/Eyebrow} rendered
+ * as a `div`: it labels the region rather than titling a section, so it stays out
+ * of the document outline under the page's `<h1>`. Rows are `ListRow` at `compact`
+ * density.
  *
- * The block used to open with an `<h3 className="text-lg font-semibold">Search
- * Results</h3>` beside a `px-3 py-1 bg-neutral-100` count pill — two elements
- * saying one thing, and the pair outweighed the `PageHeader` title sitting
- * directly above it. Both are replaced by a single quiet
- * {@link sidepanel/components/shared/Eyebrow} reading `"{n} matches"`. It is
- * rendered as a `div` rather than a heading on purpose: the count labels the
- * region, it does not title a section, and re-entering it into the document
- * outline under the page's `<h1>` is what made it look like a headline in the
- * first place.
+ * The row's click target is a full-bleed
+ * {@link sidepanel/components/shared/StretchedButton}, not `as="button"`: a
+ * `<button>` cannot legally contain the checkbox, which axe reports as
+ * `nested-interactive`. The checkbox sits above the overlay on `relative z-10`.
+ * The overlay's name is {@link UserSearchResultsProps.actionLabel} because what
+ * the row does differs by host.
  *
- * ## Rows are two lines at `compact`
- *
- * Each row is {@link sidepanel/components/shared/ListRow} at `compact` density
- * (ADR-0029). It used to be a `<div onClick>` with no role, no `tabIndex` and no
- * focus ring, so a keyboard user could not reach a search result at all.
- *
- * The third line (`Login:` in mono) is gone. A login duplicated the email in
- * every real case, so it cost a third line per row to restate the second one.
- * The interior otherwise follows the row typography contract in
- * `docs/design-system.md`, whose sized primary line fixed a title that carried
- * no size class at all and rendered at 16px beside every peer row's 14px.
- *
- * The status mark is the shared {@link sidepanel/components/shared/Badge}. This
- * file previously carried its own `VARIANT_CLASSES` palette — one of three
- * hand-rolled copies of the recipe ADR-0030 had already moved into `Badge`.
- * `BadgeVariant` is a superset of `UserStatusVariant`, so `userStatusVariant()`
- * drops straight into `variant` with no mapping layer between them.
- *
- * ## Why the row is a `StretchedButton` and no longer `as="button"`
- *
- * The row's whole-card click target used to be `ListRow as="button"`, which was
- * safe while the interior was text and a status mark. It stopped being safe the
- * moment the row grew a checkbox: a `<button>` cannot legally contain another
- * control, and axe reports it as `nested-interactive` — a defect for anyone
- * driving the panel by keyboard or screen reader, not a lint nit. So the row
- * becomes a plain `relative` card with an invisible full-bleed
- * {@link sidepanel/components/shared/StretchedButton} over it, exactly as
- * `groups/GroupListItem` does, and the checkbox sits above that overlay on the
- * `relative z-10` escape hatch the overlay's contract requires.
- *
- * The overlay's accessible name is the same string on every row, so it carries
- * `describedBy` pointing at that row's name — a screen reader announces "View
- * user details, Ada Lovelace". What the row *does* differs by host (the Users
- * rung opens a profile; the comparison flow picks the second user), so the label
- * is {@link UserSearchResultsProps.actionLabel} rather than a constant that
- * would be wrong on one of them.
- *
- * ## Why a search result is worth ticking
- *
- * `searchUsers` is one unpaginated `q=` query capped at twenty rows, so this
- * surface can never hand back a whole cohort and there is deliberately no
- * Select-all here — there is no filtered set to say "all of these" about. The
- * job it does support is the one no other surface can: a team that has no group
- * yet. The admin searches for people **one at a time**, ticks each, and the
- * basket accumulates across searches into the set a group then gets created
- * around.
- *
- * That works because the basket is keyed by `{kind, id}` and lives outside this
- * list (see {@link module:sidepanel/selection/selectionStore}): a tick is a
- * property of the person, not of the result set that happened to be on screen
- * when it was made, so the next query wiping these rows takes nothing with it.
- * This component holds no selection state of its own for the same reason — it is
- * handed {@link UserSearchResultsProps.selectedIds} and reports ticks upward.
- *
- * `onToggleSelect` absent ⇒ **no checkbox at all**, the rule ADR-0039 states for
- * every unwired verb: the comparison flow assembles no cohort, so it draws no
- * control for one. The checkbox treatment is `GroupListItem`'s, through the
- * shared {@link module:sidepanel/components/shared/revealOnHover} string —
- * revealed on hover or `:focus-within`, permanently on touch, and
- * unconditionally while ticked, because a pick that faded out as the reader
- * scrolled past it is a pick they can no longer see they made.
- *
- * The row list uses `.rise-in-stagger` (a wrapper class, not a per-row index prop)
- * so results feel like they land one after another rather than appearing as one
- * block — see `hooks/useStaggerReveal` for the scroll-triggered cascade.
+ * `searchUsers` is one unpaginated `q=` query capped at twenty rows, so there is
+ * no Select-all here. The basket is keyed by `{kind, id}` and lives outside this
+ * list (see {@link module:sidepanel/selection/selectionStore}), so the next query
+ * wiping these rows takes nothing with it; this component holds no selection
+ * state of its own. `onToggleSelect` absent ⇒ no checkbox at all.
  */
 import React from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -110,8 +50,8 @@ interface UserSearchResultsProps {
   selectedIds?: ReadonlySet<string>;
   /**
    * Tick or untick one result, called with that user's id. **Omitted means no
-   * checkbox is rendered at all** (ADR-0039) — the comparison flow picks a
-   * single user and assembles no cohort.
+   * checkbox is rendered at all** — the comparison flow picks a single user and
+   * assembles no cohort.
    */
   onToggleSelect?: (userId: string) => void;
   /**

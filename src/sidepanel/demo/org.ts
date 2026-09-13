@@ -2,52 +2,38 @@
  * @module sidepanel/demo/org
  * @description The fictional org the `Demo/` scenes are filmed against.
  *
- * This module holds only *primitives* — the name pools, the department/title
- * ladder, the id grammar and the deterministic random source. The entities
- * themselves are built in {@link module:sidepanel/demo/users} and
- * {@link module:sidepanel/demo/snapshot}.
+ * Holds only *primitives* — the name pools, the department/title ladder, the id
+ * grammar and the deterministic random source. The entities are built in
+ * {@link module:sidepanel/demo/users} and {@link module:sidepanel/demo/snapshot}.
  *
- * ## Why a seeded PRNG rather than literals
+ * A small seeded LCG rather than literals or `Math.random()`: a 250-user org
+ * written by hand is undiffable, and a demo reel that gets re-shot and intercut
+ * with earlier footage needs byte-identical data on every run.
  *
- * A 250-user org written out by hand is unreadable and undiffable, but
- * `Math.random()` would make every take of a scene show different people —
- * which is fatal for a demo reel that gets re-shot after a UI change and
- * intercut with earlier footage. A small LCG seeded from a constant gives both:
- * the data is generated, and it is byte-identical on every run, in every
- * browser, forever.
- *
- * ## Why none of this is real
- *
- * Every name here is fictional, every address is `@example.com`, and every id
- * carries a `FAKE` infix. No real org data may enter this module — it is
- * checked in, rendered in a public component explorer, and filmed.
+ * Every name is fictional, every address is `@example.com`, and every id carries
+ * a `FAKE` infix. No real org data may enter this module — it is checked in,
+ * rendered in a public component explorer, and filmed.
  */
 
 /** The fictional company the whole reel portrays. */
 export const DEMO_ORG_NAME = 'Northwind Trading Co.';
 
 /**
- * The org origin every demo entity is scoped to.
- *
- * The snapshot store partitions by origin, so this is also the key a scene
- * clears and re-seeds. Matches the origin `.storybook/mocks/chrome.ts` reports
- * for the connected tab, or the Groups tab would read an empty partition.
+ * The org origin every demo entity is scoped to. The snapshot store partitions
+ * by origin, so this is also the key a scene clears and re-seeds, and it must
+ * match the origin `.storybook/mocks/chrome.ts` reports for the connected tab.
  */
 export const DEMO_ORIGIN = 'https://example.okta.com';
 
 /**
- * A deterministic pseudo-random source (Numerical Recipes LCG).
- *
- * Not cryptographic and not trying to be — it exists so a demo dataset can be
- * generated rather than transcribed while staying identical across runs.
+ * A deterministic pseudo-random source (Numerical Recipes LCG). Not
+ * cryptographic: it exists so a demo dataset can be generated rather than
+ * transcribed while staying identical across runs.
  */
 export class SeededRandom {
   private state: number;
 
-  /**
-   * @param seed - Any 32-bit integer. The same seed always yields the same
-   * sequence, which is the entire point.
-   */
+  /** @param seed - Any 32-bit integer. The same seed always yields the same sequence. */
   constructor(seed: number) {
     this.state = seed >>> 0;
   }
@@ -79,21 +65,10 @@ export class SeededRandom {
 /**
  * Format an Okta-shaped id with a `FAKE` infix.
  *
- * Real Okta ids are a three-character type prefix followed by 17 more, and
- * `shared/utils/oktaId.ts` enforces exactly that: `oktaIdKind` returns `null`
- * for anything of a different length, and the jump bar uses it to decide
- * whether a query is an id at all.
- *
- * **The width is load-bearing, not cosmetic.** These ids were padded to four
- * digits, making them 11 characters, which no code path ever complained about
- * because nothing measured them — until the Home chapter pasted one into the
- * jump bar and the panel classified it as a name search. It found nothing, and
- * it was right to: an 11-character string is not an Okta id. The fixture had
- * been wrong for as long as it had existed and only a feature that validates
- * ids could reveal it.
- *
- * The prefix is kept so anything that branches on it behaves, and the rest
- * stays obviously synthetic.
+ * **The width is load-bearing.** Real Okta ids are a three-character type prefix
+ * followed by 17 more, and `shared/utils/oktaId.ts` enforces exactly that —
+ * `oktaIdKind` returns `null` at any other length, so a short id is classified
+ * as a name search by the jump bar.
  *
  * @param prefix - The Okta type prefix, e.g. `00u` for a user.
  * @param n - A per-entity ordinal, zero-padded so `FAKE` plus the digits fill
@@ -114,12 +89,9 @@ export interface Department {
 }
 
 /**
- * The org chart, as a weighted department ladder.
- *
- * The weights are deliberately lopsided — a real org is mostly two or three
- * departments, and a demo where every department has the same headcount looks
- * generated. Engineering dominating is also what makes the rule-driven groups
- * in {@link module:sidepanel/demo/snapshot} worth previewing.
+ * The org chart, as a weighted department ladder. The weights are lopsided
+ * because a real org is mostly two or three departments, and Engineering
+ * dominating is what makes the rule-driven groups worth previewing.
  */
 export const DEPARTMENTS: readonly Department[] = [
   {
@@ -333,10 +305,9 @@ export function pickDepartment(rng: SeededRandom): Department {
 }
 
 /**
- * An ISO timestamp `daysAgo` days before the dataset's fixed "now".
- *
- * Anchored to a constant rather than `Date.now()` for the same reason the PRNG
- * is seeded: two takes filmed a week apart must show the same dates.
+ * An ISO timestamp `daysAgo` days before the dataset's fixed "now". Anchored to
+ * a constant, not `Date.now()`: two takes filmed a week apart must show the same
+ * dates.
  */
 export function isoDaysAgo(daysAgo: number): string {
   const anchor = Date.UTC(2026, 7, 1, 9, 0, 0);

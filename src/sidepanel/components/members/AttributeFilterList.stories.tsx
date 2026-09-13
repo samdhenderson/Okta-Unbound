@@ -31,17 +31,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'Inside the filter drawer an attribute is a **route to a value**, not a report: ' +
-          'picking one opens the shared `BreakdownDetailsModal` over that attribute’s full ' +
-          'distribution, and picking a value there filters the member list.\n\n' +
-          'That is why this is one row per attribute rather than the grid of spread-bar cards ' +
-          '`CompositionReports` drew. The distribution is analysis and now lives on the ' +
-          'Insights tab; what a filtering surface needs is the name, the distinct-value count ' +
-          '(so a two-value attribute reads differently from a ninety-value one before it is ' +
-          'opened), and whether it is currently filtering.\n\n' +
-          'Each row is the shared `ListRow as="button"` and carries an accessible name saying ' +
-          'what activating it does — a list of rows whose only visible text is a noun offers a ' +
-          'screen-reader user no verb at all.',
+          'Inside the filter drawer an attribute is a route to a value, not a report: picking ' +
+          'one opens `BreakdownDetailsModal` over that attribute’s distribution, and picking a ' +
+          'value there filters the member list. Each row is the shared `ListRow as="button"` ' +
+          'and carries an accessible name saying what activating it does.',
       },
     },
   },
@@ -65,19 +58,12 @@ export const Default: Story = {
   },
 };
 
-/**
- * An attribute that is currently filtering the list reads as selected, so the
- * chip on the control line above can be traced back to where it came from
- * without opening the reveal.
- */
+/** An attribute currently filtering the list reads as selected. */
 export const OneAttributeFiltering: Story = {
   args: { filteredKeys: new Set(['department']) },
 };
 
-/**
- * A group whose members carry no browseable profile attribute at all. Said in
- * words rather than left as an empty box (`docs/ux-guidelines.md`).
- */
+/** No browseable profile attribute at all — said in words, not left as an empty box. */
 export const NothingToFilterBy: Story = {
   args: { attributes: [] },
   play: async ({ canvas }) => {

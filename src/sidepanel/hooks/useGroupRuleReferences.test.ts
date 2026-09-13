@@ -1,11 +1,9 @@
 /**
- * Pins {@link useGroupRuleReferences}'s re-run function (ADR-0069 §7).
+ * Pins {@link useGroupRuleReferences}'s re-run function.
  *
- * The hook loads once per `(tab, group)` through `useOwedLoad`, which is what
- * makes leaving and returning to the rung free. A deliberate refresh has to
- * bypass exactly that latch, and until this hook exposed `reload` there was no
- * way to ask it to — the app-level refresh control had nothing to call on a
- * group detail rung.
+ * The hook loads once per `(tab, group)` through `useOwedLoad`, which is what makes
+ * leaving and returning to the rung free. `reload` is how the app-level refresh control
+ * bypasses exactly that latch.
  *
  * `ensureGroupRulesLoaded` is mocked at the `useOktaApi` boundary: what is
  * pinned here is the hook's re-run contract, not the org-wide rules walk behind

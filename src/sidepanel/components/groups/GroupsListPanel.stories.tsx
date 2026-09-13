@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import GroupsListPanel from './GroupsListPanel';
 import { mockGroup } from '../../../test/mocks/fixtures';
 import type { GroupSummary } from '../../../shared/types';
@@ -72,11 +72,7 @@ const meta = {
     selectedGroupIds: { description: 'Ids of the currently selected groups.' },
     selectedCount: {
       description:
-        'How many groups are selected — the `· N selected` half of the line beneath the list, ' +
-        'omitted from it entirely when zero. This line is the app’s one plain-prose statement of ' +
-        'the count: the strip’s verbs carry it in their labels (*Compare (3)*), and the ' +
-        '`PageHeader` badge no longer states it at all, because a header describes what you are ' +
-        'browsing rather than what you have picked (ADR-0032).',
+        'How many groups are selected — the `· N selected` half of the line beneath the list, omitted entirely when zero.',
     },
     onToggleSelect: { description: 'Toggles selection for a group id.' },
     oktaOrigin: { description: 'Okta origin passed to each row for deep-linking.' },
@@ -117,12 +113,8 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * One group is selected, and the line beneath the list says so.
- *
- * `Showing 3 of 3 · 1 selected` is the app's one plain-prose statement of the
- * selection. It used to be a `PageHeader` badge, which said it in the band that
- * describes what you are *browsing* — and said it *instead of* `214 Cached`, so
- * ticking a row deleted the rung's only statement of what it holds.
+ * One group is selected, and the line beneath the list says so — the app's one
+ * plain-prose statement of the selection count.
  */
 export const WithSelection: Story = {
   args: { selectedGroupIds: new Set([sampleGroups[0].id]), selectedCount: 1 },
@@ -170,11 +162,19 @@ export const LiveSearching: Story = {
 };
 
 /**
- * A large filtered list (120 groups): only the first 50 rows are mounted, with a
- * "Showing X of Y" footer plus a Load more button / scroll sentinel to reveal the
- * rest incrementally.
+ * A large filtered list (120 groups): only the first 50 rows are mounted, and the
+ * "Load more" footer reveals the rest a page at a time.
  */
 export const LargeListWindowed: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Showing 50 of 120/)).toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole('button', { name: /Load more/ }));
+
+    await expect(await canvas.findByText(/Showing 100 of 120/)).toBeInTheDocument();
+    await expect(canvas.getByText('Team 100')).toBeInTheDocument();
+  },
   args: {
     filteredGroups: Array.from({ length: 120 }, (_, i) => ({
       id: `00gFAKE${String(i).padStart(4, '0')}`,

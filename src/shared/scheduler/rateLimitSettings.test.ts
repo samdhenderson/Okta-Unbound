@@ -1,12 +1,10 @@
 /**
  * Tests for the org rate-limit threshold arithmetic and its boundary schema.
  *
- * Pure functions, so these pin the two things that decide behaviour in the
- * field: the consumed→remaining conversion (an off-by-one-direction here would
- * make the scheduler cool down at 85% *remaining* instead of 15%, i.e. never
- * run), and the refusal to act on a value that is absent, malformed, or outside
- * the band — where the only acceptable answer is `null`, meaning "keep the
- * configured default".
+ * Two things decide behaviour in the field: the consumed→remaining conversion
+ * (inverted, the scheduler would cool down at 85% remaining and never run), and
+ * the refusal to act on a value that is absent, malformed, or outside the band,
+ * where the only acceptable answer is `null` — "keep the configured default".
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -39,10 +37,8 @@ describe('minRemainingFromWarningThreshold', () => {
 
   it('backs off by the margin in percentage points, not proportionally', () => {
     expect(WARNING_THRESHOLD_MARGIN).toBe(5);
-    // A proportional 5% would give 100 - 90*0.95 = 14.5 for the Workforce
-    // default and 100 - 60*0.95 = 43 for the CIAM one. Fixed percentage points
-    // give 15 and 45. Both readings agree nowhere, so these two assertions
-    // together pin which one is implemented.
+    // A proportional 5% would give 14.5 and 43; fixed percentage points give 15
+    // and 45. The two assertions together pin which is implemented.
     expect(minRemainingFromWarningThreshold(90)).toBe(15);
     expect(minRemainingFromWarningThreshold(60)).toBe(45);
     // The offset from the org's own line is the same at both ends.

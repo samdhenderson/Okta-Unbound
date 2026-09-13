@@ -28,10 +28,7 @@ const row = (
   ...over,
 });
 
-/**
- * All five verdicts, in the order the pure module emits them: the three
- * differences first, then the two agreements. Never re-sorted by the tab.
- */
+/** All five verdicts, in the order the pure module emits them: differences first. */
 const ROWS: AttributeParityRow[] = [
   row('department', 'Department', 'Engineering', 'Design', 'differs'),
   row('manager', 'Manager', 'dana@example.com', '', 'onlyContext'),
@@ -47,11 +44,7 @@ const HIDDEN_ROWS: AttributeParityRow[] = [
   }),
 ];
 
-/**
- * A configuration with a real category order and one category nothing is filed
- * under: `Contact & locale` must simply not appear rather than rendering as an
- * empty heading.
- */
+/** A real category order with one category nothing is filed under, which must not render as an empty heading. */
 const CONFIG: ProfileDisplayConfig = {
   ...DEFAULT_PROFILE_DISPLAY_CONFIG,
   categories: [
@@ -120,28 +113,8 @@ const meta = {
     docs: {
       description: {
         component:
-          "The comparison's fourth dimension: what is *different about these two people*, attribute by " +
-          "attribute, in the admin's own categories and order.\n\n" +
-          'Groups and apps answer "who has what access". Neither answers the question an admin actually arrives ' +
-          'with when two people have different access — and the attributes are the evidence group rules read, so ' +
-          'an attribute diff is very often the whole explanation.\n\n' +
-          "The chrome is `ComparisonDiffTab`'s: filter pills, a search field, and one bordered container whose " +
-          "rows are separated by `divide-y divide-neutral-100` (ADR-0029's second sanctioned separator pattern " +
-          'for a dense, table-like surface — the rows are `<li>` and carry no card border, so this is **not** a ' +
-          '`ListRow` surface).\n\n' +
-          'What differs: the cells carry **values**, not checkmarks, and the rows group under category eyebrows ' +
-          "in the config's order with Uncategorized last — the same grouping the Users tab's Profile pane uses.\n\n" +
-          '**Hidden differences are disclosed, never dropped.** The display config can hide an attribute, and the ' +
-          'one it hides may be the one explaining an access gap, so the count is stated above the list with a ' +
-          'control that reveals those rows inline, marked as hidden.\n\n' +
-          '**Either user is editable, per side.** Which of the two values is right is exactly what a value diff ' +
-          'leaves the admin to decide, so the affordance works in both directions: one editor per column, each ' +
-          'naming its user, with the per-attribute cells joined to a row by the bare attribute name.\n\n' +
-          '**The counts and the markers do not follow the typing.** They describe what Okta holds; a dirty side ' +
-          'is marked with an `Edited` badge instead. And a hidden row holding a draft stays listed even with the ' +
-          'disclosure collapsed, so an edit can never be on screen nowhere and still in the patch.\n\n' +
-          '**Related internals:** [Hooks](?path=/docs/internals-hooks--docs), ' +
-          '[Types](?path=/docs/internals-types--docs)',
+          "The comparison's fourth dimension: what is different about these two people, attribute by attribute, in the admin's own categories and order. The cells carry **values**, not checkmarks, and the rows arrive differences-first from `attributeParityRows` and are never re-sorted here.\n\n" +
+          'Two rules govern it. A **hidden difference is disclosed, never dropped** — the attribute the config hides may be the one explaining an access gap — and the counts and markers describe what Okta holds, not what has been typed, so a dirty side takes an `Edited` badge instead. Either column is editable, one editor per side.',
       },
     },
   },
@@ -160,23 +133,15 @@ const meta = {
       description: 'Display name of the compared user — the RIGHT cell of every row.',
     },
     rows: {
-      description:
-        'The config-visible rows from `attributeParityRows`, already ordered differences-first. Never re-sorted here.',
+      description: 'The config-visible rows from `attributeParityRows`, ordered differences-first.',
     },
     hiddenRows: {
       description: 'Rows the config hides, kept whole so this surface can reveal them on demand.',
     },
-    hiddenDifferences: {
-      description:
-        'How many of `hiddenRows` actually differ — the number behind the disclosure line.',
-    },
-    config: {
-      description:
-        "The admin's reconciled display configuration: category list and order, `showApiNames`, `showRuleChips`.",
-    },
+    hiddenDifferences: { description: 'How many of `hiddenRows` actually differ.' },
+    config: { description: "The admin's reconciled display configuration." },
     ruleReads: {
-      description:
-        'Attribute Okta name to the rules that read it and currently grant either user access, from `profileRuleReads`.',
+      description: 'Okta attribute name → the rules that read it and grant either user access.',
     },
     contextEdit: {
       description: "The context user's editor. Absent leaves the left column read-only.",
@@ -190,21 +155,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * The default view: differences only, which is what an admin came for. The
- * `1 rule` chip beside `Department` is what makes the diff an access explanation
- * rather than trivia.
- */
+/** The default view: differences only, with the `1 rule` chip that makes the diff an access explanation. */
 export const Default: Story = {};
 
 /**
- * Every verdict at once — `differs`, `onlyContext`, `onlyCompared`, `same` and
- * `bothEmpty` — which is the only view where the two value cells, the `— not set`
- * non-answer and the marker column can be judged against each other.
- *
- * It also pins two grouping decisions: `Uncategorized` collects what the config
- * has not placed, and the configured-but-empty `Contact & locale` category is
- * dropped rather than rendered as an empty heading.
+ * Every verdict at once. It also pins two grouping decisions: `Uncategorized` collects
+ * what the config has not placed, and a configured-but-empty category is dropped.
  */
 export const AllVerdicts: Story = {
   play: async ({ canvasElement }) => {
@@ -216,12 +172,7 @@ export const AllVerdicts: Story = {
   },
 };
 
-/**
- * The honesty requirement. An attribute the config hides, which the two users
- * actually differ on, is counted and disclosed rather than dropped — a compare
- * that silently omitted the one difference explaining an access gap would be
- * worse than no compare at all.
- */
+/** An attribute the config hides, which the two users differ on, is counted and disclosed rather than dropped. */
 export const HiddenDifferencesRevealed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -266,11 +217,7 @@ export const Empty: Story = {
   args: { rows: [], hiddenRows: [], hiddenDifferences: 0 },
 };
 
-/**
- * The compact side panel: two value cells plus a marker at 360px is exactly where
- * this layout breaks. The values wrap rather than truncate — two values differing
- * only in their tails must not be able to render identically.
- */
+/** The compact side panel: values wrap rather than truncate, so two values differing only in their tails cannot render identically. */
 export const CompactPanel: Story = {
   args: {
     rows: [
@@ -287,11 +234,7 @@ export const CompactPanel: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
 };
 
-/**
- * The compared column is editing. Every listed row's right-hand cell becomes a
- * control; the left column, the marker column and all three counts are exactly
- * as they were.
- */
+/** The compared column is editing: its cells become controls, and every count is unchanged. */
 export const EditingComparedColumn: Story = {
   args: {
     contextEdit: side('context', 'Ada Context'),
@@ -307,10 +250,7 @@ export const EditingComparedColumn: Story = {
   },
 };
 
-/**
- * A drafted change. The row says which side is holding it and the pill still
- * counts two differences — the arithmetic describes Okta, not the form.
- */
+/** A drafted change: the row says which side holds it, and the pill's count still describes Okta. */
 export const EditedDraft: Story = {
   args: {
     comparedEdit: side('compared', 'Bo Compared', {
@@ -329,9 +269,8 @@ export const EditedDraft: Story = {
 };
 
 /**
- * The honesty requirement, in the other direction: a config-hidden row that was
- * revealed, edited, and then had its disclosure collapsed again stays on screen.
- * Anything else would take the edit off screen without taking it out of the patch.
+ * A config-hidden row that was revealed, edited, then re-collapsed stays on screen —
+ * otherwise the edit would be off screen and still in the patch.
  */
 export const DirtyHiddenRowStaysListed: Story = {
   args: {
@@ -353,10 +292,7 @@ export const DirtyHiddenRowStaysListed: Story = {
   },
 };
 
-/**
- * Editing at 360px: the controls stack under the pills and the search field, and
- * the value cells keep the same three-track grid the read-only rows use.
- */
+/** Editing at 360px: the value cells keep the same three-track grid the read-only rows use. */
 export const EditingCompact: Story = {
   args: {
     contextEdit: side('context', 'Ada Context', {

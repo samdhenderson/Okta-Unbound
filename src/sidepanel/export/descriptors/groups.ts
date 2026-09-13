@@ -4,10 +4,9 @@
  *
  * Exports every group in the org (optionally narrowed by a raw SCIM `search`
  * expression) with base identity, profile, and membership/app/push-mapping
- * counts. Counts are requested via `expand=stats`, which nests them under
- * `_embedded.stats` — a shape the shared {@link oktaGroupListItemSchema} does not
- * expose, so this descriptor extends it locally (below) rather than changing
- * anything shared.
+ * counts. Counts come from `expand=stats`, nested under `_embedded.stats` — a
+ * shape the shared {@link oktaGroupListItemSchema} does not expose, so this
+ * descriptor extends it locally.
  */
 
 import { z } from 'zod';
@@ -16,11 +15,9 @@ import { formatDateForCSV } from '@/shared/utils/csvUtils';
 import type { EntityExport, ExportColumn } from '../types';
 
 /**
- * Stats-aware extension of {@link oktaGroupListItemSchema}. Adds the timestamp
- * fields the base list carries plus the `_embedded.stats` block returned when the
- * request includes `expand=stats`. Kept local to the descriptor so nothing shared
- * has to learn about stats. Lenient/partial + passthrough so a group missing
- * `_embedded` (or an unexpected extra field) still validates.
+ * Stats-aware extension of {@link oktaGroupListItemSchema}: the base list's
+ * timestamps plus the `_embedded.stats` block `expand=stats` returns. Lenient and
+ * passthrough, so a group missing `_embedded` still validates.
  */
 export const groupWithStatsSchema = oktaGroupListItemSchema.extend({
   created: z.string().nullish(),
@@ -48,12 +45,9 @@ export const groupWithStatsSchema = oktaGroupListItemSchema.extend({
 export type GroupWithStats = z.infer<typeof groupWithStatsSchema>;
 
 /**
- * Base identity + profile + stats columns available when exporting groups.
- *
- * Accessors are typed against {@link GroupWithStats}, so `_embedded.stats` reads
- * are type-safe (no casts, no `any`). `base` columns come from the top-level
- * group object; `profile` columns from `group.profile`; `custom` columns from
- * the `expand=stats` counts under `_embedded.stats`.
+ * The columns available when exporting groups. `base` reads the top-level group
+ * object, `profile` reads `group.profile`, and `custom` reads the `expand=stats`
+ * counts under `_embedded.stats`.
  */
 export const groupColumns: ExportColumn<GroupWithStats>[] = [
   { id: 'id', label: 'Group ID', group: 'base', defaultEnabled: true, accessor: (g) => g.id },
@@ -75,11 +69,9 @@ export const groupColumns: ExportColumn<GroupWithStats>[] = [
     format: (v) => formatDateForCSV(v as string | null | undefined),
   },
   {
-    // Okta's `lastMembershipUpdated`: when the roster last changed, as opposed to
-    // `lastUpdated` above, which moves only on a profile edit. Off by default like
-    // its sibling dates, but it is the one an access review actually wants — it is
-    // the only column here that sees membership written by Workflows, SCIM, HR
-    // provisioning or IdP sync, none of which leave a group rule behind.
+    // `lastMembershipUpdated` moves when the roster changes; `lastUpdated` above
+    // moves only on a profile edit. This is the only column that sees membership
+    // written by Workflows, SCIM, HR provisioning or IdP sync.
     id: 'lastMembershipUpdated',
     label: 'Membership Changed',
     group: 'base',

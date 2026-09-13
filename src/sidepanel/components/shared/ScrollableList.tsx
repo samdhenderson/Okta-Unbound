@@ -40,23 +40,19 @@ interface ScrollableListProps {
   fillAvailable?: boolean;
   /**
    * If true (default), the populated branch is its own scroll box. Pass `false`
-   * where the list is meant to scroll the **page** instead — a rung that has
-   * given up its nested scroller so its sticky bands can actually dock
-   * (`GroupsListPanel`, ADR-0051). The loading and empty branches are unaffected;
-   * they never scrolled.
+   * where the list is meant to scroll the **page** instead — a rung that gave up
+   * its nested scroller so its sticky bands can dock (`GroupsListPanel`). The
+   * loading and empty branches never scrolled and are unaffected.
    *
-   * A nested scroller is not free: nothing outside it can be `sticky` against the
-   * page, an inner scrollbar sits beside the outer one, and the box needs a height
-   * from somewhere — which is where `h-[calc(100vh-280px)]` magic numbers come
-   * from. Reach for one only when the list must stay put while something beside it
-   * scrolls.
+   * A nested scroller costs: nothing outside it can be `sticky` against the page,
+   * an inner scrollbar sits beside the outer one, and the box needs a height from
+   * somewhere. Reach for one only when the list must stay put while something
+   * beside it scrolls.
    */
   scrolls?: boolean;
   /**
    * Optional ref on the scrolling element itself. Only attached in the populated
-   * state (the loading/empty branches render no scroll box), so a consumer that
-   * reads `scrollTop` must tolerate `null`. Exists so a view can preserve scroll
-   * offset across a hide/show cycle — see
+   * state, so a consumer that reads `scrollTop` must tolerate `null`. See
    * {@link sidepanel/hooks/useScrollPreservation.useScrollPreservation}.
    */
   scrollRef?: React.Ref<HTMLDivElement>;
@@ -65,27 +61,8 @@ interface ScrollableListProps {
 }
 
 /**
- * A scrollable list container that provides its own scrollbar.
- *
- * Use this component to create independently scrollable list areas
- * that don't affect page-level scroll, keeping other elements
- * (like action buttons or panels) visible.
- *
- * @example
- * // Fill available space in a flex container
- * <div className="flex flex-col h-full">
- *   <div className="flex-shrink-0">Header content</div>
- *   <ScrollableList>
- *     {items.map(item => <ItemCard key={item.id} />)}
- *   </ScrollableList>
- *   <div className="flex-shrink-0">Footer content</div>
- * </div>
- *
- * @example
- * // With explicit max height
- * <ScrollableList maxHeight="400px" fillAvailable={false}>
- *   {items.map(item => <ItemCard key={item.id} />)}
- * </ScrollableList>
+ * A scrollable list container that provides its own scrollbar, so a list can
+ * scroll independently of the page and keep surrounding chrome visible.
  */
 const ScrollableList: React.FC<ScrollableListProps> = ({
   children,
@@ -100,48 +77,30 @@ const ScrollableList: React.FC<ScrollableListProps> = ({
   scrollRef,
   testId,
 }) => {
-  // Check if children are empty
   const childArray = React.Children.toArray(children);
   const isEmpty = childArray.length === 0;
 
   /**
    * The box every state shares — the caller's `className`, its flex behaviour, and
-   * its `maxHeight`. Only the leading overflow rule and the contents differ.
-   *
-   * This is built once and used by all three rendered branches on purpose. Each
-   * branch used to compose its own container and dropped a different subset: the
-   * loading and empty branches took neither `className` nor `maxHeight`, so a
-   * caller passing `className="mt-4"` (`AppsListPanel`, `GroupsListPanel`) got a
-   * skeleton sitting 16px higher than the rows it stood in for — flush against the
-   * toolbar above it — and a caller passing `maxHeight` (`MemberList`) got a
-   * placeholder that could overflow the box it was standing in for. Height parity
-   * is not achievable (six placeholders are not N rows) and is not the goal; *box*
-   * parity is, so nothing shifts sideways or vertically when content resolves.
+   * its `maxHeight`. Only the leading overflow rule and the contents differ, so
+   * nothing shifts when content resolves. Height parity is not the goal; box
+   * parity is.
    */
   const boxClasses = (leading: string) =>
     [leading, fillAvailable ? 'flex-1 min-h-0' : '', className].filter(Boolean).join(' ');
 
   /**
-   * The reserved scrollbar channel, on every branch that can ever have one.
-   *
-   * `.scrollable-list` carries `scrollbar-gutter: stable` (`D-053g`), and it used
-   * to sit only on the scrolling branch — so the loaded box reserved 6px that the
-   * loading and empty boxes did not, and content still jumped sideways the moment
-   * a spinner was replaced by rows: the exact reflow the gutter exists to remove
-   * (`D-054`). It is gated on `scrolls` rather than applied unconditionally,
-   * because a list the page scrolls has no scrollbar of its own on *any* branch,
-   * and reserving a channel there would re-introduce the mismatch pointing the
-   * other way.
+   * The reserved scrollbar channel (`.scrollable-list` carries
+   * `scrollbar-gutter: stable`), applied to every branch that can ever have one so
+   * a spinner replaced by rows does not jump sideways. Gated on `scrolls` because
+   * a list the page scrolls has no scrollbar of its own on any branch.
    */
   const gutter = scrolls ? 'scrollable-list' : '';
 
-  // Container style for explicit max-height
   const containerStyle: React.CSSProperties | undefined = maxHeight ? { maxHeight } : undefined;
 
-  // Loading state. `overflow-hidden` rather than `overflow-y-auto`: a placeholder
-  // must not offer a scrollbar that leads nowhere, and without it a `maxHeight`
-  // would not actually clip a tall skeleton — it would spill out of its own box
-  // and over whatever sits below.
+  // `overflow-hidden` rather than `overflow-y-auto`: a placeholder must not offer
+  // a scrollbar that leads nowhere, and a `maxHeight` must still clip it.
   if (loading) {
     return (
       <div
@@ -158,7 +117,6 @@ const ScrollableList: React.FC<ScrollableListProps> = ({
     );
   }
 
-  // Empty state
   if (isEmpty && emptyState) {
     return (
       <div
@@ -171,7 +129,6 @@ const ScrollableList: React.FC<ScrollableListProps> = ({
     );
   }
 
-  // Empty with no empty state provided
   if (isEmpty) {
     return null;
   }
@@ -179,10 +136,8 @@ const ScrollableList: React.FC<ScrollableListProps> = ({
   return (
     <div
       ref={scrollRef}
-      // `scrollable-list` styles the custom scrollbar *and* reserves its channel,
-      // so it belongs on every branch that can have one — see `gutter` above. With
-      // `scrolls={false}` the box keeps its class names and its ref and simply
-      // lets the page scroll it.
+      // With `scrolls={false}` the box keeps its class names and its ref and
+      // simply lets the page scroll it.
       className={boxClasses(scrolls ? `overflow-y-auto ${gutter}` : '')}
       style={containerStyle}
       data-testid={testId}

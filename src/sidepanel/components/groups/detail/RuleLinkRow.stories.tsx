@@ -3,12 +3,7 @@ import { expect, fn, within } from 'storybook/test';
 import RuleLinkRow from './RuleLinkRow';
 import { Badge } from '../../shared';
 
-/**
- * One rule row, shared by the attribute-health and membership-source cards so a
- * rule looks and behaves the same wherever it is listed. Renders as a real
- * `<button>` (with a `press`/`press-subtle` pointer-down acknowledgement, ADR-0046)
- * when `onSelect` deep-links into the Rules tab, or as inert markup without one.
- */
+/** One rule row, shared by the attribute-health and membership-source cards. */
 const meta = {
   title: 'Groups/RuleLinkRow',
   component: RuleLinkRow,
