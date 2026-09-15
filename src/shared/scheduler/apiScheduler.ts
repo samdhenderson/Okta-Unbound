@@ -452,10 +452,14 @@ export class ApiScheduler {
    * How many in-flight requests belong to a bucket right now.
    *
    * @param bucket - A bucket key from `bucketOf`.
+   * @param excludeId - A request to leave out of the count. Used by
+   * {@link shouldEnterCooldown}, where the settling request is still listed as
+   * active but its spend is already in the header being judged.
    */
-  private activeInBucket(bucket: string): number {
+  private activeInBucket(bucket: string, excludeId?: string): number {
     let count = 0;
     for (const active of this.activeRequests.values()) {
+      if (active.id === excludeId) continue;
       if (bucketOf(active.endpoint) === bucket) count++;
     }
     return count;
@@ -600,7 +604,7 @@ export class ApiScheduler {
 
         // The gate armed is the bucket this response reported on, never the
         // whole queue.
-        if (rateLimitInfo && this.shouldEnterCooldown(rateLimitInfo)) {
+        if (rateLimitInfo && this.shouldEnterCooldown(rateLimitInfo, request.id)) {
           this.enterCooldown(rateLimitInfo.bucket);
         }
       }
@@ -854,13 +858,25 @@ export class ApiScheduler {
    * Should this response's bucket cool down?
    *
    * @param info - The observation just parsed off a response.
-   * @remarks A quota that is not a positive number has no usable ratio, so
-   * `percentRemaining` (`shared/scheduler/rateLimitDetector`) returns `null` and
-   * the fallback is the most-restrictive observation anywhere — never calm
-   * (`D-094`).
+   * @param settlingId - The request that produced `info`.
+   * @remarks The verdict arms **`info.bucket`'s** gate, so the charge against
+   * its budget is its own in-flight count and nothing else — the same rule
+   * {@link gateFor} applies on the dispatch path. Charging the whole
+   * `activeRequests` map would cool a quiet family for a busy one's fan-out.
+   * `settlingId` is excluded because it is still listed as active here
+   * (`activeRequests` is cleared further down `executeRequest`) while Okta had
+   * already counted it when it wrote these headers.
+   *
+   * The fallback charge is deliberately the opposite. A quota that is not a
+   * positive number has no usable ratio, so `percentRemaining`
+   * (`shared/scheduler/rateLimitDetector`) returns `null` and the question falls
+   * through to the most-restrictive observation *anywhere* — never calm
+   * (`D-094`). That is a different bucket, which has counted none of this
+   * scheduler's in-flight work, so it takes the pessimistic whole-map charge,
+   * exactly as `gateFor`'s global backstop does.
    */
-  private shouldEnterCooldown(info: RateLimitInfo): boolean {
-    const percent = percentRemaining(info, this.activeRequests.size);
+  private shouldEnterCooldown(info: RateLimitInfo, settlingId: string): boolean {
+    const percent = percentRemaining(info, this.activeInBucket(info.bucket, settlingId));
     if (percent === null) {
       return this.rateLimitDetector.isApproachingLimit(
         this.config.minRemainingThreshold,

@@ -206,6 +206,55 @@ describe('ApiScheduler per-bucket gating', () => {
     expect(result.success).toBe(true);
   });
 
+  it('does not cool a bucket for traffic another family is carrying', async () => {
+    // The settle path arms the gate of the bucket the response reported on, so
+    // the only in-flight requests that may be charged against its budget are
+    // its own. Nine `/api/v1/users` requests hang, one `/api/v1/groups`
+    // response comes back with 20% left: charged globally that reads as 10%
+    // and cools groups; charged to groups it reads as the 20% it is.
+    sendMessage.mockImplementation(async (_tabId: number, msg: { endpoint: string }) => {
+      if (msg.endpoint.startsWith('/api/v1/users')) return new Promise(() => {});
+      return { success: true, data: msg.endpoint, headers: rateLimitHeaders(20) };
+    });
+    // Room for nine users requests in one family plus the groups request.
+    scheduler = new ApiScheduler({ maxRetries: 0, maxConcurrent: 12, maxConcurrentPerBucket: 10 });
+
+    for (let i = 0; i < 9; i++) {
+      void scheduler
+        .scheduleRequest(`/api/v1/users/00uFAKE${i}/groups?limit=200`, 'GET', undefined, 1, 'high')
+        .catch(() => {});
+    }
+    // Let every one of them reach the transport and stay there.
+    await new Promise((r) => setTimeout(r, 150));
+    expect(dispatchedEndpoints()).toHaveLength(9);
+
+    await scheduler.scheduleRequest('/api/v1/groups?limit=200', 'GET', undefined, 1, 'high');
+
+    expect(scheduler.getState().cooldownEndsAt).toBeNull();
+
+    // And the bucket is genuinely open, not merely unreported.
+    const next = await scheduler.scheduleRequest(
+      '/api/v1/groups/00gFAKE1/users?limit=200',
+      'GET',
+      undefined,
+      1,
+      'normal',
+    );
+    expect(next.data).toBe('/api/v1/groups/00gFAKE1/users?limit=200');
+  });
+
+  it('does not charge a settling request against the header it just produced', async () => {
+    // 11 of 100 left, one request in flight — its own. Okta counted it before
+    // writing the header, so charging it again reads 10% and cools a bucket
+    // that is at 11%.
+    sendMessage.mockImplementation(respondPerBucket({ '/api/v1/groups': 11 }));
+    scheduler = new ApiScheduler({ maxRetries: 0 });
+
+    await scheduler.scheduleRequest('/api/v1/groups?limit=200', 'GET', undefined, 1, 'high');
+
+    expect(scheduler.getState().cooldownEndsAt).toBeNull();
+  });
+
   it('reports no cooldown once every gate has expired', async () => {
     // A 60ms cooldown so the expiry is observable without faking timers, which
     // the 50ms dispatch loop does not survive.
