@@ -98,3 +98,7 @@ reel/clips/
 
 # Demo reel: the CommonJS build `emit-plan.mjs` compiles into and deletes.
 reel/.tmp-plan/
+
+# publish/: the replay is deterministic, so the SHA map is a local speed
+# optimisation only. Never commit it — a stale map is worse than none.
+publish/shamap.json

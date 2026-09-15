@@ -13,7 +13,7 @@ name: Deploy docs site
 # One-time setup, both of which a human has to do:
 #   1. A fine-grained PAT with `Contents: read and write` on
 #      samdhenderson/Okta-Unbound ONLY, stored in this repo as the
-#      `DOCS_DEPLOY_TOKEN` secret.
+#      `PUBLIC_REPO_TOKEN` secret.
 #   2. On samdhenderson/Okta-Unbound: Settings → Pages → Source = "Deploy from
 #      a branch", Branch = `gh-pages`, folder = `/ (root)`.
 
@@ -63,10 +63,10 @@ jobs:
 
       - name: Publish to the public mirror
         env:
-          DOCS_DEPLOY_TOKEN: ${{ secrets.DOCS_DEPLOY_TOKEN }}
+          PUBLIC_REPO_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
         run: |
-          if [ -z "$DOCS_DEPLOY_TOKEN" ]; then
-            echo "::error::DOCS_DEPLOY_TOKEN is not set. See the header of this workflow."
+          if [ -z "$PUBLIC_REPO_TOKEN" ]; then
+            echo "::error::PUBLIC_REPO_TOKEN is not set. See the header of this workflow."
             exit 1
           fi
 
@@ -83,5 +83,5 @@ jobs:
           # embedded in the remote URL, so it cannot leak into the run log or
           # into .git/config on the runner.
           git remote add origin "https://github.com/${TARGET_REPO}.git"
-          git config credential.helper '!f() { echo "username=x-access-token"; echo "password=${DOCS_DEPLOY_TOKEN}"; }; f'
+          git config credential.helper '!f() { echo "username=x-access-token"; echo "password=${PUBLIC_REPO_TOKEN}"; }; f'
           git push --force origin "$TARGET_BRANCH"
