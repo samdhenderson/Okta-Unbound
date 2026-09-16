@@ -2,12 +2,16 @@
  * @module sidepanel/components/members/MemberExplorer
  * @description Orchestrator for in-group member search, faceting, MFA, and listing.
  *
- * Owns the explorer's client-side state — debounced search, sort
- * field/direction, and the paged visible window — and derives the
- * filtered/sorted list via the pure helpers in `memberAnalytics`. The facet
- * filter set is the exception: it lives in `hooks/useMemberFilters`, because it
- * is the one piece a neighbouring surface has a reason to reach. MFA scan
- * results are owned by the caller and passed in.
+ * Owns the explorer's view state — the paged visible window, the drawer, the
+ * attribute reveal — and renders the cohort that `useMemberCohort` derives.
+ *
+ * **Which members survive is no longer this component's to keep.** Search, the
+ * facet set and the sort live in `useMemberCohort`, and a caller may own that
+ * hook instead: the group detail rung does, because its action strip offers a
+ * verb scoped to exactly the filtered set and a strip cannot read state held
+ * inside the pane below it. With no `cohort` prop the explorer instantiates its
+ * own and is fully uncontrolled, which is a correct rendering and not a
+ * degraded one. MFA scan results are owned by the caller and passed in.
  *
  * Exactly one band sits above the roster: search plus the drawer trigger, the
  * active filters as chips, and how much of the roster survived them beside the
@@ -31,7 +35,6 @@
  */
 import React, { useCallback, useId, useMemo, useState } from 'react';
 import type { OktaUser, MemberMfaResult, MfaScanStatus } from '../../../shared/types';
-import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { mfaScanNeedsConfirm } from '../../hooks/useMemberMfaScan';
 import AlertMessage from '../shared/AlertMessage';
 import Button from '../shared/Button';
@@ -47,17 +50,14 @@ import CopyMembersModal from './CopyMembersModal';
 import BreakdownDetailsModal from './BreakdownDetailsModal';
 import MemberList from './MemberList';
 import { useMembershipProofs } from '../users/GroupMembershipsListProof';
-import { useMemberFilters } from '../../hooks/useMemberFilters';
+import { useMemberCohort, type MemberCohort } from './useMemberCohort';
 import type { MemberRuleAttribution } from '../../../shared/membership/memberRuleAttribution';
 import type { GroupMembership } from '../../../shared/types';
 import type { MemberSourceContext } from './memberSourceContext';
 import {
   type MemberFilter,
-  type SortField,
   computeDimensionBreakdown,
   discoverAttributeBreakdowns,
-  filterMembers,
-  sortMembers,
   getObservedFactorLabels,
   dimensionTitle,
 } from './memberAnalytics';
@@ -120,6 +120,16 @@ interface MemberExplorerProps {
    * Omit it and the explorer stays fully uncontrolled.
    */
   pendingFilter?: MemberFilter | null;
+  /**
+   * The filtered cohort, when a caller owns it.
+   *
+   * The group detail rung passes one because its action strip offers a verb
+   * scoped to exactly this set. Absent ⇒ the explorer derives its own and is
+   * fully uncontrolled. When present, `pendingFilter` belongs to the caller's
+   * hook instead — routing it into both would give the roster two contradictory
+   * sources for the same request.
+   */
+  cohort?: MemberCohort;
 }
 
 /** Number of member rows revealed per page / "Load more". */
@@ -155,15 +165,34 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
   onProveMemberSource,
   onOpenInsights,
   pendingFilter,
+  cohort,
 }) => {
   const drawerId = useId();
-  const [query, setQuery] = useState('');
-  const memberFilters = useMemberFilters({ pendingFilter });
+  /*
+    The uncontrolled half of the pair. Held inert rather than skipped when a
+    caller supplies a cohort: a hook cannot be called conditionally, and an
+    inert instance is cheaper than a second opinion about the same roster.
+  */
+  const ownCohort = useMemberCohort({
+    members,
+    mfaResults,
+    memberSource,
+    pendingFilter,
+    enabled: cohort === undefined,
+  });
+  const {
+    query,
+    setQuery,
+    filters: memberFilters,
+    sortBy,
+    sortDesc,
+    toggleSort,
+    sorted,
+    resetKey,
+  } = cohort ?? ownCohort;
   const { filters } = memberFilters;
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [sortBy, setSortBy] = useState<SortField>('name');
-  const [sortDesc, setSortDesc] = useState(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   /*
@@ -182,66 +211,23 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
   */
   const selection = useRungSelection('user', members, memberName);
 
-  // Debounce the search query so filtering runs at most a few times per second.
-  const debouncedQuery = useDebouncedValue(query, 200);
-
   // Distributions are computed over the full member set (stable while faceting).
   const attributes = useMemo(() => discoverAttributeBreakdowns(members), [members]);
   const statusRows = useMemo(() => computeDimensionBreakdown(members, 'status'), [members]);
   const factorLabels = useMemo(() => getObservedFactorLabels(mfaResults), [mfaResults]);
 
-  /*
-    Resolve the meter's aggregated tail. `memberSourceIndex` assigns nobody to
-    `otherRules` because which rules fold into it depends on how many segments
-    the meter drew — presentation, not a fact about a member. So the `rule:<id>`
-    buckets the segments did not name are unioned here.
-  */
-  const sourceBuckets = useMemo(() => {
-    if (!memberSource) return null;
-    const named = new Set(memberSource.segments.map((segment) => segment.key));
-    const merged = new Map<string, ReadonlySet<string>>(memberSource.index.userIdsByBucket);
-    const tail = new Set<string>();
-    for (const [key, userIds] of memberSource.index.userIdsByBucket) {
-      if (key.startsWith('rule:') && !named.has(key)) {
-        for (const userId of userIds) tail.add(userId);
-      }
-    }
-    if (tail.size > 0) merged.set('otherRules', tail);
-    return merged;
-  }, [memberSource]);
-
   // Rows key their own answers by user id — see `useMembershipProofs` on why a
   // roster cannot use the default group key.
   const proofs = useMembershipProofs(onProveMemberSource);
 
-  const filtered = useMemo(
-    () => filterMembers(members, debouncedQuery, filters, mfaResults, sourceBuckets),
-    [members, debouncedQuery, filters, mfaResults, sourceBuckets],
-  );
-  const sorted = useMemo(
-    () => sortMembers(filtered, sortBy, sortDesc, mfaResults),
-    [filtered, sortBy, sortDesc, mfaResults],
-  );
-
   // Reset the visible window whenever the result set / order changes. Done during
-  // render (not in an effect) per the React pattern for deriving state.
-  const resetKey = `${debouncedQuery}__${memberFilters.key}__${members.length}__${sortBy}__${sortDesc}`;
+  // render (not in an effect) per the React pattern for deriving state. The key
+  // itself is the cohort's — it is the thing that knows what changed.
   const [lastResetKey, setLastResetKey] = useState(resetKey);
   if (resetKey !== lastResetKey) {
     setLastResetKey(resetKey);
     setVisibleCount(PAGE);
   }
-
-  const toggleSort = useCallback((field: SortField) => {
-    setSortBy((prevField) => {
-      if (prevField === field) {
-        setSortDesc((d) => !d);
-        return prevField;
-      }
-      setSortDesc(false);
-      return field;
-    });
-  }, []);
 
   const selectedHere = selection.selectedEntities.length;
   const allFilteredSelected =

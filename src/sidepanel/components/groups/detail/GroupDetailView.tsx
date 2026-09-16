@@ -16,8 +16,16 @@
  * This is the container half: it owns the read-only loads (`useGroupSource`,
  * `useGroupRuleReferences`, `useGroupAccessGrants`, `useMemberMfaScan`) and
  * hands their state to pure sections. It also owns the mutating surfaces —
- * export, add member, the More tier's bulk deprovisioned cleanup and
- * create-feeding-rule, and per-member add/remove. Both `useAddGroupMember`
+ * export, add member, the More tier's bulk deprovisioned cleanup, its
+ * filter-scoped bulk profile write and create-feeding-rule, and per-member
+ * add/remove.
+ *
+ * It owns the Members pane's {@link useMemberCohort} rather than letting the
+ * explorer hold it, because the strip above the tabs offers a verb scoped to
+ * exactly what that pane's filters selected, and a strip cannot read state held
+ * inside the pane below it.
+ *
+ * Both `useAddGroupMember`
  * instances (this one and the one inside `useGroupMembersSection`) route their
  * `onAdded` through `membersSection.onMemberAdded`, so the cache-write and
  * `resummarize` logic exists once.
@@ -30,6 +38,10 @@ import GroupRulesSection from './GroupRulesSection';
 import GroupPushSection from './GroupPushSection';
 import GroupInsightsPane from './GroupInsightsPane';
 import type { MemberFilter } from '../../members/memberAnalytics';
+import { useMemberCohort } from '../../members/useMemberCohort';
+import { toMemberSourceContext } from '../../members/memberSourceContext';
+import VerbRunner from '../../selection/run/VerbRunner';
+import { useGroupCohortVerb } from './useGroupCohortVerb';
 import GroupActionBar from './GroupActionBar';
 import AddGroupMemberModal from './AddGroupMemberModal';
 import CompareGroupModal from './CompareGroupModal';
@@ -270,9 +282,16 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   // behind a click on an already-open row — nothing is issued on mount. Most
   // rows never offer it, because the roster read already carries Okta's own
   // attribution via `expand=group-rules`.
-  const { getMembershipRuleProof, compareGroups } = useOktaApi({
+  // One client for the rung. The bulk profile verb runs through this same
+  // instance: a second would be a second `wrapOperation` island, and the
+  // ActivityBar's one cancel control could then target the wrong operation.
+  // `oktaOrigin` lets the operations that read the org snapshot do so instead of
+  // re-walking — it changes cost, never an answer.
+  const api = useOktaApi({
     targetTabId: targetTabId ?? null,
+    oktaOrigin: oktaOrigin ?? null,
   });
+  const { getMembershipRuleProof, compareGroups } = api;
   const proveMemberSource = useMemo(
     () =>
       targetTabId !== null
@@ -280,6 +299,35 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
         : undefined,
     [targetTabId, group.id, getMembershipRuleProof],
   );
+
+  /*
+    The Members pane's search, facets and sort — owned here so the strip can see
+    what the reader narrowed to. The explorer renders this rather than deriving
+    its own.
+  */
+  const memberSource = useMemo(
+    () => toMemberSourceContext(source.breakdown, source.memberSourceIndex),
+    [source.breakdown, source.memberSourceIndex],
+  );
+  const memberCohort = useMemberCohort({
+    members: membersSection.members,
+    mfaResults: mfaScan.mfaResults,
+    memberSource,
+    pendingFilter: pendingMemberFilter,
+  });
+
+  /*
+    The strip's filter-scoped bulk profile write. `enabled` is the whole absence
+    rule: the Members pane is the one on screen, the gated roster read has
+    landed, and a tab is connected. Anything else leaves the count `undefined`,
+    which omits the descriptor rather than greying it.
+  */
+  const cohortVerb = useGroupCohortVerb({
+    cohort: memberCohort.sorted,
+    api,
+    oktaOrigin,
+    enabled: activeTab === 'members' && membersSection.members !== null && targetTabId !== null,
+  });
 
   // The action bar's Add-member modal — a second `useAddGroupMember` instance.
   // `onAdded` routes through `membersSection.onMemberAdded` so both instances
@@ -349,6 +397,8 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
           onRemoveDeprovisioned={removeDeprovisioned.run}
           isRemoving={removeDeprovisioned.isRemoving}
           removeError={removeDeprovisioned.error}
+          filteredMemberCount={cohortVerb.count}
+          onSetProfileAttribute={cohortVerb.start}
           onCreateFeedingRule={createFeedingRule.open}
         />
 
@@ -406,7 +456,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                   removeStatus={membersSection.removeStatus}
                   removeError={membersSection.removeError}
                   onOpenInsights={openInsights}
-                  pendingFilter={pendingMemberFilter}
+                  cohort={memberCohort}
                 />
               </div>
             )}
@@ -522,6 +572,11 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
         onConfirm={createFeedingRule.confirm}
         onNavigateToRule={onNavigateToRule}
       />
+
+      {/* The run surface for the strip's filter-scoped verb. Returns `null`
+          while idle, and is a page-level overlay for the same reason the
+          Add-member modal is. */}
+      <VerbRunner run={cohortVerb.run} basket={cohortVerb.basket} />
 
       <GroupComparisonModal
         isOpen={comparison.comparedWith !== null}

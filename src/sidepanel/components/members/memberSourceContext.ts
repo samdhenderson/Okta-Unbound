@@ -7,7 +7,8 @@
  * cycle (`knip:circular`).
  */
 import type { MemberSourceIndex } from '../../../shared/membership/memberSourceIndex';
-import type { MemberSourceBucket } from '../groups/memberSourceBuckets';
+import type { MemberSourceBreakdown } from '../../../shared/membership/groupSource';
+import { toMemberSourceSegments, type MemberSourceBucket } from '../groups/memberSourceBuckets';
 
 /**
  * Per-member membership source, plus the segments a meter should draw for it.
@@ -22,4 +23,28 @@ export interface MemberSourceContext {
    * segment is a presentation decision the index does not make.
    */
   segments: MemberSourceBucket[];
+}
+
+/**
+ * Bundle an analysis's per-member index with the segments a meter should draw
+ * for it — index *and* breakdown, or neither.
+ *
+ * One without the other is either a meter nothing can filter or a filter with
+ * nothing to label it, so a half-answer is `undefined` rather than a context
+ * that would render a lie. Lives here rather than beside
+ * `toMemberSourceSegments` because `memberSourceBuckets` may not import this
+ * module: it is the one this module imports from, and the pair became a cycle
+ * once before (`knip:circular`).
+ *
+ * @param breakdown - The analyzed manual-vs-rule split, or `null` before the
+ *   member analysis has produced one.
+ * @param index - Per-member source classification from the same analysis.
+ * @returns The bundle, or `undefined` when either half is missing.
+ */
+export function toMemberSourceContext(
+  breakdown: MemberSourceBreakdown | null,
+  index: MemberSourceIndex | null,
+): MemberSourceContext | undefined {
+  if (!breakdown || !index) return undefined;
+  return { index, segments: toMemberSourceSegments(breakdown) };
 }

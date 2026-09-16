@@ -19,7 +19,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import GroupDetailView from './GroupDetailView';
-import type { GroupSummary } from '../../../../shared/types';
+import { selectionStore } from '../../../selection/selectionStore';
+import type { GroupSummary, OktaUser } from '../../../../shared/types';
 
 // Hook test doubles.
 const groupSource = vi.hoisted(() => ({
@@ -144,11 +145,16 @@ vi.mock('./GroupOverviewPane', () => ({
   it: Insights raises a request, this view routes it, Members receives it. What
   is asserted downstream is that pressing a control in one pane lands the reader
   in the other with the filter in hand, not that a prop reached a mock.
+
+  The request now reaches the roster through the cohort the view owns rather than
+  as a `pendingFilter` prop, so the stub reads it from there — which pins the
+  stronger fact: the filter was *applied* to the set the roster renders, not
+  merely handed over.
 */
 vi.mock('./GroupMembersSection', () => ({
-  default: ({ pendingFilter }: { pendingFilter?: { label: string } | null }) => (
+  default: ({ cohort }: { cohort?: { filters: { filters: { label: string }[] } } }) => (
     <div data-testid="stub-members">
-      {pendingFilter ? `filtered by ${pendingFilter.label}` : ''}
+      {(cohort?.filters.filters ?? []).map((filter) => `filtered by ${filter.label}`).join(', ')}
     </div>
   ),
 }));
@@ -179,6 +185,26 @@ vi.mock('./GroupInsightsPane', () => ({
     </div>
   ),
 }));
+/*
+  The run surface has its own suite; what matters here is the container's
+  wiring — which verb a press starts, and over which cohort. The stub reports
+  both from the props the real component reads.
+*/
+vi.mock('../../selection/run/VerbRunner', () => ({
+  default: ({
+    run,
+    basket,
+  }: {
+    run: { verb: { id: string } | null };
+    basket: { picked: { id: string }[] };
+  }) =>
+    run.verb ? (
+      <div data-testid="stub-runner" data-verb={run.verb.id}>
+        {basket.picked.map((ref) => ref.id).join(',')}
+      </div>
+    ) : null,
+}));
+
 vi.mock('./AddGroupMemberModal', () => ({
   default: () => <div data-testid="stub-add-modal" />,
 }));
@@ -205,6 +231,10 @@ describe('GroupDetailView', () => {
     vi.clearAllMocks();
     groupSource.group = null;
     groupSource.memberStatus = 'idle';
+    membersSectionState.members = null;
+    // A module singleton outlives a render; emptying it is isolation, and the
+    // basket invariant below depends on starting from a known-empty store.
+    selectionStore.clearAll();
   });
 
   it('defaults to the Overview tab, rendering the overview pane and hiding every other pane', () => {
@@ -432,5 +462,126 @@ describe('GroupDetailView', () => {
     render(<GroupDetailView group={group} targetTabId={1} />);
     expect(groupSource.analyzeMembers).not.toHaveBeenCalled();
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  /*
+    The rung's filter-scoped verb. Four facts carry it and each is its own case:
+    it names a measured count, it is absent — never greyed — whenever it cannot
+    honestly run, pressing it starts the bulk profile verb over the cohort the
+    Members pane selected, and doing so leaves the reader's own basket alone.
+  */
+  describe('the filtered-cohort profile verb', () => {
+    function roster(n: number): OktaUser[] {
+      return Array.from({ length: n }, (_, i) => ({
+        id: `00uFAKE000000000${i}`,
+        status: 'ACTIVE' as const,
+        profile: {
+          firstName: 'Ada',
+          lastName: `Lovelace ${i}`,
+          email: `member${i}@example.com`,
+          login: `member${i}@example.com`,
+        },
+      }));
+    }
+
+    /** Open **More** and hand back the region it names. */
+    async function openTier(): Promise<HTMLElement> {
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: /More/ }));
+      const tierId = screen.getByRole('button', { name: /More/ }).getAttribute('aria-controls');
+      const tier = tierId ? document.getElementById(tierId) : null;
+      if (!tier) throw new Error('the More control names no region');
+      return tier;
+    }
+
+    async function renderOnMembers(members: OktaUser[] | null): Promise<void> {
+      const user = userEvent.setup();
+      membersSectionState.members = members;
+      render(<GroupDetailView group={makeGroup()} targetTabId={1} initialPane="members" />);
+      await user.click(screen.getByRole('tab', { name: 'Members' }));
+    }
+
+    it('offers the verb behind More, naming the measured count', async () => {
+      await renderOnMembers(roster(3));
+
+      const tier = await openTier();
+      expect(
+        within(tier).getByRole('button', { name: 'Set attribute on 3 members' }),
+      ).toBeInTheDocument();
+      // The scope is stated beside the control, because "members" alone would
+      // read as all of them, and the capture bound is what refuses a big cohort.
+      expect(within(tier).getByText(/not on the\s+selected users/)).toBeInTheDocument();
+      expect(within(tier).getByText(/recorded for up to\s+100/)).toBeInTheDocument();
+    });
+
+    it('says one member, not 1 members', async () => {
+      await renderOnMembers(roster(1));
+
+      const tier = await openTier();
+      expect(
+        within(tier).getByRole('button', { name: 'Set attribute on 1 member' }),
+      ).toBeInTheDocument();
+    });
+
+    it('is absent while another pane is on screen, not offered against an unseen filter', async () => {
+      membersSectionState.members = roster(3);
+      render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+
+      const tier = await openTier();
+      expect(within(tier).queryByRole('button', { name: /Set attribute/ })).not.toBeInTheDocument();
+      // The scope sentence goes with it — so the story is not merely hiding a button.
+      expect(within(tier).queryByText(/not on the\s+selected users/)).not.toBeInTheDocument();
+    });
+
+    it('is absent before the gated roster read has landed', async () => {
+      await renderOnMembers(null);
+
+      const tier = await openTier();
+      expect(within(tier).queryByRole('button', { name: /Set attribute/ })).not.toBeInTheDocument();
+    });
+
+    it('is absent with no Okta tab connected, rather than greyed', async () => {
+      const user = userEvent.setup();
+      membersSectionState.members = roster(3);
+      render(<GroupDetailView group={makeGroup()} targetTabId={null} initialPane="members" />);
+      await user.click(screen.getByRole('tab', { name: 'Members' }));
+
+      const tier = await openTier();
+      expect(within(tier).queryByRole('button', { name: /Set attribute/ })).not.toBeInTheDocument();
+    });
+
+    /*
+      The verb is the real one, so pressing it really does reach for the user
+      schema and really does fail on a suite that mocks no transport. That noise
+      on stderr is the evidence the wiring is genuine rather than stubbed; what
+      the run does after `start` belongs to `profile.test.ts` and the run
+      surface's own suite.
+    */
+    it('starts the bulk profile verb over exactly the cohort on screen', async () => {
+      const user = userEvent.setup();
+      await renderOnMembers(roster(3));
+
+      const tier = await openTier();
+      await user.click(within(tier).getByRole('button', { name: /Set attribute/ }));
+
+      const runner = screen.getByTestId('stub-runner');
+      expect(runner).toHaveAttribute('data-verb', 'bulk-update-user-profile');
+      expect(runner).toHaveTextContent('00uFAKE0000000000,00uFAKE0000000001,00uFAKE0000000002');
+    });
+
+    it("leaves the reader's own basket untouched", async () => {
+      const user = userEvent.setup();
+      selectionStore.toggle({ kind: 'group', id: '00gFAKE0000000001', name: 'Marketing' });
+      await renderOnMembers(roster(3));
+
+      const tier = await openTier();
+      await user.click(within(tier).getByRole('button', { name: /Set attribute/ }));
+
+      // The cohort reached the verb without ever being ticked: the one group the
+      // reader picked is still the only thing in the basket.
+      expect(selectionStore.getSnapshot().picked).toEqual([
+        expect.objectContaining({ kind: 'group', id: '00gFAKE0000000001' }),
+      ]);
+    });
   });
 });

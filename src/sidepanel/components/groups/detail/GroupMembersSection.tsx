@@ -31,10 +31,10 @@
 import React, { useMemo } from 'react';
 import { AlertMessage, Button, DetailSection, EmptyState, Modal, Skeleton } from '../../shared';
 import MemberExplorer from '../../members/MemberExplorer';
-import type { MemberSourceContext } from '../../members/memberSourceContext';
+import { toMemberSourceContext } from '../../members/memberSourceContext';
+import type { MemberCohort } from '../../members/useMemberCohort';
 import type { MemberFilter } from '../../members/memberAnalytics';
 import MemberSourceNotes from './MemberSourceNotes';
-import { toMemberSourceSegments } from '../memberSourceBuckets';
 import type {
   GroupMembership,
   GroupSummary,
@@ -119,9 +119,16 @@ export interface GroupMembersSectionProps {
   /**
    * A filter the Insights tab has asked the roster to apply. Passed straight
    * through to the explorer, which treats it as a one-shot request rather than
-   * a controlled value — see {@link MemberExplorer}.
+   * a controlled value — see {@link MemberExplorer}. Ignored when `cohort` is
+   * supplied: the caller's hook owns the request then.
    */
   pendingFilter?: MemberFilter | null;
+  /**
+   * The filtered cohort, when the caller owns it — the rung does, because its
+   * action strip offers a verb scoped to exactly this set. Pass-through;
+   * absent ⇒ the explorer derives its own.
+   */
+  cohort?: MemberCohort;
 }
 
 /**
@@ -154,18 +161,15 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
   removeError,
   onOpenInsights,
   pendingFilter,
+  cohort,
 }) => {
   const hasMembers = memberCount > 0;
   const readOnlyReason = READ_ONLY_REASON[groupType];
 
-  /*
-    Index *and* breakdown, or neither: one without the other is either a meter
-    nothing can filter or a filter with nothing to label it.
-  */
-  const memberSource = useMemo<MemberSourceContext | undefined>(() => {
-    if (!breakdown || !memberSourceIndex) return undefined;
-    return { index: memberSourceIndex, segments: toMemberSourceSegments(breakdown) };
-  }, [breakdown, memberSourceIndex]);
+  const memberSource = useMemo(
+    () => toMemberSourceContext(breakdown, memberSourceIndex),
+    [breakdown, memberSourceIndex],
+  );
 
   /*
     The explorer's resolver is handed the membership and the row key; here only
@@ -234,6 +238,7 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
           onProveMemberSource={proveMemberSource}
           onOpenInsights={onOpenInsights}
           pendingFilter={pendingFilter}
+          cohort={cohort}
           /* Withheld, not disabled, on the read-only group types. */
           onRemoveMember={readOnlyReason ? undefined : onRequestRemove}
         />

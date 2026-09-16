@@ -21,6 +21,26 @@
  * zero. Its modal is a sibling of `ActionBar`, not part of `expansion`, which is
  * held `inert` while closed.
  *
+ * **Set attribute on N members** is the rung's one *filter-scoped* verb, and the
+ * documented exception to the rule that a verb whose object is not the whole page
+ * belongs to a section (`docs/action-bars.md`). It is a tier carve-out, never a
+ * row one, and it pays for itself four ways: the filter belongs to a pane of this
+ * rung, the label carries the measured surviving count, the descriptor is absent
+ * unless that pane is the one on screen, and `expansion` carries the sentence
+ * naming the scope — because a descriptor carries no JSX and "members" alone
+ * would read as all of them.
+ *
+ * It is absent rather than disabled with no tab connected, which **diverges from
+ * *Remove deprovisioned* deliberately**: "N members are deprovisioned" stays a
+ * true statement about a loaded roster whatever the connection, so that row may
+ * grey. This one names a live filter *and* a write path that does not exist
+ * without a tab, so by rule 2 of *Where a new verb goes* it does not exist yet.
+ *
+ * The strip states the capture bound but does not enforce it: over it, the run
+ * surface refuses whole in the verb's own words, with a remedy no descriptor
+ * could carry. Pre-empting here would collapse three different facts — not
+ * loaded, nothing matched, too many — into one indistinguishable absence.
+ *
  * **Create feeding rule** lives in `expansion` because it ships a line of prose
  * beside it and a descriptor carries no JSX. A rule grants memberships as it
  * matches, and deleting it afterwards leaves every membership it made in place;
@@ -40,6 +60,7 @@ import {
   type ActionDescriptor,
 } from '../../shared';
 import type { GroupSummary } from '../../../../shared/types';
+import { MAX_CAPTURED_COHORT } from '../../../../shared/undoManager';
 
 /** Props for {@link GroupActionBar}. */
 export interface GroupActionBarProps {
@@ -71,6 +92,22 @@ export interface GroupActionBarProps {
   isRemoving?: boolean;
   /** The last error the removal reported, shown inside the confirm modal. */
   removeError?: string | null;
+  /**
+   * How many members survive the Members tab's current search and filters,
+   * counted from the already-loaded roster — never projected from
+   * `group.memberCount`.
+   *
+   * `undefined` means *the reader is not looking at that roster*: another pane
+   * is on screen, or the gated member read has not run. Like `0`, it omits the
+   * action — a count quoting a filter the reader cannot see is a claim with no
+   * visible referent (`docs/claims.md`).
+   */
+  filteredMemberCount?: number;
+  /**
+   * Opens the run surface for the bulk profile write, scoped to those members.
+   * Without it the action is omitted entirely rather than shipped disabled.
+   */
+  onSetProfileAttribute?: () => void;
   /**
    * Opens the create-feeding-rule confirm dialog. The verb lives behind
    * **More**, because a rule's grants outlive the rule.
@@ -114,6 +151,8 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
   onRemoveDeprovisioned,
   isRemoving = false,
   removeError = null,
+  filteredMemberCount,
+  onSetProfileAttribute,
   onCreateFeedingRule,
   sticky = true,
 }) => {
@@ -126,6 +165,13 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
     group.type !== 'APP_GROUP' &&
     deprovisionedCount !== undefined &&
     deprovisionedCount > 0;
+  // Same collapse, one condition stricter: this verb needs a connected tab to
+  // exist at all, so `targetTabId` is a falsifier here rather than a `disabled`.
+  const canSetProfileAttribute =
+    onSetProfileAttribute !== undefined &&
+    targetTabId !== null &&
+    filteredMemberCount !== undefined &&
+    filteredMemberCount > 0;
   // Declaration order is reading order and overflow order both. `Add` is
   // `primary`, so it defaults to `pinned` and never overflows; `Compare` is the
   // first thing to move behind **More** when the panel tightens.
@@ -175,6 +221,21 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
           } satisfies ActionDescriptor,
         ]
       : []),
+    ...(canSetProfileAttribute
+      ? [
+          {
+            id: 'set-profile-attribute',
+            label: `Set attribute on ${filteredMemberCount.toLocaleString()} member${filteredMemberCount === 1 ? '' : 's'}`,
+            icon: 'pencil',
+            priority: 'tier',
+            onClick: onSetProfileAttribute,
+            title:
+              `Set one profile attribute on the ${filteredMemberCount.toLocaleString()} member` +
+              `${filteredMemberCount === 1 ? '' : 's'} matching the Members tab’s current ` +
+              'search and filters — not the selected users',
+          } satisfies ActionDescriptor,
+        ]
+      : []),
   ];
 
   return (
@@ -186,30 +247,47 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
         expansion={
           /* The tier — mounted whether or not it is open, held `inert` by
              `ActionBar` while closed. */
-          <div className="space-y-(--sp-field)">
-            <div className="flex items-center justify-between gap-2">
-              <Eyebrow>Automated intake</Eyebrow>
-              <span className="text-xs text-neutral-600">Asks to confirm</span>
-            </div>
-            {/* The consequence beside the control, not only inside the dialog. */}
-            <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
-              <span className="text-xs text-danger-text">
-                Memberships a rule grants outlive the rule
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="plus"
-                onClick={onCreateFeedingRule}
-                disabled={targetTabId === null}
-                title={
-                  targetTabId === null
-                    ? 'Connect an Okta tab to create a rule'
-                    : 'Create a rule that assigns users to this group'
-                }
-              >
-                Create feeding rule
-              </Button>
+          <div className="space-y-(--sp-rung)">
+            {/* First, because the strip renders overflow descriptors before
+                `expansion` — so this lands directly under its own button. */}
+            {canSetProfileAttribute && (
+              <div className="space-y-(--sp-field)">
+                <div className="flex items-center justify-between gap-2">
+                  <Eyebrow>Filtered cohort</Eyebrow>
+                  <span className="text-xs text-neutral-600">Asks what to set</span>
+                </div>
+                <span className="block text-xs text-neutral-600">
+                  Acts on the members matching the Members tab’s search and filters, not on the
+                  selected users. Previous values are recorded for up to{' '}
+                  {MAX_CAPTURED_COHORT.toLocaleString()}, so a larger cohort is refused whole.
+                </span>
+              </div>
+            )}
+            <div className="space-y-(--sp-field)">
+              <div className="flex items-center justify-between gap-2">
+                <Eyebrow>Automated intake</Eyebrow>
+                <span className="text-xs text-neutral-600">Asks to confirm</span>
+              </div>
+              {/* The consequence beside the control, not only inside the dialog. */}
+              <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
+                <span className="text-xs text-danger-text">
+                  Memberships a rule grants outlive the rule
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="plus"
+                  onClick={onCreateFeedingRule}
+                  disabled={targetTabId === null}
+                  title={
+                    targetTabId === null
+                      ? 'Connect an Okta tab to create a rule'
+                      : 'Create a rule that assigns users to this group'
+                  }
+                >
+                  Create feeding rule
+                </Button>
+              </div>
             </div>
           </div>
         }
