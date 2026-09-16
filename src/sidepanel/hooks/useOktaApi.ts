@@ -276,6 +276,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
 
       // Descriptor-driven Export Engine (Export tab)
       fetchExportRows: exportEngineOps.fetchAllRows,
+      fetchSelectionExportRows: exportEngineOps.fetchSelectionRows,
       countExportRows: exportEngineOps.countRows,
       runExport: exportEngineOps.runExport,
 

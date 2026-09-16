@@ -12,6 +12,11 @@
  * already mounts, so the tab projects `useOrgEntityIndex`'s handles onto the
  * narrow {@link module:sidepanel/export/snapshot.OrgSnapshotView}. That
  * projection carries no `sync`, so nothing here can fetch from the snapshot.
+ *
+ * A `from-selection` descriptor reaches the hub only while its partition of the
+ * selection basket is non-empty, so there is no picker and no filter box for one
+ * — just the cohort it will read, stated before a request is spent, and the
+ * shortfall stated after, when a ticked entity could not be read.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader, AlertMessage, Button } from '../shared';
@@ -61,6 +66,19 @@ interface ExportTabProps {
    * match-count probe is suspended until it is shown again. Defaults to `true`.
    */
   isActive?: boolean;
+}
+
+/**
+ * The plural noun a tick count reads with.
+ *
+ * A descriptor's `label` is plural (`'users'`), which misreads at one. Nothing
+ * here is inferred: the count is exact and only the noun agrees with it.
+ *
+ * @param count - How many entities are ticked.
+ * @param label - The descriptor's plural noun.
+ */
+function tickedNoun(count: number, label: string): string {
+  return count === 1 ? label.replace(/s$/, '') : label;
 }
 
 /** Renders the Export tab and orchestrates the descriptor-driven export flow. */
@@ -181,6 +199,34 @@ const ExportTab: React.FC<ExportTabProps> = ({
               <h2 className="text-lg font-semibold text-neutral-900">{descriptor.displayName}</h2>
               <p className="mt-0.5 text-sm text-neutral-600">{descriptor.description}</p>
             </div>
+
+            {/* The cohort, stated before a single request: a from-selection
+                export reads exactly the ticked entities, so its size is known
+                up front and needs no probe. */}
+            {tab.selectionCount !== null && tab.selectionLabel !== null && (
+              <p className="text-sm text-neutral-700">
+                {`This export is exactly the ${tab.selectionCount} ${tickedNoun(
+                  tab.selectionCount,
+                  tab.selectionLabel,
+                )} ticked in the selection basket.`}
+              </p>
+            )}
+
+            {/* The shortfall, stated with its real count. It does not block the
+                download — the rows that were read are rows the reader ticked —
+                and the filename carries the same shortfall, so the file is
+                identifiable before it is opened. */}
+            {tab.selectionShortfall && tab.selectionLabel !== null && (
+              <AlertMessage
+                message={{
+                  type: 'warning',
+                  text: `${tab.selectionShortfall.missing} of the ${tab.selectionShortfall.requested} ticked ${tickedNoun(
+                    tab.selectionShortfall.requested,
+                    tab.selectionLabel,
+                  )} could not be read from Okta and are not in this file. Its name records the shortfall.`,
+                }}
+              />
+            )}
 
             {descriptor.context.kind === 'search-to-select' && (
               <ExportContextBar

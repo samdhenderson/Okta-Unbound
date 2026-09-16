@@ -32,6 +32,7 @@ const TYPE_LABEL: Record<ActionType, string> = {
   DEACTIVATE_RULE: 'Rule Deactivated',
   CONSOLIDATE_RULE: 'Rules Consolidated',
   UPDATE_USER_PROFILE: 'Profile Updated',
+  BULK_UPDATE_USER_PROFILE: 'Profiles Updated',
 };
 
 /** The outcome mark a non-completed entry wears, if any. */
@@ -106,6 +107,16 @@ function detailRows(action: UndoAction): Array<[string, string]> {
     rows.push(['New rule ID', metadata.createdRuleId]);
     rows.push(['Target groups', String(metadata.createdGroupIds.length)]);
     rows.push(['Rules retired', metadata.retiredRules.map((rule) => rule.name).join(', ')]);
+  } else if (metadata.type === 'BULK_UPDATE_USER_PROFILE') {
+    // A bulk entry names no one. It keeps ids and prior values only — the
+    // cohort can reach a hundred people and `chrome.storage` is plaintext, so
+    // the logins are deliberately not there to render (`docs/security.md`).
+    rows.push(['Attribute', metadata.attributeLabel]);
+    rows.push(['Users affected', String(metadata.users.length)]);
+    if (metadata.unconfirmedUserIds.length > 0) {
+      // Absent when there were none: a `0` here would read as a finding.
+      rows.push(['Unconfirmed', String(metadata.unconfirmedUserIds.length)]);
+    }
   } else {
     rows.push(['User', `${metadata.userName} (${metadata.userLogin})`]);
     rows.push(['User ID', metadata.userId]);

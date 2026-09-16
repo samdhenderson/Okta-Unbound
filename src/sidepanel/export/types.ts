@@ -16,6 +16,7 @@ import type { OktaAdminTarget } from '@/shared/utils/oktaUrl';
 import type { IconType } from '@/sidepanel/components/shared/Icon';
 import type { CountResolution } from '@/sidepanel/components/home/orgFigures';
 import type { OrgSnapshotView } from './snapshot';
+import type { SelectionKind } from '@/sidepanel/selection/selectionStore';
 
 /** Column grouping bucket shown in the picker (base identity vs. profile vs. org-custom). */
 export type ColumnGroup = 'base' | 'profile' | 'custom';
@@ -68,14 +69,85 @@ export interface EntityContextOption {
   sublabel?: string;
 }
 
+/** The identity of one ticked entity, as a `from-selection` endpoint builder sees it. */
+export interface SelectionTarget {
+  /** Which basket partition the entity was ticked in. */
+  kind: SelectionKind;
+  /** The entity's Okta id. */
+  id: string;
+}
+
+/**
+ * Scoping an export to the entities currently ticked in the selection basket.
+ *
+ * The row set is **exactly** the accepted partitions of the basket — never a
+ * superset and never a truncated subset. There is no picker and no filter box:
+ * a filter could only remove ticked rows, and an export that silently ships
+ * fewer rows than were ticked is the confidently-wrong claim `docs/claims.md`
+ * forbids. Columns are unchanged; only the row set is scoped.
+ *
+ * With no entry of an accepted `kind` in the basket there is nothing to export,
+ * so the descriptor is **absent** from the hub rather than listed and disabled
+ * (see {@link module:sidepanel/export/registry.listDescriptors}).
+ *
+ * @typeParam Row - The validated row shape this descriptor's columns read.
+ */
+export interface FromSelectionContext<Row = unknown> {
+  kind: 'from-selection';
+  /**
+   * Which basket partitions this export can be built from. Entries of any other
+   * kind are ignored — a ticked rule is not a user this export could fetch.
+   */
+  kinds: readonly SelectionKind[];
+  /** Plural noun for the ticked entities, used in copy and the filename stem. */
+  label: string;
+  /**
+   * What one ticked entity yields:
+   * - `entity` — a single object (`/api/v1/users/{id}`), one row per tick.
+   * - `list` — a paginated collection to walk (`/api/v1/groups/{id}/users`),
+   *   many rows per tick.
+   *
+   * This is the analogue of {@link EntityRowSource}'s endpoint-vs-snapshot axis
+   * for the per-tick fetch, so the engine never has to guess from the URL shape.
+   */
+  rows: 'entity' | 'list';
+  /**
+   * Build the endpoint for one ticked entity.
+   *
+   * Declared as a method for the same bivariance reason as
+   * {@link ExportColumn.accessor}.
+   */
+  endpoint(ref: SelectionTarget): string;
+  /**
+   * Query params merged into each per-tick request. Deliberately separate from
+   * {@link EntityExport.defaultQuery}: a single-entity GET takes no `limit`, and
+   * a per-tick list walk may need a different page size than the whole-org walk.
+   * Omitted means no params.
+   */
+  query?: Record<string, string | number>;
+  /**
+   * Identity of a row, for de-duplicating a `rows: 'list'` walk where one entity
+   * can appear under two ticked parents (a user in two ticked groups). Omitted
+   * means every fetched row is kept.
+   *
+   * Declared as a method for the same bivariance reason as
+   * {@link ExportColumn.accessor}.
+   */
+  identity?(row: Row): string;
+}
+
 /**
  * How an entity is scoped before its rows are fetched.
  *
  * - `whole-org` — export everything (all users, all apps); no picker.
  * - `search-to-select` — the admin first picks a parent entity via off-page
  *   search, and the list endpoint is built from that entity's id.
+ * - `from-selection` — the rows are the entities already ticked in the selection
+ *   basket; see {@link FromSelectionContext}.
+ *
+ * @typeParam Row - The validated row shape this descriptor's columns read.
  */
-export type EntityContextMode =
+export type EntityContextMode<Row = unknown> =
   | { kind: 'whole-org' }
   | {
       kind: 'search-to-select';
@@ -85,7 +157,8 @@ export type EntityContextMode =
       placeholder: string;
       /** Build the list endpoint once a context entity has been chosen. */
       endpoint: (contextId: string) => string;
-    };
+    }
+  | FromSelectionContext<Row>;
 
 /**
  * Raw filter-box passthrough configuration.
@@ -204,17 +277,21 @@ export interface EntityExport<Row = unknown> {
   description: string;
 
   /** How the entity is scoped before fetching. */
-  context: EntityContextMode;
+  context: EntityContextMode<Row>;
 
   /** Where the rows come from. Omit for a list endpoint. */
   source?: EntityRowSource<Row>;
 
   /**
-   * Base list endpoint for `whole-org` entities. Ignored for `search-to-select`,
-   * which builds its endpoint from the chosen context id.
+   * Base list endpoint for `whole-org` entities. Ignored for `search-to-select`
+   * and `from-selection`, which build their endpoints per context entity / per
+   * ticked entity.
    */
   endpoint?: string;
-  /** Default query params merged into the first page (e.g. `limit`, `expand`). */
+  /**
+   * Default query params merged into the first page (e.g. `limit`, `expand`).
+   * A `from-selection` context uses its own `query` instead.
+   */
   defaultQuery: Record<string, string | number>;
 
   /** Zod list-item schema; each fetched row is validated with `parseOktaList`. */

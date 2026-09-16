@@ -21,16 +21,15 @@
  * cannot hold the consequence sentence that has to sit beside the button.
  *
  * Clearing *one* partition is not here at all. Its object is one kind's data
- * rather than the whole page, so it belongs to that section, and
- * {@link SelectionTab} offers it there (`docs/action-bars.md`,
- * `DetailSection.actions`).
+ * rather than the whole page, so it belongs to that section, and the roster
+ * pane offers it there (`docs/action-bars.md`, `DetailSection.actions`).
  *
  * ## Why the strip outlives an empty basket
  *
  * It used to render nothing at `total === 0`, which was right when the basket
  * was the only thing this page held. It is not any more: an org with saved
- * collections has something to search and something to load even with nothing
- * ticked. So the band renders whenever there is a basket **or** a collection,
+ * collections has something to search and something to load in the Collections
+ * pane even with nothing ticked. So the band renders whenever there is a basket **or** a collection,
  * and the two verbs — both of which need a basket as their object — are omitted
  * individually rather than taking the search field down with them. A verb with
  * no object is omitted, never shipped disabled (`docs/claims.md`).

@@ -150,6 +150,17 @@ export interface ListRowProps {
   target?: string;
   /** Accessible name, when the visible content does not provide a sufficient one. */
   ariaLabel?: string;
+  /**
+   * ARIA role, when the row is a member of a composite widget rather than a
+   * plain list item — `radio` inside a `radiogroup`, for one.
+   *
+   * Pair it with {@link ListRowProps.ariaChecked}: a `radio` that never reports
+   * its state paints a selection a screen reader cannot hear, and
+   * {@link ListRowProps.state} is paint alone.
+   */
+  role?: string;
+  /** Selected state for a row whose {@link ListRowProps.role} takes one. */
+  ariaChecked?: boolean;
   /** Tooltip text. */
   title?: string;
   /** `id` of the element describing this row, for an interactive row in a list. */
@@ -181,6 +192,8 @@ const ListRow: React.FC<ListRowProps> = ({
   href,
   target,
   ariaLabel,
+  role,
+  ariaChecked,
   title,
   describedBy,
   className = '',
@@ -229,6 +242,8 @@ const ListRow: React.FC<ListRowProps> = ({
     onClick,
     title,
     'aria-label': ariaLabel,
+    role,
+    'aria-checked': ariaChecked,
     'aria-describedby': describedBy,
     'data-testid': testId,
     ...dataAttributes,

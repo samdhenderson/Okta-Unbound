@@ -22,13 +22,21 @@
 import { useCallback, useState } from 'react';
 import { useOktaApi } from './useOktaApi';
 import {
+  logBulkProfileUpdateAction,
   logProfileUpdateAction,
   markActionUndone,
   type AttributeChange,
+  type BulkProfileChange,
 } from '../../shared/undoManager';
 import { toDisplay } from '../components/users/profileAttributes';
 import { createLogger } from '../../shared/utils/logger';
-import type { ActionType, CapturedAttribute, UndoAction } from '../../shared/undoTypes';
+import type {
+  ActionType,
+  BulkProfileUserCapture,
+  BulkUpdateUserProfileMetadata,
+  CapturedAttribute,
+  UndoAction,
+} from '../../shared/undoTypes';
 
 const log = createLogger('useUndoAction');
 
@@ -40,7 +48,10 @@ const log = createLogger('useUndoAction');
  * mutating operation as "not undoable". Adding an `ActionType` member breaks the
  * build here until someone writes down what undoing it would mean.
  */
-const NOT_UNDOABLE: Record<Exclude<ActionType, 'UPDATE_USER_PROFILE'>, string> = {
+const NOT_UNDOABLE: Record<
+  Exclude<ActionType, 'UPDATE_USER_PROFILE' | 'BULK_UPDATE_USER_PROFILE'>,
+  string
+> = {
   REMOVE_USER_FROM_GROUP:
     'Group removals cannot be undone here. Re-adding the user would record a direct membership, ' +
     'which is not necessarily how they held the group before.',
@@ -85,8 +96,22 @@ const NOTHING_CAPTURED =
  * `skipped > 0`).
  */
 export type UndoOutcome =
-  /** The restoring write landed. `skipped` counts attributes whose prior value was never captured. */
-  | { kind: 'undone'; restored: number; skipped: number; actionId: string }
+  /**
+   * The restoring write landed.
+   *
+   * `restored` and `skipped` count whatever `unit` names: a single-user profile
+   * undo restores **attributes** on one person, a bulk undo restores one
+   * attribute on **users**. The unit is carried in the type rather than left for
+   * the copy to guess, because a sentence that reads "Restored 12 attributes"
+   * over twelve people is simply wrong (`docs/claims.md`).
+   */
+  | {
+      kind: 'undone';
+      restored: number;
+      skipped: number;
+      unit: 'attribute' | 'user';
+      actionId: string;
+    }
   /** This kind of entry has no undo path. `reason` is a sentence for the UI. */
   | { kind: 'not-undoable'; reason: string }
   /**
@@ -99,6 +124,20 @@ export type UndoOutcome =
   | { kind: 'already-undone' }
   /** The read or the restoring write did not succeed. */
   | { kind: 'failed'; error: string };
+
+/** No user of a bulk run kept a prior value: recorded, but not restorable. */
+const NOTHING_CAPTURED_BULK =
+  'No previous values were captured for this run, so there is nothing to restore.';
+
+/**
+ * Why a bulk **restore** has no undo of its own: it gave every user a different
+ * value back, so there is no single value a drift check could compare against.
+ */
+const RESTORE_HAS_NO_UNDO =
+  'This entry restored each user to their own previous value, so there is no single value to check against and no undo to offer. Run the verb again to set them all afresh.';
+
+/** The Okta client this hook runs against — the same facade every surface holds. */
+type UndoApi = ReturnType<typeof useOktaApi>;
 
 /** Options for {@link useUndoAction}. */
 export interface UseUndoActionOptions {
@@ -160,6 +199,173 @@ function restorableChanges(changes: readonly CapturedAttribute[]): RestorableCha
   return restorable;
 }
 
+/** The users of a bulk entry whose prior value was captured faithfully. */
+function restorableUsers(
+  metadata: BulkUpdateUserProfileMetadata,
+): (BulkProfileUserCapture & { beforeRaw: unknown })[] {
+  // The `restorable` flag is the contract; the presence check is what proves it
+  // to the type system and guards an entry that disagrees with itself.
+  return metadata.users.filter(
+    (user): user is BulkProfileUserCapture & { beforeRaw: unknown } =>
+      user.restorable && 'beforeRaw' in user,
+  );
+}
+
+/**
+ * Undo one recorded **bulk** profile run: re-read the cohort, refuse on drift,
+ * and write every captured prior value back.
+ *
+ * Refusing whole on drift is the difference from the single-user path, and it is
+ * deliberate. A bulk entry holds only writes Okta confirmed, so an attribute that
+ * is no longer what the run set is a third party's change, not our own
+ * uncertainty — and a partial restore would leave the cohort split between two
+ * values with no record of which person got which.
+ *
+ * @param api - The Okta client.
+ * @param action - The entry being undone; `action.metadata` must be this type.
+ * @param metadata - That metadata, already narrowed.
+ * @returns See {@link UndoOutcome}. `skipped` counts users whose prior value the
+ * capture policy dropped, plus the users whose original write was never
+ * confirmed — neither is restored, and both are stated.
+ */
+async function undoBulkProfileRun(
+  api: UndoApi,
+  action: UndoAction,
+  metadata: BulkUpdateUserProfileMetadata,
+): Promise<UndoOutcome> {
+  const afterDisplay = metadata.afterDisplay;
+  if (afterDisplay === undefined) return { kind: 'not-undoable', reason: RESTORE_HAS_NO_UNDO };
+
+  const restorable = restorableUsers(metadata);
+  const skipped = metadata.users.length - restorable.length + metadata.unconfirmedUserIds.length;
+
+  // 1. Re-read the cohort. One tracked operation, never a hand-rolled
+  //    `Promise.all`: the fan-out is linear in the cohort and is paid visibly.
+  const live = new Map<string, Record<string, unknown>>();
+  const unreadable: string[] = [];
+  await api.runOperation(
+    'Re-read users before undo',
+    [...restorable],
+    async (user) => {
+      const fresh = await api.getUserRaw(user.userId);
+      if (fresh) live.set(user.userId, fresh.profile as Record<string, unknown>);
+      else unreadable.push(user.userId);
+    },
+    { plan: { endpoint: '/api/v1/users', method: 'GET' } },
+  );
+
+  if (unreadable.length > 0) {
+    log.error('Undo refused: part of the cohort could not be re-read', {
+      actionId: action.id,
+      unreadableCount: unreadable.length,
+    });
+    return {
+      kind: 'failed',
+      error: `${unreadable.length} of ${restorable.length} users could not be read, so nothing was written back.`,
+    };
+  }
+
+  // 2. Drift check — "is it still what we wrote?", never "does it still differ
+  //    from before?", which would wave through an attribute a third party had
+  //    already set back.
+  const drifted = restorable.filter(
+    (user) => toDisplay(live.get(user.userId)?.[metadata.attributeName]) !== afterDisplay,
+  );
+
+  if (drifted.length > 0) {
+    // Count only: no id and no value reaches the log.
+    log.info('Undo refused: the attribute changed on part of the cohort', {
+      actionId: action.id,
+      driftedCount: drifted.length,
+    });
+    return { kind: 'drifted', attributeNames: [metadata.attributeName] };
+  }
+
+  // 3. The restoring writes, one call per user, through the same tracked runner.
+  const saved: BulkProfileChange[] = [];
+  const unconfirmed: string[] = [];
+  let rejected = 0;
+  await api.runOperation(
+    'Restore previous values',
+    [...restorable],
+    async (user) => {
+      const result = await api.updateUserProfile(user.userId, {
+        [metadata.attributeName]: user.beforeRaw,
+      });
+      if (result.kind === 'saved') {
+        // This entry describes *this* write: what stood before it is the value
+        // the original run set, which is what makes an undo itself undoable.
+        saved.push({
+          userId: user.userId,
+          beforeRaw: live.get(user.userId)?.[metadata.attributeName],
+          beforeDisplay: afterDisplay,
+        });
+        return;
+      }
+      if (result.kind === 'unknown') unconfirmed.push(user.userId);
+      else rejected += 1;
+    },
+    { plan: { endpoint: '/api/v1/users', method: 'POST' } },
+  );
+
+  const landed = saved.length + unconfirmed.length;
+  if (landed === 0) {
+    log.error('Undo wrote nothing back', { actionId: action.id, rejected });
+    return {
+      kind: 'failed',
+      error: `Okta rejected all ${rejected} restoring writes, so every user still holds the value the run set.`,
+    };
+  }
+
+  // 4 then 5, and the order is load-bearing: both are read-modify-write cycles
+  //    over the same `chrome.storage.local` key. Reversed, the log would save its
+  //    stale copy of the history over the `'undone'` flag.
+  const entry = await logBulkProfileUpdateAction(
+    metadata.attributeName,
+    metadata.attributeLabel,
+    // No single value: this write gave each user their own prior value back, so
+    // the entry states none and offers no undo of its own.
+    undefined,
+    saved,
+    {
+      undoOfActionId: action.id,
+      unconfirmedUserIds: unconfirmed,
+      status: unconfirmed.length > 0 || rejected > 0 ? 'partial' : 'completed',
+    },
+  );
+
+  if (rejected > 0 || unconfirmed.length > 0) {
+    log.error('Undo did not restore the whole cohort', {
+      actionId: action.id,
+      restored: saved.length,
+      unconfirmed: unconfirmed.length,
+      rejected,
+    });
+    const parts = [`Restored ${saved.length} of ${restorable.length} users`];
+    if (rejected > 0) parts.push(`Okta rejected ${rejected}`);
+    if (unconfirmed.length > 0) {
+      parts.push(
+        `${unconfirmed.length} could not be confirmed and may or may not have been put back`,
+      );
+    }
+    return { kind: 'failed', error: `${parts.join('; ')}.` };
+  }
+
+  // `false` is not a failure: the 50-entry cap evicted the original between the
+  // run and the undo. The restore still happened and still has its own entry.
+  const marked = await markActionUndone(action.id, entry.id);
+
+  log.info('Bulk undo completed', {
+    actionId: action.id,
+    undoneByActionId: entry.id,
+    restored: saved.length,
+    skipped,
+    originalStillInHistory: marked,
+  });
+
+  return { kind: 'undone', restored: saved.length, skipped, unit: 'user', actionId: entry.id };
+}
+
 /**
  * Undo one recorded profile write, as a new, drift-checked forward write.
  *
@@ -187,6 +393,21 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
     }
 
     const metadata = action.metadata;
+    if (metadata.type === 'BULK_UPDATE_USER_PROFILE') {
+      // A bulk entry counts people where a single-user entry counts attributes:
+      // one run, one attribute, a cohort of prior values.
+      if (metadata.afterDisplay === undefined) {
+        return { undoable: false, reason: RESTORE_HAS_NO_UNDO };
+      }
+      const restorable = restorableUsers(metadata).length;
+      if (restorable === 0) return { undoable: false, reason: NOTHING_CAPTURED_BULK };
+      return {
+        undoable: true,
+        restorable,
+        total: metadata.users.length + metadata.unconfirmedUserIds.length,
+      };
+    }
+
     if (metadata.type !== 'UPDATE_USER_PROFILE') {
       return { undoable: false, reason: NOT_UNDOABLE[metadata.type] };
     }
@@ -210,6 +431,20 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
       if (!verdict.undoable) return { kind: 'not-undoable', reason: verdict.reason };
 
       const metadata = action.metadata;
+      if (metadata.type === 'BULK_UPDATE_USER_PROFILE') {
+        setUndoingActionId(action.id);
+        try {
+          return await undoBulkProfileRun(api, action, metadata);
+        } catch {
+          // Identifier + outcome only: a transport error's message can carry the
+          // request body, and this one's body is profile values.
+          log.error('Bulk undo failed', { actionId: action.id });
+          return { kind: 'failed', error: 'The previous values could not be written back.' };
+        } finally {
+          setUndoingActionId(null);
+        }
+      }
+
       // `undoability` already established this, but the narrowing does not travel
       // across the call — and the `Record` lookup keeps the exhaustiveness guarantee.
       if (metadata.type !== 'UPDATE_USER_PROFILE') {
@@ -312,7 +547,13 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
           originalStillInHistory: marked,
         });
 
-        return { kind: 'undone', restored: restorable.length, skipped, actionId: entry.id };
+        return {
+          kind: 'undone',
+          restored: restorable.length,
+          skipped,
+          unit: 'attribute',
+          actionId: entry.id,
+        };
       } catch {
         // Identifier + outcome only: a transport error's message can carry the
         // request body, and this one's body is profile values.

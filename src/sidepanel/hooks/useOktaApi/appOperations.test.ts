@@ -8,6 +8,7 @@
  * Also covers the Applications-tab reads: `getAppById` (the four `AppLookup`
  * outcomes), `getAppAssignmentCounts`, and the `getAppGroupAssignments` fallback
  * (pagination, `[]` vs `null`, lenient rows).
+
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createAppOperations } from './appOperations';

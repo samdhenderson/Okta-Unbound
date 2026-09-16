@@ -22,6 +22,10 @@ import { useProgress } from '../contexts/ProgressContext';
 import { useExportPresets } from './useExportPresets';
 import { buildExportEndpoint } from '../export/endpoint';
 import { listDescriptors } from '../export/registry';
+import { selectionContextOf, selectionRefsFor } from '../export/fromSelection';
+import { useSelection } from '../selection/useSelection';
+import type { SelectionBasket } from '../selection/selectionStore';
+import type { SelectionTarget } from '../export/types';
 import type { EntityExport, ExportColumn, EntityContextOption } from '../export/types';
 import type { ExportApiDeps } from '../export/types.deps';
 import type { OrgSnapshotView } from '../export/snapshot';
@@ -46,6 +50,16 @@ interface FetchResult<Row> {
   capped: boolean;
 }
 
+/** What a `from-selection` read returned: the rows, plus the ticks behind them. */
+interface SelectionFetchResult<Row> extends FetchResult<Row> {
+  /** How many entities were ticked, and so how many requests were issued. */
+  requested: number;
+  /** The ticked entities that could not be read. */
+  missing: SelectionTarget[];
+  /** Rows dropped as duplicates of a row another tick already produced. */
+  duplicates: number;
+}
+
 /**
  * The subset of the `useOktaApi` facade the Export tab consumes. Declared
  * structurally so the full facade object is assignable without re-deriving its
@@ -58,6 +72,15 @@ export interface ExportTabApi {
     resolvedEndpoint: string,
     onPage?: (rowsSoFar: number) => void,
   ) => Promise<FetchResult<Row>>;
+  /**
+   * Read a `from-selection` export: one scheduler-routed request per ticked
+   * entity, folded into rows plus the ticks that could not be read.
+   */
+  fetchSelectionExportRows: <Row>(
+    descriptor: EntityExport<Row>,
+    basket: SelectionBasket,
+    onProgress?: (rowsSoFar: number) => void,
+  ) => Promise<SelectionFetchResult<Row>>;
   /** Probe the first page for the live match-count. */
   countExportRows: <Row>(
     descriptor: EntityExport<Row>,
@@ -70,6 +93,7 @@ export interface ExportTabApi {
     enabledColumnIds: string[];
     contextLabel?: string;
     resolution?: CountResolution;
+    selection?: { requested: number; missing: number };
   }) => Promise<void>;
 }
 
@@ -176,6 +200,28 @@ export interface UseExportTab {
   hasConnectedTab: boolean;
 
   /**
+   * How many entities are ticked for a `from-selection` descriptor — the exact
+   * number of rows-worth of entities this export will read, known before a
+   * single request. `null` for every other scoping mode: an export that is not
+   * selection-scoped has no tick count, and absent is not zero.
+   */
+  selectionCount: number | null;
+  /** The plural noun for those ticked entities (`'users'`), or `null`. */
+  selectionLabel: string | null;
+  /**
+   * The shortfall of the last `from-selection` read: how many ticks were issued
+   * and how many of them could not be read. `null` until a read has happened,
+   * and `null` when every tick resolved.
+   *
+   * It does **not** block the download. The rows that were read are true rows
+   * the reader ticked, so withholding them would answer a question nobody asked;
+   * instead the shortfall is stated here and stamped into the filename
+   * (`…-5-ticked-2-missing-….csv`), so the reader knows what the file is before
+   * they open it.
+   */
+  selectionShortfall: { requested: number; missing: number } | null;
+
+  /**
    * For a snapshot-sourced descriptor, whether its answer may be published —
    * `null` for every endpoint descriptor.
    *
@@ -229,9 +275,23 @@ export function useExportTab({
   const [capped, setCapped] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [selectionShortfall, setSelectionShortfall] = useState<{
+    requested: number;
+    missing: number;
+  } | null>(null);
 
-  const descriptors = useMemo(() => listDescriptors(registry), [registry]);
+  // The basket decides what is on offer: a from-selection descriptor is listed
+  // only while its partition holds something, so an export of nothing is absent
+  // rather than a disabled row.
+  const { basket } = useSelection();
+  const descriptors = useMemo(() => listDescriptors(registry, basket), [registry, basket]);
   const descriptor = selectedId ? (registry[selectedId] ?? null) : null;
+
+  const selectionContext = descriptor ? selectionContextOf(descriptor) : null;
+  const selectionRefs = useMemo(
+    () => (descriptor && selectionContext ? selectionRefsFor(descriptor, basket) : []),
+    [descriptor, selectionContext, basket],
+  );
 
   const snapshotSource = descriptor?.source?.kind === 'snapshot' ? descriptor.source : null;
 
@@ -278,6 +338,7 @@ export function useExportTab({
       setCapped(false);
       setActivePresetId(null);
       setMatchCount(null);
+      setSelectionShortfall(null);
       onError(null);
     },
     [registry, onError],
@@ -308,8 +369,19 @@ export function useExportTab({
     setPreviewRows(null);
     setActivePresetId(null);
     setMatchCount(null);
+    setSelectionShortfall(null);
     onError(null);
   }, [onError]);
+
+  // Unticking the last entity of an accepted kind removes the export itself, so
+  // the tab leaves the configure phase rather than rendering a control that
+  // cannot produce a file.
+  useEffect(() => {
+    if (phase !== 'configure') return;
+    if (!selectionContext) return;
+    if (selectionRefs.length > 0) return;
+    backToPick();
+  }, [phase, selectionContext, selectionRefs.length, backToPick]);
 
   const toggleColumn = useCallback((id: string) => {
     setEnabledColumnIds((prev) => {
@@ -360,7 +432,14 @@ export function useExportTab({
       setMatchCount(null);
       return;
     }
-    if (!descriptor || descriptor.filter.kind === 'none') {
+    // A from-selection export has no filter box and no whole-org endpoint to
+    // probe: the only honest pre-download figure is the tick count, which is
+    // already known without a request.
+    if (!descriptor || descriptor.context.kind === 'from-selection') {
+      setMatchCount(null);
+      return;
+    }
+    if (descriptor.filter.kind === 'none') {
       setMatchCount(null);
       return;
     }
@@ -420,17 +499,44 @@ export function useExportTab({
     [remove],
   );
 
+  // The last from-selection read's shape, for `download` to stamp into the
+  // filename. A ref, not state: `download` may reuse preview rows fetched in an
+  // earlier render and must still name the cohort that produced them.
+  const lastSelectionRef = useRef<{ requested: number; missing: number } | null>(null);
+
   const fetchRows = useCallback(
     async (target: EntityExport): Promise<unknown[]> => {
       // The snapshot arm: no endpoint, no request, nothing to wait for.
       // `snapshotResult` is already computed; this publishes it as the preview.
       if (snapshotResult) {
+        lastSelectionRef.current = null;
         setPreviewRows(snapshotResult.rows);
         setFetched(snapshotResult.rows.length + snapshotResult.dropped);
         setDropped(snapshotResult.dropped);
         setCapped(false);
         return snapshotResult.rows;
       }
+      // The from-selection arm: one request per ticked entity, fanned out by the
+      // engine over the scheduler. `runOperation` owns its own progress
+      // lifecycle, so the tab does not start a second one.
+      if (target.context.kind === 'from-selection') {
+        const result = await api.fetchSelectionExportRows(target, basket);
+        setPreviewRows(result.rows);
+        setFetched(result.fetched);
+        setDropped(result.dropped);
+        setCapped(result.capped);
+        lastSelectionRef.current = {
+          requested: result.requested,
+          missing: result.missing.length,
+        };
+        setSelectionShortfall(
+          result.missing.length > 0
+            ? { requested: result.requested, missing: result.missing.length }
+            : null,
+        );
+        return result.rows;
+      }
+      lastSelectionRef.current = null;
       const endpoint = buildExportEndpoint(descriptor as EntityExport, {
         contextId: contextId ?? undefined,
         filterText,
@@ -450,6 +556,7 @@ export function useExportTab({
     [
       descriptor,
       snapshotResult,
+      basket,
       contextId,
       filterText,
       api,
@@ -486,6 +593,9 @@ export function useExportTab({
         // Carried through so the engine can force the completeness column and
         // mark the filename. Undefined for every endpoint descriptor.
         resolution: snapshotResult?.resolution,
+        // Names the cohort in the filename, and stamps the shortfall on its face
+        // when a tick could not be read. Undefined for every other scoping mode.
+        selection: lastSelectionRef.current ?? undefined,
       });
       await saveLastUsed(orderedEnabledIds);
     } catch (error) {
@@ -552,6 +662,10 @@ export function useExportTab({
 
     canExport,
     hasConnectedTab,
+
+    selectionCount: selectionContext ? selectionRefs.length : null,
+    selectionLabel: selectionContext?.label ?? null,
+    selectionShortfall,
 
     snapshotStatus: snapshotSource ? (snapshotResult?.resolution.status ?? 'unavailable') : null,
     snapshotNote: snapshotSource

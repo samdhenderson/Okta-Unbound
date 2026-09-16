@@ -129,12 +129,17 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
 
     closeUndo();
     if (outcome.kind === 'undone') {
+      // The unit comes from the outcome, not from this sentence: a single-user
+      // undo restores attributes on one person, a bulk undo restores one
+      // attribute on many people, and "Restored 12 attributes" over twelve
+      // people is simply wrong (`docs/claims.md`).
+      const noun = `${outcome.unit}${outcome.restored === 1 ? '' : 's'}`;
       setNotice({
         type: 'success',
         text:
           outcome.skipped > 0
-            ? `Restored ${outcome.restored} attribute${outcome.restored === 1 ? '' : 's'}; ${outcome.skipped} had no captured previous value and were left unchanged.`
-            : `Restored ${outcome.restored} attribute${outcome.restored === 1 ? '' : 's'}.`,
+            ? `Restored ${outcome.restored} ${noun}; ${outcome.skipped} had no captured previous value and were left unchanged.`
+            : `Restored ${outcome.restored} ${noun}.`,
       });
     } else {
       setNotice({

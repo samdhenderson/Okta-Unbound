@@ -18,7 +18,9 @@ import type {
   UndoAction,
   UndoActionMetadata,
   UndoHistory,
+  BulkProfileUserCapture,
   BulkRemoveUsersMetadata,
+  BulkUpdateUserProfileMetadata,
   BulkUserInfo,
   CapturedAttribute,
   UpdateUserProfileMetadata,
@@ -45,6 +47,35 @@ export const MAX_CAPTURED_VALUE_CHARS = 1024;
  * entry names every attribute touched — but are marked unrestorable.
  */
 export const MAX_CAPTURED_ATTRIBUTES = 25;
+
+/**
+ * Longest previous value, in characters, captured for **one user of a bulk run**.
+ *
+ * Tighter than {@link MAX_CAPTURED_VALUE_CHARS} because a bulk run multiplies it
+ * by the cohort. The attributes this verb offers are free-text scalars —
+ * department, title, cost centre — and a prior value longer than this is dropped
+ * rather than truncated, exactly as the single-user policy drops one: that user
+ * is then marked unrestorable and the run says so.
+ */
+export const MAX_CAPTURED_BULK_VALUE_CHARS = 256;
+
+/**
+ * Most users whose prior value one bulk profile run will capture.
+ *
+ * Derived, not chosen by feel. `chrome.storage.local` is a shared quota this
+ * extension does not raise (there is no `unlimitedStorage` permission), and the
+ * history holds up to {@link MAX_UNDO_SIZE} entries, every one of which could be
+ * a full bulk run. At worst a captured user costs an id plus a value bounded by
+ * {@link MAX_CAPTURED_BULK_VALUE_CHARS} plus JSON overhead — about 360 bytes —
+ * so 50 entries x 100 users is roughly 1.8 MB, a share of the quota this feature
+ * can take without evicting the caches that sit beside it.
+ *
+ * This is a **capture** bound, separate from the run surface's `RUN_WRITE_CAP`.
+ * A cohort past it makes the run refuse whole before writing anything: writing
+ * un-undoably while the history row offers an undo is the confidently-wrong
+ * claim `docs/claims.md` forbids.
+ */
+export const MAX_CAPTURED_COHORT = 100;
 
 /** How many attribute names a profile-update description lists before eliding. */
 const DESCRIPTION_NAME_LIMIT = 3;
@@ -315,6 +346,104 @@ export async function logProfileUpdateAction(
     options.undoOfActionId,
     options.originalAttributeCount,
   );
+
+  return logAction(description, metadata, options.status ?? 'completed');
+}
+
+/**
+ * One user's prior value, as the caller holds it before the capture policy runs.
+ */
+export interface BulkProfileChange {
+  /** The user's Okta id. */
+  userId: string;
+  /** The value the attribute held before the run, untouched. */
+  beforeRaw: unknown;
+  /** That same value, stringified with the UI's `toDisplay`. */
+  beforeDisplay: string;
+}
+
+/**
+ * Apply the bulk capture policy across one run's cohort.
+ *
+ * @param changes - One entry per user whose write Okta confirmed.
+ * @returns One {@link BulkProfileUserCapture} per change, in order. None are
+ * dropped: a user whose prior value exceeded
+ * {@link MAX_CAPTURED_BULK_VALUE_CHARS} is recorded as unrestorable, so the
+ * count of people the run touched stays whole.
+ * @throws When `changes` is longer than {@link MAX_CAPTURED_COHORT}. The caller
+ * is expected to refuse at preflight; this is the backstop that keeps an
+ * unbounded cohort out of storage even if a caller forgets.
+ */
+export function captureBulkProfileUsers(
+  changes: readonly BulkProfileChange[],
+): BulkProfileUserCapture[] {
+  if (changes.length > MAX_CAPTURED_COHORT) {
+    // Count only — ids and values are never part of a thrown message.
+    throw new Error(
+      `Refusing to capture ${changes.length} users; ${MAX_CAPTURED_COHORT} is the most one bulk entry holds`,
+    );
+  }
+
+  return changes.map((change) =>
+    change.beforeDisplay.length > MAX_CAPTURED_BULK_VALUE_CHARS
+      ? { userId: change.userId, restorable: false, omitted: 'too-large' as const }
+      : // `null`, never `undefined`, for an attribute that was unset: `undefined`
+        // disappears from the JSON patch, so the restoring write would leave the
+        // new value in place while reporting the attribute restored. `null` is
+        // how Okta is told to clear it.
+        { userId: change.userId, beforeRaw: change.beforeRaw ?? null, restorable: true },
+  );
+}
+
+/** Options for {@link logBulkProfileUpdateAction}. */
+export interface BulkProfileUpdateLogOptions {
+  /** Ids of the users whose write came back `'unknown'`. Defaults to none. */
+  unconfirmedUserIds?: string[];
+  /** Id of the entry this run undoes, when it is an undo. */
+  undoOfActionId?: string;
+  /** Outcome to record. Defaults to `'completed'`. */
+  status?: UndoAction['status'];
+}
+
+/**
+ * Log one run of the bulk profile-set verb, capturing prior values so the run
+ * can later be put back.
+ *
+ * @param attributeName - The attribute's bare Okta name.
+ * @param attributeLabel - Its human label at run time.
+ * @param afterDisplay - The value the run set, stringified, or `undefined` for
+ * an undo entry, whose users each got their own prior value back.
+ * @param changes - One entry per **confirmed** write; the capture policy is
+ * applied here so no caller can persist an unbounded cohort by forgetting to.
+ * @param options - See {@link BulkProfileUpdateLogOptions}.
+ * @returns The stored {@link UndoAction}.
+ * @remarks Profile values are tenant PII: persisted within the caps above, never
+ * emitted to the console. The description counts people rather than naming them.
+ */
+export async function logBulkProfileUpdateAction(
+  attributeName: string,
+  attributeLabel: string,
+  afterDisplay: string | undefined,
+  changes: readonly BulkProfileChange[],
+  options: BulkProfileUpdateLogOptions = {},
+): Promise<UndoAction> {
+  const users = captureBulkProfileUsers(changes);
+  const unconfirmedUserIds = options.unconfirmedUserIds ?? [];
+
+  const metadata: BulkUpdateUserProfileMetadata = {
+    type: 'BULK_UPDATE_USER_PROFILE',
+    attributeName,
+    attributeLabel,
+    afterDisplay,
+    users,
+    unconfirmedUserIds,
+    undoOfActionId: options.undoOfActionId,
+  };
+
+  const people = `${users.length} user${users.length !== 1 ? 's' : ''}`;
+  const description = options.undoOfActionId
+    ? `Restored ${attributeLabel} on ${people}`
+    : `Set ${attributeLabel} on ${people}`;
 
   return logAction(description, metadata, options.status ?? 'completed');
 }

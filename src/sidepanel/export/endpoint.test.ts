@@ -5,7 +5,10 @@
  * Covers query assembly from `defaultQuery`, the optional raw filter passthrough
  * (URL-encoded, trimmed, omitted when blank, never appended for `filter.kind:
  * 'none'`), and the `search-to-select` path that builds its endpoint from the
- * chosen context id (and throws when that id is missing).
+ * chosen context id (and throws when that id is missing), and the
+ * `from-selection` path that builds one endpoint per ticked entity from the
+ * context's own query — never the descriptor's `defaultQuery`, and never the
+ * filter box.
  */
 import { describe, it, expect } from 'vitest';
 import { buildExportEndpoint } from './endpoint';
@@ -46,6 +49,29 @@ function searchToSelect(): EntityExport {
     defaultQuery: { limit: 200 },
     schema: oktaUserListItemSchema,
     filter: { kind: 'none' },
+    columnCatalog: [],
+  };
+}
+
+/** A minimal from-selection descriptor fetching one ticked user per request. */
+function fromSelection(rows: 'entity' | 'list'): EntityExport {
+  return {
+    id: 'users-selected',
+    displayName: 'Selected Users',
+    icon: 'user',
+    description: '',
+    context: {
+      kind: 'from-selection',
+      kinds: ['user'],
+      label: 'users',
+      rows,
+      endpoint: (ref) => `/api/v1/users/${ref.id}`,
+      query: rows === 'list' ? { limit: 200 } : undefined,
+    },
+    // Deliberately non-empty: a from-selection request must ignore it.
+    defaultQuery: { limit: 200, expand: 'stats' },
+    schema: oktaUserListItemSchema,
+    filter: searchFilter,
     columnCatalog: [],
   };
 }
@@ -93,5 +119,34 @@ describe('buildExportEndpoint search-to-select', () => {
 
   it('throws when the required context id is missing', () => {
     expect(() => buildExportEndpoint(searchToSelect())).toThrow(/requires a selected Group/);
+  });
+});
+
+describe('buildExportEndpoint from-selection', () => {
+  it('builds the endpoint from the ticked entity, with no query when the context sets none', () => {
+    const url = buildExportEndpoint(fromSelection('entity'), {
+      selectionRef: { kind: 'user', id: '00uFAKE1' },
+    });
+    // `defaultQuery` belongs to the whole-org walk: a single-entity GET takes no `limit`.
+    expect(url).toBe('/api/v1/users/00uFAKE1');
+  });
+
+  it('uses the context query rather than the descriptor defaultQuery', () => {
+    const url = buildExportEndpoint(fromSelection('list'), {
+      selectionRef: { kind: 'user', id: '00uFAKE1' },
+    });
+    expect(url).toBe('/api/v1/users/00uFAKE1?limit=200');
+  });
+
+  it('never appends the filter box, so the file cannot hold fewer rows than were ticked', () => {
+    const url = buildExportEndpoint(fromSelection('entity'), {
+      selectionRef: { kind: 'user', id: '00uFAKE1' },
+      filterText: 'status eq "ACTIVE"',
+    });
+    expect(url).toBe('/api/v1/users/00uFAKE1');
+  });
+
+  it('throws when no ticked entity is supplied', () => {
+    expect(() => buildExportEndpoint(fromSelection('entity'))).toThrow(/requires a ticked users/);
   });
 });

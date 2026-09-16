@@ -17,7 +17,8 @@ export type ActionType =
   | 'ACTIVATE_RULE'
   | 'DEACTIVATE_RULE'
   | 'CONSOLIDATE_RULE'
-  | 'UPDATE_USER_PROFILE';
+  | 'UPDATE_USER_PROFILE'
+  | 'BULK_UPDATE_USER_PROFILE';
 
 /** A single recorded action in the history. */
 export interface UndoAction {
@@ -51,7 +52,8 @@ export type UndoActionMetadata =
   | ActivateRuleMetadata
   | DeactivateRuleMetadata
   | ConsolidateRuleMetadata
-  | UpdateUserProfileMetadata;
+  | UpdateUserProfileMetadata
+  | BulkUpdateUserProfileMetadata;
 
 /** Metadata for removing a single user from a group. */
 export interface RemoveUserMetadata {
@@ -193,6 +195,83 @@ export interface UpdateUserProfileMetadata {
   userName: string;
   /** Every attribute the write touched, in the order the modal listed them. */
   changes: CapturedAttribute[];
+  /**
+   * Set when this entry *is* an undo of an earlier one, naming that entry. Undo
+   * is a forward write, so it gets its own entry rather than erasing the
+   * original.
+   */
+  undoOfActionId?: string;
+}
+
+/**
+ * One user's share of a bulk profile write: the identifier and the prior value,
+ * and nothing else.
+ *
+ * Deliberately narrower than {@link CapturedAttribute}. A bulk run sets **one**
+ * attribute, so the attribute's name, label and new value are facts about the
+ * run and live once on {@link BulkUpdateUserProfileMetadata} rather than once per
+ * user. Neither the login nor the display name is kept: the cohort can reach a
+ * hundred people, `chrome.storage.local` is plaintext, and an id plus a prior
+ * value is everything the restoring write needs (`docs/security.md`).
+ *
+ * The prior value is stored **once**, as `beforeRaw`. Its display form is
+ * `toDisplay(beforeRaw)`, derived rather than duplicated, which halves what a
+ * hundred-user entry costs at rest.
+ */
+export interface BulkProfileUserCapture {
+  /** The user's Okta id. */
+  userId: string;
+  /**
+   * The value the attribute held before the run. Absent whenever `omitted` is
+   * set — not an empty string, which would be indistinguishable from a genuinely
+   * empty prior value.
+   */
+  beforeRaw?: unknown;
+  /** `false` when prior state was not captured faithfully; no restore is offered for this user. */
+  restorable: boolean;
+  /** Why prior state was not captured. Present iff `restorable` is `false`. */
+  omitted?: CaptureOmission;
+}
+
+/**
+ * Metadata for one **run** of the bulk profile-set verb — one entry per run, not
+ * one per user.
+ *
+ * A run sets a single attribute to a single value across a cohort, so the entry
+ * states that once and carries the per-user prior values beside it. The cohort is
+ * bounded by `MAX_CAPTURED_COHORT` (`shared/undoManager`): a run over more than
+ * that refuses before writing anything, rather than proceeding un-undoably while
+ * the history row claims otherwise.
+ *
+ * `users` holds only the writes Okta **confirmed**. A write whose outcome came
+ * back `'unknown'` may or may not have applied, so its user is named in
+ * {@link unconfirmedUserIds} and no restore is offered for it — undoing a write
+ * that never landed would change a value nobody chose to change.
+ */
+export interface BulkUpdateUserProfileMetadata {
+  type: 'BULK_UPDATE_USER_PROFILE';
+  /** The attribute's bare Okta name — what the restoring write patches. */
+  attributeName: string;
+  /** Its human label at run time, for the history row. */
+  attributeLabel: string;
+  /**
+   * The value the run set, stringified. This is what a drift check compares
+   * against.
+   *
+   * **Absent on an undo entry.** A restoring run puts each user's own prior
+   * value back, so there is no single value it set — and with nothing for a
+   * drift check to compare against, such an entry records what happened and
+   * offers no undo of its own.
+   */
+  afterDisplay?: string;
+  /** One entry per user whose write Okta confirmed, in run order. */
+  users: BulkProfileUserCapture[];
+  /**
+   * Ids of the users whose write came back `'unknown'`. Recorded so the run is
+   * auditable in full; never restored, because whether the write applied is not
+   * a thing this app knows.
+   */
+  unconfirmedUserIds: string[];
   /**
    * Set when this entry *is* an undo of an earlier one, naming that entry. Undo
    * is a forward write, so it gets its own entry rather than erasing the

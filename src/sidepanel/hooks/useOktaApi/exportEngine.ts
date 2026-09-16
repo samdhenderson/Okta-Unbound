@@ -14,6 +14,11 @@
  * descriptor's `partial` verdict force-includes the completeness column and marks
  * the filename. Every cell goes through `escapeCSV`.
  *
+ * A `from-selection` descriptor is read by `fetchSelectionRows`: one request per
+ * ticked entity, fanned out through `coreApi.runOperation` so the scheduler owns
+ * the concurrency, and folded back by
+ * {@link module:sidepanel/export/fromSelection.collectSelectionRows}.
+ *
  * @see {@link module:sidepanel/export/types} for the descriptor contract.
  */
 
@@ -21,6 +26,16 @@ import type { CoreApi } from './core';
 import type { AuditLogEntry } from './types';
 import type { EntityExport, CellValue } from '@/sidepanel/export/types';
 import type { CountResolution } from '@/sidepanel/components/home/orgFigures';
+import type { SelectionBasket } from '@/sidepanel/selection/selectionStore';
+import {
+  buildSelectionRequests,
+  collectSelectionRows,
+  parseSelectionEntity,
+  type SelectionOutcome,
+  type SelectionRequest,
+  type SelectionRowsResult,
+} from '@/sidepanel/export/fromSelection';
+import { OperationCancelledError } from '@/shared/scheduler/cancellation';
 import { parseNextLink, nextPageUrl } from '@/shared/utils/oktaPagination';
 import { openingWalkEstimate, refinedWalkEstimate } from '@/shared/scheduler/planEstimate';
 import { parseOktaList } from '@/shared/schemas/okta';
@@ -37,6 +52,16 @@ const log = createLogger('useOktaApi');
 
 /** Default hard cap on rows fetched per export when a descriptor sets no `maxRows`. */
 const DEFAULT_MAX_ROWS = 50_000;
+
+/**
+ * The two statuses that mean a ticked entity is gone rather than unreadable.
+ *
+ * Only these are folded into {@link SelectionRowsResult.missing}. Every other
+ * failure — 401, 403, 429, a transport error — says nothing about the entity and
+ * fails the whole export, because a CSV silently shaped by an expired session is
+ * the confidently-wrong answer `docs/claims.md` forbids.
+ */
+const ENTITY_GONE_STATUSES: readonly number[] = [404, 410];
 
 /** Result of a paginated export read. */
 export interface FetchAllResult<Row> {
@@ -74,13 +99,29 @@ export interface RunExportArgs<Row> {
    * filename `-partial`. Omitted for endpoint descriptors.
    */
   resolution?: CountResolution;
+  /**
+   * For a `from-selection` descriptor, how many entities were ticked and how
+   * many of them could not be fetched. Marks the filename — see
+   * {@link createExportEngineOperations}. Omitted for every other scoping mode.
+   */
+  selection?: { requested: number; missing: number };
+}
+
+/** What a `from-selection` export read: the rows, and everything it could not reach. */
+export interface SelectionFetchResult<Row> extends SelectionRowsResult<Row> {
+  /** Total raw rows the server returned across every tick (before validation). */
+  fetched: number;
+  /** Rows that failed schema validation and were skipped. */
+  dropped: number;
+  /** Whether the `maxRows` cap was hit before every tick was read. */
+  capped: boolean;
 }
 
 /**
  * Build the export-engine operations bound to a {@link CoreApi} transport.
  *
  * @param coreApi - Shared transport surface (scheduler-routed requests + audit).
- * @returns `{ fetchAllRows, countRows, runExport }`.
+ * @returns `{ fetchAllRows, fetchSelectionRows, countRows, runExport }`.
  */
 export function createExportEngineOperations(coreApi: CoreApi) {
   /**
@@ -184,12 +225,144 @@ export function createExportEngineOperations(coreApi: CoreApi) {
   };
 
   /**
+   * Read a `from-selection` export: one request per ticked entity, in the
+   * basket's pick order, over the rate-limited fan-out.
+   *
+   * Every request goes through `coreApi.runOperation`, so the scheduler bounds
+   * the concurrency, the activity bar carries the exact cost up front (the item
+   * list is in hand — nothing is estimated), and cancellation is honoured
+   * between ticks. A `rows: 'list'` tick walks its own `Link` header.
+   *
+   * **A ticked entity that is gone is counted, never dropped.** A 404/410 (or a
+   * response that fails the descriptor's zod schema) resolves that tick as
+   * {@link SelectionOutcome} `missing`; any other failure throws, because a
+   * smaller CSV produced by an expired session would be a confidently-wrong
+   * answer rather than a shortfall.
+   *
+   * @param descriptor - A `from-selection` descriptor.
+   * @param basket - The current selection basket.
+   * @param onProgress - Optional callback with the running row count.
+   * @returns The de-duplicated rows, how many ticks were requested, and which of
+   *   them could not be read.
+   * @throws {OperationCancelledError} If the operation was cancelled.
+   */
+  const fetchSelectionRows = async <Row>(
+    descriptor: EntityExport<Row>,
+    basket: SelectionBasket,
+    onProgress?: (rowsSoFar: number) => void,
+  ): Promise<SelectionFetchResult<Row>> => {
+    const requests = buildSelectionRequests(descriptor, basket);
+    const cap = descriptor.maxRows ?? DEFAULT_MAX_ROWS;
+    const context = `EXPORT ${descriptor.id}`;
+
+    if (requests.length === 0) {
+      return {
+        rows: [],
+        requested: 0,
+        missing: [],
+        duplicates: 0,
+        fetched: 0,
+        dropped: 0,
+        capped: false,
+      };
+    }
+
+    let fetched = 0;
+    let dropped = 0;
+    let capped = false;
+    let rowsSoFar = 0;
+
+    const batch = await coreApi.runOperation<SelectionRequest, SelectionOutcome<Row>>(
+      `Export: ${descriptor.displayName}`,
+      requests,
+      async (request, _index, planId) => {
+        coreApi.checkCancelled();
+        const rows: Row[] = [];
+        let nextUrl: string | null = request.endpoint;
+
+        while (nextUrl) {
+          const response = await coreApi.makeApiRequest(nextUrl, {
+            method: 'GET',
+            priority: 'low',
+            reason: `Export: ${descriptor.displayName}`,
+            planId,
+          });
+
+          if (!response.success) {
+            if (!ENTITY_GONE_STATUSES.includes(response.status)) {
+              throw new Error(response.error || `Export fetch failed (${descriptor.id})`);
+            }
+            // Identifier + outcome only; no response body, no profile fields.
+            log.warn('Ticked entity is gone; counted as missing', {
+              entity: descriptor.id,
+              kind: request.ref.kind,
+              id: request.ref.id,
+              status: response.status,
+            });
+            return { status: 'missing', ref: request.ref };
+          }
+
+          if (request.rows === 'entity') {
+            fetched += 1;
+            const row = parseSelectionEntity(descriptor, response.data);
+            if (!row) {
+              dropped += 1;
+              return { status: 'missing', ref: request.ref };
+            }
+            rows.push(row);
+            break;
+          }
+
+          const rawLength = Array.isArray(response.data) ? response.data.length : 0;
+          fetched += rawLength;
+          const page = parseOktaList(descriptor.schema, response.data, context) as Row[];
+          dropped += rawLength - page.length;
+          rows.push(...page);
+
+          if (rows.length >= cap) {
+            capped = true;
+            break;
+          }
+          // Guarded on the RAW page length, so an all-malformed page still advances.
+          nextUrl = nextPageUrl(nextUrl, response.headers?.link, rawLength);
+          coreApi.checkCancelled();
+        }
+
+        rowsSoFar += rows.length;
+        onProgress?.(rowsSoFar);
+        return { status: 'rows', ref: request.ref, rows };
+      },
+      {
+        // Exact, not estimated: one request per tick, and a list tick's extra
+        // pages refine nothing the reader would act on.
+        plan: { endpoint: requests[0].endpoint, method: 'GET', requestsPerItem: 1 },
+        message: (progress) =>
+          `Read ${progress.completed} of ${progress.total} ticked ${descriptor.context.kind === 'from-selection' ? descriptor.context.label : 'entities'}…`,
+      },
+    );
+
+    if (batch.cancelled) throw new OperationCancelledError();
+    const rejected = batch.results.find((result) => result.status === 'rejected');
+    if (rejected) {
+      throw rejected.error instanceof Error ? rejected.error : new Error(String(rejected.error));
+    }
+
+    const outcomes = batch.results.flatMap((result) => (result.value ? [result.value] : []));
+    const collected = collectSelectionRows(descriptor, outcomes);
+    if (collected.rows.length > cap) {
+      collected.rows.length = cap;
+      capped = true;
+    }
+    return { ...collected, fetched, dropped, capped };
+  };
+
+  /**
    * Project rows through the enabled columns, download the CSV, and audit it.
    *
    * @param args - Descriptor, fetched rows, enabled column ids, optional label.
    */
   const runExport = async <Row>(args: RunExportArgs<Row>): Promise<void> => {
-    const { descriptor, rows, enabledColumnIds, contextLabel, resolution } = args;
+    const { descriptor, rows, enabledColumnIds, contextLabel, resolution, selection } = args;
     const startTime = Date.now();
 
     // When a snapshot-sourced answer is a floor, the column carrying why it is a
@@ -216,12 +389,22 @@ export function createExportEngineOperations(coreApi: CoreApi) {
     // Identifiable before it is opened: a floor and a total must not share a
     // filename in a downloads folder.
     const partialMarker = isPartial ? '-partial' : '';
-    downloadCSV(csv, `${stem}-${descriptor.id}${partialMarker}-${getDateForFilename()}.csv`);
+    // A selection-scoped file names the cohort it is, and says on its face when
+    // it is short of it: the shortfall does not block the download (the rows
+    // that were read are true rows the reader ticked), so the filename is what
+    // guarantees the reader knows before they open it.
+    const selectionMarker = selection
+      ? `-${selection.requested}-ticked${selection.missing > 0 ? `-${selection.missing}-missing` : ''}`
+      : '';
+    downloadCSV(
+      csv,
+      `${stem}-${descriptor.id}${selectionMarker}${partialMarker}-${getDateForFilename()}.csv`,
+    );
 
     await logExportAudit(coreApi, descriptor, rows.length, startTime);
   };
 
-  return { fetchAllRows, countRows, runExport };
+  return { fetchAllRows, fetchSelectionRows, countRows, runExport };
 }
 
 /**
