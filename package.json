@@ -50,6 +50,7 @@
     "ad:draft": "npm --prefix reel run ad:draft",
     "ad:studio": "npm --prefix reel run ad:studio",
     "ad:look": "node .storybook/scripts/reel/ad-look.mjs",
+    "ad:shots": "node .storybook/scripts/reel/store-shots.mjs",
     "sfx": "npm --prefix reel run sfx",
     "sfx:check": "npm --prefix reel run sfx:check",
     "storybook": "node .storybook/scripts/gen-doc-pages.mjs && storybook dev -p 6006",
