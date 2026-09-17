@@ -69,7 +69,8 @@ function comparisonState(): UserComparisonState {
     causes: undefined,
     attributeParity: { rows: [], hiddenRows: [], hiddenDifferences: 0, differenceCount: 0 },
     attributeConfig: DEFAULT_PROFILE_DISPLAY_CONFIG,
-    attributeRuleReads: {},
+    // Not computed — no rule inventory was read for this fixture.
+    attributeRuleReads: undefined,
     attributeEdit: {
       context: idleSide('context'),
       compared: idleSide('compared'),

@@ -14,7 +14,7 @@
  * `shared/rules/unevaluableReasonText`.
  *
  * An addition needs a rule to start matching and the user not to already hold
- * the group; a **removal** must clear six gates ({@link removalEffect}), so that
+ * the group; a **removal** must clear seven gates ({@link removalEffect}), so that
  * "we could not evaluate that other rule" is never read as "that other rule does
  * not hold them".
  *
@@ -27,10 +27,14 @@
  * under-reports, a surface may render what a cascade holds but never its absence
  * — including as a count.
  *
- * Known gaps behind a prediction: a `MembershipRule` carries no exclusion list
- * (a cache-served `FormattedRule` drops `conditions.people`), so this can
- * over-predict; `ruleEvaluator` reimplements a documented subset of Okta EL; and
- * rule application is asynchronous.
+ * Exclusion lists are consulted ({@link isUserExcluded}, both rule shapes): a
+ * rule that names this user — or a group they are in — never placed them, so its
+ * verdict moving predicts nothing about them (D-126).
+ *
+ * Two known gaps behind a prediction remain, both open product questions rather
+ * than engine bugs: `ruleEvaluator` reimplements a documented subset of Okta EL,
+ * not Okta EL; and rule application is asynchronous, so even a correct prediction
+ * describes a state Okta has not reached yet.
  *
  * @see {@link module:shared/membership/ruleImpact} — the rule-centric mirror of the removal test.
  * @see {@link module:sidepanel/components/users/comparison/accessCause} — the "why does this user NOT have it" seam.
@@ -52,6 +56,7 @@ import {
   type LeafClauseNode,
 } from '../rules/explainExpression';
 import { matchSafeRegex } from '../rules/safeRegex';
+import { isUserExcluded } from '../utils/membershipAnalysis';
 import { groupContextOf } from './groupContext';
 import { conditionExpressionOf } from './ruleExpression';
 import {
@@ -157,6 +162,12 @@ interface RuleEvaluation {
   /** The post-draft verdict, kept so the blocking-rule test needs no re-evaluation. */
   readonly after: RuleMatchResult;
   readonly targetGroupIds: readonly string[];
+  /**
+   * Whether this rule's exclusion lists name the user, by either route. Computed
+   * once here because the source `MembershipRule` does not survive into the group
+   * pass, and it is a fact about the rule, not about the draft.
+   */
+  readonly excludesUser: boolean;
 }
 
 /**
@@ -180,6 +191,9 @@ function evaluateRule(
   return {
     after,
     targetGroupIds,
+    // The shared predicate, which reads both rule shapes and both exclusion
+    // routes — never a local read of `conditions.people`.
+    excludesUser: isUserExcluded(rule, user.id, context),
     effect: {
       ruleId: rule.id,
       ruleName: rule.name,
@@ -256,7 +270,11 @@ function predicted(
  * 1. The user already holds the group → nothing is emitted (checked first: it is
  *    a fact, while `rule-inactive` is a hedge).
  * 2. No ACTIVE rule among the candidates → `rule-inactive`.
- * 3. Otherwise → `added`.
+ * 3. Every remaining candidate excludes the user → `rule-excludes-user`. A rule
+ *    that names them (or a group they are in) never places them, so its starting
+ *    to match is not a gain; the engine withholds rather than asserting the
+ *    opposite, since "Okta would place them elsewhere" is not a claim this makes.
+ * 4. Otherwise → `added`, attributed to the candidates that can actually place them.
  *
  * There is no `app-mastered-group` gate here, and it is a known gap: a group's
  * `type` reaches this module only on a `GroupMembership`, so for an unheld group
@@ -272,37 +290,43 @@ function additionEffect(
   const active = candidates.filter((candidate) => candidate.effect.active);
   if (active.length === 0) return withheld(groupId, candidates, context, 'rule-inactive');
 
-  return predicted(groupId, active, context, 'added');
+  const placing = active.filter((candidate) => !candidate.excludesUser);
+  if (placing.length === 0) return withheld(groupId, active, context, 'rule-excludes-user');
+
+  return predicted(groupId, placing, context, 'added');
 }
 
 /**
  * What a set of `stops-matching` rules does to one group the user holds — the
  * user-centric mirror of `ruleImpact.classifyGroupImpact`.
  *
- * `removed` requires all six gates to clear, and each failure names its own
+ * `removed` requires all seven gates to clear, and each failure names its own
  * reason rather than falling through to a quiet "no change":
  *
  * 1. The user does not hold the group → nothing is emitted.
  * 2. No ACTIVE rule among the candidates → `rule-inactive`.
- * 3. `APP_GROUP` → `app-mastered-group`; the application owns the roster.
- * 4. `membershipBucket(m) !== 'rule'` → `membership-not-credited-to-rule`.
- * 5. `isMembershipAttributionDeduced(m)` → `membership-attribution-deduced`. Past
- *    gate 4 the membership is rule-bucketed, but `inferred`/`ambiguous` mean the
+ * 3. Every remaining candidate excludes the user → `rule-excludes-user`; a rule
+ *    that never placed them cannot take the membership away by ceasing to match.
+ * 4. `APP_GROUP` → `app-mastered-group`; the application owns the roster.
+ * 5. `membershipBucket(m) !== 'rule'` → `membership-not-credited-to-rule`.
+ * 6. `isMembershipAttributionDeduced(m)` → `membership-attribution-deduced`. Past
+ *    gate 5 the membership is rule-bucketed, but `inferred`/`ambiguous` mean the
  *    rule was worked out rather than established, and a deduced cause cannot
  *    carry an asserted consequence. This gate asks the classifier a structural
  *    question and must keep doing so — never a badge label.
- * 6. Another ACTIVE rule targeting the group still matches the drafted user →
+ * 7. Another ACTIVE rule targeting the group still matches the drafted user →
  *    `another-active-rule-still-matches`, naming it; or one is **unevaluable**
  *    against the drafted user → `rule-unevaluable-after`, since not knowing a
  *    rule fails to hold them is not the same as knowing it does not.
  *
- * Gates 4 and 5 go through `membershipVerdict`'s classifier rather than re-reading
+ * Gates 5 and 6 go through `membershipVerdict`'s classifier rather than re-reading
  * `membershipType`/`attribution`/`provenance`, so this engine cannot predict a
  * removal for a membership the Groups pane displays as `Direct`.
  *
- * Exclusion lists are not consulted: a `FormattedRule` carries none, and where one
- * is present, counting an excluding-but-matching rule as a blocker only withholds
- * a prediction.
+ * The blocker scan at gate 7 deliberately does **not** filter excluding rules out:
+ * an excluding-but-matching rule counted as a blocker only ever withholds a
+ * removal, and withholding is the safe direction — dropping it would turn a
+ * withhold into an asserted loss, which is the opposite of what D-126 is about.
  */
 function removalEffect(
   groupId: string,
@@ -318,11 +342,16 @@ function removalEffect(
   const decline = (reason: WithheldReason, blockingRuleName?: string): GroupEffect =>
     withheld(groupId, active, context, reason, blockingRuleName);
 
+  // A rule that excludes this user never placed them, so its ceasing to match
+  // cannot be what takes the membership away.
+  const placing = active.filter((candidate) => !candidate.excludesUser);
+  if (placing.length === 0) return decline('rule-excludes-user');
+
   if (held.group.type === 'APP_GROUP') return decline('app-mastered-group');
   if (membershipBucket(held) !== 'rule') return decline('membership-not-credited-to-rule');
   if (isMembershipAttributionDeduced(held)) return decline('membership-attribution-deduced');
 
-  const stopping = new Set(active.map((candidate) => candidate.effect.ruleId));
+  const stopping = new Set(placing.map((candidate) => candidate.effect.ruleId));
   const others = context.evaluations.filter(
     (evaluation) =>
       evaluation.effect.active &&
@@ -338,7 +367,7 @@ function removalEffect(
     return decline('rule-unevaluable-after');
   }
 
-  return predicted(groupId, active, context, 'removed');
+  return predicted(groupId, placing, context, 'removed');
 }
 
 /**

@@ -82,7 +82,16 @@ interface InputProps {
   error?: string;
   /** Optional field label rendered above the input. */
   label?: string;
-  /** Accessible name for the control when no visible `label` is rendered (e.g. an inline field). */
+  /**
+   * Accessible name for a field that renders no visible `label` — an inline
+   * field, a search bar, a toolbar filter.
+   *
+   * A `label` is enough on its own: it renders a `<label htmlFor>` bound to the
+   * input, so the visible text *is* the accessible name and
+   * `getByLabelText(label)` finds the control. Reach for `ariaLabel` only in
+   * `label`'s absence — supplying both makes `aria-label` win, and the name read
+   * aloud can then drift from the text on screen.
+   */
   ariaLabel?: string;
   /** Helper text below the input, shown only when there is no `error`. */
   hint?: string;

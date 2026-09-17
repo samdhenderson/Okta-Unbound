@@ -10,9 +10,18 @@
  * The card is a {@link sidepanel/components/shared/ListRow} at `comfortable`
  * density — this row owns its interior only, never its chrome.
  *
+ * The header toggles on click via a shared `StretchedButton` overlay, so the
+ * whole row is operable by pointer *and* by keyboard; the trailing `IconButton`
+ * stays as the visible signal that the row expands. Only the `IconButton`
+ * carries `aria-expanded`/`aria-controls` and names the app, while the overlay's
+ * shorter label reads the name from `aria-describedby`, so a screen reader never
+ * hears the same string twice and only one control announces the state.
+ *
  * The select checkbox is hidden at rest and revealed on hover or `:focus-within`
  * through the shared `REVEAL_ON_HOVER` string, and drawn unconditionally while
- * ticked. No `onToggleSelect` means no checkbox at all.
+ * ticked. No `onToggleSelect` means no checkbox at all. It needs the overlay's
+ * escape hatch (`relative z-10`), as does the trailing `IconButton`, or it sits
+ * under the overlay and cannot be clicked.
  */
 import React, { memo, useCallback, useId, useState } from 'react';
 import {
@@ -23,6 +32,7 @@ import {
   LoadingSpinner,
   OpenInOktaLink,
   REVEAL_ON_HOVER,
+  StretchedButton,
 } from '../shared';
 import Icon from '../shared/Icon';
 import { useEntityQuery } from '../../cache/useEntityQuery';
@@ -106,6 +116,7 @@ const AppListItem: React.FC<AppListItemProps> = memo(
   ({ app, oktaOrigin, fetchAssignmentCounts, selected = false, onToggleSelect }) => {
     const [expanded, setExpanded] = useState(false);
     const detailsId = useId();
+    const labelId = useId();
     const toggleExpanded = useCallback(() => setExpanded((prev) => !prev), []);
 
     const label = appDisplayLabel(app);
@@ -195,13 +206,31 @@ const AppListItem: React.FC<AppListItemProps> = memo(
           </div>
         }
       >
-        <div className="flex items-start gap-3">
+        {/*
+          `relative` is the `StretchedButton` contract: the overlay stretches to
+          its nearest positioned ancestor, which must be exactly the clickable
+          region — the header, not the whole card (`ListRow`'s own `relative`
+          would include the disclosure panel).
+        */}
+        <div className="relative flex items-start gap-3">
+          <StretchedButton
+            // Shorter than the `IconButton`'s label on purpose — `describedBy`
+            // supplies the app label. No `expanded`/`controls` here: the trailing
+            // `IconButton` is the single control that announces the state.
+            label={expanded ? 'Hide details' : 'Show details'}
+            describedBy={labelId}
+            onClick={toggleExpanded}
+          />
           {/*
             Hidden at rest and revealed on hover or keyboard focus — except while
-            ticked, when it stays drawn unconditionally.
+            ticked, when it stays drawn unconditionally. `relative z-10`: a
+            sibling control must sit above the overlay in stacking order, or it
+            becomes unclickable.
           */}
           {onToggleSelect && (
-            <div className={`flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}>
+            <div
+              className={`relative z-10 flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}
+            >
               <Checkbox
                 checked={selected}
                 onChange={() => onToggleSelect(app.id)}
@@ -209,14 +238,14 @@ const AppListItem: React.FC<AppListItemProps> = memo(
               />
             </div>
           )}
-          {/*
-            No keyboard affordance on this body — activation lives on the adjacent
-            Expand/Collapse `IconButton`.
-          */}
-          <div className="press-subtle flex-1 min-w-0 cursor-pointer" onClick={toggleExpanded}>
+          {/* Plain content: activation lives on the overlay behind it. */}
+          <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-semibold text-neutral-900 truncate group-hover/item:text-primary-text transition-colors duration-(--dur-instant)">
+                <h3
+                  id={labelId}
+                  className="text-sm font-semibold text-neutral-900 truncate group-hover/item:text-primary-text transition-colors duration-(--dur-instant)"
+                >
                   {label}
                 </h3>
 
@@ -237,16 +266,17 @@ const AppListItem: React.FC<AppListItemProps> = memo(
               <div className="flex items-center gap-1 shrink-0">
                 <IconButton
                   // Names the app and stops there; disambiguating the rows that
-                  // actually share a display label is `D-107`.
+                  // actually share a display label is `D-107`. This is the one
+                  // control carrying `aria-expanded` for the row.
                   label={expanded ? `Collapse ${label}` : `Expand ${label}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleExpanded();
-                  }}
+                  onClick={toggleExpanded}
                   variant="ghost"
                   size="md"
                   expanded={expanded}
                   controls={detailsId}
+                  // `relative z-10`: a sibling control must sit above the overlay
+                  // in stacking order, or it becomes unclickable.
+                  className="relative z-10"
                 >
                   {/* Rotated rather than swapped for a `chevron-down`: the rotation animates. */}
                   <Icon

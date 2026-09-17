@@ -3,7 +3,9 @@
  * @description The Profile pane's top strip: what the pane is showing, and every
  * verb that acts on the pane as a whole.
  *
- * The summary sentence is constant; the cluster beside it has three mutually
+ * The summary sentence states what is on screen; its rule-read clause is dropped
+ * entirely when nothing consulted the rules, because `0 read by rules` is a
+ * finding and "we never asked" is not. The cluster beside it has three mutually
  * exclusive modes, because value-editing and display-customizing take over the
  * same rows:
  *
@@ -75,8 +77,13 @@ export interface UserProfilePaneHeaderProps {
   shown: number;
   /** How many distinct attributes this profile has in total. */
   total: number;
-  /** How many of the shown attributes a currently *granting* rule reads. */
-  ruleReadCount: number;
+  /**
+   * How many of the shown attributes a currently *granting* rule reads, or
+   * `undefined` when no rule was consulted — the org rule inventory or the user's
+   * memberships never arrived. The clause is then dropped from the summary
+   * sentence rather than printed as `0`, which would be a finding.
+   */
+  ruleReadCount: number | undefined;
   /**
    * The display-customization verbs and mode flag. Absent on a surface that does
    * not offer customization at all, and then the gear is not rendered.
@@ -128,7 +135,10 @@ const UserProfilePaneHeader: React.FC<UserProfilePaneHeaderProps> = ({
   // cluster do not share a line.
   <div className="flex flex-wrap items-start justify-between gap-(--sp-inline) p-(--sp-card)">
     <p className="min-w-0 flex-1 text-xs text-neutral-600 text-pretty">
-      {shown} of {total} attributes shown &middot; {ruleReadCount} read by rules that grant access
+      {shown} of {total} attributes shown
+      {ruleReadCount === undefined ? null : (
+        <> &middot; {ruleReadCount} read by rules that grant access</>
+      )}
     </p>
 
     <div className="flex shrink-0 items-center gap-(--sp-field)">

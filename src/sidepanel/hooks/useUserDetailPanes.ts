@@ -37,7 +37,7 @@ import {
   type AttributeDescriptor,
 } from '../components/users/profileAttributes';
 import { profileMastering, type ProfileMastering } from '../components/users/profileEditability';
-import { profileRuleReads } from '../components/users/profileRuleReads';
+import { profileRuleReads, type ProfileRuleReads } from '../components/users/profileRuleReads';
 import { useOktaApi } from './useOktaApi';
 import { useProfileDisplayConfig } from './useProfileDisplayConfig';
 import { useUserApps, type AppsByGroupId } from './useUserApps';
@@ -116,9 +116,15 @@ export interface UseUserDetailPanesReturn {
   updateProfileConfig: (patch: Partial<ProfileDisplayConfig>) => void;
   /**
    * Attribute Okta name → the names of the rules that read it *and* currently
-   * grant this user access. Attributes no qualifying rule reads are absent.
+   * grant this user access. Attributes no qualifying rule reads are absent from
+   * the map.
+   *
+   * `undefined` is the third value and means **not computed** — the org rule
+   * inventory has not resolved, or this user's memberships have not been read, so
+   * no rule was consulted about any attribute. `{}` would say the opposite: that
+   * every attribute was checked and no rule reads any of them.
    */
-  ruleReads: Record<string, string[]>;
+  ruleReads: ProfileRuleReads | undefined;
   /**
    * Which profile sources are attached to this user, for the editability gate.
    *
@@ -232,15 +238,19 @@ export function useUserDetailPanes({
     attributeNames,
   );
 
-  // `unresolved` and `unavailable` both mean "we cannot say", which renders as no
-  // marks at all — never as "no rule reads this attribute". An unread membership
-  // list is the same kind of "cannot say": `grantsAccess` is answered from the
+  // `unresolved` and `unavailable` collapse to one answer here, deliberately and
+  // visibly: neither can name the rules that read an attribute, and this pane has
+  // no affordance that would tell an admin the two apart. An unread membership
+  // list is the same kind of "cannot say" — `grantsAccess` is answered from the
   // group ids, so feeding it `[]` would report every rule as granting nothing.
+  //
+  // All three yield `undefined`, never `{}`: an empty map is the *finding* that no
+  // rule reads anything on this profile, and the pane counts and filters on it.
   const ruleReads = useMemo(
     () =>
       user && rules.status === 'available' && memberships
         ? profileRuleReads(rules.rules, user, memberships)
-        : {},
+        : undefined,
     [rules, user, memberships],
   );
 

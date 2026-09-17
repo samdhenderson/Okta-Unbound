@@ -224,8 +224,9 @@ function assessRule(
   groupContext: RuleGroupContext | undefined,
 ): RuleAssessment {
   // The shared predicate, not a local read of `conditions.people.users.exclude`:
-  // a cache-served `FormattedRule` drops that field, and it misses the
-  // group-exclusion route entirely.
+  // it reads both rule shapes (the raw `conditions` block and a formatted rule's
+  // `excludedUserIds`/`excludedGroupIds` carriers) and both exclusion routes, and
+  // a local read would miss the group route entirely.
   if (isUserExcluded(rule, contextUser.id, groupContext)) return { kind: 'excluded', rule };
 
   const expression = conditionExpressionOf(rule);

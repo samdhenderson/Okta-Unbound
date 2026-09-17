@@ -31,7 +31,7 @@ const meta = {
     label: { description: 'Optional field label rendered above the input.' },
     ariaLabel: {
       description:
-        'Accessible name for the control when no visible `label` is rendered (e.g. an inline field).',
+        'Accessible name for a field that renders no visible `label`. A `label` is enough on its own — it renders a `<label htmlFor>` bound to the input — so reach for `ariaLabel` only in its absence; supplying both makes `aria-label` win and the spoken name can drift from the text on screen.',
     },
     hint: { description: 'Helper text below the input, shown only when there is no `error`.' },
     fullWidth: { description: 'Stretch to fill the container width. Defaults to `true`.' },
@@ -75,9 +75,23 @@ export const WithValue: Story = {
   args: { value: 'Sample text' },
 };
 
-/** With label. */
+/**
+ * With label — and `label` alone is the whole naming contract.
+ *
+ * The rendered `<label>` is `for`-associated with the input, so the visible text
+ * *is* the accessible name and `getByLabelText` finds the control. No
+ * `ariaLabel` here on purpose: an axe sweep passes on either route, so only a
+ * label-text query can tell a real association from a duplicated `aria-label`
+ * papering over a missing one.
+ */
 export const WithLabel: Story = {
   args: { label: 'Username' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Username')).toBe(
+      canvas.getByRole('textbox', { name: 'Username' }),
+    );
+  },
 };
 
 /** With label and hint text. */

@@ -13,6 +13,11 @@
  * directly rather than invalidating and refetching, so every other reader of the
  * `groupMembers` key sees the change without paying to re-walk the group.
  *
+ * The remove operation is handed in, not mounted here: the rung owns one
+ * `useOktaApi` client, because a second would be a second `wrapOperation`
+ * island and the ActivityBar's one cancel control could then target the wrong
+ * operation.
+ *
  * Adding a member belongs to the action bar's own `useAddGroupMember` instance.
  * {@link UseGroupMembersSectionReturn.onMemberAdded} is the roster/cache
  * write-back its `onAdded` folds through, so there is one copy of the
@@ -20,7 +25,7 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { GroupSummary, OktaUser } from '../../../../shared/types';
-import { useOktaApi } from '../../../hooks/useOktaApi';
+import type { VerbApi } from '../../../selection/verbs/types';
 import { peek, setEntry } from '../../../cache/entityCache';
 import { cacheKeys } from '../../../cache/keys';
 import type { SourceStatus } from '../../../hooks/useGroupSource';
@@ -61,7 +66,9 @@ export interface UseGroupMembersSectionReturn {
  * roster/cache entry.
  *
  * @param group - The group whose roster is managed.
- * @param targetTabId - Connected Okta tab id; writes and search no-op without one.
+ * @param api - The rung's one Okta client, narrowed to the operation this hook
+ *   runs. The tab id is already baked into it, so none is passed here; the write
+ *   no-ops when no tab is connected.
  * @param memberStatus - `useGroupSource`'s member-analysis status for this group —
  *   gates when the cached roster is read (see module doc). Passing anything but
  *   `'done'` clears `members` back to `null`.
@@ -72,11 +79,10 @@ export interface UseGroupMembersSectionReturn {
  */
 export function useGroupMembersSection(
   group: GroupSummary,
-  targetTabId: number | null,
+  api: Pick<VerbApi, 'removeUserFromGroup'>,
   memberStatus: SourceStatus,
   onRosterChanged?: (members: OktaUser[]) => void,
 ): UseGroupMembersSectionReturn {
-  const api = useOktaApi({ targetTabId });
   const { removeUserFromGroup } = api;
 
   // Bumped by `writeBack` so the memo below re-reads the cache after a local

@@ -37,7 +37,7 @@ const chipClasses =
   'rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 font-medium text-neutral-700';
 
 /** Muted, un-chipped treatment for the two states that are not answers. */
-const nonAnswerClasses = 'italic text-neutral-400';
+const nonAnswerClasses = 'italic text-neutral-600';
 
 /**
  * Per-state label, hover description, and styling.

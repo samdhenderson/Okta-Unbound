@@ -30,7 +30,11 @@ const meta = {
     config: { description: 'The reconciled configuration the draft starts from.' },
     onCommit: { description: 'Done — receives the whole edited configuration.' },
     onCancel: { description: 'Cancel — the draft is discarded and nothing is written.' },
-    ruleReads: { description: 'Attribute Okta name → the rules that read it.' },
+    ruleReads: {
+      description:
+        'Attribute Okta name → the rules that read it. Absent means no rule was consulted, ' +
+        'and then no row carries a mark.',
+    },
     filter: { description: "The pane's live free-text filter; non-empty disables reordering." },
   },
   args: {
@@ -51,6 +55,19 @@ export const Default: Story = {};
 /** A hidden attribute keeps its row, struck through, so it can be restored where it lives. */
 export const WithHiddenAttribute: Story = {
   args: { config: { ...fixtureConfig, hidden: { ...fixtureConfig.hidden, lastName: true } } },
+};
+
+/**
+ * Nobody read the rules: `ruleReads` is absent rather than empty, so no row carries
+ * a `rules` mark. The editor files attributes either way — the mark is an aid, and
+ * an aid may not assert something nothing established.
+ */
+export const RuleReadsNotLoaded: Story = {
+  args: { ruleReads: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('rules')).toBeNull();
+  },
 };
 
 /** A live filter: the list narrows to a find, and the grips state why they are off. */

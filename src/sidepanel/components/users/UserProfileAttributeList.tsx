@@ -19,6 +19,7 @@ import { Badge } from '../shared';
 import ProfileEditCell from './ProfileEditCell';
 import type { ProfileDisplayConfig } from '../../../shared/storage/profileDisplayStore';
 import type { AttributeDescriptor } from './profileAttributes';
+import type { ProfileRuleReads } from './profileRuleReads';
 import type { AttributeEditCell } from '../../hooks/useProfileEdit';
 
 /** The three presentations of an attribute list, from `ProfileDisplayConfig.layout`. */
@@ -36,9 +37,10 @@ export interface UserProfileAttributeListProps {
   showRuleChips: boolean;
   /**
    * Attribute Okta name → the rule names that read it. An attribute absent from
-   * the map gets no chip.
+   * the map gets no chip, and `undefined` — no rule was consulted at all — gets no
+   * chip anywhere, since a chip is a positive claim that a rule reads the value.
    */
-  ruleReads: Record<string, string[]>;
+  ruleReads: ProfileRuleReads | undefined;
   /**
    * Attribute Okta name → its edit cell, while the surface is editing. Absent, for
    * the map or for one attribute, is the read-only path. `useProfileEdit` returns
@@ -113,7 +115,7 @@ const UserProfileAttributeList: React.FC<UserProfileAttributeListProps> = ({
 }) => (
   <dl className={listClasses[layout]}>
     {attributes.map((attribute) => {
-      const readers = ruleReads[attribute.name];
+      const readers = ruleReads?.[attribute.name];
       const chip = showRuleChips && readers && readers.length > 0 ? readers : undefined;
       const cell = cells?.[attribute.name];
 

@@ -179,7 +179,9 @@ const comparison = (over: Partial<UserComparisonState> = {}): UserComparisonStat
   // frozen shape `useUserComparison` hands back during the search phase.
   attributeParity: { rows: [], hiddenRows: [], hiddenDifferences: 0, differenceCount: 0 },
   attributeConfig: DEFAULT_PROFILE_DISPLAY_CONFIG,
-  attributeRuleReads: {},
+  // Same "not computed" as `causes` above: with no rule inventory read, nothing
+  // can say which attributes a rule consults, and `{}` would say none do.
+  attributeRuleReads: undefined,
   attributeEdit: {
     context: idleSide('context', 'First11 Last11'),
     compared: idleSide('compared', 'First12 Last12'),

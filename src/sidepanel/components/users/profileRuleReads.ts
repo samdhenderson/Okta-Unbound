@@ -26,6 +26,18 @@ import {
 import { isExcludedProfileField } from '../../../shared/utils/profileFields';
 
 /**
+ * Which rules read each attribute: attribute **Okta name** to the names of the
+ * qualifying rules, de-duplicated.
+ *
+ * An absent key is the answer *no qualifying rule reads this attribute* — the map
+ * is never populated with an empty array, so `name in reads` is a safe test. That
+ * makes the map itself unable to say "nobody looked": a producer that could not
+ * compute the answer hands consumers `undefined` **instead of** an empty map,
+ * never `{}`, which would state a finding about every attribute on the profile.
+ */
+export type ProfileRuleReads = Record<string, string[]>;
+
+/**
  * The Okta attribute name behind one {@link AttributeRead.path}, or `undefined`
  * for a path this module cannot name. The explainer normalises every read to
  * `user.<identifier>` or `user["<key>"]`, so this un-normalises a known shape
@@ -90,18 +102,20 @@ function grantsAccess(rule: FormattedRule, memberGroupIds: ReadonlySet<string>):
  *
  * @param memberships - The user's group memberships. A rule qualifies by feeding
  *   one of these groups.
- * @returns Attribute **Okta name** (matching `AttributeDescriptor.name`) to the
- *   names of the qualifying rules that read it, de-duplicated and in the order the
- *   rules were given. Attributes no qualifying rule reads are absent from the map —
- *   never present with an empty array, so `name in reads` is a safe test.
+ * @returns A {@link ProfileRuleReads}: attribute **Okta name** (matching
+ *   `AttributeDescriptor.name`) to the names of the qualifying rules that read it,
+ *   de-duplicated and in the order the rules were given. Attributes no qualifying
+ *   rule reads are absent from the map — never present with an empty array, so
+ *   `name in reads` is a safe test. Callers that could not run this function at all
+ *   pass `undefined` on rather than `{}`.
  */
 export function profileRuleReads(
   rules: readonly FormattedRule[],
   user: OktaUser,
   memberships: readonly GroupMembership[],
-): Record<string, string[]> {
+): ProfileRuleReads {
   const memberGroupIds = new Set(memberships.map((membership) => membership.group.id));
-  const reads: Record<string, string[]> = {};
+  const reads: ProfileRuleReads = {};
 
   for (const rule of rules) {
     if (!grantsAccess(rule, memberGroupIds)) continue;

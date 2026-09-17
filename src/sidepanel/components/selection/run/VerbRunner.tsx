@@ -164,9 +164,6 @@ const ComposeField: React.FC<ComposeFieldProps> = ({ field, value, onChange }) =
       {spread && <BreakdownReport rows={[...spread]} activeValues={EMPTY_ACTIVE} />}
       <Input
         label={field.label}
-        // `Input`'s visible label is not `for`-associated, so the name is given
-        // explicitly rather than left to the surrounding text.
-        ariaLabel={field.label}
         value={value}
         onChange={onChange}
         placeholder={field.placeholder}

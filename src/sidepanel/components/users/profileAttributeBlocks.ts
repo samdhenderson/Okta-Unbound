@@ -14,6 +14,7 @@
  */
 import type { ProfileDisplayConfig } from '../../../shared/storage/profileDisplayStore';
 import type { AttributeDescriptor } from './profileAttributes';
+import type { ProfileRuleReads } from './profileRuleReads';
 
 /**
  * The category key an attribute lands in when it has none — also the key of the
@@ -39,7 +40,13 @@ export interface AttributeBlock {
 export interface AttributeBlockFilters {
   /** Free-text needle, matched against label, Okta name and value. Untrimmed. */
   filter: string;
-  /** Keep only attributes some currently-granting rule reads. */
+  /**
+   * Keep only attributes some currently-granting rule reads. Ignored when
+   * `ruleReads` is `undefined`: narrowing to the attributes an unread rule set
+   * reads would take every row away and read as "no rule reads anything here".
+   * `UserProfilePane` disables the pill in that state, so this is a floor rather
+   * than a path an admin can reach.
+   */
   onlyRuleRead: boolean;
 }
 
@@ -62,7 +69,9 @@ function matchesFilter(attribute: AttributeDescriptor, needle: string): boolean 
  * @param config - The reconciled display configuration: category list and order,
  *   per-attribute placement, `hidden` and `showEmpty`.
  * @param ruleReads - Attribute name to granting-rule names, from
- *   `profileRuleReads`; consulted only by the `onlyRuleRead` filter.
+ *   `profileRuleReads`; consulted only by the `onlyRuleRead` filter. `undefined`
+ *   is "no rule was consulted", and that filter cannot run against it — see
+ *   {@link AttributeBlockFilters.onlyRuleRead}.
  * @param filters - The pane's live filter state.
  * @returns Non-empty blocks in `config.categories` order, with the Uncategorized
  *   block last when anything landed in it. Attributes the config has not placed
@@ -72,7 +81,7 @@ function matchesFilter(attribute: AttributeDescriptor, needle: string): boolean 
 export function buildAttributeBlocks(
   attributes: readonly AttributeDescriptor[],
   config: ProfileDisplayConfig,
-  ruleReads: Record<string, string[]>,
+  ruleReads: ProfileRuleReads | undefined,
   filters: AttributeBlockFilters,
 ): AttributeBlock[] {
   const needle = filters.filter.trim().toLowerCase();
@@ -98,7 +107,9 @@ export function buildAttributeBlocks(
     if (!attribute) continue;
     if (config.hidden[name]) continue;
     if (attribute.isEmpty && !config.showEmpty) continue;
-    if (filters.onlyRuleRead && !ruleReads[name]?.length) continue;
+    // `ruleReads &&` first: with no map there is no answer to filter on, so the
+    // filter stands down instead of emptying the pane.
+    if (ruleReads && filters.onlyRuleRead && !ruleReads[name]?.length) continue;
     if (!matchesFilter(attribute, needle)) continue;
 
     const assigned = config.assign[name];

@@ -32,6 +32,7 @@ import UserProfilePane from './UserProfilePane';
 import ProfileSaveModal from './ProfileSaveModal';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
 import type { AttributeDescriptor } from './profileAttributes';
+import type { ProfileRuleReads } from './profileRuleReads';
 import type { GroupMembership, OktaUser } from '../../../shared/types';
 import type { MemberRuleAttribution } from '../../../shared/membership/memberRuleAttribution';
 import type { ProfileDisplayConfig } from '../../../shared/storage/profileDisplayStore';
@@ -110,9 +111,11 @@ export interface UserDetailPanelProps {
   onProfileConfigChange: (patch: Partial<ProfileDisplayConfig>) => void;
   /**
    * Attribute Okta name → the names of the rules that read it *and* currently
-   * grant this user access. Absent attributes carry no mark.
+   * grant this user access. Absent attributes carry no mark, and `undefined` — no
+   * rule was consulted — carries no mark anywhere; the Profile pane withholds its
+   * rule-read count and filter with it.
    */
-  ruleReads: Record<string, string[]>;
+  ruleReads: ProfileRuleReads | undefined;
   /** Makes the Profile pane editable. Absent renders it read-only. */
   profileEdit?: UserProfileEditing;
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 import UserProfileAttributeList from './UserProfileAttributeList';
+import type { ProfileRuleReads } from './profileRuleReads';
 import type { AttributeDescriptor } from './profileAttributes';
 import type { AttributeEditCell } from '../../hooks/useProfileEdit';
 
@@ -99,7 +100,7 @@ const editCells: Readonly<Record<string, AttributeEditCell>> = {
 };
 
 /** Attribute name → the group rules that read it. */
-const ruleReads: Record<string, string[]> = {
+const ruleReads: ProfileRuleReads = {
   department: ['Platform engineers'],
   employeeType: ['Full-time staff', 'Badge holders', 'Payroll sync'],
 };
@@ -147,7 +148,9 @@ const meta = {
     },
     showRuleChips: { description: 'Whether the "read by rules" chips render at all.' },
     ruleReads: {
-      description: 'Attribute name → the rules that read it; an absent name gets no chip.',
+      description:
+        'Attribute name → the rules that read it; an absent name gets no chip, and an absent ' +
+        'map — no rule was consulted at all — gets no chip anywhere.',
     },
     cells: {
       description: 'Attribute name → its edit cell while editing; absent is the read-only path.',
@@ -229,6 +232,23 @@ export const WithRuleChips: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('1 rule')).toBeInTheDocument();
     await expect(canvas.getByText('3 rules')).toBeInTheDocument();
+  },
+};
+
+/**
+ * No rule was consulted at all: `ruleReads` is absent rather than empty, and no row
+ * carries a mark. Visually identical to "no rule reads any of these", and kept a
+ * different value on purpose — a chip is a positive claim, so the list may only
+ * draw one from an answer somebody obtained.
+ */
+export const RuleReadsNotLoaded: Story = {
+  args: { ruleReads: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('1 rule')).toBeNull();
+    await expect(canvas.queryByText('3 rules')).toBeNull();
+    // The values are all still there; only the rule claim is withheld.
+    await expect(canvas.getByText('Platform Engineering')).toBeInTheDocument();
   },
 };
 

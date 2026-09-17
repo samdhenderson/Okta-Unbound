@@ -139,9 +139,81 @@ export const AssignmentCountsUnavailable: Story = {
 };
 
 /**
- * The checkbox costs this row nothing: its expand toggle is a mouse-only
- * `onClick` on a plain `<div>`, never a real interactive element, so there is
- * no `nested-interactive` risk. The name says which app (`Select Salesforce`).
+ * Clicking anywhere in the header toggles the row, not just the trailing
+ * `IconButton`. The overlay's accessible name is the shorter `Show details`, so
+ * the two controls do not announce as one message doubled.
+ */
+export const HeaderClickToggles: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Show details' }));
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Collapse Salesforce' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      ),
+    );
+    await expect(canvas.getByRole('button', { name: 'Hide details' })).toBeInTheDocument();
+  },
+};
+
+/**
+ * The keyboard path the header used to lack: tabbing reaches the header overlay
+ * and Enter expands the row. Only the trailing `IconButton` carries
+ * `aria-expanded`, so exactly one control announces the disclosure state.
+ */
+export const KeyboardExpandsTheHeader: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const header = canvas.getByRole('button', { name: 'Show details' });
+    await expect(header).not.toHaveAttribute('aria-expanded');
+
+    header.focus();
+    await expect(header).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Collapse Salesforce' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      ),
+    );
+    await waitFor(() => expect(canvas.getByText('128 users')).toBeInTheDocument());
+  },
+};
+
+/**
+ * Space activates the header overlay too, and a second press collapses it — the
+ * trailing `IconButton` follows the same state back to `false`.
+ */
+export const SpaceCollapsesAgain: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole('button', { name: 'Show details' }).focus();
+    await userEvent.keyboard(' ');
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Collapse Salesforce' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      ),
+    );
+
+    canvas.getByRole('button', { name: 'Hide details' }).focus();
+    await userEvent.keyboard(' ');
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Expand Salesforce' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      ),
+    );
+  },
+};
+
+/**
+ * The checkbox needs the overlay's `relative z-10` escape hatch, since the
+ * header is a `StretchedButton`: without it the checkbox would sit under the
+ * overlay and clicking it would expand the row instead of ticking it. The name
+ * says which app (`Select Salesforce`).
  */
 export const Selectable: Story = {
   args: { onToggleSelect: fn() },
@@ -151,6 +223,11 @@ export const Selectable: Story = {
 
     await userEvent.click(box);
     await expect(args.onToggleSelect).toHaveBeenCalledWith(salesforce.id);
+    // Ticking is not expanding: the checkbox sits above the header overlay.
+    await expect(canvas.getByRole('button', { name: 'Expand Salesforce' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   },
 };
 

@@ -88,12 +88,16 @@ const SearchHarness = (args: React.ComponentProps<typeof GroupSearchBar>) => {
   );
 };
 
-/** Type into the cached-mode field: the bound query updates on every keystroke. */
+/**
+ * Type into the cached-mode field: the bound query updates on every keystroke.
+ * The field is found by its accessible name, not its placeholder — a placeholder
+ * names nothing.
+ */
 export const TypingACachedQuery: Story = {
   render: (args) => <SearchHarness {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const field = canvas.getByPlaceholderText('Search groups...');
+    const field = canvas.getByRole('textbox', { name: 'Filter loaded groups' });
     await userEvent.type(field, 'engineering');
     await expect(field).toHaveValue('engineering');
   },
@@ -105,7 +109,7 @@ export const TypingALiveQuery: Story = {
   render: (args) => <SearchHarness {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const field = canvas.getByPlaceholderText('Search groups by name...');
+    const field = canvas.getByRole('textbox', { name: 'Search all groups in Okta' });
     await userEvent.type(field, 'admins');
     await expect(field).toHaveValue('admins');
   },

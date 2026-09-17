@@ -15,6 +15,7 @@ import {
   isProfileSourceApp,
   type AppAssignmentScope,
   oktaFactorSchema,
+  oktaUserSchema,
   parseOktaList,
 } from '@/shared/schemas/okta';
 import { createLogger } from '../../../shared/utils/logger';
@@ -173,10 +174,18 @@ export function createUserOperations(coreApi: CoreApi) {
    * @param userIds - Users to load.
    * @param onProgress - Called with `(processed, total)` every third settled user
    * and at completion.
-   * @returns Map of userId → {@link OktaUser}; ids that fail to load are omitted.
+   * @returns Map of userId → {@link OktaUser}; ids that fail to load **or fail
+   * validation** are omitted, so every value in the map is a parsed user rather
+   * than whatever Okta happened to return.
    * @remarks Runs through {@link CoreApi.runOperation} at `low` priority so it
    * never starves interactive work. A cancel returns the partial map; a per-user
    * failure is logged and its id omitted, never thrown.
+   *
+   * Each response is parsed with `oktaUserSchema` — the same treatment
+   * `profileOperations.getUserRaw` gives this endpoint — because a value read
+   * here can reach a write (the bulk membership verb preflights through it). A
+   * row that fails is dropped and logged by id, issue path and issue code only;
+   * the body is never logged.
    */
   const batchGetUserDetails = async (
     userIds: string[],
@@ -199,7 +208,19 @@ export function createUserOperations(coreApi: CoreApi) {
             planId,
           });
           if (response.success && response.data) {
-            userDetailsMap.set(userId, response.data);
+            const parsed = oktaUserSchema.safeParse(response.data);
+            if (!parsed.success) {
+              // Issue paths/codes only: zod's messages echo received values (PII).
+              log.error('User response failed validation', {
+                userId,
+                issues: parsed.error.issues.map((issue) => ({
+                  path: issue.path.join('.'),
+                  code: issue.code,
+                })),
+              });
+              return;
+            }
+            userDetailsMap.set(userId, parsed.data);
           }
         } catch (error) {
           log.error(`Failed to fetch user ${userId}:`, error);

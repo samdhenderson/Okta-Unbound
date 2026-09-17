@@ -45,7 +45,7 @@ import {
   type AttributeDescriptor,
 } from '../components/users/profileAttributes';
 import { profileMastering } from '../components/users/profileEditability';
-import { profileRuleReads } from '../components/users/profileRuleReads';
+import { profileRuleReads, type ProfileRuleReads } from '../components/users/profileRuleReads';
 import { useGroupNameResolver } from './useGroupNameResolver';
 import { extractReferencedGroupIds } from '../../shared/rules/groupRuleIndex';
 import type { OktaUser, GroupMembership } from '../../shared/types';
@@ -63,9 +63,6 @@ const NO_ATTRIBUTE_PARITY: AttributeParityResult = Object.freeze({
   differenceCount: 0,
 });
 
-/** No attribute is read by any granting rule — the answer before rules resolve. */
-const NO_RULE_READS: Record<string, string[]> = Object.freeze({});
-
 /** The compared side's inventory before a second user is picked. One stable reference. */
 const NO_ATTRIBUTES: readonly AttributeDescriptor[] = Object.freeze([]);
 
@@ -75,11 +72,8 @@ const NO_ATTRIBUTES: readonly AttributeDescriptor[] = Object.freeze([]);
  * baseline alone — a rule reading `department` to grant the compared user a group
  * the context user lacks is exactly what this tab exists to surface.
  */
-function mergeRuleReads(
-  first: Record<string, string[]>,
-  second: Record<string, string[]>,
-): Record<string, string[]> {
-  const merged: Record<string, string[]> = { ...first };
+function mergeRuleReads(first: ProfileRuleReads, second: ProfileRuleReads): ProfileRuleReads {
+  const merged: ProfileRuleReads = { ...first };
   for (const [name, ruleNames] of Object.entries(second)) {
     const held = merged[name];
     if (!held) {
@@ -164,6 +158,9 @@ export interface UseUserComparisonOptions {
  *     read-only unless the host supplied `onContextUserUpdated`.
  *   - `causes` is `undefined` until the org rule inventory resolves — "not
  *     computed", which consumers must not render as a finding.
+ *   - `attributeRuleReads` is `undefined` on the same grounds, plus whenever either
+ *     user's group list is unread: an empty map is the finding *no rule reads any
+ *     of these attributes*, and nothing established that.
  */
 export function useUserComparison({
   isActive,
@@ -292,9 +289,9 @@ export function useUserComparison({
 
   // The Attributes dimension derives from `comparedUser`, the org schema and the
   // display config, and holds no new state: nulling `comparedUser` collapses every
-  // value here to `NO_ATTRIBUTE_PARITY` / `NO_RULE_READS`, so a stale diff cannot
-  // survive a close-and-reopen. The schema is org-wide and cached across
-  // comparisons.
+  // value here to `NO_ATTRIBUTE_PARITY` / the baseline's own rule reads, so a stale
+  // diff cannot survive a close-and-reopen. The schema is org-wide and cached
+  // across comparisons.
   //
   // None of it touches `overallSimilarity` or `similarityScope`, which average
   // exactly two Jaccard terms: attributes are not access.
@@ -370,19 +367,25 @@ export function useUserComparison({
   );
 
   // Which rules read each attribute and currently grant access — for the pair,
-  // not for the baseline alone (see `mergeRuleReads`). `unavailable` and
-  // `unresolved` both yield an empty map: a chip is a positive claim that a rule
-  // reads this attribute, and no rules were seen.
-  const attributeRuleReads = useMemo(() => {
+  // not for the baseline alone (see `mergeRuleReads`). `undefined` is "nobody
+  // looked", and it is not the same answer as an empty map: a chip is a positive
+  // claim that a rule reads this attribute, and an absent key is the equally
+  // positive claim that none does.
+  //
+  // `unavailable` and `unresolved` collapse into that one `undefined` on purpose —
+  // neither can name a rule, and this tab offers nothing an admin would do
+  // differently between them.
+  const attributeRuleReads = useMemo((): ProfileRuleReads | undefined => {
     // An unread membership list is the same "we cannot say" as an unresolved rule
     // inventory: `profileRuleReads` decides which rules grant access from the
     // group ids, so an empty list would report every rule as granting nothing.
-    if (ruleInventory.status !== 'available' || !contextGroups) return NO_RULE_READS;
+    if (ruleInventory.status !== 'available' || !contextGroups) return undefined;
     const contextReads = profileRuleReads(ruleInventory.rules, contextUser, contextGroups);
     if (!comparedUser) return contextReads;
-    // Same rule on the right-hand column: no list, no chips for that user, rather
-    // than chips asserting that no rule reads their attributes.
-    if (!comparedGroups) return contextReads;
+    // The pair's answer, or none. Falling back to the context column's map here
+    // would publish the left user's chips as the pair's — and, worse, the right
+    // user's unread attributes as read by nothing.
+    if (!comparedGroups) return undefined;
     return mergeRuleReads(
       contextReads,
       profileRuleReads(ruleInventory.rules, comparedUser, comparedGroups),

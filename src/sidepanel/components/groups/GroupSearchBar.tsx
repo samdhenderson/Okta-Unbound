@@ -26,6 +26,19 @@ interface GroupSearchBarProps {
  *
  * The spinner is a positioned sibling rather than `Input`'s `trailing` slot, which
  * would reserve a `pr-12` this field does not want.
+ *
+ * The fields are `type="text"`, not `type="search"`, for that same reason. `Input`
+ * only suppresses the browser's native `type="search"` cancel button when the
+ * trailing slot is interactive, so a search-typed field here would paint a native
+ * "×" into the exact right-hand strip the spinner occupies during a live search
+ * — two overlapping affordances, with no padding reserved to keep typed text
+ * clear of either. `UserSearchBar` stays `type="text"` for the same reason. The
+ * fields therefore expose role `textbox`.
+ *
+ * Each mode's field carries its own accessible name, because the two search
+ * different corpora: live searches every group in the org, cached filters the
+ * groups already loaded into the list. A placeholder is not a name, so the name
+ * is given with `ariaLabel` — this field has no visible label.
  */
 const GroupSearchBar: React.FC<GroupSearchBarProps> = ({
   searchMode,
@@ -39,6 +52,7 @@ const GroupSearchBar: React.FC<GroupSearchBarProps> = ({
     {searchMode === 'live' ? (
       <Input
         type="text"
+        ariaLabel="Search all groups in Okta"
         placeholder="Search groups by name..."
         value={liveSearchQuery}
         onChange={onLiveSearchQueryChange}
@@ -48,6 +62,7 @@ const GroupSearchBar: React.FC<GroupSearchBarProps> = ({
     ) : (
       <Input
         type="text"
+        ariaLabel="Filter loaded groups"
         placeholder="Search groups..."
         value={searchQuery}
         onChange={onSearchQueryChange}

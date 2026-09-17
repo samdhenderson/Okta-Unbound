@@ -39,7 +39,7 @@ const baseClasses = 'min-w-0 truncate text-xs';
 const chipClasses = 'rounded bg-neutral-100 px-1.5 py-0.5 font-medium text-neutral-700';
 
 /** Muted, un-chipped treatment for a deduction or a missing classification. */
-const nonAnswerClasses = 'italic text-neutral-400';
+const nonAnswerClasses = 'italic text-neutral-600';
 
 /** Per-tone styling, keyed by {@link SourceTone}. */
 const toneClasses: Record<SourceTone, string> = {

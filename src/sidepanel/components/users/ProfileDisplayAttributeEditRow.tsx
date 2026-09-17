@@ -28,8 +28,13 @@ export interface ProfileDisplayAttributeEditRowProps {
   isHidden: boolean;
   /** `true` while this row is the one lifted. */
   isLifted: boolean;
-  /** Names of the group rules that read this attribute; empty means no mark. */
-  ruleNames: readonly string[];
+  /**
+   * Names of the group rules that read this attribute. Empty is the finding *no
+   * rule reads it*; `undefined` is *no rule was consulted*. Neither draws a mark,
+   * and they stay distinct so a future affordance here cannot turn the second into
+   * the first by accident.
+   */
+  ruleNames: readonly string[] | undefined;
   /** Turns the grip off while the pane's filter is narrowing the list. */
   isReorderDisabled?: boolean;
   /** `id` of the element describing the grip's keyboard contract. */
@@ -57,7 +62,7 @@ export interface ProfileDisplayAttributeEditRowProps {
  *   attribute={attribute}
  *   isHidden={draft.hidden[attribute.name] === true}
  *   isLifted={editor.drag?.id === attribute.name}
- *   ruleNames={ruleReads[attribute.name] ?? []}
+ *   ruleNames={ruleReads?.[attribute.name]}
  *   onToggleHidden={() => editor.toggleHidden(attribute.name)}
  *   … />
  * ```
@@ -104,7 +109,7 @@ const ProfileDisplayAttributeEditRow: React.FC<ProfileDisplayAttributeEditRowPro
         <span className="shrink-0 truncate font-mono text-xs text-neutral-500">
           {attribute.name}
         </span>
-        {ruleNames.length > 0 && (
+        {ruleNames !== undefined && ruleNames.length > 0 && (
           <Badge variant="primary" className="shrink-0" title={`Read by ${ruleNames.join(', ')}`}>
             rules
           </Badge>

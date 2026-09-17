@@ -227,6 +227,22 @@ export const NotPredictedAppMastered: Story = {
   },
 };
 
+/** Withheld: the rule that would place them names them in its exclusion list. */
+export const NotPredictedRuleExcludesUser: Story = {
+  args: {
+    effect: effect({
+      groupId: '00gFAKE00000000000011',
+      groupName: 'Contractors-All',
+      kind: 'not-predicted',
+      withheldReason: 'rule-excludes-user',
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/exclusion list names this user/i)).toBeInTheDocument();
+  },
+};
+
 /** The 360px floor: a long group name wraps rather than truncating. */
 export const Compact: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },

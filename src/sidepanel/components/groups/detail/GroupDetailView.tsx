@@ -25,10 +25,16 @@
  * exactly what that pane's filters selected, and a strip cannot read state held
  * inside the pane below it.
  *
- * Both `useAddGroupMember`
- * instances (this one and the one inside `useGroupMembersSection`) route their
- * `onAdded` through `membersSection.onMemberAdded`, so the cache-write and
- * `resummarize` logic exists once.
+ * The rung mounts exactly one `useOktaApi` client and hands it to every hook
+ * that writes — the members section's remove, the bulk cleanup, the cohort
+ * verb. A second client would be a second `wrapOperation` island, and the
+ * ActivityBar's one cancel control could then target the wrong operation. One
+ * client takes one `onResult`, so operation messages are fanned out through
+ * {@link sidepanel/hooks/useOperationResultBus.useOperationResultBus}.
+ *
+ * There is one `useAddGroupMember` instance, held here; it routes its `onAdded`
+ * through `membersSection.onMemberAdded`, so the cache-write and `resummarize`
+ * logic exists once.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import GroupOverviewPane from './GroupOverviewPane';
@@ -50,6 +56,7 @@ import GroupComparisonModal from '../GroupComparisonModal';
 import { Tabs, type TabItem } from '../../shared';
 import { useGroupSource } from '../../../hooks/useGroupSource';
 import { useOktaApi } from '../../../hooks/useOktaApi';
+import { useOperationResultBus } from '../../../hooks/useOperationResultBus';
 import { useOwedLoad } from '../../../hooks/useOwedLoad';
 import { useGroupRuleReferences } from '../../../hooks/useGroupRuleReferences';
 import { useGroupNameResolver } from '../../../hooks/useGroupNameResolver';
@@ -218,9 +225,30 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   // `resummarize` keeps the membership-source meter honest after a write: the
   // cache invalidation fixes the *next* read, but the meter is React state and
   // would otherwise show pre-mutation counts for as long as the view stayed open.
+  /*
+    One client for the rung, and one result channel for it. Every hook below
+    that writes is handed this instance rather than mounting its own: a second
+    would be a second `wrapOperation` island, and the ActivityBar's one cancel
+    control could then target the wrong operation.
+
+    `useOktaApi` accepts a single `onResult`, so the bus is what lets more than
+    one surface hear results without a second client. Its `onResult` identity
+    never changes, which is what keeps every operation the facade memoises
+    stable across renders.
+
+    `oktaOrigin` lets the operations that read the org snapshot do so instead of
+    re-walking — it changes cost, never an answer.
+  */
+  const results = useOperationResultBus();
+  const api = useOktaApi({
+    targetTabId: targetTabId ?? null,
+    oktaOrigin: oktaOrigin ?? null,
+    onResult: results.onResult,
+  });
+
   const membersSection = useGroupMembersSection(
     group,
-    targetTabId,
+    api,
     source.memberStatus,
     source.resummarize,
   );
@@ -276,21 +304,20 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   // tab, which may be on a different entity, so "Refresh this group" would be
   // ambiguous. The name reaches the tooltip and accessible name only.
   useRefreshSubject(group.name, refreshRung, isActive);
-  const removeDeprovisioned = useRemoveDeprovisioned(group.id, targetTabId, onCleanupDone);
+  // The bulk cleanup reports its outcomes only through `onResult`, so it reads
+  // them off the rung's channel — subscribing for the length of its own run, so
+  // another operation's failure is never shown as this verb's.
+  const removeDeprovisioned = useRemoveDeprovisioned({
+    groupId: group.id,
+    api,
+    subscribeToResults: results.subscribe,
+    onDone: onCleanupDone,
+  });
 
   // The Members tab's per-row membership proof: one call about one membership,
   // behind a click on an already-open row — nothing is issued on mount. Most
   // rows never offer it, because the roster read already carries Okta's own
   // attribution via `expand=group-rules`.
-  // One client for the rung. The bulk profile verb runs through this same
-  // instance: a second would be a second `wrapOperation` island, and the
-  // ActivityBar's one cancel control could then target the wrong operation.
-  // `oktaOrigin` lets the operations that read the org snapshot do so instead of
-  // re-walking — it changes cost, never an answer.
-  const api = useOktaApi({
-    targetTabId: targetTabId ?? null,
-    oktaOrigin: oktaOrigin ?? null,
-  });
   const { getMembershipRuleProof, compareGroups } = api;
   const proveMemberSource = useMemo(
     () =>
@@ -329,9 +356,9 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
     enabled: activeTab === 'members' && membersSection.members !== null && targetTabId !== null,
   });
 
-  // The action bar's Add-member modal — a second `useAddGroupMember` instance.
-  // `onAdded` routes through `membersSection.onMemberAdded` so both instances
-  // write into the same cache entry/`cacheTick`.
+  // The action bar's Add-member modal — the rung's one `useAddGroupMember`
+  // instance. `onAdded` routes through `membersSection.onMemberAdded` so the
+  // roster, the cache entry and the source meter all move together.
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
   const addMember = useAddGroupMember({
     targetTabId,

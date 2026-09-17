@@ -164,6 +164,9 @@ export type GroupEffectKind = 'added' | 'removed' | 'not-predicted';
  *   nobody, so their verdict flipping changes nothing.
  * - `app-mastered-group` — an `APP_GROUP` roster is managed by its application.
  *   No group rule adds to it and none removes from it.
+ * - `rule-excludes-user` — every implicated rule names this user, or a group they
+ *   are in, in its exclusion list. Such a rule never placed them, so its verdict
+ *   moving predicts neither a gain nor a loss for them (D-126).
  */
 export type WithheldReason =
   | 'rule-unevaluable-after'
@@ -171,7 +174,8 @@ export type WithheldReason =
   | 'membership-not-credited-to-rule'
   | 'membership-attribution-deduced'
   | 'rule-inactive'
-  | 'app-mastered-group';
+  | 'app-mastered-group'
+  | 'rule-excludes-user';
 
 /**
  * Which way this edit turns the membership test a rule makes of an affected group.

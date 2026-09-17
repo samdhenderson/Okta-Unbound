@@ -25,6 +25,7 @@ import ProfileDisplayDragGhost from './ProfileDisplayDragGhost';
 import ProfileDisplayOptions from './ProfileDisplayOptions';
 import ProfileDisplaySectionEditor from './ProfileDisplaySectionEditor';
 import { useProfileDisplayEditor } from '../../hooks/useProfileDisplayEditor';
+import type { ProfileRuleReads } from './profileRuleReads';
 
 /** Props for {@link ProfileDisplayEditor}. */
 export interface ProfileDisplayEditorProps {
@@ -36,8 +37,12 @@ export interface ProfileDisplayEditorProps {
   onCommit: (config: ProfileDisplayConfig) => void;
   /** Cancel — the draft is discarded and nothing is written. */
   onCancel: () => void;
-  /** Attribute Okta name → the rules that read it. Absent means rules are unknown. */
-  ruleReads?: Record<string, string[]>;
+  /**
+   * Attribute Okta name → the rules that read it. `undefined` — for the map or for
+   * one attribute — means no rule was consulted, and is passed down as `undefined`
+   * rather than as `[]`: the row must not be told "no rule reads this".
+   */
+  ruleReads?: ProfileRuleReads;
   /** The pane's live free-text filter. A non-empty filter disables reordering. */
   filter?: string;
 }
@@ -167,7 +172,7 @@ const ProfileDisplayEditor: React.FC<ProfileDisplayEditorProps> = ({
           attribute={attribute}
           isHidden={editor.draft.hidden[name] === true}
           isLifted={isLifted}
-          ruleNames={ruleReads?.[name] ?? []}
+          ruleNames={ruleReads?.[name]}
           isReorderDisabled={isFiltering}
           gripDescribedBy={HELP_ID}
           onToggleHidden={() => editor.toggleHidden(name)}

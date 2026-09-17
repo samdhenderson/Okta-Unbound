@@ -105,7 +105,7 @@ const comparison = (appBuckets: AppBucketFixture = DEFAULT_APPS): UserComparison
     // tab — but the state literal has to be whole.
     attributeParity: { rows: [], hiddenRows: [], hiddenDifferences: 0, differenceCount: 0 },
     attributeConfig: DEFAULT_PROFILE_DISPLAY_CONFIG,
-    attributeRuleReads: {},
+    attributeRuleReads: undefined,
     attributeEdit: NO_ATTRIBUTE_EDITING,
     groupSimilarity: 0,
     appSimilarity: 20,

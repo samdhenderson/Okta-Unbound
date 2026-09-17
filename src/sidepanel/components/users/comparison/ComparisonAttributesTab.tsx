@@ -28,6 +28,7 @@ import ComparisonAttributeRow from './ComparisonAttributeRow';
 import ComparisonAttributesToolbar, { type AttributeFilter } from './ComparisonAttributesToolbar';
 import { UNCATEGORIZED, UNCATEGORIZED_LABEL } from '../profileAttributeBlocks';
 import type { AttributeParityRow, AttributeVerdict } from './attributeParity';
+import type { ProfileRuleReads } from '../profileRuleReads';
 import type { ComparisonEditSide } from '../../../hooks/useComparisonProfileEdit';
 import type { ProfileDisplayConfig } from '../../../../shared/storage/profileDisplayStore';
 
@@ -56,8 +57,12 @@ export interface ComparisonAttributesTabProps {
    * Attribute Okta name to the names of the rules that read it and currently
    * grant either user access, from `profileRuleReads`. Attributes absent from the
    * map carry no chip.
+   *
+   * `undefined` is the whole map absent — the org rule inventory or one of the two
+   * users' group lists was never read — and carries no chip anywhere, because the
+   * pair's answer does not exist.
    */
-  ruleReads: Record<string, string[]>;
+  ruleReads: ProfileRuleReads | undefined;
   /**
    * The context user's editor, from `useComparisonProfileEdit`. Absent leaves the
    * left column read-only.
@@ -215,7 +220,7 @@ const ComparisonAttributesTab: React.FC<ComparisonAttributesTabProps> = ({
                       contextName={contextName}
                       comparedName={comparedName}
                       showApiNames={config.showApiNames}
-                      readers={config.showRuleChips ? ruleReads[row.name] : undefined}
+                      readers={config.showRuleChips ? ruleReads?.[row.name] : undefined}
                       // Joined by the bare attribute name, the key the parity
                       // row, the config, the rule reads and both editors share.
                       // Undefined whenever that column is not editing.

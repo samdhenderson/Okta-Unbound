@@ -141,7 +141,9 @@ const meta = {
     hiddenDifferences: { description: 'How many of `hiddenRows` actually differ.' },
     config: { description: "The admin's reconciled display configuration." },
     ruleReads: {
-      description: 'Okta attribute name → the rules that read it and grant either user access.',
+      description:
+        'Okta attribute name → the rules that read it and grant either user access. Absent ' +
+        'means no rule was consulted for this pair, and then no row carries a chip.',
     },
     contextEdit: {
       description: "The context user's editor. Absent leaves the left column read-only.",
@@ -157,6 +159,21 @@ type Story = StoryObj<typeof meta>;
 
 /** The default view: differences only, with the `1 rule` chip that makes the diff an access explanation. */
 export const Default: Story = {};
+
+/**
+ * No rule was consulted for this pair — the org inventory never resolved, or one of
+ * the two users' group lists is unread. The chip is withheld everywhere rather
+ * than the tab claiming that no rule reads these attributes.
+ */
+export const RuleReadsNotLoaded: Story = {
+  args: { ruleReads: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('1 rule')).toBeNull();
+    // The diff itself is unaffected.
+    await expect(canvas.getByText('Department')).toBeInTheDocument();
+  },
+};
 
 /**
  * Every verdict at once. It also pins two grouping decisions: `Uncategorized` collects

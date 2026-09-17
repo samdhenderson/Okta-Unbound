@@ -9,6 +9,12 @@
  * (`profileRuleReads`), and the header counts "read by rules that grant access"
  * beside the plain attribute count.
  *
+ * That whole axis withholds when `ruleReads` is `undefined` — nothing consulted
+ * the rules — rather than rendering the `0` and the empty filter result an empty
+ * map would give: no chips, no count in the header, and the `Used by rules` pill
+ * stood down — focusable still, carrying the reason as its accessible
+ * description.
+ *
  * It renders and holds no configuration: `attributes` and `config` arrive as
  * props, and the save confirmation is mounted by
  * {@link module:sidepanel/components/users/UserDetailPanel} — `Save` only calls
@@ -34,6 +40,7 @@ import Icon from '../shared/Icon';
 import type { ProfileDisplayConfig } from '../../../shared/storage/profileDisplayStore';
 import type { AttributeDescriptor } from './profileAttributes';
 import { buildAttributeBlocks } from './profileAttributeBlocks';
+import type { ProfileRuleReads } from './profileRuleReads';
 import UserProfileAttributeList from './UserProfileAttributeList';
 import UserProfilePaneHeader, {
   type ProfileDisplayCustomizeControls,
@@ -54,8 +61,13 @@ export interface UserProfilePaneProps {
   /**
    * Attribute Okta name → the names of the rules that read it *and* currently
    * grant this user access. Attributes absent from the map carry no chip.
+   *
+   * `undefined` means **no rule was consulted** — the org rule inventory or this
+   * user's memberships never arrived. The pane then renders no chips, drops the
+   * rule-read count from its header and stands the `Used by rules` pill down, rather
+   * than showing the `0`/empty list an empty map would produce.
    */
-  ruleReads: Record<string, string[]>;
+  ruleReads: ProfileRuleReads | undefined;
   /**
    * The display-customization mode flag and verbs. Absent renders no gear and
    * no editor — a surface that does not offer customization at all.
@@ -100,6 +112,16 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
   const isCustomizing = customize?.isCustomizing ?? false;
 
   /**
+   * Whether the rules were consulted at all. With no map there is nothing to
+   * filter *by*, so the pill stands down and its state is ignored — a filter that
+   * silently matched nothing would read as "no attribute is read by a rule".
+   * Derived rather than reset into state, so the pill comes back pressed if the
+   * admin had it on when the inventory finally lands.
+   */
+  const canFilterByRuleRead = ruleReads !== undefined;
+  const isOnlyRuleRead = onlyRuleRead && canFilterByRuleRead;
+
+  /**
    * Entering customize mode drops the `Used by rules` pill: an editor scoped to
    * the attributes some rule reads could not file the rest. The text filter is
    * carried in, where it is a *find* — the editor honours it and disables its drag
@@ -111,24 +133,29 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
   };
 
   const blocks = useMemo(
-    () => buildAttributeBlocks(attributes, config, ruleReads, { filter, onlyRuleRead }),
-    [attributes, config, ruleReads, filter, onlyRuleRead],
+    () =>
+      buildAttributeBlocks(attributes, config, ruleReads, { filter, onlyRuleRead: isOnlyRuleRead }),
+    [attributes, config, ruleReads, filter, isOnlyRuleRead],
   );
 
   const shown = blocks.reduce((sum, block) => sum + block.attributes.length, 0);
   const total = new Set(attributes.map((attribute) => attribute.name)).size;
-  const readCount = blocks.reduce(
-    (sum, block) =>
-      sum + block.attributes.filter((attribute) => ruleReads[attribute.name]?.length).length,
-    0,
-  );
+  // Omitted, not zeroed, when no rule was consulted: `0 read by rules` is a
+  // statement about this profile that nothing established.
+  const readCount = ruleReads
+    ? blocks.reduce(
+        (sum, block) =>
+          sum + block.attributes.filter((attribute) => ruleReads[attribute.name]?.length).length,
+        0,
+      )
+    : undefined;
 
   // Omitted, not disabled, on a surface with no customization wired.
   const configureActions = customize
     ? [{ label: 'Configure display', onClick: beginCustomizing, variant: 'secondary' as const }]
     : undefined;
 
-  const isFiltered = filter.trim() !== '' || onlyRuleRead;
+  const isFiltered = filter.trim() !== '' || isOnlyRuleRead;
   const clearFilters = (): void => {
     setFilter('');
     setOnlyRuleRead(false);
@@ -167,10 +194,20 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
           }
         />
         <div className="flex flex-wrap gap-(--sp-inline)">
-          <FilterPill active={!onlyRuleRead} onClick={() => setOnlyRuleRead(false)}>
+          <FilterPill active={!isOnlyRuleRead} onClick={() => setOnlyRuleRead(false)}>
             All attributes
           </FilterPill>
-          <FilterPill active={onlyRuleRead} onClick={() => setOnlyRuleRead(true)}>
+          <FilterPill
+            active={isOnlyRuleRead}
+            onClick={() => setOnlyRuleRead(true)}
+            // `unavailableReason`, not `disabled`: the pill's label does not say
+            // why it is standing down, so it has to stay focusable to say it.
+            unavailableReason={
+              canFilterByRuleRead
+                ? undefined
+                : 'The group rules have not been read, so which attributes they use is unknown.'
+            }
+          >
             Used by rules
           </FilterPill>
         </div>
