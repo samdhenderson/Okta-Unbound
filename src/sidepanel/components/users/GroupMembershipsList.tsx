@@ -52,13 +52,24 @@ import { extractReferencedGroupIds } from '../../../shared/rules/groupRuleIndex'
 import { useGroupNameResolver } from '../../hooks/useGroupNameResolver';
 import type { GroupMembership, OktaUser } from '../../../shared/types';
 
+/** Stands in for an unread list where a derivation needs one. Shared, so it is one identity. */
+const NONE: GroupMembership[] = [];
+
 /** The pills, in the order the summary line reads its terms. */
 const BUCKET_ORDER: readonly MembershipBucket[] = ['rule', 'direct', 'app', 'unresolved'];
 
 /** Props for {@link GroupMembershipsList}. */
 interface GroupMembershipsListProps {
-  /** The user's group memberships, each already classified as direct or rule-based. */
-  memberships: GroupMembership[];
+  /**
+   * The user's group memberships, each already classified as direct or
+   * rule-based, or `undefined` when nobody has read them — before the first load,
+   * or after one that failed.
+   *
+   * Distinct from `[]`, which is the claim *this user is in no groups*. The pane
+   * renders the two differently, and the group context it publishes is withheld
+   * for the unread case exactly as it is while loading.
+   */
+  memberships: GroupMembership[] | undefined;
   /**
    * The user the memberships belong to. Supplied, a rule-based row explains that
    * rule's condition clause by clause against them; without it the row shows the
@@ -109,7 +120,7 @@ interface GroupMembershipsListProps {
  * line, filterable by text and by source bucket.
  */
 const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
-  memberships,
+  memberships: read,
   user,
   isLoading,
   currentGroupId,
@@ -123,6 +134,17 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
   const [query, setQuery] = useState('');
   const [bucket, setBucket] = useState<MembershipBucketFilter>('all');
   const [openGroupIds, setOpenGroupIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  /*
+    The absence is normalised exactly once, here, beside the flag that stops it
+    being read as a finding. Every derivation below wants a list; only the empty
+    state and the group context care whether anyone fetched one.
+  */
+  const notRead = read === undefined;
+  // Memoised, not `read ?? []` inline: a fresh array every render would change
+  // the identity seven memos below key on, including the filtered list and the
+  // group context.
+  const memberships = useMemo(() => read ?? NONE, [read]);
   // The **full** membership list, never `visible`: ids resolve against whatever
   // list `useRungSelection` is handed, so the filtered view would drop a pick the
   // moment a filter hid its row.
@@ -150,11 +172,12 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
   );
 
   // Built once for the whole pane, from `memberships` — never from `visible`, and
-  // never per row. `undefined` while loading: `isMemberOf*` is two-valued over the
-  // list it is given, so a partial list is not a smaller answer but a wrong one.
+  // never per row. `undefined` while loading, and `undefined` when the load
+  // failed: `isMemberOf*` is two-valued over the list it is given, so a partial
+  // list is not a smaller answer but a wrong one.
   const groupContext = useMemo(
-    () => (isLoading ? undefined : groupContextOf(memberships)),
-    [isLoading, memberships],
+    () => (isLoading || notRead ? undefined : groupContextOf(memberships)),
+    [isLoading, notRead, memberships],
   );
 
   // Live rows from `GET /api/v1/users/{id}/groups`, so they outrank the walked
@@ -281,6 +304,15 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
         // The rows are a known height, so nothing shifts when they land.
         <div className="space-y-(--sp-rung) p-(--sp-card)">
           <Skeleton variant="row" size="lg" count={4} label="Loading group memberships..." />
+        </div>
+      ) : notRead ? (
+        /*
+          The read failed, so the pane has nothing to say — and says that, rather
+          than "not a member of any groups", which is a finding it does not hold.
+          The failure itself is already on screen: the tab banners it above.
+        */
+        <div className="flex flex-col items-center justify-center py-12">
+          <p className="text-sm text-neutral-500">This user’s groups could not be read</p>
         </div>
       ) : !hasMemberships ? (
         <div className="flex flex-col items-center justify-center py-12">

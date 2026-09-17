@@ -60,8 +60,12 @@ export interface UserAppsListProps {
   /**
    * The user's group memberships, used only to name a group Okta already credited
    * and to explain how that group was itself granted.
+   *
+   * `undefined` when the list has not been read. Treated as empty here — and only
+   * here — because of the sentence above: an unread list costs a group name, never
+   * a claimed source.
    */
-  memberships: GroupMembership[];
+  memberships: GroupMembership[] | undefined;
   /** Shows row placeholders instead of the list. */
   isLoading: boolean;
   /**
@@ -90,7 +94,7 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
   const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
 
   const { rows, counts, summary } = useMemo(
-    () => summarizeAppSources(apps, memberships),
+    () => summarizeAppSources(apps, memberships ?? []),
     [apps, memberships],
   );
 

@@ -53,8 +53,19 @@ export interface UseDebouncedUserSearchReturn {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   searchResults: OktaUser[];
+  /**
+   * Replace the results from outside a search. Clears
+   * {@link UseDebouncedUserSearchReturn.resultsTruncated}, because a truncation
+   * flag describes the rows it arrived with and nothing else.
+   */
   setSearchResults: (users: OktaUser[]) => void;
   isSearching: boolean;
+  /**
+   * Whether Okta held matches back from `searchResults` — its own answer, from the
+   * `Link` header, not a guess from the row count. Every path that is not a
+   * successful search sets this `false`, so it can never outlive its rows.
+   */
+  resultsTruncated: boolean;
 }
 
 /**
@@ -63,7 +74,7 @@ export interface UseDebouncedUserSearchReturn {
  *
  * @param options - See {@link UseDebouncedUserSearchOptions}.
  * @returns `searchQuery` / `setSearchQuery` (drives the debounced search),
- *   `searchResults` / `setSearchResults`, and `isSearching`.
+ *   `searchResults` / `setSearchResults`, `isSearching`, and `resultsTruncated`.
  */
 export function useDebouncedUserSearch({
   targetTabId,
@@ -75,8 +86,19 @@ export function useDebouncedUserSearch({
   enabled = true,
 }: UseDebouncedUserSearchOptions): UseDebouncedUserSearchReturn {
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<OktaUser[]>([]);
+  const [searchResults, setSearchResultsState] = useState<OktaUser[]>([]);
+  const [resultsTruncated, setResultsTruncated] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+
+  /*
+    The only setter anything outside a search may call. The two pieces of state
+    move together by construction: a caller cannot drop new rows in and leave a
+    stale `resultsTruncated: true` describing rows that are gone.
+  */
+  const setSearchResults = useCallback((users: OktaUser[]) => {
+    setSearchResultsState(users);
+    setResultsTruncated(false);
+  }, []);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Own a useOktaApi slice for the scheduler path. `makeApiRequest` is stable per
@@ -105,7 +127,8 @@ export function useDebouncedUserSearch({
         const response = await searchUsersRequest(makeApiRequest, query.trim());
 
         if (response.success) {
-          setSearchResults(response.data || []);
+          setSearchResultsState(response.data || []);
+          setResultsTruncated(response.truncated);
           log.debug('Found users:', response.data?.length);
         } else {
           onError(response.error || 'Failed to search users');
@@ -120,7 +143,7 @@ export function useDebouncedUserSearch({
         setIsSearching(false);
       }
     },
-    [targetTabId, onError, onSearchStart, makeApiRequest, log],
+    [targetTabId, onError, onSearchStart, makeApiRequest, log, setSearchResults],
   );
 
   // Debounced search effect — trigger the search as the user types.
@@ -158,7 +181,7 @@ export function useDebouncedUserSearch({
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [enabled, searchQuery, debounceMs, minQueryLength, performSearch, onError]);
+  }, [enabled, searchQuery, debounceMs, minQueryLength, performSearch, onError, setSearchResults]);
 
   return {
     searchQuery,
@@ -166,5 +189,6 @@ export function useDebouncedUserSearch({
     searchResults,
     setSearchResults,
     isSearching,
+    resultsTruncated,
   };
 }

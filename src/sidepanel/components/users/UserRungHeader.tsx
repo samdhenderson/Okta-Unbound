@@ -42,7 +42,12 @@ export interface UserRungHeaderProps {
   /** The user the tab has loaded, or `null`. */
   selectedUser: OktaUser | null;
   /** How many groups that user is in. */
-  membershipCount: number;
+  /**
+   * How many groups the user is in, or `undefined` when nobody has read them.
+   * Absent is not zero: an unread list renders no badge at all rather than
+   * *0 Groups*.
+   */
+  membershipCount?: number;
   /** True while the memberships are loading — the group count is then omitted. */
   isLoadingMemberships: boolean;
   /**
@@ -127,7 +132,7 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
         // identity row. Elsewhere the group count stays the badge.
         identity
           ? identity.badge
-          : selectedUser
+          : selectedUser && membershipCount !== undefined
             ? { text: `${membershipCount} Groups`, variant: 'primary' }
             : undefined
       }

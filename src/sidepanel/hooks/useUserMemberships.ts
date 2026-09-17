@@ -89,7 +89,19 @@ interface UseUserMembershipsOptions {
 
 /** Return shape of {@link useUserMemberships}. */
 interface UseUserMembershipsReturn {
-  memberships: GroupMembership[];
+  /**
+   * The user's analyzed memberships, or `undefined` when nobody has read them —
+   * before the first load, after `clearMemberships`, and after a load that
+   * failed.
+   *
+   * The distinction is the same one {@link UseUserMembershipsReturn.rules} makes
+   * one field down, and for the same reason: `[]` is the claim *this user is in
+   * no groups*, which a failed read cannot support. Every `isMemberOf*` clause in
+   * the rule evaluator resolves confidently `false` against an empty list, so a
+   * consumer handed `[]` for a list that was never fetched asserts remedies
+   * ("add them to Engineering") from evidence it does not have.
+   */
+  memberships: GroupMembership[] | undefined;
   isLoading: boolean;
   error: string | null;
   /**
@@ -123,7 +135,8 @@ interface UseUserMembershipsReturn {
  * snapshot has no completed walk for the connected org.
  *
  * @param options - See `UseUserMembershipsOptions`.
- * @returns `memberships` (each annotated with its inferred type), `isLoading`,
+ * @returns `memberships` (each annotated with its inferred type, or `undefined`
+ *   when they have not been read), `isLoading`,
  *   `error`, `rules` (the org rule inventory as a three-state
  *   {@link RuleInventoryState} — not yet resolved, obtained, or could-not-obtain),
  *   `loadMemberships(user)` to (re)load for a user, and `clearMemberships` to
@@ -135,7 +148,9 @@ export function useUserMemberships({
   onError,
   onLoadingChange,
 }: UseUserMembershipsOptions): UseUserMembershipsReturn {
-  const [memberships, setMemberships] = useState<GroupMembership[]>([]);
+  // `undefined`, not `[]`: nobody has read this user's groups yet, which is a
+  // different claim from having read them and found none.
+  const [memberships, setMemberships] = useState<GroupMembership[] | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Starts `unresolved` — "nobody has tried yet" — which is a different claim
@@ -373,7 +388,9 @@ export function useUserMemberships({
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to load user memberships';
         reportError(message);
-        setMemberships([]);
+        // Back to "not read". Blanking to `[]` here is what let a failed load be
+        // rendered — and reasoned from — as "this user is in no groups".
+        setMemberships(undefined);
         log.error('Membership loading error:', message);
       } finally {
         reportLoading(false);
@@ -394,7 +411,7 @@ export function useUserMemberships({
   );
 
   const clearMemberships = useCallback(() => {
-    setMemberships([]);
+    setMemberships(undefined);
     reportError(null);
   }, [reportError]);
 

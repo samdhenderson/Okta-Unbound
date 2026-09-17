@@ -54,6 +54,12 @@ interface UseUsersTabSearchReturn {
   searchResults: OktaUser[];
   setSearchResults: (users: OktaUser[]) => void;
   isSearching: boolean;
+  /**
+   * Whether Okta held matches back from `searchResults`, read from the search
+   * response's `Link` header. Passed down so the results list can say the page is
+   * a page rather than publishing it as a total.
+   */
+  resultsTruncated: boolean;
 }
 
 /**

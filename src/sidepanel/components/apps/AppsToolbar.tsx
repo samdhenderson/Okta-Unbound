@@ -4,8 +4,12 @@
  *
  * A fully controlled presentational row: the search {@link Input} (which accepts a
  * `/regex/` query, matched by `appFilters`), the status and group-push
- * {@link FilterPill} bucket toggles, and one {@link SortPill} per sort field,
- * plus a "showing X of Y" count.
+ * {@link FilterPill} bucket toggles, and one {@link SortPill} per sort field.
+ *
+ * It states no counts: `AppsListPanel`'s `ListCountLine`, directly above the
+ * rows, is the rung's one statement of how many matched and how many are ticked.
+ * This row used to carry its own *Showing X of Y*, two inches from that line and
+ * free to disagree with it.
  */
 import React from 'react';
 import { FilterPill, Input, SortPill } from '../shared';
@@ -57,10 +61,6 @@ export interface AppsToolbarProps {
   sortDesc: boolean;
   /** Select a sort field, or flip the direction when it is already active. */
   onToggleSort: (field: AppSortField) => void;
-  /** Number of apps after filtering. */
-  resultCount: number;
-  /** Number of apps loaded in total. */
-  totalCount: number;
 }
 
 /**
@@ -79,8 +79,6 @@ const AppsToolbar: React.FC<AppsToolbarProps> = ({
   sortBy,
   sortDesc,
   onToggleSort,
-  resultCount,
-  totalCount,
 }) => (
   <div className="space-y-(--sp-field)">
     <Input
@@ -144,10 +142,6 @@ const AppsToolbar: React.FC<AppsToolbarProps> = ({
           />
         ))}
       </div>
-
-      <span className="ml-auto text-xs text-neutral-500">
-        Showing {resultCount.toLocaleString()} of {totalCount.toLocaleString()}
-      </span>
     </div>
   </div>
 );

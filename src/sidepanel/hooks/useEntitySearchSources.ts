@@ -21,15 +21,13 @@
 import { useMemo } from 'react';
 import { useEntityNavigation } from '../contexts/NavigationContext';
 import { navigationTarget } from '../components/home/jumpDestinations';
-import { getOrFetch } from '../cache/entityCache';
-import { AUTH_POLICY_TYPE, POLICIES_CACHE_KEY } from './usePoliciesData';
+import { fetchPolicyList } from './usePoliciesData';
 import { filterPolicies } from '../components/policies/policyFilters';
 import type { JumpKind, JumpResult } from './useJumpResolver';
 import { ruleSearchSecondary, type OrgEntityIndex } from './useOrgEntityIndex';
 import type { GroupRuleStatus } from '../../shared/types';
 import type { OktaIdKind } from '../../shared/utils/oktaId';
-import type { OktaPolicyListItem } from '../../shared/schemas/okta';
-import type { OktaPolicyType } from './useOktaApi/policyOperations';
+import type { OktaPolicyType, PolicyListResult } from './useOktaApi/policyOperations';
 
 /**
  * The slice of {@link module:sidepanel/hooks/useOktaApi} this hook reads. Declared
@@ -56,8 +54,12 @@ export interface EntitySearchApi {
    * `/admin/app/{name}/instance/{id}`.
    */
   searchApps: (query: string) => Promise<Array<{ id: string; label: string; name?: string }>>;
-  /** Whole-list policy walk; `/api/v1/policies` has no name search of its own. */
-  listPolicies: (type?: OktaPolicyType) => Promise<OktaPolicyListItem[]>;
+  /**
+   * Whole-list policy walk; `/api/v1/policies` has no name search of its own.
+   * Three-valued: an org with no policies and a role that may not read them are
+   * different answers, even though this source acts on both the same way.
+   */
+  listPolicies: (type?: OktaPolicyType) => Promise<PolicyListResult>;
   /** By-id group lookup, for a snapshot miss. */
   getGroupById: (id: string) => Promise<{ id: string; name: string; description?: string } | null>;
   /** By-id user lookup; users are never in the snapshot, so this always runs. */
@@ -192,10 +194,12 @@ export function useEntitySearchSources({
       built.policy = async (query) => {
         // `/api/v1/policies` takes no `q=`, so searching a policy name means holding
         // the list. Read through the Policies tab's cache key so the walk is paid
-        // once a session; `getOrFetch` coalesces two surfaces asking at once.
-        const policies = await getOrFetch<OktaPolicyListItem[]>(POLICIES_CACHE_KEY, () =>
-          listPolicies(AUTH_POLICY_TYPE),
-        );
+        // once a session; the shared fetcher coalesces two surfaces asking at once.
+        // A refusal or a failure means this source contributes nothing; the
+        // palette has its own no-results state and no room to explain a 403.
+        // `fetchPolicyList` throws rather than caching either, so the Policies
+        // tab still gets to name which one happened.
+        const policies = await fetchPolicyList(listPolicies).catch(() => []);
         return filterPolicies(policies, query)
           .slice(0, POLICY_RESULT_LIMIT)
           .map((policy) => ({

@@ -14,12 +14,12 @@ const meta = {
         component:
           "The groups-list rung's action bar: a page-scoped action row and a selection-scoped " +
           'register, which `ActionBar` renders as a recessed well one tonal step below the row. ' +
-          '*Export list* acts on the filter and is present in every state; *Export (N)* acts on ' +
+          '*Export list* acts on the filter and is present in every state; *Export* acts on ' +
           'the ticked rows and is gone the moment they are unticked.\n\n' +
           'The register is passed unconditionally, so ticking a row adds controls to a row that ' +
           'already exists and nothing below the band moves. Its first control is always the ' +
           'selection toggle, never a verb that writes. Selection-scoped verbs are omitted below ' +
-          'their threshold rather than shipped disabled; *Export list* and *Select all (M)* are ' +
+          'their threshold rather than shipped disabled; *Export list* and *Select all* are ' +
           'the two that stay disabled instead, each carrying its reason in its accessible ' +
           'description.',
       },
@@ -49,7 +49,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The register at rest: it already holds `Select all (42)`, and no selection-scoped verb
+ * The register at rest: it already holds `Select all`, and no selection-scoped verb
  * is offered yet — not even disabled.
  */
 export const Default: Story = {
@@ -58,18 +58,18 @@ export const Default: Story = {
     const register = canvas.getByRole('group', { name: 'Selection actions for the groups list' });
 
     await expect(within(register).getAllByRole('button')).toHaveLength(1);
-    await expect(within(register).getByRole('button', { name: 'Select all (42)' })).toBeEnabled();
+    await expect(within(register).getByRole('button', { name: 'Select all' })).toBeEnabled();
     await expect(canvas.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: /^Compare/ })).not.toBeInTheDocument();
 
-    await userEvent.click(within(register).getByRole('button', { name: 'Select all (42)' }));
+    await userEvent.click(within(register).getByRole('button', { name: 'Select all' }));
     await expect(args.onSelectAll).toHaveBeenCalledTimes(1);
   },
 };
 
 /**
  * The safety property: with a selection large enough for the register to carry verbs, the
- * first control in the register is still *Deselect all*, never one of them. *Export (3)* is
+ * first control in the register is still *Deselect all*, never one of them. *Export* is
  * the non-vacuity witness — a selection-scoped verb present at this size, nowhere near
  * position one.
  *
@@ -86,16 +86,16 @@ export const FirstRegisterControlIsAlwaysSelection: Story = {
     await expect(first).toHaveAccessibleName('Deselect all');
     // Non-vacuity: a selection-scoped verb really is on the strip at this size —
     // it is just nowhere near position one.
-    await expect(canvas.getByRole('button', { name: 'Export (3)' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Export' })).toBeInTheDocument();
     await expect(
-      within(register).queryByRole('button', { name: 'Export (3)' }),
+      within(register).queryByRole('button', { name: 'Export' }),
     ).not.toBeInTheDocument();
   },
 };
 
 /**
- * Three selected — *Compare (3)* joins the register beside the two selection
- * controls; *Export (3)* sits in the tier.
+ * Three selected — *Compare* joins the register beside the two selection
+ * controls; *Export* sits in the tier.
  */
 export const WithSelection: Story = {
   args: { selectedCount: 3 },
@@ -105,14 +105,14 @@ export const WithSelection: Story = {
 
     const first = within(register).getAllByRole('button')[0];
     await expect(first).toHaveAccessibleName('Deselect all');
-    await expect(within(register).getByRole('button', { name: 'Select all (42)' })).toBeEnabled();
-    await expect(within(register).getByRole('button', { name: 'Compare (3)' })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Export (3)' })).toBeInTheDocument();
+    await expect(within(register).getByRole('button', { name: 'Select all' })).toBeEnabled();
+    await expect(within(register).getByRole('button', { name: 'Compare' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Export' })).toBeInTheDocument();
   },
 };
 
 /**
- * Twelve selected — past Compare's 2–5 window, so Compare is gone, while *Export (12)*,
+ * Twelve selected — past Compare's 2–5 window, so Compare is gone, while *Export*,
  * which has no upper bound, stays.
  */
 export const LargeSelection: Story = {
@@ -120,7 +120,7 @@ export const LargeSelection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: /^Compare/ })).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Export (12)' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Export' })).toBeInTheDocument();
   },
 };
 
@@ -145,8 +145,10 @@ export const ExportListIsTheRungsPrimary: Story = {
 };
 
 /**
- * Everything taken — *Select all* stays for its count, disabled, with the reason in its
- * accessible description. `(M)` is the strip's only statement of how many rows match.
+ * Everything taken — *Select all* stays, disabled, with the reason in its accessible
+ * description. It holds position one whenever nothing is ticked, so it is kept rather
+ * than omitted: a control that vanished at the boundary would hand that position to
+ * whatever followed it.
  */
 export const AllSelected: Story = {
   args: { selectedCount: 42 },
@@ -155,7 +157,7 @@ export const AllSelected: Story = {
     const register = canvas.getByRole('group', { name: 'Selection actions for the groups list' });
     await expect(within(register).getAllByRole('button')[0]).toHaveAccessibleName('Deselect all');
 
-    const selectAll = canvas.getByRole('button', { name: 'Select all (42)' });
+    const selectAll = canvas.getByRole('button', { name: 'Select all' });
     await expect(selectAll).toBeDisabled();
     await expect(selectAll).toHaveAccessibleDescription(
       'All 42 groups matching the filter are already selected',
@@ -180,7 +182,7 @@ export const NoFilteredGroups: Story = {
       'No groups match the current filter, so there is nothing to export',
     );
 
-    const selectAll = canvas.getByRole('button', { name: 'Select all (0)' });
+    const selectAll = canvas.getByRole('button', { name: 'Select all' });
     await expect(selectAll).toBeDisabled();
     await expect(selectAll).toHaveAccessibleDescription('No groups match the current filter');
   },

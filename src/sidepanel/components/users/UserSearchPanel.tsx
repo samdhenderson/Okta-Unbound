@@ -41,6 +41,11 @@ export interface UserSearchPanelProps {
   isSearching: boolean;
   /** Latest committed search results; an empty array renders no results block. */
   searchResults: OktaUser[];
+  /**
+   * Whether Okta held matches back from `searchResults`. Forwarded to the results
+   * list, which needs it to keep from publishing one capped page as a total.
+   */
+  resultsTruncated: boolean;
   /** Invoked with the chosen user when a result row is clicked. */
   onSelectUser: (user: OktaUser) => void;
   /** Whether a user is selected — hides the results and the empty state. */
@@ -65,6 +70,7 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
   onClearSearch,
   isSearching,
   searchResults,
+  resultsTruncated,
   onSelectUser,
   hasSelectedUser,
   hasError,
@@ -107,6 +113,7 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
           )}
           <UserSearchResults
             results={searchResults}
+            truncated={resultsTruncated}
             onSelectUser={onSelectUser}
             selectedIds={selection.selectedIds}
             onToggleSelect={selection.toggleSelect}

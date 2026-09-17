@@ -4,11 +4,16 @@
  *
  * Each fetch goes through the rate-limited scheduler (`makeApiRequest`) at `interactive`
  * priority so a type-ahead search stays snappy. The 1–3 request fallback chain and the
- * `{ success, data, count }` result shape are what consumers depend on.
+ * `{ success, data, truncated }` result shape are what consumers depend on.
+ *
+ * Every strategy asks for one page of {@link PAGE_SIZE}, so a page that is full is not
+ * the same fact as a complete result. The winning response's `Link` header settles
+ * which one it is, at no extra request — see {@link SearchUsersResult.truncated}.
  */
 
 import type { OktaUser } from '../../shared/types';
 import type { CoreApi } from './useOktaApi/core';
+import { parseNextLink } from '../../shared/utils/oktaPagination';
 import { createLogger } from '../../shared/utils/logger';
 
 const log = createLogger('searchUsersRequest');
@@ -20,9 +25,23 @@ type MakeApiRequest = CoreApi['makeApiRequest'];
 export interface SearchUsersResult {
   success: boolean;
   data?: OktaUser[];
-  count?: number;
+  /**
+   * Whether Okta has more matches than `data` holds — read from the winning
+   * response's `Link` header, never inferred from `data.length`. A page of exactly
+   * {@link PAGE_SIZE} rows is the shape of both "twenty matches" and "the first
+   * twenty of five hundred"; only the header tells them apart.
+   *
+   * `false` on a failed search: there is no result to be a truncation of.
+   */
+  truncated: boolean;
   error?: string;
 }
+
+/**
+ * Rows one search asks for. Deliberately small — this is a type-ahead, not a
+ * report — which is exactly why {@link SearchUsersResult.truncated} has to exist.
+ */
+const PAGE_SIZE = 20;
 
 /** Profile fields the `search=` strategy prefix-matches against the whole query. */
 const SEARCHED_FIELDS = [
@@ -77,10 +96,14 @@ export async function searchUsersRequest(
   try {
     const trimmedQuery = rawQuery.trim();
     let users: OktaUser[] = [];
+    // The headers of the response the rows came from. A later strategy that
+    // returns nothing must not leave an earlier strategy's `Link` standing, so
+    // this is assigned beside `users` every time, never separately.
+    let winningHeaders: Record<string, string> | undefined;
 
     // Strategy 1: flexible `q=` search (multi-field, good for partial matches).
     const qParam = encodeURIComponent(trimmedQuery);
-    let response = await makeApiRequest(`/api/v1/users?q=${qParam}&limit=20`, {
+    let response = await makeApiRequest(`/api/v1/users?q=${qParam}&limit=${PAGE_SIZE}`, {
       method: 'GET',
       priority: 'interactive',
       reason: 'Search users',
@@ -88,23 +111,25 @@ export async function searchUsersRequest(
 
     if (response.success && response.data && response.data.length > 0) {
       users = response.data;
+      winningHeaders = response.headers;
     } else {
       // Strategy 2: `search=` SCIM expression across the name, login and email fields.
       const searchParam = encodeURIComponent(nameSearchExpression(trimmedQuery));
-      response = await makeApiRequest(`/api/v1/users?search=${searchParam}&limit=20`, {
+      response = await makeApiRequest(`/api/v1/users?search=${searchParam}&limit=${PAGE_SIZE}`, {
         method: 'GET',
         priority: 'interactive',
         reason: 'Search users',
       });
       if (response.success && response.data) {
         users = response.data;
+        winningHeaders = response.headers;
       }
     }
 
     // Strategy 3: exact email filter, only if nothing matched and it looks like one.
     if (users.length === 0 && trimmedQuery.includes('@')) {
       response = await makeApiRequest(
-        `/api/v1/users?filter=profile.email eq "${trimmedQuery}"&limit=20`,
+        `/api/v1/users?filter=profile.email eq "${trimmedQuery}"&limit=${PAGE_SIZE}`,
         {
           method: 'GET',
           priority: 'interactive',
@@ -113,15 +138,24 @@ export async function searchUsersRequest(
       );
       if (response.success && response.data) {
         users = response.data;
+        winningHeaders = response.headers;
       }
     }
 
-    log.debug('User search complete', { count: users.length });
-    return { success: true, data: users, count: users.length };
+    /*
+      `rel="next"` is Okta's own statement that it held rows back. Absent, the page
+      is the whole answer — including the case of a page that happens to be full.
+      No request is spent on this: the header rode in with the rows.
+    */
+    const truncated = parseNextLink(winningHeaders?.link) !== null;
+
+    log.debug('User search complete', { count: users.length, truncated });
+    return { success: true, data: users, truncated };
   } catch (error) {
     log.error('searchUsers error', error);
     return {
       success: false,
+      truncated: false,
       error: error instanceof Error ? error.message : 'Failed to search users',
     };
   }

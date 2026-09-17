@@ -64,8 +64,13 @@ export interface UseUserDetailPanesOptions {
   targetTabId?: number;
   /** Okta org origin — the key both the schema and the display config are held under. */
   oktaOrigin: string | null;
-  /** The user's analysed memberships, as the rung already holds them. */
-  memberships: GroupMembership[];
+  /**
+   * The user's analysed memberships, as the rung already holds them, or
+   * `undefined` when nobody has read them — before the first load, or after one
+   * that failed. Never substituted with `[]`: that is the claim *this user is in
+   * no groups*, which every rule clause below would then answer from.
+   */
+  memberships: GroupMembership[] | undefined;
   /**
    * The org-wide group-rule inventory from
    * {@link sidepanel/hooks/useUserMemberships.useUserMemberships}. Only the
@@ -228,10 +233,14 @@ export function useUserDetailPanes({
   );
 
   // `unresolved` and `unavailable` both mean "we cannot say", which renders as no
-  // marks at all — never as "no rule reads this attribute".
+  // marks at all — never as "no rule reads this attribute". An unread membership
+  // list is the same kind of "cannot say": `grantsAccess` is answered from the
+  // group ids, so feeding it `[]` would report every rule as granting nothing.
   const ruleReads = useMemo(
     () =>
-      user && rules.status === 'available' ? profileRuleReads(rules.rules, user, memberships) : {},
+      user && rules.status === 'available' && memberships
+        ? profileRuleReads(rules.rules, user, memberships)
+        : {},
     [rules, user, memberships],
   );
 

@@ -72,7 +72,7 @@ const meta = {
     selectedGroupIds: { description: 'Ids of the currently selected groups.' },
     selectedCount: {
       description:
-        'How many groups are selected — the `· N selected` half of the line beneath the list, omitted entirely when zero.',
+        'How many groups are selected — the `· N selected` half of the count line above the list, omitted entirely when zero.',
     },
     onToggleSelect: { description: 'Toggles selection for a group id.' },
     oktaOrigin: { description: 'Okta origin passed to each row for deep-linking.' },
@@ -113,14 +113,18 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * One group is selected, and the line beneath the list says so — the app's one
- * plain-prose statement of the selection count.
+ * One group is selected, and the count line above the list says so — the rung's
+ * one plain-prose statement of either number.
  */
 export const WithSelection: Story = {
   args: { selectedGroupIds: new Set([sampleGroups[0].id]), selectedCount: 1 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Showing 3 of 3 · 1 selected/)).toBeInTheDocument();
+    // By test id, not by text: the selected clause is a nested `span` carrying
+    // its own colour, and `getByText` reads only an element's direct text nodes.
+    await expect(canvas.getByTestId('groups-count-line')).toHaveTextContent(
+      'Showing 3 of 3 · 1 selected',
+    );
   },
 };
 

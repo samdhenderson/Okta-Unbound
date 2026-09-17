@@ -148,7 +148,12 @@ export interface UseUsersTabProfileEditOptions {
    * partial list turns every omitted group into a confident `false`
    * (`useBlastRadius`).
    */
-  memberships: GroupMembership[];
+  /**
+   * The user's memberships, or `undefined` when they have not been read. Passed
+   * straight to {@link useBlastRadius}, which reports `not-computed` rather than
+   * judging an edit against a list nobody fetched.
+   */
+  memberships: GroupMembership[] | undefined;
   /** The org's rule inventory, three-state. `unresolved` predicts nothing at all. */
   rules: RuleInventoryState;
   /** Connected org origin, so the blast-radius report can label group ids. */

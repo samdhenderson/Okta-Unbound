@@ -331,6 +331,14 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
               Select-all control below carries no count of its own. Omitted at
               zero rather than rendered `0 selected` — an empty basket is an
               absence, not a figure the reader asked for (`docs/claims.md`).
+
+              This is the same rule the shared `ListCountLine` carries for a list
+              rung, in a different composition: there the counts are a standalone
+              line above the rows, here they are a suffix inside the section's
+              own heading. `ListCountLine` renders a `<p>`, which cannot live in
+              an `<h3>`, and "Members Showing 47 of 250" is not a sentence — so
+              this surface states the same facts in its own markup rather than
+              bending the primitive to fit one caller.
             */}
             {selectedHere > 0 && (
               <span className="ml-2 text-xs font-normal tabular-nums text-primary-text">

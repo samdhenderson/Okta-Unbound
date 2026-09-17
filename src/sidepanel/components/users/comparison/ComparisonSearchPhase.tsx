@@ -25,6 +25,12 @@ interface ComparisonSearchPhaseProps {
   isSearching: boolean;
   /** Raw search results; the context user is filtered out before rendering. */
   searchResults: OktaUser[];
+  /**
+   * Whether Okta held matches back from `searchResults`. It describes the page the
+   * search returned, so filtering the context user out of that page does not
+   * change it: there are still more matches behind it either way.
+   */
+  resultsTruncated: boolean;
   /** Invoked with the chosen user to enter the comparison phase. */
   onSelectUser: (u: OktaUser) => void;
 }
@@ -36,6 +42,7 @@ const ComparisonSearchPhase: React.FC<ComparisonSearchPhaseProps> = ({
   setSearchQuery,
   isSearching,
   searchResults,
+  resultsTruncated,
   onSelectUser,
 }) => {
   const filtered = searchResults.filter((u) => u.id !== contextUser.id);
@@ -71,6 +78,7 @@ const ComparisonSearchPhase: React.FC<ComparisonSearchPhaseProps> = ({
       */}
       <UserSearchResults
         results={filtered}
+        truncated={resultsTruncated}
         onSelectUser={onSelectUser}
         actionLabel="Compare with this user"
       />

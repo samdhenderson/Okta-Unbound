@@ -52,8 +52,13 @@ export interface UseUserAppsOptions {
    * `GET /api/v1/users/{id}/groups` can disagree with the Groups pane. Used only
    * to name a group Okta already credited and to narrow the fallback's
    * candidates, never to infer a source Okta did not report.
+   *
+   * `undefined` when the list has not been read. This is the one consumer where
+   * treating that as empty is honest, and only because of the sentence above: an
+   * unread list costs a group *name* and a narrower fallback, never a claimed
+   * source. Every other consumer must withhold instead.
    */
-  memberships: GroupMembership[];
+  memberships: GroupMembership[] | undefined;
   /**
    * Connected org origin, which scopes the snapshot the fallback consults first.
    * Omitting it costs correctness nothing: the fallback then walks every
@@ -295,7 +300,7 @@ export function useUserApps(
   // commit and intersect against the previous render's memberships.
   const membershipIdsRef = useRef<string[]>([]);
   // eslint-disable-next-line react-hooks/refs
-  membershipIdsRef.current = memberships.map((m) => m.group.id);
+  membershipIdsRef.current = (memberships ?? []).map((m) => m.group.id);
   const apiRef = useRef({ getAppGroupAssignments, runOperation });
   // eslint-disable-next-line react-hooks/refs
   apiRef.current = { getAppGroupAssignments, runOperation };
@@ -349,7 +354,7 @@ export function useUserApps(
   }, [data, resolved]);
 
   const appsByGroupId = useMemo(
-    () => indexAppsByGroup(summarizeAppSources(apps, memberships).rows),
+    () => indexAppsByGroup(summarizeAppSources(apps, memberships ?? []).rows),
     [apps, memberships],
   );
 

@@ -65,7 +65,12 @@ export interface UserComparisonPanelProps {
   /** The "context" user being compared from (the tab's selected user). */
   contextUser: OktaUser;
   /** The context user's group memberships, used as the left-hand comparison baseline. */
-  contextGroups: GroupMembership[];
+  /**
+   * The context user's memberships, or `undefined` when the read failed. The
+   * comparison blocks on the absence rather than diffing against an empty list —
+   * see {@link useUserComparison}'s `contextGroups`.
+   */
+  contextGroups: GroupMembership[] | undefined;
   /**
    * Okta org origin. Two uses: the deep link offered for a group the user must
    * *leave*, and the cache/storage key for the org profile schema and display

@@ -67,9 +67,9 @@ const AssignmentCounts: React.FC<{
   enabled: boolean;
   fetchAssignmentCounts: (appId: string) => Promise<AppAssignmentCounts | null>;
 }> = ({ appId, enabled, fetchAssignmentCounts }) => {
-  // Same key and shape as the app Overview's counts read (`useAppOverviewData`):
-  // both screens are mounted at once, so whichever the user reaches first warms
-  // the other.
+  // Same cache key and shape as the app Overview's own counts read
+  // (`cacheKeys.appAssignmentCounts`): both screens are mounted at once, so
+  // whichever the user reaches first warms the other.
   const { data, isLoading, error } = useEntityQuery<AppAssignmentCounts | null>(
     cacheKeys.appAssignmentCounts(appId),
     () => fetchAssignmentCounts(appId),

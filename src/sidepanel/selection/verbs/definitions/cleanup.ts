@@ -80,7 +80,11 @@ export const removeInactiveMembers: BasketVerb = {
    * counted, and is quoted by {@link VerbPreflight.cost} instead.
    */
   cost(basket: SelectionBasket): VerbCost {
-    return { requests: 0, walks: pickedGroups(basket).length, writes: 0 };
+    return {
+      requests: 0,
+      walks: [{ count: pickedGroups(basket).length, kind: 'membership' }],
+      writes: 0,
+    };
   },
 
   async preflight(context: VerbContext): Promise<VerbPreflight> {
@@ -139,7 +143,11 @@ export const removeInactiveMembers: BasketVerb = {
       // The run re-reads each group's name and membership through the bulk
       // runner, so its cost carries those walks as well as the removals
       // themselves. Quoting only the DELETEs would understate it.
-      cost: { requests: ordered.length + removals, walks: ordered.length, writes: removals },
+      cost: {
+        requests: ordered.length + removals,
+        walks: [{ count: ordered.length, kind: 'membership' }],
+        writes: removals,
+      },
       items: removals,
       lines,
       payload: { findings: ordered } satisfies CleanupPayload,

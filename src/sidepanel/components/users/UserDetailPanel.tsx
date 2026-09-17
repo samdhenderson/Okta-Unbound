@@ -57,8 +57,12 @@ export interface UserDetailPanelProps {
   /** Selects a pane. The rung's apps / schema loads are gated on this. */
   onPaneChange: (pane: UserDetailPane) => void;
 
-  /** The user's memberships, each already classified as direct or rule-based. */
-  memberships: GroupMembership[];
+  /**
+   * The user's memberships, each already classified as direct or rule-based, or
+   * `undefined` when nobody has read them — before the first load, or after one
+   * that failed.
+   */
+  memberships: GroupMembership[] | undefined;
   /** True while the memberships are being loaded/analysed (row skeletons). */
   isLoadingMemberships: boolean;
   /** Id of the currently detected group; highlights that group in the membership list. */
@@ -150,7 +154,7 @@ const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
     {
       key: 'groups',
       label: 'Groups',
-      count: isLoadingMemberships ? undefined : memberships.length,
+      count: isLoadingMemberships ? undefined : memberships?.length,
     },
     { key: 'apps', label: 'Apps', count: appCount },
     { key: 'profile', label: 'Profile', count: attributes.length || undefined },

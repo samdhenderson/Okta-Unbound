@@ -31,8 +31,8 @@
 import { useCallback } from 'react';
 import { useOktaApi } from '../hooks/useOktaApi';
 import { useOrgEntityIndex } from '../contexts/OrgEntityIndexContext';
-import { getOrFetch, peek } from '../cache/entityCache';
-import { AUTH_POLICY_TYPE, POLICIES_CACHE_KEY } from '../hooks/usePoliciesData';
+import { peek } from '../cache/entityCache';
+import { fetchPolicyList, POLICIES_CACHE_KEY } from '../hooks/usePoliciesData';
 import type { OktaPolicyListItem } from '../../shared/schemas/okta';
 import type { Collection, CollectionRow } from './collectionStore';
 import type { SelectionKind } from './selectionStore';
@@ -135,9 +135,10 @@ export function useCollectionLoader(options: {
       // Policies first, and as one call: the list read names every policy the
       // collection holds, so fanning out per id would buy nothing.
       if (current.needsFetch.policy?.length) {
-        const policies = await getOrFetch<OktaPolicyListItem[]>(POLICIES_CACHE_KEY, () =>
-          listPolicies(AUTH_POLICY_TYPE),
-        );
+        // Unreadable policies leave their rows showing the stored id, which is
+        // what a collection row falls back to anyway. Caught here rather than
+        // cached, so the Policies tab can still tell a refusal from an empty org.
+        const policies = await fetchPolicyList(listPolicies).catch(() => []);
         for (const id of current.needsFetch.policy) {
           const found = policies?.find((policy) => policy.id === id);
           if (found?.name) fetched.set(nameKey('policy', id), found.name);

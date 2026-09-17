@@ -108,8 +108,20 @@ export interface UseUserComparisonOptions {
   searchEnabled?: boolean;
   /** The anchor user being compared against (left-hand side). */
   contextUser: OktaUser;
-  /** The context user's memberships, used to build the group buckets. */
-  contextGroups: GroupMembership[];
+  /**
+   * The context user's memberships, used to build the group buckets, or
+   * `undefined` when nobody has read them — which here means the read **failed**:
+   * the host disables *Compare* while the load is in flight, so this surface is
+   * never entered mid-load.
+   *
+   * It is never substituted with `[]`. The rule evaluator answers every
+   * `isMemberOf*` clause two-valued over the list it is given, so an empty list
+   * is the claim *this user is in no groups* — and the cause worklist would go on
+   * to recommend adding them to groups they may already hold. `undefined` makes
+   * the comparison blocking instead, through the same `loadError` the compared
+   * side already uses.
+   */
+  contextGroups: GroupMembership[] | undefined;
   /** Tab whose content script performs all comparison API calls. */
   targetTabId: number;
   /**
@@ -163,13 +175,14 @@ export function useUserComparison({
   onGroupsChanged,
   onContextUserUpdated,
 }: UseUserComparisonOptions) {
-  const { searchQuery, setSearchQuery, searchResults, isSearching, clearSearch } = useUserSearch({
-    targetTabId,
-    // Hosts keep this hook mounted while the surface is hidden and the debounce
-    // effect re-fires on `targetTabId` changes, so without this gate a hidden
-    // comparison would re-run whatever query was last in its box.
-    enabled: searchEnabled ?? isActive,
-  });
+  const { searchQuery, setSearchQuery, searchResults, isSearching, resultsTruncated, clearSearch } =
+    useUserSearch({
+      targetTabId,
+      // Hosts keep this hook mounted while the surface is hidden and the debounce
+      // effect re-fires on `targetTabId` changes, so without this gate a hidden
+      // comparison would re-run whatever query was last in its box.
+      enabled: searchEnabled ?? isActive,
+    });
 
   const {
     memberships: comparedGroups,
@@ -255,8 +268,20 @@ export function useUserComparison({
     clearSearch();
   }, [resetApps, resetForChangeUser, clearMemberships, clearSearch]);
 
+  /*
+    `?? []` is reachable only while `loadError` is set, and `loadError` replaces
+    the whole comparison body — so no bucket derived from this fallback is ever
+    rendered. It is here to keep the derivation total, not to stand in for a list
+    nobody read.
+  */
   const groupBuckets = useMemo(
-    () => bucketGroups(contextGroups, comparedGroups, addedToContextIds, addedToComparedIds),
+    () =>
+      bucketGroups(
+        contextGroups ?? [],
+        comparedGroups ?? [],
+        addedToContextIds,
+        addedToComparedIds,
+      ),
     [contextGroups, comparedGroups, addedToContextIds, addedToComparedIds],
   );
 
@@ -349,9 +374,15 @@ export function useUserComparison({
   // `unresolved` both yield an empty map: a chip is a positive claim that a rule
   // reads this attribute, and no rules were seen.
   const attributeRuleReads = useMemo(() => {
-    if (ruleInventory.status !== 'available') return NO_RULE_READS;
+    // An unread membership list is the same "we cannot say" as an unresolved rule
+    // inventory: `profileRuleReads` decides which rules grant access from the
+    // group ids, so an empty list would report every rule as granting nothing.
+    if (ruleInventory.status !== 'available' || !contextGroups) return NO_RULE_READS;
     const contextReads = profileRuleReads(ruleInventory.rules, contextUser, contextGroups);
     if (!comparedUser) return contextReads;
+    // Same rule on the right-hand column: no list, no chips for that user, rather
+    // than chips asserting that no rule reads their attributes.
+    if (!comparedGroups) return contextReads;
     return mergeRuleReads(
       contextReads,
       profileRuleReads(ruleInventory.rules, comparedUser, comparedGroups),
@@ -422,7 +453,7 @@ export function useUserComparison({
   // win over a walked one.
   const knownGroupNames = useMemo(() => {
     const byId = new Map<string, string>();
-    for (const membership of [...contextGroups, ...comparedGroups]) {
+    for (const membership of [...(contextGroups ?? []), ...(comparedGroups ?? [])]) {
       byId.set(membership.group.id, membership.group.profile.name);
     }
     return byId;
@@ -486,7 +517,16 @@ export function useUserComparison({
   // whole comparison body, and a failed app read must not do that — the group half
   // is still worth showing. An incomplete app read travels as `appsIncomplete`
   // instead, which caveats rather than blanks.
-  const loadError = groupsError;
+  //
+  // Both users' group lists are blocking, and for one reason: every claim this
+  // surface makes — the buckets, the similarity figure, the cause worklist — is
+  // answered from them. An unread baseline is as fatal as an unread comparison,
+  // and saying so beats rendering a diff against nothing.
+  const loadError =
+    groupsError ??
+    (contextGroups
+      ? null
+      : `${userDisplayName(contextUser)}’s groups could not be read, so there is nothing to compare against.`);
 
   return {
     comparedUser,
@@ -494,6 +534,7 @@ export function useUserComparison({
     setSearchQuery,
     searchResults,
     isSearching,
+    resultsTruncated,
     activeTab,
     setActiveTab,
     groupBuckets,

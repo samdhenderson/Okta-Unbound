@@ -9,9 +9,12 @@
  * unconditionally, so ticking the first checkbox adds controls to a row that
  * already exists and nothing below the band moves.
  *
- * Counts ride the verbs that offer to take them — *Select all (128)*, *Compare
- * (3)* — rather than a separate readout; `GroupsListPanel`'s line beneath the
- * list is the one place either number is written as prose.
+ * **No label here carries a count.** `GroupsListPanel`'s `ListCountLine`, above
+ * the rows, is the one place either number is written — *Showing 50 of 128 · 3
+ * selected*. A count on a button restates a fact the reader can already see two
+ * inches away, and a label that grows a digit re-measures the row it sits in as
+ * checkboxes are ticked. What a verb takes is named in its `title`, which is
+ * also its accessible description.
  *
  * **Position one in the register is a safety property.** Every other control
  * there appears and disappears with the selection size, so whatever sits first
@@ -39,7 +42,7 @@ interface GroupsListActionBarProps {
   search?: React.ReactNode;
   /** Number of currently selected groups. */
   selectedCount: number;
-  /** Number of groups after filtering — the *Select all* count and the export denominator. */
+  /** Number of groups after filtering — what *Select all* takes, and the gate on *Export list*. */
   filteredCount: number;
   /** Selects every filtered group. */
   onSelectAll: () => void;
@@ -59,15 +62,17 @@ interface GroupsListActionBarProps {
  * This rung has no verb that acts on the whole page — everything it offers
  * navigates, opens a modal, or produces an export — so *Export list* holds
  * `primary`: the one control present in every state whose object is what the
- * reader is looking at. Every other export, including *Export (N)*, is `tier`.
+ * reader is looking at. Every other export, including *Export*, is `tier`.
  * A refresh is never `primary`.
  *
  * Selection-scoped verbs are **omitted** below their threshold rather than
  * shipped disabled. The two exceptions are deliberate: *Export list* acts on the
  * filter, so at zero rows it is a wired verb with an empty result, and *Select
- * all (M)* stays visible and disabled because `(M)` is this strip's only
- * statement of how many rows the filter matches. Both carry the reason in their
- * `title`, which is the button's accessible description.
+ * all* stays visible and disabled because it is furniture, not a verb — it holds
+ * position one whenever nothing is ticked, and a control that vanished at the
+ * boundary would hand that position to whatever came next, which is the thing
+ * position one exists to prevent. Both carry the reason in their `title`, which
+ * is the button's accessible description.
  *
  * @example
  * ```tsx
@@ -132,13 +137,15 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
     {
       /*
         Always present, disabled rather than omitted once there is nothing left to
-        take, and never swapped for `Deselect all`: `(M)` is this strip's only
-        statement of how many rows the filter matches. The `title` names which
-        boundary it is sitting on. `link`, like `Deselect all` — these are
-        furniture for the selection, not verbs acting on it.
+        take, and never swapped for `Deselect all`. It is furniture, not a verb:
+        it holds position one whenever nothing is ticked, so a control that
+        vanished at the boundary would hand that position to whatever followed.
+        The count it once carried now lives in `ListCountLine` above the rows; the
+        `title` still names which boundary it is sitting on. `link`, like
+        `Deselect all` — furniture for the selection, not verbs acting on it.
       */
       id: 'select-all',
-      label: `Select all (${filteredCount})`,
+      label: 'Select all',
       variant: 'link',
       onClick: onSelectAll,
       disabled: filteredCount === 0 || selectedCount === filteredCount,
@@ -154,9 +161,12 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
       ? [
           {
             id: 'compare',
-            label: `Compare (${selectedCount})`,
+            label: 'Compare',
             icon: 'chart' as const,
             onClick: onCompare,
+            // The label carries no count, so the `title` — which is also the
+            // accessible description — names what the verb would act on.
+            title: `Compare the ${selectedCount} selected groups`,
           },
         ]
       : []),
@@ -175,9 +185,10 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
       ? [
           {
             id: 'export-selection',
-            label: `Export (${selectedCount})`,
+            label: 'Export',
             icon: 'download' as const,
             onClick: onExportSelection,
+            title: `Export the ${selectedCount} selected ${selectedCount === 1 ? 'group' : 'groups'}`,
             priority: 'tier' as const,
           },
         ]

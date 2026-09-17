@@ -69,9 +69,14 @@ export interface ActionRegister {
   ariaLabel: string;
   /**
    * The selection-scoped verbs, in reading order. The first must be a selection
-   * control (`Deselect all`, then `Select all (M)`): everything else here appears
+   * control (`Deselect all`, then `Select all`): everything else here appears
    * and disappears with the selection size, so any other leading verb moves under
    * the pointer as rows are ticked.
+   *
+   * **No label here carries a count.** How many rows the filter matched and how
+   * many are ticked are the `ListCountLine`'s to state, once, above the list. A
+   * number written in two places is one that can disagree with itself, and a
+   * label that grows a digit re-measures the row it sits in.
    */
   actions: readonly ActionDescriptor[];
 }
@@ -343,6 +348,15 @@ const ActionBar: React.FC<ActionBarProps> = ({
   const overflowed = [...ordered.slice(inBar), ...tierOnly, ...registerOverflowed];
   const hasTier = overflowed.length > 0 || expansion !== undefined;
 
+  /*
+    A rung whose verbs are all selection-scoped declares an empty `actions` array
+    and a register. Rendering the row anyway would draw a band of padding above
+    nothing — an empty row is not a row, in the same sense a fact that has not
+    loaded is not `0`. The rows below take the top padding back when it goes.
+  */
+  const hasActionRow = inBarActions.length > 0 || hasTier;
+  const topPadding = hasActionRow ? '' : 'pt-3';
+
   const band = (
     <div
       ref={bandRef}
@@ -365,48 +379,50 @@ const ActionBar: React.FC<ActionBarProps> = ({
     >
       {/* The padding lives here, not on the band, so the tier can draw its
           separator edge to edge. */}
-      <div ref={rowRef} className="flex flex-wrap items-center gap-2 p-3">
-        {inBarActions.map((action) => (
-          <Action key={action.id} action={action} compact={compact} />
-        ))}
+      {hasActionRow && (
+        <div ref={rowRef} className="flex flex-wrap items-center gap-2 p-3">
+          {inBarActions.map((action) => (
+            <Action key={action.id} action={action} compact={compact} />
+          ))}
 
-        {hasTier && (
-          // A callback ref, because `Button` does not forward one; the button is
-          // attached by the time this runs, so the query needs no effect.
-          <span
-            ref={(node) => {
-              clusterRef.current = node;
-              moreRef.current = node?.querySelector('button') ?? null;
-            }}
-            /* `ms-auto` parks separator and control together at the trailing
+          {hasTier && (
+            // A callback ref, because `Button` does not forward one; the button is
+            // attached by the time this runs, so the query needs no effect.
+            <span
+              ref={(node) => {
+                clusterRef.current = node;
+                moreRef.current = node?.querySelector('button') ?? null;
+              }}
+              /* `ms-auto` parks separator and control together at the trailing
                edge; the separator is inside this span so the margin cannot leave
                it behind. */
-            className="ms-auto inline-flex items-center"
-          >
-            <span aria-hidden="true" className="mx-1 w-px self-stretch bg-neutral-200" />
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="chevron-down"
-              iconPosition="right"
-              onClick={toggle}
-              expanded={open}
-              controls={tierId}
-              title={open ? 'Hide more actions' : 'Show more actions'}
-              // Rotated, never swapped: a glyph or label that changes with state
-              // changes the cluster width the fit arithmetic assumes is constant.
-              className="[&_svg]:transition-transform [&_svg]:duration-(--dur-quick) aria-expanded:[&_svg]:rotate-180"
+              className="ms-auto inline-flex items-center"
             >
-              More
-            </Button>
-          </span>
-        )}
-      </div>
+              <span aria-hidden="true" className="mx-1 w-px self-stretch bg-neutral-200" />
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="chevron-down"
+                iconPosition="right"
+                onClick={toggle}
+                expanded={open}
+                controls={tierId}
+                title={open ? 'Hide more actions' : 'Show more actions'}
+                // Rotated, never swapped: a glyph or label that changes with state
+                // changes the cluster width the fit arithmetic assumes is constant.
+                className="[&_svg]:transition-transform [&_svg]:duration-(--dur-quick) aria-expanded:[&_svg]:rotate-180"
+              >
+                More
+              </Button>
+            </span>
+          )}
+        </div>
+      )}
 
       {subRow !== undefined && (
         /* Same padding as the row above and no rule between them: a hairline
            here would read as the tier opening. */
-        <div className="px-3 pb-2">{subRow}</div>
+        <div className={`px-3 pb-2 ${topPadding}`.trim()}>{subRow}</div>
       )}
 
       {register !== undefined && (
@@ -417,12 +433,21 @@ const ActionBar: React.FC<ActionBarProps> = ({
          * `link` at `xs`. Rendered whenever the caller passes a register, empty or
          * not, so ticking the first row adds controls to a row that already exists
          * instead of pushing the list down under the pointer.
+         *
+         * **Trailing, against the action row's leading.** The register carries no
+         * counts — the list's own `ListCountLine` states them once, above the rows
+         * — so this is a row of short controls with nothing anchoring it to the
+         * left edge. Ranging it right sets it against the verbs above rather than
+         * stacking two ragged-left rows that read as one broken column. Overflow
+         * is measured from widths, never positions, so the split is unaffected.
          */
         <div
           role="group"
           aria-label={register.ariaLabel}
           data-testid="action-bar-register"
-          className="flex flex-wrap items-center gap-2 px-3.5 pb-2"
+          className={`flex flex-wrap items-center justify-end gap-2 px-3.5 pb-2 ${
+            subRow === undefined ? topPadding : ''
+          }`.trim()}
         >
           <span
             ref={registerAnchorRef}

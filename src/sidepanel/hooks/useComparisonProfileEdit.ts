@@ -113,8 +113,12 @@ export interface ComparisonPendingSave {
    * by clause against the draft the verdicts describe.
    */
   readonly drafted?: OktaUser;
-  /** See {@link drafted}. */
-  readonly groupContext: RuleGroupContext;
+  /**
+   * See {@link drafted}. Absent until a report exists, and never `[]` in that
+   * state: an empty list asserts this user is in no groups, which is a different
+   * claim from not having looked (`docs/claims.md`).
+   */
+  readonly groupContext?: RuleGroupContext;
   /** A message from a previous attempt that failed, kept on the re-armed confirmation. */
   readonly error?: string;
   /** Run the analysis against this column's draft. Costs no API calls. */
@@ -140,8 +144,12 @@ export interface UseComparisonProfileEditOptions {
    * ({@link module:sidepanel/components/users/profileEditability}).
    */
   readonly contextMastering: ProfileMastering;
-  /** The anchor user's complete membership list, for the blast-radius engine. */
-  readonly contextMemberships: readonly GroupMembership[];
+  /**
+   * The anchor user's complete membership list, for the blast-radius engine, or
+   * `undefined` when it has not been read. The engine reports `not-computed`
+   * rather than judging an edit against a list nobody fetched.
+   */
+  readonly contextMemberships: readonly GroupMembership[] | undefined;
   /**
    * Lifts a saved context user to whoever owns it. **Absent means the left
    * column is read-only** — see the module header.
@@ -156,7 +164,8 @@ export interface UseComparisonProfileEditOptions {
   /** The same, for the compared user. See {@link UseComparisonProfileEditOptions.contextMastering}. */
   readonly comparedMastering: ProfileMastering;
   /** The compared user's complete membership list. */
-  readonly comparedMemberships: readonly GroupMembership[];
+  /** The compared user's membership list, or `undefined` when it has not been read. */
+  readonly comparedMemberships: readonly GroupMembership[] | undefined;
   /** Lifts a saved compared user — `setComparedUser` in `useUserComparison`. */
   readonly onComparedUserUpdated: (user: OktaUser) => void;
   /** The org rule inventory, three-state, shared by both columns' predictions. */
@@ -189,7 +198,8 @@ interface SideOptions {
   readonly userName: string;
   readonly attributes: readonly AttributeDescriptor[];
   readonly mastering: ProfileMastering;
-  readonly memberships: readonly GroupMembership[];
+  /** `undefined` when the column's membership list has not been read. */
+  readonly memberships: readonly GroupMembership[] | undefined;
   readonly onUserUpdated?: (user: OktaUser) => void;
   readonly rules: RuleInventoryState;
   readonly oktaOrigin?: string | null;

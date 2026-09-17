@@ -24,6 +24,7 @@ import { useOktaApi } from './useOktaApi';
 import type { OktaPolicyType } from './useOktaApi/index';
 import { createLogger } from '../../shared/utils/logger';
 import type { OktaPolicyListItem } from '../../shared/schemas/okta';
+import type { PolicyListResult } from './useOktaApi/policyOperations';
 
 const log = createLogger('usePoliciesData');
 
@@ -35,6 +36,19 @@ export const AUTH_POLICY_TYPE: OktaPolicyType = 'ACCESS_POLICY';
 
 /** Entity-cache key holding the fetched {@link AUTH_POLICY_TYPE} list. */
 export const POLICIES_CACHE_KEY: EntityKey = cacheKeys.policies(AUTH_POLICY_TYPE);
+
+/**
+ * What the tab knows about the policy list.
+ *
+ * - `unread` — no load has completed. The list on screen is whatever the cache
+ *   held, and nothing may be claimed about the org.
+ * - `listed` — Okta answered. An empty list now means the org has no policies of
+ *   this type, which is an answer rather than an absence.
+ * - `forbidden` — Okta refused the read for this admin role (403). Not a shorter
+ *   list; a different fact, and the one the empty state has to name instead of
+ *   offering the reader a choice of two (`docs/claims.md`).
+ */
+export type PolicyReadState = 'unread' | 'listed' | 'forbidden';
 
 /** Options for {@link usePoliciesData}. */
 export interface UsePoliciesDataOptions {
@@ -48,6 +62,8 @@ export interface UsePoliciesDataOptions {
 export interface UsePoliciesDataReturn {
   /** The loaded policies (validated `ACCESS_POLICY` rows). */
   policies: OktaPolicyListItem[];
+  /** Which of the three things an empty `policies` means. See {@link PolicyReadState}. */
+  readState: PolicyReadState;
   /** `true` while a load is in flight. */
   isLoading: boolean;
   /** ISO timestamp of the last completed load, or `null`. */
@@ -63,6 +79,52 @@ export interface UsePoliciesDataReturn {
  * call site: a "last updated" line answers when the data was fetched, which may
  * have been by a different consumer sharing the same key.
  */
+/**
+ * Signals a 403 out of the cache fetcher.
+ *
+ * A refusal has to leave `getOrFetch` as a throw (so nothing is stored) while
+ * still being told apart from a transport failure at the catch — which is a
+ * distinct type, not a parsed message (`docs/claims.md`).
+ */
+export class PolicyReadForbiddenError extends Error {
+  constructor() {
+    super('Policy read forbidden');
+    this.name = 'PolicyReadForbiddenError';
+  }
+}
+
+/**
+ * Read the shared policy list through {@link POLICIES_CACHE_KEY}, storing an
+ * answer and nothing else.
+ *
+ * The one place the caching rule is written, because three surfaces share the key
+ * — this tab, the multi-entity search, and the collection loader — and a refusal
+ * cached by any of them would be served to the others as "the org has no
+ * policies". Non-answers leave as a throw, which `getOrFetch` does not store.
+ *
+ * @param listPolicies - The bound `useOktaApi` operation.
+ * @param force - Bypass the cache and any in-flight coalescing (manual refresh).
+ * @returns The policies Okta listed.
+ * @throws {PolicyReadForbiddenError} when the admin role may not read policies.
+ * @throws {Error} carrying the failure message for anything else.
+ */
+export function fetchPolicyList(
+  listPolicies: (type?: OktaPolicyType) => Promise<PolicyListResult>,
+  force = false,
+): Promise<OktaPolicyListItem[]> {
+  return getOrFetch<OktaPolicyListItem[]>(
+    POLICIES_CACHE_KEY,
+    async () => {
+      const result = await listPolicies(AUTH_POLICY_TYPE);
+      if (result.outcome === 'listed') return result.policies;
+      throw result.outcome === 'forbidden'
+        ? new PolicyReadForbiddenError()
+        : new Error(result.message);
+    },
+    { force },
+  );
+}
+
 function isoFetchedAt(key: EntityKey): string | null {
   const at = peekFetchedAt(key);
   return at === null ? null : new Date(at).toISOString();
@@ -75,9 +137,13 @@ function isoFetchedAt(key: EntityKey): string | null {
  * @param options - See {@link UsePoliciesDataOptions}.
  * @returns The policy data plus a stable `loadPolicies`.
  *
- * @remarks `listPolicies` never throws — it degrades to `[]`, and a `403` for an
- * admin role without policy read access is indistinguishable from an empty org.
- * The caller's empty state must say so; this hook does not invent an error.
+ * @remarks `listPolicies` never throws; it reports which of three things happened
+ * and this hook keeps that distinction in {@link UsePoliciesDataReturn.readState}
+ * rather than flattening it into an empty array. A refusal is **not** pushed
+ * through `onError`: it is not a transient failure to retry past but a standing
+ * fact about the signed-in role, and the empty state is where a standing fact
+ * belongs. Nor is it cached — the fetcher throws, which `getOrFetch` does not
+ * store, so a role change is picked up by the next load rather than outliving it.
  */
 export function usePoliciesData({
   targetTabId,
@@ -88,6 +154,12 @@ export function usePoliciesData({
     () => peek<OktaPolicyListItem[]>(POLICIES_CACHE_KEY) ?? [],
   );
   const [isLoading, setIsLoading] = useState(false);
+  /*
+    A cache hit seeds rows but not a verdict: the entry says what was read, not
+    whether this session has confirmed it. Only a completed load moves this off
+    `unread`.
+  */
+  const [readState, setReadState] = useState<PolicyReadState>('unread');
   // Seeded from the cache, like `policies` above, so a cache hit never paints
   // real policies under "never fetched".
   const [lastFetchTime, setLastFetchTime] = useState<string | null>(() =>
@@ -109,18 +181,26 @@ export function usePoliciesData({
       onError('');
 
       try {
-        const loaded = await getOrFetch<OktaPolicyListItem[]>(
-          POLICIES_CACHE_KEY,
-          () => listPolicies(AUTH_POLICY_TYPE),
-          { force },
-        );
+        const loaded = await fetchPolicyList(listPolicies, force);
         setPolicies(loaded);
+        setReadState('listed');
         setLastFetchTime(isoFetchedAt(POLICIES_CACHE_KEY));
         // Outcome + count only — never policy names or descriptions.
         log.debug('Loaded auth policies', { type: AUTH_POLICY_TYPE, count: loaded.length });
       } catch (err) {
-        onError(err instanceof Error ? err.message : 'Failed to load auth policies');
-        log.error('loadPolicies failed', { code: 'load_policies_failed', type: AUTH_POLICY_TYPE });
+        if (err instanceof PolicyReadForbiddenError) {
+          // Named on screen by the empty state, not shouted through the banner.
+          setPolicies([]);
+          setReadState('forbidden');
+          log.debug('Policy read refused', { code: 'load_policies_forbidden' });
+        } else {
+          onError(err instanceof Error ? err.message : 'Failed to load auth policies');
+          setReadState('unread');
+          log.error('loadPolicies failed', {
+            code: 'load_policies_failed',
+            type: AUTH_POLICY_TYPE,
+          });
+        }
       } finally {
         setIsLoading(false);
       }
@@ -128,5 +208,5 @@ export function usePoliciesData({
     [targetTabId, onError, listPolicies],
   );
 
-  return { policies, isLoading, lastFetchTime, loadPolicies };
+  return { policies, readState, isLoading, lastFetchTime, loadPolicies };
 }

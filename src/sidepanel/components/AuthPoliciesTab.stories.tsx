@@ -98,7 +98,7 @@ const meta = {
     resetEntityCache();
     useOktaApi.mockReturnValue(
       makeUseOktaApiValue({
-        listPolicies: fn(async () => samplePolicies),
+        listPolicies: fn(async () => ({ outcome: 'listed', policies: samplePolicies })),
         getPolicyRules: fn(async () => sampleRules),
       }),
     );
@@ -117,22 +117,49 @@ export const Loading: Story = {
     resetEntityCache();
     useOktaApi.mockReturnValue(
       makeUseOktaApiValue({
-        listPolicies: fn(() => new Promise<OktaPolicyListItem[]>(() => {})),
+        listPolicies: fn(() => new Promise<never>(() => {})),
       }),
     );
   },
 };
 
-/**
- * No policies came back. Indistinguishable from a `403` for an admin role without
- * policy read access, so the empty state names both possibilities.
- */
+/** Okta answered and the org has no app authentication policies. */
 export const Empty: Story = {
   beforeEach: () => {
     resetEntityCache();
     useOktaApi.mockReturnValue(
-      makeUseOktaApiValue({ listPolicies: fn(async () => [] as OktaPolicyListItem[]) }),
+      makeUseOktaApiValue({
+        listPolicies: fn(async () => ({ outcome: 'listed', policies: [] })),
+      }),
     );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('Okta reports this org has no app authentication policies.'),
+    ).toBeInTheDocument();
+  },
+};
+
+/**
+ * Okta refused the read for this admin role. Its own state, its own sentence —
+ * this is what used to be folded into the empty state as "or your admin role
+ * can't read policies" (D-D).
+ */
+export const ReadForbidden: Story = {
+  beforeEach: () => {
+    resetEntityCache();
+    useOktaApi.mockReturnValue(
+      makeUseOktaApiValue({ listPolicies: fn(async () => ({ outcome: 'forbidden' })) }),
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('Policies are not readable by this admin role'),
+    ).toBeInTheDocument();
+    // A refusal is a standing fact, not a banner to dismiss.
+    await expect(canvas.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument();
   },
 };
 
@@ -142,9 +169,10 @@ export const ErrorState: Story = {
     resetEntityCache();
     useOktaApi.mockReturnValue(
       makeUseOktaApiValue({
-        listPolicies: fn(async () => {
-          throw new Error('Failed to fetch auth policies');
-        }),
+        listPolicies: fn(async () => ({
+          outcome: 'failed' as const,
+          message: 'Failed to fetch auth policies',
+        })),
       }),
     );
   },
@@ -172,7 +200,7 @@ export const RulesLoadFailure: Story = {
     resetEntityCache();
     useOktaApi.mockReturnValue(
       makeUseOktaApiValue({
-        listPolicies: fn(async () => samplePolicies),
+        listPolicies: fn(async () => ({ outcome: 'listed', policies: samplePolicies })),
         getPolicyRules: fn(async () => {
           throw new Error('Policy rules unavailable');
         }),

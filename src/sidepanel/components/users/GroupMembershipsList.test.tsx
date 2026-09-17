@@ -888,3 +888,28 @@ describe('GroupMembershipsList selection', () => {
     expect(screen.getByRole('checkbox', { name: 'Select Ops Handbook' })).toBeChecked();
   });
 });
+
+describe('GroupMembershipsList — an unread list is not an empty one', () => {
+  /*
+    `undefined` means nobody read this user's groups: the first load has not run,
+    or it failed. `[]` means it was read and they are in none. The pane has to
+    keep them apart, because everything downstream of the group context answers
+    `isMemberOf*` two-valued over the list it is given.
+  */
+  it('says the groups could not be read rather than that there are none', () => {
+    render(<GroupMembershipsList {...base} memberships={undefined} user={user} />);
+
+    expect(screen.getByText('This user’s groups could not be read')).toBeInTheDocument();
+    // The other claim — the one this pane is not entitled to make.
+    expect(screen.queryByText('This user is not a member of any groups')).not.toBeInTheDocument();
+  });
+
+  it('still says "not a member of any groups" for a list that was read and is empty', () => {
+    // Non-vacuity for the case above: the two absences render differently, so the
+    // first assertion is about which one happened, not about emptiness.
+    render(<GroupMembershipsList {...base} memberships={[]} user={user} />);
+
+    expect(screen.getByText('This user is not a member of any groups')).toBeInTheDocument();
+    expect(screen.queryByText('This user’s groups could not be read')).not.toBeInTheDocument();
+  });
+});

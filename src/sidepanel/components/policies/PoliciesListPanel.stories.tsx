@@ -69,24 +69,18 @@ const meta = {
       description: "Every basket id of kind 'policy', including ones ticked elsewhere.",
     },
     onToggleSelect: { description: "Tick or untick one card's policy." },
-    onSelectAll: {
-      description:
-        'Replaces the policy selection with every currently filtered policy. A request, not a resolved outcome.',
-    },
-    onDeselectAll: {
-      description: "Empties the policy partition, leaving other kinds' picks alone.",
-    },
   },
   args: {
     isLoading: false,
     policies: samplePolicies,
     hasPolicies: true,
+    readState: 'listed',
     onLoad: fn(),
     loadRules: fn(async () => sampleRules),
+    // The unfiltered listing size — the `of` in `Showing 3 of 3`.
+    totalCount: 3,
     selectedIds: new Set<string>(),
     onToggleSelect: fn(),
-    onSelectAll: fn(),
-    onDeselectAll: fn(),
   },
   beforeEach: () => {
     resetEntityCache();
@@ -114,13 +108,48 @@ export const Loading: Story = {
   args: { isLoading: true, policies: [], hasPolicies: false },
 };
 
-/** Nothing came back — the empty state naming the admin-role caveat. */
+/**
+ * Okta answered and the org genuinely has none. The line says so outright: this
+ * is an answer, not an absence.
+ */
 export const NoPolicies: Story = {
-  args: { policies: [], hasPolicies: false },
+  args: { policies: [], hasPolicies: false, readState: 'listed' },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Reload Policies' }));
+    await expect(
+      canvas.getByText('Okta reports this org has no app authentication policies.'),
+    ).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Reload policies' }));
     await expect(args.onLoad).toHaveBeenCalled();
+  },
+};
+
+/**
+ * Okta refused the read (403). Its own fact, named — where this used to print
+ * "no policies found — or your admin role can't read policies" and leave the
+ * reader to pick (D-D).
+ */
+export const ReadForbidden: Story = {
+  args: { policies: [], hasPolicies: false, readState: 'forbidden' },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText('Policies are not readable by this admin role'),
+    ).toBeInTheDocument();
+    // No disjunction survives anywhere in the state.
+    await expect(canvas.queryByText(/ — or /)).not.toBeInTheDocument();
+    // A role can be widened, so re-checking stays available.
+    await userEvent.click(canvas.getByRole('button', { name: 'Check again' }));
+    await expect(args.onLoad).toHaveBeenCalled();
+  },
+};
+
+/** Nothing has been read yet, so nothing is claimed about the org. */
+export const NotLoaded: Story = {
+  args: { policies: [], hasPolicies: false, readState: 'unread' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Nothing has been read from Okta yet.')).toBeInTheDocument();
   },
 };
 

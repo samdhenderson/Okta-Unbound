@@ -48,10 +48,15 @@ const meta = {
   ],
   args: {
     results: [active, suspended, provisioned],
+    truncated: false,
     onSelectUser: fn(),
   },
   argTypes: {
     results: { description: 'Matching users to render; an empty array renders nothing.' },
+    truncated: {
+      description:
+        "Whether Okta held matches back, read from the search response's `Link` header. True, the count line says the page is a page and states no total.",
+    },
     onSelectUser: { description: 'Invoked with the chosen user when a result row is clicked.' },
     selectedIds: {
       description:
@@ -87,6 +92,32 @@ export const SingleResult: Story = {
 /** No matching results — the component renders nothing at all, count included. */
 export const Empty: Story = {
   args: { results: [] },
+};
+
+/**
+ * Okta held rows back: the line states how many are on screen and that there are
+ * more, and never publishes the page size as a total.
+ */
+export const Truncated: Story = {
+  args: { results: everyStatus, truncated: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText('Showing the first 6 matches — narrow the search to see the rest'),
+    ).toBeInTheDocument();
+    // The bare count is the *other* claim, not a weaker version of this one.
+    await expect(canvas.queryByText('6 matches')).not.toBeInTheDocument();
+  },
+};
+
+/** A full page that is nonetheless the whole answer — no `Link`, so the count is flat. */
+export const FullPageButComplete: Story = {
+  args: { results: everyStatus, truncated: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('6 matches')).toBeInTheDocument();
+    await expect(canvas.queryByText(/Showing the first/)).not.toBeInTheDocument();
+  },
 };
 
 /** At 360px the two lines truncate rather than wrap, and the status badge keeps its width. */

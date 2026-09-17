@@ -18,6 +18,7 @@ import EmptyState from '../shared/EmptyState';
 import ScrollableList from '../shared/ScrollableList';
 import Skeleton from '../shared/Skeleton';
 import Button from '../shared/Button';
+import ListCountLine from '../shared/ListCountLine';
 import GroupListItem from './GroupListItem';
 import type { GroupSummary } from '../../../shared/types';
 
@@ -39,11 +40,11 @@ interface GroupsListPanelProps {
   /** Ids of the currently selected groups. */
   selectedGroupIds: Set<string>;
   /**
-   * How many groups are selected — the `· N selected` half of the line beneath
+   * How many groups are selected — the `· N selected` half of the line above
    * the list, omitted when zero. Separate from
    * {@link GroupsListPanelProps.selectedGroupIds}, which is what each row checks
-   * itself against. This is the only plain-prose statement of the count in the
-   * app; elsewhere the strip's verbs carry it in their labels.
+   * itself against. This line is the rung's only statement of the count — the
+   * strip's verbs deliberately carry none, so the two can never disagree.
    */
   selectedCount: number;
   /** Toggles selection for a group id. */
@@ -149,6 +150,22 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
 
   return (
     <>
+      {visibleGroups.length > 0 && (
+        /*
+          The rung's one line of prose about itself, above the rows it counts.
+          Rendered whenever there are rows, not only when there are more to load:
+          the selection count has to be readable at any list length, and a line
+          that appeared on the first tick would shift the rung under the pointer
+          that ticked it.
+        */
+        <ListCountLine
+          shown={visibleGroups.length}
+          of={filteredGroups.length}
+          selected={selectedCount}
+          className="shrink-0 pt-(--sp-rung)"
+          testId="groups-count-line"
+        />
+      )}
       <ScrollableList
         loading={loading}
         loadingMessage="Loading groups from Okta..."
@@ -209,24 +226,16 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
         {hasMore && <div ref={sentinelRef} className="h-px" aria-hidden="true" />}
       </ScrollableList>
 
-      {visibleGroups.length > 0 && (
+      {hasMore && (
         /*
-          The rung's one line of prose about itself. Rendered whenever there are
-          rows, not only when there are more to load: the selection count has to
-          be readable at any list length, and a line that appeared on the first
-          tick would shift the rung under the pointer that ticked it.
+          The pager, alone on its row now that the count line has moved above the
+          list. It keeps `justify-end`: a full-width button would read as the
+          rung's primary verb, which it is not.
         */
-        <div className="shrink-0 flex items-center justify-between gap-2 pt-(--sp-rung) text-xs text-neutral-500">
-          <span>
-            Showing {visibleGroups.length.toLocaleString()} of{' '}
-            {filteredGroups.length.toLocaleString()}
-            {selectedCount > 0 && ` · ${selectedCount.toLocaleString()} selected`}
-          </span>
-          {hasMore && (
-            <Button variant="secondary" size="sm" onClick={loadMore}>
-              Load more (+{Math.min(PAGE, filteredGroups.length - visibleCount)})
-            </Button>
-          )}
+        <div className="flex shrink-0 justify-end pt-(--sp-rung)">
+          <Button variant="secondary" size="sm" onClick={loadMore}>
+            Load more (+{Math.min(PAGE, filteredGroups.length - visibleCount)})
+          </Button>
         </div>
       )}
     </>

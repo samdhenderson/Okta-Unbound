@@ -48,11 +48,29 @@ import type { AddOutcome, SelectionBasket, SelectionKind, SelectionRef } from '.
 export type VerbPath = 'convert' | 'write' | 'read';
 
 /**
+ * What a walk is a walk *of*.
+ *
+ * A **code**, not copy: `costSentence` owns the words. Two runs costing three
+ * walks each are not the same proposition if one reads memberships and the other
+ * reads app assignments, and a reader deciding whether to spend them is entitled
+ * to know which.
+ */
+export type WalkKind = 'membership' | 'app-assignment' | 'group-rule';
+
+/** One kind of paginated walk, and how many of them a run performs. */
+export interface VerbWalk {
+  /** How many walks of this kind. */
+  readonly count: number;
+  /** What is walked. See {@link WalkKind}. */
+  readonly kind: WalkKind;
+}
+
+/**
  * What one run will spend, stated before the reader agrees to it.
  *
- * Both numbers are exact arithmetic over the basket. A verb that cannot state
- * its cost exactly has no business quoting one — it should narrow the question
- * until it can.
+ * `requests` and `writes` are exact arithmetic over the basket. A verb that
+ * cannot state its cost exactly has no business quoting one — it should narrow
+ * the question until it can, or name the unknown part as a {@link VerbWalk}.
  */
 export interface VerbCost {
   /**
@@ -61,25 +79,20 @@ export interface VerbCost {
    */
   requests: number;
   /**
-   * Paginated walks this run performs, if any. Omitted means none.
+   * Paginated walks this run performs, if any. Omitted or empty means none.
    *
-   * A membership walk's length is a fact about Okta's data, not about this
-   * app's arithmetic, so it is **named** rather than guessed at: "3 requests,
-   * and a membership walk for each of 3 groups" is a complete true statement,
-   * where folding an invented page count into `requests` would not be. Each walk
-   * declares its own estimate to the scheduler page by page, which is how every
-   * other walk in this app is priced (`docs/scheduler.md`).
-   */
-  walks?: number;
-  /**
-   * What {@link VerbCost.walks} walks, when it is not a group's membership.
+   * A walk's length is a fact about Okta's data, not about this app's
+   * arithmetic, so it is **named** rather than guessed at: "3 requests, and a
+   * membership walk for each of 3 groups" is a complete true statement, where
+   * folding an invented page count into `requests` would not be (ADR-0007). Each
+   * walk declares its own estimate to the scheduler page by page, which is how
+   * every other walk in this app is priced (`docs/scheduler.md`).
    *
-   * A **code**, not copy: `costSentence` owns the words. Two runs costing three
-   * walks each are not the same proposition if one reads memberships and the
-   * other reads app assignments, and a reader deciding whether to spend them is
-   * entitled to know which. Defaults to `membership`.
+   * A **list**, because one run can walk two different things: the bulk profile
+   * verb reads an app-assignment list per ticked user *and* the org's group-rule
+   * listing, and "5 walks" would name neither. One entry per kind.
    */
-  walkKind?: 'membership' | 'app-assignment';
+  walks?: readonly VerbWalk[];
   /**
    * Entities the run will change. `0` for every `read` and every `convert` — a
    * converter moves ticks around in memory and writes nothing to Okta.

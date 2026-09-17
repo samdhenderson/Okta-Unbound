@@ -12,14 +12,14 @@
  * arithmetic — see {@link VerbCost.walks}.
  */
 import { pluralize, type NounForms } from '../../../shared/utils/plural';
-import type { VerbCost } from './types';
+import type { VerbCost, WalkKind } from './types';
 
 /** Irregular plurals used in a cost sentence. */
 const REQUEST: NounForms = { one: 'request', other: 'requests' };
 const ENTITY: NounForms = { one: 'entity', other: 'entities' };
 
 /**
- * What a walk is a walk *of*, keyed by {@link VerbCost.walkKind}.
+ * What a walk is a walk *of*, keyed by {@link WalkKind}.
  *
  * The kind is a code on the cost and the words live here, so a verb never
  * carries copy and the sentence can be rewritten without touching a verb
@@ -27,10 +27,22 @@ const ENTITY: NounForms = { one: 'entity', other: 'entities' };
  * membership walks" and "3 app-assignment walks" cost the same and mean
  * different things to a reader deciding whether to spend them.
  */
-const WALK_NOUNS: Record<NonNullable<VerbCost['walkKind']>, NounForms> = {
+const WALK_NOUNS: Record<WalkKind, NounForms> = {
   membership: { one: 'membership walk', other: 'membership walks' },
   'app-assignment': { one: 'app-assignment walk', other: 'app-assignment walks' },
+  'group-rule': { one: 'group-rule walk', other: 'group-rule walks' },
 };
+
+/**
+ * `a`, `a and b`, `a, b and c` — the spend clause's own list.
+ *
+ * Written out rather than joined with commas throughout, because the sentence is
+ * read aloud in a confirm and "3 requests, 2 walks" reads as a fragment.
+ */
+function joinClauses(parts: readonly string[]): string {
+  if (parts.length <= 1) return parts[0] ?? '';
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
 
 /**
  * The sentence stating what a run will spend.
@@ -39,20 +51,19 @@ const WALK_NOUNS: Record<NonNullable<VerbCost['walkKind']>, NounForms> = {
  * @returns One or two sentences, always ending in a full stop.
  *
  * @example
- * costSentence({ requests: 3, walks: 3, writes: 0 });
+ * costSentence({ requests: 3, walks: [{ count: 3, kind: 'membership' }], writes: 0 });
  * // => 'Takes 3 requests and 3 membership walks.'
  */
 export function costSentence(cost: VerbCost): string {
   const parts: string[] = [];
   if (cost.requests > 0) parts.push(pluralize(cost.requests, REQUEST));
-  if ((cost.walks ?? 0) > 0) {
-    parts.push(pluralize(cost.walks ?? 0, WALK_NOUNS[cost.walkKind ?? 'membership']));
+  // One clause per kind, in the order the verb declared them — a walk of nothing
+  // is omitted rather than quoted as zero.
+  for (const walk of cost.walks ?? []) {
+    if (walk.count > 0) parts.push(pluralize(walk.count, WALK_NOUNS[walk.kind]));
   }
 
-  const spend =
-    parts.length === 0
-      ? 'Takes no requests.'
-      : `Takes ${parts.length === 1 ? parts[0] : `${parts[0]} and ${parts[1]}`}.`;
+  const spend = parts.length === 0 ? 'Takes no requests.' : `Takes ${joinClauses(parts)}.`;
 
   if (cost.writes === 0) return spend;
   return `${spend} Changes ${pluralize(cost.writes, ENTITY)} in Okta.`;

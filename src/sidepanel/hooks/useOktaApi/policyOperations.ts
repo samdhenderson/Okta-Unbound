@@ -6,11 +6,17 @@
  * policy attached to an app. Read-only: nothing here mutates a policy, a rule,
  * or an app.
  *
- * @remarks The reads never throw — `listPolicies`/`getPolicyRules` degrade to
- * `[]` and `getAppAccessPolicyId` to `null`, because policy endpoints are
- * commonly forbidden for non-super-admins and one failure must not break the
- * panel. A caller needing to tell "no policies" from "read failed" must surface
- * that distinction itself.
+ * @remarks The reads never throw. `getPolicyRules` degrades to `[]` and
+ * `getAppAccessPolicyId` to `null`, because policy endpoints are commonly
+ * forbidden for non-super-admins and one failure must not break the panel.
+ *
+ * `listPolicies` is the exception, and deliberately so: collapsing it to `[]`
+ * left every caller unable to tell an org with no policies from a role that
+ * cannot read them, which is exactly the "or" a surface is forbidden to print
+ * (`docs/claims.md`). It returns a {@link PolicyListResult} instead — a refusal
+ * is a distinct outcome carrying Okta's own 403, not a shorter list. A caller
+ * that genuinely only wants rows says so at the call site with
+ * {@link policiesOrNone}.
  */
 
 import type { CoreApi } from './core';
@@ -21,7 +27,7 @@ import {
   type OktaPolicyListItem,
   type OktaPolicyRule,
 } from '@/shared/schemas/okta';
-import { fetchAllPages, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
+import { fetchAllPages, PaginatedFetchError, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
 import { createLogger } from '@/shared/utils/logger';
 
 const log = createLogger('policyOperations');
@@ -39,6 +45,40 @@ export const OKTA_POLICY_TYPES = [
 
 /** One of the {@link OKTA_POLICY_TYPES} values. */
 export type OktaPolicyType = (typeof OKTA_POLICY_TYPES)[number];
+
+/**
+ * What one {@link createPolicyOperations} `listPolicies` call established.
+ *
+ * Three outcomes, never two. `listed` with an empty array is Okta positively
+ * reporting no policies of that type; `forbidden` is Okta refusing the read for
+ * the signed-in admin role; `failed` is everything else. The distinction is
+ * carried in the type rather than in a sentence, so a surface can state which one
+ * happened instead of printing both and letting the reader pick (`docs/claims.md`).
+ */
+export type PolicyListResult =
+  | { readonly outcome: 'listed'; readonly policies: OktaPolicyListItem[] }
+  | { readonly outcome: 'forbidden' }
+  | { readonly outcome: 'failed'; readonly message: string };
+
+/**
+ * HTTP status Okta answers with when the signed-in admin role may not read
+ * policies. `401` is deliberately **not** here: that is an expired session, which
+ * the scheduler already handles as a re-auth rather than a permissions verdict.
+ */
+const FORBIDDEN_STATUS = 403;
+
+/**
+ * The rows from a {@link PolicyListResult}, collapsing a refusal or a failure to
+ * none.
+ *
+ * For callers that genuinely cannot act on the difference — a multi-entity search
+ * that has its own no-results state, a collection loader resolving ids to names.
+ * Named rather than inlined so the collapse is a visible decision at the call
+ * site instead of a silent `?? []`.
+ */
+export function policiesOrNone(result: PolicyListResult): OktaPolicyListItem[] {
+  return result.outcome === 'listed' ? result.policies : [];
+}
 
 /**
  * Shape an Okta id must match to be accepted as a policy id. Guards href parsing
@@ -109,16 +149,20 @@ export function createPolicyOperations(coreApi: CoreApi) {
    * List every policy of one type, following `Link` pagination (200 per page).
    *
    * @param type - Policy type to list; defaults to `'ACCESS_POLICY'`.
-   * @returns All validated policies across all pages; `[]` on failure (never throws).
+   * @returns A {@link PolicyListResult} — never throws. `listed` carries every
+   * validated policy across all pages (an empty array meaning Okta reported
+   * none); `forbidden` means the admin role may not read policies; `failed`
+   * carries the message for anything else.
    * @remarks Issued at `normal` priority. Each page is validated with
    * {@link oktaPolicyListItemSchema}, so malformed rows are dropped leniently
-   * rather than thrown on.
+   * rather than thrown on. The 403 costs nothing to detect: the status rode in on
+   * the response that failed the walk.
    */
   const listPolicies = async (
     type: OktaPolicyType = 'ACCESS_POLICY',
-  ): Promise<OktaPolicyListItem[]> => {
+  ): Promise<PolicyListResult> => {
     try {
-      return await fetchAllPages<OktaPolicyListItem>(
+      const policies = await fetchAllPages<OktaPolicyListItem>(
         (url) =>
           coreApi.makeApiRequest(url, {
             method: 'GET',
@@ -131,10 +175,19 @@ export function createPolicyOperations(coreApi: CoreApi) {
           context: 'GET /api/v1/policies',
         },
       );
-    } catch {
-      // Outcome + type only: never the response body or the error payload.
-      log.error('listPolicies failed', { code: 'list_policies_failed', type });
-      return [];
+      return { outcome: 'listed', policies };
+    } catch (error) {
+      const forbidden = error instanceof PaginatedFetchError && error.status === FORBIDDEN_STATUS;
+      // Outcome + type + status only: never the response body or the error payload.
+      log.error('listPolicies failed', {
+        code: forbidden ? 'list_policies_forbidden' : 'list_policies_failed',
+        type,
+      });
+      if (forbidden) return { outcome: 'forbidden' };
+      return {
+        outcome: 'failed',
+        message: error instanceof Error ? error.message : 'Failed to list policies',
+      };
     }
   };
 

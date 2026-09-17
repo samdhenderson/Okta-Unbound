@@ -62,8 +62,9 @@ interface ReportState {
   /**
    * The user's complete group list, as the `isMemberOf*` clauses are answered
    * from. Committed with the report so the ledger cannot disagree with it.
+   * `undefined` on {@link IDLE}, where there is no report for it to belong to.
    */
-  readonly groupContext: RuleGroupContext;
+  readonly groupContext: RuleGroupContext | undefined;
 }
 
 /** The resting state. One shared instance, so `setState(IDLE)` on an idle hook bails out. */
@@ -72,7 +73,7 @@ const IDLE: ReportState = {
   report: NOT_COMPUTED,
   groupNames: new Map(),
   drafted: null,
-  groupContext: [],
+  groupContext: undefined,
 };
 
 /** What {@link useBlastRadius} needs to answer a question about an edit. */
@@ -87,8 +88,13 @@ export interface UseBlastRadiusOptions {
    * `isMemberOf*` clause is answered from, and that answer is two-valued over
    * the list given — a partial list turns every omitted group into a confident
    * `false`.
+   *
+   * `undefined` when the list has not been read — before the first load, or
+   * after one that failed. It yields a `not-computed` report, exactly as
+   * `rules: 'unresolved'` does below: an unread list is not an empty one, and
+   * the difference between them is every `isMemberOf*` answer in the report.
    */
-  memberships: readonly GroupMembership[];
+  memberships: readonly GroupMembership[] | undefined;
   /**
    * The org's rule inventory, three-state. `unresolved` yields a `not-computed`
    * report (nothing may be concluded *and* nothing may be reported);
@@ -135,10 +141,17 @@ export interface UseBlastRadiusReturn {
    */
   drafted: OktaUser | null;
   /**
-   * The complete group list the report's `isMemberOf*` answers came from. Empty
-   * before a report exists — omit it downstream rather than pass a subset.
+   * The complete group list the report's `isMemberOf*` answers came from, or
+   * `undefined` when no report about the current subject exists.
+   *
+   * **Not `[]`.** Membership is answered two-valued over the list it is given, so
+   * an empty list is the claim *this user is in no groups* — the opposite of "we
+   * have not looked", not a weaker version of it. The two have to be different
+   * values or the difference cannot be enforced, only remembered
+   * (`docs/claims.md`). Pass it straight through: every consumer down to
+   * `ClauseLedger` already treats an absent context as "not evaluated".
    */
-  groupContext: RuleGroupContext;
+  groupContext: RuleGroupContext | undefined;
 }
 
 /**
@@ -200,7 +213,14 @@ export function useBlastRadius({
   // Names, draft and context are gated on the same subject check as the report.
   const committedNames = state.userId === currentUserId ? state.groupNames : undefined;
   const drafted = state.userId === currentUserId ? state.drafted : null;
-  const groupContext = state.userId === currentUserId ? state.groupContext : [];
+  /*
+    Retracted together with `drafted` and by the same check, because they are two
+    halves of one answer: the drafted user the clauses are evaluated against, and
+    the group list they are evaluated over. Returning `undefined` rather than `[]`
+    is what makes that a property of the type instead of an adjacency two
+    consumers and a downstream render gate happen to preserve today.
+  */
+  const groupContext = state.userId === currentUserId ? state.groupContext : undefined;
   const resolveGroupName = useCallback(
     (groupId: string) => committedNames?.get(groupId),
     [committedNames],
@@ -208,7 +228,9 @@ export function useBlastRadius({
 
   const analyze = useCallback(
     (draft: Readonly<Record<string, unknown>>) => {
-      if (!user) {
+      // No user, or a membership list nobody has read: either way there is
+      // nothing to judge against, and `not-computed` is the honest report.
+      if (!user || !memberships) {
         reset();
         return;
       }

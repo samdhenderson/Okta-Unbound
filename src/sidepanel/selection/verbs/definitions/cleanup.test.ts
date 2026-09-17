@@ -86,11 +86,17 @@ describe('cost', () => {
     const cost = removeInactiveMembers.cost(basketOf(['A', 'B', 'C']));
     // Not folded into `requests`: a walk's length is decided by Okta's data, so
     // it is named rather than guessed at.
-    expect(cost).toEqual({ requests: 0, walks: 3, writes: 0 });
+    expect(cost).toEqual({
+      requests: 0,
+      walks: [{ count: 3, kind: 'membership' }],
+      writes: 0,
+    });
   });
 
   it('counts only groups — a ticked user is not this verb’s object', () => {
-    expect(removeInactiveMembers.cost(basketOf(['A'])).walks).toBe(1);
+    expect(removeInactiveMembers.cost(basketOf(['A'])).walks).toEqual([
+      { count: 1, kind: 'membership' },
+    ]);
   });
 });
 
@@ -106,7 +112,11 @@ describe('preflight', () => {
     expect(preflight.items).toBe(3);
     // Two group reads plus three removals, and the bulk runner re-walks each
     // group — quoting only the DELETEs would understate the run.
-    expect(preflight.cost).toEqual({ requests: 5, walks: 2, writes: 3 });
+    expect(preflight.cost).toEqual({
+      requests: 5,
+      walks: [{ count: 2, kind: 'membership' }],
+      writes: 3,
+    });
   });
 
   it('states every group that contributes a removal, and omits the ones that do not', async () => {

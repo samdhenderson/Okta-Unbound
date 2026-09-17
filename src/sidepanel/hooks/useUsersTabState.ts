@@ -106,8 +106,12 @@ export interface UseUsersTabStateReturn {
   oktaOrigin: string | null;
   /** The user whose profile + memberships the tab is showing, or `null`. */
   selectedUser: OktaUser | null;
-  /** The selected user's memberships, each classified DIRECT vs RULE_BASED. */
-  memberships: GroupMembership[];
+  /**
+   * The selected user's memberships, each classified DIRECT vs RULE_BASED, or
+   * `undefined` when nobody has read them — before a user is picked, and after a
+   * load that failed. See {@link useUserMemberships} for why this is not `[]`.
+   */
+  memberships: GroupMembership[] | undefined;
   /** True while a user's memberships are being loaded/analysed. */
   isLoadingMemberships: boolean;
   /** The tab's single merged error channel (search / load / membership failures). */
@@ -133,6 +137,13 @@ export interface UseUsersTabStateReturn {
   searchResults: OktaUser[];
   /** True while a debounced search is in flight. */
   isSearching: boolean;
+  /**
+   * Whether Okta held matches back from `searchResults` — its own answer, from the
+   * search response's `Link` header. The results list needs it so one capped page
+   * is never rendered as the number of people who match.
+   */
+  resultsTruncated: boolean;
+
   /** Selects a user from the search results and loads their memberships. */
   selectUser: (user: OktaUser) => Promise<void>;
   /** Clears the search, selection, memberships and both banners. */
@@ -269,13 +280,19 @@ export function useUsersTabState({
   // Gated on `nav.isRoot` as well as `isActive`: the search box is hidden, not
   // unmounted, once a rung is pushed, so a keystroke typed just before the push
   // would otherwise fire `onSearchStart` after it and clear that rung's user.
-  const { searchQuery, setSearchQuery, searchResults, setSearchResults, isSearching } =
-    useUsersTabSearch({
-      targetTabId,
-      onError: setError,
-      onSearchStart,
-      enabled: isActive && nav.isRoot,
-    });
+  const {
+    searchQuery,
+    setSearchQuery,
+    searchResults,
+    setSearchResults,
+    isSearching,
+    resultsTruncated,
+  } = useUsersTabSearch({
+    targetTabId,
+    onError: setError,
+    onSearchStart,
+    enabled: isActive && nav.isRoot,
+  });
 
   /**
    * Put the stack on `user`'s detail rung — **idempotently**. A membership
@@ -514,6 +531,7 @@ export function useUsersTabState({
     setSearchQuery,
     searchResults,
     isSearching,
+    resultsTruncated,
     selectUser: handleSelectUser,
     clearSearch,
     nav,

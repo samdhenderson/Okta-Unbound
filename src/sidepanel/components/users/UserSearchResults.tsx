@@ -8,6 +8,13 @@
  * of the document outline under the page's `<h1>`. Rows are `ListRow` at `compact`
  * density.
  *
+ * **The count line never states a total it does not have.** One search fetches one
+ * capped page, so `results.length` is the number of rows on screen and not the
+ * number of people who match. When
+ * {@link UserSearchResultsProps.truncated} says Okta held rows back, the line says
+ * so and claims no total; otherwise the page *is* the answer and the count is
+ * stated flat (`docs/claims.md`).
+ *
  * The row's click target is a full-bleed
  * {@link sidepanel/components/shared/StretchedButton}, not `as="button"`: a
  * `<button>` cannot legally contain the checkbox, which axe reports as
@@ -15,8 +22,8 @@
  * The overlay's name is {@link UserSearchResultsProps.actionLabel} because what
  * the row does differs by host.
  *
- * `searchUsers` is one unpaginated `q=` query capped at twenty rows, so there is
- * no Select-all here. The basket is keyed by `{kind, id}` and lives outside this
+ * `searchUsers` is one query capped at twenty rows, so there is no Select-all
+ * here. The basket is keyed by `{kind, id}` and lives outside this
  * list (see {@link module:sidepanel/selection/selectionStore}), so the next query
  * wiping these rows takes nothing with it; this component holds no selection
  * state of its own. `onToggleSelect` absent ⇒ no checkbox at all.
@@ -39,6 +46,13 @@ import {
 interface UserSearchResultsProps {
   /** Matching users to render; an empty array renders nothing. */
   results: OktaUser[];
+  /**
+   * Whether Okta has more matches than `results` holds — its own answer, read
+   * from the search response's `Link` header. Required rather than defaulted:
+   * a host that has not worked out the truth would otherwise silently publish
+   * "these are all of them", which is the defect this prop exists to end.
+   */
+  truncated: boolean;
   /** Invoked with the chosen user when a result row is clicked. */
   onSelectUser: (user: OktaUser) => void;
   /**
@@ -69,6 +83,7 @@ interface UserSearchResultsProps {
  */
 const UserSearchResults: React.FC<UserSearchResultsProps> = ({
   results,
+  truncated,
   onSelectUser,
   selectedIds,
   onToggleSelect,
@@ -83,7 +98,14 @@ const UserSearchResults: React.FC<UserSearchResultsProps> = ({
   return (
     <div className="space-y-2 animate-rise-in">
       <Eyebrow as="div">
-        {results.length} {results.length === 1 ? 'match' : 'matches'}
+        {/*
+          Two statements, never a hedged one. Untruncated, the count is the whole
+          truth. Truncated, the only honest facts are how many rows are here and
+          that there are more — so both are said and no total is invented.
+        */}
+        {truncated
+          ? `Showing the first ${results.length} matches — narrow the search to see the rest`
+          : `${results.length} ${results.length === 1 ? 'match' : 'matches'}`}
       </Eyebrow>
       <div ref={setStaggerRef} className="space-y-(--sp-rung) rise-in-stagger">
         {results.map((user) => {

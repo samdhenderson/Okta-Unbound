@@ -391,6 +391,17 @@ function renderedGroupNames() {
     .map((l) => l.slice('Select '.length));
 }
 
+/**
+ * The rung's count line — `Showing 3 of 3 · 2 selected`.
+ *
+ * Queried by test id rather than by text: the selected clause is a nested
+ * `span`, and `getByText` reads only an element's *direct* text nodes, so it
+ * cannot see the whole line.
+ */
+function countLine() {
+  return screen.getByTestId('groups-count-line');
+}
+
 /** The wrapper div of a labelled filter section, for scoped button queries. */
 function section(label: string) {
   return within(screen.getByText(label).parentElement as HTMLElement);
@@ -1330,22 +1341,22 @@ describe('selection', () => {
     for (const name of ['AppOne', 'OktaOne', 'OktaTwo']) {
       await uev.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
     }
-    // The denominator lives on `Select all (M)`, which stays visible — disabled
-    // — once everything is taken, precisely so the count survives. The selected
-    // count is prose on the list's own line, so both numbers read at once.
-    expect(screen.getByRole('button', { name: 'Select all (3)' })).toBeInTheDocument();
-    expect(screen.getByText(/Showing 3 of 3 · 3 selected/)).toBeInTheDocument();
+    // `Select all` stays visible — disabled — once everything is taken, so it
+    // keeps position one. Both numbers live on the list's own count line, which
+    // is the rung's only statement of either.
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 3 of 3 · 3 selected');
 
     await uev.click(screen.getByRole('button', { name: /^Filters/ }));
     await uev.click(section('Group Type').getByRole('button', { name: 'App' }));
 
     expect(renderedGroupNames()).toEqual(['AppOne']);
-    expect(screen.getByRole('button', { name: 'Select all (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
     // The hidden picks stay selected: one row on screen, three still ticked.
-    expect(screen.getByText(/Showing 1 of 1 · 3 selected/)).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 1 of 1 · 3 selected');
 
     // Export uses `groups`, not `filteredGroups` — all three, including the hidden ones.
-    await uev.click(screen.getByRole('button', { name: /Export \(3\)/ }));
+    await uev.click(screen.getByRole('button', { name: 'Export' }));
     expect(
       screen
         .getAllByTestId('export-modal-group')
@@ -1394,20 +1405,22 @@ describe('selection', () => {
     await uev.click(screen.getByRole('button', { name: /^Filters/ }));
     await uev.click(section('Group Type').getByRole('button', { name: 'Okta' }));
 
-    await uev.click(screen.getByRole('button', { name: 'Select all (2)' }));
-    expect(screen.getByText(/Showing 2 of 2 · 2 selected/)).toBeInTheDocument();
+    await uev.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(countLine()).toHaveTextContent('Showing 2 of 2 · 2 selected');
 
     await uev.click(section('Group Type').getByRole('button', { name: 'All' }));
-    expect(screen.getByRole('button', { name: 'Select all (3)' })).toBeInTheDocument();
-    expect(screen.getByText(/Showing 3 of 3 · 2 selected/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 3 of 3 · 2 selected');
     expect(screen.getByRole('checkbox', { name: 'Select AppOne' })).not.toBeChecked();
 
     await uev.click(screen.getByRole('button', { name: 'Deselect all' }));
     // The `· N selected` clause drops off; the line itself stays, so nothing
     // below the band moves as the selection empties.
     expect(screen.queryByText(/selected/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Showing 3 of 3/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Select all (3)' })).toBeEnabled();
+    // Exact, not a substring: the point is that the clause is *gone*, and
+    // `toHaveTextContent('Showing 3 of 3')` would still pass with one appended.
+    expect(countLine().textContent).toBe('Showing 3 of 3');
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeEnabled();
   });
 
   // The `Bulk actions only above 0` half lost its subject with the bulk panel; the
@@ -1423,7 +1436,8 @@ describe('selection', () => {
     expect(compare()).not.toBeInTheDocument();
 
     await uev.click(screen.getByRole('checkbox', { name: 'Select OktaOne' }));
-    expect(compare()).toHaveTextContent('Compare (2)');
+    // The label carries no count any more; the accessible description does.
+    expect(compare()).toHaveAccessibleDescription('Compare the 2 selected groups');
   });
 });
 
@@ -1578,7 +1592,7 @@ describe('prop brokering', () => {
     ]);
     await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
     await uev.click(screen.getByRole('checkbox', { name: 'Select Beta' }));
-    await uev.click(screen.getByRole('button', { name: /Export \(2\)/ }));
+    await uev.click(screen.getByRole('button', { name: 'Export' }));
 
     expect(screen.getAllByTestId('export-modal-group')).toHaveLength(2);
 
@@ -1754,7 +1768,7 @@ describe('page header', () => {
 
     expect(screen.getByText('1 Cached')).toBeInTheDocument();
     expect(screen.queryByText('1 Selected')).not.toBeInTheDocument();
-    expect(screen.getByText(/Showing 1 of 1 · 1 selected/)).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 1 of 1 · 1 selected');
   });
 
   it('shows the Live badge in live mode', () => {

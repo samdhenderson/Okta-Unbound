@@ -11,13 +11,14 @@
  * `Skeleton` rather than a spinner; its `label` renders as visually-hidden text
  * in a `role="status"` node, so the message is still announced.
  *
- * A Select-all/Deselect-all control line sits above the list, drawn only once
- * there is a list to act on. `onSelectAll` is a request, not a resolved outcome:
- * the tab reports the basket's refusal through its own `AlertMessage`.
+ * The rung's count line sits above the rows. The selection controls it used to
+ * share that line with now live in `AppsListActionBar`, above the whole rung: a
+ * register is where selection furniture belongs, and the line is left saying the
+ * numbers nothing else states.
  */
 import React, { memo } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
-import { Button, EmptyState, ScrollableList, Skeleton } from '../shared';
+import { EmptyState, ListCountLine, ScrollableList, Skeleton } from '../shared';
 import AppListItem from './AppListItem';
 import type { AppAssignmentCounts } from '../../hooks/useOktaApi/appOperations';
 import type { OktaAppListItem } from '../../../shared/schemas/okta';
@@ -28,6 +29,12 @@ export interface AppsListPanelProps {
   loading: boolean;
   /** Apps to render, already filtered and sorted. */
   apps: OktaAppListItem[];
+  /**
+   * How many apps are loaded before any filtering — the denominator in
+   * *Showing 12 of 40*. The inventory is walked to exhaustion, so this is a real
+   * total rather than a page size.
+   */
+  totalCount: number;
   /** Whether any apps are loaded at all — picks which empty state to show. */
   hasApps: boolean;
   /** Active-filter count — gates the "Clear filters" empty-state action. */
@@ -46,14 +53,6 @@ export interface AppsListPanelProps {
   selectedIds: Set<string>;
   /** Tick or untick one row's app. */
   onToggleSelect: (appId: string) => void;
-  /**
-   * Replaces the app selection with every currently filtered app. A request,
-   * not a resolved outcome — the tab reports a refusal (the basket's cap)
-   * through its own error banner.
-   */
-  onSelectAll: () => void;
-  /** Empties the app partition, leaving other kinds' picks alone. */
-  onDeselectAll: () => void;
 }
 
 /**
@@ -68,6 +67,7 @@ export interface AppsListPanelProps {
 const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel({
   loading,
   apps,
+  totalCount,
   hasApps,
   activeFilterCount,
   hasSearchQuery,
@@ -77,52 +77,21 @@ const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel(
   fetchAssignmentCounts,
   selectedIds,
   onToggleSelect,
-  onSelectAll,
-  onDeselectAll,
 }) {
   const setStaggerRef = useStaggerReveal();
   const selectedHere = selectedIds.size;
-  const allFilteredSelected = apps.length > 0 && apps.every((app) => selectedIds.has(app.id));
 
   return (
     <>
       {apps.length > 0 && (
-        <div className="flex items-center justify-between gap-3">
-          {/* Omitted at zero rather than rendered `0 selected` — an empty
-              basket is an absence, not a figure the reader asked for. */}
-          {selectedHere > 0 ? (
-            <p className="text-xs tabular-nums text-primary-text">
-              {selectedHere.toLocaleString()} selected
-            </p>
-          ) : (
-            <span />
-          )}
-          <div className="flex shrink-0 items-center gap-(--sp-inline)">
-            {selectedHere > 0 && (
-              <Button
-                variant="link"
-                size="xs"
-                onClick={onDeselectAll}
-                title="Clear every selected app, including any picked on another screen"
-              >
-                Deselect all
-              </Button>
-            )}
-            <Button
-              variant="link"
-              size="xs"
-              onClick={onSelectAll}
-              disabled={allFilteredSelected}
-              title={
-                allFilteredSelected
-                  ? `All ${apps.length.toLocaleString()} apps matching the current search and filters are already selected`
-                  : `Replace the app selection with the ${apps.length.toLocaleString()} apps matching the current search and filters`
-              }
-            >
-              Select all
-            </Button>
-          </div>
-        </div>
+        /* The rung's one statement of both counts. The strip above states
+           neither, so the two can never disagree. */
+        <ListCountLine
+          shown={apps.length}
+          of={totalCount}
+          selected={selectedHere}
+          testId="apps-count-line"
+        />
       )}
       <ScrollableList
         loading={loading}

@@ -2,9 +2,11 @@
  * @module shared/utils/regexQuery
  * @description Parser for rockstar-style `/pattern/flags` search queries.
  *
- * Shared by every searchable list so they offer one regex-query affordance.
- * Parses with the real `RegExp` constructor — never `eval` — and treats an
- * invalid pattern as "not a regex query".
+ * The one parser for that syntax, so a list offering it cannot offer a subtly
+ * different one. Adopted by the groups and apps filters (`groupFilters.ts`,
+ * `appFilters.ts`); the users, policies and rules lists take plain substring
+ * queries and do not call this. Parses with the real `RegExp` constructor —
+ * never `eval` — and treats an invalid pattern as "not a regex query".
  */
 
 /**

@@ -74,3 +74,49 @@ describe('useUserMemberships load failure logging (D-051)', () => {
     }
   });
 });
+
+describe('a membership list nobody read is not an empty one', () => {
+  /*
+    The `getUserGroupsRequest` mock at the top of this file always rejects, so
+    every load here takes the failure path.
+
+    `[]` here is the claim *this user is in no groups*, and the rule evaluator
+    answers `isMemberOf*` two-valued over whatever list it is handed — so a
+    failed read published as `[]` made every clause resolve a confident `false`.
+    The comparison's cause worklist then recommended adding the user to groups
+    they may already hold. The distinction the hook already draws for `rules`
+    (`available`-with-`[]` vs `unavailable`) is the same one, and this is the
+    field it was missing on.
+  */
+  it('leaves memberships undefined after a load that failed', async () => {
+    const { result } = renderHook(() => useUserMemberships({ targetTabId: 1 }));
+
+    await act(async () => {
+      await result.current.loadMemberships(user);
+    });
+
+    // Non-vacuity: the load really did run and really did fail.
+    expect(result.current.error).toBe('boundary validation failed');
+    expect(result.current.memberships).toBeUndefined();
+  });
+
+  it('starts undefined and returns there on clear, never at []', async () => {
+    // A cached analysis so one load succeeds — otherwise "still undefined" would
+    // prove nothing about `clearMemberships`.
+    setEntry(['userMemberships', user.id], []);
+    const { result } = renderHook(() => useUserMemberships({ targetTabId: 1 }));
+
+    expect(result.current.memberships).toBeUndefined();
+
+    await act(async () => {
+      await result.current.loadMemberships(user);
+    });
+    // Read, and genuinely empty — the other half of the distinction.
+    expect(result.current.memberships).toEqual([]);
+
+    act(() => {
+      result.current.clearMemberships();
+    });
+    expect(result.current.memberships).toBeUndefined();
+  });
+});

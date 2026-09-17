@@ -58,7 +58,11 @@ async function load(): Promise<GroupMembership[]> {
   await act(async () => {
     await result.current.loadMemberships(user);
   });
-  return result.current.memberships;
+  const { memberships } = result.current;
+  // `undefined` is "the read failed", which would make every assertion below
+  // vacuous rather than failing it. Caught here so it fails loudly instead.
+  if (!memberships) throw new Error('expected the membership load to succeed');
+  return memberships;
 }
 
 describe('useUserMemberships when the rule inventory is unavailable', () => {

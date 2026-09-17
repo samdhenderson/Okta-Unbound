@@ -97,6 +97,12 @@ import {
   type BulkProfileChange,
 } from '../../../../shared/undoManager';
 import { createLogger } from '../../../../shared/utils/logger';
+import {
+  analyzeCohortRuleImpact,
+  type CohortRuleImpact,
+} from '../../../../shared/membership/cohortRuleImpact';
+import type { RuleInventoryState } from '../../../../shared/membership/blastRadiusTypes';
+import type { FormattedRule } from '../../../../shared/types';
 import { pluralize, pluralNoun, type NounForms } from '../../../../shared/utils/plural';
 import type { OktaUser } from '../../../../shared/types';
 import type { OktaUserProfileSchema } from '../../../../shared/schemas/okta';
@@ -358,6 +364,32 @@ const COHORT_KEY = 'bulk-profile:cohort';
 /** Where the schema read is parked for the rest of the run. */
 const SCHEMA_KEY = 'bulk-profile:schema';
 
+/** Where the org's group-rule inventory is parked for the rest of the run. */
+const RULES_KEY = 'bulk-profile:rules';
+
+/**
+ * The org's group-rule inventory — read **once** per run, and cache-first.
+ *
+ * This is what makes the confirm able to say whether the write moves anyone
+ * between groups. `ensureGroupRulesLoaded` serves `RulesCache` when it is warm
+ * and otherwise walks `GET /api/v1/groups/rules` once for the whole org, which
+ * is the walk the verb's `cost` names.
+ *
+ * A failed read comes back `unavailable` rather than as an empty inventory: "we
+ * could not look" and "we looked and no rule reads this attribute" are different
+ * facts, and only one of them is a reason to proceed quietly (`docs/claims.md`).
+ */
+async function readRuleInventory(context: VerbContext): Promise<RuleInventoryState> {
+  const parked = context.memo.get(RULES_KEY);
+  if (parked) return parked as RuleInventoryState;
+
+  const rules = await context.api.ensureGroupRulesLoaded();
+  const state: RuleInventoryState =
+    rules === null ? { status: 'unavailable' } : { status: 'available', rules };
+  context.memo.set(RULES_KEY, state);
+  return state;
+}
+
 /**
  * The org's profile schema — read **once** per run.
  *
@@ -553,6 +585,76 @@ function refuse(
   return { cost: { requests: 0, writes: 0 }, items: 0, lines, refusal: { code, message } };
 }
 
+/**
+ * A rule's target groups, named from the inventory the impact was computed
+ * against. Ids where the formatter had no name for them — never invented.
+ */
+function targetGroupLabel(
+  rules: RuleInventoryState,
+  targetGroupIds: readonly string[],
+): string | undefined {
+  if (targetGroupIds.length === 0 || rules.status !== 'available') return undefined;
+  const byId = new Map<string, string>();
+  for (const rule of rules.rules as readonly FormattedRule[]) {
+    const names = rule.groupNames ?? [];
+    (rule.groupIds ?? []).forEach((id, index) => {
+      const name = names[index] ?? rule.allGroupNamesMap?.[id];
+      if (name) byId.set(id, name);
+    });
+  }
+  return targetGroupIds.map((id) => byId.get(id) ?? id).join(', ');
+}
+
+/**
+ * What the write does to rule-driven membership, as the confirm's own lines.
+ *
+ * **A rule is named only when its answer moves.** One that reads the attribute
+ * and answers the same way either side of the write places nobody differently,
+ * and listing it would train the reader to skim the one line here that matters.
+ *
+ * What cannot be answered is said, not dropped: a condition asking about group
+ * membership needs each user's full group list, which this verb does not buy.
+ */
+function ruleImpactLines(impact: CohortRuleImpact, rules: RuleInventoryState): string[] {
+  if (impact.status === 'not-computed') {
+    // Only reportable when an attempt actually failed. `rules-unresolved` means
+    // nobody asked, which on this path cannot happen — the preflight always asks.
+    return impact.reason === 'rules-unavailable'
+      ? [
+          "The org's group rules could not be read, so whether this changes anyone's group membership was not checked",
+        ]
+      : [];
+  }
+
+  const lines: string[] = [];
+  for (const flip of impact.flips) {
+    const into = targetGroupLabel(rules, flip.targetGroupIds);
+    if (flip.transition === 'starts-matching') {
+      lines.push(
+        into === undefined
+          ? `${pluralize(flip.userCount, USER)} would start matching ${flip.ruleName}`
+          : `${pluralize(flip.userCount, USER)} would start matching ${flip.ruleName}, which adds them to ${into}`,
+      );
+    } else {
+      lines.push(
+        into === undefined
+          ? `${pluralize(flip.userCount, USER)} would stop matching ${flip.ruleName}, so Okta drops the membership it was keeping`
+          : `${pluralize(flip.userCount, USER)} would stop matching ${flip.ruleName}, so Okta drops them from ${into}`,
+      );
+    }
+  }
+
+  if (impact.undetermined.length > 0) {
+    const names = impact.undetermined.map((entry) => entry.ruleName).join(', ');
+    const count = impact.undetermined.length;
+    lines.push(
+      `${count === 1 ? 'One rule reads' : `${count} rules read`} this attribute and could not be checked here (${names}): answering ${count === 1 ? 'it' : 'them'} needs each user's full group list, which this run does not read`,
+    );
+  }
+
+  return lines;
+}
+
 /** `Marketing (7), Sales (5), and 2 other values (3 users)` — what the run overwrites. */
 function overwriteLine(targets: readonly ProfileTarget[]): string {
   const counts = new Map<string, number>();
@@ -588,10 +690,11 @@ export const setUserProfileAttribute: BasketVerb = {
 
   /**
    * What reaching the confirm costs: the org schema read that lists the
-   * attributes, one current-value read per ticked user, and the second schema
-   * read the preflight makes to re-check the chosen attribute against the org
-   * before quoting anything. The run's own cost is measured, and quoted by
-   * {@link VerbPreflight.cost}.
+   * attributes, one current-value read per ticked user, the second schema read
+   * the preflight makes to re-check the chosen attribute against the org before
+   * quoting anything, and the org-wide group-rule listing the preflight reads to
+   * say whether the write moves anyone between groups. The run's own cost is
+   * measured, and quoted by {@link VerbPreflight.cost}.
    */
   cost(basket: SelectionBasket): VerbCost {
     // The schema read, one current-value read per ticked user, and one
@@ -601,8 +704,16 @@ export const setUserProfileAttribute: BasketVerb = {
     // neither is conditional on what the org turns out to contain.
     return {
       requests: pickedUsers(basket).length + 1,
-      walks: pickedUsers(basket).length,
-      walkKind: 'app-assignment',
+      walks: [
+        { count: pickedUsers(basket).length, kind: 'app-assignment' },
+        // The org's group-rule listing, which the preflight reads to say whether
+        // this write moves anyone between groups. One walk for the whole org
+        // however large the cohort, and none at all when `RulesCache` is warm —
+        // quoted unconditionally because `cost` is synchronous and cannot ask
+        // the cache. Generous rather than exact, in the direction that never
+        // surprises a reader with spend they did not agree to (D-147).
+        { count: 1, kind: 'group-rule' },
+      ],
       writes: 0,
     };
   },
@@ -662,7 +773,11 @@ export const setUserProfileAttribute: BasketVerb = {
     // confirm is about to quote what this attribute costs, and an attribute the
     // org no longer lets this client write is not a cost, it is a refusal. The
     // ask is free — both answers were parked by the compose step.
-    const [schema, cohort] = await Promise.all([readSchema(context), readCohort(context, users)]);
+    const [schema, cohort, ruleInventory] = await Promise.all([
+      readSchema(context),
+      readCohort(context, users),
+      readRuleInventory(context),
+    ]);
     const offered = schema
       ? offerableAttributes(
           schema,
@@ -758,6 +873,29 @@ export const setUserProfileAttribute: BasketVerb = {
     if (unreadable.length > 0) {
       lines.push(`${pluralize(unreadable.length, USER)} could not be read, and will be left alone`);
     }
+
+    /*
+      What this does to group membership, measured against the users the run
+      actually changes — never the whole selection, since a user already holding
+      the value is not written to and so cannot be moved by the write.
+
+      `docs/product.md` and `docs/features-plan.md` both require that an
+      attribute a feeding rule reads is never written without naming the rule and
+      the membership change. This is that line.
+    */
+    lines.push(
+      ...ruleImpactLines(
+        analyzeCohortRuleImpact({
+          attributeName,
+          newValue: newRaw,
+          targets: ordered
+            .map((target) => cohort.users.get(target.userId))
+            .filter((user): user is OktaUser => user !== undefined),
+          rules: ruleInventory,
+        }),
+        ruleInventory,
+      ),
+    );
 
     if (ordered.length === 0) {
       return refuse(
