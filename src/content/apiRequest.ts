@@ -14,6 +14,7 @@
 import type { ApiResponse } from '../shared/types';
 import { NO_HTTP_STATUS } from '../shared/scheduler/requestResult';
 import { createLogger } from '../shared/utils/logger';
+import { isNormalizedPath } from '../shared/utils/apiPath';
 
 const log = createLogger('Content');
 
@@ -116,6 +117,17 @@ export async function handleMakeApiRequest(
   if (!isSameOriginPath(endpoint)) {
     log.warn('Rejected API request: endpoint is not a same-origin path');
     return failure('Rejected request: endpoint must be a same-origin path', NO_HTTP_STATUS);
+  }
+
+  // Same-origin is only half the question. The URL below is built by
+  // concatenation, so a path that *parses* to somewhere else than it reads —
+  // `/api/v1/../admin/users` — passes the origin check and fetches the admin
+  // console. The path must be the path it appears to be. The query string is
+  // deliberately not normalised: Okta's `search` expressions carry spaces and
+  // quotes, and `fetch` encodes them correctly on its own.
+  if (!isNormalizedPath(endpoint)) {
+    log.warn('Rejected API request: endpoint path does not survive normalization');
+    return failure('Rejected request: endpoint path is not normalized', NO_HTTP_STATUS);
   }
 
   const normalizedMethod = (method || 'GET').toUpperCase();

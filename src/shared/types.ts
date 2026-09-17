@@ -404,7 +404,13 @@ export interface MessageRequest {
     | 'getAppInfo'
     | 'getPolicyInfo'
     | 'makeApiRequest'
-    | 'getOktaOrigin';
+    | 'getOktaOrigin'
+    /**
+     * Fetch an app's SSO link and return only the base64 `SAMLResponse` in it.
+     * Separate from `makeApiRequest` because the answer is HTML, which that path
+     * deliberately refuses to parse (`content/samlRequest`).
+     */
+    | 'extractSamlResponse';
   endpoint?: string;
   method?: string;
   body?: unknown;

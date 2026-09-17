@@ -28,7 +28,7 @@ import { ActionBar, type ActionDescriptor } from '../shared';
 import UserLifecycleActions from './UserLifecycleActions';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
 import type { OktaUser } from '../../../shared/types';
-import type { LifecycleAction } from '../../hooks/useUserLifecycleActions';
+import type { LifecycleAction, PasswordConfirmInput } from '../../hooks/useUserLifecycleActions';
 
 /** Props for {@link UserActionBar}. */
 export interface UserActionBarProps {
@@ -56,7 +56,11 @@ export interface UserActionBarProps {
   /** Dismiss the lifecycle confirm modal without running the action. */
   onCancelLifecycleAction: () => void;
   /** Run the armed lifecycle action (the confirm button). */
-  onConfirmLifecycleAction: () => void;
+  onConfirmLifecycleAction: (input?: PasswordConfirmInput) => void;
+  /** The one-time password Okta generated, or null when there is none to read out. */
+  tempPassword?: string | null;
+  /** Drop the one-time password; called when its surface is dismissed. */
+  onDismissTempPassword?: () => void;
   /**
    * Pin the strip below the header while the page scrolls under it. Defaults to
    * `true`; pass `false` in a story, where there is nothing to scroll.
@@ -80,6 +84,8 @@ const UserActionBar: React.FC<UserActionBarProps> = ({
   onRequestLifecycleAction,
   onCancelLifecycleAction,
   onConfirmLifecycleAction,
+  tempPassword = null,
+  onDismissTempPassword,
   sticky = true,
 }) => {
   // Declaration order is reading order and overflow order both: `primary` pins
@@ -120,6 +126,8 @@ const UserActionBar: React.FC<UserActionBarProps> = ({
           onRequestAction={onRequestLifecycleAction}
           onCancel={onCancelLifecycleAction}
           onConfirm={onConfirmLifecycleAction}
+          tempPassword={tempPassword}
+          onDismissTempPassword={onDismissTempPassword}
         />
       }
     />

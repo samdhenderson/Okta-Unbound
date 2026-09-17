@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import React from 'react';
 import ApiExplorerTab from './ApiExplorerTab';
+import { OrgEntityIndexProvider } from '../contexts/OrgEntityIndexContext';
 import { useOktaApi, makeUseOktaApiValue } from '../../../.storybook/mocks/useOktaApi.mock';
 
 /**
@@ -39,6 +41,17 @@ const meta = {
     targetTabId: 1,
     oktaOrigin: 'https://example.okta.com',
   },
+  // `useOrgEntityIndex` throws outside its provider, and the path field's hole
+  // picker reaches it to name a group without a request. With a null origin it
+  // reads nothing and syncs nothing — the state a disconnected panel is in, which
+  // is what these stories want. Same decorator as `SelectionTab.stories`.
+  decorators: [
+    (Story: React.ComponentType) => (
+      <OrgEntityIndexProvider oktaOrigin={null} targetTabId={null} enabled={false}>
+        <Story />
+      </OrgEntityIndexProvider>
+    ),
+  ],
   beforeEach: () => {
     useOktaApi.mockReturnValue(makeUseOktaApiValue());
   },
@@ -69,7 +82,7 @@ export const Sent: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const input = canvas.getByRole('textbox', { name: 'API path' });
+    const input = canvas.getByRole('combobox', { name: 'API path' });
     await userEvent.type(input, '/api/v1/users/00uFAKE000000000001');
     await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(canvas.getByText('200')).toBeInTheDocument());
@@ -87,7 +100,7 @@ export const ErrorState: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const input = canvas.getByRole('textbox', { name: 'API path' });
+    const input = canvas.getByRole('combobox', { name: 'API path' });
     await userEvent.type(input, '/api/v1/nope');
     await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(canvas.getByText('Endpoint not found')).toBeInTheDocument());
@@ -97,4 +110,24 @@ export const ErrorState: Story = {
 /** No Okta tab connected — Send stays disabled regardless of path. */
 export const Disconnected: Story = {
   args: { targetTabId: null },
+};
+
+/**
+ * A path still carrying a `{token}` is not a request. The refusal names the token,
+ * which is the one thing Okta's own 404 would not have told you.
+ */
+export const RefusingAnUnfilledHole: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('combobox', { name: 'API path' });
+
+    // `{{` and `}}` are userEvent's escapes for the literal braces.
+    await userEvent.clear(field);
+    await userEvent.type(field, '/api/v1/users/{{userId}}/factors');
+    await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() =>
+      expect(canvas.getByText('Fill in {userId} before sending.')).toBeInTheDocument(),
+    );
+  },
 };

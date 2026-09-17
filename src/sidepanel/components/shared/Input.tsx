@@ -12,6 +12,24 @@
  * `type="search"` suppresses the native WebKit cancel-button only when
  * `trailingInteractive` is set, so a field whose `trailing` is decorative (a
  * spinner) keeps the native × as its only clear affordance.
+ *
+ * **Combobox mode.** Passing {@link InputProps.combobox} turns the field into a
+ * `role="combobox"` that owns a listbox the consumer renders beneath it. Omitted,
+ * the rendered `<input>` is byte-identical to what it has always been, so the
+ * mode costs the ~20 existing consumers nothing.
+ *
+ * It exists because `TabJumpPalette` picked roving focus over combobox ARIA and
+ * wrote down why: bending a shared primitive with four loose ARIA props for one
+ * consumer is the wrong trade, *revisit if a second consumer wants the shape*.
+ * The API Explorer's path field is that consumer, and it is a different shape
+ * rather than a second instance of the same one — activating a suggestion there
+ * **edits the text and the reader keeps typing**, and the suggester's whole input
+ * is `selectionStart`. Roving focus moves real DOM focus out of the field on
+ * every arrow press, which destroys the caret the suggestions are derived from.
+ * `aria-activedescendant` is the only model where focus never leaves.
+ *
+ * The palette keeps roving focus, and should: there, activating a row navigates
+ * and closes, and nothing cares where the caret was.
  */
 import React from 'react';
 
@@ -21,11 +39,41 @@ import React from 'react';
  */
 export type InputSize = 'sm' | 'md' | 'lg';
 
+/**
+ * Combobox wiring, supplied as one object rather than four loose props.
+ *
+ * One object because the four members are co-required — an `aria-expanded` with
+ * no `aria-controls` target describes a control that expands into nothing — and
+ * because `combobox` then reads as a *mode* the field is in rather than as four
+ * attributes someone can half-apply.
+ */
+export interface InputComboboxProps {
+  /** Whether the listbox is showing. */
+  expanded: boolean;
+  /** `id` of the `role="listbox"` this field owns. The consumer renders it. */
+  listboxId: string;
+  /**
+   * `id` of the currently active option, or `undefined` when none is.
+   *
+   * This is what keeps focus in the field: the active option is *pointed at*,
+   * never focused, so the caret and the text selection survive arrow keys.
+   */
+  activeOptionId?: string;
+  /** How much the field autocompletes. Defaults to `'list'`. */
+  autocomplete?: 'list' | 'none';
+}
+
 interface InputProps {
   /** Controlled value. */
   value: string;
   /** Called with the new string value on each change. */
   onChange: (value: string) => void;
+  /**
+   * Turn the field into a combobox owning a listbox the consumer renders.
+   * Omitted — the overwhelmingly common case — the `<input>` renders exactly as
+   * it did before the mode existed. See the module header.
+   */
+  combobox?: InputComboboxProps;
   placeholder?: string;
   /** Native input type. Defaults to `text`. */
   type?: 'text' | 'email' | 'password' | 'number' | 'search';
@@ -68,6 +116,14 @@ interface InputProps {
    * rename that swaps back to a label rather than waiting for a Save.
    */
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
+  /** Focus handler, for a combobox that reopens its list when the field is re-entered. */
+  onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void;
+  /**
+   * Native `select` handler. Fires on every caret move — arrow keys, clicks,
+   * drags — which is how a consumer learns the caret moved without polling it.
+   * One handler instead of `onClick` + `onKeyUp` + `onMouseUp`.
+   */
+  onSelect?: (e: React.SyntheticEvent<HTMLInputElement>) => void;
   /** Ref to the underlying `<input>` (e.g. to refocus after clearing). */
   inputRef?: React.Ref<HTMLInputElement>;
 }
@@ -133,8 +189,20 @@ const Input: React.FC<InputProps> = ({
   autoFocus = false,
   onKeyDown,
   onBlur,
+  onFocus,
+  onSelect,
+  combobox,
   inputRef,
 }) => {
+  // A rendered <label> with no `htmlFor` names nothing: the field is unlabelled
+  // to assistive technology and to `getByLabelText`. The id is generated here
+  // because the caller does not supply one.
+  const generatedId = React.useId();
+  const inputId = `${generatedId}-input`;
+  const hintId = `${generatedId}-hint`;
+  const errorId = `${generatedId}-error`;
+  const describedBy = error ? errorId : hint ? hintId : undefined;
+
   const inputClasses = `
     ${sizeClasses[size]}
     border rounded-md bg-white
@@ -162,7 +230,11 @@ const Input: React.FC<InputProps> = ({
 
   return (
     <div className={`${fullWidth ? 'w-full' : ''} ${className}`}>
-      {label && <label className="block text-sm font-medium text-neutral-700 mb-2">{label}</label>}
+      {label && (
+        <label htmlFor={inputId} className="block text-sm font-medium text-neutral-700 mb-2">
+          {label}
+        </label>
+      )}
       <div className="relative">
         {icon && (
           // The icon overlays the field, so without `pointer-events-none` a click
@@ -177,12 +249,29 @@ const Input: React.FC<InputProps> = ({
         )}
         <input
           ref={inputRef}
+          id={inputId}
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
+          onFocus={onFocus}
+          onSelect={onSelect}
           aria-label={ariaLabel}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
+          {...(combobox
+            ? {
+                role: 'combobox' as const,
+                'aria-expanded': combobox.expanded,
+                'aria-controls': combobox.listboxId,
+                'aria-activedescendant': combobox.activeOptionId,
+                'aria-autocomplete': combobox.autocomplete ?? ('list' as const),
+                // The browser's own suggestion popup would sit on top of the
+                // listbox this field owns.
+                autoComplete: 'off',
+              }
+            : {})}
           placeholder={placeholder}
           disabled={disabled}
           autoFocus={autoFocus}
@@ -191,9 +280,13 @@ const Input: React.FC<InputProps> = ({
         />
         {trailing && <div className={trailingClasses}>{trailing}</div>}
       </div>
-      {hint && !error && <p className="mt-1 text-xs text-neutral-500">{hint}</p>}
+      {hint && !error && (
+        <p id={hintId} className="mt-1 text-xs text-neutral-500">
+          {hint}
+        </p>
+      )}
       {error && (
-        <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
+        <p id={errorId} className="mt-1 text-xs text-red-600 flex items-center gap-1">
           <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
             <path
               fillRule="evenodd"

@@ -25,11 +25,18 @@
  * reverse. A heading cannot land in the roving order because that order *is* the
  * flat array, which holds rows only.
  *
- * **Roving focus, not a combobox.** The shared {@link Input} does not spread
- * arbitrary props, and bending it with four ARIA props for one consumer is the wrong
- * trade. Roving focus — Down out of the input, Up/Down between results, Enter to
- * activate — reaches the same place with real focus on a real `<button>` and is
- * axe-clean. Revisit if a second consumer wants the combobox shape.
+ * **Roving focus, not a combobox.** Roving focus — Down out of the input, Up/Down
+ * between results, Enter to activate — puts real focus on a real `<button>`, is
+ * axe-clean, and fits what activating a row here does: it navigates and closes,
+ * and nothing cares where the caret was.
+ *
+ * `Input` has since grown a combobox mode, so this is no longer a choice made for
+ * want of the other one. It stays the right model *here*. The Explorer's path
+ * field is the opposite case and uses the opposite model: accepting a suggestion
+ * there edits text the reader goes on typing, and its suggester's whole input is
+ * `selectionStart`, which roving focus would destroy on the first arrow press.
+ * `explorer/PathCombobox` holds that side of the argument; `docs/components.md`
+ * holds the rule.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertMessage, EmptyState, Input, LoadingSpinner, Modal } from './shared';

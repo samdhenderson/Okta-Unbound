@@ -24,7 +24,9 @@ import { createGroupBulkOperations } from './useOktaApi/groupBulkOps';
 import { createGroupDiscoveryOperations } from './useOktaApi/groupDiscovery';
 import { createUserOperations } from './useOktaApi/userOperations';
 import { createProfileOperations } from './useOktaApi/profileOperations';
+import { createPasswordOperations } from './useOktaApi/passwordOperations';
 import { createAppOperations } from './useOktaApi/appOperations';
+import { createSamlOperations } from './useOktaApi/samlOperations';
 import { createPolicyOperations } from './useOktaApi/policyOperations';
 import { createExportEngineOperations } from './useOktaApi/exportEngine';
 import { createGroupAnalysisOperations } from './useOktaApi/groupAnalysis';
@@ -171,7 +173,9 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
   );
   const userOps = useMemo(() => createUserOperations(coreApi), [coreApi]);
   const profileOps = useMemo(() => createProfileOperations(coreApi), [coreApi]);
+  const passwordOps = useMemo(() => createPasswordOperations(coreApi), [coreApi]);
   const appOps = useMemo(() => createAppOperations(coreApi), [coreApi]);
+  const samlOps = useMemo(() => createSamlOperations(coreApi), [coreApi]);
   const policyOps = useMemo(() => createPolicyOperations(coreApi), [coreApi]);
   const exportEngineOps = useMemo(() => createExportEngineOperations(coreApi), [coreApi]);
   const groupAnalysisOps = useMemo(
@@ -260,6 +264,12 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       suspendUser: userOps.suspendUser,
       unsuspendUser: userOps.unsuspendUser,
       resetPassword: userOps.resetPassword,
+      // The three password writes. Each is three-state like `updateUserProfile`,
+      // and none of them can be undone — Okta returns no prior value to restore.
+      // `passwordOperations` is the only module that touches a credential value.
+      setUserPassword: passwordOps.setUserPassword,
+      expirePassword: passwordOps.expirePassword,
+      expirePasswordWithTempPassword: passwordOps.expirePasswordWithTempPassword,
 
       // App operations (read-only: Applications tab)
       getAppById: appOps.getAppById,
@@ -268,6 +278,11 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // `expand=user/{userId}` embed named none. Linear in app count, so gate it
       // behind an explicit per-row action, never a list load.
       getAppGroupAssignments: appOps.getAppGroupAssignments,
+
+      // SAML trace (Explorer's SAML pane). Not a read: following an app's
+      // sign-on link mints a real assertion and records an app sign-on in the
+      // org's System Log.
+      fetchAppAssertion: samlOps.fetchAppAssertion,
 
       // Auth policy operations (read-only: Auth Policies tab)
       listPolicies: policyOps.listPolicies,
@@ -306,7 +321,9 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       groupBulkOps,
       userOps,
       profileOps,
+      passwordOps,
       appOps,
+      samlOps,
       policyOps,
       exportEngineOps,
       groupAnalysisOps,

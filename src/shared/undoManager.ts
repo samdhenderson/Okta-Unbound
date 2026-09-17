@@ -23,6 +23,8 @@ import type {
   BulkUpdateUserProfileMetadata,
   BulkUserInfo,
   CapturedAttribute,
+  ChangeUserPasswordMetadata,
+  PasswordChangeMode,
   UpdateUserProfileMetadata,
 } from './undoTypes';
 
@@ -192,6 +194,58 @@ export async function logBulkRemoveAction(
   };
 
   return logAction(description, metadata);
+}
+
+/**
+ * Log a password change.
+ *
+ * The description names the person and the operation, never a value — not the
+ * password an admin typed, not the temporary one Okta generated, not a length
+ * or a prefix of either. `chrome.storage.local` is plaintext, and this entry is
+ * the durable half of the record (`docs/security.md`).
+ *
+ * The entry is written whatever the mode, including the reset email, so the
+ * history answers "what happened to this account's password" in one place
+ * rather than in three.
+ *
+ * @param userId - The user whose password changed.
+ * @param userLogin - Their login at write time, so the row names a person.
+ * @param userName - Their display name at write time.
+ * @param mode - Which of the four operations ran.
+ * @param options - `expired` records whether the second leg of `'set-and-expire'`
+ * landed; `status` carries `'partial'` when the outcome was never confirmed.
+ * @returns The stored {@link UndoAction}.
+ * @remarks Recorded, never undoable — see `useUndoAction`'s `NOT_UNDOABLE`.
+ */
+export async function logPasswordChangeAction(
+  userId: string,
+  userLogin: string,
+  userName: string,
+  mode: PasswordChangeMode,
+  options: { expired?: boolean; status?: UndoAction['status'] } = {},
+): Promise<UndoAction> {
+  const who = userName || userLogin;
+  const description =
+    mode === 'email-reset'
+      ? `Sent a password reset email to ${who}`
+      : mode === 'temp'
+        ? `Generated a temporary password for ${who}`
+        : mode === 'set-and-expire'
+          ? options.expired === false
+            ? `Set a password for ${who}; the forced change was not applied`
+            : `Set a one-time password for ${who}`
+          : `Set a password for ${who}`;
+
+  const metadata: ChangeUserPasswordMetadata = {
+    type: 'CHANGE_USER_PASSWORD',
+    userId,
+    userLogin,
+    userName,
+    mode,
+    ...(options.expired === undefined ? {} : { expired: options.expired }),
+  };
+
+  return logAction(description, metadata, options.status ?? 'completed');
 }
 
 /**

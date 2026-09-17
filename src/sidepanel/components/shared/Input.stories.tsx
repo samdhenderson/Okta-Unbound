@@ -290,3 +290,73 @@ export const ErrorStateLarge: Story = {
     icon: <Icon type="search" size="sm" />,
   },
 };
+
+/**
+ * Combobox mode: the field owns a listbox the consumer renders beneath it, and
+ * points at the active option rather than focusing it — so the caret, and the
+ * text selection the suggestions are derived from, survive every arrow press.
+ *
+ * The listbox here is a stub. `Input` never renders one; its position, height
+ * and contents are the consumer's call.
+ */
+export const Combobox: Story = {
+  render: () => (
+    <div>
+      <Input
+        value="/api/v1/gr"
+        onChange={fn()}
+        ariaLabel="API path"
+        combobox={{
+          expanded: true,
+          listboxId: 'story-listbox',
+          activeOptionId: 'story-option-1',
+        }}
+      />
+      <ul
+        id="story-listbox"
+        role="listbox"
+        aria-label="Endpoint suggestions"
+        className="mt-1 rounded-md border border-neutral-200 bg-white py-1 text-sm"
+      >
+        <li role="presentation" className="px-3 py-1 text-xs tracking-wide text-neutral-500">
+          GROUPS
+        </li>
+        <li
+          id="story-option-1"
+          role="option"
+          aria-selected="true"
+          className="bg-neutral-100 px-3 py-1.5 font-mono text-neutral-900"
+        >
+          /api/v1/groups
+        </li>
+        <li
+          id="story-option-2"
+          role="option"
+          aria-selected="false"
+          className="px-3 py-1.5 font-mono text-neutral-900"
+        >
+          /api/v1/groups/&#123;groupId&#125;/users
+        </li>
+      </ul>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('combobox', { name: 'API path' });
+
+    await expect(field).toHaveAttribute('aria-expanded', 'true');
+    await expect(field).toHaveAttribute('aria-controls', 'story-listbox');
+    await expect(field).toHaveAttribute('aria-activedescendant', 'story-option-1');
+    // `aria-controls` must resolve, or the field expands into nothing.
+    await expect(canvas.getByRole('listbox', { name: 'Endpoint suggestions' })).toBeInTheDocument();
+  },
+};
+
+/** Collapsed: the same field with nothing to show. */
+export const ComboboxClosed: Story = {
+  args: {
+    value: '/api/v1/groups',
+    ariaLabel: 'API path',
+    combobox: { expanded: false, listboxId: 'closed-listbox' },
+  },
+};

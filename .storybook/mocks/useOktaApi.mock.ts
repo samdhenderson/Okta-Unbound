@@ -163,6 +163,11 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
     // per-row action rather than a list load (ADR-0031).
     getAppGroupAssignments: asyncFn([]),
 
+    // SAML trace (Explorer's SAML pane). The benign default is "that app has no
+    // sign-on link": a story that wants an assertion supplies one, and no story
+    // ever mints one by accident.
+    fetchAppAssertion: asyncFn({ ok: false, reason: 'no-sso-link' }),
+
     // Auth policy operations (read-only: Auth Policies tab)
     listPolicies: asyncFn([]),
     getPolicyRules: asyncFn([]),

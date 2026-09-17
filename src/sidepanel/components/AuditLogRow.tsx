@@ -33,6 +33,7 @@ const TYPE_LABEL: Record<ActionType, string> = {
   CONSOLIDATE_RULE: 'Rules Consolidated',
   UPDATE_USER_PROFILE: 'Profile Updated',
   BULK_UPDATE_USER_PROFILE: 'Profiles Updated',
+  CHANGE_USER_PASSWORD: 'Password Changed',
 };
 
 /** The outcome mark a non-completed entry wears, if any. */

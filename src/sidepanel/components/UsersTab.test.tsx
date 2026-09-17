@@ -635,7 +635,12 @@ describe('lifecycle actions', () => {
     });
     await flush();
 
-    expect(await screen.findByText('Password reset email sent successfully.')).toBeInTheDocument();
+    // Copy only: the four password modes each state what they did, and this is
+    // the reset-email one. What the case is actually about — no status refresh,
+    // no membership reload — is asserted unchanged below.
+    expect(
+      await screen.findByText('Password reset email sent. The link is one-time and expires.'),
+    ).toBeInTheDocument();
     expect(schedulerEndpoints()).not.toContain('/api/v1/users/u1');
     // no membership reload after reset.
     expect(userGroupsCalls()).toHaveLength(0);

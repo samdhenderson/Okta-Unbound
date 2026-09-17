@@ -18,7 +18,8 @@ export type ActionType =
   | 'DEACTIVATE_RULE'
   | 'CONSOLIDATE_RULE'
   | 'UPDATE_USER_PROFILE'
-  | 'BULK_UPDATE_USER_PROFILE';
+  | 'BULK_UPDATE_USER_PROFILE'
+  | 'CHANGE_USER_PASSWORD';
 
 /** A single recorded action in the history. */
 export interface UndoAction {
@@ -53,7 +54,8 @@ export type UndoActionMetadata =
   | DeactivateRuleMetadata
   | ConsolidateRuleMetadata
   | UpdateUserProfileMetadata
-  | BulkUpdateUserProfileMetadata;
+  | BulkUpdateUserProfileMetadata
+  | ChangeUserPasswordMetadata;
 
 /** Metadata for removing a single user from a group. */
 export interface RemoveUserMetadata {
@@ -180,6 +182,51 @@ export interface CapturedAttribute {
   restorable: boolean;
   /** Why prior state was not captured. Present iff `restorable` is `false`. */
   omitted?: CaptureOmission;
+}
+
+/**
+ * Which of the four password operations a {@link ChangeUserPasswordMetadata}
+ * entry records.
+ *
+ * A code, never a sentence: the history row's prose is written in the component
+ * and can be reworded without moving anything that branches
+ * (`docs/claims.md` § Evidence is structural).
+ *
+ * - `'email-reset'`    — Okta mailed the user a recovery link.
+ * - `'set'`            — an admin set a value directly; it is in force now.
+ * - `'set-and-expire'` — set, then expired, so the value is a one-time handoff.
+ * - `'temp'`           — Okta generated a temporary value and expired the password.
+ */
+export type PasswordChangeMode = 'email-reset' | 'set' | 'set-and-expire' | 'temp';
+
+/**
+ * Metadata for a password change.
+ *
+ * **It carries no prior state, and cannot.** Okta never returns a password, so
+ * unlike {@link UpdateUserProfileMetadata} there is nothing to capture and
+ * nothing to restore — this entry records that the change happened, who it
+ * happened to, and which operation was used. See
+ * `docs/adr/0009-a-write-with-no-prior-state.md`.
+ *
+ * **It never carries a value.** Not the password typed, not the temporary one
+ * Okta generated, not a length or a prefix of either. `chrome.storage.local` is
+ * plaintext (`docs/security.md`).
+ */
+export interface ChangeUserPasswordMetadata {
+  type: 'CHANGE_USER_PASSWORD';
+  userId: string;
+  /** The user's login at write time, so the history row names a person. */
+  userLogin: string;
+  /** The user's display name at write time. */
+  userName: string;
+  /** Which operation ran. */
+  mode: PasswordChangeMode;
+  /**
+   * For `'set-and-expire'`, whether the expiry leg also landed. `false` means
+   * the password was set but the forced change was not applied — two different
+   * end states that a single "done" would collapse.
+   */
+  expired?: boolean;
 }
 
 /**

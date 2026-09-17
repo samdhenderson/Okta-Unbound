@@ -73,6 +73,12 @@ const NOT_UNDOABLE: Record<
   CONSOLIDATE_RULE:
     'Consolidations cannot be undone here. It would mean recreating the retired rules and deleting ' +
     'the rule that replaced them, all under new ids.',
+  // The only entry here whose reason is a fact about Okta rather than about
+  // what a reversal would mean. There is no prior value to put back, at any
+  // cost, ever. See `docs/adr/0009-a-write-with-no-prior-state.md`.
+  CHANGE_USER_PASSWORD:
+    'Password changes cannot be undone. Okta never returns a password, so no previous value was ' +
+    'captured and none can be restored — set a new one instead.',
 };
 
 /** Why an entry whose *own* lifecycle rules it out cannot be undone. */

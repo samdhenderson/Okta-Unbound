@@ -13,13 +13,30 @@
  * destructive one alone on its own row with the consequence beside it. `Each asks
  * to confirm` is stated once for the band, so nothing reads as a one-click action.
  *
+ * **Reset password is one verb with four modes.** The strip offers one button
+ * because the admin's question is one question; the modal is where it forks into
+ * a reset email, a direct set, a one-time set, and a generated temporary value
+ * (`PasswordChangeFields`). Four buttons in a strip would ask the reader to
+ * choose before the consequences are in front of them.
+ *
+ * The copy for each action is a `Record` keyed on the action, never a chain of
+ * ternaries with one arm as the fallback: a fallback silently gives a newly added
+ * action the last one's title and confirm label.
+ *
  * This component issues nothing and logs nothing; the user's name and email appear
- * only inside the confirm modal, through React's escaping.
+ * only inside the confirm modal, through React's escaping. A typed password lives
+ * in this component's state for the life of the modal and is cleared on close.
  */
 import React from 'react';
-import { Button, Eyebrow, Modal } from '../shared';
+import { AlertMessage, Button, CopyButton, Eyebrow, Modal } from '../shared';
 import type { OktaUser } from '../../../shared/types';
-import type { LifecycleAction } from '../../hooks/useUserLifecycleActions';
+import type {
+  LifecycleAction,
+  PasswordChangeMode,
+  PasswordConfirmInput,
+} from '../../hooks/useUserLifecycleActions';
+import PasswordChangeFields from './PasswordChangeFields';
+import { CONFIRM_LABEL, canRunPasswordChange } from './passwordModes';
 
 /** Props for {@link UserLifecycleActions}. */
 export interface UserLifecycleActionsProps {
@@ -34,7 +51,11 @@ export interface UserLifecycleActionsProps {
   /** Dismiss the confirm modal without running the action. */
   onCancel: () => void;
   /** Run the armed action (the confirm button). */
-  onConfirm: () => void;
+  onConfirm: (input?: PasswordConfirmInput) => void;
+  /** The one-time password Okta generated, or null when there is none to read out. */
+  tempPassword?: string | null;
+  /** Drop the one-time password; called when its surface is dismissed. */
+  onDismissTempPassword?: () => void;
 }
 
 /** Statuses for which Okta accepts a password-reset email. */
@@ -44,6 +65,13 @@ const RESET_PASSWORD_STATUSES: ReadonlySet<OktaUser['status']> = new Set([
   'LOCKED_OUT',
   'PASSWORD_EXPIRED',
 ]);
+
+/** The confirm modal's title per action. */
+const MODAL_TITLE: Record<LifecycleAction, string> = {
+  suspend: 'Suspend User',
+  unsuspend: 'Unsuspend User',
+  resetPassword: 'Reset Password',
+};
 
 /**
  * The disclosure tier's body: the account-state verbs valid for this user's status,
@@ -60,12 +88,46 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
   onRequestAction,
   onCancel,
   onConfirm,
+  tempPassword = null,
+  onDismissTempPassword,
 }) => {
   const canResetPassword = RESET_PASSWORD_STATUSES.has(user.status);
   const isSuspended = user.status === 'SUSPENDED';
   // Suspend for an ACTIVE user, Unsuspend for a SUSPENDED one, and no destructive
   // row at all otherwise — never a disabled button offering what Okta would refuse.
   const hasDestructive = user.status === 'ACTIVE' || isSuspended;
+
+  const [passwordMode, setPasswordMode] = React.useState<PasswordChangeMode>('email-reset');
+  const [password, setPassword] = React.useState('');
+
+  // The value is a credential: it is dropped whenever the modal leaves, whichever
+  // way it leaves, rather than lingering behind a closed dialog.
+  const forgetPassword = React.useCallback(() => {
+    setPassword('');
+    setPasswordMode('email-reset');
+  }, []);
+
+  const handleCancel = () => {
+    forgetPassword();
+    onCancel();
+  };
+
+  const handleConfirm = () => {
+    if (pendingLifecycleAction === 'resetPassword') {
+      onConfirm({ mode: passwordMode, password });
+    } else {
+      onConfirm();
+    }
+    forgetPassword();
+  };
+
+  const isPassword = pendingLifecycleAction === 'resetPassword';
+  const confirmLabel = isPassword
+    ? CONFIRM_LABEL[passwordMode]
+    : pendingLifecycleAction === 'suspend'
+      ? 'Suspend'
+      : 'Unsuspend';
+  const confirmDisabled = isPassword && !canRunPasswordChange(passwordMode, password);
 
   return (
     <>
@@ -135,60 +197,92 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
       {/* Confirmation modal for lifecycle actions */}
       <Modal
         isOpen={pendingLifecycleAction !== null}
-        onClose={onCancel}
-        title={
-          pendingLifecycleAction === 'suspend'
-            ? 'Suspend User'
-            : pendingLifecycleAction === 'unsuspend'
-              ? 'Unsuspend User'
-              : 'Reset Password'
-        }
+        onClose={handleCancel}
+        title={pendingLifecycleAction ? MODAL_TITLE[pendingLifecycleAction] : ''}
         size="sm"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={onCancel}>
+            <Button variant="secondary" size="sm" onClick={handleCancel}>
               Cancel
             </Button>
             <Button
               variant={pendingLifecycleAction === 'suspend' ? 'danger' : 'primary'}
               size="sm"
-              onClick={onConfirm}
+              disabled={confirmDisabled}
+              onClick={handleConfirm}
             >
-              {pendingLifecycleAction === 'suspend'
-                ? 'Suspend'
-                : pendingLifecycleAction === 'unsuspend'
-                  ? 'Unsuspend'
-                  : 'Send Reset Email'}
+              {confirmLabel}
             </Button>
           </>
         }
       >
-        <p className="text-sm text-neutral-700">
-          {pendingLifecycleAction === 'suspend' && (
-            <>
-              Are you sure you want to suspend{' '}
-              <strong className="text-neutral-900">
-                {user.profile.firstName} {user.profile.lastName}
-              </strong>
-              ? They will be unable to sign in until unsuspended.
-            </>
-          )}
-          {pendingLifecycleAction === 'unsuspend' && (
-            <>
-              Unsuspend{' '}
-              <strong className="text-neutral-900">
-                {user.profile.firstName} {user.profile.lastName}
-              </strong>
-              ? They will regain the ability to sign in.
-            </>
-          )}
-          {pendingLifecycleAction === 'resetPassword' && (
-            <>
-              Send a password reset email to{' '}
-              <strong className="text-neutral-900">{user.profile.email}</strong>?
-            </>
-          )}
-        </p>
+        {isPassword ? (
+          <PasswordChangeFields
+            email={user.profile.email}
+            mode={passwordMode}
+            onModeChange={setPasswordMode}
+            password={password}
+            onPasswordChange={setPassword}
+            disabled={isLifecycleLoading}
+          />
+        ) : (
+          <p className="text-sm text-neutral-700">
+            {pendingLifecycleAction === 'suspend' ? (
+              <>
+                Are you sure you want to suspend{' '}
+                <strong className="text-neutral-900">
+                  {user.profile.firstName} {user.profile.lastName}
+                </strong>
+                ? They will be unable to sign in until unsuspended.
+              </>
+            ) : (
+              <>
+                Unsuspend{' '}
+                <strong className="text-neutral-900">
+                  {user.profile.firstName} {user.profile.lastName}
+                </strong>
+                ? They will regain the ability to sign in.
+              </>
+            )}
+          </p>
+        )}
+      </Modal>
+
+      {/*
+        Okta returns the temporary password once and never again, so this is the
+        only chance to read it. It is deliberately a second modal rather than a
+        banner: a value that cannot be recovered should not be dismissible by
+        scrolling past it.
+      */}
+      <Modal
+        isOpen={tempPassword !== null}
+        onClose={() => onDismissTempPassword?.()}
+        title="Temporary password"
+        size="sm"
+        footer={
+          <Button variant="primary" size="sm" onClick={() => onDismissTempPassword?.()}>
+            Done
+          </Button>
+        }
+      >
+        <div className="space-y-(--sp-field)">
+          <AlertMessage
+            message={{
+              text: 'Okta showed this once. Closing this dialog is the last you will see of it.',
+              type: 'warning',
+            }}
+          />
+          <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
+            <code className="font-mono text-sm break-all text-neutral-900">{tempPassword}</code>
+            <CopyButton getText={() => tempPassword ?? ''} label="Copy" />
+          </div>
+          <p className="text-sm text-neutral-700">
+            <strong className="text-neutral-900">
+              {user.profile.firstName} {user.profile.lastName}
+            </strong>{' '}
+            must replace it at their next sign-in.
+          </p>
+        </div>
       </Modal>
     </>
   );
