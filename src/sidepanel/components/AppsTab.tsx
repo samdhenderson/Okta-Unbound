@@ -3,8 +3,10 @@
  * @description Applications tab shell: a READ-ONLY inventory of the org's Okta apps.
  *
  * A thin coordinator that owns only shell state (search text, status and
- * group-push buckets, sort, and the error banner) and composes {@link useAppsData}
- * with the presentational {@link AppsToolbar} and {@link AppsListPanel}. There are
+ * group-push buckets, sort, whether the filter panel is disclosed, and the error
+ * banner) and composes {@link useAppsData}
+ * with the presentational {@link AppsToolbar}, {@link AppsFilterPanel} and
+ * {@link AppsListPanel}. There are
  * no writes anywhere in this tab — every operation it reaches for is a read
  * (`getAppAssignmentCounts`); the inventory itself comes from the org snapshot.
  *
@@ -19,6 +21,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertMessage, PageHeader } from './shared';
 import AppsToolbar from './apps/AppsToolbar';
+import AppsFilterPanel, { countDisclosedAppAxes } from './apps/AppsFilterPanel';
 import AppsListPanel from './apps/AppsListPanel';
 import AppsListActionBar from './apps/AppsListActionBar';
 import {
@@ -88,6 +91,7 @@ const AppsTab: React.FC<AppsTabProps> = ({
   const [groupsFilter, setGroupsFilter] = useState<AppGroupsFilter>('');
   const [sortBy, setSortBy] = useState<AppSortField>('label');
   const [sortDesc, setSortDesc] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   // Must be stable: useOktaApi memoizes its operations on this callback's identity.
   const handleResult = useCallback(({ message, type }: OperationResult) => {
@@ -137,6 +141,10 @@ const AppsTab: React.FC<AppsTabProps> = ({
     [apps, searchQuery, statusFilter, groupsFilter, sortBy, sortDesc, appsWithPushedGroups],
   );
 
+  // What `Clear filters` puts back, and so what the list panel's empty state
+  // offers to clear: the filter axes away from their default bucket. The sort is
+  // out of it — clearing the filters does not reorder the list. The toggle's
+  // badge counts the sort as well, via `countDisclosedAppAxes`.
   const activeFilterCount = useMemo(
     () => computeActiveAppFilterCount({ statusFilter, groupsFilter }),
     [statusFilter, groupsFilter],
@@ -252,31 +260,48 @@ const AppsTab: React.FC<AppsTabProps> = ({
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
-        <div className="flex flex-col h-[calc(100vh-280px)] min-h-[400px]">
-          <div className="shrink-0 space-y-(--sp-toolbar)">
+        {/* No fixed-height scroll box: the list scrolls the page, as the Groups,
+            Rules and Policies lists do, so the rows take the whole rung rather
+            than a viewport-derived slice of it. */}
+        <div className="flex flex-col gap-(--sp-rung)">
+          <div className="space-y-(--sp-toolbar)">
             {/* The rung's strip: no page verbs (the tab is read-only — see the
-                strip's own enumeration), the search and filters as its sub-row,
-                and the selection furniture in its register. */}
+                strip's own enumeration) and no selection register (the
+                furniture rides the list panel's count row), so the band is the
+                search row and nothing else. */}
             <AppsListActionBar
               search={
                 <AppsToolbar
                   searchQuery={searchQuery}
                   onSearchQueryChange={setSearchQuery}
-                  statusFilter={statusFilter}
-                  onStatusFilterChange={setStatusFilter}
-                  groupsFilter={groupsFilter}
-                  onGroupsFilterChange={setGroupsFilter}
-                  sortBy={sortBy}
-                  sortDesc={sortDesc}
-                  onToggleSort={handleToggleSort}
+                  filtersOpen={showFilters}
+                  onToggleFilters={() => setShowFilters((prev) => !prev)}
+                  activeFilterCount={countDisclosedAppAxes({
+                    statusFilter,
+                    groupsFilter,
+                    sortBy,
+                    sortDesc,
+                  })}
                 />
               }
-              selectedCount={selection.selectedIds.size}
-              filteredCount={filteredApps.length}
-              allFilteredSelected={allFilteredSelected}
-              onSelectAll={handleSelectAll}
-              onDeselectAll={selection.deselectAll}
             />
+
+            {/* The toolbar zone: the panel the band's `FilterToggle` discloses,
+                rendered as a sibling below the band rather than inside the strip's
+                tier, so it cannot outlive the control that closes it. */}
+            {showFilters && (
+              <AppsFilterPanel
+                statusFilter={statusFilter}
+                onStatusFilterChange={setStatusFilter}
+                groupsFilter={groupsFilter}
+                onGroupsFilterChange={setGroupsFilter}
+                sortBy={sortBy}
+                sortDesc={sortDesc}
+                onToggleSort={handleToggleSort}
+                activeFilterCount={activeFilterCount}
+                onClearFilters={handleClearFilters}
+              />
+            )}
 
             {error && (
               <AlertMessage
@@ -299,6 +324,11 @@ const AppsTab: React.FC<AppsTabProps> = ({
             fetchAssignmentCounts={api.getAppAssignmentCounts}
             selectedIds={selection.selectedIds}
             onToggleSelect={selection.toggleSelect}
+            selection={{
+              allFilteredSelected,
+              onSelectAll: handleSelectAll,
+              onDeselectAll: selection.deselectAll,
+            }}
           />
         </div>
       </div>

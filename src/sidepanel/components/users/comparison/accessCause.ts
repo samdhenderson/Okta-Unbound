@@ -11,17 +11,14 @@
  * @see {@link module:shared/utils/membershipAnalysis} — the attribution table.
  */
 
-import {
-  explainRuleExpression,
-  type ClauseGroupReference,
-  type ClauseGroupRequirement,
-  type ClauseTreeNode,
-  type LeafClauseNode,
+import type {
+  ClauseGroupReference,
+  LeafClauseNode,
 } from '../../../../shared/rules/explainExpression';
+import { assessRule, type UndeterminedReason } from '../../../../shared/membership/ruleAssessment';
 import type { RuleGroupContext } from '../../../../shared/ruleEvaluator';
 import { groupContextOf } from '../../../../shared/membership/groupContext';
-import { conditionExpressionOf } from '../../../../shared/membership/ruleExpression';
-import { isDeducedAttribution, isUserExcluded } from '../../../../shared/utils/membershipAnalysis';
+import { isDeducedAttribution } from '../../../../shared/utils/membershipAnalysis';
 import type { GroupMembership, MembershipRule, OktaUser } from '../../../../shared/types';
 
 /**
@@ -57,16 +54,8 @@ export type AccessRemedy =
   | 'app-managed'
   | 'cannot-determine';
 
-/**
- * Why `cannot-determine` was reached, so the UI can say something more useful
- * than a shrug. Codes only — never interpolate expression text or profile values.
- */
-export type UndeterminedReason =
-  | 'unevaluable-clause'
-  | 'needs-group-context'
-  | 'ambiguous-attribution'
-  | 'no-rule-inventory'
-  | 'no-condition';
+/** Re-exported so consumers of this classifier keep one import for the codes. */
+export type { UndeterminedReason };
 
 /**
  * One access difference, classified by what would close it. Carries evidence
@@ -179,130 +168,6 @@ function rulesTargeting(rules: readonly MembershipRule[], groupId: string): Memb
     const groupIds = rule.groupIds || rule.actions?.assignUserToGroups?.groupIds || [];
     return groupIds.includes(groupId);
   });
-}
-
-/**
- * What one targeting rule says about the context user. `grants` is the
- * contradictory case — the rule matches a user who is not in the group — and is
- * not an answer: no attribute fix closes a rule that already accepts them.
- */
-type RuleAssessment =
-  | { readonly kind: 'excluded'; readonly rule: MembershipRule }
-  | {
-      readonly kind: 'blocked';
-      readonly rule: MembershipRule;
-      readonly failingClauses: readonly LeafClauseNode[];
-      /**
-       * Whether **every** failing clause was a group-membership call. Decides a
-       * group remedy over `blocked-by-attribute`: a rule that also fails a profile
-       * clause keeps the attribute remedy and lists the groups alongside.
-       */
-      readonly onlyGroupClausesFailed: boolean;
-      /** Groups a failing positive clause named, in clause order — ones to join. */
-      readonly requiredGroups: readonly ClauseGroupReference[];
-      /** Memberships a failing negated clause objects to — ones to leave. */
-      readonly blockingGroups: readonly ClauseGroupReference[];
-    }
-  | { readonly kind: 'grants'; readonly rule: MembershipRule }
-  | {
-      readonly kind: 'unknown';
-      readonly rule: MembershipRule;
-      readonly reason: UndeterminedReason;
-    };
-
-/**
- * Assess one targeting rule against the user who lacks the access.
- *
- * `blocked` is claimed only when the three-valued verdict for the **whole**
- * condition is `no-match` *and* at least one clause resolved to `false`. So
- * `a && b` with `a` failed and `b` unevaluable is `blocked` on `a` alone, while
- * `a || b` with the same rows is `unknown` — `b` may yet be true.
- */
-function assessRule(
-  rule: MembershipRule,
-  contextUser: OktaUser,
-  groupContext: RuleGroupContext | undefined,
-): RuleAssessment {
-  // The shared predicate, not a local read of `conditions.people.users.exclude`:
-  // it reads both rule shapes (the raw `conditions` block and a formatted rule's
-  // `excludedUserIds`/`excludedGroupIds` carriers) and both exclusion routes, and
-  // a local read would miss the group route entirely.
-  if (isUserExcluded(rule, contextUser.id, groupContext)) return { kind: 'excluded', rule };
-
-  const expression = conditionExpressionOf(rule);
-  if (expression.trim() === '') return { kind: 'unknown', rule, reason: 'no-condition' };
-
-  // With the group list in hand, `isMemberOf*` clauses resolve instead of
-  // reporting `needs-group-context`.
-  const { tree, summary } = explainRuleExpression(expression, contextUser, {
-    groups: groupContext,
-  });
-  if (summary.result.outcome === 'match') return { kind: 'grants', rule };
-
-  const failingClauses = collectFailingLeaves(tree);
-  // `truncated` needs no special case: the verdict is computed over the whole
-  // expression, and every clause carried here still genuinely failed.
-  if (summary.result.outcome === 'no-match' && failingClauses.length > 0) {
-    return {
-      kind: 'blocked',
-      rule,
-      failingClauses,
-      onlyGroupClausesFailed: failingClauses.every(
-        (clause) => (clause.groupReferences?.length ?? 0) > 0,
-      ),
-      // Polarity decides which references explain the failure: a positive clause
-      // failed because none matched, so name every candidate; a negated one
-      // failed because one DID, so name only the satisfied ones.
-      requiredGroups: groupsFromClauses(failingClauses, 'member', () => true),
-      blockingGroups: groupsFromClauses(
-        failingClauses,
-        'non-member',
-        (reference) => reference.satisfied,
-      ),
-    };
-  }
-
-  return {
-    kind: 'unknown',
-    rule,
-    // `needs-group-context` claims the panel lacks the group list, so it is only
-    // offered when the list genuinely is absent. What survives a supplied list is
-    // an `isMemberOfGroupNameRegex` pattern the linear-time matcher declines
-    // (ADR-0002), which is an unevaluable clause, not a missing context.
-    reason:
-      groupContext === undefined && summary.needsGroupContext > 0
-        ? 'needs-group-context'
-        : 'unevaluable-clause',
-  };
-}
-
-/**
- * The failing leaves of one rule's explanation tree — the atomic clauses that
- * resolved to `false` and are the reason the whole condition did.
- *
- * Descends only into subtrees whose own verdict reads `fail`, so a leaf that
- * failed inside a sibling `OR` the outcome never needed is never collected.
- */
-function collectFailingLeaves(node: ClauseTreeNode): readonly LeafClauseNode[] {
-  if (node.node === 'leaf') return node.status === 'fail' ? [node] : [];
-  if (node.verdict !== 'fail') return [];
-  return node.children.flatMap(collectFailingLeaves);
-}
-
-/**
- * Group references from the failing clauses of one polarity, kept if `keep` says
- * so. A clause with no `groupRequirement` carries no group references either, so
- * it contributes nothing to any polarity.
- */
-function groupsFromClauses(
-  clauses: readonly LeafClauseNode[],
-  requirement: ClauseGroupRequirement,
-  keep: (reference: ClauseGroupReference) => boolean,
-): readonly ClauseGroupReference[] {
-  return clauses
-    .filter((clause) => clause.groupRequirement === requirement)
-    .flatMap((clause) => clause.groupReferences ?? [])
-    .filter(keep);
 }
 
 /** An {@link AccessCause} shell for one membership, before the remedy is decided. */

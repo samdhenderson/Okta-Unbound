@@ -52,6 +52,7 @@ import { useUserLifecycleActions } from './useUserLifecycleActions';
 import { useAddToGroup } from './useAddToGroup';
 import { useViewStack, type ViewStack } from './useViewStack';
 import { useUserDetailPanes, type UseUserDetailPanesReturn } from './useUserDetailPanes';
+import { useUserQualification, type UseUserQualificationReturn } from './useUserQualification';
 import { useUsersTabProfileEdit, type UserProfileEditing } from './useUsersTabProfileEdit';
 
 /** Options for {@link useUsersTabState}. */
@@ -181,6 +182,12 @@ export interface UseUsersTabStateReturn {
    * ({@link sidepanel/hooks/useUserDetailPanes.useUserDetailPanes}).
    */
   panes: UseUserDetailPanesReturn;
+  /**
+   * The rung's two zero-request qualification checks — *Check rule* over the
+   * inventory, *Check membership* over a searched group — and the check in scope
+   * ({@link sidepanel/hooks/useUserQualification.useUserQualification}).
+   */
+  qualification: UseUserQualificationReturn;
   /**
    * Everything that makes the Profile pane editable — the header's verbs, the
    * per-attribute cells and the save confirmation's props. Composed in
@@ -492,6 +499,17 @@ export function useUsersTabState({
     enabled: isActive,
   });
 
+  // The subject is the rung's own user, so both checks cost nothing beyond the
+  // group picker's search; the group picker is gated on the tab like every other
+  // type-ahead here.
+  const qualification = useUserQualification({
+    user: selectedUser,
+    memberships,
+    rules,
+    targetTabId: targetTabId ?? null,
+    enabled: isActive,
+  });
+
   // `enabled` is the pane gate as well as the tab gate: no draft is begun and no
   // write is sent from a pane nobody is looking at. `setSelectedUser` is the
   // lift — there is no `user` cache key, so the object Okta returns after a save
@@ -544,6 +562,7 @@ export function useUsersTabState({
     lifecycle,
     addToGroup,
     panes,
+    qualification,
     profileEdit,
     applySelectedUserUpdate: setSelectedUser,
     confirmAddToGroup,

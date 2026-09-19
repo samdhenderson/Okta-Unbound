@@ -1,10 +1,16 @@
 /**
  * @module sidepanel/components/apps/AppsToolbar
- * @description Search, status filter, and sort controls for the Applications list.
+ * @description The Applications rung's search field and its filter disclosure,
+ * side by side — the node the action strip renders in its `subRow`.
  *
- * A fully controlled presentational row: the search {@link Input} (which accepts a
- * `/regex/` query, matched by `appFilters`), the status and group-push
- * {@link FilterPill} bucket toggles, and one {@link SortPill} per sort field.
+ * The shape — `Input size="lg"` with a leading glyph, then a {@link FilterToggle}
+ * — is the Groups and Rules rungs' search row, so three list rungs that filter
+ * the same way do not read as three different controls. The status, group-push
+ * and sort pills live in {@link sidepanel/components/apps/AppsFilterPanel},
+ * disclosed below the band by this row's toggle; the count on the toggle is what
+ * stays visible once that panel is closed.
+ *
+ * The search {@link Input} accepts a `/regex/` query, matched by `appFilters`.
  *
  * It states no counts: `AppsListPanel`'s `ListCountLine`, directly above the
  * rows, is the rung's one statement of how many matched and how many are ticked.
@@ -12,34 +18,9 @@
  * free to disagree with it.
  */
 import React from 'react';
-import { FilterPill, Input, SortPill } from '../shared';
+import { Input } from '../shared';
+import FilterToggle from '../shared/FilterToggle';
 import Icon from '../shared/Icon';
-import type { AppGroupsFilter, AppSortField, AppStatusFilter } from './appFilters';
-
-/** The status buckets offered, in display order. */
-const STATUS_OPTIONS: ReadonlyArray<{ value: AppStatusFilter; label: string }> = [
-  { value: '', label: 'All' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'INACTIVE', label: 'Inactive' },
-];
-
-/**
- * The group-push buckets offered.
- *
- * "Pushes nothing" is scoped to apps with Group Push enabled on purpose — see
- * {@link AppGroupsFilter} for why a wider reading would be false.
- */
-const GROUPS_OPTIONS: ReadonlyArray<{ value: AppGroupsFilter; label: string }> = [
-  { value: '', label: 'All' },
-  { value: 'no-groups', label: 'Pushes nothing' },
-];
-
-/** The sortable fields, in display order. */
-const SORT_OPTIONS: ReadonlyArray<{ field: AppSortField; label: string }> = [
-  { field: 'label', label: 'Name' },
-  { field: 'status', label: 'Status' },
-  { field: 'created', label: 'Created' },
-];
 
 /** Props for {@link AppsToolbar}. */
 export interface AppsToolbarProps {
@@ -47,102 +28,48 @@ export interface AppsToolbarProps {
   searchQuery: string;
   /** Called with the new search text. */
   onSearchQueryChange: (value: string) => void;
-  /** Selected status bucket (`''` = all). */
-  statusFilter: AppStatusFilter;
-  /** Called with the newly selected status bucket. */
-  onStatusFilterChange: (value: AppStatusFilter) => void;
-  /** Selected group-push bucket (`''` = all). */
-  groupsFilter: AppGroupsFilter;
-  /** Called with the newly selected group-push bucket. */
-  onGroupsFilterChange: (value: AppGroupsFilter) => void;
-  /** The active sort field. */
-  sortBy: AppSortField;
-  /** Whether the active sort is descending. */
-  sortDesc: boolean;
-  /** Select a sort field, or flip the direction when it is already active. */
-  onToggleSort: (field: AppSortField) => void;
+  /** Whether the filter panel below the band is open. */
+  filtersOpen: boolean;
+  /** Toggles that panel. */
+  onToggleFilters: () => void;
+  /**
+   * How many of the panel's axes are away from their default — the toggle's
+   * badge, and the panel's only trace once it is closed.
+   */
+  activeFilterCount: number;
 }
 
 /**
- * The Applications list toolbar: search box, status buckets, and sort pills.
+ * Renders the Applications rung's search field beside its filter disclosure.
  *
- * Stateless by design — the tab shell owns the filter state so the same values
- * drive both this row and the filtered list.
+ * Stateless by design — the tab shell owns the query and the panel's open state,
+ * so the same values drive both this row and the filtered list.
  */
 const AppsToolbar: React.FC<AppsToolbarProps> = ({
   searchQuery,
   onSearchQueryChange,
-  statusFilter,
-  onStatusFilterChange,
-  groupsFilter,
-  onGroupsFilterChange,
-  sortBy,
-  sortDesc,
-  onToggleSort,
+  filtersOpen,
+  onToggleFilters,
+  activeFilterCount,
 }) => (
-  <div className="space-y-(--sp-field)">
-    <Input
-      type="search"
-      value={searchQuery}
-      onChange={onSearchQueryChange}
-      ariaLabel="Search applications"
-      placeholder="Search..."
-      icon={<Icon type="search" size="md" />}
-    />
-
-    <div className="flex flex-wrap items-center gap-(--sp-field)">
-      <div
-        className="flex items-center gap-(--sp-inline)"
-        role="group"
-        aria-label="Filter by status"
-      >
-        <span className="text-xs font-medium text-neutral-600">Status</span>
-        {STATUS_OPTIONS.map((option) => (
-          <FilterPill
-            key={option.value || 'all'}
-            active={statusFilter === option.value}
-            onClick={() => onStatusFilterChange(option.value)}
-          >
-            {option.label}
-          </FilterPill>
-        ))}
-      </div>
-
-      <div
-        className="flex items-center gap-(--sp-inline)"
-        role="group"
-        aria-label="Filter by group push"
-      >
-        <span className="text-xs font-medium text-neutral-600">Group push</span>
-        {GROUPS_OPTIONS.map((option) => (
-          <FilterPill
-            key={option.value || 'all'}
-            active={groupsFilter === option.value}
-            onClick={() => onGroupsFilterChange(option.value)}
-          >
-            {option.label}
-          </FilterPill>
-        ))}
-      </div>
-
-      <div
-        className="flex items-center gap-(--sp-inline)"
-        role="group"
-        aria-label="Sort applications"
-      >
-        <span className="text-xs font-medium text-neutral-600">Sort</span>
-        {SORT_OPTIONS.map((option) => (
-          <SortPill
-            key={option.field}
-            field={option.field}
-            label={option.label}
-            activeField={sortBy}
-            descending={sortDesc}
-            onToggle={onToggleSort}
-          />
-        ))}
-      </div>
+  <div className="flex gap-2">
+    <div className="min-w-0 flex-1">
+      <Input
+        type="search"
+        value={searchQuery}
+        onChange={onSearchQueryChange}
+        ariaLabel="Search applications"
+        placeholder="Search..."
+        size="lg"
+        icon={<Icon type="search" size="md" />}
+      />
     </div>
+    <FilterToggle
+      open={filtersOpen}
+      activeCount={activeFilterCount}
+      onToggle={onToggleFilters}
+      size="lg"
+    />
   </div>
 );
 

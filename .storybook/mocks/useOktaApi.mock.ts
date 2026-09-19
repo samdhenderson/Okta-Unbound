@@ -148,6 +148,10 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
     // The whole validated user, profile included — what an editor needs, and
     // what `getUserById`'s six-field projection deliberately is not.
     getUserRaw: asyncFn(null),
+    // A qualification subject — the whole user plus their complete group list
+    // as one two-leg plan (ADR-0010). The benign default is the user-not-found
+    // leg, so a story that wants a verdict overrides it with `{ ok: true, … }`.
+    loadQualificationSubject: asyncFn({ ok: false, reason: 'user-not-found' }),
     // The extension's one profile write. Three-state by design: an 'unknown'
     // MAY have applied and must never render as a plain failure.
     updateUserProfile: asyncFn({ outcome: 'saved' }),

@@ -13,15 +13,13 @@
  * with no loading state.
  */
 import React, { useMemo } from 'react';
-import {
-  CopyableId,
-  DetailSection,
-  EntityLink,
-  RawExpressionWell,
-  type GroupNameResolver,
-} from '../shared';
+import { DetailSection, EntityLink, RawExpressionWell, type GroupNameResolver } from '../shared';
 import Icon from '../shared/Icon';
 import RuleActionBar from './RuleActionBar';
+import MissingGroupChip from './MissingGroupChip';
+import RuleUserCheckSection from './RuleUserCheckSection';
+import UserPickerModal from '../qualification/UserPickerModal';
+import { useRuleUserCheck } from '../../hooks/useRuleUserCheck';
 import type { FormattedRule } from '../../../shared/types';
 
 /** Props for {@link RuleDetailView}. */
@@ -38,6 +36,13 @@ export interface RuleDetailViewProps {
   resolveGroupName?: GroupNameResolver;
   /** Open the read-only impact preview. Omitted when the rule targets no groups. */
   onPreviewImpact?: () => void;
+  /**
+   * The tab whose content script serves a qualification check's two requests.
+   * `null` (the default) offers no *Evaluate user* verb at all.
+   */
+  targetTabId?: number | null;
+  /** Whether the tab is visible — gates the picker's search. Defaults to `true`. */
+  isActive?: boolean;
   /** Whether the strip's disclosure tier is open. */
   tierOpen: boolean;
   onTierOpenChange: (open: boolean) => void;
@@ -57,27 +62,6 @@ export interface RuleDetailViewProps {
 }
 
 /**
- * A target id the org has no group for — a rule assigning users into a group
- * that was deleted (D-061).
- *
- * Distinct from the id-only mode of
- * {@link sidepanel/components/shared/EntityLink}: that says *this view has not
- * learned the name*, this says *there is nothing left to name*. Only rendered
- * when the group walk finished, so it is a proven answer and takes a warning's
- * weight.
- */
-const MissingGroupChip: React.FC<{ groupId: string }> = ({ groupId }) => (
-  <span
-    className="inline-flex max-w-full items-center gap-1 rounded-md border border-warning bg-warning-light px-2 py-0.5 text-xs"
-    title="No group in this org has this id. The rule still lists it, and adds nobody to it."
-  >
-    <Icon type="alert" size="xs" className="shrink-0 text-warning-text" />
-    <span className="shrink-0 text-warning-text">Group no longer exists</span>
-    <CopyableId value={groupId} label={`Copy group id ${groupId}`} />
-  </span>
-);
-
-/**
  * The rule detail rung.
  *
  * The header is not here — `RulesTab` keeps one `PageHeader` and feeds it
@@ -91,6 +75,8 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   oktaOrigin,
   resolveGroupName: resolveFromHost,
   onPreviewImpact,
+  targetTabId = null,
+  isActive = true,
   tierOpen,
   onTierOpenChange,
   isLifecycleLoading,
@@ -114,11 +100,16 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
     [names, resolveFromHost],
   );
 
+  // A subject chosen ad hoc for this rule — the rung fetches nothing about
+  // people until asked, and drops it on a rule change (ADR-0010).
+  const check = useRuleUserCheck({ rule, targetTabId, enabled: isActive });
+
   return (
     <div className="space-y-(--sp-rung)">
       <RuleActionBar
         rule={rule}
         onPreviewImpact={onPreviewImpact}
+        onCheckUser={check.openPicker}
         tierOpen={tierOpen}
         onTierOpenChange={onTierOpenChange}
         isLifecycleLoading={isLifecycleLoading}
@@ -136,13 +127,14 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         description="The condition Okta evaluates against every user in the org."
       >
         {/*
-          This rung has no user in scope — `RulesTab` pushes it straight from a
-          row, evaluating nothing — so `result` is omitted and the well's footer
-          does not render. The expression still gets the shared renderer's
-          group-id badging via `resolveGroupName`.
+          The footer states the condition's verdict only once a subject is in
+          scope; until then there is no user to evaluate against and it renders
+          nothing. The expression still gets the shared renderer's group-id
+          badging via `resolveGroupName`.
         */}
         <RawExpressionWell
           expression={rule.conditionExpression || rule.condition}
+          result={check.verdict?.condition}
           resolveGroupName={resolveGroupName}
         />
 
@@ -162,6 +154,15 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
           </div>
         )}
       </DetailSection>
+
+      {check.subject.status !== 'idle' && (
+        <RuleUserCheckSection
+          subject={check.subject}
+          verdict={check.verdict}
+          resolveGroupName={resolveGroupName}
+          onClear={check.clear}
+        />
+      )}
 
       <DetailSection
         title="Then add to groups"
@@ -281,6 +282,12 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
           </p>
         </DetailSection>
       )}
+
+      <UserPickerModal
+        picker={check.picker}
+        title="Evaluate user"
+        hint="Reads the user and their groups — two requests, writes nothing."
+      />
     </div>
   );
 };

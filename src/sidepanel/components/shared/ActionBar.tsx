@@ -68,15 +68,20 @@ export interface ActionRegister {
   /** Accessible name for the register's group, e.g. `"Selection actions"`. */
   ariaLabel: string;
   /**
-   * The selection-scoped verbs, in reading order. The first must be a selection
-   * control (`Deselect all`, then `Select all`): everything else here appears
-   * and disappears with the selection size, so any other leading verb moves under
-   * the pointer as rows are ticked.
+   * The selection-scoped verbs, in reading order. **Selection furniture is not
+   * one of them:** `Select all` and `Deselect all` live on the rung's
+   * `ListCountRow`, beside the figures they act on. What is left here is verbs
+   * whose object is the ticked rows.
+   *
+   * The leading position is still a safety property. Everything here appears and
+   * disappears with the selection size, so position one must hold the verb whose
+   * worst outcome is another click — never a destructive one, which would land
+   * under the pixel a harmless verb occupied a tick earlier.
    *
    * **No label here carries a count.** How many rows the filter matched and how
-   * many are ticked are the `ListCountLine`'s to state, once, above the list. A
-   * number written in two places is one that can disagree with itself, and a
-   * label that grows a digit re-measures the row it sits in.
+   * many are ticked are the rung's `ListCountRow`'s to state, once, above the
+   * list. A number written in two places is one that can disagree with itself,
+   * and a label that grows a digit re-measures the row it sits in.
    */
   actions: readonly ActionDescriptor[];
 }

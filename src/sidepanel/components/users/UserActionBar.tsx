@@ -19,6 +19,12 @@
  * group*, not "Add to Group": at the 360px floor both verbs plus **More** only
  * seat if the first is short, and the header already names the object.
  *
+ * *Check rule* and *Check membership* are read-only checks over the user the
+ * rung already holds — zero evaluation requests — so they sit in the row after
+ * *Compare*, `flex`, and disable with it while memberships load. Each is offered
+ * only when wired: *Check rule* needs the rule inventory, *Check membership*
+ * needs a tab for the group search (ADR-0010).
+ *
  * Not here: **Export**, because the Export tab has no user-scoped descriptor, and
  * **Clear sessions**, because `useUserLifecycleActions` implements
  * `suspend | unsuspend | resetPassword` and nothing else.
@@ -38,6 +44,10 @@ export interface UserActionBarProps {
   onCompare: () => void;
   /** Opens the Add-to-Group modal. */
   onAddToGroup: () => void;
+  /** Opens the rule picker for a qualification check. Omitted until the rule inventory is available. */
+  onCheckRule?: () => void;
+  /** Opens the group picker for a "check membership" check. Omitted with no tab. */
+  onWhyNotMember?: () => void;
   /**
    * True while the user's memberships are loading. Both row verbs need them, so
    * both disable.
@@ -76,6 +86,8 @@ const UserActionBar: React.FC<UserActionBarProps> = ({
   user,
   onCompare,
   onAddToGroup,
+  onCheckRule,
+  onWhyNotMember,
   isLoadingMemberships,
   tierOpen,
   onTierOpenChange,
@@ -107,6 +119,33 @@ const UserActionBar: React.FC<UserActionBarProps> = ({
       disabled: isLoadingMemberships,
       title: 'Compare group & app access with another user',
     },
+    ...(onCheckRule
+      ? [
+          {
+            id: 'check-rule',
+            label: 'Check rule',
+            icon: 'search',
+            priority: 'flex',
+            onClick: onCheckRule,
+            disabled: isLoadingMemberships,
+            title: 'Pick a rule and see whether it qualifies this user. Nothing is fetched.',
+          } satisfies ActionDescriptor,
+        ]
+      : []),
+    ...(onWhyNotMember
+      ? [
+          {
+            id: 'why-not-member',
+            label: 'Check membership',
+            icon: 'users',
+            priority: 'flex',
+            onClick: onWhyNotMember,
+            disabled: isLoadingMemberships,
+            title:
+              'Pick a group and see which rules feed it and whether they qualify this user. Only the group search is fetched.',
+          } satisfies ActionDescriptor,
+        ]
+      : []),
   ];
 
   return (

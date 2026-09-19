@@ -41,7 +41,7 @@ const meta = {
     },
     register: {
       description:
-        'The selection register: a second measured row of selection-scoped verbs, whose leading control must be a selection control.',
+        'The selection register: a second measured row of selection-scoped verbs, whose leading control must be one whose worst outcome is another click. Selection furniture lives on the rung’s `ListCountRow`, not here.',
     },
     sticky: {
       description:
@@ -305,7 +305,13 @@ export const WithSubRow: Story = {
   args: {
     ariaLabel: 'Actions for the groups list',
     actions: [
-      { id: 'select-all', label: 'Select all (34)', onClick: fn(), priority: 'pinned' },
+      {
+        id: 'export-list',
+        label: 'Export list',
+        icon: 'download',
+        variant: 'primary',
+        onClick: fn(),
+      },
       { id: 'cross-search', label: 'Cross-search', icon: 'search', onClick: fn() },
       { id: 'cleanup', label: 'Cleanup', icon: 'sparkles', onClick: fn(), priority: 'tier' },
     ],
@@ -513,9 +519,12 @@ export const AlignsWithTheRung: Story = {
 
 /**
  * The selection register: the strip's second row, holding the verbs whose object is what
- * the reader has ticked rather than the page. Selection furniture is `link` at `xs` against
- * the page verbs' buttons at `sm`, and position one must be a control whose worst outcome
- * is another click — never a destructive verb.
+ * the reader has ticked rather than the page. Selection furniture is **not** here — it sits
+ * on the rung's `ListCountRow`, beside the numbers it moves — so what this row holds is
+ * verbs at `xs` against the page verbs' `sm`. Position one must be a verb whose worst
+ * outcome is another click: `Merge` empties the groups it copies from, so it starts behind
+ * **More** rather than under the pixel `Compare` occupied a tick earlier. No label here
+ * carries a count; each verb's object travels in its `title`.
  */
 export const WithSelectionRegister: Story = {
   args: {
@@ -534,21 +543,28 @@ export const WithSelectionRegister: Story = {
       ariaLabel: 'Actions for the selected groups',
       actions: [
         {
-          id: 'deselect-all',
-          label: 'Deselect all',
-          variant: 'link',
+          id: 'compare',
+          label: 'Compare',
+          icon: 'chart',
           onClick: fn(),
+          title: 'Compare the 3 selected groups',
           priority: 'pinned',
         },
         {
-          id: 'select-all',
-          label: 'Select all (34)',
-          variant: 'link',
+          id: 'export-selection',
+          label: 'Export',
+          icon: 'download',
           onClick: fn(),
-          priority: 'pinned',
+          title: 'Export the 3 selected groups',
         },
-        { id: 'compare', label: 'Compare (3)', icon: 'chart', onClick: fn() },
-        { id: 'merge', label: 'Merge (3)', icon: 'link', onClick: fn(), priority: 'tier' },
+        {
+          id: 'merge',
+          label: 'Merge',
+          icon: 'link',
+          onClick: fn(),
+          title: 'Copy the 3 selected groups’ members into one survivor',
+          priority: 'tier',
+        },
       ],
     },
   },
@@ -556,18 +572,33 @@ export const WithSelectionRegister: Story = {
     const canvas = within(canvasElement);
     const register = canvas.getByRole('group', { name: 'Actions for the selected groups' });
     const first = within(register).getAllByRole('button')[0];
-    await expect(first).toHaveAccessibleName('Deselect all');
+    await expect(first).toHaveAccessibleName('Compare');
 
     // A page verb never lands in the register.
     await expect(
       within(register).queryByRole('button', { name: 'Export list' }),
     ).not.toBeInTheDocument();
 
+    // Selection furniture is not the register's any more: it lives on the rung's
+    // count row, beside the figures it moves.
+    for (const name of ['Select all', 'Deselect all']) {
+      await expect(canvas.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+
+    // No label here carries a count — the count row states the numbers once, so
+    // the verb's object travels in its accessible description instead.
+    for (const button of within(register).getAllByRole('button')) {
+      await expect(button.textContent ?? '').not.toMatch(/\d/);
+    }
+    await expect(
+      within(register).getByRole('button', { name: 'Compare' }),
+    ).toHaveAccessibleDescription('Compare the 3 selected groups');
+
     // `Merge` starts behind **More**, in the one shared tier — the register grows
     // no second disclosure of its own.
     await expect(canvas.getAllByRole('button', { name: 'More' })).toHaveLength(1);
     await userEvent.click(canvas.getByRole('button', { name: 'More' }));
-    await expect(canvas.getByRole('button', { name: 'Merge (3)' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Merge' })).toBeVisible();
   },
 };
 
@@ -587,24 +618,24 @@ export const TheRegisterHoldsItsRowWhenEmpty: Story = {
         onClick: fn(),
       },
     ],
-    register: {
-      ariaLabel: 'Actions for the selected groups',
-      actions: [
-        {
-          id: 'select-all',
-          label: 'Select all (34)',
-          variant: 'link',
-          onClick: fn(),
-          priority: 'pinned',
-        },
-      ],
-    },
+    // At rest the register is genuinely empty: every verb whose object is the
+    // ticked rows is absent until something is ticked, and the furniture that
+    // used to hold this row open now lives on the rung's count row.
+    register: { ariaLabel: 'Actions for the selected groups', actions: [] },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const register = canvas.getByRole('group', { name: 'Actions for the selected groups' });
+
+    // The row is present with nothing in it — that is the whole property. A
+    // register rendered only once it had a verb would push the list down under
+    // the pointer that ticked the first row.
     await expect(register).toBeInTheDocument();
-    await expect(within(register).getAllByRole('button')).toHaveLength(1);
+    await expect(within(register).queryAllByRole('button')).toHaveLength(0);
+
+    // Non-vacuity: the band itself does have a verb, so an empty register is not
+    // just an empty band.
+    await expect(canvas.getByRole('button', { name: 'Export list' })).toBeVisible();
   },
 };
 

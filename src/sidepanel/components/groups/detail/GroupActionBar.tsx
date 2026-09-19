@@ -4,7 +4,11 @@
  *
  * *Add* is the `primary`: its object is the group, it opens a modal that writes,
  * and an add is undone by a remove, so it owes no confirmation. *Compare* stays
- * in the row because it reads two rosters and writes nothing. *Export members*
+ * in the row because it reads two rosters and writes nothing, and so does *Why
+ * not a member* — a read-only check that fetches one user whole (two requests)
+ * and assesses every feeding rule against them; it names that cost in its
+ * `title`, is never `primary`, and is omitted without a tab (ADR-0010).
+ * *Export members*
  * is `tier` under the flat export rule — it forwards to the Export tab rather
  * than producing a file in place — and is omitted entirely when
  * {@link GroupActionBarProps.onExportGroup} is absent, never shipped disabled.
@@ -78,6 +82,11 @@ export interface GroupActionBarProps {
   /** Opens the picker for the second group in a membership comparison. */
   onCompare: () => void;
   /**
+   * Opens the user picker for a "check membership" check. Omitted when no Okta
+   * tab can serve the two requests a subject costs.
+   */
+  onWhyNotMember?: () => void;
+  /**
    * How many of this group's members are `DEPROVISIONED`, counted from the
    * already-loaded roster. `undefined` means *not yet known* — the gated member
    * analysis has not run — and, like `0`, omits the action.
@@ -147,6 +156,7 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
   onExportGroup,
   onAddMember,
   onCompare,
+  onWhyNotMember,
   deprovisionedCount,
   onRemoveDeprovisioned,
   isRemoving = false,
@@ -194,6 +204,19 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
       disabled: targetTabId === null,
       title: 'Compare this group’s membership with another group',
     },
+    ...(onWhyNotMember
+      ? [
+          {
+            id: 'why-not-member',
+            label: 'Check membership',
+            icon: 'search',
+            priority: 'flex',
+            onClick: onWhyNotMember,
+            title:
+              'Pick a user and see which rules feed this group and whether they qualify them. Reads the user and their groups — two requests, writes nothing.',
+          } satisfies ActionDescriptor,
+        ]
+      : []),
     ...(onExportGroup
       ? [
           {

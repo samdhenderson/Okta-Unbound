@@ -16,7 +16,10 @@
  * The list panel's checkboxes are backed by the panel-wide basket through
  * {@link module:sidepanel/selection/useRungSelection}. Select-all replaces the
  * policy partition with the currently filtered policies and reports a refusal
- * (the basket's cap) through this tab's existing `error` banner.
+ * (the basket's cap) through this tab's existing `error` banner. Its two
+ * controls live on the list panel's count row, beside the numbers they act on;
+ * the action strip carries no selection register because this rung has no
+ * selection verb.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PageHeader from './shared/PageHeader';
@@ -184,8 +187,9 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
         {hasPolicies && (
           <div className="space-y-(--sp-toolbar)">
             {/* The rung's strip: no page verbs (this tab is read-only — see the
-                strip's own enumeration), the search as its sub-row, and the
-                selection furniture in its register. */}
+                strip's own enumeration) and no selection register, so the
+                search is all it carries. The selection furniture stands on the
+                list panel's count row, beside the numbers it acts on. */}
             <PoliciesListActionBar
               search={
                 <Input
@@ -197,11 +201,6 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
                   placeholder="Search policies by name or description…"
                 />
               }
-              selectedCount={selection.selectedIds.size}
-              filteredCount={filteredPolicies.length}
-              allFilteredSelected={allFilteredSelected}
-              onSelectAll={handleSelectAll}
-              onDeselectAll={selection.deselectAll}
             />
             {lastUpdatedLabel && (
               <p className="text-xs text-neutral-600">Last updated {lastUpdatedLabel}</p>
@@ -219,6 +218,9 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
           loadRules={api.getPolicyRules}
           selectedIds={selection.selectedIds}
           onToggleSelect={selection.toggleSelect}
+          allFilteredSelected={allFilteredSelected}
+          onSelectAll={handleSelectAll}
+          onDeselectAll={selection.deselectAll}
         />
       </div>
     </div>

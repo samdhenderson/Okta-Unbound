@@ -5,22 +5,37 @@
  * Two rows, because there are two kinds of verb. A page-scoped `actions` row
  * whose object is the whole filtered rung, and a selection-scoped `register`
  * rendered as the band's last row on the same white surface. Verbs are buttons
- * at `sm`; selection furniture is `link` at `xs`. The register is passed
- * unconditionally, so ticking the first checkbox adds controls to a row that
- * already exists and nothing below the band moves.
+ * at `sm`; the register runs one size down at `xs`.
  *
- * **No label here carries a count.** `GroupsListPanel`'s `ListCountLine`, above
- * the rows, is the one place either number is written — *Showing 50 of 128 · 3
- * selected*. A count on a button restates a fact the reader can already see two
- * inches away, and a label that grows a digit re-measures the row it sits in as
- * checkboxes are ticked. What a verb takes is named in its `title`, which is
- * also its accessible description.
+ * **The register holds selection *verbs* only.** `Select all` and `Deselect
+ * all` are furniture, not verbs, and they now live on the rung's count row —
+ * {@link sidepanel/components/shared/ListCountRow}, rendered by
+ * {@link sidepanel/components/groups/GroupsListPanel} directly above the rows
+ * they tick. The control sits beside the figure it acts on, and the strip is
+ * left to the things that act on what was ticked: *Compare*, and *Export* in
+ * the tier.
  *
- * **Position one in the register is a safety property.** Every other control
- * there appears and disappears with the selection size, so whatever sits first
- * changes as you tick rows; a destructive verb landing there would sit under the
- * pointer that had just pressed *Select all*. The two selection controls lead
- * and are `pinned`, so the leftmost control costs at worst another click.
+ * **The position-one safety property travelled with the furniture.** Where a
+ * set of controls varies with the selection size, the leading position must hold
+ * a control whose worst outcome is another click (`docs/action-bars.md`).
+ * `ListCountRow` now owns that: `Deselect all` is declared first and the cluster
+ * is trailing, so it grows leftward and `Select all` never moves under the
+ * pointer that just ticked a row. What remains here is the register's own half
+ * of the property — its leading control is `Compare`, which opens a modal, and a
+ * verb that writes with no symmetric undo starts in the tier rather than being
+ * appended to the row.
+ *
+ * **The register is still passed in every state, empty or not.** The row holds
+ * its space so the first tick adds controls to a row that already exists, and
+ * the tier region holds its space the same way; a register passed only once
+ * something was ticked would pop a row into the band under that pointer.
+ *
+ * **No label here carries a count.** `ListCountRow`, above the rows, is the one
+ * place either number is written — *Showing 50 of 128 · 3 selected*. A count on
+ * a button restates a fact the reader can already see two inches away, and a
+ * label that grows a digit re-measures the row it sits in as checkboxes are
+ * ticked. What a verb takes is named in its `title`, which is also its
+ * accessible description.
  *
  * `subRow` puts the rung's search field inside the band, under the verbs, so the
  * two dock as one sticky surface.
@@ -40,14 +55,14 @@ interface GroupsListActionBarProps {
    * the verbs so the two dock as one sticky surface.
    */
   search?: React.ReactNode;
-  /** Number of currently selected groups. */
+  /** Number of currently selected groups — the gate on every register verb. */
   selectedCount: number;
-  /** Number of groups after filtering — what *Select all* takes, and the gate on *Export list*. */
+  /**
+   * Number of groups after filtering — the gate on *Export list*. It is no
+   * longer what *Select all* takes: that control, and its boundary, moved to the
+   * rung's count row.
+   */
   filteredCount: number;
-  /** Selects every filtered group. */
-  onSelectAll: () => void;
-  /** Clears the selection. */
-  onDeselectAll: () => void;
   /** Opens the comparison modal (offered only for 2–5 selections). */
   onCompare: () => void;
   /** Exports the selected groups. */
@@ -66,13 +81,10 @@ interface GroupsListActionBarProps {
  * A refresh is never `primary`.
  *
  * Selection-scoped verbs are **omitted** below their threshold rather than
- * shipped disabled. The two exceptions are deliberate: *Export list* acts on the
- * filter, so at zero rows it is a wired verb with an empty result, and *Select
- * all* stays visible and disabled because it is furniture, not a verb — it holds
- * position one whenever nothing is ticked, and a control that vanished at the
- * boundary would hand that position to whatever came next, which is the thing
- * position one exists to prevent. Both carry the reason in their `title`, which
- * is the button's accessible description.
+ * shipped disabled. *Export list* is the one deliberate exception: it acts on
+ * the filter, so at zero rows it is a wired verb with an empty result, and it
+ * carries the reason in its `title`, which is the button's accessible
+ * description.
  *
  * @example
  * ```tsx
@@ -87,8 +99,6 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
   search,
   selectedCount,
   filteredCount,
-  onSelectAll,
-  onDeselectAll,
   onCompare,
   onExportSelection,
   onExportGroupsList,
@@ -96,9 +106,9 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
   /*
     The page-scoped row: verbs whose object is the whole filtered rung. Nothing
     on this rung acts on the whole page — the search field and filters act on the
-    filter, the selection controls on what is ticked, a row on one group — which
-    is why the export holds `primary` here and nowhere else. A future *Create
-    group* would take it, and `Export list` would move to `tier`.
+    filter, the count row's controls on what is ticked, a row on one group —
+    which is why the export holds `primary` here and nowhere else. A future
+    *Create group* would take it, and `Export list` would move to `tier`.
   */
   const actions: ActionDescriptor[] = [
     {
@@ -118,45 +128,12 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
   ];
 
   /*
-    The selection register: everything whose object is the ticked rows. Position
-    one is always a selection control and is `pinned` — see the module doc for
-    why that is a safety property rather than a layout preference.
+    The selection register: verbs whose object is the ticked rows. The two
+    selection controls are not here — they are furniture and sit on the count row
+    above the list — so everything below acts on the selection. It is still
+    passed to the strip in every state, empty included: see the module doc.
   */
   const registerActions: ActionDescriptor[] = [
-    ...(selectedCount > 0
-      ? [
-          {
-            id: 'deselect-all',
-            label: 'Deselect all',
-            variant: 'link' as const,
-            onClick: onDeselectAll,
-            priority: 'pinned' as const,
-          },
-        ]
-      : []),
-    {
-      /*
-        Always present, disabled rather than omitted once there is nothing left to
-        take, and never swapped for `Deselect all`. It is furniture, not a verb:
-        it holds position one whenever nothing is ticked, so a control that
-        vanished at the boundary would hand that position to whatever followed.
-        The count it once carried now lives in `ListCountLine` above the rows; the
-        `title` still names which boundary it is sitting on. `link`, like
-        `Deselect all` — furniture for the selection, not verbs acting on it.
-      */
-      id: 'select-all',
-      label: 'Select all',
-      variant: 'link',
-      onClick: onSelectAll,
-      disabled: filteredCount === 0 || selectedCount === filteredCount,
-      title:
-        filteredCount === 0
-          ? 'No groups match the current filter'
-          : selectedCount === filteredCount
-            ? `All ${filteredCount} groups matching the filter are already selected`
-            : 'Select every group the current filter matches',
-      priority: 'pinned' as const,
-    },
     ...(selectedCount >= 2 && selectedCount <= 5
       ? [
           {

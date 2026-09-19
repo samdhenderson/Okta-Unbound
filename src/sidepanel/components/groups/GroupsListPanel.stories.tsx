@@ -75,6 +75,13 @@ const meta = {
         'How many groups are selected — the `· N selected` half of the count line above the list, omitted entirely when zero.',
     },
     onToggleSelect: { description: 'Toggles selection for a group id.' },
+    onSelectAll: {
+      description:
+        'Ticks every group the current filter matches — wired to `Select all` on the count row.',
+    },
+    onDeselectAll: {
+      description: 'Clears the whole selection, including groups picked on another screen.',
+    },
     oktaOrigin: { description: 'Okta origin passed to each row for deep-linking.' },
     onLoadAllGroups: {
       description: 'Switches to cached mode by loading all groups (live empty-state action).',
@@ -99,6 +106,8 @@ const meta = {
     selectedGroupIds: new Set<string>(),
     selectedCount: 0,
     onToggleSelect: fn(),
+    onSelectAll: fn(),
+    onDeselectAll: fn(),
     oktaOrigin: 'https://example.okta.com',
     onLoadAllGroups: fn(),
     onClearFilters: fn(),
@@ -113,18 +122,79 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * One group is selected, and the count line above the list says so — the rung's
- * one plain-prose statement of either number.
+ * One group is selected, and the count row above the list says so — the rung's one
+ * plain-prose statement of either number — with the two selection controls trailing
+ * on the same row. `Deselect all` leads them: it appears the moment anything is
+ * ticked, and a trailing cluster grows leftward, so `Select all` does not move under
+ * the pointer that just ticked a row.
  */
 export const WithSelection: Story = {
   args: { selectedGroupIds: new Set([sampleGroups[0].id]), selectedCount: 1 },
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     // By test id, not by text: the selected clause is a nested `span` carrying
     // its own colour, and `getByText` reads only an element's direct text nodes.
     await expect(canvas.getByTestId('groups-count-line')).toHaveTextContent(
       'Showing 3 of 3 · 1 selected',
     );
+
+    // The pair's ordering is `ListCountRow`'s own property and is pinned in its
+    // stories; what is this rung's is the copy each control carries.
+    const selectAll = canvas.getByRole('button', { name: 'Select all' });
+    await expect(selectAll).toBeEnabled();
+    await expect(selectAll).toHaveAccessibleDescription(
+      'Select every group the current filter matches',
+    );
+    await expect(canvas.getByRole('button', { name: 'Deselect all' })).toHaveAccessibleDescription(
+      'Clear every selected group, including any picked on another screen',
+    );
+
+    await userEvent.click(selectAll);
+    await expect(args.onSelectAll).toHaveBeenCalledTimes(1);
+    await userEvent.click(canvas.getByRole('button', { name: 'Deselect all' }));
+    await expect(args.onDeselectAll).toHaveBeenCalledTimes(1);
+  },
+};
+
+/**
+ * Everything the filter matched is taken — `Select all` stays, disabled, and names
+ * the boundary it is sitting on in its accessible description rather than in its
+ * label. It is furniture, not a verb: a control that vanished at its boundary would
+ * hand its position to whatever came next. The way out is the separate, still-live
+ * `Deselect all`, not this control under another name.
+ */
+export const AllSelected: Story = {
+  args: {
+    selectedGroupIds: new Set(sampleGroups.map((g) => g.id)),
+    selectedCount: sampleGroups.length,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const selectAll = canvas.getByRole('button', { name: 'Select all' });
+    await expect(selectAll).toBeDisabled();
+    await expect(selectAll).toHaveAccessibleDescription(
+      'All 3 groups matching the filter are already selected',
+    );
+    await expect(canvas.getByRole('button', { name: 'Deselect all' })).toBeEnabled();
+  },
+};
+
+/**
+ * Live mode with results: the count row states the numbers, and there are no
+ * selection controls on it. A live result set is a page of server-side matches with
+ * no filter behind it, so there is no "every row the filter matched" for
+ * `Select all` to take — which is also why the rung's action strip is not rendered
+ * in this mode.
+ */
+export const LiveResultsHaveNoSelectionControls: Story = {
+  args: { searchMode: 'live', liveSearchQuery: 'team', hasGroups: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.getByTestId('groups-count-line')).toHaveTextContent('Showing 3 of 3');
+    await expect(canvas.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
   },
 };
 

@@ -1,33 +1,42 @@
 /**
  * @module sidepanel/components/policies/PoliciesListActionBar
- * @description The auth-policies rung's action strip.
+ * @description The auth-policies rung's action strip: a search sub-row, and nothing else.
  *
  * Follows `UserActionBar`'s reference shape with an **empty** `actions` row, for
  * the same reason `AppsListActionBar` does: this tab is read-only by design —
  * its `useOktaApi` operations are reads and it renders no mutation affordance
- * anywhere — so every verb it offers is selection-scoped and lives in the
- * register. `ActionBar` draws no row when there is nothing in it.
+ * anywhere. `ActionBar` draws no row when there is nothing in it.
+ *
+ * **This rung has no selection register, because it has no selection verb.**
+ * `Select all` and `Deselect all` are furniture rather than verbs, and they now
+ * stand beside the figure they act on — `PoliciesListPanel`'s count row
+ * ({@link module:sidepanel/components/shared/ListCountRow}). With them gone the
+ * register would be an empty measured row holding space for nothing: that row
+ * exists to stop a selection verb popping into the band on the first tick, and
+ * this rung has no such verb to protect.
  *
  * The enumeration `docs/action-bars.md` asks for — every verb this rung could
  * offer, and the question each one fails today:
  *
  * - **Export** — `auth-policies` is a real export descriptor, reachable only
  *   from the Export hub. Deep-linking it needs an `ExportRequest` threaded
- *   through `App.tsx`, a separate concern from where the selection controls sit.
+ *   through `App.tsx`, a separate concern from this strip.
  * - **Reload** — already wired twice over: as this rung's answer to the
  *   app-level refresh control, and as the empty state's own load prompt. A
  *   refresh is never `primary`.
  * - **Activate / deactivate / edit a policy** — deliberately absent. The tab is
  *   read-only and holds no write operation to wire, and `AuthPoliciesTab.test`
  *   asserts no control anywhere names one.
+ * - **Compare selected policies** — the one verb that would earn a register
+ *   here. No comparison view exists to open, and `docs/action-bars.md` forbids
+ *   declaring a descriptor with no wired handler. The register returns with it,
+ *   not before.
  *
- * **No label here carries a count** — `PoliciesListPanel`'s `ListCountLine`
- * states both numbers once, above the rows. **Position one in the register is a
- * selection control**, `pinned`, so a future verb must be placed rather than
- * appended.
+ * **No label here carries a count** — `PoliciesListPanel`'s count row states
+ * both numbers once, above the rows.
  */
 import React from 'react';
-import { ActionBar, type ActionDescriptor } from '../shared';
+import { ActionBar } from '../shared';
 
 /** Props for {@link PoliciesListActionBar}. */
 export interface PoliciesListActionBarProps {
@@ -36,86 +45,20 @@ export interface PoliciesListActionBarProps {
    * row so the controls and the list dock as one surface.
    */
   search?: React.ReactNode;
-  /**
-   * How many policies are in the basket — including any ticked on another
-   * screen. Drives only whether *Deselect all* is offered.
-   */
-  selectedCount: number;
-  /** How many policies the current search matches — what *Select all* takes. */
-  filteredCount: number;
-  /**
-   * Whether every currently searched policy is already picked. Passed rather
-   * than derived from the two counts: the basket spans screens, so a partition
-   * the same size as the search result is not evidence it holds the same
-   * policies.
-   */
-  allFilteredSelected: boolean;
-  /** Replaces the policy selection with every searched policy. */
-  onSelectAll: () => void;
-  /** Empties the policy partition, leaving other kinds' picks alone. */
-  onDeselectAll: () => void;
 }
 
 /**
- * The auth-policies action strip: search in the sub-row, selection furniture in
- * the register, and no page verbs at all.
+ * The auth-policies action strip: search in the sub-row, no page verbs, and no
+ * selection register.
  */
-const PoliciesListActionBar: React.FC<PoliciesListActionBarProps> = ({
-  search,
-  selectedCount,
-  filteredCount,
-  allFilteredSelected,
-  onSelectAll,
-  onDeselectAll,
-}) => {
-  const registerActions: ActionDescriptor[] = [
-    ...(selectedCount > 0
-      ? [
-          {
-            id: 'deselect-all',
-            label: 'Deselect all',
-            variant: 'link' as const,
-            onClick: onDeselectAll,
-            title: 'Clear every selected policy, including any picked on another screen',
-            priority: 'pinned' as const,
-          },
-        ]
-      : []),
-    {
-      /*
-        Furniture, not a verb: disabled rather than omitted at the boundary, and
-        never swapped for `Deselect all`. It holds position one whenever nothing
-        is ticked, and a control that vanished there would hand that position to
-        whatever followed.
-      */
-      id: 'select-all',
-      label: 'Select all',
-      variant: 'link',
-      onClick: onSelectAll,
-      disabled: filteredCount === 0 || allFilteredSelected,
-      title:
-        filteredCount === 0
-          ? 'No policies match the current search'
-          : allFilteredSelected
-            ? `All ${filteredCount.toLocaleString()} policies matching the current search are already selected`
-            : `Replace the policy selection with the ${filteredCount.toLocaleString()} policies matching the current search`,
-      priority: 'pinned',
-    },
-  ];
-
-  return (
-    <ActionBar
-      ariaLabel="Actions for the auth policies list"
-      // Empty by declaration, not by accident — see the module doc's enumeration.
-      actions={[]}
-      subRow={search}
-      register={{
-        ariaLabel: 'Selection actions for the auth policies list',
-        actions: registerActions,
-      }}
-      testId="policies-list-action-bar"
-    />
-  );
-};
+const PoliciesListActionBar: React.FC<PoliciesListActionBarProps> = ({ search }) => (
+  <ActionBar
+    ariaLabel="Actions for the auth policies list"
+    // Empty by declaration, not by accident — see the module doc's enumeration.
+    actions={[]}
+    subRow={search}
+    testId="policies-list-action-bar"
+  />
+);
 
 export default PoliciesListActionBar;

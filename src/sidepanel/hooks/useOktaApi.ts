@@ -31,6 +31,7 @@ import { createPolicyOperations } from './useOktaApi/policyOperations';
 import { createExportEngineOperations } from './useOktaApi/exportEngine';
 import { createGroupAnalysisOperations } from './useOktaApi/groupAnalysis';
 import { createRuleImpactOperations } from './useOktaApi/ruleImpact';
+import { createQualificationSubjectOperations } from './useOktaApi/qualificationSubject';
 import { createRuleWriteOperations } from './useOktaApi/ruleWrites';
 
 /**
@@ -187,6 +188,10 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
     [coreApi, groupMemberOps, oktaOrigin],
   );
   const ruleWriteOps = useMemo(() => createRuleWriteOperations(coreApi), [coreApi]);
+  const qualificationSubjectOps = useMemo(
+    () => createQualificationSubjectOperations(coreApi, profileOps.getUserRaw),
+    [coreApi, profileOps],
+  );
 
   const wrapOperation = useCallback(<A extends unknown[]>(fn: (...args: A) => Promise<void>) => {
     return async (...args: A) => {
@@ -256,6 +261,9 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // The whole validated user, profile object included — what an editor needs
       // and what `getUserById`'s six-field projection deliberately is not.
       getUserRaw: profileOps.getUserRaw,
+      // A user as a qualification subject: `getUserRaw` plus their complete
+      // group list, under one declared two-leg plan (ADR-0010).
+      loadQualificationSubject: qualificationSubjectOps.loadQualificationSubject,
       // The extension's first profile write. Its result is three-state
       // ('saved' | 'failed' | 'unknown'); an 'unknown' MAY have applied and must
       // never be rendered as a plain failure (see `profileOperations`).
@@ -329,6 +337,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       groupAnalysisOps,
       ruleImpactOps,
       ruleWriteOps,
+      qualificationSubjectOps,
       removeDeprovisioned,
     ],
   );

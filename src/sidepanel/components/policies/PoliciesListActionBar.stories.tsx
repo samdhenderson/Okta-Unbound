@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import PoliciesListActionBar from './PoliciesListActionBar';
 import Input from '../shared/Input';
 import Icon from '../shared/Icon';
@@ -16,115 +16,64 @@ const meta = {
         component:
           'The auth-policies rung is read-only by design, so it declares no page verbs — the ' +
           '`actions` array is empty and `ActionBar` draws no row for it. The search is the ' +
-          'sub-row; the selection furniture is the register, ranged right.\n\n' +
-          'No control here states a count: `PoliciesListPanel`’s `ListCountLine` above the rows ' +
-          'is the rung’s one statement of both numbers.',
+          'sub-row, and it is the only thing this band carries.\n\n' +
+          'There is **no selection register**: `Select all` and `Deselect all` are furniture ' +
+          'rather than verbs, and they stand on `PoliciesListPanel`’s count row beside the ' +
+          'numbers they act on. The register is a measured row that exists to stop a ' +
+          'selection verb popping into the band on the first tick; this rung has no such verb, ' +
+          'so an empty register would be reserved space for nothing.\n\n' +
+          'No control here states a count: `PoliciesListPanel`’s count row is the rung’s one ' +
+          'statement of both numbers.',
       },
     },
   },
-  args: {
-    selectedCount: 0,
-    filteredCount: 11,
-    allFilteredSelected: false,
-    onSelectAll: fn(),
-    onDeselectAll: fn(),
-  },
   argTypes: {
     search: { description: 'The rung’s search field, rendered as the band’s sub-row.' },
-    selectedCount: {
-      description: 'How many policies are in the basket, including picks made elsewhere.',
-    },
-    filteredCount: { description: 'How many policies the current search matches.' },
-    allFilteredSelected: {
-      description: 'Whether every searched policy is already picked — passed, never derived.',
-    },
-    onSelectAll: { description: 'Replaces the policy selection with every searched policy.' },
-    onDeselectAll: { description: 'Empties the policy partition.' },
   },
+  args: {},
 } satisfies Meta<typeof PoliciesListActionBar>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The register at rest: *Select all* alone, already there before anything is ticked. */
+/**
+ * The band with nothing in it. Both declared rows are empty — no page verb, and
+ * no selection register — so the band renders no control at all.
+ */
 export const Default: Story = {
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement);
-    const register = canvas.getByRole('group', {
-      name: 'Selection actions for the auth policies list',
-    });
-
-    await expect(within(register).getAllByRole('button')).toHaveLength(1);
-    await expect(canvas.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
-
-    await userEvent.click(within(register).getByRole('button', { name: 'Select all' }));
-    await expect(args.onSelectAll).toHaveBeenCalledTimes(1);
-  },
-};
-
-/** The empty action row is not drawn: the register leads the band. */
-export const NoActionRowIsDrawn: Story = {
-  args: { selectedCount: 2 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const band = canvas.getByTestId('policies-list-action-bar');
-    const register = canvas.getByTestId('action-bar-register');
 
-    await expect(band.children[0]).toBe(register);
-    await expect(within(register).getAllByRole('button').length).toBeGreaterThan(0);
-    await expect(canvas.getAllByRole('button')).toHaveLength(
-      within(register).getAllByRole('button').length,
-    );
+    await expect(canvas.getByTestId('policies-list-action-bar')).toBeInTheDocument();
+    await expect(canvas.queryAllByRole('button')).toHaveLength(0);
   },
 };
 
-/** Position one is a selection control whatever the selection size. */
-export const WithSelection: Story = {
-  args: { selectedCount: 2 },
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement);
-    const register = canvas.getByRole('group', {
-      name: 'Selection actions for the auth policies list',
-    });
-
-    await expect(within(register).getAllByRole('button')[0]).toHaveAccessibleName('Deselect all');
-
-    await userEvent.click(within(register).getByRole('button', { name: 'Deselect all' }));
-    await expect(args.onDeselectAll).toHaveBeenCalledTimes(1);
-  },
-};
-
-/** Everything taken — disabled, not gone, and saying which boundary it sits on. */
-export const AllSelected: Story = {
-  args: { selectedCount: 11, allFilteredSelected: true },
+/**
+ * No register is rendered, not even an empty one: the furniture that used to sit
+ * here lives on the count row above the list, and a reserved row with nothing
+ * to reserve space for would cost the band height it cannot justify.
+ */
+export const NoSelectionRegister: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const selectAll = canvas.getByRole('button', { name: 'Select all' });
 
-    await expect(selectAll).toBeDisabled();
-    await expect(selectAll).toHaveAccessibleDescription(
-      'All 11 policies matching the current search are already selected',
-    );
-    await expect(canvas.getByRole('button', { name: 'Deselect all' })).toBeEnabled();
+    await expect(canvas.queryByTestId('action-bar-register')).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('group', { name: 'Selection actions for the auth policies list' }),
+    ).not.toBeInTheDocument();
+    for (const name of ['Select all', 'Deselect all']) {
+      await expect(canvas.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
   },
 };
 
-/** Nothing matches the search: the same control, a different boundary. */
-export const NoFilteredPolicies: Story = {
-  args: { filteredCount: 0 },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const selectAll = canvas.getByRole('button', { name: 'Select all' });
-
-    await expect(selectAll).toBeDisabled();
-    await expect(selectAll).toHaveAccessibleDescription('No policies match the current search');
-  },
-};
-
-/** With the search in the sub-row, which is what the rung actually renders. */
+/**
+ * With the search in the sub-row, which is what the rung actually renders — and
+ * the sub-row leads the band, since the empty action row is not drawn.
+ */
 export const WithSearch: Story = {
   args: {
-    selectedCount: 1,
     search: (
       <Input
         value=""
@@ -139,6 +88,11 @@ export const WithSearch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const band = canvas.getByTestId('policies-list-action-bar');
-    await expect(within(band).getByLabelText('Search auth policies')).toBeInTheDocument();
+    const search = within(band).getByLabelText('Search auth policies');
+
+    await expect(search).toBeInTheDocument();
+    // The search is the band's whole content: no verb row, no register.
+    await expect(band).toContainElement(search);
+    await expect(canvas.queryAllByRole('button')).toHaveLength(0);
   },
 };

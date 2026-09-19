@@ -11,17 +11,37 @@
  * `Skeleton` rather than a spinner; its `label` renders as visually-hidden text
  * in a `role="status"` node, so the message is still announced.
  *
- * The rung's count line sits above the rows. The selection controls it used to
- * share that line with now live in `AppsListActionBar`, above the whole rung: a
- * register is where selection furniture belongs, and the line is left saying the
- * numbers nothing else states.
+ * The rung's count row sits above the rows: the numbers as prose, with
+ * `Select all` / `Deselect all` trailing them on the same line
+ * ({@link ListCountRow}). The furniture stands next to the figures it acts on,
+ * and `AppsListActionBar` keeps no selection register — this rung has no
+ * selection verb for one to protect.
  */
 import React, { memo } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
-import { EmptyState, ListCountLine, ScrollableList, Skeleton } from '../shared';
+import { EmptyState, ListCountRow, ScrollableList, Skeleton } from '../shared';
 import AppListItem from './AppListItem';
 import type { AppAssignmentCounts } from '../../hooks/useOktaApi/appOperations';
 import type { OktaAppListItem } from '../../../shared/schemas/okta';
+
+/**
+ * The selection furniture the count row carries: the two handlers, and the one
+ * fact that decides whether `Select all` has anything left to take.
+ */
+export interface AppsListSelectionControls {
+  /**
+   * Whether every currently filtered app is already picked. A fact from the
+   * filtered list itself, never the two counts compared: the basket spans
+   * screens, so a partition the same size as the filter is not evidence it
+   * holds the same apps. It states the count row's `Select all` boundary and
+   * writes that control's accessible description.
+   */
+  allFilteredSelected: boolean;
+  /** Replaces the app selection with every filtered app. */
+  onSelectAll: () => void;
+  /** Empties the app partition, leaving other kinds' picks alone. */
+  onDeselectAll: () => void;
+}
 
 /** Props for {@link AppsListPanel}. */
 export interface AppsListPanelProps {
@@ -53,6 +73,12 @@ export interface AppsListPanelProps {
   selectedIds: Set<string>;
   /** Tick or untick one row's app. */
   onToggleSelect: (appId: string) => void;
+  /**
+   * The count row's selection controls. Omit them and the row is the numbers
+   * alone — a list that states how much it shows with nothing to tick against
+   * it.
+   */
+  selection?: AppsListSelectionControls;
 }
 
 /**
@@ -77,29 +103,61 @@ const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel(
   fetchAssignmentCounts,
   selectedIds,
   onToggleSelect,
+  selection,
 }) {
   const setStaggerRef = useStaggerReveal();
   const selectedHere = selectedIds.size;
 
   return (
-    <>
+    /*
+      One block, not two loose children. The panel used to return a fragment, so
+      its count row and its list became direct children of the tab's flex column
+      and inherited that column's gap — which is why the row sat flush against the
+      band on this rung and 32px below it on Groups. The wrapper keeps them one
+      block for the rung above to space.
+    */
+    <div className="flex flex-col">
       {apps.length > 0 && (
-        /* The rung's one statement of both counts. The strip above states
-           neither, so the two can never disagree. */
-        <ListCountLine
+        /* The rung's one statement of both counts, and the two controls that
+           move the selection. The strip above states neither number, so the two
+           can never disagree. Gated on there being rows: an empty list is
+           described by its empty state, not by `Showing 0 of 0` with a dead
+           control beside it. */
+        <ListCountRow
           shown={apps.length}
           of={totalCount}
           selected={selectedHere}
           testId="apps-count-line"
+          selection={
+            selection && {
+              /* The boundary is the fact the toolbar already worked out, passed
+                 through rather than re-derived: `allFilteredSelected` compares
+                 the filtered apps against the basket, which is the only
+                 comparison that means anything here. `none-selectable` is
+                 unreachable — this row only renders over `apps.length > 0`, so
+                 there is always something to take — and a dead branch for it
+                 would claim a state this rung cannot be in. */
+              boundary: selection.allFilteredSelected ? 'all-taken' : 'available',
+              onSelectAll: selection.onSelectAll,
+              onDeselectAll: selection.onDeselectAll,
+              selectAllTitle: selection.allFilteredSelected
+                ? `All ${apps.length.toLocaleString()} apps matching the current search and filters are already selected`
+                : `Replace the app selection with the ${apps.length.toLocaleString()} apps matching the current search and filters`,
+              deselectAllTitle: 'Clear every selected app, including any picked on another screen',
+            }
+          }
         />
       )}
       <ScrollableList
         loading={loading}
         loadingMessage="Loading applications from Okta..."
+        /* Not a scroll box of its own: the list scrolls the page, like every
+           other list rung, so the rows are not boxed into a viewport slice. */
+        scrolls={false}
+        fillAvailable={false}
         skeleton={
           <Skeleton variant="row" size="lg" count={6} label="Loading applications from Okta..." />
         }
-        className="mt-4"
         testId="apps-list"
         emptyState={
           hasApps ? (
@@ -138,7 +196,7 @@ const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel(
           </div>
         )}
       </ScrollableList>
-    </>
+    </div>
   );
 });
 

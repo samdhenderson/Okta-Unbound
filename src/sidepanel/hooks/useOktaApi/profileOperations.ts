@@ -133,11 +133,17 @@ export function createProfileOperations(coreApi: CoreApi) {
    * becomes a write, so `null` beats a half-understood profile.
    * `oktaUserSchema`'s `credentials` block is not `.passthrough()`, so
    * `credentials.password` / `recovery_question` never reach React state.
+   * @param options - `planId` attributes the request to a declared plan;
+   * `reason` overrides the default activity-bar label.
    */
-  const getUserRaw = async (userId: string): Promise<OktaUser | null> => {
+  const getUserRaw = async (
+    userId: string,
+    options: { planId?: string; reason?: string } = {},
+  ): Promise<OktaUser | null> => {
     try {
       const response = await coreApi.makeApiRequest(`/api/v1/users/${userId}`, {
-        reason: 'Fetch user profile for editing',
+        reason: options.reason ?? 'Fetch user profile for editing',
+        planId: options.planId,
       });
       if (!response.success || !response.data) {
         // Identifier + outcome only.

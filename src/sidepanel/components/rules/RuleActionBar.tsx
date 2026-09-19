@@ -19,6 +19,11 @@
  * `primary`. A rule that targets no groups has no population to compute a change
  * for, so the verb is omitted and the strip has no `primary` at all.
  *
+ * *Evaluate user* sits beside it: read-only, so it belongs in the row, but it
+ * fetches a subject — two requests — so it is never `primary` and names its
+ * cost in its `title`. Offered only with a tab to read from; with none it is
+ * omitted, never disabled (ADR-0010).
+ *
  * Three verbs are deliberately absent. **Delete rule** has no standalone hook —
  * `deleteGroupRule` is reachable only as the retire half of the consolidation
  * sequence. **Edit condition** has no in-place rule edit to wire. **View in
@@ -39,6 +44,11 @@ export interface RuleActionBarProps {
    * there is no population to compute a change for, so the verb has no object.
    */
   onPreviewImpact?: () => void;
+  /**
+   * Open the user picker for a qualification check. Omitted when no Okta tab
+   * can serve the two requests a subject costs.
+   */
+  onCheckUser?: () => void;
   /** Whether the disclosure tier is open. Owned by the tab, so it collapses on a rung change. */
   tierOpen: boolean;
   onTierOpenChange: (open: boolean) => void;
@@ -74,6 +84,7 @@ export interface RuleActionBarProps {
 const RuleActionBar: React.FC<RuleActionBarProps> = ({
   rule,
   onPreviewImpact,
+  onCheckUser,
   tierOpen,
   onTierOpenChange,
   isLifecycleLoading,
@@ -95,6 +106,19 @@ const RuleActionBar: React.FC<RuleActionBarProps> = ({
             variant: 'primary',
             onClick: onPreviewImpact,
             title: 'Work out who would stop being attributed to this rule. Writes nothing.',
+          } satisfies ActionDescriptor,
+        ]
+      : []),
+    ...(onCheckUser
+      ? [
+          {
+            id: 'check-user',
+            label: 'Evaluate user',
+            icon: 'user',
+            priority: 'flex',
+            onClick: onCheckUser,
+            title:
+              'Pick a user and see whether this rule qualifies them. Reads the user and their groups — two requests, writes nothing.',
           } satisfies ActionDescriptor,
         ]
       : []),

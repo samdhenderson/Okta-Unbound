@@ -165,7 +165,33 @@ export function isUserExcluded(
   userId: string,
   groups: RuleGroupContext | undefined,
 ): boolean {
-  return isUserExcludedFromRule(rule, userId) || isUserExcludedByGroup(rule, groups);
+  return exclusionRouteOf(rule, userId, groups) !== 'none';
+}
+
+/**
+ * Which route a rule's exclusion took. `'none'` is a fact only when `groups` was
+ * the user's complete list — with no context the group route is unanswerable
+ * and reads as `'none'`, exactly as {@link isUserExcluded} reads it as `false`.
+ */
+export type ExclusionRoute = 'none' | 'user' | 'group';
+
+/**
+ * {@link isUserExcluded} with the route named, for a surface that states *why*
+ * a rule passes this user over. The user route is checked first: it is stated
+ * on the rule itself, so it is the stronger fact when both apply.
+ *
+ * @param rule - The rule, raw or formatted.
+ * @param groups - The user's complete group list, or `undefined`.
+ * @returns The route, or `'none'` when the rule is not established to exclude them.
+ */
+export function exclusionRouteOf(
+  rule: MembershipRule,
+  userId: string,
+  groups: RuleGroupContext | undefined,
+): ExclusionRoute {
+  if (isUserExcludedFromRule(rule, userId)) return 'user';
+  if (isUserExcludedByGroup(rule, groups)) return 'group';
+  return 'none';
 }
 
 /**

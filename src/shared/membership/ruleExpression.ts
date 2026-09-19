@@ -26,3 +26,15 @@ import type { MembershipRule } from '../types';
 export function conditionExpressionOf(rule: MembershipRule): string {
   return rule.conditionExpression || rule.conditions?.expression?.value || '';
 }
+
+/**
+ * The groups a rule assigns matching users into, whichever shape the rule
+ * arrived in — `FormattedRule.groupIds` first, then the raw
+ * `actions.assignUserToGroups.groupIds`.
+ *
+ * @param rule - The rule, in either shape.
+ * @returns The target group ids; empty when the rule assigns to none.
+ */
+export function targetGroupIdsOf(rule: MembershipRule): readonly string[] {
+  return rule.groupIds ?? rule.actions?.assignUserToGroups?.groupIds ?? [];
+}

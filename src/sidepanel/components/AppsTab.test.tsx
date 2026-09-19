@@ -3,7 +3,8 @@
  *
  * The `useOktaApi` facade is mocked (as `overview/GroupOverview.test.tsx` does) so
  * these assertions target AppsTab's own orchestration — the auto-load, the search
- * and status filtering, the error banner, and the two empty states — rather than
+ * and status filtering (the status buckets sit behind the band's filter toggle),
+ * the error banner, and the two empty states — rather than
  * the scheduler transport, which `useOktaApi/appOperations.test.ts` already covers.
  *
  * The inventory arrives from the background-owned org snapshot rather than from
@@ -179,6 +180,9 @@ describe('AppsTab', () => {
 
     expect(await screen.findByText('Salesforce')).toBeInTheDocument();
 
+    // The buckets live in the disclosed filter panel, so the toggle beside the
+    // search field opens it first. Same assertion, one press further in.
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
     const statusGroup = screen.getByRole('group', { name: 'Filter by status' });
     await user.click(within(statusGroup).getByRole('button', { name: 'Inactive' }));
 
@@ -303,9 +307,9 @@ describe("AppsTab's selection controls", () => {
   /*
     Behavioural, and deliberately located by accessible name rather than by which
     box draws them: these pin what select-all *does* across the move of the
-    controls out of the list panel and into the rung's action strip. Structure —
-    which row they sit in, and what leads it — is asserted where the strip is
-    declared.
+    controls onto the list panel's count row. Structure — which row they sit in,
+    and what leads it — is asserted where that row is declared
+    (`shared/ListCountRow.stories.tsx`).
   */
   const checkbox = (label: string) => screen.getByRole('checkbox', { name: `Select ${label}` });
 

@@ -11,6 +11,11 @@
  * Rows are keyed by `group.id` inside a `.rise-in-stagger` wrapper, so paging in
  * the next batch only appends nodes — the rows already on screen do not replay
  * their entrance.
+ *
+ * Above the rows sits the rung's {@link ListCountRow}: the numbers as prose, and
+ * `Select all` / `Deselect all` trailing on the same row. Those two controls
+ * used to live in the strip's selection register; here they stand beside the
+ * figure they act on, and the strip is left holding verbs.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -18,7 +23,7 @@ import EmptyState from '../shared/EmptyState';
 import ScrollableList from '../shared/ScrollableList';
 import Skeleton from '../shared/Skeleton';
 import Button from '../shared/Button';
-import ListCountLine from '../shared/ListCountLine';
+import ListCountRow from '../shared/ListCountRow';
 import GroupListItem from './GroupListItem';
 import type { GroupSummary } from '../../../shared/types';
 
@@ -49,6 +54,14 @@ interface GroupsListPanelProps {
   selectedCount: number;
   /** Toggles selection for a group id. */
   onToggleSelect: (groupId: string) => void;
+  /**
+   * Ticks every group the current filter matches. Wired to the `Select all`
+   * control on the count row above the rows — the control sits beside the figure
+   * it acts on rather than in the strip's selection register.
+   */
+  onSelectAll: () => void;
+  /** Clears the whole selection, including groups picked on another screen. */
+  onDeselectAll: () => void;
   /** Okta origin passed to each row for deep-linking. */
   oktaOrigin?: string;
   /** Switches to cached mode by loading all groups (live empty-state action). */
@@ -95,6 +108,8 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
   selectedGroupIds,
   selectedCount,
   onToggleSelect,
+  onSelectAll,
+  onDeselectAll,
   oktaOrigin,
   onLoadAllGroups,
   onClearFilters,
@@ -126,6 +141,15 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
     }
   }
 
+  /*
+    Whether the basket already holds every group the filter matched — the real
+    fact behind `Select all`'s boundary and its sentence. Computed from the ids,
+    not from `selectedCount` against `filteredGroups.length`: the basket spans
+    screens, so a partition the same size as the filter result is not evidence
+    it holds the same groups (`docs/claims.md`).
+  */
+  const allFilteredSelected = filteredGroups.every((group) => selectedGroupIds.has(group.id));
+
   const hasMore = visibleCount < filteredGroups.length;
   const visibleGroups = hasMore ? filteredGroups.slice(0, visibleCount) : filteredGroups;
 
@@ -149,20 +173,61 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
   }, [hasMore, loadMore]);
 
   return (
-    <>
+    /* One block, not two loose children: as a fragment, the count row and the list
+       each collected the tab stack's own `space-y`, which is how this rung ended up
+       with twice the gap the others had. */
+    <div>
       {visibleGroups.length > 0 && (
         /*
-          The rung's one line of prose about itself, above the rows it counts.
-          Rendered whenever there are rows, not only when there are more to load:
-          the selection count has to be readable at any list length, and a line
-          that appeared on the first tick would shift the rung under the pointer
-          that ticked it.
+          The rung's one line of prose about itself, above the rows it counts,
+          with the two selection controls trailing on the same row. Rendered
+          whenever there are rows, not only when there are more to load: the
+          selection count has to be readable at any list length, and a line that
+          appeared on the first tick would shift the rung under the pointer that
+          ticked it. `selection` is passed in every *cached* state for the same
+          reason — the row costs its full height with nothing ticked. Live mode
+          gets the line without the controls: a live result set is a page of
+          server-side matches with no filter behind it, so there is no "every row
+          the filter matched" for `Select all` to take. That matches where the
+          controls came from — the strip they lived in was never rendered in live
+          mode either.
+
+          The two `title` strings are the controls' accessible descriptions and
+          are this rung's to write: each names the boundary the control is
+          standing on, in this rung's noun, without restating a count the line
+          beside it already states. There are two of them, not three: the row is
+          gated on having rows, and `visibleGroups` is a prefix of
+          `filteredGroups`, so *no groups match the filter* is a state this row
+          is never rendered in — that case is the rung's empty state, not a dead
+          `Select all` with a sentence explaining itself.
         */
-        <ListCountLine
+        <ListCountRow
           shown={visibleGroups.length}
           of={filteredGroups.length}
           selected={selectedCount}
-          className="shrink-0 pt-(--sp-rung)"
+          selection={
+            searchMode === 'cached'
+              ? {
+                  /* One fact drives both the disabled state and the sentence, so
+                     the two cannot disagree. It is a set comparison, not a count
+                     comparison: `selectedCount` is the whole group partition of
+                     the basket — including groups ticked under another filter —
+                     so its equality with the filtered length would disable
+                     `Select all` while a *different* group of the same number is
+                     ticked. `none-selectable` is unreachable: the row is gated on
+                     having rows. */
+                  boundary: allFilteredSelected ? 'all-taken' : 'available',
+                  onSelectAll,
+                  onDeselectAll,
+                  selectAllTitle: allFilteredSelected
+                    ? `All ${filteredGroups.length} groups matching the filter are already selected`
+                    : 'Select every group the current filter matches',
+                  deselectAllTitle:
+                    'Clear every selected group, including any picked on another screen',
+                }
+              : undefined
+          }
+          className="shrink-0"
           testId="groups-count-line"
         />
       )}
@@ -174,7 +239,6 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
         skeleton={
           <Skeleton variant="row" size="sm" count={6} label="Loading groups from Okta..." />
         }
-        className="mt-(--sp-rung)"
         /* Not a scroll box of its own: the rung scrolls the panel's one
            scroller, which is what lets the strip above it dock. */
         scrolls={false}
@@ -238,7 +302,7 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 };
 

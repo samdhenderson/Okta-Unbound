@@ -222,11 +222,13 @@ const Tabs: React.FC<TabsProps> = ({
       {tabs.map((tab, index) => {
         const active = tab.key === activeKey;
 
-        // Same padding as `underline`: the rail is a sibling of it, not its own
-        // sizing system, and the wider target matters where an inactive tab is a bare
-        // 16px icon. Active text is `--color-primary-text`; `--color-primary` is the
-        // fill hue, which on this rail means the underline and nothing else.
-        const railClasses = `${TAB_BASE} shrink-0 rounded-md px-3 py-2.5 transition-colors duration-(--dur-instant) focus-visible:inset-ring-2 focus-visible:inset-ring-primary ${
+        // Uniform `p-2.5`: a collapsed tab is a bare 16px icon, and equal padding on
+        // every side makes its box a 36px square, so the hover fill and focus ring
+        // sit centred on the glyph rather than drawing a wider-than-tall rectangle
+        // around it. The same 10px runs to the label's edge once it unfurls. Active
+        // text is `--color-primary-text`; `--color-primary` is the fill hue, which on
+        // this rail means the underline and nothing else.
+        const railClasses = `${TAB_BASE} shrink-0 rounded-md p-2.5 transition-colors duration-(--dur-instant) focus-visible:inset-ring-2 focus-visible:inset-ring-primary ${
           active
             ? 'text-primary-text font-semibold'
             : 'font-medium text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
@@ -298,8 +300,13 @@ const Tabs: React.FC<TabsProps> = ({
                     reducedMotion ? '' : 'delay-(--dur-move)'
                   } ${active ? 'grid-cols-[1fr]' : 'grid-cols-[0fr]'}`}
                 >
-                  <span className="min-w-0 overflow-hidden whitespace-nowrap ps-1.5">
-                    {tab.label}
+                  {/* The gap sits on an inner span, not on the grid item: an item's
+                      minimum contribution is its *outer* size, so padding on it
+                      survives a 0fr column and leaves a collapsed tab 6px wider
+                      than its icon — visibly off-centre. Inside the clipped box it
+                      collapses with the label. */}
+                  <span className="min-w-0 overflow-hidden whitespace-nowrap">
+                    <span className="ps-1.5">{tab.label}</span>
                   </span>
                 </span>
               </>

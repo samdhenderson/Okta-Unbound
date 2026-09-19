@@ -9,9 +9,11 @@
  * search". The row shape is known ahead of a load, so the loading state is a
  * {@link Skeleton} rather than the default spinner.
  *
- * The rung's count line sits above the rows. The selection controls it used to
- * share that line with now live in `PoliciesListActionBar`, above the whole
- * rung, leaving the line saying the numbers nothing else states.
+ * The rung's count row sits above the rows: {@link ListCountRow} states both
+ * numbers once and carries *Select all* / *Deselect all* trailing on the same
+ * line. The controls sit here rather than in the strip's selection register so
+ * that each one stands beside the figure it acts on, which leaves
+ * `PoliciesListActionBar` holding only the search.
  */
 import React, { memo } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -19,7 +21,7 @@ import PolicyCard from './PolicyCard';
 import ScrollableList from '../shared/ScrollableList';
 import EmptyState from '../shared/EmptyState';
 import Skeleton from '../shared/Skeleton';
-import ListCountLine from '../shared/ListCountLine';
+import ListCountRow from '../shared/ListCountRow';
 import type { OktaPolicyListItem, OktaPolicyRule } from '../../../shared/schemas/okta';
 import type { PolicyReadState } from '../../hooks/usePoliciesData';
 
@@ -50,6 +52,17 @@ interface PoliciesListPanelProps {
   selectedIds: Set<string>;
   /** Tick or untick one card's policy. */
   onToggleSelect: (policyId: string) => void;
+  /**
+   * Whether every currently searched policy is already picked. Passed rather
+   * than derived from the two counts: the basket spans screens, so a partition
+   * the same size as the search result is not evidence it holds the same
+   * policies.
+   */
+  allFilteredSelected: boolean;
+  /** Replaces the policy selection with every searched policy. */
+  onSelectAll: () => void;
+  /** Empties the policy partition, leaving other kinds' picks alone. */
+  onDeselectAll: () => void;
 }
 
 /**
@@ -115,6 +128,9 @@ const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function Polici
   loadRules,
   selectedIds,
   onToggleSelect,
+  allFilteredSelected,
+  onSelectAll,
+  onDeselectAll,
 }) {
   const setStaggerRef = useStaggerReveal();
   const selectedHere = selectedIds.size;
@@ -122,13 +138,37 @@ const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function Polici
   return (
     <div className="min-h-[400px]">
       {policies.length > 0 && (
-        /* The rung's one statement of both counts. The strip above states
-           neither, so the two can never disagree. */
-        <ListCountLine
+        /* The rung's one statement of both counts, with the two selection
+           controls trailing on the same row. The strip above states neither
+           number and holds neither control, so nothing can disagree.
+
+           The two `title` strings are the controls' accessible descriptions and
+           are this rung's to write: each names the boundary its control is
+           standing on, in this rung's noun, without restating a count the line
+           beside it already states. */
+        <ListCountRow
           shown={policies.length}
           of={totalCount}
           selected={selectedHere}
-          className="mb-(--sp-toolbar)"
+          selection={{
+            /* The boundary comes from the prop that already holds the set
+               comparison, not from two counts: the basket spans screens, so a
+               policy partition the same size as the search result is not
+               evidence it holds the same policies. `none-selectable` is
+               unreachable here — the row only renders over `policies.length > 0`
+               — so this rung states the two boundaries it can actually be on. */
+            boundary: allFilteredSelected ? 'all-taken' : 'available',
+            onSelectAll,
+            onDeselectAll,
+            /* The row only renders over rows, so the "nothing matches the
+               search" boundary the old register carried cannot be reached from
+               here: an empty search result is described by the empty state
+               below, not by a dead control above it. */
+            selectAllTitle: allFilteredSelected
+              ? `All ${policies.length.toLocaleString()} policies matching the current search are already selected`
+              : `Replace the policy selection with the ${policies.length.toLocaleString()} policies matching the current search`,
+            deselectAllTitle: 'Clear every selected policy, including any picked on another screen',
+          }}
           testId="policies-count-line"
         />
       )}
