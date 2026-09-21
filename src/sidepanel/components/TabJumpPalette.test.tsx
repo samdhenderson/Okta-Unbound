@@ -96,14 +96,14 @@ describe('TabJumpPalette', () => {
     it('filters to a case-insensitive substring match on the label', async () => {
       renderPalette();
 
-      // Uppercase query, and "or" appears mid-label in all three matches — so
-      // this pins case-insensitivity and substring (not prefix) matching at once.
+      // Uppercase query, and "or" appears mid-label in both matches — so this
+      // pins case-insensitivity and substring (not prefix) matching at once.
+      // (Explorer would be a third match when its feature flag is on.)
       await userEvent.type(field(), 'OR');
 
       expect(row('Export')).toBeInTheDocument();
-      expect(row('Explorer')).toBeInTheDocument();
       expect(row('History')).toBeInTheDocument();
-      expect(rows()).toHaveLength(3);
+      expect(rows()).toHaveLength(2);
       expect(screen.queryByRole('button', { name: /^Overview/ })).toBeNull();
     });
 

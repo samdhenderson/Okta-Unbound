@@ -14,6 +14,7 @@
  * reads `TAB_DEFS`; only the rail reads the shorter list.
  */
 import type { IconType } from './components/shared/Icon';
+import { FEATURE_FLAGS } from './featureFlags';
 
 /** Identifier for each top-level side-panel tab. */
 export type TabType =
@@ -59,7 +60,7 @@ export interface TabDef {
  * unfurls one label at a time and the shorter word survives a 360px panel. The
  * export descriptor's `displayName: 'Auth Policies'` is a separate concept.
  */
-export const TAB_DEFS: ReadonlyArray<TabDef> = [
+const ALL_TAB_DEFS: ReadonlyArray<TabDef> = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'users', label: 'Users', icon: 'user' },
   { id: 'groups', label: 'Groups', icon: 'users' },
@@ -74,6 +75,21 @@ export const TAB_DEFS: ReadonlyArray<TabDef> = [
   // basket has something in it (ADR-0005).
   { id: 'selection', label: 'Selection', icon: 'clipboard-check', railHidden: true },
 ];
+
+/** Sections withheld from this build by {@link FEATURE_FLAGS}. */
+const FLAGGED_OFF: ReadonlySet<TabType> = new Set(FEATURE_FLAGS.explorer ? [] : ['explorer']);
+
+/**
+ * The top-level tabs in display order, with their visible labels and rail glyphs.
+ *
+ * A section behind a `false` {@link FEATURE_FLAGS} entry is absent here, which
+ * is what makes it unreachable: the palette, the rail and the persisted-tab
+ * migration all enumerate this list, and a saved id that is not in it restores
+ * to `'home'`.
+ */
+export const TAB_DEFS: ReadonlyArray<TabDef> = ALL_TAB_DEFS.filter(
+  (def) => !FLAGGED_OFF.has(def.id),
+);
 
 /**
  * The tabs the icon rail actually renders, in display order. A strict subset of

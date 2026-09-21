@@ -4,7 +4,12 @@
  * and the rule that a section is not the same thing as a rail seat.
  */
 import { describe, expect, it } from 'vitest';
+import { FEATURE_FLAGS } from './featureFlags';
 import { RAIL_TAB_DEFS, TAB_DEFS, migrateLegacyTabId, type TabType } from './tabs';
+
+// Explorer is a rail-hidden section only while its flag is on; off, it is not a
+// section at all and a persisted `'explorer'` restores to home.
+const EXPLORER: TabType[] = FEATURE_FLAGS.explorer ? ['explorer'] : [];
 
 describe('migrateLegacyTabId', () => {
   it.each<[string, TabType]>([
@@ -60,7 +65,7 @@ describe('RAIL_TAB_DEFS', () => {
     // Named, not counted: which sections lose their glyph is the decision, and a
     // count would let a future tab quietly join them. Selection is reached from
     // `ContextBar`'s count rather than only from ⌘K (ADR-0005).
-    expect(hidden).toEqual(['explorer', 'history', 'selection']);
+    expect(hidden).toEqual([...EXPLORER, 'history', 'selection']);
     for (const id of hidden) {
       expect(railIds).not.toContain(id);
     }
@@ -69,10 +74,16 @@ describe('RAIL_TAB_DEFS', () => {
   it('leaves a rail-hidden section a real, restorable tab', () => {
     // Keyboard-only, not unreachable: the ⌘K palette enumerates TAB_DEFS, so losing
     // a rail seat must not touch the id, the migration, or persistence.
-    for (const id of ['explorer', 'history'] as TabType[]) {
+    for (const id of [...EXPLORER, 'history'] as TabType[]) {
       expect(TAB_DEFS.some((def) => def.id === id)).toBe(true);
       expect(migrateLegacyTabId(id)).toBe(id);
     }
     expect(migrateLegacyTabId('undo')).toBe('history');
+  });
+
+  it('withholds a flagged-off section from the registry and the restore path', () => {
+    if (FEATURE_FLAGS.explorer) return;
+    expect(TAB_DEFS.some((def) => def.id === 'explorer')).toBe(false);
+    expect(migrateLegacyTabId('explorer')).toBe('home');
   });
 });

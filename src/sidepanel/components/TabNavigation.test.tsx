@@ -2,7 +2,8 @@
  * @module sidepanel/components/TabNavigation.test
  * @description Pins the rail's ⌘K affordance to the palette it claims to open.
  *
- * Explorer and History have no rail seat, so the chord is their only route. The
+ * History (and Explorer, when its flag is on) has no rail seat, so the chord is
+ * its only route. The
  * contract here is end-to-end rather than "the callback fired": the harness wires
  * `useCommandPalette` the way `App` does and renders the real `TabJumpPalette`, so
  * the assertion is that a click puts the palette dialog on screen listing the
@@ -68,14 +69,14 @@ describe('TabNavigation ⌘K affordance', () => {
   it('reaches a section the rail has no seat for', async () => {
     render(<Shell />);
 
-    // Explorer has no tab; without this control the only route to it is a chord
+    // History has no tab; without this control the only route to it is a chord
     // nothing on screen mentions.
-    expect(screen.queryByRole('tab', { name: 'Explorer' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'History' })).toBeNull();
 
     await userEvent.click(shortcutButton());
-    await userEvent.click(await screen.findByRole('button', { name: /^Explorer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^History/ }));
 
-    // The palette closed onto Explorer, and the rail honestly shows no selection.
+    // The palette closed onto History, and the rail honestly shows no selection.
     expect(screen.queryByRole('dialog')).toBeNull();
     for (const tab of screen.getAllByRole('tab')) {
       expect(tab).toHaveAttribute('aria-selected', 'false');
