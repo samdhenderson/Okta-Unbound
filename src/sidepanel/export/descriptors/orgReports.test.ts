@@ -42,7 +42,15 @@ vi.mock('@/shared/storage/auditStore', () => ({
 const mockedDownloadCSV = vi.mocked(downloadCSV);
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const WALK_AT = Date.parse('2026-08-20T00:00:00.000Z');
+/**
+ * When the last full group walk finished, relative to the run.
+ *
+ * The dormant report withholds itself when its anchor is older than
+ * `DORMANT_ANCHOR_MAX_AGE_DAYS`, measured against the wall clock. A fixed
+ * calendar date therefore expires: this fixture is a week old on every run,
+ * so the anchor stays usable and what the test pins is the CSV, not the date.
+ */
+const WALK_AT = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
 function collection(
   rows: unknown[],
