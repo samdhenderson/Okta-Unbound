@@ -1,13 +1,19 @@
 /**
  * @module guide/shell/useFitToView
- * @description Scale a frame down until it fits the height it has been given.
+ * @description Scale a frame down until it fits the room it has been given.
  *
  * A chapter's bands are one screen each, so the panel inside a band must be
  * whole on that screen: a reader should never scroll through a frame to reach
- * the rest of the product. The frames themselves are honest about their
- * height (a palette overlay really is 1120px tall), so the fit is a scale,
- * not a crop: the box measures the room it has and the frame's natural
- * height, and sets `--guide-fit` on the frame.
+ * the rest of the product. The frames themselves are honest about their size
+ * (a palette overlay really is 1120px tall, and the frame is a deliberate
+ * 440px wide), so the fit is a scale, not a crop: the box measures the room it
+ * has and the frame's natural size, and sets `--guide-fit` on the frame.
+ *
+ * Both dimensions, because a phone is the case where width binds first. The
+ * frame is wider than a 360px handset, and a fit that only watched height left
+ * it hanging over both edges and the page scrolling sideways on six of the
+ * twelve chapters. The smaller of the two ratios wins, so the frame is whole
+ * in the direction that pinches.
  *
  * The scale is layout-neutral, which is what makes the measurement stable: a
  * transform does not change `offsetHeight`, so the natural height stays
@@ -34,15 +40,24 @@ export function useFitToView(): (node: HTMLElement | null) => void {
     if (!(inner instanceof HTMLElement)) return;
 
     const fit = () => {
-      const natural = inner.offsetHeight;
+      // Natural, not drawn: a transform leaves `offsetWidth`/`offsetHeight`
+      // alone, so these stay the frame's own size however small it is drawn and
+      // the token cannot feed back into the observer.
+      const tall = inner.offsetHeight;
+      const wide = inner.offsetWidth;
       const room = box.clientHeight;
-      if (!natural || !room) {
+      const across = box.clientWidth;
+      if (!tall || !room) {
         inner.style.setProperty('--guide-fit', '1');
         return;
       }
+      const ratios = [room / tall];
+      // A box with no measurable width says nothing about width; only a real
+      // measurement is allowed to shrink the frame.
+      if (wide && across) ratios.push(across / wide);
       inner.style.setProperty(
         '--guide-fit',
-        Math.min(1, Math.max(FLOOR, room / natural)).toFixed(3),
+        Math.min(1, Math.max(FLOOR, Math.min(...ratios))).toFixed(3),
       );
     };
 
