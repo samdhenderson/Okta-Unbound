@@ -36,12 +36,14 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
 import Band from '../shell/Band';
+import InstallCta from '../shell/InstallCta';
 import Scene from '../shell/Scene';
 import { Marker } from '../shell/Callout';
 import Assemble from '../show/Assemble';
 import Headline from '../show/Headline';
 import KeysTitle from '../show/KeysTitle';
 import { CHAPTERS, chapterById, hashFor } from '../chapters';
+import { IS_HOSTED_GUIDE } from '../host';
 import TabNavigation, { type TabType } from '../../sidepanel/components/TabNavigation';
 import Icon from '../../sidepanel/components/shared/Icon';
 import { RAIL_TAB_DEFS, TAB_DEFS } from '../../sidepanel/tabs';
@@ -337,6 +339,13 @@ const WelcomeChapter: React.FC = () => (
         in that window. It works through the session you are already signed in with, so there is no
         token to paste and nothing of yours is stored.
       </p>
+      {/*
+       * The one place the shared copy is wrong for a web reader: it tells them
+       * to open a panel they may not have. Inside the Band, not beside it, so
+       * the hosted build has the same bands and the same snap points as the
+       * extension build (`ChapterPage` closes a band on a component child).
+       */}
+      {IS_HOSTED_GUIDE ? <InstallCta variant="band" /> : null}
     </Band>
 
     <HotScope>

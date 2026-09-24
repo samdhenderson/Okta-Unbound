@@ -54,7 +54,9 @@
     "sfx": "npm --prefix reel run sfx",
     "sfx:check": "npm --prefix reel run sfx:check",
     "storybook": "node .storybook/scripts/gen-doc-pages.mjs && storybook dev -p 6006",
-    "build-storybook": "npm run docs && node .storybook/scripts/gen-doc-pages.mjs && storybook build"
+    "build-storybook": "npm run docs && node .storybook/scripts/gen-doc-pages.mjs && storybook build",
+    "guide": "vite --config vite.guide.config.ts",
+    "build-guide": "vite build --config vite.guide.config.ts"
   },
   "keywords": [
     "okta",
@@ -122,6 +124,7 @@
     "url": "https://github.com/samdhenderson/okta-unbound/issues"
   },
   "homepage": "https://github.com/samdhenderson/okta-unbound#readme",
+  "chromeWebStoreId": "pjgofecdjgljhpokbpjjbnbelcpkgibn",
   "dependencies": {
     "@tailwindcss/vite": "^4.1.18",
     "idb": "^8.0.3",

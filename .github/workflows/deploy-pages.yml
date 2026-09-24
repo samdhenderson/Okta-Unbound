@@ -1,7 +1,15 @@
 name: Deploy docs site
 
 # Builds the Storybook static site (component explorer + Internals API reference
-# + Documentation) and publishes it to the PUBLIC mirror's `gh-pages` branch.
+# + Documentation) and the user guide, and publishes both to the PUBLIC mirror's
+# `gh-pages` branch.
+#
+# Two sites, one push. The explorer is the root; the user guide (`src/guide`,
+# built by `vite.guide.config.ts`) is `/guide/`. They go together because they
+# are one artifact from one commit: a guide showing a component the explorer no
+# longer documents would be a lie a reader has no way to detect. The guide's
+# bundle is built with `base: './'`, so it is agnostic about the subpath, and
+# the copy step below is the only place that decides what that subpath is.
 #
 # Why it publishes across repositories: this repo is private, and serving a
 # public Pages site from a private repo requires a paid plan. The mirror is
@@ -49,6 +57,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The deploy gate, before either build so a leak fails in seconds rather
+      # than after two Vite runs. The guide is chrome-free by rule
+      # (`docs/guide.md`); the rule pays off exactly here, because a page served
+      # from github.io has no extension runtime to reach for. CI runs this test
+      # too; it runs again here because this is the job that makes the page
+      # public.
+      - name: Frame rule (the guide is chrome-free)
+        run: npx vitest run --project unit src/guide/frameRule.test.ts
+
       # `build-storybook` runs `npm run docs` (TypeDoc → markdown → bundled
       # Internals) and the doc-page generator before the static build. This is
       # the step that needs the source comments, and the reason the site is
@@ -56,8 +73,21 @@ jobs:
       - name: Build docs site
         run: npm run build-storybook -- --quiet
 
+      - name: Build the user guide
+        run: npm run build-guide
+
+      # A copy rather than building straight into place, so a failed guide build
+      # cannot leave a half-written directory inside a site that is about to be
+      # force-pushed.
+      - name: Place the guide at /guide/
+        run: |
+          mkdir -p storybook-static/guide
+          cp -R guide-static/. storybook-static/guide/
+
       # Pages is served by a plain web server, not Jekyll. Without this, any
       # asset directory Storybook emits with a leading underscore is dropped.
+      # One file at the published root covers every subdirectory, `/guide/`
+      # included, so this stays a single touch.
       - name: Disable Jekyll processing
         run: touch storybook-static/.nojekyll
 
@@ -77,7 +107,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "docs: site built from ${GITHUB_REPOSITORY}@${GITHUB_SHA}"
+          git commit -q -m "docs: site + guide built from ${GITHUB_REPOSITORY}@${GITHUB_SHA}"
 
           # The token is passed via the credential helper's stdin rather than
           # embedded in the remote URL, so it cannot leak into the run log or

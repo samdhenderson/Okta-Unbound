@@ -28,6 +28,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import pkg from '../../../package.json' with { type: 'json' };
 import { CHAPTERS, type ChapterId, hashFor } from '../chapters';
 import { EXTERNAL_LINK_PROPS, GITHUB_HOME_URL } from '../links';
+import { IS_HOSTED_GUIDE } from '../host';
+import InstallCta from './InstallCta';
 import { motionAvailable, readDurToken } from '../show/motion';
 import Icon from '../../sidepanel/components/shared/Icon';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
@@ -43,6 +45,12 @@ export interface DockProps {
    * chapter's first paint.
    */
   formsOnScroll?: boolean;
+  /**
+   * Offer the install link at the foot. Defaults to what the build is
+   * (`guide/host`); a prop so a story can render the hosted foot, which is
+   * otherwise unreachable outside the static site build.
+   */
+  install?: boolean;
 }
 
 const ROW =
@@ -178,7 +186,11 @@ function formFromRail(list: HTMLElement): boolean {
   return flew;
 }
 
-const Dock: React.FC<DockProps> = ({ chapter, formsOnScroll = false }) => {
+const Dock: React.FC<DockProps> = ({
+  chapter,
+  formsOnScroll = false,
+  install = IS_HOSTED_GUIDE,
+}) => {
   // The cascade is the stagger hook's, except when the dock forms out of the
   // overture: then whole rows fly and the chrome follows (`guide.css`).
   const setRailRef = useStaggerReveal(!formsOnScroll);
@@ -306,15 +318,18 @@ const Dock: React.FC<DockProps> = ({ chapter, formsOnScroll = false }) => {
           );
         })}
       </ol>
-      <p className="guide-dock-chrome hidden px-2 text-[11px] text-neutral-500 lg:mt-auto lg:block lg:border-t lg:border-neutral-200 lg:pt-4">
-        <a
-          href={GITHUB_HOME_URL}
-          {...EXTERNAL_LINK_PROPS}
-          className="rounded-sm underline-offset-2 hover:text-neutral-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          Source and issues on GitHub
-        </a>
-      </p>
+      <div className="guide-dock-chrome hidden lg:mt-auto lg:block lg:border-t lg:border-neutral-200 lg:pt-4">
+        {install ? <InstallCta variant="rail" /> : null}
+        <p className="px-2 text-[11px] text-neutral-500">
+          <a
+            href={GITHUB_HOME_URL}
+            {...EXTERNAL_LINK_PROPS}
+            className="rounded-sm underline-offset-2 hover:text-neutral-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            Source and issues on GitHub
+          </a>
+        </p>
+      </div>
     </nav>
   );
 };
