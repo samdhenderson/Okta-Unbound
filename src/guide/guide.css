@@ -114,7 +114,28 @@
   display: none;
 }
 
+/*
+ * What narrow gets instead (`show/KeysMark.tsx`): the mark alone, building
+ * itself above the headline, on the same left edge the headline holds. It is
+ * the card's own first scene at a fixed centre, not a second animation, so the
+ * two cannot drift apart. Square by its viewBox, so only one axis is set here,
+ * and it is bounded in `vw` as well as `rem` because the screens this appears
+ * on are the narrow ones.
+ */
+.guide-keys-mark {
+  display: block;
+  align-self: start;
+  inline-size: min(56vw, 15rem);
+  block-size: auto;
+  color: var(--color-neutral-900);
+}
+
 @media (width >= 64rem) {
+  /* The card is back, and it draws the mark itself. */
+  .guide-keys-mark {
+    display: none;
+  }
+
   /*
    * Centred on the window, not on the reading column. Every other band is
    * measured from the contents sidebar, because the sidebar is there while they

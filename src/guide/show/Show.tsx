@@ -62,8 +62,14 @@ export interface ShowProps {
    * screen a reader lands on and `card` is the title, which plays when they
    * scroll to it. Given these, the registry headline is the card's to draw, so
    * it is carried here only as the screen's accessible name.
+   *
+   * `mark` is the same title where the card cannot go. The card is landscape;
+   * narrow it is hidden and the headline below is the plain display type it
+   * would have drawn, so the mark stands above that headline and is the part
+   * of the card a phone can hold. Which of the two appears is the
+   * stylesheet's to say, so both are always rendered.
    */
-  opening?: { greeting: React.ReactNode; card: React.ReactNode };
+  opening?: { greeting: React.ReactNode; card: React.ReactNode; mark?: React.ReactNode };
   /** The stage's contents for a beat. */
   children: (beat: number) => React.ReactNode;
 }
@@ -151,6 +157,8 @@ const Show: React.FC<ShowProps> = ({
             className="guide-show guide-show-card flex flex-col justify-center gap-6"
             aria-labelledby={`show-${id}`}
           >
+            {/* Narrow only: the mark building itself above the sentence. */}
+            {opening.mark}
             {/* Wide, the card draws the sentence and this is only its
                 accessible name. Narrow, where the card does not appear, this is
                 the sentence: the plain display type the overture showed before

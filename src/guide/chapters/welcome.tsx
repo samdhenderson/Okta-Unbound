@@ -42,6 +42,7 @@ import { Marker } from '../shell/Callout';
 import Assemble from '../show/Assemble';
 import Headline from '../show/Headline';
 import KeysTitle from '../show/KeysTitle';
+import KeysMark from '../show/KeysMark';
 import { CHAPTERS, chapterById, hashFor } from '../chapters';
 import { IS_HOSTED_GUIDE } from '../host';
 import TabNavigation, { type TabType } from '../../sidepanel/components/TabNavigation';
@@ -299,6 +300,7 @@ const OVERTURE: ShowSpec = {
   opening: {
     greeting: <Greeting />,
     card: <KeysTitle text={WELCOME.headline} passage={LEAD_IN} />,
+    mark: <KeysMark />,
   },
   beats: [
     {

@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  ARRIVAL_RUN,
   CX1,
   CY,
   N,
@@ -13,6 +14,7 @@ import {
   R,
   RUN,
   WORD_X,
+  arrivalAt,
   arrivalPoses,
   cameraAt,
   centreAt,
@@ -188,6 +190,36 @@ describe('keysTitle timeline', () => {
     for (const t of FRAMES) {
       expect(cameraAt(t)).toBeGreaterThanOrEqual(1);
       expect(cameraAt(t)).toBeLessThanOrEqual(1.012);
+    }
+  });
+
+  it("gives the narrow mark the card's own arrival, at the settled centre", () => {
+    // `show/KeysMark` is the card's first scene and nothing else, so what it
+    // draws at `t` has to be what the card draws at `t`, minus the slide left
+    // that only exists because a sentence is coming. Same sweep, same cue,
+    // same easing: one object at two aspect ratios.
+    for (const t of FRAMES.filter((frame) => frame <= ARRIVAL_RUN)) {
+      const mark = arrivalAt(t);
+      const card = arrivalPoses(0, CX1).map((_, id) => posesAt(t)[id]!);
+      expect(mark).toHaveLength(N);
+      for (let id = 0; id < N; id += 1) {
+        // The card's centre at `t`, taken out, leaves the same pose.
+        expect(mark[id]!.x - CX1).toBeCloseTo(card[id]!.x - centreAt(t), 6);
+        expect(mark[id]!.y).toBeCloseTo(card[id]!.y, 6);
+        expect(sameTurn(mark[id]!.deg, card[id]!.deg)).toBe(true);
+      }
+    }
+  });
+
+  it('leaves the narrow mark whole when its run is spent', () => {
+    // The mark has no second half to resolve into: at `ARRIVAL_RUN` the logo
+    // is built, and that pose is the settled one it then holds.
+    const built = arrivalAt(ARRIVAL_RUN);
+    const settled = settledPoses();
+    for (let id = 0; id < N; id += 1) {
+      expect(built[id]!.x).toBeCloseTo(settled[id]!.x, 9);
+      expect(built[id]!.y).toBeCloseTo(settled[id]!.y, 9);
+      expect(sameTurn(built[id]!.deg, settled[id]!.deg)).toBe(true);
     }
   });
 

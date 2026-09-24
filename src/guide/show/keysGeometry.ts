@@ -236,6 +236,23 @@ export function settledPoses(): KeyPose[] {
   return arrivalPoses(0, CX1);
 }
 
+/** Tells the arrival alone takes. The narrow card is spent after this. */
+export const ARRIVAL_RUN = ARRIVE;
+
+/**
+ * The arrival alone, centred where the logo settles: the whole of the narrow
+ * treatment (`show/KeysMark`).
+ *
+ * Same sweep, same cue, same easing as the wide card's first phase, so the two
+ * are one object at two aspect ratios rather than two animations. What portrait
+ * drops is everything the sentence needed: the slide left ({@link centreAt}),
+ * the wordmark, and the railroad that cleared the stage for it. What it keeps
+ * is the part that says the mark builds itself.
+ */
+export function arrivalAt(t: number): KeyPose[] {
+  return arrivalPoses(SWEEP * (1 - ramp(t, BETA_IN, easeOutQuad)), CX1);
+}
+
 /** How far the sentence has arrived at `t`: 1 once it is in place and opaque. */
 export function sentenceAt(t: number): { opacity: number; dx: number } {
   const landed = ramp(t, WORD_IN, easeOutCubic);
