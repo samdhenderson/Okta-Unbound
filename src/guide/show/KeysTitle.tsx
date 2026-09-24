@@ -139,6 +139,12 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
   const measure = useCallback(() => {
     const restEl = refRestRef.current;
     if (!restEl || !rest) return;
+    // Only rendered text has metrics. Below 64rem the whole card is
+    // `display: none` (`guide.css`), and WebKit answers the two calls below on
+    // a subtree with no layout by throwing `IndexSizeError`: an unrendered run
+    // has no addressable characters, so index 1 is out of range. Ask whether
+    // the browser is drawing this before asking it how wide it is.
+    if (!restEl.getClientRects().length) return;
     // Character 0 of the reference run is the word space; the word itself starts
     // at 1, and it is the word that is measured and placed, never the space.
     const width = restEl.getSubStringLength(1, rest.length);
