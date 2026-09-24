@@ -191,11 +191,22 @@ export function useTabRail({
   // Guarded on the key it last scrolled for rather than the dep list alone: `listRef`
   // identity is the caller's to control, and `sliding` schedules an extra render on
   // every selection change, so an unguarded effect fires twice per click.
+  //
+  // Only when the tab is actually clipped by the strip. `scrollIntoView` also
+  // scrolls every scrollable ancestor, the window included, and a strip that is
+  // mounted below the fold (a framed rail in the user guide) would otherwise
+  // drag the page down to itself on mount.
   useEffect(() => {
     const list = listRef.current;
     if (!list || scrolledKeyRef.current === activeKey) return;
     scrolledKeyRef.current = activeKey;
-    findActive(list)?.scrollIntoView?.({
+    const active = findActive(list);
+    if (!active) return;
+    const start = active.offsetLeft;
+    const end = start + active.offsetWidth;
+    const clipped = start < list.scrollLeft || end > list.scrollLeft + list.clientWidth;
+    if (!clipped) return;
+    active.scrollIntoView?.({
       inline: 'nearest',
       block: 'nearest',
       behavior: reducedMotion ? 'auto' : 'smooth',

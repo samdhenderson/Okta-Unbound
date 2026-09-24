@@ -14,6 +14,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import { ProgressProvider } from './contexts/ProgressContext';
+import { WELCOME_SEEN_STORAGE_KEY } from '../shared/storage/welcomeStore';
 
 /** The org the panel resolves; the snapshot is scoped by it. */
 const ORIGIN = 'https://example.okta.com';
@@ -72,7 +73,16 @@ const OKTA_TAB = {
 
 const runtimeSendMessage = vi.fn();
 const tabsSendMessage = vi.fn();
-const storageGet = vi.fn();
+/**
+ * Answers the welcome flag as already seen, so the shell renders instead of the
+ * first-run welcome; every other key gets no answer, as before (callback-style
+ * reads are never invoked, so nothing is restored).
+ */
+const storageGet = vi.fn((keys: unknown) =>
+  keys === WELCOME_SEEN_STORAGE_KEY
+    ? Promise.resolve({ [WELCOME_SEEN_STORAGE_KEY]: true })
+    : undefined,
+);
 const storageSet = vi.fn();
 const storageRemove = vi.fn();
 
@@ -183,8 +193,10 @@ const renderApp = () =>
  * `tablist` on screen, which an unscoped query would ambiguously match.
  */
 async function openTab(uev: ReturnType<typeof userEvent.setup>, label: string) {
+  // `findByRole`, not `getByRole`: the shell renders once the welcome flag has
+  // been read, one microtask after mount, and the rail is not there before that.
   await uev.click(
-    within(screen.getByRole('tablist', { name: 'Main sections' })).getByRole('tab', {
+    within(await screen.findByRole('tablist', { name: 'Main sections' })).getByRole('tab', {
       name: label,
     }),
   );
@@ -360,6 +372,31 @@ describe('App tab lifetime', () => {
     expect(screen.getByLabelText('Select Engineering')).toBeChecked();
   });
 
+  /**
+   * What the shell itself reads on mount, by collection. `groups` is read
+   * twice, several ticks apart: once for the list Home shows and once to
+   * resolve a pasted id.
+   *
+   * The count is the point. Waiting for the first read of each name to land
+   * leaves the second `groups` read free to arrive later and be charged to the
+   * Groups tab, and waiting for a quiet period only moves the race to whichever
+   * machine is slow enough to have a gap wider than the poll. Waiting for the
+   * counts themselves makes the baseline independent of speed, and makes a
+   * change in what boot reads a loud failure rather than a flaky one.
+   */
+  const BOOT_READS = { groups: 2, rules: 1, apps: 1 };
+
+  const readsOf = (name: string) => collectionReads.filter((read) => read === name).length;
+
+  /** Resolve once boot's own reads have all landed, and no more than those. */
+  const bootReadsLanded = async () => {
+    await waitFor(() => {
+      for (const [name, count] of Object.entries(BOOT_READS)) {
+        expect(readsOf(name)).toBe(count);
+      }
+    });
+  };
+
   it('leaves the first tab mounted and does not re-run the Groups cache read on return', async () => {
     const uev = userEvent.setup();
     renderApp();
@@ -367,16 +404,10 @@ describe('App tab lifetime', () => {
     // Home reads the `groups` collection at boot to resolve pasted ids, so the
     // count does not start at zero. Measuring the *delta* isolates the Groups
     // tab's own rehydrate from the shell's.
-    const groupReads = () => collectionReads.filter((name) => name === 'groups').length;
+    const groupReads = () => readsOf('groups');
 
-    // Wait for the shell's own snapshot reads to land before taking a baseline.
-    // Home reads groups, rules and apps once each on mount, and sampling before
-    // those resolve would attribute one of them to the Groups tab.
-    await waitFor(() => {
-      expect(collectionReads).toContain('rules');
-      expect(collectionReads).toContain('apps');
-      expect(collectionReads).toContain('groups');
-    });
+    // Wait for boot's own reads, all of them, before taking a baseline.
+    await bootReadsLanded();
     const beforeGroups = groupReads();
 
     await openTab(uev, 'Groups');

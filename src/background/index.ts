@@ -23,8 +23,17 @@ import { reinjectContentScripts } from './reinjectContentScripts';
 import { syncSnapshot } from './snapshotBridge';
 import { ensureRateLimitThreshold } from './rateLimitThreshold';
 import { startSnapshotScheduler } from './snapshotScheduler';
+import { crossesMinorVersion } from './guideOnUpdate';
+import { openGuide, type GuideEntryChapter } from '../shared/guide';
 
 const log = createLogger('Background');
+
+/** Open a guide chapter without holding up the caller; a failure is logged, not thrown. */
+function openGuideInBackground(chapter: GuideEntryChapter): void {
+  openGuide(chapter).catch((error) => {
+    log.error(`Opening the guide at ${chapter} failed`, error);
+  });
+}
 
 log.info('Service worker started');
 
@@ -462,11 +471,10 @@ chrome.runtime.onInstalled.addListener((details) => {
     chrome.storage.sync.set({
       version,
       operationDelay: 100,
-      // Write-only: nothing reads this key today.
-      defaultView: 'home',
     });
 
     setupAuditRetentionAlarm();
+    openGuideInBackground('welcome');
   }
 
   if (details.reason === 'update') {
@@ -474,6 +482,10 @@ chrome.runtime.onInstalled.addListener((details) => {
     log.info(`Extension updated from ${previousVersion} to ${version}`);
 
     setupAuditRetentionAlarm();
+    // Only a minor or major release has something new to read on the roadmap.
+    if (crossesMinorVersion(previousVersion, version)) {
+      openGuideInBackground('roadmap');
+    }
   }
 
   // An install or update orphans the content script in every already-open Okta

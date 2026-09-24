@@ -96,7 +96,7 @@ describe('TabJumpPalette', () => {
     it('filters to a case-insensitive substring match on the label', async () => {
       renderPalette();
 
-      // Uppercase query, and "or" appears mid-label in both matches — so this
+      // Uppercase query, and "or" appears mid-label in both matches, so this
       // pins case-insensitivity and substring (not prefix) matching at once.
       // (Explorer would be a third match when its feature flag is on.)
       await userEvent.type(field(), 'OR');
@@ -379,9 +379,7 @@ describe('TabJumpPalette entity search', () => {
     renderWithEntities();
 
     // "Engineering" alone does not say where the row goes.
-    expect(
-      screen.getByRole('button', { name: 'Engineering \u2014 open in Groups' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Engineering, open in Groups' })).toBeInTheDocument();
   });
 
   it('walks Down out of the last section row into the first entity row', async () => {
@@ -407,7 +405,7 @@ describe('TabJumpPalette entity search', () => {
     field().focus();
     await userEvent.keyboard('{Enter}');
 
-    // The top row is still a section — Enter must not jump to an entity just
+    // The top row is still a section, so Enter must not jump to an entity just
     // because the org search happened to answer.
     expect(onSelect).toHaveBeenCalledWith('home');
     expect(onEntitySelect).not.toHaveBeenCalled();
@@ -462,7 +460,7 @@ describe('TabJumpPalette entity search', () => {
   it('reports a fruitless search as a search, never as an absence', async () => {
     renderWithEntities({ entityMode: 'results', entityResults: [] });
 
-    // Not "no groups exist" — a 20-row capped search cannot support that claim.
+    // Not "no groups exist": a 20-row capped search cannot support that claim.
     expect(screen.getByText('Nothing in the org matched that search.')).toBeInTheDocument();
   });
 
@@ -486,11 +484,9 @@ describe('TabJumpPalette entity search', () => {
       expect(link.getAttribute('href')).toMatch(/^https:\/\/example\.okta\.com\//);
     }
     // No row claims a destination it cannot reach. Matched on the label the
-    // reachable form sets, not loose text — the Okta link's own title would
+    // reachable form sets, not loose text, since the Okta link's own title would
     // match a laxer regex.
-    expect(rows().some((el) => /\u2014 open in /.test(el.getAttribute('aria-label') ?? ''))).toBe(
-      false,
-    );
+    expect(rows().some((el) => /, open in /.test(el.getAttribute('aria-label') ?? ''))).toBe(false);
   });
 
   it('pushes the query to the resolver while filtering sections synchronously', async () => {
@@ -499,9 +495,73 @@ describe('TabJumpPalette entity search', () => {
 
     await userEvent.type(field(), 'rul');
 
-    // One call per keystroke — debouncing is the resolver's job.
+    // One call per keystroke: debouncing is the resolver's job.
     expect(onEntityQueryChange).toHaveBeenLastCalledWith('rul');
     expect(row('Rules')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Groups$/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('TabJumpPalette commands', () => {
+  const run = vi.fn();
+  const COMMANDS = [
+    { id: 'guide', label: 'Open the user guide', icon: 'book' as const, run },
+    { id: 'feedback', label: 'Send feedback', icon: 'external-link' as const, run: vi.fn() },
+  ];
+
+  it('lists command rows after the sections, under a Commands heading', () => {
+    renderWithEntities({ commands: COMMANDS });
+
+    const all = rows();
+    expect(all[0]).toHaveTextContent('Home');
+    expect(screen.getByText('Commands', { selector: 'li' })).toBeInTheDocument();
+    // Both commands sit below every section and every entity row.
+    expect(all[all.length - 2]).toHaveTextContent('Open the user guide');
+    expect(all[all.length - 1]).toHaveTextContent('Send feedback');
+    expect(announcement()).toHaveTextContent(', 2 results, 2 commands');
+  });
+
+  it('renders no heading and no command rows when commands is omitted', () => {
+    renderPalette();
+
+    expect(screen.queryByText('Commands', { selector: 'li' })).toBeNull();
+    expect(rows()).toHaveLength(TAB_DEFS.length);
+  });
+
+  it('filters commands on the same needle as the sections', async () => {
+    renderPalette({ commands: COMMANDS });
+
+    await userEvent.type(field(), 'feedb');
+
+    expect(rows()).toHaveLength(1);
+    expect(row('Send feedback')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Open the user guide/ })).toBeNull();
+    expect(screen.queryByText('No sections match')).toBeNull();
+  });
+
+  it('runs a command on Enter and closes', async () => {
+    renderPalette({ commands: COMMANDS });
+    await waitFor(() => expect(field()).toHaveFocus());
+
+    // Up from the field wraps to the last row, which is the last command.
+    await userEvent.keyboard('{ArrowUp}');
+    expect(row('Send feedback')).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(row('Open the user guide')).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('runs the top command from the field when the query leaves only commands', async () => {
+    renderPalette({ commands: COMMANDS });
+
+    await userEvent.type(field(), 'guide{Enter}');
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
   });
 });

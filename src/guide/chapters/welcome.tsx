@@ -1,0 +1,389 @@
+/**
+ * @module guide/chapters/welcome
+ * @description The opening chapter: the overture, how to open the panel,
+ * what it is for, and where the rest of the guide goes.
+ *
+ * A bookend chapter, so it carries no status chip. The overture is the one
+ * show with no frame, and it takes two screens. The first is the title alone,
+ * saying what the panel is. The second is the contents, standing on the
+ * canvas as the dock's own rows drawn large, landing one at a time on the
+ * same left edge the title held. Scroll off that screen and those rows travel
+ * to the edge and are the dock (`Dock.formFromRail`), so the nav is never
+ * introduced: it is the thing the reader was just reading, moved.
+ *
+ * Nothing in a frame here wears chrome the panel does not wear: `TabNavigation`
+ * is its own white band closed by a bottom rule, so it is not wrapped in a
+ * card. Every piece is the real component fed local state, under the frame
+ * rule (`docs/guide.md`): nothing here, or anything it imports, reaches the
+ * API, storage, or `chrome`.
+ *
+ * One reader scene shows the rail again, poke-able this time, and shows it
+ * once: `TabNavigation` prints the chord the reader's own keyboard listens
+ * for, so a Mac sees Command K and everything else sees Ctrl K. Two strips
+ * side by side would make the reader work out which of them is theirs, and
+ * the answer is a fact the component already knows. Every figure the copy
+ * quotes (how many seats, which sections have none) is read from the tab
+ * registry, and the contents list from the chapter registry, so neither can
+ * drift from the panel or the dock.
+ *
+ * The scene ties its markers to their legend rows: hovering (or tabbing into)
+ * a marked part of the rail tints its sentence in the legend and halos its
+ * dot, and hovering the sentence rings the rail. The link is local state in
+ * this file, so the shell's `Marker` and `Legend` contracts stay as they are.
+ * Nothing in the tie moves: a ring and a tint, on the instant duration, and
+ * the dot never changes place.
+ */
+import React, { createContext, useContext, useMemo, useState } from 'react';
+import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
+import Band from '../shell/Band';
+import Scene from '../shell/Scene';
+import { Marker } from '../shell/Callout';
+import Assemble from '../show/Assemble';
+import Headline from '../show/Headline';
+import KeysTitle from '../show/KeysTitle';
+import { CHAPTERS, chapterById, hashFor } from '../chapters';
+import TabNavigation, { type TabType } from '../../sidepanel/components/TabNavigation';
+import Icon from '../../sidepanel/components/shared/Icon';
+import { RAIL_TAB_DEFS, TAB_DEFS } from '../../sidepanel/tabs';
+
+const noop = () => {};
+
+/** The seat's visible name, for the readout under the frame. */
+const labelOf = (id: TabType): string => RAIL_TAB_DEFS.find((def) => def.id === id)?.label ?? id;
+
+/** How many seats the rail has. Counted, never typed into the copy. */
+const SEAT_COUNT = RAIL_TAB_DEFS.length;
+
+const NUMBER_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+
+/** `SEAT_COUNT` as a word where a sentence wants one. */
+const seats = (n: number): string => NUMBER_WORD[n] ?? String(n);
+
+/** The same word at the head of a sentence. */
+const opens = (n: number): string => {
+  const word = seats(n);
+  return word.charAt(0).toUpperCase() + word.slice(1);
+};
+
+/** "Explorer, History and Selection", from the registry, in the panel's order. */
+const SEATLESS = TAB_DEFS.filter((def) => def.railHidden).map((def) => def.label);
+const seatlessList =
+  SEATLESS.length > 1
+    ? `${SEATLESS.slice(0, -1).join(', ')} and ${SEATLESS[SEATLESS.length - 1]}`
+    : (SEATLESS[0] ?? '');
+
+/* ------------------------------------------------------------------------ */
+/* The marker-to-legend tie                                                  */
+/* ------------------------------------------------------------------------ */
+
+interface HotState {
+  hot: number | null;
+  setHot: React.Dispatch<React.SetStateAction<number | null>>;
+}
+
+const HotContext = createContext<HotState>({ hot: null, setHot: noop });
+
+/** Holds which marker (by number) the reader is on, for one scene. */
+const HotScope: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [hot, setHot] = useState<number | null>(null);
+  const value = useMemo(() => ({ hot, setHot }), [hot]);
+  return <HotContext.Provider value={value}>{children}</HotContext.Provider>;
+};
+
+/** Pointer and focus handlers that mark `n` hot while the reader is on it. */
+function useHot(n: number) {
+  const { hot, setHot } = useContext(HotContext);
+  return {
+    isHot: hot === n,
+    handlers: {
+      onPointerEnter: () => setHot(n),
+      onPointerLeave: () => setHot((current) => (current === n ? null : current)),
+      onFocus: () => setHot(n),
+      onBlur: (event: React.FocusEvent<HTMLElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setHot((current) => (current === n ? null : current));
+        }
+      },
+    },
+  };
+}
+
+/**
+ * The framed side of the tie. Goes directly inside a `Marker`, so the shell's
+ * dot is its next sibling: when hot, the wrapper rings itself and the dot grows
+ * a halo, both on the instant duration. The dot's place never changes.
+ */
+const HotTarget: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => {
+  const { isHot, handlers } = useHot(n);
+  return (
+    <div
+      data-guide-target={n}
+      data-hot={isHot || undefined}
+      className="ring-primary-highlight ring-offset-1 ring-offset-canvas transition-shadow duration-(--dur-instant) ease-(--ease-standard) data-hot:ring-2 [&+span]:transition-shadow [&+span]:duration-(--dur-instant) [&[data-hot]+span]:ring-4 [&[data-hot]+span]:ring-primary-highlight"
+      {...handlers}
+    >
+      {children}
+    </div>
+  );
+};
+
+/** The legend side of the tie: the sentence tints when its marker is hot. */
+const HotText: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => {
+  const { isHot, handlers } = useHot(n);
+  return (
+    <span
+      data-guide-legend={n}
+      data-hot={isHot || undefined}
+      className="-mx-1.5 -my-0.5 block rounded px-1.5 py-0.5 transition-colors duration-(--dur-instant) ease-(--ease-standard) data-hot:bg-primary-light"
+      {...handlers}
+    >
+      {children}
+    </span>
+  );
+};
+
+/* ------------------------------------------------------------------------ */
+/* The rail scene                                                            */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * The real rail, poke-able, exactly once. Selection lives in the scene so a
+ * reader can click a seat and watch its label unfurl; the palette button goes
+ * nowhere. No `shortcutPlatform`, so the chord printed on that button is the
+ * one this reader's keyboard actually listens for.
+ */
+const Rail: React.FC<{ active: TabType; onChange: (id: TabType) => void }> = ({
+  active,
+  onChange,
+}) => <TabNavigation activeTab={active} onTabChange={onChange} onOpenCommandPalette={noop} />;
+
+/**
+ * One rail, with a readout under it that names the active seat. The readout is
+ * always present and holds its line box, so a click never moves the markers
+ * above it; only its words change, and they rise in on each change.
+ */
+const RailScene: React.FC = () => {
+  const [active, setActive] = useState<TabType>('home');
+  return (
+    <div className="flex flex-col gap-2">
+      <Marker n={1}>
+        <HotTarget n={1}>
+          <Rail active={active} onChange={setActive} />
+        </HotTarget>
+      </Marker>
+      <p className="mt-1 h-5 text-xs leading-5 text-neutral-600" aria-live="polite">
+        <span key={active} className="inline-block animate-rise-in">
+          <span className="font-medium text-neutral-900">{labelOf(active)}</span> is the active
+          seat, so it is the one wearing its name.
+        </span>
+      </p>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------------ */
+/* The overture                                                              */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * The contents, with a screen to themselves. The overture has no frame on
+ * purpose: what it shows is not the product in a box but the guide's own map,
+ * and a reader meeting it for the first time should meet the sections before
+ * the chrome around them.
+ *
+ * This is the dock, before the dock exists: the same rows, the same glyphs,
+ * drawn at 1.4x. Every measurement
+ * below is that multiple of the dock's own: a 28px glyph becomes 40, a 10px
+ * gap becomes 14, a 14px name becomes 20. That is what makes the flight an
+ * identity rather than a cross-fade: when the reader scrolls off this screen
+ * each dock row is animated from the pose of the row here
+ * (`Dock.formFromRail`, which finds them by `data-guide-seat` and matches the
+ * title), so the thing that was being read is the thing that arrives in the
+ * rail. The row here goes at the same instant, because a row is in one place
+ * at a time.
+ *
+ * Hidden from assistive technology, all of it: this is a picture of the
+ * contents, and the contents themselves are a real list of links further
+ * down, with the dock as a second copy. A third would be twelve more tab
+ * stops to the same twelve places.
+ */
+const SEAT = 'flex items-center gap-3.5 py-2';
+
+const GLYPH = 'flex shrink-0 items-center justify-center rounded-lg';
+
+const Contents: React.FC = () => (
+  <div aria-hidden="true">
+    <Assemble as="ul" selector="[data-guide-seat]" className="flex flex-col">
+      {CHAPTERS.map((def) => {
+        // Welcome is the chapter being read, so it wears the tint its dock
+        // row wears. One point of colour in the column, and it is a fact, not
+        // an accent: it says where you are.
+        const current = def.id === 'welcome';
+        return (
+          <li key={def.id} data-guide-tile>
+            <span data-guide-seat={def.title} className={SEAT}>
+              <span
+                data-overture-glyph
+                className={`${GLYPH} h-10 w-10 ${
+                  current ? 'bg-primary-light text-primary-text' : 'text-neutral-500'
+                }`}
+              >
+                <Icon type={def.icon} size="lg" />
+              </span>
+              <span
+                className={`text-xl leading-6 tracking-tight ${
+                  current ? 'font-semibold text-neutral-900' : 'text-neutral-700'
+                }`}
+              >
+                {def.title}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </Assemble>
+  </div>
+);
+
+const WELCOME = chapterById('welcome');
+
+/**
+ * What the card resolves into. The animation takes the sentence apart and leaves
+ * one word standing; this is the paragraph that says what that word means, so it
+ * belongs to the title screen rather than to the band below it, which is about
+ * opening the panel and not about what the panel is.
+ */
+const LEAD_IN = (
+  <p className="text-base leading-7 text-pretty text-neutral-800">
+    Okta Unbound is a side panel that sits beside the Okta admin console. It answers the questions
+    the console makes you work for: why does this person have this, who breaks if I change it, prove
+    it, and now fix it. You never leave the page you are on.
+  </p>
+);
+
+/**
+ * The screen a reader lands on. Type only: a greeting, what the panel is, and
+ * an invitation to scroll. Both sentences come from the registry, so the first
+ * thing a reader is told cannot drift from what the dock and the contents say
+ * about the same chapter.
+ *
+ * It exists so the title card does not open the guide. A card that plays on
+ * arrival is spent before anyone is looking at it; one screen down, it plays
+ * when the reader gets there.
+ */
+const Greeting: React.FC = () => (
+  <div className="flex flex-col gap-8">
+    <p className="guide-eyebrow text-sm text-neutral-600">Okta Unbound user guide</p>
+    <Headline size="hero" text={WELCOME.title} subline={WELCOME.subline} />
+    <p
+      className="guide-subline flex items-center gap-1.5 text-sm text-neutral-500"
+      style={{ '--guide-i': 3 } as React.CSSProperties}
+    >
+      Scroll to begin
+      <Icon type="chevron-down" size="sm" className="shrink-0" />
+    </p>
+  </div>
+);
+
+/**
+ * The overture, across three screens: the greeting, the title card, then the
+ * contents alone. Two beats, and the rows land one at a time once the last
+ * screen is reached, so the cascade happens in front of the reader rather than
+ * a screen above them. Glyph and name travel together, because a row is one
+ * object, the same object that flies to the rail.
+ */
+const OVERTURE: ShowSpec = {
+  hero: true,
+  opening: {
+    greeting: <Greeting />,
+    card: <KeysTitle text={WELCOME.headline} passage={LEAD_IN} />,
+  },
+  beats: [
+    {
+      caption: `Every section of the panel, and every page of this guide. ${opens(SEAT_COUNT)} of them have a seat on the rail.`,
+      hold: 4,
+    },
+    { caption: 'Scroll. They move to the edge and stay with you.' },
+  ],
+  render: () => <Contents />,
+};
+
+/* ------------------------------------------------------------------------ */
+/* The chapter                                                               */
+/* ------------------------------------------------------------------------ */
+
+/** Every chapter after this one, in reading order. */
+const contents = CHAPTERS.filter((def) => def.id !== 'welcome');
+
+const PROSE = 'max-w-(--guide-prose-w) text-sm leading-relaxed text-neutral-700';
+const LEAD = 'max-w-(--guide-prose-w) text-base leading-7 text-neutral-800';
+
+/**
+ * A row in the contents list: title and question on one target, with the
+ * response layer of the shell's prev/next links.
+ */
+const CONTENTS_LINK =
+  'press-subtle -mx-3 flex flex-col gap-0.5 rounded-md px-3 py-2 no-underline transition-colors duration-(--dur-instant) hover:bg-neutral-100 active:bg-neutral-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
+
+const WelcomeChapter: React.FC = () => (
+  <ChapterPage id="welcome" show={OVERTURE}>
+    <Band title="Open the Panel">
+      <p className={LEAD}>
+        Pin the extension from the puzzle-piece menu in the toolbar, then click its icon. Or
+        right-click anywhere on an Okta admin page and choose <strong>Open Okta Unbound</strong>.
+      </p>
+      <p className={PROSE}>
+        The panel reads the Okta admin tab in front of it and stays open while you move between tabs
+        in that window. It works through the session you are already signed in with, so there is no
+        token to paste and nothing of yours is stored.
+      </p>
+    </Band>
+
+    <HotScope>
+      <Scene
+        title="Navigating Unbound"
+        intro="The panel's own rail, live. Click a seat to move the selection, or rest on the number to see what it points at."
+        legend={[
+          {
+            text: (
+              <HotText n={1}>
+                {opens(SEAT_COUNT)} seats, in the order the panel keeps them. The seat you are on
+                unfurls its name and the rest stay down to a glyph, so all {seats(SEAT_COUNT)} still
+                fit when you drag the panel in to 360px.
+              </HotText>
+            ),
+          },
+        ]}
+        outro={
+          <>
+            The button at the trailing end prints the chord your own keyboard listens for, Command K
+            on a Mac and Ctrl K everywhere else. It opens the command palette, which is how you
+            reach {seatlessList}, the sections that keep no seat.
+          </>
+        }
+      >
+        <RailScene />
+      </Scene>
+    </HotScope>
+
+    <Band title="Contents">
+      <p className={PROSE}>
+        One chapter per section, in the order the rail seats them, each built around the one
+        question that section answers. Open any of them now, or take them in order from the
+        contents.
+      </p>
+      <ol className="flex max-w-(--guide-prose-w) flex-col gap-1">
+        {contents.map((def) => (
+          <li key={def.id}>
+            <a href={hashFor(def.id)} className={CONTENTS_LINK}>
+              <span className="text-sm font-medium text-primary">{def.title}</span>
+              <span className="text-sm leading-snug text-neutral-600">{def.question}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </Band>
+  </ChapterPage>
+);
+
+export default WelcomeChapter;

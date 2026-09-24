@@ -15,12 +15,12 @@ const meta = {
         component:
           "⌘K jump-to palette for the side panel's nine top-level sections, and the " +
           'keyboard route to the same destinations the icon rail offers. Sections filter synchronously ' +
-          'on a case-insensitive substring of the label; org entities — groups, apps, rules, ' +
-          'policies, users — are handed in by the `CommandPalette` container on their own ' +
+          'on a case-insensitive substring of the label; org entities (groups, apps, rules, ' +
+          'policies, users) are handed in by the `CommandPalette` container on their own ' +
           'debounced schedule, so a section jump never waits on an org search.\n\n' +
           'Navigation is roving focus, not a combobox: Down leaves the field for the first ' +
           'result, Up/Down move within one flat row list (Up off the top returns to the ' +
-          'field), Enter or Space activates, Escape closes. Every entity prop is optional — ' +
+          'field), Enter or Space activates, Escape closes. Every entity prop is optional: ' +
           'omit them and this is the sections-only palette, which is why these stories mock ' +
           'nothing.',
       },
@@ -29,8 +29,8 @@ const meta = {
   argTypes: {
     isOpen: { description: 'When false the palette closes and leaves the accessible tree.' },
     onClose: { description: 'Invoked on Escape, overlay click, close button, and after a pick.' },
-    activeTab: { description: 'The section on screen — marked `aria-current="page"`.' },
-    onSelect: { description: "Called with the chosen section id — the icon rail's own handler." },
+    activeTab: { description: 'The section on screen, marked `aria-current="page"`.' },
+    onSelect: { description: "Called with the chosen section id: the icon rail's own handler." },
   },
   args: {
     isOpen: true,
@@ -67,15 +67,16 @@ export const Filtered: Story = {
     await userEvent.type(field, 'or');
 
     // Named, not just counted: a bare count rots the moment a section is added.
-    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('3 sections'));
+    // Explorer also matches, but it is withheld from this build by `FEATURE_FLAGS`,
+    // so the palette never lists it.
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('2 sections'));
     await expect(canvas.getByRole('button', { name: /Export/ })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: /Explorer/ })).toBeVisible();
     await expect(canvas.getByRole('button', { name: /History/ })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /Groups/ })).not.toBeInTheDocument();
   },
 };
 
-/** No section matches — the shared `EmptyState`, not a blank panel. */
+/** No section matches: the shared `EmptyState`, not a blank panel. */
 export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -104,13 +105,9 @@ export const WithEntityResults: Story = {
     const canvas = within(canvasElement);
 
     await expect(canvas.getByRole('button', { name: /^Home/ })).toBeVisible();
-    await expect(
-      canvas.getByRole('button', { name: 'Engineering — open in Groups' }),
-    ).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Salesforce — open in Apps' })).toBeVisible();
-    await expect(
-      canvas.getByRole('button', { name: 'Ada Lovelace — open in Users' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Engineering, open in Groups' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Salesforce, open in Apps' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Ada Lovelace, open in Users' })).toBeVisible();
 
     // A heading is separated structurally, not textually: it is the one `<li>`
     // in the list holding no control at all.
@@ -137,13 +134,11 @@ export const EntitySearching: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // Held across a refining search rather than emptied mid-word.
-    await expect(
-      canvas.getByRole('button', { name: 'Engineering — open in Groups' }),
-    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Engineering, open in Groups' })).toBeVisible();
   },
 };
 
-/** The org search failed — a `danger` banner, not a list that reads as "nothing". */
+/** The org search failed: a `danger` banner, not a list that reads as "nothing". */
 export const EntityError: Story = {
   args: {
     onEntityQueryChange: fn(),
@@ -191,9 +186,8 @@ export const BelowMinChars: Story = {
     // this asserts the empty state and calls it "sections still filter".
     await userEvent.type(field, 'ex');
 
-    // Sections still filter instantly at two characters — only the org search waits.
+    // Sections still filter instantly at two characters; only the org search waits.
     await expect(canvas.getByRole('button', { name: /^Export/ })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: /^Explorer/ })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /^Home/ })).not.toBeInTheDocument();
     await expect(canvas.getByText('Type 3 characters to search the org.')).toBeVisible();
   },
@@ -213,8 +207,8 @@ export const UnreachableKind: Story = {
     const canvas = within(canvasElement);
 
     // The whole row becomes the link, rather than a link nested inside the row's
-    // button — which is a `nested-interactive` violation axe caught here.
-    const link = canvas.getByRole('link', { name: 'Engineering — open in Okta' });
+    // button, which is a `nested-interactive` violation axe caught here.
+    const link = canvas.getByRole('link', { name: 'Engineering, open in Okta' });
     await expect(link).toHaveAttribute(
       'href',
       'https://example.okta.com/admin/group/00gFAKE0000000000001',
@@ -240,6 +234,29 @@ export const KeyboardNavigation: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(args.onSelect).toHaveBeenCalledTimes(1);
     await expect(args.onClose).toHaveBeenCalled();
+  },
+};
+
+/** Commands sit below every section under their own heading, and Enter runs one. */
+export const WithCommands: Story = {
+  args: {
+    commands: [
+      { id: 'guide', label: 'Open the user guide', icon: 'book', run: fn() },
+      { id: 'feedback', label: 'Send feedback', icon: 'external-link', run: fn() },
+    ],
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole('searchbox', { name: 'Search sections' });
+
+    await expect(canvas.getByText('Commands')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Open the user guide' })).toBeVisible();
+
+    await userEvent.type(field, 'guide{Enter}');
+
+    await expect(args.commands?.[0].run).toHaveBeenCalledTimes(1);
+    await expect(args.onClose).toHaveBeenCalled();
+    await expect(args.onSelect).not.toHaveBeenCalled();
   },
 };
 

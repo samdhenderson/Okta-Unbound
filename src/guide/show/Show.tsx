@@ -1,0 +1,186 @@
+/**
+ * @module guide/show/Show
+ * @description The opening band of a chapter: a headline, and the panel on a
+ * lit stage stepping through a scripted sequence of poses.
+ *
+ * A show is the chapter's header. The words come from the registry
+ * (`chapters.ts`), so a chapter cannot mislabel itself; the chapter supplies
+ * only its beats and a render function from beat index to the stage's
+ * contents. `useShowPlayer` starts the sequence when the stage is in view and
+ * every no-motion path lands on the last beat, so the final pose is also the
+ * still.
+ *
+ * The band is one screen and the frame is fitted to it (`FitBox`), so a
+ * reader never scrolls through a frame to reach the rest of the product.
+ *
+ * A show with no `stageLabel` has no frame at all, and takes two screens
+ * instead of one: the title alone, then the pieces alone, each a snap point,
+ * each fitted by the same `FitBox` a framed show uses. The welcome overture
+ * is that shape, because the thing it shows is the guide's own contents
+ * rather than the product in a box, and contents deserve a screen.
+ *
+ * The overture takes a third, by passing `opening`: a greeting screen the
+ * reader lands on, and then the title card. The title is worth watching, and a
+ * reader who lands on it has already spent it, so the greeting goes first and
+ * the card plays when it is scrolled to.
+ *
+ * Under the stage one caption names what the current beat shows; it swaps
+ * with a rise-in on each beat so the reader can follow without reading the
+ * frame. It is not a live region: nothing here answers an action of the
+ * reader's, and the prose below says the same things in full.
+ * `data-show-state` is for stories: a play waits for `done` before it looks.
+ */
+import React from 'react';
+import { chapterById, type ChapterId } from '../chapters';
+import { standingOf } from '../status';
+import FitBox from '../shell/FitBox';
+import Stage from '../shell/Stage';
+import StatusChip from '../shell/StatusChip';
+import Headline from './Headline';
+import { useShowPlayer } from './useShowPlayer';
+
+/** One pose in a show. */
+export interface Beat {
+  /** One line under the stage while this beat is up. */
+  caption: string;
+  /** How long this beat rests, as a multiple of `--dur-tell`. Default 2. */
+  hold?: number;
+}
+
+export interface ShowProps {
+  id: ChapterId;
+  /** The poses, in order. The last one is the still. */
+  beats: ReadonlyArray<Beat>;
+  /** Strip label on the stage, e.g. "Users". Omitted: no frame, one column. */
+  stageLabel?: string;
+  /** A floor for the frame, so a beat that opens a modal has room. */
+  minHeight?: number;
+  /** The overture uses the larger display size. */
+  hero?: boolean;
+  /**
+   * The overture's two extra screens, frameless shows only. `greeting` is the
+   * screen a reader lands on and `card` is the title, which plays when they
+   * scroll to it. Given these, the registry headline is the card's to draw, so
+   * it is carried here only as the screen's accessible name.
+   */
+  opening?: { greeting: React.ReactNode; card: React.ReactNode };
+  /** The stage's contents for a beat. */
+  children: (beat: number) => React.ReactNode;
+}
+
+const Show: React.FC<ShowProps> = ({
+  id,
+  beats,
+  stageLabel,
+  minHeight,
+  hero,
+  opening,
+  children,
+}) => {
+  const def = chapterById(id);
+  const standing = standingOf(id);
+  const {
+    beat,
+    state,
+    ref: watch,
+  } = useShowPlayer(
+    beats.length,
+    beats.map((b) => b.hold),
+  );
+  const caption = beats[beat]?.caption ?? '';
+
+  const words = (
+    <div className="flex min-w-0 flex-col justify-center gap-6">
+      <p className="guide-eyebrow flex flex-wrap items-center gap-3 text-sm text-neutral-600">
+        <span>{def.title}</span>
+        {standing ? <StatusChip status={standing.status} /> : null}
+      </p>
+      <Headline
+        id={`show-${id}`}
+        size={hero ? 'hero' : 'chapter'}
+        text={def.headline}
+        subline={def.subline}
+      />
+    </div>
+  );
+
+  const line = (
+    <p className="guide-caption h-6 text-sm leading-6 text-neutral-600" data-testid="guide-caption">
+      <span key={beat} className="inline-block animate-rise-in">
+        {caption}
+      </span>
+    </p>
+  );
+
+  // One frame, or none. The frameless shape is the welcome overture's: two
+  // screens, the title and then the pieces.
+  return stageLabel ? (
+    <section
+      className="guide-show grid gap-10 lg:grid-cols-12 lg:items-stretch lg:gap-12"
+      aria-labelledby={`show-${id}`}
+      data-show-state={state}
+    >
+      <div className="flex min-w-0 flex-col justify-center lg:col-span-5">{words}</div>
+      <div className="flex min-h-0 min-w-0 flex-col items-stretch gap-4 lg:col-span-7">
+        <FitBox className="guide-stage-lens min-h-0 flex-1">
+          <Stage label={stageLabel} minHeight={minHeight} lit stageRef={watch}>
+            {children(beat)}
+          </Stage>
+        </FitBox>
+        <div className="flex justify-center">{line}</div>
+      </div>
+    </section>
+  ) : (
+    // Frameless, and in two screens rather than one. The title takes the
+    // first on its own, nothing to read but the sentence, and the pieces take
+    // the second whole, with the caption under them. Both are snap
+    // points, so the reader gets each as a screen and the pieces are never
+    // half a page away from the words that introduced them. Both hold the
+    // same left edge, so scrolling between them moves the content down the
+    // page without moving it across.
+    <>
+      {opening ? (
+        <>
+          {/* A plain div, not a section: the greeting is the chapter opening
+              rather than a region of its own, and a second landmark named for
+              the chapter would collide with the one the contents carry. */}
+          <div className="guide-show flex flex-col justify-center">
+            <div className="max-w-(--guide-prose-w)">{opening.greeting}</div>
+          </div>
+          <section
+            className="guide-show guide-show-card flex flex-col justify-center gap-6"
+            aria-labelledby={`show-${id}`}
+          >
+            {/* Wide, the card draws the sentence and this is only its
+                accessible name. Narrow, where the card does not appear, this is
+                the sentence: the plain display type the overture showed before
+                the card existed. */}
+            <h2
+              id={`show-${id}`}
+              className="text-4xl font-semibold leading-none tracking-tight text-balance text-neutral-900 sm:text-5xl lg:sr-only"
+            >
+              {def.headline}
+            </h2>
+            {opening.card}
+          </section>
+        </>
+      ) : (
+        <section className="guide-show flex flex-col justify-center" aria-labelledby={`show-${id}`}>
+          <div className="max-w-(--guide-prose-w)">{words}</div>
+        </section>
+      )}
+      <section
+        className="guide-show guide-show-pieces flex flex-col justify-center gap-6"
+        aria-label={def.title}
+        data-show-state={state}
+      >
+        <FitBox align="start" className="min-h-0 w-full flex-1">
+          <div ref={watch}>{children(beat)}</div>
+        </FitBox>
+        {line}
+      </section>
+    </>
+  );
+};
+
+export default Show;

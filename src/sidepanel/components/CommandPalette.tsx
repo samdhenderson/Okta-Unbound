@@ -14,7 +14,7 @@
  * {@link module:sidepanel/contexts/OrgEntityIndexContext}'s `enabled`.
  */
 import React, { useCallback, useMemo } from 'react';
-import TabJumpPalette, { type SectionMeta } from './TabJumpPalette';
+import TabJumpPalette, { type CommandRow, type SectionMeta } from './TabJumpPalette';
 import { useOktaApi } from '../hooks/useOktaApi';
 import { useEntitySearchSources } from '../hooks/useEntitySearchSources';
 import { useJumpResolver, JUMP_SEARCH_MIN_CHARS, type JumpKind } from '../hooks/useJumpResolver';
@@ -37,6 +37,10 @@ export interface CommandPaletteProps {
   isOpen: boolean;
   /** Close the palette. Typically `useCommandPalette().close`. */
   onClose: () => void;
+  /** Open the user guide in a new tab. Rendered as a command row. */
+  onOpenGuide: () => void;
+  /** Bring the first-run welcome back. Rendered as a command row. */
+  onShowWelcome: () => void;
   /** The section currently on screen. */
   activeTab: TabType;
   /** Jump to a section — the same handler the icon rail uses. */
@@ -51,6 +55,8 @@ export interface CommandPaletteProps {
 const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
   onClose,
+  onOpenGuide,
+  onShowWelcome,
   activeTab,
   onSelect,
   targetTabId,
@@ -109,6 +115,21 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
     [index],
   );
 
+  // The verbs with no destination, listed after the sections. Memoized on the
+  // handlers so the palette's row list keeps its identity between renders.
+  const commands = useMemo<ReadonlyArray<CommandRow>>(
+    () => [
+      { id: 'open-guide', label: 'Open the user guide', icon: 'book', run: onOpenGuide },
+      {
+        id: 'show-welcome',
+        label: 'Show the welcome screen again',
+        icon: 'sparkles',
+        run: onShowWelcome,
+      },
+    ],
+    [onOpenGuide, onShowWelcome],
+  );
+
   return (
     <TabJumpPalette
       isOpen={isOpen}
@@ -122,6 +143,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
       onEntitySelect={handleEntitySelect}
       canReach={canReach}
       sectionMeta={sectionMeta}
+      commands={commands}
       oktaOrigin={oktaOrigin}
       entityMinChars={JUMP_SEARCH_MIN_CHARS}
     />

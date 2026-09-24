@@ -6,17 +6,20 @@
  * {@link module:sidepanel/hooks/useCommandPalette}, which owns the one global
  * listener), type a few letters, press Enter. It searches two things at once:
  *
- * - **Sections** — the entries in {@link module:sidepanel/tabs}. A fixed, tiny,
+ * - **Sections**: the entries in {@link module:sidepanel/tabs}. A fixed, tiny,
  *   local list, so it filters on every keystroke and costs nothing.
- * - **Entities** — groups, apps, rules, policies and users in the connected org.
+ * - **Entities**: groups, apps, rules, policies and users in the connected org.
  *   Debounced and paid for, driven by
  *   {@link module:sidepanel/hooks/useJumpResolver} through this component's
  *   optional entity props. A section jump must not get slower because the org is
  *   also being searched, so only one of the two halves waits.
+ * - **Commands**, when the container hands any in: verbs with no destination, such
+ *   as opening the user guide. Listed last, filtered on the same needle as the
+ *   sections, and ordinary rows to the keyboard model.
  *
  * This component is **presentational**: it renders what it is handed and owns no
  * data ({@link module:sidepanel/components/CommandPalette} owns the hooks), which
- * is why every entity prop is optional — with none supplied this is a
+ * is why every entity prop is optional: with none supplied this is a
  * sections-only palette.
  *
  * **One flat list, rendered as sections.** Section headings are a render-time
@@ -25,8 +28,8 @@
  * reverse. A heading cannot land in the roving order because that order *is* the
  * flat array, which holds rows only.
  *
- * **Roving focus, not a combobox.** Roving focus — Down out of the input, Up/Down
- * between results, Enter to activate — puts real focus on a real `<button>`, is
+ * **Roving focus, not a combobox.** Roving focus (Down out of the input, Up/Down
+ * between results, Enter to activate) puts real focus on a real `<button>`, is
  * axe-clean, and fits what activating a row here does: it navigates and closes,
  * and nothing cares where the caret was.
  *
@@ -113,6 +116,8 @@ interface TabJumpPaletteProps {
   canReach?: (kind: JumpKind) => boolean;
   /** Per-kind provenance, for the section headings. See {@link SectionMeta}. */
   sectionMeta?: Partial<Record<JumpKind, SectionMeta>>;
+  /** Command rows, listed after the sections. Omit for a sections-only palette. */
+  commands?: ReadonlyArray<CommandRow>;
   /** Org origin, for the Okta links an unreachable kind falls back to. */
   oktaOrigin?: string | null;
   /**
@@ -122,7 +127,22 @@ interface TabJumpPaletteProps {
   entityMinChars?: number;
 }
 
-/** One section row — a top-level destination from the rail. */
+/**
+ * One command row: a verb with no destination, such as opening the user
+ * guide. Listed after the sections, filtered by label the same way.
+ */
+export interface CommandRow {
+  /** Stable id, for keys and tests. */
+  id: string;
+  /** Visible, searchable text. */
+  label: string;
+  /** Glyph from the shared {@link Icon} registry. */
+  icon: IconType;
+  /** What pressing the row does. The palette closes itself afterwards. */
+  run: () => void;
+}
+
+/** One section row: a top-level destination from the rail. */
 interface SectionRow {
   /** Stable id handed back to {@link TabJumpPaletteProps.onSelect}. */
   id: TabType;
@@ -135,7 +155,11 @@ interface SectionRow {
 /** What one row in the flat list is, so the keyboard model can stay index-based. */
 type FlatRow =
   | { type: 'section'; row: SectionRow }
-  | { type: 'entity'; row: JumpResult; heading: string | null };
+  | { type: 'entity'; row: JumpResult; heading: string | null }
+  | { type: 'command'; row: CommandRow; heading: string | null };
+
+/** The heading over the command rows, when any survive the filter. */
+const COMMANDS_HEADING = 'Commands';
 
 /**
  * The palette's one-word provenance mark for a section heading, or `null` when there
@@ -168,6 +192,7 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
   onEntitySelect,
   canReach,
   sectionMeta,
+  commands,
   oktaOrigin,
   entityMinChars = 3,
 }) => {
@@ -183,12 +208,20 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
   const searchesEntities = onEntityQueryChange !== undefined;
   const isSearching = entityMode === 'searching' || entityMode === 'resolving';
 
+  const needle = query.trim().toLowerCase();
+
   const sectionRows = useMemo<SectionRow[]>(() => {
-    const needle = query.trim().toLowerCase();
     const all = TAB_DEFS.map(({ id, label, icon }) => ({ id, label, icon }));
     if (!needle) return all;
     return all.filter((result) => result.label.toLowerCase().includes(needle));
-  }, [query]);
+  }, [needle]);
+
+  // Commands filter on the same needle as sections: a local list, free on every keystroke.
+  const commandRows = useMemo<ReadonlyArray<CommandRow>>(() => {
+    if (!commands) return [];
+    if (!needle) return commands;
+    return commands.filter((command) => command.label.toLowerCase().includes(needle));
+  }, [commands, needle]);
 
   // Held across a refining search: while the resolver is busy, the rows from the
   // previous settle stay on screen, so the list does not empty mid-word and replay its
@@ -200,21 +233,26 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
   // `rowRefs`, wrapping and Enter-takes-the-top all stay plain index arithmetic.
   const flatRows = useMemo<FlatRow[]>(() => {
     const rows: FlatRow[] = sectionRows.map((row) => ({ type: 'section' as const, row }));
-    if (!showEntities || !entityResults) return rows;
-    for (const { kind, heading } of SECTION_ORDER) {
-      const forKind = entityResults.filter((result) => result.kind === kind);
-      forKind.forEach((row, index) => {
-        // The heading rides on the first row of its run, so a section boundary
-        // is derivable from the flat array rather than tracked beside it.
-        rows.push({ type: 'entity', row, heading: index === 0 ? heading : null });
-      });
+    if (showEntities && entityResults) {
+      for (const { kind, heading } of SECTION_ORDER) {
+        const forKind = entityResults.filter((result) => result.kind === kind);
+        forKind.forEach((row, index) => {
+          // The heading rides on the first row of its run, so a section boundary
+          // is derivable from the flat array rather than tracked beside it.
+          rows.push({ type: 'entity', row, heading: index === 0 ? heading : null });
+        });
+      }
     }
+    // Commands come last: a verb with no destination sits below every place to go.
+    commandRows.forEach((row, index) => {
+      rows.push({ type: 'command', row, heading: index === 0 ? COMMANDS_HEADING : null });
+    });
     return rows;
-  }, [sectionRows, entityResults, showEntities]);
+  }, [sectionRows, entityResults, showEntities, commandRows]);
 
   // Every open starts from a clean palette. Adjusted during render rather than in an
   // effect, so the first committed frame of a re-opened palette shows the unfiltered
-  // list — never the previous session's query for one frame.
+  // list, never the previous session's query for one frame.
   if (prevOpen !== isOpen) {
     setPrevOpen(isOpen);
     if (isOpen) {
@@ -223,7 +261,7 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
     }
   }
 
-  // Put the caret in the search field on open — deferred by a tick, on purpose.
+  // Put the caret in the search field on open, deferred by a tick, on purpose.
   // `Modal` focuses its own header close button from a passive effect, and a child's
   // effects (and React's `autoFocus`) all run *before* its parent's, so focusing
   // synchronously here would lose that race. `TabJumpPalette.test.tsx` pins the
@@ -250,12 +288,21 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
     [onEntitySelect, onClose],
   );
 
+  const handleCommand = useCallback(
+    (command: CommandRow) => {
+      command.run();
+      onClose();
+    },
+    [onClose],
+  );
+
   const activateRow = useCallback(
     (entry: FlatRow) => {
       if (entry.type === 'section') handleSelect(entry.row.id);
+      else if (entry.type === 'command') handleCommand(entry.row);
       else handleEntitySelect(entry.row);
     },
-    [handleSelect, handleEntitySelect],
+    [handleSelect, handleEntitySelect, handleCommand],
   );
 
   /** Move roving focus to `index`, wrapping at both ends. No-op with no results. */
@@ -304,7 +351,7 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       // Up off the top of the list returns to the field, so the query is always
-      // one key away — the roving model's replacement for a combobox's
+      // one key away, the roving model's replacement for a combobox's
       // never-leaves-the-input focus.
       if (index === 0) {
         setActiveIndex(0);
@@ -315,7 +362,7 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
     }
   };
 
-  const entityCount = showEntities ? flatRows.length - sectionRows.length : 0;
+  const entityCount = showEntities ? flatRows.length - sectionRows.length - commandRows.length : 0;
   const trimmedLength = query.trim().length;
   const belowFloor = searchesEntities && trimmedLength > 0 && trimmedLength < entityMinChars;
   const foundNothing =
@@ -342,6 +389,8 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
       <p role="status" className="sr-only">
         {sectionRows.length} {sectionRows.length === 1 ? 'section' : 'sections'} available
         {entityCount > 0 && `, ${entityCount} ${entityCount === 1 ? 'result' : 'results'}`}
+        {commandRows.length > 0 &&
+          `, ${commandRows.length} ${commandRows.length === 1 ? 'command' : 'commands'}`}
         {isSearching && ', searching'}
         {entityError && ', search failed'}
       </p>
@@ -360,7 +409,7 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
         />
       ) : (
         // `.rise-in-stagger` steps its direct children 24ms apart, capped at the
-        // 8th by pure CSS `:nth-child` — no index prop reaches a row.
+        // 8th by pure CSS `:nth-child`; no index prop reaches a row.
         <ul className="mt-3 rise-in-stagger">
           {flatRows.map((entry, index) => {
             const rowRef = (element: HTMLElement | null) => {
@@ -383,6 +432,28 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
                     onKeyDown={(event) => handleRowKeyDown(event, index)}
                   />
                 </li>
+              );
+            }
+
+            if (entry.type === 'command') {
+              return (
+                <React.Fragment key={`command:${entry.row.id}`}>
+                  {entry.heading && (
+                    <li className="mt-3 mb-1 px-(--sp-row-x) text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      {entry.heading}
+                    </li>
+                  )}
+                  <li>
+                    <PaletteRow
+                      icon={entry.row.icon}
+                      label={entry.row.label}
+                      tabIndex={tabIndex}
+                      rowRef={rowRef}
+                      onClick={() => handleCommand(entry.row)}
+                      onKeyDown={(event) => handleRowKeyDown(event, index)}
+                    />
+                  </li>
+                </React.Fragment>
               );
             }
 
@@ -424,9 +495,9 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
                     onKeyDown={(event) => handleRowKeyDown(event, index)}
                     ariaLabel={
                       reachable
-                        ? `${row.name} — open in ${destinationLabel(row.kind)}`
+                        ? `${row.name}, open in ${destinationLabel(row.kind)}`
                         : href
-                          ? `${row.name} — open in Okta`
+                          ? `${row.name}, open in Okta`
                           : undefined
                     }
                   />
@@ -441,11 +512,12 @@ const TabJumpPalette: React.FC<TabJumpPaletteProps> = ({
           the empty case for the whole panel, and two stacked read as a broken dialog. */}
       {belowFloor && (
         <p className="mt-3 text-xs text-neutral-500">
-          Type {entityMinChars} characters to search the org.
+          Type {entityMinChars} {entityMinChars === 1 ? 'character' : 'characters'} to search the
+          org.
         </p>
       )}
       {foundNothing && (
-        // Never "no users match" — that asserts an absence a 20-row capped
+        // Never "no users match": that asserts an absence a 20-row capped
         // search cannot support. Say what actually happened.
         <p className="mt-3 text-xs text-neutral-500">Nothing in the org matched that search.</p>
       )}

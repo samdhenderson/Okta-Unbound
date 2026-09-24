@@ -34,6 +34,8 @@ import TabNavigation from './components/TabNavigation';
 import TabPanel from './components/TabPanel';
 import CommandPalette from './components/CommandPalette';
 import { useCommandPalette } from './hooks/useCommandPalette';
+import { useWelcomeGate } from './hooks/useWelcomeGate';
+import WelcomeView from './components/welcome/WelcomeView';
 import { migrateLegacyTabId, type TabType } from './tabs';
 import { FEATURE_FLAGS } from './featureFlags';
 import HomeTab from './components/HomeTab';
@@ -121,6 +123,10 @@ const App: React.FC = () => {
   // every tab is mounted at once, so a `window` listener registered inside a tab
   // would fire once per mounted tab.
   const jumpPalette = useCommandPalette();
+
+  // The first-run welcome. Three-valued: while the flag is still being read the
+  // shell area renders nothing, so neither the welcome nor the rail flashes.
+  const welcome = useWelcomeGate();
 
   // The panel's one page-context engine: one tab lookup, one `getOktaOrigin`, one
   // entity probe and one connection latch per navigation, feeding both the
@@ -405,41 +411,53 @@ const App: React.FC = () => {
           targetTabId={tabContext.targetTabId ?? null}
           enabled={activeTab === 'home' || jumpPalette.isOpen}
         >
+          {/* The welcome stands in for the whole shell until it is dismissed, and
+          nothing stands in for it while the flag is still being read. */}
+          {welcome.state === 'unseen' && (
+            <WelcomeView
+              connectionStatus={connectionStatus}
+              oktaOrigin={tabContext.oktaOrigin}
+              onOpenGuide={welcome.openGuide}
+              onDismiss={welcome.dismiss}
+            />
+          )}
+
           {/* The shell does not scroll: it is a full-height flex column holding the
           top chrome and, below it, the one scroller. The scrollbar therefore starts
           where the content does, rather than claiming ~15px beside `ContextBar` and
           the tab rail. */}
-          <div className="flex flex-col h-screen overflow-hidden bg-canvas">
-            <ContextBar
-              pageType={page.pageType}
-              entityName={entityName}
-              connectionStatus={connectionStatus}
-              isLoading={isLoading}
-              error={error}
-              onRefresh={handleRefresh}
-              refreshSubjectName={refreshSubjectName}
-              onReconnect={handleReconnect}
-              handoff={handoff.offer}
-              onAcceptHandoff={handoff.accept}
-              onDismissHandoff={handoff.dismiss}
-              onOpenSelection={handleOpenSelection}
-            />
+          {welcome.state === 'seen' && (
+            <div className="flex flex-col h-screen overflow-hidden bg-canvas">
+              <ContextBar
+                pageType={page.pageType}
+                entityName={entityName}
+                connectionStatus={connectionStatus}
+                isLoading={isLoading}
+                error={error}
+                onRefresh={handleRefresh}
+                refreshSubjectName={refreshSubjectName}
+                onReconnect={handleReconnect}
+                handoff={handoff.offer}
+                onAcceptHandoff={handoff.accept}
+                onDismissHandoff={handoff.dismiss}
+                onOpenSelection={handleOpenSelection}
+              />
 
-            {/* One statement, once, for a fact that belongs to the connection
+              {/* One statement, once, for a fact that belongs to the connection
               rather than to any one surface. It sits beside `ContextBar` because
               that is where the connection is already described (`D-007b`). */}
-            <SessionExpiryNotice targetTabId={tabContext.targetTabId ?? null} />
+              <SessionExpiryNotice targetTabId={tabContext.targetTabId ?? null} />
 
-            {/* The rail's trailing ⌘K button is the only visible route to the two
+              {/* The rail's trailing ⌘K button is the only visible route to the two
               rail-hidden sections, so it opens the same palette state the chord
               toggles — `open`, not a second `useCommandPalette()`. */}
-            <TabNavigation
-              activeTab={activeTab}
-              onTabChange={handleTabChange}
-              onOpenCommandPalette={jumpPalette.open}
-            />
+              <TabNavigation
+                activeTab={activeTab}
+                onTabChange={handleTabChange}
+                onOpenCommandPalette={jumpPalette.open}
+              />
 
-            {/* `flex-1 min-h-0` + `overflow-y-auto` make *this* div the scroller, not
+              {/* `flex-1 min-h-0` + `overflow-y-auto` make *this* div the scroller, not
             the document and not the shell — every root-scrolling tab shares it,
             which is why each `TabPanel` needs the ref to preserve its own offset
             across a tab switch. `min-h-0` because a flex item's default
@@ -451,139 +469,140 @@ const App: React.FC = () => {
             back, which un-pins the header — an oscillation for anyone scrolling
             slowly. Every height change in this scroller is driven by scroll position,
             so there is nothing for anchoring to protect. */}
-            {/* The bottom reserve is the `ActivityBar`'s own measured height, published
+              {/* The bottom reserve is the `ActivityBar`'s own measured height, published
             as `--activity-h` (the mechanism `PageHeader` uses for `--header-h`). The
             bar is `fixed`, so without a reserve it paints over the last rung of every
             list. The 36px fallback is the condensed bar's height — what the variable
             resolves to without a `ResizeObserver` (jsdom), and the state the bar boots
             into elsewhere. */}
-            <div
-              ref={scrollRootRef}
-              data-testid="app-scroll-root"
-              className="flex flex-col flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] pb-[var(--activity-h,36px)]"
-            >
-              {/* Each tab mounts on first activation and is hidden — never unmounted —
+              <div
+                ref={scrollRootRef}
+                data-testid="app-scroll-root"
+                className="flex flex-col flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] pb-[var(--activity-h,36px)]"
+              >
+                {/* Each tab mounts on first activation and is hidden — never unmounted —
               thereafter, so its local state survives leaving the tab. */}
-              {renderTabPanel('home', (isActive) => (
-                <HomeTab
-                  isActive={isActive}
-                  targetTabId={tabContext.targetTabId ?? null}
-                  oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                  onOpenListView={handleOpenListView}
-                  onOpenTab={handleOpenTab}
-                  onScanGroupMfa={(id) => handleNavigateToGroup(id, 'insights')}
-                />
-              ))}
-              {renderTabPanel('rules', (isActive) => (
-                <RulesTab
-                  isActive={isActive}
-                  targetTabId={tabContext.targetTabId ?? undefined}
-                  currentGroupId={tabContext.currentGroupId}
-                  oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                  selectedRuleId={selectedRuleId}
-                  onRuleSelected={() => setSelectedRuleId(null)}
-                  onNavigateToGroup={handleNavigateToGroup}
-                  onExportRules={handleExportRules}
-                  scrollRootRef={scrollRootRef}
-                  listView={viewFor(listViewRequest, 'rules')}
-                  onListViewConsumed={clearListViewRequest}
-                />
-              ))}
-              {renderTabPanel('users', (isActive) => (
-                <UsersTab
-                  isActive={isActive}
-                  targetTabId={tabContext.targetTabId ?? undefined}
-                  currentGroupId={tabContext.currentGroupId}
-                  selectedUserId={selectedUserId}
-                  onUserSelected={() => setSelectedUserId(null)}
-                />
-              ))}
-              {renderTabPanel('groups', (isActive) => (
-                <GroupsTab
-                  isActive={isActive}
-                  // The rung's list scrolls this, not a box of its own, so the
-                  // offset that survives a push into a group's detail view lives
-                  // here.
-                  scrollRootRef={scrollRootRef}
-                  targetTabId={tabContext.targetTabId ?? null}
-                  oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                  onNavigateToRule={handleNavigateToRule}
-                  selectedGroupId={groupNav?.id ?? null}
-                  selectedGroupPane={groupNav?.pane}
-                  onGroupSelected={() => setGroupNav(null)}
-                  // The descriptor-driven Export Engine route. Without it the
-                  // drilled-in group's "Export members" greys itself out.
-                  onExportGroup={handleExportGroup}
-                  listView={viewFor(listViewRequest, 'groups')}
-                  onListViewConsumed={clearListViewRequest}
-                />
-              ))}
-              {renderTabPanel('apps', (isActive) => (
-                <AppsTab
-                  isActive={isActive}
-                  targetTabId={tabContext.targetTabId ?? null}
-                  oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                  listView={viewFor(listViewRequest, 'apps')}
-                  onListViewConsumed={clearListViewRequest}
-                  selectedAppId={selectedAppId}
-                  onAppSelected={() => setSelectedAppId(null)}
-                />
-              ))}
-              {renderTabPanel('policies', (isActive) => (
-                <AuthPoliciesTab
-                  isActive={isActive}
-                  targetTabId={tabContext.targetTabId ?? undefined}
-                  oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                  selectedPolicyId={selectedPolicyId}
-                  onPolicySelected={() => setSelectedPolicyId(null)}
-                />
-              ))}
-              {renderTabPanel('export', (isActive) => (
-                <ExportTab
-                  isActive={isActive}
-                  targetTabId={tabContext.targetTabId ?? undefined}
-                  oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                  exportRequest={exportRequest}
-                  onExportRequestConsumed={() => setExportRequest(null)}
-                />
-              ))}
-              {FEATURE_FLAGS.explorer &&
-                renderTabPanel('explorer', (isActive) => (
-                  <ApiExplorerTab
+                {renderTabPanel('home', (isActive) => (
+                  <HomeTab
                     isActive={isActive}
                     targetTabId={tabContext.targetTabId ?? null}
                     oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                    tabEntity={tabEntity}
+                    onOpenListView={handleOpenListView}
+                    onOpenTab={handleOpenTab}
+                    onScanGroupMfa={(id) => handleNavigateToGroup(id, 'insights')}
                   />
                 ))}
-              {renderTabPanel('history', (isActive) => (
-                <div
-                  className="tab-content active"
-                  style={{ fontFamily: 'var(--font-primary)', padding: 0 }}
-                >
-                  <PageHeader title="Audit Log" subtitle="View history of actions performed" />
-                  <div className="max-w-7xl mx-auto px-6 py-6">
-                    <AuditLogViewer
+                {renderTabPanel('rules', (isActive) => (
+                  <RulesTab
+                    isActive={isActive}
+                    targetTabId={tabContext.targetTabId ?? undefined}
+                    currentGroupId={tabContext.currentGroupId}
+                    oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                    selectedRuleId={selectedRuleId}
+                    onRuleSelected={() => setSelectedRuleId(null)}
+                    onNavigateToGroup={handleNavigateToGroup}
+                    onExportRules={handleExportRules}
+                    scrollRootRef={scrollRootRef}
+                    listView={viewFor(listViewRequest, 'rules')}
+                    onListViewConsumed={clearListViewRequest}
+                  />
+                ))}
+                {renderTabPanel('users', (isActive) => (
+                  <UsersTab
+                    isActive={isActive}
+                    targetTabId={tabContext.targetTabId ?? undefined}
+                    currentGroupId={tabContext.currentGroupId}
+                    selectedUserId={selectedUserId}
+                    onUserSelected={() => setSelectedUserId(null)}
+                  />
+                ))}
+                {renderTabPanel('groups', (isActive) => (
+                  <GroupsTab
+                    isActive={isActive}
+                    // The rung's list scrolls this, not a box of its own, so the
+                    // offset that survives a push into a group's detail view lives
+                    // here.
+                    scrollRootRef={scrollRootRef}
+                    targetTabId={tabContext.targetTabId ?? null}
+                    oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                    onNavigateToRule={handleNavigateToRule}
+                    selectedGroupId={groupNav?.id ?? null}
+                    selectedGroupPane={groupNav?.pane}
+                    onGroupSelected={() => setGroupNav(null)}
+                    // The descriptor-driven Export Engine route. Without it the
+                    // drilled-in group's "Export members" greys itself out.
+                    onExportGroup={handleExportGroup}
+                    listView={viewFor(listViewRequest, 'groups')}
+                    onListViewConsumed={clearListViewRequest}
+                  />
+                ))}
+                {renderTabPanel('apps', (isActive) => (
+                  <AppsTab
+                    isActive={isActive}
+                    targetTabId={tabContext.targetTabId ?? null}
+                    oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                    listView={viewFor(listViewRequest, 'apps')}
+                    onListViewConsumed={clearListViewRequest}
+                    selectedAppId={selectedAppId}
+                    onAppSelected={() => setSelectedAppId(null)}
+                  />
+                ))}
+                {renderTabPanel('policies', (isActive) => (
+                  <AuthPoliciesTab
+                    isActive={isActive}
+                    targetTabId={tabContext.targetTabId ?? undefined}
+                    oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                    selectedPolicyId={selectedPolicyId}
+                    onPolicySelected={() => setSelectedPolicyId(null)}
+                  />
+                ))}
+                {renderTabPanel('export', (isActive) => (
+                  <ExportTab
+                    isActive={isActive}
+                    targetTabId={tabContext.targetTabId ?? undefined}
+                    oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                    exportRequest={exportRequest}
+                    onExportRequestConsumed={() => setExportRequest(null)}
+                  />
+                ))}
+                {FEATURE_FLAGS.explorer &&
+                  renderTabPanel('explorer', (isActive) => (
+                    <ApiExplorerTab
                       isActive={isActive}
                       targetTabId={tabContext.targetTabId ?? null}
+                      oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                      tabEntity={tabEntity}
                     />
+                  ))}
+                {renderTabPanel('history', (isActive) => (
+                  <div
+                    className="tab-content active"
+                    style={{ fontFamily: 'var(--font-primary)', padding: 0 }}
+                  >
+                    <PageHeader title="Audit Log" subtitle="View history of actions performed" />
+                    <div className="max-w-7xl mx-auto px-6 py-6">
+                      <AuditLogViewer
+                        isActive={isActive}
+                        targetTabId={tabContext.targetTabId ?? null}
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
-              {/* Rail-hidden, like Explorer and History — but reached from
+                ))}
+                {/* Rail-hidden, like Explorer and History — but reached from
                 `ContextBar`'s Selection count as well as ⌘K, because the count is
                 the thing that tells you there is anything here (ADR-0005). */}
-              {renderTabPanel('selection', (isActive) => (
-                <SelectionTab
-                  isActive={isActive}
-                  oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                  targetTabId={tabContext.targetTabId ?? null}
-                />
-              ))}
+                {renderTabPanel('selection', (isActive) => (
+                  <SelectionTab
+                    isActive={isActive}
+                    oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                    targetTabId={tabContext.targetTabId ?? null}
+                  />
+                ))}
 
-              <ActivityBar />
+                <ActivityBar />
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Rendered outside the scroll root: it is a viewport-fixed overlay, not
           part of any tab's scrollable content. Selecting a result goes through
@@ -591,6 +610,8 @@ const App: React.FC = () => {
           <CommandPalette
             isOpen={jumpPalette.isOpen}
             onClose={jumpPalette.close}
+            onOpenGuide={welcome.openGuide}
+            onShowWelcome={welcome.showAgain}
             activeTab={activeTab}
             onSelect={handleTabChange}
             targetTabId={tabContext.targetTabId ?? null}

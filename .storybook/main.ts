@@ -3,6 +3,10 @@ import path from 'path';
 import { fileURLToPath } from 'node:url';
 import type { PluginOption } from 'vite';
 
+/** `optimizeDeps.entries` is a string or a list of them; normalise to a list. */
+const toList = (entries: string | string[] | undefined): string[] | undefined =>
+  entries === undefined ? undefined : Array.isArray(entries) ? entries : [entries];
+
 const configDir =
   typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
 
@@ -92,7 +96,23 @@ const config: StorybookConfig = {
     // `react-dom` (added to Modal.tsx in #68) was failing ActionBar.stories.tsx, a
     // file that imports neither it nor Modal. Including them here settles the
     // optimizer before the suite runs.
+    //
+    // `entries` is the general form of the same fix, and the reason the list
+    // above should never need another hand-added name. The patterns are absolute
+    // because a relative one is resolved against Vite's `root`, which under the
+    // browser runner is not this directory. Vite's scanner crawls
+    // these files and everything they import before the server starts serving,
+    // so every bare specifier the stories can reach is bundled during the
+    // initial crawl rather than discovered from a request. Without it the scan
+    // entry under Vitest browser mode is the tester HTML, which imports no story
+    // at all, so each new runtime dependency anyone adds to a component becomes
+    // the next run's random bystander failure.
     viteConfig.optimizeDeps = viteConfig.optimizeDeps ?? {};
+    viteConfig.optimizeDeps.entries = [
+      ...(toList(viteConfig.optimizeDeps.entries) ?? []),
+      path.resolve(configDir, 'preview.tsx'),
+      path.resolve(configDir, '../src/**/*.stories.@(ts|tsx)'),
+    ];
     viteConfig.optimizeDeps.include = [
       ...(viteConfig.optimizeDeps.include ?? []),
       'zod',

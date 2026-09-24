@@ -4,7 +4,7 @@
  *
  * The reader says what they want, and every fact on the tab either arrives free,
  * arrives in one list request, or is a button. This component composes and does not
- * fetch: it owns the wiring — which searchers exist, where a result goes — and
+ * fetch: it owns the wiring (which searchers exist, where a result goes) and
  * delegates behaviour to {@link module:sidepanel/hooks/useJumpResolver} and the
  * request cost to the shell's
  * {@link module:sidepanel/contexts/OrgEntityIndexContext}, which the ⌘K palette
@@ -15,7 +15,7 @@
  * exempt: a pasted id is always resolved, and an unreachable one still gets an
  * "Open in Okta" route.
  *
- * `useHomeReports` owns no sync ladder — `useOrgFigures` owns the single top-up Home
+ * `useHomeReports` owns no sync ladder; `useOrgFigures` owns the single top-up Home
  * is allowed to spend per mount, and a second consumer would double it. Home has no
  * `PageHeader`: a header here could only say "Home", so the jump bar is the first
  * thing in the scroller.
@@ -25,6 +25,7 @@ import JumpBar from './home/JumpBar';
 import WorkingSet from './home/WorkingSet';
 import OrgSnapshotCard from './home/OrgSnapshotCard';
 import ReportsCard from './home/ReportsCard';
+import GuideLinkRow from './home/GuideLinkRow';
 import { useOktaApi } from '../hooks/useOktaApi';
 import { useWorkingSet } from '../hooks/useWorkingSet';
 import { useOrgFigures } from '../hooks/useOrgFigures';
@@ -37,6 +38,7 @@ import { useOrgEntityIndex } from '../contexts/OrgEntityIndexContext';
 import { navigationTarget } from './home/jumpDestinations';
 import type { WorkingSetRef } from '../../shared/storage/workingSetStore';
 import type { ListViewRequest, ListViewTab } from '../listViewRequest';
+import { openGuide } from '../../shared/guide';
 
 /** Props for {@link HomeTab}. */
 export interface HomeTabProps {
@@ -50,14 +52,14 @@ export interface HomeTabProps {
   /** Okta org origin, for deep links and for scoping the org snapshot. */
   oktaOrigin?: string | null;
   /**
-   * Open a list tab with one filter already applied — what the org card's
+   * Open a list tab with one filter already applied: what the org card's
    * sub-counts do. See {@link module:sidepanel/listViewRequest}.
    */
   onOpenListView: (request: ListViewRequest) => void;
-  /** Open a list tab unfiltered — what an org card headline does. */
+  /** Open a list tab unfiltered: what an org card headline does. */
   onOpenTab: (tab: ListViewTab) => void;
   /**
-   * Open a group's Insights pane with its MFA-coverage scan armed and un-run —
+   * Open a group's Insights pane with its MFA-coverage scan armed and un-run:
    * where the reports card's launcher sends a chosen group.
    *
    * A prop rather than a `navigateTo` call: the navigation context addresses
@@ -68,7 +70,7 @@ export interface HomeTabProps {
 }
 
 /**
- * The kinds Home's jump bar fans out over — two, not the five the ⌘K palette
+ * The kinds Home's jump bar fans out over: two, not the five the ⌘K palette
  * searches, because every kind added here is another endpoint queried per settle.
  * Module-level because {@link module:sidepanel/hooks/useEntitySearchSources}
  * memoizes on this reference; an inline literal would re-issue the fan-out every
@@ -162,6 +164,8 @@ const HomeTab: React.FC<HomeTabProps> = ({
           groupChoicesStatus={groupChoicesStatus}
           onScanGroupMfa={onScanGroupMfa}
         />
+
+        <GuideLinkRow onOpenGuide={() => void openGuide('welcome')} />
       </div>
     </div>
   );

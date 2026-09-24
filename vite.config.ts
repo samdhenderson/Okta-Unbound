@@ -17,4 +17,12 @@ export default defineConfig({
       '@': '/src',
     },
   },
+  build: {
+    rollupOptions: {
+      // The user guide is a second extension page with no manifest entry
+      // (it is reached through `chrome.runtime.getURL`, never declared), so it
+      // is listed here for crxjs to bundle alongside the manifest's own pages.
+      input: { guide: 'src/guide/index.html' },
+    },
+  },
 });
