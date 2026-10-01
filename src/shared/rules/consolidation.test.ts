@@ -8,7 +8,8 @@ import {
   buildConsolidatedRulePayload,
   consolidatedRuleName,
   unionTargetGroups,
-  normalizeExpression,
+  mergeIdentityKey,
+  haveIdenticalConditions,
   findMergeableRuleGroups,
   CONSOLIDATED_SUFFIX,
   MAX_RULE_NAME_LENGTH,
@@ -77,13 +78,93 @@ describe('buildConsolidatedRulePayload', () => {
   });
 });
 
-describe('normalizeExpression', () => {
-  it('collapses whitespace and lower-cases', () => {
+/** A rule with the given expression and `conditions.people`, for identity tests. */
+function withConditions(
+  id: string,
+  value: string,
+  people?: NonNullable<OktaGroupRule['conditions']>['people'],
+): OktaGroupRule {
+  return rule({ id, conditions: { expression: { value, type: 't' }, people } });
+}
+
+describe('mergeIdentityKey', () => {
+  it('ignores whitespace, which the parse tree does not carry', () => {
+    expect(mergeIdentityKey(withConditions('a', 'user.dept=="X"'))).toBe(
+      mergeIdentityKey(withConditions('b', '  user.dept  ==  "X" ')),
+    );
+  });
+
+  it('keeps the case of string literals, which Okta compares case-sensitively', () => {
+    expect(mergeIdentityKey(withConditions('a', 'user.dept == "Sales"'))).not.toBe(
+      mergeIdentityKey(withConditions('b', 'user.dept == "sales"')),
+    );
+  });
+
+  it('keeps the case of attribute names', () => {
+    expect(mergeIdentityKey(withConditions('a', 'user.Dept == "X"'))).not.toBe(
+      mergeIdentityKey(withConditions('b', 'user.dept == "X"')),
+    );
+  });
+
+  it('separates rules whose excluded users, excluded groups or included groups differ', () => {
+    const base = mergeIdentityKey(withConditions('a', 'user.dept == "X"'));
+    for (const people of [
+      { users: { exclude: ['00uFAKE1'] } },
+      { groups: { exclude: ['00gFAKE1'] } },
+      { groups: { include: ['00gFAKE1'] } },
+    ]) {
+      expect(mergeIdentityKey(withConditions('b', 'user.dept == "X"', people))).not.toBe(base);
+    }
+  });
+
+  it('treats exclusion lists as sets, so order never separates two rules', () => {
     expect(
-      normalizeExpression(
-        rule({ conditions: { expression: { value: '  User.Dept == "X" ', type: 't' } } }),
+      mergeIdentityKey(
+        withConditions('a', 'user.dept == "X"', { users: { exclude: ['00uFAKE1', '00uFAKE2'] } }),
       ),
-    ).toBe('user.dept == "x"');
+    ).toBe(
+      mergeIdentityKey(
+        withConditions('b', 'user.dept == "X"', { users: { exclude: ['00uFAKE2', '00uFAKE1'] } }),
+      ),
+    );
+  });
+
+  it('compares an expression the parser rejects as its exact text', () => {
+    expect(mergeIdentityKey(withConditions('a', 'user.dept == (('))).toBe(
+      mergeIdentityKey(withConditions('b', ' user.dept == (( ')),
+    );
+    expect(mergeIdentityKey(withConditions('a', 'user.dept == (('))).not.toBe(
+      mergeIdentityKey(withConditions('b', 'user.dept ==  ((')),
+    );
+  });
+
+  it('has no key for a rule with no expression', () => {
+    expect(mergeIdentityKey(withConditions('a', '   '))).toBeNull();
+  });
+});
+
+describe('haveIdenticalConditions', () => {
+  it('holds when every rule shares one key', () => {
+    expect(
+      haveIdenticalConditions([
+        withConditions('a', 'user.dept == "X"'),
+        withConditions('b', 'user.dept=="X"'),
+      ]),
+    ).toBe(true);
+  });
+
+  it('fails when one rule excludes someone the others do not', () => {
+    expect(
+      haveIdenticalConditions([
+        withConditions('a', 'user.dept == "X"'),
+        withConditions('b', 'user.dept == "X"', { users: { exclude: ['00uFAKE1'] } }),
+      ]),
+    ).toBe(false);
+  });
+
+  it('fails for no rules and for rules with no expression', () => {
+    expect(haveIdenticalConditions([])).toBe(false);
+    expect(haveIdenticalConditions([withConditions('a', ''), withConditions('b', '')])).toBe(false);
   });
 });
 
@@ -98,6 +179,32 @@ describe('findMergeableRuleGroups', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0].rules.map((r) => r.id)).toEqual(['a', 'b']);
     expect(groups[0].unionGroupIds).toEqual(['g1', 'g2']);
+  });
+
+  it('does not cluster rules whose expressions match but whose exclusions differ', () => {
+    // Merging these would copy the first rule's conditions onto the second rule's
+    // groups, adding the user it excludes to them.
+    const rules = [
+      withConditions('a', 'user.dept == "X"'),
+      withConditions('b', 'user.dept == "X"', { users: { exclude: ['00uFAKE1'] } }),
+    ];
+    expect(findMergeableRuleGroups(rules)).toEqual([]);
+  });
+
+  it('does not cluster rules whose string literals differ only in case', () => {
+    const rules = [
+      withConditions('a', 'user.dept == "Sales"'),
+      withConditions('b', 'user.dept == "sales"'),
+    ];
+    expect(findMergeableRuleGroups(rules)).toEqual([]);
+  });
+
+  it('shows the shared expression verbatim, not normalised', () => {
+    const rules = [
+      withConditions('a', ' user.Dept == "Sales" '),
+      withConditions('b', 'user.Dept=="Sales"'),
+    ];
+    expect(findMergeableRuleGroups(rules)[0].expression).toBe('user.Dept == "Sales"');
   });
 
   it('ignores single rules and empty expressions', () => {

@@ -3,7 +3,7 @@
  * @description Drives the rule-consolidation flow.
  *
  * Okta only sets a rule's target groups at creation, so both supported operations —
- * "add a target group" and "merge identical-expression rules" — reduce to the same safe
+ * "add a target group" and "merge identical-condition rules" — reduce to the same safe
  * sequence: create a replacement rule carrying the union of target groups, activate it
  * if any source was active, and only then retire (delete) the sources. If create or
  * activate fails, no source is touched.
@@ -34,6 +34,7 @@ import { auditStore } from '../../shared/storage/auditStore';
 import {
   buildConsolidatedRulePayload,
   consolidatedRuleName,
+  haveIdenticalConditions,
   unionTargetGroups,
 } from '../../shared/rules/consolidation';
 import { createLogger } from '../../shared/utils/logger';
@@ -111,8 +112,13 @@ export interface UseRuleConsolidationReturn {
   openAddTarget: (rule: FormattedRule) => void;
   /** Choose the group to add (add-target flow), computing the preview. */
   chooseGroup: (groupId: string, groupName: string) => void;
-  /** Open the "merge identical rules" flow for a cluster (base + all sources). */
-  openMerge: (baseRuleId: string, cluster: RetireRuleRef[], unionGroupIds: string[]) => void;
+  /**
+   * Open the "merge identical rules" flow for a cluster (base + all sources).
+   * Re-reads every member raw and refuses — before any write — unless all of them
+   * still share identical conditions; the union of target groups comes from
+   * those fresh reads, not from the list the cluster was detected in.
+   */
+  openMerge: (baseRuleId: string, cluster: RetireRuleRef[]) => void;
   /** Execute the previewed consolidation. */
   execute: () => Promise<void>;
   /** Close + reset. */
@@ -133,6 +139,7 @@ export function useRuleConsolidation({
     activateGroupRule,
     deactivateGroupRule,
     getCurrentUser,
+    runOperation,
   } = api;
   const { actorNotice, noteActor, dismissActorNotice } = useActorNotice();
 
@@ -187,38 +194,61 @@ export function useRuleConsolidation({
   );
 
   const openMerge = useCallback(
-    (baseRuleId: string, cluster: RetireRuleRef[], unionGroupIds: string[]) => {
+    (baseRuleId: string, cluster: RetireRuleRef[]) => {
       setPhase('loading');
       setPreview(null);
       setResult(null);
       setError(null);
-      getRawGroupRule(baseRuleId)
-        .then((raw) => {
-          if (!raw) {
-            setError('Could not load the primary rule to merge.');
-            setPhase('error');
-            return;
-          }
-          setBaseRule(raw);
-          setPreview({
-            mode: 'merge',
-            baseName: raw.name,
-            resultingName: consolidatedRuleName(raw.name),
-            resultingGroupIds: unionGroupIds,
-            addedGroupIds: [],
-            addedGroupNames: [],
-            retireRules: cluster,
-            willActivate: cluster.some((r) => r.status === 'ACTIVE'),
-          });
-          setPhase('preview');
-        })
-        .catch((err) => {
-          log.error('Failed to load primary rule:', err);
-          setError(err instanceof Error ? err.message : 'Failed to load rule');
-          setPhase('error');
+      const loadAndVerify = async () => {
+        const raws = new Map<string, OktaGroupRule>();
+        await runOperation('Re-read rules before merge', cluster, async (ref) => {
+          const raw = await getRawGroupRule(ref.id);
+          if (raw) raws.set(ref.id, raw);
         });
+        const sources = cluster.flatMap((ref) => raws.get(ref.id) ?? []);
+        const unread = cluster.length - sources.length;
+        const base = raws.get(baseRuleId);
+        if (unread > 0 || !base) {
+          setError(
+            unread > 0
+              ? `Could not load ${unread} of the ${cluster.length} rules to merge, so nothing was changed.`
+              : 'The primary rule is not part of this set, so nothing was changed.',
+          );
+          setPhase('error');
+          return;
+        }
+        // The list these rules were clustered from carries no `people.groups.include`
+        // and may be stale; only the fresh raw reads decide whether merging is safe.
+        if (!haveIdenticalConditions(sources)) {
+          setError(
+            'These rules no longer share an identical condition and the same exclusions, so merging them would change who is matched. Nothing was changed.',
+          );
+          setPhase('error');
+          return;
+        }
+        const resultingGroupIds = [
+          ...new Set(sources.flatMap((raw) => raw.actions?.assignUserToGroups?.groupIds ?? [])),
+        ];
+        setBaseRule(base);
+        setPreview({
+          mode: 'merge',
+          baseName: base.name,
+          resultingName: consolidatedRuleName(base.name),
+          resultingGroupIds,
+          addedGroupIds: [],
+          addedGroupNames: [],
+          retireRules: sources.map((raw) => ({ id: raw.id, name: raw.name, status: raw.status })),
+          willActivate: sources.some((raw) => raw.status === 'ACTIVE'),
+        });
+        setPhase('preview');
+      };
+      loadAndVerify().catch((err) => {
+        log.error('Failed to load the rules to merge:', err);
+        setError(err instanceof Error ? err.message : 'Failed to load rule');
+        setPhase('error');
+      });
     },
-    [getRawGroupRule],
+    [getRawGroupRule, runOperation],
   );
 
   const execute = useCallback(async () => {

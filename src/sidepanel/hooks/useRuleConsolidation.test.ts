@@ -35,6 +35,12 @@ const api = {
   activateGroupRule: vi.fn(),
   deactivateGroupRule: vi.fn(),
   getCurrentUser: vi.fn(),
+  // A passthrough: runs each item's task in order, as the facade's scheduler path would.
+  runOperation: vi.fn(
+    async <T>(_name: string, items: T[], task: (item: T, index: number) => Promise<unknown>) => {
+      for (const [index, item] of items.entries()) await task(item, index);
+    },
+  ),
 };
 
 vi.mock('./useOktaApi', () => ({
@@ -66,7 +72,7 @@ async function runMerge() {
   );
 
   act(() => {
-    result.current.openMerge('r1', cluster, ['g1', 'g2']);
+    result.current.openMerge('r1', cluster);
   });
   await waitFor(() => expect(result.current.phase).toBe('preview'));
 
@@ -149,7 +155,7 @@ describe('useRuleConsolidation write ordering', () => {
       }),
     );
     act(() => {
-      result.current.openMerge('r1', cluster, ['g1', 'g2']);
+      result.current.openMerge('r1', cluster);
     });
     await waitFor(() => expect(result.current.phase).toBe('preview'));
     await act(async () => {
@@ -172,7 +178,7 @@ describe('useRuleConsolidation write ordering', () => {
       }),
     );
     act(() => {
-      result.current.openMerge('r1', cluster, ['g1', 'g2']);
+      result.current.openMerge('r1', cluster);
     });
     await waitFor(() => expect(result.current.phase).toBe('preview'));
     await act(async () => {
@@ -222,5 +228,93 @@ describe('useRuleConsolidation actor-unavailable notice', () => {
       result.current.close();
     });
     expect(result.current.actorNotice).toBeNull();
+  });
+});
+
+describe('useRuleConsolidation merge gate', () => {
+  /*
+    The cluster a merge is opened with was detected on the formatted list, which
+    carries no `people.groups.include` and may be stale. The gate re-reads every
+    member raw and refuses before any write unless all of them still share
+    identical conditions.
+  */
+  const pair: RetireRuleRef[] = [
+    { id: 'r1', name: 'Eng', status: 'ACTIVE' },
+    { id: 'r2', name: 'Eng too', status: 'ACTIVE' },
+  ];
+  const second: OktaGroupRule = {
+    ...rawRule,
+    id: 'r2',
+    name: 'Eng too',
+    actions: { assignUserToGroups: { groupIds: ['g2'] } },
+  };
+
+  function openPair() {
+    const hook = renderHook(() =>
+      useRuleConsolidation({
+        targetTabId: 1,
+        reload: vi.fn().mockResolvedValue(undefined),
+        onError: vi.fn(),
+      }),
+    );
+    act(() => {
+      hook.result.current.openMerge('r1', pair);
+    });
+    return hook.result;
+  }
+
+  it('previews the union of target groups from the fresh reads', async () => {
+    api.getRawGroupRule.mockImplementation(async (id: string) => (id === 'r2' ? second : rawRule));
+
+    const result = openPair();
+    await waitFor(() => expect(result.current.phase).toBe('preview'));
+
+    expect(api.runOperation).toHaveBeenCalledTimes(1);
+    expect(api.getRawGroupRule).toHaveBeenCalledTimes(2);
+    expect(result.current.preview?.resultingGroupIds).toEqual(['g1', 'g2']);
+  });
+
+  it('refuses, writing nothing, when a member now excludes someone the others do not', async () => {
+    const excluding: OktaGroupRule = {
+      ...second,
+      conditions: { ...rawRule.conditions, people: { users: { exclude: ['00uFAKE1'] } } },
+    };
+    api.getRawGroupRule.mockImplementation(async (id: string) =>
+      id === 'r2' ? excluding : rawRule,
+    );
+
+    const result = openPair();
+    await waitFor(() => expect(result.current.phase).toBe('error'));
+
+    expect(result.current.preview).toBeNull();
+    expect(result.current.error).toMatch(/would change who is matched/);
+    expect(api.createGroupRule).not.toHaveBeenCalled();
+    expect(api.deleteGroupRule).not.toHaveBeenCalled();
+  });
+
+  it('refuses when a member includes a group the others do not', async () => {
+    const including: OktaGroupRule = {
+      ...second,
+      conditions: { ...rawRule.conditions, people: { groups: { include: ['00gFAKE1'] } } },
+    };
+    api.getRawGroupRule.mockImplementation(async (id: string) =>
+      id === 'r2' ? including : rawRule,
+    );
+
+    const result = openPair();
+    await waitFor(() => expect(result.current.phase).toBe('error'));
+    expect(api.createGroupRule).not.toHaveBeenCalled();
+  });
+
+  it('refuses, naming the count, when a member cannot be read', async () => {
+    api.getRawGroupRule.mockImplementation(async (id: string) => (id === 'r2' ? null : rawRule));
+
+    const result = openPair();
+    await waitFor(() => expect(result.current.phase).toBe('error'));
+
+    expect(result.current.error).toBe(
+      'Could not load 1 of the 2 rules to merge, so nothing was changed.',
+    );
+    expect(api.createGroupRule).not.toHaveBeenCalled();
   });
 });

@@ -3,9 +3,9 @@
  * @description The Rules rung's duplicate-condition panel: rule sets that can be
  * safely merged, opened from the strip's *Duplicates (N)* verb.
  *
- * Rules that share a match expression but target different groups are redundant
- * — they consolidate into one rule carrying the union of their target groups
- * with no change to who is matched.
+ * Rules that share identical conditions — match expression and exclusions — but
+ * target different groups are redundant: they consolidate into one rule carrying
+ * the union of their target groups with no change to who is matched.
  *
  * Each set expands to reveal the shared condition and its member rules, each
  * with a "View" link that scrolls to the rule's card. Merging opens a preview
@@ -22,7 +22,7 @@ import type { MergeableRuleGroup } from '../../../shared/rules/consolidation';
 import type { OktaGroupRule } from '../../../shared/types';
 
 interface RulesDuplicatesPanelProps {
-  /** Clusters of identical-expression rules (2+ each). */
+  /** Clusters of identical-condition rules (2+ each). */
   clusters: MergeableRuleGroup[];
   /** Start merging a cluster (opens the non-destructive preview wizard). */
   onMerge: (cluster: MergeableRuleGroup) => void;
@@ -154,13 +154,14 @@ const RulesDuplicatesPanel: React.FC<RulesDuplicatesPanelProps> = ({
         {clusters.length} set{clusters.length === 1 ? '' : 's'} of duplicate-condition rules
       </h3>
       <p className="mt-0.5 text-xs text-neutral-600">
-        Each set below shares an identical condition. Merging one folds its rules into a single rule
-        carrying the union of their target groups — no change to who is matched.
+        Each set below shares an identical condition and the same exclusions. Merging one folds its
+        rules into a single rule carrying the union of their target groups — no change to who is
+        matched.
       </p>
       <ul className="mt-(--sp-card) space-y-(--sp-rung)">
         {clusters.map((cluster) => (
           <MergeClusterRow
-            key={cluster.expression}
+            key={cluster.rules[0].id}
             cluster={cluster}
             onMerge={onMerge}
             onFocusRule={onFocusRule}

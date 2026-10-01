@@ -212,8 +212,10 @@ const RulesTab: React.FC<RulesTabProps> = ({
     onError: handleError,
   });
 
-  // Detect rules that share an identical condition (mergeable). FormattedRule
-  // carries the expression + target groups the detector needs.
+  // Detect rules that share identical conditions (mergeable). FormattedRule carries
+  // the expression, exclusions and target groups the detector needs; it does not
+  // carry `people.groups.include`, so this list is a candidate set — the merge
+  // re-reads every member raw and re-checks before it writes (`openMerge`).
   const mergeableClusters = React.useMemo<MergeableRuleGroup[]>(
     () =>
       findMergeableRuleGroups(
@@ -226,7 +228,13 @@ const RulesTab: React.FC<RulesTabProps> = ({
               type: 'group_rule',
               created: r.created,
               lastUpdated: r.lastUpdated,
-              conditions: { expression: { value: r.conditionExpression || '', type: '' } },
+              conditions: {
+                expression: { value: r.conditionExpression || '', type: '' },
+                people: {
+                  users: { exclude: r.excludedUserIds ?? [] },
+                  groups: { exclude: r.excludedGroupIds ?? [] },
+                },
+              },
               actions: { assignUserToGroups: { groupIds: r.groupIds } },
             }) as OktaGroupRule,
         ),
@@ -238,7 +246,6 @@ const RulesTab: React.FC<RulesTabProps> = ({
     consolidation.openMerge(
       cluster.rules[0].id,
       cluster.rules.map((r) => ({ id: r.id, name: r.name, status: r.status })),
-      cluster.unionGroupIds,
     );
   };
 
