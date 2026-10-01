@@ -182,7 +182,10 @@ arrive as they are scrolled to. The kit is `src/guide/show/`:
 
 ### The title card
 
-`show/KeysTitle.tsx` draws the overture's title: the mark as 18 keys, arriving
+`show/KeysTitle.tsx` draws the overture's title, with `show/keysFrame.ts` for
+the part of the arithmetic that is the guide's rather than the handoff's (which
+part of the film's space a given window sees, how large a film unit may be
+drawn, and where the passage goes under it): the mark as 18 keys, arriving
 as a track that descends the right of the logo's place and is taken up one key
 at a time by the right spoke as the circle rolls, then leaving as a railroad the
 circle sheds from its bottom spoke. `show/keysGeometry.ts` is the arithmetic,
@@ -191,7 +194,7 @@ the piece's source of truth; its README states the three invariants
 (18 keys always, track pitch equal to the circle's arc pitch, no rotation at
 join or detach) and `keysGeometry.test.ts` pins all three.
 
-Four things about it are guide decisions rather than the handoff's:
+Five things about it are guide decisions rather than the handoff's:
 
 - **It is the one clock driven piece here.** A roll has to be sampled
   continuously, so it runs a frame loop where everything else is a CSS entrance
@@ -203,13 +206,42 @@ Four things about it are guide decisions rather than the handoff's:
   handoff, paired so the roll reads as one object, and they are named in
   `keysGeometry.ts` for the token role each stands in for. This is the same
   licence `useCountUp` takes.
+- **It has a ceiling, and its passage is measured from what it drew.** The
+  frame takes the box's proportions so the card fills it, which means everything
+  in it is drawn at the box's height over a film frame and grows for as long as
+  the window does. `keysFrame.ts` is that arithmetic: past `MAX_UNIT` screen
+  pixels per film unit the frame grows instead of the picture, so the extra room
+  a large window has becomes air around the title. The card then publishes the
+  two numbers the stylesheet cannot work out, `--guide-card-mid` and
+  `--guide-card-drop`, and the passage is placed from them. Neither is an
+  optimisation: the card's box is not its band's box (a width plus an intrinsic
+  ratio over-constrains the block insets, so the browser drops `bottom`), and the
+  card's lowest ink is the mark rather than the sentence, by about three times.
+  Place the passage at a constant `rem` below the band's own `50%`, as it once
+  was, and it lands on the mark at every wide size and on the sentence too past
+  about 1150px of band height. The card also takes a `max-height` of the room its
+  insets ask for, or it cannot be shorter than the window is wide and pushes its
+  own passage off a short screen.
+
 - **It is a wide screen treatment**, shown from `64rem`. Its composition is a
   logo with the sentence beside it in a landscape frame, which a phone cannot
   hold at a legible size; narrow, the heading is plain display type, and the
   mark stands above it (below).
 
 Every no-motion path lands on the settled logo with the sentence beside it, and
-so does the first paint, so the still is the finished picture.
+so does the first paint where nothing is going to move, so the still is the
+finished picture.
+
+**Where a clock is coming, the first frame is the run's first pose, not the
+still.** A clock driven piece has two right first frames and which one it is
+depends on whether the clock will run at all, so `motion.willAnimate` is that
+one answer and a layout effect paints from it, before the browser paints
+anything. Painting the still in both cases is what made the overture's logo
+arrive whole and then vanish to build itself; painting nothing at all leaves a
+frame of untransformed markup, which for these two is eighteen keys stacked at
+the glyph's origin. Scrolling away mid run returns to that first pose rather
+than settling, and teardown cancels the clock without repainting, because the
+pose belongs to the layout effect.
 
 **Narrow gets the mark, not nothing.** `show/KeysMark.tsx` is shown below
 `64rem` and hidden from it, directly opposite the card, and it draws the
@@ -240,7 +272,11 @@ one line: narrower and the rows overflow sideways and the list grows a
 horizontal scrollbar. The title block heads it, the chapter rows scroll
 inside it, and the source link sits at its foot.
 
-Narrow, the same nav is a frosted strip along the bottom edge. Twelve
+Narrow, the same nav is a frosted strip along the bottom edge. It floats a
+step in from that edge, and on a handset that edge is where the home indicator
+lives, so the step and the column's own bottom padding both add
+`env(safe-area-inset-bottom)`. `viewport-fit=cover` in `src/guide/index.html`
+is what makes that a real number rather than `0px`. Twelve
 chapters do not fit a phone, so the strip scrolls horizontally, with the
 scrollbar suppressed and a mask fading the glyphs at each end to say there is
 more; the current chapter is scrolled into it on mount. The names go with the
@@ -286,9 +322,19 @@ scene is one, the continue footer is one, each sized to the viewport less the
 gap between them. Narrow, the bands flow, because a scene stacks its frame
 above its legend.
 
-The page snaps `y mandatory` at every width, so it never comes to rest
-between two features and never waits until it is close enough before it
-moves. What makes that work is what the snap points are. `ChapterPage` groups
+The page snaps `y mandatory`, so it never comes to rest between two features
+and never waits until it is close enough before it moves. Two conditions open
+it, and they are the same query that gives each band a screen, because every
+part of it depends on the rest. **Width**: narrow a scene stacks its frame
+above its legend and the bands flow, so one feature per screen is not in force
+and the snap has nothing to align to. Bands of arbitrary height that are still
+mandatory snap targets is the shape that takes a flick on a touch screen and
+returns it to where it started, which reads as a page that will not scroll.
+**Height**: below `44rem` a window cannot hold a feature in a screen, and a
+band sized to one anyway overflows the room it was given. Outside that query
+the page simply flows.
+
+What makes the snap work where it does apply is what the snap points are. `ChapterPage` groups
 the body into **bands**, and a band is the whole feature: a component child
 (`Scene`, or a chapter's own wrapper around one) closes a band, and the plain
 markup before it is the prose that introduces it. So the stops are the show,
@@ -299,9 +345,60 @@ is what the first cut of this did. A chapter that is prose all the way down
 (the roadmap) is one band, taller than the screen, scrolled through a line at
 a time by the rule the spec gives for a snap area larger than the snapport.
 
-`scroll-snap-stop: always`, which keeps a flick carrying past a feature, is
-wide only: narrow the bands flow and forcing a stop at each would make the
-page crawl.
+`scroll-snap-stop: always`, which keeps a flick carrying past a feature, lives
+in that query with everything else.
+
+**The gesture's direction moves the page, not its size.** The snap alone is not
+enough, because the spec's rule for it is to take the _nearest_ point when a
+gesture ends, and on a page whose points are a screen apart that is measured in
+Chromium at 1920x1080 as: one wheel tick of anything up to 400px is pulled back
+to where it started, 540px is the first that advances, and twelve 60px ticks
+120ms apart, 720px of plain intent, never leave the first section at all. A
+reader scrolling on is thrown back to the section they were leaving, which is
+the defect. `y proximity` was measured as the cheap alternative and is worse:
+the slow ticks still fail and a flick comes to rest between two features.
+
+So `shell/useSectionStepping` takes the gesture. A gesture with nothing left to
+scroll inside its own section moves to the adjacent point however small it was,
+and a section taller than the screen (the roadmap's one band) keeps its own
+scrolling until its far edge. Wheel, touch and the keys all follow that one rule,
+and one gesture is one step: a flick is dozens of events, so the page is held
+until they stop for a quiet period.
+
+Three things are load bearing here. **The stylesheet still owns the boundary** —
+the hook reads the root's computed `scroll-snap-type` and does nothing when it
+reads `none`, so the `64rem`/`44rem` query above is stated once and narrow, short
+and Storybook (which loads no `guide.css`) are excluded for free. **The snap stays
+on under it**, because the positions the hook scrolls to come from the same rule,
+so the two cannot disagree, and everything the hook does not touch (a scrollbar
+drag, find in page, the dock's `scrollIntoView`, a resnap on resize) is still
+snapped. **A gesture that belongs to something else is never taken** — browser
+zoom, a text field, and any scrollable ancestor with room left in that direction,
+found by measuring overflow rather than by a list of selectors, since the same box
+scrolls or does not depending on what is in it.
+
+Leaving the overture is the one step taken instantly rather than smoothly. The
+dock forms out of the contents as the reader leaves that screen and reconstructs
+each row's pose from how far the page has travelled, sampled once, so a scroll
+still in flight would leave the rows chasing a moving target.
+
+The arithmetic is separate from the listeners (`shell/sectionSteps`) and pure,
+which is the only way any of it is testable: jsdom does no layout, so a rule that
+had to read the page could not be tested at all, and the listeners are checked by
+hand against a build.
+
+**A band is given a floor, never a fixed height**, and keeps its own
+`padding-block`. A band handed exactly one screen that holds more than fits
+overflows a centred column out of both ends, and the end that leaves first is
+the top, taking the heading with it.
+
+**Everything the page scrolls to keeps a scroll margin, at every width.** The
+snap is one caller and it is wide only; the other is the dock's feature links,
+which `scrollIntoView` to a scene whatever the window is, and a heading taken to
+the top of the viewport with nothing above it reads as cut off rather than
+arrived at. `--guide-band-gap` is defined on `:root` for the same reason: it was
+once declared only inside the wide query, and a rule outside that query reading
+an undefined length is a dropped declaration, not a smaller gap.
 
 A frame never has to be scrolled through either. It keeps its own honest
 height (a palette overlay really is 1120px tall) and `FitBox` scales it down

@@ -20,6 +20,16 @@
   --guide-prose-w: 34rem;
 
   /*
+   * The air between one feature and the next, and the unit every offset
+   * measured from it uses: the snap margin, and the insets the title card
+   * bleeds past its band by. It is defined here rather than only where the
+   * one screen layout switches on, because a rule outside that query reading
+   * an undefined length is a dropped declaration, not a smaller gap. Wide and
+   * tall it opens up (see the end of this file).
+   */
+  --guide-band-gap: 3rem;
+
+  /*
    * One switch for every lead-in below. `1` plays the sequence; `0` collapses
    * every delay to zero, so a reduced-motion reader never waits on a row that is
    * still holding for its turn. The blanket freeze in `tailwind.css` shortens the
@@ -166,6 +176,16 @@
     left: 50%;
     translate: -50%;
     width: 100vw;
+    /*
+     * The insets above say how tall the card may be, and for a replaced element
+     * they do not get the last word: a width plus an intrinsic ratio wins, and
+     * `bottom` is dropped. So the card was as tall as the window is wide however
+     * short the window was, and on a short one it ran its own passage off the
+     * bottom of the screen. This is the same height the insets ask for, said in
+     * the one way the box respects, and `meet` fits the picture inside it. On a
+     * 16:9 window the two agree exactly and nothing moves.
+     */
+    max-height: calc(100% + var(--guide-band-gap));
     pointer-events: none;
     color: var(--color-neutral-900);
   }
@@ -190,10 +210,26 @@
    * the card's own centre line rather than the reading column's, because by the
    * time it arrives the card is the screen. It waits, held on the card's
    * `data-passage`, until the track has run out and the word has moved.
+   *
+   * Both halves of where it sits are measured, not assumed, and
+   * `show/KeysTitle.tsx` publishes them:
+   *
+   * - `--guide-card-mid` is the card's own drawn centre line. The card is `100vw`
+   *   wide with its frame's proportions, which over-constrains the block insets
+   *   above, so its box is not the band's box and its centre is not this box's
+   *   `50%`. The two are close at the usual window sizes and 79px apart on a
+   *   short one, which is a title drawn straight through this paragraph.
+   * - `--guide-card-drop` is how far under that line the passage goes, converted
+   *   from the film's units to the page's, so a window that draws a larger title
+   *   leaves the same air under it. It clears the mark rather than the sentence:
+   *   the settled logo is a ring of keys on the same line the sentence is set on,
+   *   and it hangs about three times further below it than a descender does.
+   *
+   * The two fallbacks are the frame before anything has been measured.
    */
   .guide-card-passage {
     position: absolute;
-    top: calc(50% + 6rem);
+    top: calc(var(--guide-card-mid, 50%) + var(--guide-card-drop, 6rem));
     left: 50%;
     width: min(var(--guide-prose-w), 100vw - 4rem);
     transform: translateX(-50%);
@@ -452,7 +488,16 @@
 
 /* The narrow strip along the bottom edge frosts over the content it covers. */
 @media (width < 64rem) {
+  /*
+   * The strip floats a step in from the bottom edge (`Dock.tsx`), and on a
+   * handset that edge is where the home indicator lives. The inset is added to
+   * the step rather than replacing it, so the strip keeps the same air above the
+   * gesture area that it has above a plain edge. `viewport-fit=cover` in
+   * `index.html` is what makes the inset a real number; without it this is the
+   * step alone, which is the old behaviour.
+   */
   .guide-dock {
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
     background-color: color-mix(in oklab, var(--color-white) 72%, transparent);
     backdrop-filter: blur(12px);
     transition:
@@ -497,6 +542,15 @@
   .guide-dock-label {
     display: none;
   }
+
+  /*
+   * The room the floating strip is given back. It reserves the strip's own
+   * height plus the same inset the strip itself sits on, so the last band's
+   * final line clears it on a handset as well as on a plain edge.
+   */
+  .guide-main {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* The glyph's tint answers hover the way a rail seat does. */
@@ -515,25 +569,18 @@
 /* ------------------------------------------------------------------------ */
 
 /*
- * Scrolling settles on a feature, always: the snap is `mandatory`, so the
- * page never comes to rest between two of them and never waits until it is close
- * enough before it moves.
- *
- * That is only safe because the whole chapter is snap points: the show, every
- * band of the body, and the continue footer. A band is a feature with the
- * prose that introduces it (`ChapterPage.bands`), so there is nothing between
- * two snap points to be stranded in, and a reader never lands on a lone
- * connective sentence with the feature it introduces off screen. A block taller than the
- * viewport is reachable by the same rule the spec gives: a snap area larger
- * than the snapport can be rested at any position that keeps it covering the
- * snapport, so a long list is still scrolled through a line at a time.
- *
- * `start`, with half the gap as the scroll margin: a band sized to the
- * viewport less that gap then comes to rest centred, and an oversized block
- * comes to rest at its top, where reading starts.
+ * Air above anything the page scrolls to, at every width. The snap below is one
+ * caller and it is wide only; the other is the dock's feature links, which
+ * `scrollIntoView` to a scene whatever the window is, and a heading taken to the
+ * top of the viewport with nothing above it reads as cut off rather than arrived
+ * at. `scroll-margin` is what both callers honour, so the offset is stated once
+ * here rather than twice.
  */
-html {
-  scroll-snap-type: y mandatory;
+.guide-show,
+.guide-band,
+.guide-scene,
+.guide-article > footer {
+  scroll-margin-top: calc(var(--guide-band-gap) / 2);
 }
 
 /*
@@ -545,29 +592,74 @@ body {
   overflow-x: clip;
 }
 
-.guide-show,
-.guide-band,
-.guide-article > footer {
-  scroll-snap-align: start;
-  scroll-margin-top: calc(var(--guide-band-gap, 2rem) / 2);
-}
-
 /*
- * Wide, a band is one screen and settles on one: the show, each scene and the
- * continue footer are sized to the viewport less the gap between them, so a
- * feature is whole on arrival and gone before the next one lands. Frames that
- * are taller than that are fitted to it, not cropped (`useFitToView`), so a
- * reader never scrolls through a frame to reach the rest of the product.
+ * Wide and tall, a chapter is a stack of screens: the show, each band of the
+ * body, and the continue footer, each sized to the viewport less the gap
+ * between them, so a feature is whole on arrival and gone before the next one
+ * lands. Scrolling settles on a feature, always: the snap is `mandatory`, so
+ * the page never comes to rest between two of them and never waits until it is
+ * close enough before it moves.
+ *
+ * That is only safe because the whole chapter is snap points. A band is a
+ * feature with the prose that introduces it (`ChapterPage.bands`), so there is
+ * nothing between two snap points to be stranded in, and a reader never lands
+ * on a lone connective sentence with the feature it introduces off screen. A
+ * block taller than the viewport is reachable by the same rule the spec gives:
+ * a snap area larger than the snapport can be rested at any position that keeps
+ * it covering the snapport, so a long list is still scrolled through a line at
+ * a time.
+ *
+ * `start`, with half the gap as the scroll margin: a band sized to the viewport
+ * less that gap then comes to rest centred, and an oversized block comes to
+ * rest at its top, where reading starts.
+ *
+ * Everything here is one query, because every part of it depends on the others.
+ * Two conditions open it:
+ *
+ * - **Width.** Narrow, a scene stacks its frame above its legend and the bands
+ *   flow, so one feature per screen is not in force and the snap would have
+ *   nothing to align to. Bands of arbitrary height that are still mandatory
+ *   snap targets is the shape that takes a flick on a touch screen and returns
+ *   it to where it started, which reads to a reader as a page that will not
+ *   scroll. So narrow does not snap at all.
+ * - **Height.** A short window cannot hold a feature in a screen, and a band
+ *   sized to one anyway overflows the room it was given. Below this floor the
+ *   bands flow, the same as narrow.
  *
  * `scroll-snap-stop: always` keeps a fast flick from carrying past a feature.
- * It is wide only: narrow, the bands flow and forcing a stop at each would
- * make the page crawl. Measured in Chrome at 1440x900, with or without it one
- * gesture moves exactly one band; what it adds is the guarantee for the
- * gesture that would otherwise cross two.
+ * Measured in Chrome at 1440x900, with or without it one gesture moves exactly
+ * one band; what it adds is the guarantee for the gesture that would otherwise
+ * cross two.
+ *
+ * **This query is also read by JS, and it is the only place the boundary is
+ * stated.** `shell/useSectionStepping` asks the root element for its computed
+ * `scroll-snap-type` and does nothing at all when it reads `none`, so narrow and
+ * short windows keep the free scrolling above without a second copy of these
+ * conditions in a script that could drift from them.
+ *
+ * The snap itself stays on under that stepping rather than being replaced by it.
+ * What the browser gets wrong is only which point it picks at the end of a
+ * gesture: nearest, on a page whose points are a screen apart, means a gesture
+ * has to cross half a screen in one go or be pulled back where it started. The
+ * stepping intercepts the gestures it handles and scrolls to a position from this
+ * same rule, so the two never disagree; everything it does not touch, a scrollbar
+ * drag and find in page and a `scrollIntoView` from the dock, is still snapped
+ * here.
  */
-@media (width >= 64rem) {
+@media (width >= 64rem) and (height >= 44rem) {
   :root {
     --guide-band-gap: 5rem;
+  }
+
+  html {
+    scroll-snap-type: y mandatory;
+  }
+
+  .guide-show,
+  .guide-band,
+  .guide-article > footer {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
 
   .guide-article,
@@ -575,11 +667,14 @@ body {
     gap: var(--guide-band-gap);
   }
 
-  .guide-show {
-    height: calc(100svh - var(--guide-band-gap));
-    min-height: 0;
-  }
-
+  /*
+   * A floor, never a fixed height. A band that is handed exactly one screen and
+   * holds more than fits would overflow a centred column out of both ends, and
+   * the end that leaves first is the top, taking the heading with it. With a
+   * floor the band grows downward instead and the heading stays where it was
+   * written.
+   */
+  .guide-show,
   .guide-band,
   .guide-article > footer {
     min-height: calc(100svh - var(--guide-band-gap));
@@ -594,21 +689,30 @@ body {
     justify-content: center;
   }
 
+  /*
+   * The heading and its intro are what `min-height: 0` above would compress
+   * first, and they are the one part of a scene a reader has to have. The
+   * frame below them is the part that gives, which is what `FitBox` is for.
+   */
+  .guide-scene > :first-child {
+    flex: none;
+  }
+
+  /*
+   * A band's own padding, kept rather than zeroed. `box-sizing: border-box` is
+   * already on everything, so padding inside a band whose floor is the viewport
+   * less the gap costs the one screen pitch nothing: it is breathing room at the
+   * top and bottom of a feature, taken out of the band's own height.
+   */
   .guide-show,
   .guide-scene {
-    padding-block: 0;
+    padding-block: 1.5rem;
   }
 
   /* Except the screen the contents stand on: a column that runs edge to edge
      of the viewport reads as cropped, so it keeps a margin to be whole in. */
   .guide-show-pieces {
     padding-block: 2.5rem;
-  }
-
-  .guide-show,
-  .guide-band,
-  .guide-article > footer {
-    scroll-snap-stop: always;
   }
 }
 

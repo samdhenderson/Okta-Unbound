@@ -12,6 +12,10 @@
  * Motion: `data-guide-arrival` tells the chapter whether it is the first one
  * shown or a change, and on the welcome chapter's first paint the dock holds
  * until the reader scrolls, then forms out of the overture's rail.
+ *
+ * `guide-main` is the hook the stylesheet needs to give the column back the room
+ * the floating strip takes, including the handset's bottom inset, which a utility
+ * cannot express.
  */
 import React, { useState } from 'react';
 import { type ChapterId } from '../chapters';
@@ -48,7 +52,7 @@ const GuideShell: React.FC<GuideShellProps> = ({ chapter, children }) => {
           <div className="lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0">
             <Dock chapter={chapter} formsOnScroll={overture} />
           </div>
-          <main className="min-w-0 px-6 pt-4 pb-28 sm:px-10 lg:flex-1 lg:px-12 lg:py-0">
+          <main className="guide-main min-w-0 px-6 pt-4 pb-28 sm:px-10 lg:flex-1 lg:px-12 lg:py-0">
             <div className="lg:mx-auto lg:max-w-5xl">{children}</div>
           </main>
         </div>

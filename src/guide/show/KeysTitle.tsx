@@ -35,22 +35,25 @@
  * not be handed the half of the sentence that only reads because they watched
  * the other half leave.
  *
+ * Where a clock *is* coming, the first frame is the other one: the pose the run
+ * starts from, held until the card is scrolled to. Painting the still in both
+ * cases is what made the title arrive whole and then vanish to build itself, so
+ * the paint and the clock read the one answer, `willAnimate`.
+ *
  * The card is a wide screen treatment. Its composition is a logo with a sentence
  * beside it in a landscape frame, which a phone cannot hold at a legible size,
  * so `guide.css` shows it only from the breakpoint where the guide gives each
  * band its own screen. Narrow, the heading beside it is plain display type and
  * the passage simply follows it down the page.
  */
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
-import { motionAvailable, readDurToken } from './motion';
+import { TITLE_CX, TITLE_CY, frameFor, passageDrop, transformOf } from './keysFrame';
+import { readDurToken, willAnimate } from './motion';
 import {
   KEY_PATH,
   N,
-  PX,
-  PY,
   RUN,
-  S,
   WORD_X,
   WORD_Y,
   cameraAt,
@@ -60,46 +63,10 @@ import {
   restCentredAt,
   sentenceAt,
   settledPoses,
-  type KeyPose,
 } from './keysGeometry';
-
-/**
- * The settled title's own bounds in the film's coordinate space: from the mark's
- * left rim at 460 to the end of the sentence at 1568, on the logo's centre line.
- * The frame is built around this, so the card is centred on what it draws.
- */
-const TITLE_CX = 1014;
-const TITLE_CY = 540;
-
-/**
- * The smallest frame the title is willing to sit in. Wider than the title
- * itself, so it is never flush to an edge, and a film frame tall.
- */
-const FRAME_MIN_W = 1180;
-const FRAME_MIN_H = 1080;
-
-/**
- * The frame for a box of this shape: the smallest one that holds the title and
- * has the box's own proportions, so it fills the box exactly. The card meets all
- * four edges of the window, which is the point of it. The keys descend from
- * above the top edge and the track runs out through the left one, and both of
- * those are edges of the screen rather than of a column.
- *
- * Whichever axis has slack takes it. On an ordinary landscape window that is the
- * width, and the extra goes mostly to the left, where the railroad runs.
- */
-function frameFor(aspect: number): string {
-  const w = Math.max(FRAME_MIN_W, FRAME_MIN_H * aspect);
-  const h = w / aspect;
-  return `${TITLE_CX - w / 2} ${TITLE_CY - h / 2} ${w} ${h}`;
-}
 
 /** Fraction of the card that has to be on screen before it plays. Matches `useShowPlayer`. */
 const START_RATIO = 0.5;
-
-/** A key's transform: to its place, turned, then scaled about its own pivot. */
-const transformOf = (pose: KeyPose): string =>
-  `translate(${pose.x.toFixed(2)} ${pose.y.toFixed(2)}) rotate(${pose.deg.toFixed(3)}) scale(${S}) translate(${-PX} ${-PY})`;
 
 export interface KeysTitleProps {
   /**
@@ -110,6 +77,37 @@ export interface KeysTitleProps {
   text: string;
   /** The passage that arrives under the word that stayed. */
   passage: React.ReactNode;
+}
+
+/**
+ * Tell the stylesheet where the picture is and how large it is drawn, so the
+ * passage can be placed under the sentence rather than near it.
+ *
+ * Two numbers, both measured rather than assumed:
+ *
+ * - `--guide-card-drop`, how far under that line the passage goes. The card is
+ *   drawn in film units and the passage is set in the page's, so the drop is the
+ *   conversion, and it clears the mark rather than the sentence: the mark is the
+ *   card's lowest ink by some way. A constant in `rem` is what let a tall window
+ *   draw the title straight through the passage's first line.
+ * - `--guide-card-mid`, the drawn centre line, as a distance from the top of the
+ *   box the passage is positioned in. The card is `100vw` wide with its frame's
+ *   own proportions, which over-constrains the block insets it is given: the
+ *   browser keeps the top one and takes the height from the width, so the card's
+ *   box is not its band's box and its centre is not the band's `50%`. The two
+ *   were close enough to look right at the usual window sizes and 79px apart on
+ *   a short one.
+ */
+function publish(svg: SVGSVGElement, aspect: number, drawnHeight: number): void {
+  const wrap = svg.parentElement;
+  const anchor = wrap?.offsetParent;
+  if (!wrap || !anchor) return;
+  const box = svg.getBoundingClientRect();
+  wrap.style.setProperty(
+    '--guide-card-mid',
+    `${(box.top - anchor.getBoundingClientRect().top + box.height / 2).toFixed(1)}px`,
+  );
+  wrap.style.setProperty('--guide-card-drop', `${passageDrop(aspect, drawnHeight).toFixed(1)}px`);
 }
 
 const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
@@ -195,14 +193,21 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
     }
   }, []);
 
-  const settle = useCallback(() => paint(null), [paint]);
-
-  // The still, painted before anything is asked about motion, so no path can
-  // leave the card blank.
-  useEffect(() => {
+  /**
+   * The first frame, and which of the two it is. A clock that is going to run
+   * starts at `0`, so that is what the card holds until it is scrolled to: paint
+   * the settled pose here instead and a reader watches the finished title arrive
+   * whole and then vanish to build itself. Where nothing is going to run, the
+   * settled pose is the whole picture and there is no clock to hand it to.
+   *
+   * A layout effect, so the pose is set before the browser paints. With an
+   * ordinary effect the untransformed markup gets a frame of its own, which is
+   * all eighteen keys stacked at the glyph's origin.
+   */
+  useLayoutEffect(() => {
     measure();
-    settle();
-  }, [measure, settle]);
+    paint(willAnimate(reduced) ? 0 : null);
+  }, [measure, paint, reduced]);
 
   // The frame is the window's shape, so it is remeasured when the window
   // changes. `ResizeObserver` fires once on observe, which is the first frame.
@@ -212,7 +217,9 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
     const observer = new ResizeObserver(([entry]) => {
       const box = entry?.contentRect;
       if (!box || box.width <= 0 || box.height <= 0) return;
-      svg.setAttribute('viewBox', frameFor(box.width / box.height));
+      const aspect = box.width / box.height;
+      svg.setAttribute('viewBox', frameFor(aspect, box.height));
+      publish(svg, aspect, box.height);
       measure();
     });
     observer.observe(svg);
@@ -222,9 +229,26 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-    if (reduced || !motionAvailable() || typeof IntersectionObserver !== 'function') return;
+    /*
+     * This effect runs after the first paint, so it knows more than the layout
+     * effect above did: a stylesheet that had not landed when the pose was chosen
+     * has landed by now, and the motion scale it carries is what `willAnimate`
+     * reads. So the pose is settled here, not there, and the two can never
+     * disagree. They did: where the scale arrived late the card was left holding
+     * the finished picture with a clock armed behind it, and a reader who scrolled
+     * to it watched the logo vanish and build itself. The layout effect's paint is
+     * only a first guess, to keep the untransformed markup off the screen.
+     */
+    if (!willAnimate(reduced)) {
+      paint(null);
+      return;
+    }
     const tell = readDurToken('--dur-tell');
-    if (tell <= 0) return;
+    if (tell <= 0) {
+      paint(null);
+      return;
+    }
+    paint(0);
 
     let raf = 0;
     let origin = 0;
@@ -245,12 +269,21 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
       raf = window.requestAnimationFrame(frame);
     };
 
-    const stop = () => {
+    /** Drop the clock without touching the picture. */
+    const cancel = () => {
       if (!raf) return;
       window.cancelAnimationFrame(raf);
       raf = 0;
       origin = 0;
-      settle();
+    };
+
+    // Scrolled away before the run was spent. Back to the pose it started from,
+    // not the settled one: a reader who comes back gets the run from its first
+    // frame, and there is no finished title to pop out of the way first.
+    const stop = () => {
+      if (!raf) return;
+      cancel();
+      paint(0);
     };
 
     const observer = new IntersectionObserver(
@@ -264,11 +297,15 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
       { threshold: [0, START_RATIO, 1] },
     );
     observer.observe(svg);
+    // Teardown cancels but does not repaint. The pose belongs to the layout
+    // effect above, which has already run for the change that tore this down:
+    // repainting here is what would leave a reader who has just turned reduced
+    // motion on looking at a pose no clock is going to move.
     return () => {
       observer.disconnect();
-      stop();
+      cancel();
     };
-  }, [reduced, paint, settle]);
+  }, [reduced, paint]);
 
   return (
     <div ref={wrapRef} className="guide-card" data-passage="in">

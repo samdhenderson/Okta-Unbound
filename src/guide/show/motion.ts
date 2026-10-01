@@ -10,7 +10,9 @@
  *
  * The gate matches `useCountUp`'s: no document, Storybook's
  * `[data-motion="off"]`, or an unparsed motion scale all mean "no motion".
- * The OS preference is the caller's to add, through `useReducedMotion`.
+ * The OS preference is the caller's to add, through `useReducedMotion`, or
+ * through {@link willAnimate} where a piece has to know the whole answer before
+ * it paints anything.
  */
 
 /** Whether a timed sequence should run at all in this environment. */
@@ -32,4 +34,28 @@ export function readDurToken(name: string): number {
   if (!match) return 0;
   const value = Number(match[1]);
   return match[2] === 's' ? value * 1000 : value;
+}
+
+/**
+ * Whether a clock driven piece is going to run here, asked before its first
+ * paint rather than after it.
+ *
+ * A piece that animates has two right first frames and the difference matters:
+ * if the clock is going to run, the first frame is the start of the run, and if
+ * it is not, the first frame is the settled picture. Painting the settled picture
+ * either way is what made the overture's logo arrive whole and then vanish to
+ * build itself.
+ *
+ * This is every condition the clock itself checks, in one place, so the paint and
+ * the clock cannot disagree and leave a piece holding a pose nothing will move.
+ * `reduced` is the caller's `useReducedMotion`, which is a hook and cannot be
+ * read from here.
+ */
+export function willAnimate(reduced: boolean): boolean {
+  if (reduced) return false;
+  if (typeof IntersectionObserver !== 'function') return false;
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    return false;
+  }
+  return motionAvailable();
 }

@@ -16,6 +16,11 @@
  * wide card's own first phase at a fixed centre, so the sweep, the cue and the
  * easing are shared and `keysGeometry.test.ts` pins them once for both.
  *
+ * Its first frame is the pose the build starts from where a clock is coming, and
+ * the settled logo where none is (`willAnimate`, the same one answer the card
+ * reads). The settled logo in both cases is what made the mark arrive whole and
+ * then come apart to assemble itself.
+ *
  * Which of the two appears is a stylesheet decision (`guide.css`, the 64rem
  * boundary the card already used), so the breakpoint is stated once. Mounting
  * the one that is not shown costs nothing: its clock starts from an
@@ -24,23 +29,11 @@
  * is safe here (`KeysTitle` had to be taught the same lesson; see its
  * `measure`).
  */
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
-import { motionAvailable, readDurToken } from './motion';
-import {
-  ARRIVAL_RUN,
-  CX1,
-  CY,
-  KEY_PATH,
-  type KeyPose,
-  N,
-  PX,
-  PY,
-  R,
-  S,
-  arrivalAt,
-  settledPoses,
-} from './keysGeometry';
+import { transformOf } from './keysFrame';
+import { readDurToken, willAnimate } from './motion';
+import { ARRIVAL_RUN, CX1, CY, KEY_PATH, N, R, arrivalAt, settledPoses } from './keysGeometry';
 
 /**
  * Half the frame, measured from the logo's centre. The rim sits at `R`, and a
@@ -57,10 +50,6 @@ const FRAME = `${CX1 - REACH} ${CY - REACH} ${REACH * 2} ${REACH * 2}`;
 /** Fraction on screen before it plays. Matches `useShowPlayer` and the wide card. */
 const START_RATIO = 0.5;
 
-/** A key's transform: to its place, turned, then scaled about its own pivot. */
-const transformOf = (pose: KeyPose): string =>
-  `translate(${pose.x.toFixed(2)} ${pose.y.toFixed(2)}) rotate(${pose.deg.toFixed(3)}) scale(${S}) translate(${-PX} ${-PY})`;
-
 const KeysMark: React.FC = () => {
   const reduced = useReducedMotion();
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -75,18 +64,44 @@ const KeysMark: React.FC = () => {
 
   const settle = useCallback(() => paint(null), [paint]);
 
-  // The still, painted before anything is asked about motion, so no path can
-  // leave the mark scattered or blank.
-  useEffect(() => {
-    settle();
-  }, [settle]);
+  /**
+   * The first frame, and which of the two it is. A clock that is going to run
+   * starts at `0`, so that is what the mark holds until it is scrolled to: paint
+   * the settled logo here instead and a reader watches it arrive whole and then
+   * come apart to build itself. Where nothing is going to run, the settled logo
+   * is the whole picture and there is no clock to hand it to.
+   *
+   * A layout effect, so the pose is set before the browser paints. With an
+   * ordinary effect the untransformed markup gets a frame of its own, which is
+   * all eighteen keys stacked at the glyph's origin.
+   */
+  useLayoutEffect(() => {
+    paint(willAnimate(reduced) ? 0 : null);
+  }, [paint, reduced]);
 
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-    if (reduced || !motionAvailable() || typeof IntersectionObserver !== 'function') return;
+    /*
+     * This effect runs after the first paint, so it knows more than the layout
+     * effect above did: a stylesheet that had not landed when the pose was chosen
+     * has landed by now, and the motion scale it carries is what `willAnimate`
+     * reads. So the pose is settled here, not there, and the two can never
+     * disagree. They did: where the scale arrived late the card was left holding
+     * the finished picture with a clock armed behind it, and a reader who scrolled
+     * to it watched the logo vanish and build itself. The layout effect's paint is
+     * only a first guess, to keep the untransformed markup off the screen.
+     */
+    if (!willAnimate(reduced)) {
+      settle();
+      return;
+    }
     const tell = readDurToken('--dur-tell');
-    if (tell <= 0) return;
+    if (tell <= 0) {
+      settle();
+      return;
+    }
+    paint(0);
 
     let raf = 0;
     let origin = 0;
@@ -107,12 +122,21 @@ const KeysMark: React.FC = () => {
       raf = window.requestAnimationFrame(frame);
     };
 
-    const stop = () => {
+    /** Drop the clock without touching the picture. */
+    const cancel = () => {
       if (!raf) return;
       window.cancelAnimationFrame(raf);
       raf = 0;
       origin = 0;
-      settle();
+    };
+
+    // Scrolled away before the arrival was spent. Back to the pose it started
+    // from, not the settled one: a reader who comes back gets the build from its
+    // first frame, and there is no finished logo to take apart first.
+    const stop = () => {
+      if (!raf) return;
+      cancel();
+      paint(0);
     };
 
     const observer = new IntersectionObserver(
@@ -126,9 +150,11 @@ const KeysMark: React.FC = () => {
       { threshold: [0, START_RATIO, 1] },
     );
     observer.observe(svg);
+    // Teardown cancels but does not repaint. The pose belongs to the layout
+    // effect above, which has already run for the change that tore this down.
     return () => {
       observer.disconnect();
-      stop();
+      cancel();
     };
   }, [reduced, paint, settle]);
 
