@@ -34,9 +34,10 @@ const meta = {
           'Activate and deactivate look like a reversible pair and are not: Okta’s rule ' +
           'engine only ever adds, so activating writes memberships deactivating will not take ' +
           'back, and deactivating strands memberships reactivating will not re-attribute. ' +
-          'Both start behind **More**, with the consequence stated beside the control, as ' +
-          'does *Add target group* — a wizard in front of a verb does not move it into the ' +
-          'row. There is no Delete and no Edit condition because neither has a live handler.\n\n' +
+          'Both start behind **More**, with the consequence stated beside the control. There ' +
+          'is no Delete and no Edit condition because neither has a live handler, and no ' +
+          '*Edit groups*: its object is the target-groups card, so it lives in that card’s ' +
+          'header (`RuleTargetsEditor`).\n\n' +
           '*Evaluate user* is read-only too, so it sits in the row — but it fetches a subject ' +
           '(two requests), so it is never `primary` and names its cost in its tooltip. With no ' +
           'Okta tab it is omitted, never disabled (ADR-0010).',
@@ -55,7 +56,6 @@ const meta = {
     onCancelActivate: fn(),
     onConfirmActivate: fn(),
     onRequestDeactivate: fn(),
-    onAddTargetGroup: fn(),
     // Nothing scrolls in a story, so the strip renders at its resting geometry.
     sticky: false,
   },
@@ -69,7 +69,6 @@ const meta = {
     onTierOpenChange: { description: 'Called with the tier’s next open state.' },
     isLifecycleLoading: { description: 'True while a confirmed lifecycle write is in flight.' },
     isConfirmingActivate: { description: 'Whether the activation confirm is armed.' },
-    onAddTargetGroup: { description: 'Starts the consolidation wizard.' },
     sticky: { description: 'Pin the strip below the header.' },
   },
 } satisfies Meta<typeof RuleActionBar>;
@@ -107,9 +106,12 @@ export const TierOpenLifecycleRunning: Story = {
   args: { tierOpen: true, isLifecycleLoading: true },
 };
 
-/** Consolidation is not wired, so the tier offers no *Add target group* row at all. */
-export const WithoutConsolidation: Story = {
-  args: { tierOpen: true, onAddTargetGroup: undefined },
+/**
+ * The tier holds the lifecycle verb and nothing else. *Add target group* is gone with the
+ * replacement-rule flow it fronted; groups are edited in place, from the card.
+ */
+export const TierWithoutAddTargetGroup: Story = {
+  args: { tierOpen: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(

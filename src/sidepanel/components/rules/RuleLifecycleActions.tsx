@@ -4,7 +4,7 @@
  * rule does to real memberships, and the confirm each one asks for.
  *
  * The `UserLifecycleActions` shape, applied to a rule. All state lives in the
- * tab (`useRuleLifecycle`, `useRuleConsolidation`, `useRuleImpact`).
+ * tab (`useRuleLifecycle`, `useRuleImpact`).
  *
  * Both lifecycle verbs are in the tier because **deactivating a rule removes
  * nobody** (D-052): Okta's rule engine only ever adds, so activating writes
@@ -16,10 +16,6 @@
  * **Deactivate keeps its existing gate rather than gaining a second one.**
  * `RuleImpactModal` already names the actual blast radius before the write, so a
  * generic `Modal` in front of it would be two confirms for one verb.
- *
- * *Add target group* opens the consolidation wizard and still belongs in the
- * tier: a wizard in front of a verb does not move that verb into the row, and
- * what this one does is create a replacement rule and retire the original.
  *
  * This component issues nothing and logs nothing.
  */
@@ -49,8 +45,6 @@ export interface RuleLifecycleActionsProps {
    * verb's confirm — so there is no second dialog in this component for it.
    */
   onRequestDeactivate: () => void;
-  /** Start the "add a target group" consolidation wizard. Omitted when not wired. */
-  onAddTargetGroup?: () => void;
 }
 
 /** How many groups this rule feeds, said in words, for the consequence sentences. */
@@ -61,8 +55,8 @@ const targetPhrase = (rule: FormattedRule): string => {
 };
 
 /**
- * The tier body: the lifecycle verb valid for this rule's status, the consolidation
- * entry point, and the activation confirm.
+ * The tier body: the lifecycle verb valid for this rule's status, and the
+ * activation confirm.
  *
  * @param props - See {@link RuleLifecycleActionsProps}.
  */
@@ -74,7 +68,6 @@ const RuleLifecycleActions: React.FC<RuleLifecycleActionsProps> = ({
   onCancelActivate,
   onConfirmActivate,
   onRequestDeactivate,
-  onAddTargetGroup,
 }) => {
   const isActive = rule.status === 'ACTIVE';
 
@@ -89,25 +82,6 @@ const RuleLifecycleActions: React.FC<RuleLifecycleActionsProps> = ({
           */}
           <span className="text-xs text-neutral-600">Each asks to confirm</span>
         </div>
-
-        {onAddTargetGroup && (
-          <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
-            <span className="text-xs text-neutral-600">
-              Creates a replacement rule and retires this one
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="plus"
-              disabled={isLifecycleLoading}
-              onClick={onAddTargetGroup}
-            >
-              Add target group
-            </Button>
-          </div>
-        )}
-
-        {onAddTargetGroup && <div className="h-px bg-neutral-200" />}
 
         {/*
           The lifecycle verb, alone on its row, with what it costs beside it.

@@ -8,18 +8,25 @@
  * answering several questions about one entity, and a rule has one condition and
  * three facts about it, all already in hand.
  *
- * **It fetches nothing.** Everything here is on the `FormattedRule` the list was
- * rendering, which is what lets `RulesTab` push the rung straight from a row
- * with no loading state.
+ * **It fetches nothing on arrival.** Everything here is on the `FormattedRule`
+ * the list was rendering, which is what lets `RulesTab` push the rung straight
+ * from a row with no loading state. Requests happen only when asked for: a
+ * user evaluated against the rule, or a target-group edit
+ * (`RuleTargetsEditor`) searched, reviewed and saved through the house
+ * `VerbRunner`.
  */
 import React, { useMemo } from 'react';
-import { DetailSection, EntityLink, RawExpressionWell, type GroupNameResolver } from '../shared';
+import { AlertMessage, DetailSection, RawExpressionWell, type GroupNameResolver } from '../shared';
 import Icon from '../shared/Icon';
 import RuleActionBar from './RuleActionBar';
-import MissingGroupChip from './MissingGroupChip';
+import RuleTargetsEditor from './RuleTargetsEditor';
 import RuleUserCheckSection from './RuleUserCheckSection';
 import UserPickerModal from '../qualification/UserPickerModal';
+import VerbRunner from '../selection/run/VerbRunner';
+import { useOktaApi } from '../../hooks/useOktaApi';
 import { useRuleUserCheck } from '../../hooks/useRuleUserCheck';
+import { useRuleTargetEdit, type TargetGroup } from '../../hooks/useRuleTargetEdit';
+import { useRuleTargetRun } from './useRuleTargetRun';
 import type { FormattedRule } from '../../../shared/types';
 
 /** Props for {@link RuleDetailView}. */
@@ -55,8 +62,16 @@ export interface RuleDetailViewProps {
   onConfirmActivate: () => void;
   /** Request deactivation — opens `RuleImpactModal`, which is this verb's confirm. */
   onRequestDeactivate: () => void;
-  /** Start the consolidation wizard. Omitted when not wired. */
-  onAddTargetGroup?: () => void;
+  /**
+   * Reload the rules after a target-group write, so the rung states what Okta
+   * now holds. With {@link RuleDetailViewProps.onResumeRule}, required for the
+   * card to offer **Edit groups** at all.
+   */
+  onTargetsSaved?: () => void;
+  /** Resume (activate) a rule an edit left paused. Required for **Edit groups**. */
+  onResumeRule?: (ruleId: string) => void;
+  /** Move a target group to another rule. Omitted, the edit rows offer no move. */
+  onMoveTargetGroup?: (group: TargetGroup) => void;
   /** Defaults to `true`; pass `false` in a story, where there is nothing to scroll. */
   sticky?: boolean;
 }
@@ -85,11 +100,12 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   onCancelActivate,
   onConfirmActivate,
   onRequestDeactivate,
-  onAddTargetGroup,
+  onTargetsSaved,
+  onResumeRule,
+  onMoveTargetGroup,
   sticky = true,
 }) => {
   const hasConflicts = Boolean(rule.conflicts && rule.conflicts.length > 0);
-  const missingTargetCount = rule.missingGroupIds?.length ?? 0;
 
   // Per-rule map first, host resolver second. `allGroupNamesMap` is populated
   // only when the rules were fetched with `resolveGroupNames: true` and the
@@ -103,6 +119,23 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   // A subject chosen ad hoc for this rule — the rung fetches nothing about
   // people until asked, and drops it on a rule change (ADR-0010).
   const check = useRuleUserCheck({ rule, targetTabId, enabled: isActive });
+
+  // The *Then add to groups* draft, and the run that saves it. `RulesTab` keys
+  // this view by rule, so a different rule starts with a clean draft.
+  const edit = useRuleTargetEdit(rule);
+  // One client for the rung, handed to every hook that writes rather than each
+  // mounting its own: a second would be a second `wrapOperation` island, and the
+  // ActivityBar's one cancel control could then target the wrong operation.
+  const api = useOktaApi({ targetTabId, oktaOrigin: oktaOrigin ?? null });
+  const targets = useRuleTargetRun({
+    rule,
+    edit,
+    api,
+    targetTabId,
+    oktaOrigin,
+    onTargetsSaved,
+    onResumeRule,
+  });
 
   return (
     <div className="space-y-(--sp-rung)">
@@ -118,9 +151,34 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         onCancelActivate={onCancelActivate}
         onConfirmActivate={onConfirmActivate}
         onRequestDeactivate={onRequestDeactivate}
-        onAddTargetGroup={onAddTargetGroup}
         sticky={sticky}
       />
+
+      {/* A Broken rule's card offers no edit; this says why, once, under the strip. */}
+      {rule.status === 'INVALID' && (
+        <AlertMessage
+          message={{
+            text: 'This rule is Broken. Okta won’t accept edits to its target groups until its condition is fixed in Okta.',
+            type: 'danger',
+          }}
+        />
+      )}
+
+      {/* An edit saved the groups and the resume did not land: the rule adds no
+          one until it is turned back on, which is the one thing to do next. */}
+      {targets.leftPaused && (
+        <AlertMessage
+          message={{
+            text: 'The groups were saved. This rule adds no one until it is resumed.',
+            type: 'danger',
+          }}
+          action={targets.resume ? { label: 'Resume rule', onClick: targets.resume } : undefined}
+        />
+      )}
+
+      {targets.actorNotice && (
+        <AlertMessage message={targets.actorNotice} onDismiss={targets.dismissActorNotice} />
+      )}
 
       <DetailSection
         title="When"
@@ -164,67 +222,16 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         />
       )}
 
-      <DetailSection
-        title="Then add to groups"
-        description={
-          rule.groupIds.length > 0
-            ? missingTargetCount > 0
-              ? `Everyone the condition matches is added to each of these. ${missingTargetCount === 1 ? 'One target no longer exists' : `${missingTargetCount} targets no longer exist`}, so that part of the rule does nothing.`
-              : 'Everyone the condition matches is added to each of these.'
-            : undefined
-        }
-      >
-        {rule.groupIds.length > 0 ? (
-          <div className="flex flex-wrap gap-(--sp-inline)">
-            {rule.groupIds.map((groupId, index) => {
-              const groupName = rule.groupNames?.[index];
-              // A `groupNames` entry equal to the id is the upstream formatter's own
-              // "unresolved" marker, not a name.
-              const resolvedName = groupName !== groupId ? groupName : undefined;
-              // Only the producer knows whether the group inventory was complete
-              // enough to read an absence as a deletion, so this reads its
-              // verdict rather than re-deriving one (D-061).
-              const isMissing = rule.missingGroupIds?.includes(groupId) ?? false;
-
-              if (isMissing) return <MissingGroupChip key={groupId} groupId={groupId} />;
-
-              return resolvedName ? (
-                <EntityLink
-                  key={groupId}
-                  type="group"
-                  id={groupId}
-                  name={resolvedName}
-                  copyId
-                  copyIdLabel={`Copy group id ${groupId}`}
-                />
-              ) : (
-                /*
-                  Known only by id. `EntityLink` with no `name` states the
-                  absence, shows the id, and still opens the group: a valid id is
-                  a valid destination whether or not this view learned its name
-                  (I-017).
-                */
-                <EntityLink
-                  key={groupId}
-                  type="group"
-                  id={groupId}
-                  unresolvedReason="This rule assigns to this group id. No name for it was loaded into this view."
-                />
-              );
-            })}
-          </div>
-        ) : (
-          /*
-            Stated, not omitted. A rule with no target groups matches users and
-            does nothing with them, which is a finding — and it is why the strip
-            omits *Preview impact* here.
-          */
-          <p className="text-sm text-neutral-500">
-            This rule assigns to no groups, so it adds nobody anywhere. Its condition is evaluated
-            and the result is discarded.
-          </p>
-        )}
-      </DetailSection>
+      <RuleTargetsEditor
+        rule={rule}
+        edit={edit}
+        canEdit={targets.canEdit}
+        onReview={targets.review}
+        searchGroups={targets.searchGroups}
+        onMove={onMoveTargetGroup}
+        flash={targets.flash}
+        onFlashEnd={targets.endFlash}
+      />
 
       {hasConflicts && (
         <DetailSection
@@ -288,6 +295,8 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         title="Evaluate user"
         hint="Reads the user and their groups — two requests, writes nothing."
       />
+
+      <VerbRunner run={targets.run} basket={targets.basket} />
     </div>
   );
 };

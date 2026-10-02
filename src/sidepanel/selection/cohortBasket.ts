@@ -26,6 +26,20 @@ import { userDisplayName } from '../../shared/utils/userDisplay';
 import type { SelectionBasket } from './selectionStore';
 
 /**
+ * A basket of exactly one rule — the rule a detail rung is editing.
+ *
+ * The same move as {@link userCohortBasket}: a rung that runs a basket verb over
+ * the entity on screen hands it a plain value, and the real selection is never
+ * touched.
+ *
+ * @param rule - The rule on screen.
+ * @returns A basket holding one `rule` entry.
+ */
+export function ruleBasket(rule: { id: string; name: string }): SelectionBasket {
+  return { picked: [{ kind: 'rule', id: rule.id, name: rule.name, pickedAt: Date.now() }] };
+}
+
+/**
  * Build an ad-hoc basket over a set of users.
  *
  * `pickedAt` records when the cohort was **derived**, stamped once for the whole

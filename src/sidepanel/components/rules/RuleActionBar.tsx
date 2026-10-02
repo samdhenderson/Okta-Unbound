@@ -11,9 +11,13 @@
  * activation writes memberships deactivation will not take back, and
  * deactivation strands memberships reactivation will not re-attribute. Both
  * start behind **More**, with the consequence stated beside the control
- * ({@link RuleLifecycleActions}). *Add target group* joins them because a wizard
- * in front of a verb does not move that verb into the row — it still ends by
- * creating a replacement rule and retiring this one.
+ * ({@link RuleLifecycleActions}).
+ *
+ * *Edit groups* is not here. Its object is one section's data — the rule's
+ * target groups — so it sits in that section's `DetailSection.actions` slot
+ * (`RuleTargetsEditor`), not on the page's strip. The old *Add target group*
+ * tier verb is gone with the replacement-rule flow it fronted: Okta now edits a
+ * rule's targets in place.
  *
  * That leaves the row *Preview impact*, which writes nothing and holds
  * `primary`. A rule that targets no groups has no population to compute a change
@@ -25,8 +29,8 @@
  * omitted, never disabled (ADR-0010).
  *
  * Three verbs are deliberately absent. **Delete rule** has no standalone hook —
- * `deleteGroupRule` is reachable only as the retire half of the consolidation
- * sequence. **Edit condition** has no in-place rule edit to wire. **View in
+ * `deleteGroupRule` is reachable only as the retire half of a merge. **Edit
+ * condition** has no in-place condition edit to wire. **View in
  * Okta** stays a real `<a>` in the detail view's metadata row, because a
  * descriptor carries no `href` and Okta has no per-rule route.
  */
@@ -61,8 +65,6 @@ export interface RuleActionBarProps {
   onConfirmActivate: () => void;
   /** Request deactivation — opens `RuleImpactModal`, which is this verb's confirm. */
   onRequestDeactivate: () => void;
-  /** Start the consolidation wizard. Omitted when not wired. */
-  onAddTargetGroup?: () => void;
   /** Defaults to `true`; pass `false` in a story, where there is nothing to scroll. */
   sticky?: boolean;
 }
@@ -93,7 +95,6 @@ const RuleActionBar: React.FC<RuleActionBarProps> = ({
   onCancelActivate,
   onConfirmActivate,
   onRequestDeactivate,
-  onAddTargetGroup,
   sticky = true,
 }) => {
   const actions: ActionDescriptor[] = [
@@ -143,7 +144,6 @@ const RuleActionBar: React.FC<RuleActionBarProps> = ({
           onCancelActivate={onCancelActivate}
           onConfirmActivate={onConfirmActivate}
           onRequestDeactivate={onRequestDeactivate}
-          onAddTargetGroup={onAddTargetGroup}
         />
       }
     />

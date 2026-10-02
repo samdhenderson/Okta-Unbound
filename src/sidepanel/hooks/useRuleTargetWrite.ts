@@ -47,7 +47,7 @@ import {
 import { logAction } from '../../shared/undoManager';
 import { auditStore } from '../../shared/storage/auditStore';
 import { createLogger } from '../../shared/utils/logger';
-import { useOktaApi } from './useOktaApi';
+import type { useOktaApi } from './useOktaApi';
 import { useActorNotice } from './useActorNotice';
 
 const log = createLogger('useRuleTargetWrite');
@@ -363,8 +363,11 @@ export async function executeRuleTargetWrite(
 
 /** Options for {@link useRuleTargetWrite}. */
 export interface UseRuleTargetWriteOptions {
-  /** Connected Okta tab id. */
-  targetTabId: number | null | undefined;
+  /**
+   * The rung's one Okta client. Passed in rather than mounted here: a second
+   * client is a second `wrapOperation` island (`docs/selection-verbs.md`).
+   */
+  api: RuleTargetWriteApi;
 }
 
 /** What {@link useRuleTargetWrite} returns. */
@@ -378,24 +381,21 @@ export interface UseRuleTargetWriteReturn {
 }
 
 /**
- * Bind {@link executeRuleTargetWrite} to the side panel's Okta client and raise
+ * Bind {@link executeRuleTargetWrite} to the rung's Okta client and raise
  * the actor notice when the run could not name the admin.
  *
  * @param options - See {@link UseRuleTargetWriteOptions}.
  *
  * @example
  * ```ts
- * const { writeTargets } = useRuleTargetWrite({ targetTabId });
+ * const { writeTargets } = useRuleTargetWrite({ api });
  * const result = await writeTargets({
  *   ruleId, expectedGroupIds: rule.groupIds, nextGroupIds,
  * });
  * if (result.kind === 'ran' && result.groups === 'saved') flash();
  * ```
  */
-export function useRuleTargetWrite({
-  targetTabId,
-}: UseRuleTargetWriteOptions): UseRuleTargetWriteReturn {
-  const api = useOktaApi({ targetTabId: targetTabId ?? null });
+export function useRuleTargetWrite({ api }: UseRuleTargetWriteOptions): UseRuleTargetWriteReturn {
   const { actorNotice, noteActor, dismissActorNotice } = useActorNotice();
 
   const writeTargets = useCallback(

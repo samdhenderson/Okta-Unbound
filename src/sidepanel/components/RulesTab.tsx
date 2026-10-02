@@ -682,6 +682,8 @@ const RulesTab: React.FC<RulesTabProps> = ({
           className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) animate-push-in"
         >
           <RuleDetailView
+            // Keyed by rule, so a target-group draft never carries to the next rule.
+            key={openRule.id}
             rule={openRule}
             oktaOrigin={oktaOrigin}
             onPreviewImpact={
@@ -694,6 +696,10 @@ const RulesTab: React.FC<RulesTabProps> = ({
             onCancelActivate={() => setIsConfirmingActivate(false)}
             onConfirmActivate={handleConfirmActivate}
             onRequestDeactivate={() => handleRequestDeactivate(openRule.id)}
+            // A target-group write changes the rule, so it force-refreshes; a rule the
+            // edit left paused resumes through the same lifecycle write as Activate.
+            onTargetsSaved={reloadRules}
+            onResumeRule={(ruleId) => void lifecycle.activateRule(ruleId)}
             resolveGroupName={resolveRuleGroupName}
             targetTabId={targetTabId ?? null}
             isActive={isActive}

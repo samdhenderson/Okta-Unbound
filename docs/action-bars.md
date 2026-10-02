@@ -14,6 +14,17 @@ to one section's data belongs in that section's `DetailSection.actions` slot. Th
 is no third home: `PageHeader.actions` holds badges and the working-set pin, not
 verbs.
 
+The reference section verb is the rule rung's **Edit groups**, in the _Then add to
+groups_ card's `actions` slot (`RuleTargetsEditor`). Its object is that card's list,
+not the rule, so it is not on `RuleActionBar` — whose row is full at 360px anyway.
+In edit mode it becomes **Done editing** (ghost); it is **omitted, never disabled**,
+for a Broken (`INVALID`) rule, with no Okta tab, or when the rung has no reload and
+resume to follow a write with. The edit itself runs through the house `VerbRunner`
+over a one-rule basket and confirms in `primary`, because the results offer **Undo**
+(`docs/selection-verbs.md`). The old tier verb _Add target group_ is gone: it fronted
+a create-a-replacement-rule-and-retire-this-one wizard, and Okta now edits a rule's
+targets in place.
+
 ## Every page wraps the strip
 
 **No page renders `<ActionBar>` directly.** It renders its own `<Entity>ActionBar`,

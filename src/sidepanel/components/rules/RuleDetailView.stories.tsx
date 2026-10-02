@@ -70,7 +70,8 @@ const meta = {
     onCancelActivate: fn(),
     onConfirmActivate: fn(),
     onRequestDeactivate: fn(),
-    onAddTargetGroup: fn(),
+    onTargetsSaved: fn(),
+    onResumeRule: fn(),
     // Nothing scrolls in a story, so the strip renders at its resting geometry.
     sticky: false,
   },

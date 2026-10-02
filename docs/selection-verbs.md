@@ -272,6 +272,16 @@ the store. So a surface that already knows its cohort may build one and run a ve
 over it, and the verb cannot tell the difference, because there is none to tell. The
 group detail rung does this to offer the bulk profile write over the Members pane's
 filtered roster (`docs/adr/0008`, and the tier carve-out in `docs/action-bars.md`).
+The rule detail rung does it too: _Edit groups_ runs over a basket of exactly the
+rule on screen (`cohortBasket.ruleBasket`, wired in `rules/useRuleTargetRun`).
+
+Those two rule verbs (`selection/verbs/ruleTargets`, deliberately outside `definitions/`, whose every module the registry globs) are **factories**, not registry
+entries: what they save is a draft staged in the rule card, which no basket holds,
+so the rung builds each verb from its draft and imports it by name. They never
+appear in the Actions pane. Their preflight re-reads the rule, refuses as
+`changed-since` when its groups moved since the card loaded them, and quotes the
+plan's cost; the results' follow-ups (_Undo_, _Resume rule_, _Review groups_, _Back
+to edit_) are codes the rung acts on.
 
 The contract, if you add a second one:
 

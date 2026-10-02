@@ -133,6 +133,13 @@ export type VerbRefusalCode =
    * wrong, and the reader can fix it by going back and answering again.
    */
   | 'invalid-value'
+  /**
+   * The preflight's fresh read found the entity no longer as the reader saw it
+   * when they composed the run — a rule whose target groups someone else edited.
+   * Distinct from `nothing-to-do` because there may well be something to do; it
+   * is the starting point that moved, and the remedy is to look again.
+   */
+  | 'changed-since'
   /** No Okta tab is connected, so nothing can be spent at all. */
   | 'not-connected'
   /**

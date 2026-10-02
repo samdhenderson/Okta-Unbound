@@ -41,7 +41,6 @@ const meta = {
     onCancelActivate: fn(),
     onConfirmActivate: fn(),
     onRequestDeactivate: fn(),
-    onAddTargetGroup: fn(),
   },
   argTypes: {
     rule: { description: 'The rule these verbs act on.' },
@@ -49,9 +48,6 @@ const meta = {
       description: 'True while a confirmed write is in flight — disables every trigger.',
     },
     isConfirmingActivate: { description: 'Whether the activation confirm is armed.' },
-    onAddTargetGroup: {
-      description: 'Starts the consolidation wizard. Omitted when not wired.',
-    },
   },
 } satisfies Meta<typeof RuleLifecycleActions>;
 
@@ -93,13 +89,14 @@ export const LifecycleRunning: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: /Deactivate rule/ })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Add target group' })).toBeDisabled();
   },
 };
 
-/** Consolidation is not wired, so its row and divider are absent rather than disabled. */
-export const WithoutConsolidation: Story = {
-  args: { onAddTargetGroup: undefined },
+/**
+ * No replacement-rule row: target groups are edited in place from the card, so the
+ * tier's old *Add target group* verb and its "creates a replacement rule" line are gone.
+ */
+export const NoReplacementRuleVerb: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(

@@ -80,10 +80,6 @@ const api = {
   ),
 };
 
-vi.mock('./useOktaApi', () => ({
-  useOktaApi: () => api,
-}));
-
 const typedApi = api as unknown as RuleTargetWriteApi;
 
 /** The edit most tests run: drop 00gFAKE2, add 00gFAKE3. */
@@ -396,7 +392,7 @@ describe('recording', () => {
 describe('useRuleTargetWrite', () => {
   it('raises the actor notice when the run could not name the admin', async () => {
     api.getCurrentUser.mockResolvedValue({ kind: 'unavailable', reason: 'failed' });
-    const { result } = renderHook(() => useRuleTargetWrite({ targetTabId: 1 }));
+    const { result } = renderHook(() => useRuleTargetWrite({ api: typedApi }));
 
     await act(async () => {
       await result.current.writeTargets(EDIT);
@@ -406,7 +402,7 @@ describe('useRuleTargetWrite', () => {
   });
 
   it('raises no notice for a resolved admin', async () => {
-    const { result } = renderHook(() => useRuleTargetWrite({ targetTabId: 1 }));
+    const { result } = renderHook(() => useRuleTargetWrite({ api: typedApi }));
 
     let outcome!: RuleTargetWriteResult;
     await act(async () => {
