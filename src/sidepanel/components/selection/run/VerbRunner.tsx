@@ -23,6 +23,15 @@
  * verb. The confirm is withheld until every required field is answered, so a
  * verb never has to re-validate its own inputs.
  *
+ * ## Tone and reversal are the verb's to declare
+ *
+ * A `write` confirms in `danger` and says it cannot be undone from here, which
+ * is true of the bulk membership writes. A write the results *can* reverse
+ * declares `confirmTone: 'primary'` and its own `reversal` sentence, so the
+ * confirm never dresses a reversible change as an irreversible one — and the
+ * results offer that reversal as a declared follow-up, never a control with
+ * nothing behind it.
+ *
  * ## Closing mid-run does not cancel the run
  *
  * Escape during `measuring` or `running` closes the dialog; the operation keeps
@@ -31,13 +40,13 @@
  * dismissing a dialog undoes what it started.
  */
 import React from 'react';
-import { Button, Input, ListRow, LoadingSpinner, Modal, Select } from '../../shared';
-import AttributeSpreadBar from '../../groups/detail/AttributeSpreadBar';
-import BreakdownReport from '../../members/BreakdownReport';
+import { Button, LoadingSpinner, Modal } from '../../shared';
+import ComposeField from './ComposeField';
+import RunSteps from './RunSteps';
 import { costSentence } from '../../../selection/verbs/costSentence';
 import { downloadCSV, generateCSV, sanitizeFilename } from '../../../../shared/utils/csvUtils';
 import type { VerbRun } from './useVerbRun';
-import type { VerbDetail, VerbField } from '../../../selection/verbs/types';
+import type { VerbDetail } from '../../../selection/verbs/types';
 import type { SelectionBasket } from '../../../selection/selectionStore';
 
 /** Props for {@link VerbRunner}. */
@@ -52,13 +61,6 @@ export interface VerbRunnerProps {
   basket: SelectionBasket;
 }
 
-/**
- * No value is "active" in a run's spread: it states what is there, and nothing
- * in this surface filters against it. Hoisted so the empty set is one object
- * rather than one per render.
- */
-const EMPTY_ACTIVE: Set<string> = new Set();
-
 /** Turn a run's detail table into a CSV and hand it to the browser. */
 function download(detail: VerbDetail): void {
   const csv = generateCSV(
@@ -68,119 +70,13 @@ function download(detail: VerbDetail): void {
   downloadCSV(csv, `${sanitizeFilename(detail.filenameStem)}.csv`);
 }
 
-/** Props for {@link ComposeField}. */
-interface ComposeFieldProps {
-  /** The input to render, as the verb declared it. */
-  field: VerbField;
-  /** The reader's answer so far. */
-  value: string;
-  /** Answer this field. */
-  onChange: (value: string) => void;
-}
-
-/**
- * One declared input, rendered with the shared controls.
- *
- * Three shapes, decided by the field rather than by the verb: a picker whose
- * options carry a spread renders as rows, because a `<select>` can show a label
- * and nothing else and a spread inside one would be data the reader cannot see
- * while choosing; a plain fixed set renders as a `Select`; anything else is an
- * `Input`.
- *
- * A field's own {@link VerbField.distribution} renders above its control and is
- * **inert** — it states what the ticked entities hold now, which is the thing the
- * answer is being chosen against. It is deliberately not clickable-to-fill: the
- * `(none)` row stands for the absence of a value, so a set of rows where one of
- * them cannot be chosen would ship an affordance that does nothing
- * (`docs/claims.md`).
- *
- * @param props - See {@link ComposeFieldProps}.
- */
-const ComposeField: React.FC<ComposeFieldProps> = ({ field, value, onChange }) => {
-  const spread = field.distribution;
-
-  if (field.options && field.optionLayout === 'list') {
-    return (
-      <div className="space-y-(--sp-inline)">
-        <p className="text-sm font-medium text-neutral-800">{field.label}</p>
-        {field.help && <p className="text-xs text-neutral-600">{field.help}</p>}
-        {/* The list scrolls inside the dialog rather than with it, so the value
-            control below stays in view while the reader looks down the
-            attributes. Viewport-relative so a tall window shows more rows and a
-            short one does not push the control off the bottom. */}
-        <div
-          role="radiogroup"
-          aria-label={field.label}
-          className="max-h-[min(22rem,45vh)] overflow-y-auto space-y-(--sp-inline) pr-0.5"
-        >
-          {field.options.map((option) => (
-            <ListRow
-              key={option.value}
-              as="button"
-              role="radio"
-              ariaChecked={option.value === value}
-              state={option.value === value ? 'selected' : 'default'}
-              density="compact"
-              onClick={() => onChange(option.value)}
-            >
-              <span className="flex items-baseline justify-between gap-(--sp-inline)">
-                <span className="truncate text-sm text-neutral-900">{option.label}</span>
-                {option.summary && (
-                  <span className="shrink-0 text-xs text-neutral-600">{option.summary}</span>
-                )}
-              </span>
-              {option.distribution && (
-                <AttributeSpreadBar rows={option.distribution} className="mt-(--sp-inline)" />
-              )}
-            </ListRow>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (field.options) {
-    return (
-      <div className="space-y-(--sp-inline)">
-        {spread && <BreakdownReport rows={[...spread]} activeValues={EMPTY_ACTIVE} />}
-        <Select
-          label={field.label}
-          value={value}
-          onChange={onChange}
-          options={[
-            // The unanswered state is a real state, and it reads as one rather
-            // than as a silently pre-picked first option.
-            { value: '', label: 'Choose one' },
-            ...field.options.map((option) => ({ value: option.value, label: option.label })),
-          ]}
-        />
-        {field.help && <p className="text-xs text-neutral-600">{field.help}</p>}
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-(--sp-inline)">
-      {spread && <BreakdownReport rows={[...spread]} activeValues={EMPTY_ACTIVE} />}
-      <Input
-        label={field.label}
-        value={value}
-        onChange={onChange}
-        placeholder={field.placeholder}
-        hint={field.help}
-        type={field.control === 'number' ? 'number' : 'text'}
-      />
-    </div>
-  );
-};
-
 /**
  * The run surface for whichever verb is in flight. Renders nothing while idle.
  *
  * @param props - See {@link VerbRunnerProps}.
  */
 const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
-  const { verb, stage, preflight, progress, outcome, error, confirm, close } = run;
+  const { verb, stage, preflight, progress, steps, outcome, error, confirm, close } = run;
   const { fields, values, setValue, isComposed, isRefreshing, submitFields } = run;
   if (!verb || stage === 'idle') return null;
 
@@ -188,6 +84,17 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
   const refusal = preflight?.refusal;
   const detail: VerbDetail | undefined = outcome?.detail;
   const cost = preflight?.cost ?? verb.cost(basket);
+  const confirmTone = verb.confirmTone ?? (verb.path === 'write' ? 'danger' : 'primary');
+  // Never "you can undo this" by default: the bulk membership writes are
+  // declared un-undoable in `hooks/useUndoAction`, with reasons. A verb that
+  // can be reversed says so itself.
+  const reversal =
+    verb.reversal ??
+    (verb.path === 'write'
+      ? 'This cannot be undone from here. Putting the members back is a new run with its own cost and confirmation.'
+      : undefined);
+  const followUps = (!error && outcome?.followUps) || [];
+  const followUpLeads = followUps.some((followUp) => followUp.tone === 'primary');
 
   const title =
     stage === 'results'
@@ -282,12 +189,11 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
             <p className="text-sm text-neutral-700">{costSentence(cost)}</p>
           )}
 
-          {verb.path === 'write' && !refusal && (
-            <p className="text-xs text-danger-text">
-              {/* Never "you can undo this": the bulk membership writes are declared
-                  un-undoable in `hooks/useUndoAction`, with reasons. */}
-              This cannot be undone from here. Putting the members back is a new run with its own
-              cost and confirmation.
+          {reversal && !refusal && (
+            <p
+              className={`text-xs ${confirmTone === 'danger' ? 'text-danger-text' : 'text-neutral-600'}`}
+            >
+              {reversal}
             </p>
           )}
 
@@ -295,7 +201,18 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
         </div>
       )}
 
-      {stage === 'running' && (
+      {stage === 'running' && steps.length > 0 && (
+        <div className="space-y-(--sp-field)">
+          <RunSteps steps={steps} />
+          {progress && <p className="text-xs text-neutral-600">{progress}</p>}
+          <p className="text-xs text-neutral-600">
+            Closing this does not stop the run. It stays visible in the activity bar, which is where
+            it can be cancelled.
+          </p>
+        </div>
+      )}
+
+      {stage === 'running' && steps.length === 0 && (
         <div className="flex items-start gap-(--sp-field)">
           <LoadingSpinner size="sm" className="mt-0.5 shrink-0" />
           <div className="space-y-(--sp-inline)">
@@ -311,6 +228,13 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
       {stage === 'results' && (
         <div className="space-y-(--sp-inline)">
           <p className="text-sm text-neutral-700">{error ?? outcome?.summary}</p>
+          {!error && outcome?.lines && outcome.lines.length > 0 && (
+            <ul className="list-disc space-y-(--sp-inline) pl-(--sp-field) text-sm text-neutral-700">
+              {outcome.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
           {detail && (
             <p className="text-xs text-neutral-600">
               {detail.rows.length.toLocaleString()} rows are available as a CSV.
@@ -319,7 +243,7 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
         </div>
       )}
 
-      <div className="mt-(--sp-rung) flex justify-end gap-(--sp-field)">
+      <div className="mt-(--sp-rung) flex flex-wrap justify-end gap-(--sp-field)">
         {stage === 'compose' && (
           <>
             <Button variant="secondary" size="sm" onClick={close}>
@@ -343,11 +267,7 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
             {/* A verb that cannot proceed offers no control to proceed with — it
                 is omitted, never shipped disabled (`docs/claims.md`). */}
             {!refusal && (preflight?.items ?? 1) > 0 && (
-              <Button
-                variant={verb.path === 'write' ? 'danger' : 'primary'}
-                size="sm"
-                onClick={confirm}
-              >
+              <Button variant={confirmTone} size="sm" onClick={confirm}>
                 {verb.label}
               </Button>
             )}
@@ -372,7 +292,20 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
                 Download CSV
               </Button>
             )}
-            <Button variant="primary" size="sm" onClick={close}>
+            {followUps.map((followUp) => (
+              <Button
+                key={followUp.id}
+                variant={followUp.tone}
+                size="sm"
+                icon={followUp.icon}
+                onClick={followUp.run}
+              >
+                {followUp.label}
+              </Button>
+            ))}
+            {/* One primary per strip: a follow-up the results are asking for
+                outranks Close. */}
+            <Button variant={followUpLeads ? 'secondary' : 'primary'} size="sm" onClick={close}>
               Close
             </Button>
           </>

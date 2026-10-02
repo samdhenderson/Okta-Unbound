@@ -32,6 +32,7 @@ const auditActionSchema = z.enum([
   'export',
   'activate_rule',
   'deactivate_rule',
+  'update_rule_targets',
 ]);
 
 /** Mirrors {@link AuditLogEntry.result}'s closed union. */

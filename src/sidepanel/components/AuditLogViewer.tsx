@@ -134,12 +134,20 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
       // attribute on many people, and "Restored 12 attributes" over twelve
       // people is simply wrong (`docs/claims.md`).
       const noun = `${outcome.unit}${outcome.restored === 1 ? '' : 's'}`;
+      // A rule-target undo that saved the groups but did not end with the rule
+      // running as it was found says so: the groups are back, the rule is not.
+      const ruleNote =
+        outcome.ruleStatus === 'paused'
+          ? ' Resuming the rule was rejected, so it is paused and adds no one until it is resumed.'
+          : outcome.ruleStatus === 'unknown'
+            ? ' Resuming the rule was not confirmed. Reload the rule to check whether it is active.'
+            : '';
       setNotice({
-        type: 'success',
+        type: outcome.ruleStatus === undefined ? 'success' : 'warning',
         text:
           outcome.skipped > 0
-            ? `Restored ${outcome.restored} ${noun}; ${outcome.skipped} had no captured previous value and were left unchanged.`
-            : `Restored ${outcome.restored} ${noun}.`,
+            ? `Restored ${outcome.restored} ${noun}; ${outcome.skipped} had no captured previous value and were left unchanged.${ruleNote}`
+            : `Restored ${outcome.restored} ${noun}.${ruleNote}`,
       });
     } else {
       setNotice({

@@ -22,7 +22,7 @@ vi.mock('./useOktaApi', () => ({
 }));
 
 import { useCreateFeedingRule } from './useCreateFeedingRule';
-import { MAX_RULE_NAME_LENGTH } from '../../shared/rules/consolidation';
+import { MAX_RULE_NAME_LENGTH } from '../../shared/rules/ruleTargets';
 
 const group: GroupSummary = {
   id: '00gFAKEGROUP',

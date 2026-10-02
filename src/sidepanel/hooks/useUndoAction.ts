@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/hooks/useUndoAction
- * @description The undo executor for profile writes — the one action type,
- * {@link UpdateUserProfileMetadata}, that can be put back.
+ * @description The undo executor for the writes that can be put back: profile
+ * writes (single and bulk) and in-place edits of a rule's target groups.
  *
  * Okta has no rollback, so an undo is a new forward write that sets the prior
  * values. It can fail like any other write; it earns its own history entry, linked
@@ -14,6 +14,11 @@
  * already set back to the old value. It compares through {@link toDisplay}, the
  * stringifier the editor and the capture both used, so `5` and `'5'` cannot
  * disagree and refuse a valid undo.
+ *
+ * A rule-target edit is undone by running the same edit with the previous list
+ * ({@link executeRuleTargetWrite}): the drift check is that executor's
+ * changed-since refusal, with the post-edit list as what it expects to find.
+ * The results Undo and the Audit log's Undo both arrive here.
  *
  * Attribute names and values are tenant PII: nothing here logs one, and
  * `UndoOutcome.attributeNames` exists to be rendered, never logged.
@@ -29,13 +34,17 @@ import {
   type BulkProfileChange,
 } from '../../shared/undoManager';
 import { toDisplay } from '../components/users/profileAttributes';
+import { executeRuleTargetWrite } from './useRuleTargetWrite';
+import type { BlockReason } from '../../shared/rules/ruleTargets';
 import { createLogger } from '../../shared/utils/logger';
 import type {
   ActionType,
   BulkProfileUserCapture,
   BulkUpdateUserProfileMetadata,
   CapturedAttribute,
+  RuleTargetsState,
   UndoAction,
+  UpdateRuleTargetsMetadata,
 } from '../../shared/undoTypes';
 
 const log = createLogger('useUndoAction');
@@ -49,7 +58,7 @@ const log = createLogger('useUndoAction');
  * build here until someone writes down what undoing it would mean.
  */
 const NOT_UNDOABLE: Record<
-  Exclude<ActionType, 'UPDATE_USER_PROFILE' | 'BULK_UPDATE_USER_PROFILE'>,
+  Exclude<ActionType, 'UPDATE_USER_PROFILE' | 'BULK_UPDATE_USER_PROFILE' | 'UPDATE_RULE_TARGETS'>,
   string
 > = {
   REMOVE_USER_FROM_GROUP:
@@ -115,8 +124,14 @@ export type UndoOutcome =
       kind: 'undone';
       restored: number;
       skipped: number;
-      unit: 'attribute' | 'user';
+      unit: 'attribute' | 'user' | 'target group';
       actionId: string;
+      /**
+       * Set only for a rule-target undo whose rule did not end as it was found:
+       * `paused` when the resume was rejected, `unknown` when it was not
+       * confirmed. Absent means the rule's status is as it was.
+       */
+      ruleStatus?: 'paused' | 'unknown';
     }
   /** This kind of entry has no undo path. `reason` is a sentence for the UI. */
   | { kind: 'not-undoable'; reason: string }
@@ -125,7 +140,21 @@ export type UndoOutcome =
    * would overwrite someone else's change. Names only: a value never leaves this
    * hook in a string.
    */
-  | { kind: 'drifted'; attributeNames: readonly string[] }
+  | {
+      kind: 'drifted';
+      attributeNames: readonly string[];
+      /**
+       * For a rule-target undo, what the rule holds now and how it differs from
+       * what the edit left (`added`/`removed` are relative to the edit's result).
+       * Ids only; the surface resolves names.
+       */
+      rule?: {
+        now: RuleTargetsState;
+        added: readonly string[];
+        removed: readonly string[];
+        nameChanged: boolean;
+      };
+    }
   /** The entry was already undone; nothing was requested from Okta. */
   | { kind: 'already-undone' }
   /** The read or the restoring write did not succeed. */
@@ -372,6 +401,119 @@ async function undoBulkProfileRun(
   return { kind: 'undone', restored: saved.length, skipped, unit: 'user', actionId: entry.id };
 }
 
+/** Why a rule-target undo was blocked on the fresh read, as a sentence for the UI. */
+const RULE_UNDO_BLOCKED: Record<BlockReason, string> = {
+  broken:
+    'This rule is Broken. Okta won’t accept edits to its target groups until its condition is fixed in Okta.',
+  zero: 'The edit recorded no previous target groups, so there is nothing to write back.',
+  'over-limit': 'The previous target groups number more than Okta allows on one rule (100).',
+  unchanged: 'The rule already has its previous target groups and name. Nothing was written.',
+  'name-empty': 'The edit recorded no previous name, so nothing was written back.',
+  'name-too-long': 'The previous name is longer than Okta allows (50 characters).',
+  'name-taken': 'Another rule now has this rule’s previous name, so nothing was written back.',
+};
+
+/** Field labels a rule-target drift names, never values. */
+const RULE_DRIFT_LABEL = { groups: 'Target groups', name: 'Rule name' } as const;
+
+/**
+ * Undo one recorded rule-target edit: run the same edit with the previous list,
+ * expecting to find the rule exactly as the edit left it.
+ *
+ * @param api - The Okta client.
+ * @param action - The entry being undone.
+ * @param metadata - Its metadata, already narrowed.
+ * @returns See {@link UndoOutcome}. Drift is the executor's `changed-since`.
+ */
+async function undoRuleTargetEdit(
+  api: UndoApi,
+  action: UndoAction,
+  metadata: UpdateRuleTargetsMetadata,
+): Promise<UndoOutcome> {
+  const result = await executeRuleTargetWrite(api, {
+    ruleId: metadata.ruleId,
+    expectedGroupIds: metadata.after.groupIds,
+    expectedName: metadata.after.name,
+    nextGroupIds: metadata.before.groupIds,
+    nextName: metadata.before.name,
+    undoOfActionId: action.id,
+  });
+
+  switch (result.kind) {
+    case 'unreadable':
+      return {
+        kind: 'failed',
+        error: 'Could not read the rule, so its previous target groups were not written back.',
+      };
+    case 'changed-since': {
+      const groupsMoved = result.added.length > 0 || result.removed.length > 0;
+      return {
+        kind: 'drifted',
+        attributeNames: [
+          ...(groupsMoved ? [RULE_DRIFT_LABEL.groups] : []),
+          ...(result.nameChanged ? [RULE_DRIFT_LABEL.name] : []),
+        ],
+        rule: {
+          now: result.current,
+          added: result.added,
+          removed: result.removed,
+          nameChanged: result.nameChanged,
+        },
+      };
+    }
+    case 'blocked':
+      return { kind: 'failed', error: RULE_UNDO_BLOCKED[result.reason] };
+    case 'ran':
+      break;
+  }
+
+  if (result.groups === 'unknown') {
+    return {
+      kind: 'failed',
+      error:
+        'The previous target groups were sent, but Okta did not confirm them. Reload the rule to check whether they applied.',
+    };
+  }
+  if (result.groups === 'unchanged' || result.entry === null) {
+    const miss = result.steps.find(
+      (step) => step.status === 'rejected' || step.status === 'unknown',
+    );
+    const reason = miss?.status === 'rejected' && miss.error ? ` ${miss.error}` : '';
+    if (miss?.step === 'pause') {
+      return {
+        kind: 'failed',
+        error:
+          miss.status === 'unknown'
+            ? 'Okta did not confirm pausing the rule, so its previous target groups were not sent. Reload the rule to check whether it is paused.'
+            : `Okta did not pause the rule, so its previous target groups were not written back.${reason}`,
+      };
+    }
+    return {
+      kind: 'failed',
+      error: `Okta rejected the previous target groups; the rule keeps the groups the edit left.${reason}`,
+    };
+  }
+
+  // The executor logged the undo entry first; marking comes second, and the
+  // order is load-bearing (both rewrite the same storage key).
+  const marked = await markActionUndone(action.id, result.entry.id);
+  log.info('Rule target undo completed', {
+    actionId: action.id,
+    undoneByActionId: result.entry.id,
+    ruleStatus: result.ruleStatus,
+    originalStillInHistory: marked,
+  });
+
+  return {
+    kind: 'undone',
+    restored: result.after.groupIds.length,
+    skipped: 0,
+    unit: 'target group',
+    actionId: result.entry.id,
+    ...(result.ruleStatus === 'as-before' ? {} : { ruleStatus: result.ruleStatus }),
+  };
+}
+
 /**
  * Undo one recorded profile write, as a new, drift-checked forward write.
  *
@@ -414,6 +556,11 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
       };
     }
 
+    if (metadata.type === 'UPDATE_RULE_TARGETS') {
+      // One rule, put back whole: its previous groups (and name) in one edit.
+      return { undoable: true, restorable: 1, total: 1 };
+    }
+
     if (metadata.type !== 'UPDATE_USER_PROFILE') {
       return { undoable: false, reason: NOT_UNDOABLE[metadata.type] };
     }
@@ -446,6 +593,21 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
           // request body, and this one's body is profile values.
           log.error('Bulk undo failed', { actionId: action.id });
           return { kind: 'failed', error: 'The previous values could not be written back.' };
+        } finally {
+          setUndoingActionId(null);
+        }
+      }
+
+      if (metadata.type === 'UPDATE_RULE_TARGETS') {
+        setUndoingActionId(action.id);
+        try {
+          return await undoRuleTargetEdit(api, action, metadata);
+        } catch {
+          log.error('Rule target undo failed', { actionId: action.id });
+          return {
+            kind: 'failed',
+            error: 'The previous target groups could not be written back.',
+          };
         } finally {
           setUndoingActionId(null);
         }

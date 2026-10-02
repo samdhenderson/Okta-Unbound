@@ -56,6 +56,24 @@ const partiallyRestorable = entry([
   captured('city', '', 'Berlin'),
 ]);
 
+/** A rule target-group edit that added one group and renamed the rule. */
+const ruleTargetsEdit: UndoAction = {
+  id: 'action_rule_targets',
+  type: 'UPDATE_RULE_TARGETS',
+  timestamp: Date.now() - 5 * 60 * 1000,
+  description: 'Renamed rule Engineers to Engineering — all and edited its target groups',
+  status: 'completed',
+  metadata: {
+    type: 'UPDATE_RULE_TARGETS',
+    ruleId: '0prFAKE0000000000001',
+    before: { groupIds: ['00gFAKE0000000000001'], name: 'Engineers' },
+    after: {
+      groupIds: ['00gFAKE0000000000001', '00gFAKE0000000000002'],
+      name: 'Engineering — all',
+    },
+  },
+};
+
 /** The dialog that confirms — or refuses — an undo of a recorded profile write. */
 const meta = {
   title: 'Sidepanel/AuditLogUndoModal',
@@ -178,4 +196,32 @@ export const Closed: Story = {
 export const Compact: Story = {
   args: { action: partiallyRestorable },
   parameters: { viewport: { value: 'sidepanelCompact' } },
+};
+
+/** A rule target-group edit: the count going back, what that removes, and the previous name. */
+export const RuleTargets: Story = {
+  args: { action: ruleTargetsEdit },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await expect(
+      canvas.getByText(
+        'Engineering — all will be set back to the 1 target group it had before this edit, which removes 1 target group.',
+      ),
+    ).toBeVisible();
+    await expect(canvas.getByText('Its name will be set back to Engineers.')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Restore' })).toBeVisible();
+  },
+};
+
+/** A rule target-group undo refused: the rule changed after the edit. */
+export const RuleTargetsDrifted: Story = {
+  args: { action: ruleTargetsEdit, drifted: ['Target groups'] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await expect(canvas.getByRole('dialog', { name: 'Undo refused' })).toBeVisible();
+    await expect(
+      canvas.getByText('Nothing was written. This rule is no longer what this edit left.'),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Restore' })).toBeNull();
+  },
 };

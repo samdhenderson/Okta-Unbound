@@ -37,6 +37,7 @@
 import type { useOktaApi } from '../../hooks/useOktaApi';
 import type { CellValue } from '../../export/types';
 import type { BreakdownRow } from '../../components/members/memberAnalytics';
+import type { IconType } from '../../components/shared/Icon';
 import type { AddOutcome, SelectionBasket, SelectionKind, SelectionRef } from '../selectionStore';
 
 /**
@@ -311,8 +312,88 @@ export interface VerbOutcome {
   status: VerbStatus;
   /** One past-tense sentence stating what happened, with real counts. */
   summary: string;
+  /**
+   * Further facts, one per line, listed under the summary — *1 group added:
+   * Engineering Managers*. Each a past-tense statement of what happened.
+   */
+  lines?: readonly string[];
   /** Optional CSV-shaped detail — the rows behind the sentence. */
   detail?: VerbDetail;
+  /**
+   * What the reader can do next from the results, in strip order. Omitted or
+   * empty means nothing — the results offer `Close` and, with `detail`, the CSV.
+   */
+  followUps?: readonly VerbFollowUp[];
+}
+
+/**
+ * Where one step of a multi-step run stands.
+ *
+ * A **code**, not copy: the run surface picks the glyph and the spoken status
+ * from it. `unknown` is its own state, distinct from `rejected` — a write Okta
+ * did not confirm is not a write Okta refused, and a reader told the second
+ * when the first is true retries something that may already have landed.
+ */
+export type StepStatus = 'waiting' | 'active' | 'done' | 'unknown' | 'rejected';
+
+/**
+ * One line of a run's step list — *Paused 0prFAKE…*, *Saving 3 target groups…*.
+ *
+ * For a run whose work is a short fixed sequence the reader should see as a
+ * sequence (pause, save, resume). A cohort walk reports a progress line instead.
+ */
+export interface StepLine {
+  /** Stable key for the step, unique within the run. */
+  id: string;
+  /** What the step does, in the reader's words. Identifiers and counts only. */
+  label: string;
+  /** Where the step stands. See {@link StepStatus}. */
+  status: StepStatus;
+}
+
+/**
+ * The progress sink a verb is handed.
+ *
+ * `message` is the one-line progress readout. `steps`, when passed, replaces the
+ * whole step list — a verb reports the list as it now stands rather than a
+ * delta, so a late report can never leave two steps both `active`. Omitting it
+ * leaves the list as it was.
+ */
+export type VerbReport = (message: string, steps?: readonly StepLine[]) => void;
+
+/**
+ * Which tone a verb's confirm control takes. `danger` for a change with no
+ * symmetric undo, `primary` for one the results can reverse.
+ */
+export type VerbConfirmTone = 'primary' | 'danger';
+
+/**
+ * One next step offered from the results — *Undo*, *Retry retiring X*,
+ * *Resume rule*.
+ *
+ * Declared on the {@link VerbOutcome} because only the run knows whether there
+ * is something to follow up: an outcome with nothing to undo or retry carries
+ * none, and the control is absent rather than disabled (`docs/claims.md`).
+ */
+export interface VerbFollowUp {
+  /** Stable key, unique within the outcome. */
+  id: string;
+  /** The control's text, and its accessible name. */
+  label: string;
+  /**
+   * `primary` for the step the results are asking for (a retry after a partial
+   * run); `secondary` for an offer (an undo after a clean one). A `primary`
+   * follow-up drops `Close` to `secondary`, so the strip keeps one primary.
+   */
+  tone: 'primary' | 'secondary';
+  /** Optional leading glyph from the `Icon` registry. */
+  icon?: IconType;
+  /**
+   * Do it. The follow-up owns what happens next: an undo or a retry normally
+   * calls the run's `start` with a new verb, which replaces this run in place
+   * and goes through its own confirm.
+   */
+  run: () => void;
 }
 
 /**
@@ -347,8 +428,11 @@ export interface VerbContext {
    * `clearKind` here, so no verb can silently discard what the reader ticked.
    */
   addMany: (refs: Omit<SelectionRef, 'pickedAt'>[]) => AddOutcome;
-  /** Post a progress line while a long run walks. Identifiers and counts only. */
-  report: (message: string) => void;
+  /**
+   * Post a progress line while a long run walks, and optionally the step list
+   * as it now stands. Identifiers and counts only. See {@link VerbReport}.
+   */
+  report: VerbReport;
   /**
    * Scratch space belonging to **one run**, created when the run starts and
    * dropped when it closes.
@@ -408,6 +492,19 @@ export interface BasketVerb {
   title: string;
   /** Which pane the verb renders in, and what it is allowed to touch. */
   path: VerbPath;
+  /**
+   * The confirm control's tone. Defaults to `danger` for a `write` verb and
+   * `primary` otherwise — set `primary` on a write the results can undo, so the
+   * confirm does not dress a reversible change as an irreversible one.
+   */
+  confirmTone?: VerbConfirmTone;
+  /**
+   * The confirm's one sentence on whether, and how, this run can be reversed.
+   * Replaces the default a `write` verb gets — *This cannot be undone from
+   * here…* — which is true of the bulk membership writes and false of an
+   * undoable one. Painted in the confirm's tone.
+   */
+  reversal?: string;
   /**
    * Every partition that must be non-empty for this verb to appear at all.
    *

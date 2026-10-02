@@ -35,12 +35,29 @@ const REPORT: BasketVerb = {
   run: async () => ({ status: 'done', summary: 'Done.' }),
 };
 
+/**
+ * A write the results can reverse: it confirms in `primary` and says how it is
+ * undone, rather than inheriting the bulk writes' "cannot be undone" line.
+ */
+const EDIT_TARGETS: BasketVerb = {
+  id: 'edit-rule-targets',
+  label: 'Save groups',
+  title: 'Edit target groups',
+  path: 'write',
+  needs: [],
+  confirmTone: 'primary',
+  reversal: 'You can undo this from the results, or later by editing the groups back.',
+  cost: () => ({ requests: 1, writes: 0 }),
+  run: async () => ({ status: 'done', summary: 'Done.' }),
+};
+
 /** A hand-built machine, so a story pins one stage's rendering exactly. */
 const runAt = (overrides: Partial<VerbRun>): VerbRun => ({
   verb: CLEANUP,
   stage: 'confirm',
   preflight: null,
   progress: '',
+  steps: [],
   outcome: null,
   error: null,
   fields: [],
@@ -389,5 +406,131 @@ export const ComposeWithSpread: Story = {
       'Advertising',
     );
     await expect(dialog.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+  },
+};
+
+/**
+ * A reversible write. The confirm control is `primary`, and the verb's own
+ * reversal sentence replaces the bulk writes' "cannot be undone" line.
+ */
+export const ConfirmAReversibleWrite: Story = {
+  args: {
+    run: runAt({
+      verb: EDIT_TARGETS,
+      preflight: {
+        cost: { requests: 3, writes: 1 },
+        items: 1,
+        lines: [
+          'Engineering Managers is added. Everyone this rule matches will be added to it.',
+          'Contractors is removed. People this rule added to Contractors are removed from it.',
+          'This rule pauses while its groups are saved. Users who are new or changed in that time aren’t evaluated until it resumes.',
+        ],
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const dialog = within(canvas.getByRole('dialog', { name: EDIT_TARGETS.title }));
+
+    await expect(
+      dialog.getByText('Takes 3 requests. Changes 1 entity in Okta.'),
+    ).toBeInTheDocument();
+    await expect(dialog.getByText(/You can undo this from the results/)).toBeInTheDocument();
+    await expect(dialog.queryByText(/cannot be undone/)).not.toBeInTheDocument();
+    await expect(dialog.getByRole('button', { name: 'Save groups' })).toBeInTheDocument();
+  },
+};
+
+/**
+ * A run that reports its steps: one line each, with a glyph for where it
+ * stands — and each line says its status, so a done step and a waiting one do
+ * not sound the same.
+ */
+export const RunningWithSteps: Story = {
+  args: {
+    run: runAt({
+      verb: EDIT_TARGETS,
+      stage: 'running',
+      steps: [
+        { id: 'pause', label: 'Paused 0prFAKE0000000000002', status: 'done' },
+        { id: 'save', label: 'Saving 3 target groups…', status: 'active' },
+        { id: 'resume', label: 'Resume — starts after the save', status: 'waiting' },
+      ],
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const dialog = within(canvas.getByRole('dialog', { name: 'Running' }));
+    const steps = dialog.getAllByRole('listitem');
+
+    await expect(steps).toHaveLength(3);
+    await expect(steps[0]).toHaveTextContent('Done: Paused 0prFAKE0000000000002');
+    await expect(steps[1]).toHaveTextContent('In progress: Saving 3 target groups…');
+    await expect(steps[2]).toHaveTextContent('Waiting: Resume — starts after the save');
+    await expect(dialog.getByText(/does not stop the run/)).toBeInTheDocument();
+  },
+};
+
+/** A clean run that can be reversed: the results offer Undo beside Close. */
+export const ResultsWithUndo: Story = {
+  args: {
+    run: runAt({
+      verb: EDIT_TARGETS,
+      stage: 'results',
+      outcome: {
+        status: 'done',
+        summary: 'Saved 3 target groups on Engineering by department.',
+        lines: [
+          '1 group added: Engineering Managers.',
+          '1 group removed: Contractors.',
+          'The rule is Active again.',
+        ],
+        followUps: [{ id: 'undo', label: 'Undo', tone: 'secondary', icon: 'refresh', run: fn() }],
+      },
+    }),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const dialog = within(canvas.getByRole('dialog', { name: 'What happened' }));
+
+    await expect(dialog.getByText('1 group added: Engineering Managers.')).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Undo' }));
+    await expect(args.run.outcome?.followUps?.[0].run).toHaveBeenCalledTimes(1);
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+  },
+};
+
+/**
+ * A partial run: the retry is what the results are asking for, so it takes the
+ * strip's one primary and Close steps down.
+ */
+export const ResultsWithRetry: Story = {
+  args: {
+    run: runAt({
+      verb: { ...EDIT_TARGETS, label: 'Merge and retire 1 rule', confirmTone: 'danger' },
+      stage: 'results',
+      outcome: {
+        status: 'partly-done',
+        summary: 'Engineering by department now has 4 target groups.',
+        lines: ['Engineering (legacy): retirement unknown. Okta didn’t confirm it.'],
+        followUps: [
+          {
+            id: 'retry-retire',
+            label: 'Retry retiring Engineering (legacy)',
+            tone: 'primary',
+            run: fn(),
+          },
+        ],
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const dialog = within(canvas.getByRole('dialog', { name: 'What happened' }));
+
+    await expect(
+      dialog.getByRole('button', { name: 'Retry retiring Engineering (legacy)' }),
+    ).toBeInTheDocument();
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInTheDocument();
   },
 };

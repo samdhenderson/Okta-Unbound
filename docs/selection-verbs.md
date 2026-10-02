@@ -19,6 +19,8 @@ interface BasketVerb {
   label: string; // what fits a control at 400px
   title: string; // the full sentence; also the accessible name
   path: 'convert' | 'write' | 'read';
+  confirmTone?: 'primary' | 'danger'; // defaults from path
+  reversal?: string; // replaces the default "cannot be undone" line
   needs: readonly SelectionKind[];
   isAvailable?(basket): boolean;
   unavailableReason?: string;
@@ -185,7 +187,42 @@ idle → [preparing → compose] → [measuring] → confirm → running → res
 - **running** — progress lines only, identifiers and counts. Closing the dialog
   does **not** cancel the run; it stays in the `ActivityBar`, which is the
   panel's one cancel control, and the body says so.
-- **results** — the outcome, plus the CSV when the run produced rows.
+- **results** — the outcome, plus the CSV when the run produced rows, plus any
+  follow-ups the outcome declares.
+
+### Tone, reversal, steps and follow-ups
+
+Four optional fields, all off by default, so a verb that declares none renders
+exactly as before.
+
+- **`confirmTone`** — the confirm control's `Button` variant. Defaults to
+  `danger` for a `write` and `primary` otherwise. A write the results can undo
+  sets `primary`: a reversible change dressed as an irreversible one teaches the
+  reader to skim the `danger` that matters.
+- **`reversal`** — the confirm's one sentence on whether, and how, the run can
+  be reversed. A `write` that omits it gets _This cannot be undone from here.
+  Putting the members back is a new run with its own cost and confirmation._ —
+  true of the bulk membership writes, and false of an undoable one. It is
+  painted in the confirm's tone: `danger-text` beside a `danger` confirm,
+  neutral beside a `primary` one.
+- **Step lines** — `context.report(message, steps?)`. A run that is a short
+  fixed sequence (pause, save, resume) reports its `StepLine[]` — `id`, `label`,
+  `status: 'waiting' | 'active' | 'done' | 'unknown' | 'rejected'` — and the
+  running stage draws one text line per step (`RunSteps`), not a stepper. Each
+  report **replaces** the list, so a late report can never leave two steps
+  `active`; a report with no `steps` leaves the list as it stands. `unknown` is
+  not `rejected`: a write Okta did not confirm is not a write Okta refused. Each
+  line speaks its status, because the glyph is paint. A run with no steps keeps
+  the plain progress readout.
+- **`VerbOutcome.lines` and `followUps`** — `lines` are further past-tense facts
+  listed under the summary. `followUps` (`id`, `label`, `tone`, `icon?`, `run`)
+  are the next steps the results offer — Undo, Retry retiring, Retry removal,
+  Resume rule. Only the run knows whether there is one, so it is declared on the
+  outcome: an outcome with nothing to undo carries none, and the control is
+  absent rather than disabled. A `primary` follow-up drops `Close` to
+  `secondary`, so the strip keeps one primary. A follow-up owns what happens
+  next — normally it calls the run's `start` with a new verb, which goes through
+  its own confirm.
 
 ### One read of the selection, not one per stage
 

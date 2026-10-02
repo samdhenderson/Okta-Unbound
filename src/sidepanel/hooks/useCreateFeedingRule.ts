@@ -25,7 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOktaApi } from './useOktaApi';
 import { parseRuleExpression } from '../../shared/ruleEvaluator';
 import { unevaluableReasonText } from '../../shared/rules/unevaluableReasonText';
-import { MAX_RULE_NAME_LENGTH } from '../../shared/rules/consolidation';
+import { MAX_RULE_NAME_LENGTH } from '../../shared/rules/ruleTargets';
 import { createLogger } from '../../shared/utils/logger';
 import type { GroupSummary } from '../../shared/types';
 

@@ -10,7 +10,7 @@
  *    placeholder identity — and the rule change still goes ahead (`D-013`).
  *    Which failure produced the non-answer (`threw` / `failed` / `no-email`) is
  *    the facade's business, pinned in `useOktaApi/core.getCurrentUser.test.ts`.
- * 2. A `response.success === false` mutation surfaces an error to the caller and
+ * 2. A `kind: 'failed'` mutation surfaces an error to the caller and
  *    writes a `failed` audit entry without reloading the rule list.
  * 3. A thrown error surfaces its message and writes a `failed` audit entry with
  *    the placeholder group identifiers.
@@ -83,8 +83,8 @@ beforeEach(() => {
     email: 'admin@example.com',
     id: '00uFAKEADMIN01',
   });
-  api.activateGroupRule.mockResolvedValue({ success: true });
-  api.deactivateGroupRule.mockResolvedValue({ success: true });
+  api.activateGroupRule.mockResolvedValue({ kind: 'done' });
+  api.deactivateGroupRule.mockResolvedValue({ kind: 'done' });
   mockedAuditStore.logOperation.mockResolvedValue(undefined);
 });
 
@@ -182,7 +182,7 @@ describe('useRuleLifecycle current-user attribution', () => {
 
 describe('useRuleLifecycle failed mutation response', () => {
   it("surfaces the API error and records a 'failed' audit entry without reloading", async () => {
-    api.activateGroupRule.mockResolvedValue({ success: false, error: 'Rule is already active' });
+    api.activateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Rule is already active' });
     const { result, reload, onError } = setup();
 
     await act(async () => {
@@ -201,7 +201,7 @@ describe('useRuleLifecycle failed mutation response', () => {
   });
 
   it('falls back to the deactivate-specific message when the failed response carries no error', async () => {
-    api.deactivateGroupRule.mockResolvedValue({ success: false });
+    api.deactivateGroupRule.mockResolvedValue({ kind: 'failed' });
     const { result, onError } = setup();
 
     await act(async () => {
@@ -217,7 +217,7 @@ describe('useRuleLifecycle failed mutation response', () => {
   });
 
   it('still surfaces the error to the user when the failure audit write itself rejects', async () => {
-    api.activateGroupRule.mockResolvedValue({ success: false, error: 'Rule is already active' });
+    api.activateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Rule is already active' });
     mockedAuditStore.logOperation.mockRejectedValue(new Error('idb unavailable'));
     const { result, onError } = setup();
 
@@ -229,7 +229,7 @@ describe('useRuleLifecycle failed mutation response', () => {
   });
 
   it("records 'multiple' as the group id when the rule is not in the loaded list", async () => {
-    api.activateGroupRule.mockResolvedValue({ success: false, error: 'Not found' });
+    api.activateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Not found' });
     const { result } = setup();
 
     await act(async () => {

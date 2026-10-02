@@ -31,6 +31,7 @@ const TYPE_LABEL: Record<ActionType, string> = {
   ACTIVATE_RULE: 'Rule Activated',
   DEACTIVATE_RULE: 'Rule Deactivated',
   CONSOLIDATE_RULE: 'Rules Consolidated',
+  UPDATE_RULE_TARGETS: 'Rule Groups Edited',
   UPDATE_USER_PROFILE: 'Profile Updated',
   BULK_UPDATE_USER_PROFILE: 'Profiles Updated',
   CHANGE_USER_PASSWORD: 'Password Changed',
@@ -108,6 +109,16 @@ function detailRows(action: UndoAction): Array<[string, string]> {
     rows.push(['New rule ID', metadata.createdRuleId]);
     rows.push(['Target groups', String(metadata.createdGroupIds.length)]);
     rows.push(['Rules retired', metadata.retiredRules.map((rule) => rule.name).join(', ')]);
+  } else if (metadata.type === 'UPDATE_RULE_TARGETS') {
+    rows.push(['Rule', metadata.after.name]);
+    rows.push(['Rule ID', metadata.ruleId]);
+    if (metadata.before.name !== metadata.after.name) {
+      rows.push(['Renamed', `${metadata.before.name} → ${metadata.after.name}`]);
+    }
+    rows.push([
+      'Target groups',
+      `${metadata.before.groupIds.length} → ${metadata.after.groupIds.length}`,
+    ]);
   } else if (metadata.type === 'BULK_UPDATE_USER_PROFILE') {
     // A bulk entry names no one. It keeps ids and prior values only — the
     // cohort can reach a hundred people and `chrome.storage` is plaintext, so

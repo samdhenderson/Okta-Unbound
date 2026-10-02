@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import Badge from './Badge';
 import ListRow from './ListRow';
 
 /**
@@ -17,7 +18,7 @@ const meta = {
         component:
           'The chrome every list row shares: radius, resting border, hover border and ' +
           'transition are fixed with no prop to change them, and only `density`, `state`, ' +
-          '`flash`, `body` and `as` are exposed. The interior belongs to the feature and ' +
+          '`tone`, `flash`, `body` and `as` are exposed. The interior belongs to the feature and ' +
           'follows the typography contract in `docs/design-system.md`.\n\n' +
           'Prefer `StretchedButton` over `as="button"` when the row contains its own ' +
           'controls — a button cannot legally contain a checkbox or another button.',
@@ -31,6 +32,11 @@ const meta = {
         'Content density: `compact` resolves the row spacing role, `comfortable` the card role.',
     },
     state: { description: 'Resting appearance: `default`, `selected`, or `highlighted`.' },
+    tone: {
+      description:
+        'A staged change: `added` (success fill) or `removed` (danger fill, the ' +
+        '`data-row-primary` element struck through). Overrides `state`’s paint.',
+    },
     flash: { description: 'One-shot success confirmation via `animate-affirm-flash`.' },
     as: { description: 'Element to render: `div`, `li`, `a`, or `button`.' },
     onClick: { description: 'Activation handler; supplying it makes the row interactive.' },
@@ -196,5 +202,55 @@ export const Flash: Story = {
   args: {
     flash: true,
     children: <RowBody title="Just added" meta="animate-affirm-flash" />,
+  },
+};
+
+/** A staged row's interior: the name carries `data-row-primary`, and a badge says the change. */
+const StagedBody = ({ name, change }: { name: string; change: 'Added' | 'Removed' }) => (
+  <div className="flex items-start justify-between gap-3">
+    <div className="min-w-0 flex-1">
+      <div data-row-primary className="truncate text-sm font-semibold text-neutral-900">
+        {name}
+      </div>
+      <div className="mt-0.5 truncate text-xs text-neutral-700">
+        {change === 'Added'
+          ? 'Everyone this rule matches will be added to this group.'
+          : 'People this rule added to this group are removed from it.'}
+      </div>
+    </div>
+    <Badge variant={change === 'Added' ? 'success' : 'danger'}>{change}</Badge>
+  </div>
+);
+
+/**
+ * A staged change, as the target-groups editor, the merge confirm and the move
+ * confirm draw it: a kept row at rest, an added row in success, a removed row in
+ * danger with its name struck through. The strikethrough is paint, so each
+ * changed row also says its change in a badge.
+ */
+export const Tones: Story = {
+  args: {
+    children: null,
+  },
+  render: () => (
+    <ul className="space-y-3">
+      <ListRow as="li" density="compact">
+        <div className="text-sm font-semibold text-neutral-900">Engineering</div>
+        <div className="mt-0.5 text-xs text-neutral-600">248 members</div>
+      </ListRow>
+      <ListRow as="li" density="compact" tone="added">
+        <StagedBody name="Engineering Managers" change="Added" />
+      </ListRow>
+      <ListRow as="li" density="compact" tone="removed">
+        <StagedBody name="Contractors" change="Removed" />
+      </ListRow>
+    </ul>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The change is spoken, not only painted.
+    await expect(canvas.getByText('Added')).toBeInTheDocument();
+    await expect(canvas.getByText('Removed')).toBeInTheDocument();
+    await expect(canvas.getByText('Contractors')).toBeInTheDocument();
   },
 };

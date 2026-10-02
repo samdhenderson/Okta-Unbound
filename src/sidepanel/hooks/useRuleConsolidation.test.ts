@@ -90,9 +90,9 @@ beforeEach(() => {
     success: true,
     rule: { id: 'new', name: 'Eng (consolidated)' },
   });
-  api.activateGroupRule.mockResolvedValue({ success: true });
-  api.deactivateGroupRule.mockResolvedValue({ success: true });
-  api.deleteGroupRule.mockResolvedValue({ success: true });
+  api.activateGroupRule.mockResolvedValue({ kind: 'done' });
+  api.deactivateGroupRule.mockResolvedValue({ kind: 'done' });
+  api.deleteGroupRule.mockResolvedValue({ kind: 'done' });
   api.getCurrentUser.mockResolvedValue({
     kind: 'resolved',
     email: 'admin@example.com',
@@ -145,7 +145,7 @@ describe('useRuleConsolidation write ordering', () => {
   it('has already created the rule when the run aborts at the activate step', async () => {
     // Activation fails, so no source is retired — but the created rule is real,
     // and the snapshot went with the create that made it.
-    api.activateGroupRule.mockResolvedValue({ success: false, error: 'Activation failed' });
+    api.activateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Activation failed' });
 
     const { result } = renderHook(() =>
       useRuleConsolidation({

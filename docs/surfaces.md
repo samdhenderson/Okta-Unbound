@@ -99,6 +99,7 @@ wanting a different hover colour is the drift the component exists to stop.
 | --------- | ------------------------------------------------------------------- |
 | `density` | `compact` (`--sp-row-y`/`--sp-row-x`) · `comfortable` (`--sp-card`) |
 | `state`   | `default` · `selected` · `highlighted`                              |
+| `tone`    | `added` · `removed` — a staged change; overrides `state`'s paint    |
 | `as`      | `div` · `li` · `a` · `button`                                       |
 | `body`    | expandable region below the header                                  |
 
@@ -106,6 +107,15 @@ Hover repaints the border on `default` rows only: a `selected` or `highlighted` 
 already carries `border-primary`, and hovering it must not make it look _less_
 selected. A row that is itself the click target gets `.press press-subtle`; a row
 activated by an internal `StretchedButton` does not.
+
+**`tone` marks a row as part of a staged change** — the target-groups editor, a merge
+confirm, a move. `added` is a `success-light` fill with a `success` border; `removed` is
+`danger-light` with a `danger` border, and strikes through the interior element marked
+`data-row-primary` (the primary line) and nothing else, so the meta line, the badge and
+an Undo control stay legible. The row cannot know which element is the name, which is
+why the marker is the interior's job. A toned row keeps its border on hover. The tone
+is paint only — a strikethrough is not spoken — so a changed row also **says** its
+change, normally a `Badge` reading _Added_ or _Removed_.
 
 **Expandable rows use the `body` slot**, not a hand-built wrapper. The border belongs
 to the card, the padding belongs to the header, and a `.disclose` body sets its own —

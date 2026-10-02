@@ -3,7 +3,9 @@
  *
  * These pin the request shape (endpoint / method / body) each operation sends,
  * plus the transformed result on success, on `success: false`, and on a
- * validation failure at the boundary.
+ * validation failure at the boundary. Update, delete and the lifecycle calls
+ * answer in three states: a throw from a write is `'unknown'`, never `'failed'`,
+ * because the write may already have applied.
  *
  * They also pin this layer's one non-transport effect: a write that reaches Okta
  * drops the org-wide rules snapshot, and a write that does not leaves it alone.
@@ -14,6 +16,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRuleWriteOperations } from './ruleWrites';
 import type { CoreApi } from './core';
 import type { CreateRulePayload } from '../../../shared/rules/consolidation';
+import type { UpdateRulePayload } from '../../../shared/rules/ruleTargets';
 import { makeFakeCore } from '@/test/factories/coreApi';
 
 const rulesCache = vi.hoisted(() => ({ clear: vi.fn() }));
@@ -162,8 +165,84 @@ describe('createGroupRule', () => {
   });
 });
 
+/** A full update body with fake data. */
+function updateBody(): UpdateRulePayload {
+  return {
+    type: 'group_rule',
+    name: 'Contractors',
+    conditions: {
+      expression: { value: 'user.department=="Eng"', type: 'urn:okta:expression:1.0' },
+    },
+    actions: { assignUserToGroups: { groupIds: ['00gFAKEGROUP', '00gFAKEGROUP2'] } },
+  };
+}
+
+describe('updateGroupRule', () => {
+  it('PUTs the whole body to the rule and returns the validated rule as saved', async () => {
+    const core = makeCore({
+      makeApiRequest: vi.fn().mockResolvedValue({
+        success: true,
+        data: validRule({ actions: { assignUserToGroups: { groupIds: ['00gFAKEGROUP2'] } } }),
+      }),
+    });
+    const { updateGroupRule } = createRuleWriteOperations(core);
+    const body = updateBody();
+
+    const result = await updateGroupRule('0prFAKERULE', body);
+
+    expect(core.makeApiRequest).toHaveBeenCalledWith('/api/v1/groups/rules/0prFAKERULE', {
+      method: 'PUT',
+      body,
+      reason: 'Save group rule target groups',
+    });
+    expect(result.kind).toBe('saved');
+    expect(result.kind === 'saved' && result.rule.actions?.assignUserToGroups?.groupIds).toEqual([
+      '00gFAKEGROUP2',
+    ]);
+  });
+
+  it("reports Okta's refusal as failed, with its reason", async () => {
+    const core = makeCore({
+      makeApiRequest: vi.fn().mockResolvedValue({ success: false, error: 'Rule is ACTIVE' }),
+    });
+    const { updateGroupRule } = createRuleWriteOperations(core);
+
+    expect(await updateGroupRule('0prFAKERULE', updateBody())).toEqual({
+      kind: 'failed',
+      error: 'Rule is ACTIVE',
+    });
+  });
+
+  /*
+    A write is never retried on a dropped port, so a throw means the PUT may
+    already have landed. Reporting it as failed would tell the admin nothing
+    changed when it may have.
+  */
+  it('reports a throw as unknown, never failed', async () => {
+    const core = makeCore({
+      makeApiRequest: vi.fn().mockRejectedValue(new Error('message port closed')),
+    });
+    const { updateGroupRule } = createRuleWriteOperations(core);
+
+    const result = await updateGroupRule('0prFAKERULE', updateBody());
+
+    expect(result.kind).toBe('unknown');
+  });
+
+  it('reports an accepted write with an unreadable body as unknown', async () => {
+    const core = makeCore({
+      makeApiRequest: vi.fn().mockResolvedValue({ success: true, data: { id: 'x' } }),
+    });
+    const { updateGroupRule } = createRuleWriteOperations(core);
+
+    const result = await updateGroupRule('0prFAKERULE', updateBody());
+
+    expect(result.kind).toBe('unknown');
+  });
+});
+
 describe('deleteGroupRule', () => {
-  it('DELETEs the rule and passes through success/error', async () => {
+  it('DELETEs the rule and reports it done', async () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({ success: true }),
     });
@@ -175,7 +254,7 @@ describe('deleteGroupRule', () => {
       method: 'DELETE',
       reason: 'Delete group rule',
     });
-    expect(result).toEqual({ success: true, error: undefined });
+    expect(result).toEqual({ kind: 'done' });
   });
 
   it('surfaces the error on failure', async () => {
@@ -185,14 +264,14 @@ describe('deleteGroupRule', () => {
     const { deleteGroupRule } = createRuleWriteOperations(core);
 
     expect(await deleteGroupRule('0prFAKERULE')).toEqual({
-      success: false,
+      kind: 'failed',
       error: 'rule is ACTIVE',
     });
   });
 });
 
 describe('activateGroupRule', () => {
-  it('POSTs to the activate lifecycle endpoint and passes through the result', async () => {
+  it('POSTs to the activate lifecycle endpoint and reports it done', async () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({ success: true }),
     });
@@ -204,7 +283,7 @@ describe('activateGroupRule', () => {
       '/api/v1/groups/rules/0prFAKERULE/lifecycle/activate',
       { method: 'POST', reason: 'Activate group rule' },
     );
-    expect(result).toEqual({ success: true, error: undefined });
+    expect(result).toEqual({ kind: 'done' });
   });
 
   it('surfaces the error on failure', async () => {
@@ -213,12 +292,12 @@ describe('activateGroupRule', () => {
     });
     const { activateGroupRule } = createRuleWriteOperations(core);
 
-    expect(await activateGroupRule('0prFAKERULE')).toEqual({ success: false, error: 'boom' });
+    expect(await activateGroupRule('0prFAKERULE')).toEqual({ kind: 'failed', error: 'boom' });
   });
 });
 
 describe('deactivateGroupRule', () => {
-  it('POSTs to the deactivate lifecycle endpoint and passes through the result', async () => {
+  it('POSTs to the deactivate lifecycle endpoint and reports it done', async () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({ success: true }),
     });
@@ -230,7 +309,7 @@ describe('deactivateGroupRule', () => {
       '/api/v1/groups/rules/0prFAKERULE/lifecycle/deactivate',
       { method: 'POST', reason: 'Deactivate group rule' },
     );
-    expect(result).toEqual({ success: true, error: undefined });
+    expect(result).toEqual({ kind: 'done' });
   });
 
   it('surfaces the error on failure', async () => {
@@ -239,7 +318,7 @@ describe('deactivateGroupRule', () => {
     });
     const { deactivateGroupRule } = createRuleWriteOperations(core);
 
-    expect(await deactivateGroupRule('0prFAKERULE')).toEqual({ success: false, error: 'boom' });
+    expect(await deactivateGroupRule('0prFAKERULE')).toEqual({ kind: 'failed', error: 'boom' });
   });
 });
 
@@ -315,6 +394,53 @@ describe('rule-write cache invalidation', () => {
     expect(rulesCache.clear).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['deleteGroupRule', (o: ReturnType<typeof createRuleWriteOperations>) => o.deleteGroupRule],
+    ['activateGroupRule', (o: ReturnType<typeof createRuleWriteOperations>) => o.activateGroupRule],
+    [
+      'deactivateGroupRule',
+      (o: ReturnType<typeof createRuleWriteOperations>) => o.deactivateGroupRule,
+    ],
+  ] as const)('reports a throw from %s as unknown and drops the snapshot', async (_name, pick) => {
+    const ops = createRuleWriteOperations(
+      makeCore({ makeApiRequest: vi.fn().mockRejectedValue(new Error('message port closed')) }),
+    );
+
+    const result = await pick(ops)('0prFAKERULE');
+
+    expect(result.kind).toBe('unknown');
+    // It may have landed, so the snapshot is not trusted either.
+    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the snapshot when an update is saved', async () => {
+    const ops = createRuleWriteOperations(coreReturning({ success: true, data: validRule() }));
+
+    await ops.updateGroupRule('0prFAKERULE', updateBody());
+
+    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the snapshot alone when an update is rejected', async () => {
+    const ops = createRuleWriteOperations(coreReturning({ success: false, error: 'nope' }));
+
+    await ops.updateGroupRule('0prFAKERULE', updateBody());
+
+    expect(rulesCache.clear).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a throw', () => vi.fn().mockRejectedValue(new Error('message port closed'))],
+    ['an unreadable body', () => vi.fn().mockResolvedValue({ success: true, data: { id: 'x' } })],
+  ])('drops the snapshot when an update is unknown after %s', async (_label, request) => {
+    const ops = createRuleWriteOperations(makeCore({ makeApiRequest: request() }));
+
+    const result = await ops.updateGroupRule('0prFAKERULE', updateBody());
+
+    expect(result.kind).toBe('unknown');
+    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+  });
+
   it('never invalidates on a read', async () => {
     const ops = createRuleWriteOperations(coreReturning({ success: true, data: validRule() }));
 
@@ -332,6 +458,6 @@ describe('rule-write cache invalidation', () => {
     rulesCache.clear.mockRejectedValue(new Error('storage unavailable'));
     const ops = createRuleWriteOperations(coreReturning({ success: true }));
 
-    await expect(ops.activateGroupRule('0prFAKERULE')).resolves.toEqual({ success: true });
+    await expect(ops.activateGroupRule('0prFAKERULE')).resolves.toEqual({ kind: 'done' });
   });
 });

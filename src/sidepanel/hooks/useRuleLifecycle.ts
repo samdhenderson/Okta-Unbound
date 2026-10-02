@@ -129,7 +129,9 @@ export function useRuleLifecycle({
           ? activateGroupRule(ruleId)
           : deactivateGroupRule(ruleId));
 
-        if (response.success) {
+        // `'unknown'` is not `'done'`: the change may have applied, but nobody
+        // confirmed it, so no undo entry claims it did.
+        if (response.kind === 'done') {
           // Log undo action
           await logAction(`${cfg.verbPast} rule: ${ruleName}`, {
             type: cfg.undoType,
@@ -164,7 +166,8 @@ export function useRuleLifecycle({
         } else {
           onError(response.error || cfg.failMessage);
 
-          // Log failure to audit trail
+          // Log the miss to the audit trail: `failed` when Okta said no,
+          // `partial` when the outcome was never confirmed.
           const auditEntry: AuditLogEntry = {
             id: crypto.randomUUID(),
             timestamp: new Date(),
@@ -174,7 +177,7 @@ export function useRuleLifecycle({
             performedBy: actor?.kind === 'resolved' ? actor.email : null,
             actorResolution: actor?.kind === 'resolved' ? 'resolved' : 'unavailable',
             affectedUsers: [],
-            result: 'failed',
+            result: response.kind === 'unknown' ? 'partial' : 'failed',
             details: {
               usersSucceeded: 0,
               usersFailed: 0,

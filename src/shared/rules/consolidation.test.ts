@@ -12,8 +12,8 @@ import {
   haveIdenticalConditions,
   findMergeableRuleGroups,
   CONSOLIDATED_SUFFIX,
-  MAX_RULE_NAME_LENGTH,
 } from './consolidation';
+import { MAX_RULE_NAME_LENGTH } from './ruleTargets';
 import type { OktaGroupRule } from '../types';
 
 function rule(over: Partial<OktaGroupRule> = {}): OktaGroupRule {
@@ -29,16 +29,6 @@ function rule(over: Partial<OktaGroupRule> = {}): OktaGroupRule {
     ...over,
   };
 }
-
-describe('MAX_RULE_NAME_LENGTH', () => {
-  /*
-    A fact about Okta's API, so the number itself is pinned. This is the single
-    declaration — the group rung's create-a-rule draft imports it (`D-090`).
-  */
-  it("is Okta's 50-character group-rule name cap", () => {
-    expect(MAX_RULE_NAME_LENGTH).toBe(50);
-  });
-});
 
 describe('consolidatedRuleName', () => {
   it('appends the suffix', () => {

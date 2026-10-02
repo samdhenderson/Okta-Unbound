@@ -219,12 +219,19 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
     // Rule impact preview (read-only)
     captureRuleImpact: asyncFn(null),
 
-    // Rule consolidation writes
+    // Rule writes. Update, delete and the lifecycle calls answer in three
+    // states; the benign default is the confirmed one.
     getRawGroupRule: asyncFn(null),
     createGroupRule: asyncFn(),
-    deleteGroupRule: asyncFn(),
-    activateGroupRule: asyncFn(),
-    deactivateGroupRule: asyncFn(),
+    // Echoes the body back as the saved rule, as Okta does, still INACTIVE
+    // (the caller resumes it).
+    updateGroupRule: fn(async (ruleId: string, body: Record<string, any>) => ({
+      kind: 'saved',
+      rule: { ...body, id: ruleId, status: 'INACTIVE' },
+    })),
+    deleteGroupRule: asyncFn({ kind: 'done' }),
+    activateGroupRule: asyncFn({ kind: 'done' }),
+    deactivateGroupRule: asyncFn({ kind: 'done' }),
 
     ...overrides,
   };

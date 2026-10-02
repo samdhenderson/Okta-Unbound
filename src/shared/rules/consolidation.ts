@@ -14,6 +14,7 @@
 
 import type { OktaGroupRule } from '../types';
 import { parseRuleExpression } from '../ruleEvaluator';
+import { MAX_RULE_NAME_LENGTH } from './ruleTargets';
 
 /** The `POST /api/v1/groups/rules` body for a consolidated rule. */
 export interface CreateRulePayload {
@@ -25,12 +26,6 @@ export interface CreateRulePayload {
 
 /** Suffix appended to a consolidated rule's name (Okta rule names must be unique). */
 export const CONSOLIDATED_SUFFIX = ' (consolidated)';
-
-/**
- * Okta caps a group rule's name at 50 characters — the one declaration of that
- * limit (D-090), shared by consolidation's truncation and the create-a-rule draft.
- */
-export const MAX_RULE_NAME_LENGTH = 50;
 
 /**
  * Derive the name for a consolidated rule: the base name plus a suffix, truncated

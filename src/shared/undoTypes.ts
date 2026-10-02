@@ -17,6 +17,7 @@ export type ActionType =
   | 'ACTIVATE_RULE'
   | 'DEACTIVATE_RULE'
   | 'CONSOLIDATE_RULE'
+  | 'UPDATE_RULE_TARGETS'
   | 'UPDATE_USER_PROFILE'
   | 'BULK_UPDATE_USER_PROFILE'
   | 'CHANGE_USER_PASSWORD';
@@ -53,6 +54,7 @@ export type UndoActionMetadata =
   | ActivateRuleMetadata
   | DeactivateRuleMetadata
   | ConsolidateRuleMetadata
+  | UpdateRuleTargetsMetadata
   | UpdateUserProfileMetadata
   | BulkUpdateUserProfileMetadata
   | ChangeUserPasswordMetadata;
@@ -143,6 +145,36 @@ export interface ConsolidateRuleMetadata {
   createdGroupIds: string[];
   /** The source rules that were deleted, with enough to recreate them. */
   retiredRules: RetiredRuleSnapshot[];
+}
+
+/** A rule's target groups and name at one moment — one side of an edit. */
+export interface RuleTargetsState {
+  /** The rule's target group ids. */
+  groupIds: string[];
+  /** The rule's name. */
+  name: string;
+}
+
+/**
+ * Metadata for an in-place edit of a rule's target groups (and, for a merge's
+ * kept rule, its name). Ids and names only — no expression, no member.
+ *
+ * Both sides are recorded because the undo needs both: `after` is what the
+ * drift check compares the live rule against, `before` is what it writes back.
+ */
+export interface UpdateRuleTargetsMetadata {
+  type: 'UPDATE_RULE_TARGETS';
+  ruleId: string;
+  /** The rule as the edit found it. */
+  before: RuleTargetsState;
+  /** The rule as the edit left it. */
+  after: RuleTargetsState;
+  /**
+   * Set when this entry *is* an undo of an earlier one, naming that entry. Undo
+   * is a forward write, so it gets its own entry rather than erasing the
+   * original.
+   */
+  undoOfActionId?: string;
 }
 
 /**

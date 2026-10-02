@@ -348,13 +348,16 @@ async function perform(
   let failed = 0;
   for (const result of outcome.results) {
     const target = result.item;
-    const ok = result.status === 'fulfilled' && result.value?.result.success === true;
+    const written = result.status === 'fulfilled' ? result.value?.result : undefined;
+    const ok = written?.kind === 'done';
     if (ok) changed += 1;
     else failed += 1;
     const error =
-      result.status === 'fulfilled'
-        ? (result.value?.result.error ?? null)
-        : result.error instanceof Error
+      written !== undefined
+        ? written.kind === 'done'
+          ? null
+          : written.error
+        : result.status === 'rejected' && result.error instanceof Error
           ? result.error.message
           : 'The request did not complete';
     rows.push([target.id, target.name, ok ? 'success' : 'failed', ok ? null : error]);

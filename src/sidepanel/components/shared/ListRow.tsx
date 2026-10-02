@@ -14,6 +14,12 @@
  * is a one-shot confirmation for a row that just committed a change
  * optimistically. `density`'s padding resolves against the `--sp-*` spacing
  * roles, so it tightens and relaxes with the panel width.
+ *
+ * `tone` marks a row as part of a staged change — `added` or `removed` — in an
+ * editor, a confirm or a diff. The row cannot know which element of its
+ * interior is the name, so a `removed` row strikes through the element the
+ * feature marks with `data-row-primary`, and nothing else: the meta line, the
+ * badge and an Undo control stay legible.
  */
 import React from 'react';
 
@@ -38,6 +44,13 @@ export type ListRowDensity = 'compact' | 'comfortable';
  */
 export type ListRowState = 'default' | 'selected' | 'highlighted';
 
+/**
+ * A staged change the row belongs to. Paint only — a strikethrough is not
+ * spoken, so the interior must also *say* it (a `Removed` badge), which is how
+ * the edit, merge and move surfaces use it.
+ */
+export type ListRowTone = 'added' | 'removed';
+
 /** Element the row renders as. */
 export type ListRowAs = 'div' | 'li' | 'a' | 'button';
 
@@ -50,6 +63,18 @@ const stateClasses: Record<ListRowState, string> = {
   default: 'border-neutral-200 bg-white',
   selected: 'border-primary bg-primary-light',
   highlighted: 'border-primary bg-primary-light ring-2 ring-primary ring-offset-2',
+};
+
+/**
+ * Tone fills replace the state fill rather than layering on it: a staged row is
+ * read for its change, and a primary-light selection under a success-light add
+ * would be a third colour meaning neither.
+ *
+ * `removed` strikes through the interior element marked `data-row-primary`.
+ */
+const toneClasses: Record<ListRowTone, string> = {
+  added: 'border-success bg-success-light',
+  removed: 'border-danger bg-danger-light [&_[data-row-primary]]:line-through',
 };
 
 /** The chrome every row shares — radius and border only; the transition is picked below. */
@@ -99,8 +124,15 @@ export interface ListRowProps {
   children: React.ReactNode;
   /** Padding scale. Defaults to `comfortable`. */
   density?: ListRowDensity;
-  /** Resting appearance. Defaults to `default`. */
+  /** Resting appearance. Defaults to `default`. Ignored while {@link ListRowProps.tone} is set. */
   state?: ListRowState;
+  /**
+   * A staged change this row belongs to — `added` paints a success fill and
+   * border, `removed` a danger fill and border and strikes through the
+   * interior element marked `data-row-primary`. Overrides `state`'s paint.
+   * Omitted for a row that is not part of a change.
+   */
+  tone?: ListRowTone;
   /**
    * One-shot success confirmation (`animate-affirm-flash`) — a row that was just
    * added or changed. Transient by nature; pair it with a timer that clears the
@@ -183,6 +215,7 @@ const ListRow: React.FC<ListRowProps> = ({
   children,
   density = 'comfortable',
   state = 'default',
+  tone,
   flash = false,
   as = 'div',
   body,
@@ -213,8 +246,10 @@ const ListRow: React.FC<ListRowProps> = ({
     baseClasses,
     interactive ? pressClasses : restingTransitionClass,
     hasBody ? 'overflow-hidden' : densityClasses[density],
-    stateClasses[state],
-    state === 'default' ? hoverBorderClass : '',
+    tone ? toneClasses[tone] : stateClasses[state],
+    // A toned row keeps its tone's border on hover: repainting it neutral would
+    // read as the change being dropped.
+    state === 'default' && !tone ? hoverBorderClass : '',
     interactive ? interactiveClasses : '',
     elementClasses[as] ?? '',
     flash ? 'animate-affirm-flash' : '',

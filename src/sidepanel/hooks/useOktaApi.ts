@@ -312,9 +312,12 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // Rule impact preview (read-only)
       captureRuleImpact: ruleImpactOps.captureRuleImpact,
 
-      // Rule consolidation writes
+      // Rule writes. Update, delete and the lifecycle calls answer in three
+      // states ('saved'/'done' | 'failed' | 'unknown'); an 'unknown' MAY have
+      // applied and must never be rendered as a plain failure (see `ruleWrites`).
       getRawGroupRule: ruleWriteOps.getRawGroupRule,
       createGroupRule: ruleWriteOps.createGroupRule,
+      updateGroupRule: ruleWriteOps.updateGroupRule,
       deleteGroupRule: ruleWriteOps.deleteGroupRule,
       activateGroupRule: ruleWriteOps.activateGroupRule,
       deactivateGroupRule: ruleWriteOps.deactivateGroupRule,

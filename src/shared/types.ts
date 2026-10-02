@@ -514,7 +514,13 @@ export type ActorResolution = 'resolved' | 'unavailable';
 export interface AuditLogEntry {
   id: string;
   timestamp: Date;
-  action: 'remove_users' | 'add_users' | 'export' | 'activate_rule' | 'deactivate_rule';
+  action:
+    | 'remove_users'
+    | 'add_users'
+    | 'export'
+    | 'activate_rule'
+    | 'deactivate_rule'
+    | 'update_rule_targets';
   groupId: string;
   groupName: string;
   /**

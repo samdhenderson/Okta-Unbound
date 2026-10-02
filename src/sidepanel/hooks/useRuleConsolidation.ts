@@ -284,7 +284,7 @@ export function useRuleConsolidation({
       // 2) Activate it if any source was active. Abort before deleting on failure.
       if (preview.willActivate) {
         const activated = await activateGroupRule(created.rule.id);
-        if (!activated.success) {
+        if (activated.kind !== 'done') {
           const msg = `Created "${created.rule.name}" but could not activate it; source rules left untouched.`;
           onError(activated.error || msg);
           setError(activated.error || msg);
@@ -303,7 +303,7 @@ export function useRuleConsolidation({
           await deactivateGroupRule(ref.id);
         }
         const del = await deleteGroupRule(ref.id);
-        if (del.success) {
+        if (del.kind === 'done') {
           retired++;
           if (raw) {
             retiredSnapshots.push({

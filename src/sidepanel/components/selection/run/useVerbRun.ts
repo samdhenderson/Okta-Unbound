@@ -26,8 +26,10 @@
  * - **confirm** — the reader agrees to a stated cost. A verb with no preflight
  *   (a report, a converter) states its cost from the basket and skips straight
  *   here.
- * - **running** — progress lines, identifiers and counts only.
- * - **results** — what happened, plus the CSV when the run produced rows.
+ * - **running** — progress lines, identifiers and counts only, and the step
+ *   list when the verb reports one (`report(message, steps)`).
+ * - **results** — what happened, plus the CSV when the run produced rows and
+ *   whatever follow-ups the outcome declares.
  *
  * ## One read of the cohort, not one per stage
  *
@@ -57,10 +59,12 @@ import {
   RUN_WRITE_CAP,
   VerbRefusal,
   type BasketVerb,
+  type StepLine,
   type VerbContext,
   type VerbField,
   type VerbOutcome,
   type VerbPreflight,
+  type VerbReport,
 } from '../../../selection/verbs/types';
 import { createLogger } from '../../../../shared/utils/logger';
 
@@ -92,6 +96,11 @@ export interface VerbRun {
   submitFields: () => void;
   /** The latest progress line, or `''` before one arrives. */
   progress: string;
+  /**
+   * The step list as the verb last reported it, or empty for a verb that
+   * reports none. Cleared when a run starts, is confirmed, or closes.
+   */
+  steps: readonly StepLine[];
   /** What the run reported, once it has. */
   outcome: VerbOutcome | null;
   /** A thrown client error, stated rather than swallowed. */
@@ -111,7 +120,7 @@ export interface UseVerbRunOptions {
    * answers so far and the run's own scratch space.
    */
   makeContext: (
-    report: (message: string) => void,
+    report: VerbReport,
     values: Record<string, string>,
     memo: Map<string, unknown>,
   ) => VerbContext;
@@ -169,6 +178,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
   const [stage, setStage] = useState<RunStage>('idle');
   const [preflight, setPreflight] = useState<VerbPreflight | null>(null);
   const [progress, setProgress] = useState('');
+  const [steps, setSteps] = useState<readonly StepLine[]>([]);
   const [outcome, setOutcome] = useState<VerbOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<readonly VerbField[]>([]);
@@ -189,11 +199,22 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
    */
   const memo = useRef<Map<string, unknown>>(new Map());
 
+  /**
+   * The sink every stage's context reports through. A report with no `steps`
+   * leaves the list as it stands, so a verb can post a progress line mid-step
+   * without restating the steps.
+   */
+  const report = useCallback<VerbReport>((message, next) => {
+    setProgress(message);
+    if (next) setSteps(next);
+  }, []);
+
   const close = useCallback(() => {
     setVerb(null);
     setStage('idle');
     setPreflight(null);
     setProgress('');
+    setSteps([]);
     setOutcome(null);
     setError(null);
     setFields([]);
@@ -223,7 +244,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
       setStage('measuring');
       void (async () => {
         try {
-          const measured = await measure(makeContext(setProgress, answers, memo.current));
+          const measured = await measure(makeContext(report, answers, memo.current));
           // The cap is applied to what was measured, never to what was guessed,
           // and it replaces any refusal the verb itself found — being over the
           // cap is the more actionable of the two.
@@ -252,7 +273,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
         }
       })();
     },
-    [makeContext],
+    [makeContext, report],
   );
 
   const start = useCallback(
@@ -260,6 +281,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
       setVerb(next);
       setPreflight(null);
       setProgress('');
+      setSteps([]);
       setOutcome(null);
       setError(null);
       setFields([]);
@@ -275,7 +297,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
       setStage('preparing');
       void (async () => {
         try {
-          const resolved = await prepare(makeContext(setProgress, {}, memo.current));
+          const resolved = await prepare(makeContext(report, {}, memo.current));
           setFields(resolved);
           setValues(seededAnswers(resolved, {}));
           setStage('compose');
@@ -291,7 +313,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
         }
       })();
     },
-    [makeContext, measureOrConfirm],
+    [makeContext, measureOrConfirm, report],
   );
 
   const setValue = useCallback(
@@ -316,7 +338,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
       setIsRefreshing(true);
       void (async () => {
         try {
-          const resolved = await prepare(makeContext(setProgress, answers, memo.current));
+          const resolved = await prepare(makeContext(report, answers, memo.current));
           if (token !== refreshToken.current) return;
           setFields(resolved);
           setValues(seededAnswers(resolved, keep));
@@ -335,7 +357,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
         }
       })();
     },
-    [fields, values, verb, makeContext],
+    [fields, values, verb, makeContext, report],
   );
 
   const isComposed =
@@ -350,10 +372,11 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
     if (!verb) return;
     setStage('running');
     setProgress('');
+    setSteps([]);
     void (async () => {
       try {
         const result = await verb.run(
-          makeContext(setProgress, values, memo.current),
+          makeContext(report, values, memo.current),
           preflight ?? undefined,
         );
         setOutcome(result);
@@ -364,13 +387,14 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
         setStage('results');
       }
     })();
-  }, [verb, preflight, values, makeContext]);
+  }, [verb, preflight, values, makeContext, report]);
 
   return {
     verb,
     stage,
     preflight,
     progress,
+    steps,
     outcome,
     error,
     fields,

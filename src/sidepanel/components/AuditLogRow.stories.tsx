@@ -106,6 +106,21 @@ const consolidation = entry('action_consolidation', 'Consolidated 2 rules into E
   ],
 });
 
+/** An in-place edit of a rule's target groups that also renamed the rule. */
+const ruleTargetsEdit = entry(
+  'action_rule_targets',
+  'Renamed rule Engineers by department to Engineering — all and edited its target groups',
+  {
+    type: 'UPDATE_RULE_TARGETS',
+    ruleId: '0prFAKE0000000000001',
+    before: { groupIds: ['00gFAKE0000000000001'], name: 'Engineers by department' },
+    after: {
+      groupIds: ['00gFAKE0000000000001', '00gFAKE0000000000002'],
+      name: 'Engineering — all',
+    },
+  },
+);
+
 /** Already undone: the entry carries the mark and offers no second Undo. */
 const undone: UndoAction = {
   ...profileUpdate,
@@ -132,6 +147,8 @@ const undoability: UseUndoActionReturn['undoability'] = (action) => {
     };
   if (action.status === 'failed')
     return { undoable: false, reason: 'This action failed, so there is nothing to put back.' };
+  if (action.metadata.type === 'UPDATE_RULE_TARGETS')
+    return { undoable: true, restorable: 1, total: 1 };
   if (action.metadata.type !== 'UPDATE_USER_PROFILE')
     return {
       undoable: false,
@@ -265,6 +282,17 @@ export const Consolidation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('New rule:')).toBeVisible();
+  },
+};
+
+/** A rule target-group edit: the rename and the group counts, with Undo offered. */
+export const RuleTargetsEdited: Story = {
+  args: { action: ruleTargetsEdit, isExpanded: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Rule Groups Edited')).toBeVisible();
+    await expect(canvas.getByText('1 → 2')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Undo' })).toBeVisible();
   },
 };
 

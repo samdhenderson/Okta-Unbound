@@ -398,3 +398,52 @@ describe('the run’s scratch space', () => {
     expect(sizeOnEntry).toEqual([0, 0]);
   });
 });
+
+describe('a run that reports its steps', () => {
+  const PAUSED = { id: 'pause', label: 'Paused 0prFAKE1', status: 'done' as const };
+  const SAVING = { id: 'save', label: 'Saving 3 target groups…', status: 'active' as const };
+
+  it('shows the list as the verb last reported it, and keeps it across a bare progress line', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const verb = verbOf({
+      id: 'stepped',
+      run: async (context) => {
+        context.report('', [PAUSED, SAVING]);
+        context.report('Saving 2 of 3');
+        await gate;
+        return { status: 'done', summary: 'Saved.' };
+      },
+    });
+
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(verb));
+    act(() => result.current.confirm());
+
+    await waitFor(() => expect(result.current.progress).toBe('Saving 2 of 3'));
+    expect(result.current.steps).toEqual([PAUSED, SAVING]);
+
+    await act(async () => release?.());
+    await waitFor(() => expect(result.current.stage).toBe('results'));
+  });
+
+  it('starts the next run with no steps, so a list never outlives the run that reported it', async () => {
+    const verb = verbOf({
+      id: 'stepped',
+      run: async (context) => {
+        context.report('', [PAUSED]);
+        return { status: 'done', summary: 'Saved.' };
+      },
+    });
+
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(verb));
+    act(() => result.current.confirm());
+    await waitFor(() => expect(result.current.steps).toEqual([PAUSED]));
+
+    act(() => result.current.close());
+    expect(result.current.steps).toEqual([]);
+  });
+});

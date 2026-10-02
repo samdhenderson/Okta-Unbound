@@ -212,6 +212,7 @@ const profileConfirm = (close: () => void): VerbRun => ({
     ],
   },
   progress: '',
+  steps: [],
   outcome: null,
   error: null,
   fields: [],

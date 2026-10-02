@@ -64,7 +64,7 @@ export type { IconButtonVariant, IconButtonSize } from './IconButton';
 export type { InputSize, InputComboboxProps } from './Input';
 export type { SpinnerSize } from './LoadingSpinner';
 export type { SkeletonVariant, SkeletonSize } from './Skeleton';
-export type { ListRowDensity, ListRowState, ListRowAs, ListRowProps } from './ListRow';
+export type { ListRowDensity, ListRowState, ListRowTone, ListRowAs, ListRowProps } from './ListRow';
 export type { AlertMessageData, AlertAction } from './AlertMessage';
 export type { DetailSectionProps } from './DetailSection';
 export type { InsightCardProps } from './InsightCard';

@@ -17,6 +17,7 @@ import type { VerbContext } from '../types';
 import type { OktaGroupRule } from '../../../../shared/types';
 import type { RuleImpactSummary } from '../../../../shared/membership/ruleImpact';
 import type { SelectionBasket, SelectionRef } from '../../selectionStore';
+import type { RuleLifecycleResult } from '../../../hooks/useOktaApi/ruleWrites';
 
 /** Both verbs declare a preflight; a write verb without one is a contract break. */
 const measureOn = activateRulesVerb.preflight;
@@ -81,7 +82,7 @@ interface Fakes {
   /** Impact per rule id; a missing entry throws, standing for a failed capture. */
   impacts?: Record<string, RuleImpactSummary>;
   /** Lifecycle write result per rule id; defaults to success. */
-  writes?: Record<string, { success: boolean; error?: string }>;
+  writes?: Record<string, RuleLifecycleResult>;
 }
 
 /**
@@ -89,7 +90,7 @@ interface Fakes {
  * settled results in input order, the way the real one does.
  */
 function contextOf(basket: SelectionBasket, fakes: Fakes): VerbContext {
-  const lifecycle = vi.fn(async (ruleId: string) => fakes.writes?.[ruleId] ?? { success: true });
+  const lifecycle = vi.fn(async (ruleId: string) => fakes.writes?.[ruleId] ?? { kind: 'done' });
 
   const api = {
     runOperation: vi.fn(async (_name: string, items: unknown[], task: never) => {
@@ -342,7 +343,7 @@ describe('run', () => {
   it('reports a rejected lifecycle write as partly done, and names it in the detail', async () => {
     const context = contextOf(basketOf(['A', 'B']), {
       rules: {},
-      writes: { '0pr1': { success: false, error: '403 Forbidden' } },
+      writes: { '0pr1': { kind: 'failed', error: '403 Forbidden' } },
     });
 
     const outcome = await activateRulesVerb.run(context, {
