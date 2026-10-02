@@ -180,10 +180,26 @@ idle → [preparing → compose] → [measuring] → confirm → running → res
   measured nothing quotes no cost: it is not a run that would be expensive, it
   is one that is not happening.
 
+  Two refusal codes belong to a run that re-reads before it writes:
+  `changed-since` (what the confirm showed has changed in Okta since, so the
+  run re-measures rather than writing over it) and `not-allowed` (one of Okta's
+  limits or an entity's state forbids the run as stated: a rule's 100 target
+  groups, a 50-character name, a Broken rule).
+
 - **measuring** — the preflight. Nothing is offered while it is out.
-- **confirm** — the preflight's own `lines` above the exact cost of the run
-  those lines authorise, or, for a verb with no preflight, the cost it derived
-  from the basket. Nothing else.
+- **confirm** — the preflight's own `lines` and `sections` above the exact cost
+  of the run those lines authorise, or, for a verb with no preflight, the cost it
+  derived from the basket. Nothing else.
+
+  `sections` (`PreflightSection[]`: `id`, `heading`, `rows`, `note?`) carry what a
+  sentence list cannot: a titled list of named entities and the change each one
+  undergoes. Each `PreflightRow` is an `id`, an optional `label` (absent when the
+  view has no name; the id then shows in mono, and is never dressed up as a
+  name), an optional `ListRow` `tone` (`added` | `removed`) and an optional
+  `badge` word, so the change is said in words as well as colour. The merge
+  confirm lists the kept rule's target groups this way, with the new ones marked
+  `New`, and then the rules it retires. `PreflightSections` renders them.
+
 - **running** — progress lines only, identifiers and counts. Closing the dialog
   does **not** cancel the run; it stays in the `ActivityBar`, which is the
   panel's one cancel control, and the body says so.
@@ -270,6 +286,12 @@ The contract, if you add a second one:
 - **Share the rung's one `useOktaApi` instance.** A second is a second
   `wrapOperation` island, and the `ActivityBar`'s single cancel control could then
   target the wrong operation.
+- **A one-off verb needs no basket at all.** The Duplicates rung's merge
+  (`hooks/useRuleMerge`) builds a `BasketVerb` per set and runs it against
+  `EMPTY_BASKET`: the set is in the verb's closure, not in a selection. Its
+  preflight re-reads the rules, its confirm is `danger` with a `reversal`, and a
+  partial result's **Retry retiring** follow-up starts a second one-off verb over
+  only the rules that did not retire.
 - **Let the verb's own refusals speak.** A surface does not re-derive
   `MAX_CAPTURED_COHORT` or `RUN_WRITE_CAP` to pre-empt a refusal: it would collapse
   several distinct facts into one absence and drop the remedy the refusal carries. It

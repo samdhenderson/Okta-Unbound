@@ -102,10 +102,26 @@ still shipped. The _why_ for those two is captured in the code's doc comments.
   state with no symmetric undo, and the partial-failure hole `D-100` recorded made
   "reversible" a claim the code could not keep. Consolidating memberships is not an
   operation this extension offers.
-- **A4 — Rule consolidation** (`RuleConsolidationModal` + `useRuleConsolidation` +
-  `useOktaApi/ruleWrites.ts` + `shared/rules/consolidation.ts`): new zod-validated
-  create/delete rule writes to add a target group or merge identical-condition rules, via
-  the safe create → activate → retire sequence with `CONSOLIDATE_RULE` undo capture.
+- **A4 — Merge duplicate rules** (`rules/DuplicatesRung` + `rules/DuplicateSetCard` +
+  `hooks/useRuleMerge` + `hooks/ruleMergeRun` + `shared/rules/duplicateSets` +
+  `shared/rules/ruleMerge` + `shared/rules/consolidation`). **View duplicates** on the
+  rules strip pushes the Duplicates rung: one card per set of rules sharing a
+  condition. A set is **mergeable** only when its rules share the parsed expression
+  _and_ their exclusions; a set that shares the condition but not the exclusions is
+  shown with the exact difference and offers no merge. On a mergeable set the reader
+  picks the **kept** rule (default: the active one, then the oldest, with the reason
+  on the row) and may **rename** it; the name is checked as it is typed (blank, over
+  50 characters, or another loaded rule's name) by the same `renameBlock` the planner
+  runs. The merge re-reads every rule, refuses on any change, then saves the union of
+  target groups (and the new name) onto the kept rule **in place** — pause → `PUT` →
+  resume — and retires each other rule (deactivate → `DELETE` without `removeUsers`),
+  every write through `runOperation`. The confirm is `danger`, because retiring is not
+  undoable. A retirement Okta refuses or does not confirm is named in the results with
+  a **Retry retiring** follow-up that touches only those rules. Recorded as a
+  non-undoable `CONSOLIDATE_RULE` history entry carrying the kept rule's old and new
+  names, and a `merge_rules` audit entry. The earlier create-a-replacement-and-retire
+  flow (`RuleConsolidationModal`, `useRuleConsolidation`) is deleted; its legacy
+  history records stay readable.
 
 **B. Rule Impact Preview** `[x]` — _"who loses access if I deactivate this rule?"_
 Answered before the admin commits, read-only, no EL interpreter. Pure population-diff
@@ -261,10 +277,12 @@ blocked on a decision rather than on code.
 
 Carried forward from the A/B build (surfaced while working, none blocking):
 
-- **A4 hardening (highest risk).** The rule create/delete path is the sharpest code in
-  the repo and hasn't been exercised against a live tenant. Add a `useRuleConsolidation`
-  hook test (mock the write ops) pinning the create → activate → retire sequencing and
-  the abort-before-delete guarantee; consider a post-create verification read.
+- **A4 live check (highest risk).** The merge's write order and refusals are pinned
+  by `useRuleMerge.test.ts` (save before any retire, no delete after an unconfirmed
+  pause, retry touching only the unretired rules, the rename in the `PUT` body), but
+  the in-place `PUT` and the rename have not been exercised against a live tenant.
+  The facts it rests on are typed, pending verification, in
+  `shared/rules/ruleTargetFacts.ts`.
 - ~~**A4 audit attribution.**~~ Resolved (`D-013b`): the current admin is resolved
   through `useOktaApi`'s `getCurrentUser()` facade. An unresolvable actor records
   `performedBy: null` with `actorResolution: 'unavailable'` rather than a fabricated

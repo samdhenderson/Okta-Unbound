@@ -178,6 +178,11 @@ a click inside collapses the card. And give the button a `label` naming its subj
 cards otherwise offers a screen-reader user a list of identically-named controls, and `describedBy`
 does not fix that, because a description is not a name.
 
+When the card is one **choice** in a set rather than a destination — the Duplicates rung's kept
+rule — pass `checked`: the overlay takes `role="radio"` with `aria-checked`, the cards sit in a
+`role="radiogroup"`, and the card paints the choice with `ListRow`'s `selected`. Label each overlay
+with its own subject (`Keep Engineering - US`), for the reason above.
+
 `IconButton` is also the **gesture-handle** primitive. `onPointerDown` starts a gesture without
 waiting for a click, `onKeyDown` lets the handle own a keyboard conversation while it holds focus,
 and `buttonRef` lets it take focus back after the list around it re-renders. Together they are what

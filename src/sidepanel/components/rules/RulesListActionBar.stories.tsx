@@ -13,14 +13,15 @@ const meta = {
     docs: {
       description: {
         component:
-          'The verb strip for the rules-list rung: the three analysis surfaces are panels this bar toggles, and the search row rides beneath it as the `subRow`. **Export rules** holds `primary`; no verb here fetches, and a host that leaves the export unwired gets no `primary` at all.\n\n' +
-          'No verb is ever shipped without an object — no duplicate clusters means no *Duplicates*, no loaded rules means no *Stats*. *This group* is gated on a **detected group** rather than on the relation count, because “no loaded rule assigns users to this group” is itself a finding.',
+          'The verb strip for the rules-list rung: two analysis surfaces are panels this bar toggles, **View duplicates** pushes the Duplicates rung, and the search row rides beneath it as the `subRow`. **Export rules** holds `primary`; no verb here fetches, and a host that leaves the export unwired gets no `primary` at all.\n\n' +
+          'No verb is ever shipped without an object — no duplicate sets means no *View duplicates*, no loaded rules means no *Stats*. *This group* is gated on a **detected group** rather than on the relation count, because “no loaded rule assigns users to this group” is itself a finding.',
       },
     },
   },
   args: {
     hasRules: true,
-    duplicateClusterCount: 3,
+    duplicateSetCount: 3,
+    onViewDuplicates: fn(),
     hasCurrentGroup: true,
     currentGroupRelationCount: 2,
     activePanel: 'none',
@@ -38,7 +39,10 @@ const meta = {
   },
   argTypes: {
     hasRules: { description: 'Whether any rules are loaded — gates Stats.' },
-    duplicateClusterCount: { description: 'Duplicate-condition clusters found. 0 omits the verb.' },
+    duplicateSetCount: {
+      description: 'Sets of rules sharing a condition, mergeable or not. 0 omits View duplicates.',
+    },
+    onViewDuplicates: { description: 'Pushes the Duplicates rung.' },
     hasCurrentGroup: { description: 'Whether a group is detected — what This group acts on.' },
     currentGroupRelationCount: { description: 'Distinct related rules. Rides the label above 0.' },
     activePanel: { description: 'Which panel is open; its trigger says Hide … and is pinned.' },
@@ -76,12 +80,30 @@ const expectNoFetchVerb = async (canvas: ReturnType<typeof within>): Promise<voi
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The loaded rung: **Export rules** is the row's one verb, and the three analysis verbs rest behind **More**. */
+/**
+ * The loaded rung: **Export rules** holds `primary`, **View duplicates** sits beside it
+ * while it fits, and the two panel toggles rest behind **More**.
+ */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Export rules' })).toBeInTheDocument();
     await expectNoFetchVerb(canvas);
+  },
+};
+
+/** **View duplicates** navigates: it pushes the Duplicates rung rather than opening a panel. */
+export const ViewDuplicatesPushesTheRung: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await openTier(canvas);
+    const view = canvas.getByRole('button', { name: 'View duplicates' });
+    // A navigation, not a toggle: it carries no pressed or expanded state.
+    await expect(view).not.toHaveAttribute('aria-pressed');
+    await expect(view).not.toHaveAttribute('aria-expanded');
+    await userEvent.click(view);
+    await expect(args.onViewDuplicates).toHaveBeenCalledTimes(1);
+    await expect(args.onTogglePanel).not.toHaveBeenCalled();
   },
 };
 
@@ -99,7 +121,7 @@ export const TheRungsPrimaryIsItsExport: Story = {
     await expect(tier).not.toBeNull();
     // The panel toggles really are in the tier, so the export's absence from it below
     // is a placement fact and not an empty-tier vacuity.
-    await expect(tier?.contains(canvas.getByRole('button', { name: /^Duplicates/ }))).toBe(true);
+    await expect(tier?.contains(canvas.getByRole('button', { name: /^Stats/ }))).toBe(true);
     await expect(tier?.contains(exportVerb)).toBe(false);
 
     await expectNoFetchVerb(canvas);
@@ -114,7 +136,7 @@ export const TheRungsPrimaryIsItsExport: Story = {
 export const NothingLoaded: Story = {
   args: {
     hasRules: false,
-    duplicateClusterCount: 0,
+    duplicateSetCount: 0,
     hasCurrentGroup: false,
     currentGroupRelationCount: 0,
     search: undefined,
@@ -126,7 +148,7 @@ export const NothingLoaded: Story = {
     // No tier at all: with every panel verb omitted there is nothing to disclose.
     await expect(canvas.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: /^Stats/ })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: /^Duplicates/ })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'View duplicates' })).not.toBeInTheDocument();
   },
 };
 
@@ -137,7 +159,7 @@ export const NothingLoaded: Story = {
 export const NothingLoadedWithGroupInContext: Story = {
   args: {
     hasRules: false,
-    duplicateClusterCount: 0,
+    duplicateSetCount: 0,
     currentGroupRelationCount: 0,
     search: undefined,
   },
@@ -151,14 +173,14 @@ export const NothingLoadedWithGroupInContext: Story = {
 
 /** Opening a panel changes what the control says, and pins the closer into the row. */
 export const TheOpenPanelSaysSo: Story = {
-  args: { activePanel: 'duplicates' },
+  args: { activePanel: 'stats' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // Pinned into the row while open, so the control that closes the panel can never be
     // the thing hiding behind More.
-    await expect(canvas.getByRole('button', { name: 'Hide duplicates' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Hide stats' })).toBeInTheDocument();
     await openTier(canvas);
-    await expect(canvas.queryByRole('button', { name: /^Duplicates/ })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: /^Stats/ })).not.toBeInTheDocument();
   },
 };
 
@@ -171,18 +193,13 @@ export const CurrentGroupPanelOpen: Story = {
   },
 };
 
-/** The stats panel open. */
-export const StatsPanelOpen: Story = {
-  args: { activePanel: 'stats' },
-};
-
-/** No duplicates found: *Duplicates* is omitted, not disabled. */
+/** No duplicate sets found: *View duplicates* is omitted, not disabled. */
 export const NoDuplicates: Story = {
-  args: { duplicateClusterCount: 0 },
+  args: { duplicateSetCount: 0 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await openTier(canvas);
-    await expect(canvas.queryByRole('button', { name: /^Duplicates/ })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'View duplicates' })).not.toBeInTheDocument();
     // The sibling verbs are still there — proving the tier really did open, so the
     // absence above is an absence and not a closed disclosure.
     await expect(canvas.getByRole('button', { name: /^This group/ })).toBeInTheDocument();
@@ -206,7 +223,7 @@ export const NoCurrentGroup: Story = {
     const canvas = within(canvasElement);
     await openTier(canvas);
     await expect(canvas.queryByRole('button', { name: /This group/ })).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: /^Duplicates/ })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'View duplicates' })).toBeInTheDocument();
   },
 };
 
@@ -221,7 +238,7 @@ export const WithoutExport: Story = {
     await expect(canvas.queryByRole('button', { name: 'Export rules' })).not.toBeInTheDocument();
     await openTier(canvas);
     await expectNoFetchVerb(canvas);
-    await expect(canvas.getByRole('button', { name: /^Duplicates/ })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'View duplicates' })).toBeInTheDocument();
   },
 };
 

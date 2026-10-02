@@ -520,7 +520,8 @@ export interface AuditLogEntry {
     | 'export'
     | 'activate_rule'
     | 'deactivate_rule'
-    | 'update_rule_targets';
+    | 'update_rule_targets'
+    | 'merge_rules';
   groupId: string;
   groupName: string;
   /**

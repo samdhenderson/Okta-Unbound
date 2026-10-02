@@ -152,7 +152,7 @@ feature root; the app shell gets one root. There is **no `Components/` root** �
 route each container to where it belongs:
 
 - **`Rules/`** — the rules tab, cards, and rule modals (`RulesTab`, `RuleCard`,
-  `RuleImpactModal`, `RuleConsolidationModal`).
+  `RuleImpactModal`, `DuplicatesRung`).
 - **`Groups/` · `Users/` · `Home/` · `Apps/` · `Policies/` · `Members/`** — the
   corresponding tab and its feature components (`GroupsTab`, `UsersTab`, `HomeTab`, …).
 - **`Export/`** — the export flow.

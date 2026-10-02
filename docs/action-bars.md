@@ -207,8 +207,8 @@ next. The `title` names which boundary it is sitting on.
 
 ## The open panel says so in words
 
-A panel toggle states its own state in its **label** — `Duplicates (3)` →
-`Hide duplicates`, `Stats` → `Hide stats` — and never in colour
+A panel toggle states its own state in its **label** — `This group (2)` →
+`Hide this group`, `Stats` → `Hide stats` — and never in colour
 alone. A descriptor carries no `aria-pressed`, so a fill would be state no screen
 reader could read. Panel toggles take `variant: 'ghost'`: showing a panel is not an
 operation on the rung, and a chromeless control says so where a bordered one claims
@@ -217,6 +217,14 @@ otherwise.
 An open toggle takes `priority: 'pinned'`, set explicitly rather than as a side
 effect of `variant`: the control that **closes** a panel can never be the thing
 hiding behind **More** while the panel it toggles sits open below.
+
+**A verb that pushes a rung is not a toggle.** The rules list's **View
+duplicates** opens the Duplicates rung, where a set can be merged, so it carries no
+open state, no `Hide …` label and no pin. It is a `secondary` descriptor with
+`priority: 'flex'` beside **Export rules**, and it is omitted when no two loaded
+rules share a condition. It replaced the `Duplicates (N)` panel toggle when a set
+gained a verb of its own: a panel inside the list cannot hold a kept-rule choice,
+a rename and a merge confirm without crowding the rows it sits over.
 
 A rung's **filter** panel is not one of these toggles and is not in the tier: its
 control is the `FilterToggle` in the search row the strip renders as its `subRow`,

@@ -14,10 +14,14 @@
  * element only travels within its own parent's box, so nesting it one wrapper deeper
  * un-sticks it. Everything the strip discloses renders after it.
  *
- * The stats grid, the duplicate-condition banner and the current-group relations
- * section are panels behind the strip's **More**, at most one open at a time. Each is
- * rendered only while its own verb still has an object, so a panel cannot be left
- * open over a subject that has gone.
+ * The stats grid and the current-group relations section are panels behind the
+ * strip's **More**, at most one open at a time. Each is rendered only while its own
+ * verb still has an object, so a panel cannot be left open over a subject that has
+ * gone.
+ *
+ * The stack holds two kinds of rung ({@link RulesViewEntry}): a rule's detail, and the
+ * **Duplicates** rung that **View duplicates** pushes. A rule viewed from the
+ * Duplicates rung is pushed over it, so back returns to the sets as they were left.
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import RuleImpactModal from './RuleImpactModal';
@@ -37,13 +41,13 @@ import RuleDetailView from './rules/RuleDetailView';
 import { ruleIdentity } from './rules/ruleIdentity';
 import type { RulesListView } from '../listViewRequest';
 import RulesListPanel from './rules/RulesListPanel';
-import RulesDuplicatesPanel from './rules/RulesDuplicatesPanel';
+import RuleDuplicatesView from './rules/RuleDuplicatesView';
+import { duplicatesMeta } from './rules/ruleMergeCopy';
 import CurrentGroupRuleRelations from './rules/CurrentGroupRuleRelations';
-import RuleConsolidationModal from './RuleConsolidationModal';
-import type { FormattedRule, GroupRuleStatus, OktaGroupRule } from '../../shared/types';
+import type { FormattedRule, GroupRuleStatus } from '../../shared/types';
 import { filterRules } from '../../shared/ruleUtils';
 import { extractReferencedGroupIds } from '../../shared/rules/groupRuleIndex';
-import { findMergeableRuleGroups, type MergeableRuleGroup } from '../../shared/rules/consolidation';
+import { findDuplicateSets } from '../../shared/rules/duplicateSets';
 import { sortRules, type RuleSortMode } from '../../shared/rules/similarity';
 import { countCurrentGroupRuleRelations } from '../../shared/rules/currentGroupRelations';
 import { useOktaApi } from '../hooks/useOktaApi';
@@ -53,7 +57,6 @@ import { useOwedLoad } from '../hooks/useOwedLoad';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
 import { useRulesData } from '../hooks/useRulesData';
 import { useRuleLifecycle } from '../hooks/useRuleLifecycle';
-import { useRuleConsolidation } from '../hooks/useRuleConsolidation';
 import { useViewStack } from '../hooks/useViewStack';
 import { useGroupNameResolver } from '../hooks/useGroupNameResolver';
 import { useScrollPreservation } from '../hooks/useScrollPreservation';
@@ -77,6 +80,27 @@ const targetsGroup = (rule: FormattedRule, groupId?: string): boolean =>
 
 /** How a rule's row is labelled once it is in the selection basket. */
 const ruleName = (rule: FormattedRule) => rule.name;
+
+/**
+ * One pushed rung of the Rules tab's stack: a rule's **detail**, or the
+ * **Duplicates** rung. The house shape for a stack holding more than one kind of
+ * entry (`UsersViewEntry`).
+ */
+export type RulesViewEntry =
+  | {
+      kind: 'rule';
+      /** The rule as it was pushed. Re-resolved against the live list on render. */
+      rule: FormattedRule;
+    }
+  | { kind: 'duplicates' };
+
+/** Breadcrumb label for a pushed rung. */
+const viewCrumbLabel = (entry: RulesViewEntry): string =>
+  entry.kind === 'rule' ? entry.rule.name : 'Duplicates';
+
+/** Stable key for a pushed rung. */
+const viewCrumbKey = (entry: RulesViewEntry): string =>
+  entry.kind === 'rule' ? `rule:${entry.rule.id}` : 'duplicates';
 
 interface RulesTabProps {
   /** Chrome tab id of the connected Okta tab; required to fetch or mutate rules. */
@@ -205,49 +229,10 @@ const RulesTab: React.FC<RulesTabProps> = ({
     reload: loadRules,
     onError: handleError,
   });
-  // Consolidation genuinely changes the rule set, so it force-refreshes (bypass cache).
-  const consolidation = useRuleConsolidation({
-    targetTabId,
-    reload: () => loadRules(true),
-    onError: handleError,
-  });
-
-  // Detect rules that share identical conditions (mergeable). FormattedRule carries
-  // the expression, exclusions and target groups the detector needs; it does not
-  // carry `people.groups.include`, so this list is a candidate set — the merge
-  // re-reads every member raw and re-checks before it writes (`openMerge`).
-  const mergeableClusters = React.useMemo<MergeableRuleGroup[]>(
-    () =>
-      findMergeableRuleGroups(
-        rules.map(
-          (r) =>
-            ({
-              id: r.id,
-              name: r.name,
-              status: r.status,
-              type: 'group_rule',
-              created: r.created,
-              lastUpdated: r.lastUpdated,
-              conditions: {
-                expression: { value: r.conditionExpression || '', type: '' },
-                people: {
-                  users: { exclude: r.excludedUserIds ?? [] },
-                  groups: { exclude: r.excludedGroupIds ?? [] },
-                },
-              },
-              actions: { assignUserToGroups: { groupIds: r.groupIds } },
-            }) as OktaGroupRule,
-        ),
-      ),
-    [rules],
-  );
-
-  const handleMergeCluster = (cluster: MergeableRuleGroup) => {
-    consolidation.openMerge(
-      cluster.rules[0].id,
-      cluster.rules.map((r) => ({ id: r.id, name: r.name, status: r.status })),
-    );
-  };
+  // Sets of rules sharing a condition, mergeable or not. The list does not carry
+  // `people.groups.include`, so these are candidates: a merge re-reads every member
+  // raw and re-checks before it writes (`useRuleMerge`).
+  const duplicateSets = React.useMemo(() => findDuplicateSets(rules), [rules]);
 
   // Restore persisted rules + UI state on mount.
   useEffect(() => {
@@ -405,23 +390,32 @@ const RulesTab: React.FC<RulesTabProps> = ({
   // it would throw away the reveal window, the filter state and the focus-restore
   // target, and "back" would return to a reset list.
   const ruleViewRef = useRef<HTMLDivElement>(null);
-  const nav = useViewStack<FormattedRule>({
+  const nav = useViewStack<RulesViewEntry>({
     rootLabel: 'Group Rules',
-    getLabel: (entry) => entry.name,
-    getKey: (entry) => entry.id,
+    getLabel: viewCrumbLabel,
+    getKey: viewCrumbKey,
     viewRef: ruleViewRef,
   });
-  const { push: pushRule, pop: popRule, currentEntry } = nav;
+  const { push: pushView, pop: popRule, currentEntry } = nav;
+  const pushRule = useCallback(
+    (rule: FormattedRule) => pushView({ kind: 'rule', rule }),
+    [pushView],
+  );
+  const onDuplicates = currentEntry?.kind === 'duplicates';
+  // The Duplicates rung stays mounted (hidden) while a rule is pushed over it, so its
+  // choices — the kept rule, a typed name, the merged sets — survive the round trip.
+  const duplicatesInStack = nav.entries.some((entry) => entry.kind === 'duplicates');
 
   const captureListScroll = useScrollPreservation(scrollRootRef ?? ruleViewRef, nav.isRoot);
 
   // Re-resolve the pushed rule against the live list rather than the snapshot taken at
-  // push time: a refresh, activate or consolidation replaces the objects in `rules`, and
-  // a rung showing the pre-write copy would state the old status. Falls back to the
-  // pushed entry so the rung survives a rule vanishing mid-read.
-  const openRule = currentEntry
-    ? (rules.find((r) => r.id === currentEntry.id) ?? currentEntry)
-    : null;
+  // push time: a refresh, activate or merge replaces the objects in `rules`, and a rung
+  // showing the pre-write copy would state the old status. Falls back to the pushed
+  // entry so the rung survives a rule vanishing mid-read.
+  const openRule =
+    currentEntry?.kind === 'rule'
+      ? (rules.find((r) => r.id === currentEntry.rule.id) ?? currentEntry.rule)
+      : null;
 
   // Names the groups the open rule's condition points at — `isMemberOfGroup("00g…")`
   // is about a group nothing on this rung already holds the name of, so this is the one
@@ -520,13 +514,13 @@ const RulesTab: React.FC<RulesTabProps> = ({
     if (!activeRuleId) return;
     const target = rules.find((r) => r.id === activeRuleId);
     if (!target) return; // not loaded yet; the loader effect above handles it
-    if (currentEntry?.id === activeRuleId) return; // already showing it
+    if (openRule?.id === activeRuleId) return; // already showing it
     log.debug('Opening rule rung:', activeRuleId);
     captureListScroll();
     pushRule(target);
     onRuleSelected?.();
     setFocusRuleId(null);
-  }, [activeRuleId, rules, currentEntry, captureListScroll, pushRule, onRuleSelected]);
+  }, [activeRuleId, rules, openRule, captureListScroll, pushRule, onRuleSelected]);
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
@@ -536,11 +530,24 @@ const RulesTab: React.FC<RulesTabProps> = ({
           live in the strip, and `ruleIdentity` emits no `link` because Okta has no
           per-rule route. */}
       <PageHeader
-        title={identity ? identity.name : 'Group Rules'}
-        subtitle={identity ? undefined : 'Analyze group rules and detect potential conflicts'}
-        onBack={identity ? popRule : undefined}
-        backLabel="Back to rules"
-        breadcrumbs={identity ? <Breadcrumbs items={nav.trail} /> : undefined}
+        title={identity ? identity.name : onDuplicates ? 'Duplicate rules' : 'Group Rules'}
+        subtitle={
+          identity
+            ? undefined
+            : onDuplicates
+              ? // Counts of what is loaded; with nothing loaded there is nothing to count.
+                duplicateSets.length > 0
+                ? duplicatesMeta(duplicateSets)
+                : undefined
+              : 'Analyze group rules and detect potential conflicts'
+        }
+        onBack={nav.isRoot ? undefined : popRule}
+        backLabel={
+          nav.entries.length > 1 && nav.entries[nav.entries.length - 2].kind === 'duplicates'
+            ? 'Back to duplicates'
+            : 'Back to rules'
+        }
+        breadcrumbs={nav.isRoot ? undefined : <Breadcrumbs items={nav.trail} />}
         sticky={isActive}
         identityKey={identity?.key}
         identity={identity ? <EntityIdentity rows={identity.rows} /> : undefined}
@@ -575,7 +582,11 @@ const RulesTab: React.FC<RulesTabProps> = ({
             ) : undefined
           }
           hasRules={rules.length > 0}
-          duplicateClusterCount={mergeableClusters.length}
+          duplicateSetCount={duplicateSets.length}
+          onViewDuplicates={() => {
+            captureListScroll();
+            pushView({ kind: 'duplicates' });
+          }}
           hasCurrentGroup={Boolean(currentGroupId)}
           currentGroupRelationCount={currentGroupRelationCount}
           activePanel={activePanel}
@@ -598,14 +609,6 @@ const RulesTab: React.FC<RulesTabProps> = ({
         )}
 
         {activePanel === 'stats' && rules.length > 0 && <RulesStatsGrid stats={stats} />}
-
-        {activePanel === 'duplicates' && mergeableClusters.length > 0 && (
-          <RulesDuplicatesPanel
-            clusters={mergeableClusters}
-            onMerge={handleMergeCluster}
-            onFocusRule={setFocusRuleId}
-          />
-        )}
 
         {activePanel === 'currentGroup' && (
           <CurrentGroupRuleRelations
@@ -646,6 +649,32 @@ const RulesTab: React.FC<RulesTabProps> = ({
           is what lets the list keep its scroll offset, filter and reveal window while
           this is on screen. `tabIndex={-1}` is the focus target `useViewStack` moves to
           when nothing inside is focusable. */}
+      {/* The Duplicates rung: a sibling like the rule rung, hidden rather than unmounted
+          while a member rule is pushed over it. Holds the focus target only while it is
+          the rung on screen. */}
+      {duplicatesInStack && (
+        <div
+          ref={onDuplicates ? ruleViewRef : undefined}
+          tabIndex={-1}
+          hidden={!onDuplicates}
+          className={`max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) ${
+            nav.transition === 'pop' ? 'animate-pop-in' : 'animate-push-in'
+          }`}
+        >
+          <RuleDuplicatesView
+            sets={duplicateSets}
+            rules={rules}
+            api={api}
+            connected={targetTabId != null}
+            oktaOrigin={oktaOrigin}
+            resolveGroupName={resolveRuleGroupName}
+            requestGroupNames={requestGroupNames}
+            onViewRule={pushRule}
+            onSettled={reloadRules}
+          />
+        </div>
+      )}
+
       {openRule && (
         <div
           ref={ruleViewRef}
@@ -665,7 +694,6 @@ const RulesTab: React.FC<RulesTabProps> = ({
             onCancelActivate={() => setIsConfirmingActivate(false)}
             onConfirmActivate={handleConfirmActivate}
             onRequestDeactivate={() => handleRequestDeactivate(openRule.id)}
-            onAddTargetGroup={() => consolidation.openAddTarget(openRule)}
             resolveGroupName={resolveRuleGroupName}
             targetTabId={targetTabId ?? null}
             isActive={isActive}
@@ -692,19 +720,6 @@ const RulesTab: React.FC<RulesTabProps> = ({
               }
             : undefined
         }
-      />
-
-      <RuleConsolidationModal
-        phase={consolidation.phase}
-        preview={consolidation.preview}
-        result={consolidation.result}
-        error={consolidation.error}
-        actorNotice={consolidation.actorNotice}
-        onDismissActorNotice={consolidation.dismissActorNotice}
-        searchGroups={api.searchGroups}
-        onChooseGroup={consolidation.chooseGroup}
-        onExecute={consolidation.execute}
-        onClose={consolidation.close}
       />
     </div>
   );

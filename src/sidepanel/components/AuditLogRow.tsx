@@ -16,6 +16,7 @@ import React, { useId } from 'react';
 import { Badge, Button, IconButton, ListRow } from './shared';
 import Icon from './shared/Icon';
 import { formatActionTime } from '../../shared/undoManager';
+import { isMergeRulesMetadata } from '../../shared/undoTypes';
 import type { ActionType, CapturedAttribute, UndoAction } from '../../shared/undoTypes';
 import type { UseUndoActionReturn } from '../hooks/useUndoAction';
 
@@ -30,7 +31,7 @@ const TYPE_LABEL: Record<ActionType, string> = {
   BULK_ADD_USERS_TO_GROUP: 'Bulk Addition',
   ACTIVATE_RULE: 'Rule Activated',
   DEACTIVATE_RULE: 'Rule Deactivated',
-  CONSOLIDATE_RULE: 'Rules Consolidated',
+  CONSOLIDATE_RULE: 'Rules Merged',
   UPDATE_RULE_TARGETS: 'Rule Groups Edited',
   UPDATE_USER_PROFILE: 'Profile Updated',
   BULK_UPDATE_USER_PROFILE: 'Profiles Updated',
@@ -104,6 +105,23 @@ function detailRows(action: UndoAction): Array<[string, string]> {
   } else if (metadata.type === 'ACTIVATE_RULE' || metadata.type === 'DEACTIVATE_RULE') {
     rows.push(['Rule', metadata.ruleName]);
     rows.push(['Rule ID', metadata.ruleId]);
+  } else if (metadata.type === 'CONSOLIDATE_RULE' && isMergeRulesMetadata(metadata)) {
+    rows.push(['Kept rule', metadata.after.name]);
+    rows.push(['Kept rule ID', metadata.keptRuleId]);
+    if (metadata.before.name !== metadata.after.name) {
+      rows.push(['Renamed', `${metadata.before.name} → ${metadata.after.name}`]);
+    }
+    rows.push([
+      'Target groups',
+      `${metadata.before.groupIds.length} → ${metadata.after.groupIds.length}`,
+    ]);
+    if (metadata.retiredRules.length > 0) {
+      rows.push(['Rules retired', metadata.retiredRules.map((rule) => rule.name).join(', ')]);
+    }
+    if (metadata.unretiredRules && metadata.unretiredRules.length > 0) {
+      // Absent when there were none: an empty "Not retired" row would read as a finding.
+      rows.push(['Not retired', metadata.unretiredRules.map((rule) => rule.name).join(', ')]);
+    }
   } else if (metadata.type === 'CONSOLIDATE_RULE') {
     rows.push(['New rule', metadata.createdRuleName]);
     rows.push(['New rule ID', metadata.createdRuleId]);

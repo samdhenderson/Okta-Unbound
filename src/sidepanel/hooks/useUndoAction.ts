@@ -80,8 +80,8 @@ const NOT_UNDOABLE: Record<
     'Rule deactivations cannot be undone here. Reactivating the rule re-evaluates it against every ' +
     'user, which is a new operation rather than a restore.',
   CONSOLIDATE_RULE:
-    'Consolidations cannot be undone here. It would mean recreating the retired rules and deleting ' +
-    'the rule that replaced them, all under new ids.',
+    'Rule merges cannot be undone here. The retired rules would have to be recreated, and a ' +
+    'recreated rule gets a new id.',
   // The only entry here whose reason is a fact about Okta rather than about
   // what a reversal would mean. There is no prior value to put back, at any
   // cost, ever. See `docs/adr/0009-a-write-with-no-prior-state.md`.

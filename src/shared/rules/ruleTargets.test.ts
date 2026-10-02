@@ -11,6 +11,7 @@ import {
   MAX_RULE_TARGETS,
   diffGroupIds,
   planTargetEdit,
+  renameBlock,
   sameGroupSet,
   type RunnableTargetEdit,
   type TargetEditPlan,
@@ -215,5 +216,24 @@ describe('sameGroupSet / diffGroupIds', () => {
 
   it('names what the next list adds and removes', () => {
     expect(diffGroupIds(['a', 'b'], ['b', 'c'])).toEqual({ added: ['c'], removed: ['a'] });
+  });
+});
+
+describe('renameBlock', () => {
+  it('passes an unchanged name, and a case variant of its own name', () => {
+    expect(renameBlock('Engineering', 'Engineering', ['Sales'])).toBeNull();
+    expect(renameBlock('ENGINEERING', 'Engineering', ['Sales'])).toBeNull();
+  });
+
+  it('names each block a rename can hit', () => {
+    expect(renameBlock('', 'Engineering')).toBe('name-empty');
+    expect(renameBlock('x'.repeat(MAX_RULE_NAME_LENGTH + 1), 'Engineering')).toBe('name-too-long');
+    expect(renameBlock('sales', 'Engineering', ['Sales'])).toBe('name-taken');
+  });
+
+  it('checks no collision when Okta does not enforce unique names, or none were given', () => {
+    const facts = { ...RULE_TARGET_FACTS, namesAreUnique: false };
+    expect(renameBlock('Sales', 'Engineering', ['Sales'], facts)).toBeNull();
+    expect(renameBlock('Sales', 'Engineering')).toBeNull();
   });
 });

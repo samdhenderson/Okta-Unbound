@@ -159,7 +159,7 @@ function renderTab(props: Partial<React.ComponentProps<typeof RulesTab>> = {}) {
   );
 }
 
-// The filter chips and the three analysis panels sit behind the rules strip's
+// The filter chips and the two analysis panels sit behind the rules strip's
 // **More** tier and its `Filters` toggle; these helpers do the extra press.
 
 /** Open the strip's **More** tier, if it is not already open. */
@@ -168,7 +168,7 @@ async function openMoreTier(): Promise<void> {
   if (more && more.getAttribute('aria-expanded') !== 'true') await userEvent.click(more);
 }
 
-/** Open one of the strip's analysis panels (Stats / Duplicates / This group). */
+/** Open one of the strip's analysis panels (Stats / This group). */
 async function openPanel(label: RegExp): Promise<void> {
   await openMoreTier();
   await userEvent.click(screen.getByRole('button', { name: label }));
@@ -482,32 +482,26 @@ describe('RulesTab characterization', () => {
   });
 
   /*
-    *View* sets the same focused-rule id a cross-tab link does, so this covers the
-    wire between the duplicates panel and the tab.
+    **View duplicates** pushes the Duplicates rung, and *View* on a member pushes that
+    rule's rung over it — so back returns to the sets, not to the list.
   */
-  it('the duplicates panel "View" link opens the rule\'s rung', async () => {
-    // The two default fixtures share a condition, so they cluster in the banner.
+  it('View duplicates pushes the Duplicates rung, and a member opens over it', async () => {
+    // The two default fixtures share a condition and exclusions, so they form one set.
     renderTab();
     await rulesLoaded();
     await waitFor(() => expect(screen.getByTestId('rule-r1')).toBeInTheDocument());
     expect(screen.queryByTestId('rule-action-bar')).not.toBeInTheDocument();
 
-    // Open the panel from the strip's `Duplicates (N)` verb, then the cluster,
-    // then click View on the first rule.
-    await openPanel(/^Duplicates/);
-    await userEvent.click(screen.getByRole('button', { name: /rules → .* target group/ }));
-    // The rule name appears in both the stubbed card and the banner row; pick the
-    // banner row (inside an <li>) and click its View link.
-    const bannerRow = screen
-      .getAllByText('Engineering Rule')
-      .map((el) => el.closest('li'))
-      .find((li) => li !== null);
-    expect(bannerRow).toBeTruthy();
-    if (bannerRow) {
-      await userEvent.click(within(bannerRow).getByRole('button', { name: 'View' }));
-    }
+    await openMoreTier();
+    await userEvent.click(screen.getByRole('button', { name: 'View duplicates' }));
+    expect(await screen.findByRole('heading', { name: 'Duplicate rules' })).toBeInTheDocument();
 
+    await userEvent.click(screen.getByRole('button', { name: 'View Engineering Rule' }));
     expect(await screen.findByLabelText('Actions for Engineering Rule')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back to duplicates' }));
+    expect(await screen.findByRole('heading', { name: 'Duplicate rules' })).toBeInTheDocument();
+    expect(screen.queryByTestId('rule-action-bar')).not.toBeInTheDocument();
   });
 });
 

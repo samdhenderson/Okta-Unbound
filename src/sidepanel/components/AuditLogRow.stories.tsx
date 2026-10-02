@@ -106,6 +106,34 @@ const consolidation = entry('action_consolidation', 'Consolidated 2 rules into E
   ],
 });
 
+/**
+ * An in-place merge: the kept rule took the set's groups and a new name, one
+ * rule was retired, and one rule's retirement Okta did not confirm.
+ */
+const ruleMerge = entry(
+  'action_rule_merge',
+  'Merged 2 rules into Engineering - all; 1 not retired',
+  {
+    type: 'CONSOLIDATE_RULE',
+    keptRuleId: '0prFAKE0000000000001',
+    before: { groupIds: ['00gFAKE0000000000001'], name: 'Engineering - US' },
+    after: {
+      groupIds: ['00gFAKE0000000000001', '00gFAKE0000000000002'],
+      name: 'Engineering - all',
+    },
+    retiredRules: [
+      {
+        id: '0prFAKE0000000000002',
+        name: 'Engineering - EU',
+        expression: 'user.department=="Engineering"',
+        groupIds: ['00gFAKE0000000000002'],
+      },
+    ],
+    unretiredRules: [{ id: '0prFAKE0000000000003', name: 'Engineering - APAC' }],
+  },
+  'partial',
+);
+
 /** An in-place edit of a rule's target groups that also renamed the rule. */
 const ruleTargetsEdit = entry(
   'action_rule_targets',
@@ -276,12 +304,27 @@ export const MixedRestorability: Story = {
   },
 };
 
-/** A rule consolidation, with its created rule and its retired ones. */
+/** A consolidation left by the retired create-and-retire flow, still readable. */
 export const Consolidation: Story = {
   args: { action: consolidation, isExpanded: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('New rule:')).toBeVisible();
+  },
+};
+
+/**
+ * An in-place merge: the kept rule, its rename, the group counts, what was
+ * retired and what was not. Never offered for undo.
+ */
+export const RulesMerged: Story = {
+  args: { action: ruleMerge, isExpanded: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Rules Merged')).toBeVisible();
+    await expect(canvas.getByText('Engineering - US → Engineering - all')).toBeVisible();
+    await expect(canvas.getByText('Engineering - APAC')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   },
 };
 

@@ -156,20 +156,30 @@ export function ruleGroupIds(rule: OktaGroupRule): string[] {
   return rule.actions?.assignUserToGroups?.groupIds ?? [];
 }
 
+/** The {@link BlockReason}s a rename alone can hit. */
+export type RenameBlock = Extract<BlockReason, 'name-empty' | 'name-too-long' | 'name-taken'>;
+
 /**
- * The block a rename hits, if any.
+ * The block a rename hits, if any — the same check {@link planTargetEdit} runs,
+ * exported so a rename field can say what is wrong while it is typed, before any
+ * read.
  *
- * @returns `null` when the name may be used.
+ * @param name - The proposed name, already trimmed.
+ * @param currentName - The rule's name now.
+ * @param takenNames - Names of the **other** loaded rules. Omitted, a collision is not checked.
+ * @param facts - The facts to branch on; defaults to `RULE_TARGET_FACTS`.
+ * @returns `null` when the name may be used (including when it is unchanged).
  */
-function nameBlock(
+export function renameBlock(
   name: string,
   currentName: string,
-  takenNames: readonly string[] | undefined,
-  facts: RuleTargetFacts,
-): BlockReason | null {
+  takenNames?: readonly string[],
+  facts: RuleTargetFacts = RULE_TARGET_FACTS,
+): RenameBlock | null {
+  if (name === currentName) return null;
   if (name.length === 0) return 'name-empty';
   if (name.length > MAX_RULE_NAME_LENGTH) return 'name-too-long';
-  if (name === currentName || !facts.namesAreUnique || !takenNames) return null;
+  if (!facts.namesAreUnique || !takenNames) return null;
   const folded = name.toLowerCase();
   // A rule may be renamed to a case variant of its own name; only *another*
   // rule's name collides.
@@ -207,7 +217,7 @@ export function planTargetEdit({
   const name = nextName === undefined ? raw.name : nextName.trim();
   const renamed = name !== raw.name;
   if (renamed) {
-    const block = nameBlock(name, raw.name, takenNames, facts);
+    const block = renameBlock(name, raw.name, takenNames, facts);
     if (block) return { blocked: block };
   }
 

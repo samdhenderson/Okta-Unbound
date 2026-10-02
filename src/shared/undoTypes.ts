@@ -120,7 +120,7 @@ export interface DeactivateRuleMetadata {
   ruleName: string;
 }
 
-/** A retired rule's definition, captured so a consolidation can be restored. */
+/** A retired rule's definition, captured so the record says what was retired. */
 export interface RetiredRuleSnapshot {
   id: string;
   name: string;
@@ -131,11 +131,12 @@ export interface RetiredRuleSnapshot {
 }
 
 /**
- * Metadata for a rule consolidation: a new rule carrying the union of target
- * groups was created and one or more source rules were deleted. Their
- * definitions are captured so prior state can be restored.
+ * A consolidation recorded by the retired create-and-retire flow: a new rule
+ * carrying the union of target groups was created, then the sources deleted.
+ * Kept so history written before the in-place merge stays readable; nothing
+ * writes this shape any more.
  */
-export interface ConsolidateRuleMetadata {
+export interface LegacyConsolidateRuleMetadata {
   type: 'CONSOLIDATE_RULE';
   /** Id of the newly created consolidated rule. */
   createdRuleId: string;
@@ -145,6 +146,47 @@ export interface ConsolidateRuleMetadata {
   createdGroupIds: string[];
   /** The source rules that were deleted, with enough to recreate them. */
   retiredRules: RetiredRuleSnapshot[];
+}
+
+/**
+ * A merge of duplicate rules: one rule was **kept** and given the set's target
+ * groups (and, optionally, a new name) in place, and the others were retired.
+ *
+ * Ids and names only. `before`/`after` carry the kept rule's old and new name,
+ * so a rename is on the record.
+ */
+export interface MergeRulesMetadata {
+  type: 'CONSOLIDATE_RULE';
+  /** The rule that was kept. */
+  keptRuleId: string;
+  /** The kept rule as the merge found it. */
+  before: RuleTargetsState;
+  /** The kept rule as the merge left it. */
+  after: RuleTargetsState;
+  /** The rules Okta confirmed retired. */
+  retiredRules: RetiredRuleSnapshot[];
+  /**
+   * Rules the merge set out to retire whose retirement Okta refused or did not
+   * confirm. Absent when there were none.
+   */
+  unretiredRules?: { id: string; name: string }[];
+}
+
+/**
+ * Metadata for `CONSOLIDATE_RULE`: an in-place merge, or a record left by the
+ * retired create-and-retire flow. Tell them apart with {@link isMergeRulesMetadata}.
+ */
+export type ConsolidateRuleMetadata = LegacyConsolidateRuleMetadata | MergeRulesMetadata;
+
+/**
+ * Whether a consolidation record is an in-place merge rather than a legacy one.
+ *
+ * @param metadata - A `CONSOLIDATE_RULE` record.
+ */
+export function isMergeRulesMetadata(
+  metadata: ConsolidateRuleMetadata,
+): metadata is MergeRulesMetadata {
+  return 'keptRuleId' in metadata;
 }
 
 /** A rule's target groups and name at one moment — one side of an edit. */

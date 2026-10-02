@@ -151,13 +151,16 @@ export const ImpactOpened: Story = {
   },
 };
 
-/** Review and merge opens the consolidation preview, naming the rules it retires. */
+/** Review merge opens the merge confirm, naming the rules it retires. */
 export const MergeOpened: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /Review & merge/ }));
-    const dialog = await canvas.findByRole('dialog', { name: 'Consolidate rule' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Review merge' }));
+    // The confirm is a `Modal`, portalled to the document body, outside the reader body.
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: /^Merge 2 rules into /,
+    });
     await expect(dialog).toBeVisible();
-    await expect(within(dialog).getByText('Will retire (2)')).toBeVisible();
+    await expect(within(dialog).getByRole('region', { name: 'Retiring 1 rule' })).toBeVisible();
   },
 };

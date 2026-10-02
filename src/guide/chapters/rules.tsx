@@ -30,7 +30,8 @@
  * them, not an arbitrary one.
  *
  * Poke-able: the ledger scene switches between two people, the strip's verbs
- * open both modals, and the duplicates panel opens the merge wizard; the stage's
+ * open both modals, and the Duplicates rung's **Review merge** opens the merge
+ * confirm, carrying whichever rule the reader keeps and any name typed; the stage's
  * `contain: layout` keeps each one inside it. The stage takes its floor only
  * while a modal is open, so the frame is not a blank box before the reader
  * presses anything. Every write goes to a `noop`.
@@ -51,18 +52,28 @@ import { Marker } from '../shell/Callout';
 import Assemble from '../show/Assemble';
 import RuleCard from '../../sidepanel/components/RuleCard';
 import RuleImpactModal from '../../sidepanel/components/RuleImpactModal';
-import RuleConsolidationModal from '../../sidepanel/components/RuleConsolidationModal';
 import RuleActionBar from '../../sidepanel/components/rules/RuleActionBar';
-import RulesDuplicatesPanel from '../../sidepanel/components/rules/RulesDuplicatesPanel';
+import DuplicatesRung from '../../sidepanel/components/rules/DuplicatesRung';
+import VerbRunner from '../../sidepanel/components/selection/run/VerbRunner';
+import {
+  MERGE_REVERSAL,
+  mergePreflight,
+  mergeVerbLabel,
+  mergeVerbTitle,
+} from '../../sidepanel/components/rules/ruleMergeCopy';
 import { ClauseLedger, DetailSection, FilterPill } from '../../sidepanel/components/shared';
 import { formatRuleForDisplay } from '../../shared/ruleUtils';
-import { consolidatedRuleName, findMergeableRuleGroups } from '../../shared/rules/consolidation';
+import { findDuplicateSets } from '../../shared/rules/duplicateSets';
+import { planRuleMerge } from '../../shared/rules/ruleMerge';
 import {
   summarizeRuleImpact,
   toImpactRule,
   type TargetGroupMembers,
 } from '../../shared/membership/ruleImpact';
-import type { ConsolidationPreview } from '../../sidepanel/hooks/useRuleConsolidation';
+import type { MergeSetRequest } from '../../sidepanel/hooks/useRuleMerge';
+import type { VerbRun } from '../../sidepanel/components/selection/run/useVerbRun';
+import type { BasketVerb } from '../../sidepanel/selection/verbs/types';
+import { EMPTY_BASKET } from '../../sidepanel/selection/selectionStore';
 import type { RuleImpactMode } from '../../sidepanel/hooks/useRuleImpact';
 import type { OktaGroupRule, OktaUser } from '../../shared/types';
 import type { RuleGroupContext } from '../../shared/ruleEvaluator';
@@ -176,29 +187,73 @@ function engineeringImpact() {
 
 const impactSummary = engineeringImpact();
 
-/** The demo org's one set of rules that share a condition. */
-const duplicateSets = findMergeableRuleGroups(demoRules);
+/** The demo org's rules as the Rules tab lists them. */
+const formattedRules = demoRules.map((rule) => formatRuleForDisplay(rule));
 
-/** How many rules the duplicate set holds, so the scene's copy states the number it shows. */
-const duplicateCount = duplicateSets[0].rules.length;
+/** The Duplicates rung's sets, found the way the Rules tab finds them. */
+const duplicateSets = findDuplicateSets(formattedRules);
 
-/** The merge preview the wizard opens to, built the way the Rules tab builds it. */
-function mergePreview(): ConsolidationPreview {
-  const set = duplicateSets[0];
-  const base = set.rules[0];
+/** The demo org's mergeable set. Authored in the demo org, so its absence is a fixture bug. */
+const mergeableSet = (() => {
+  const found = duplicateSets.find((set) => set.kind === 'mergeable');
+  if (!found) throw new Error('The demo org has no mergeable set of rules');
+  return found;
+})();
+
+/** How many rules the mergeable set holds, so the scene's copy states the number it shows. */
+const duplicateCount = mergeableSet.rules.length;
+
+const demoGroupsById = currentGroupsById();
+
+/** A target group's name in the demo org. */
+const demoGroupName = (groupId: string): string | undefined =>
+  demoGroupsById.get(groupId)?.profile?.name;
+
+/**
+ * The merge confirm for what the reader set up on the rung: the kept rule they
+ * chose and any name they typed, planned by the same planner the run uses, over
+ * the demo org's raw rules. `null` when the planner refuses, so no confirm opens.
+ */
+function mergeConfirm(request: MergeSetRequest, close: () => void): VerbRun | null {
+  const raws = request.ruleIds.flatMap((id) => demoRules.find((rule) => rule.id === id) ?? []);
+  const planned = planRuleMerge({
+    raws,
+    keptRuleId: request.keptRuleId,
+    nextName: request.nextName,
+    takenNames: request.takenNames,
+  });
+  if (planned.refusal !== null) return null;
+  const { plan } = planned;
+  const verb: BasketVerb = {
+    id: 'rule-merge',
+    label: mergeVerbLabel(plan.retire.length),
+    title: mergeVerbTitle(plan.kept.name, raws.length),
+    path: 'write',
+    needs: [],
+    confirmTone: 'danger',
+    reversal: MERGE_REVERSAL,
+    cost: () => plan.cost,
+    run: async () => ({ status: 'done', summary: '' }),
+  };
   return {
-    mode: 'merge',
-    baseName: base.name,
-    resultingName: consolidatedRuleName(base.name),
-    resultingGroupIds: set.unionGroupIds,
-    addedGroupIds: [],
-    addedGroupNames: [],
-    retireRules: set.rules.map((r) => ({ id: r.id, name: r.name, status: r.status })),
-    willActivate: set.rules.some((r) => r.status === 'ACTIVE'),
+    verb,
+    stage: 'confirm',
+    preflight: mergePreflight(plan, demoGroupName),
+    progress: '',
+    steps: [],
+    outcome: null,
+    error: null,
+    fields: [],
+    values: {},
+    setValue: noop,
+    isComposed: true,
+    isRefreshing: false,
+    submitFields: noop,
+    start: noop,
+    confirm: close,
+    close,
   };
 }
-
-const preview = mergePreview();
 
 /*
  * The linked-hover surface. `data-hot` on the frame-side wrapper drives three
@@ -473,7 +528,9 @@ const SHOW: ShowSpec = {
 const RulesChapter: React.FC = () => {
   const [impactMode, setImpactMode] = useState<RuleImpactMode | null>(null);
   const [tierOpen, setTierOpen] = useState(false);
-  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeRequest, setMergeRequest] = useState<MergeSetRequest | null>(null);
+  const closeMerge = useCallback(() => setMergeRequest(null), []);
+  const mergeRun = mergeRequest ? mergeConfirm(mergeRequest, closeMerge) : null;
   const [person, setPerson] = useState<PersonKey>('tomas');
   const list = useLinked();
   const ledger = useLinked();
@@ -604,39 +661,38 @@ const RulesChapter: React.FC = () => {
       <Scene
         title="Duplicates"
         stageLabel="Rules, duplicates"
-        intro={`${duplicateCount} rules in this org carry the same condition and feed different groups, so the strip offers Duplicates. Open the set to read the condition they share, then press Review and merge to see the single rule that would replace them.`}
+        intro={`${duplicateCount} rules in this org carry the same condition and the same exclusions, so the rules strip offers View duplicates. This is the rung it opens. Pick the rule to keep, rename it if you want, and press Review merge.`}
         legend={[
           {
             text: (
               <Row n={1} bind={merge}>
-                The closed row counts the rules and the target groups they add up to. Open it and
-                the shared condition is printed in full, with each rule&apos;s status beside its
-                name.
+                The set counts its rules and the target groups they add up to, and prints the
+                condition they share. The kept rule defaults to the active one, then the oldest, and
+                its row says why. Rename opens its name; a name Okta would refuse takes Review merge
+                away and says why.
               </Row>
             ),
           },
           {
-            text: 'The preview names the new rule, the union of their target groups, and the rules that retire once it is live. Nobody gains or loses access, and nothing is written until you confirm.',
+            text: 'The confirm names the kept rule and any new name, lists every target group with the new ones marked, and names the rules it retires. The kept rule takes their groups in place, so it keeps its id. Nothing is written until you confirm.',
           },
         ]}
-        outro="Every write a rule verb makes lands in History with what it replaced, so a merge or a deactivation you regret is one Undo away."
-        minHeight={mergeOpen ? 720 : undefined}
+        outro="A merge is recorded in History with the kept rule's old and new name. It is not undone from there: a retired rule can only be recreated, and a recreated rule gets a new id."
+        minHeight={mergeRun ? 720 : undefined}
       >
         <Marker n={1} align="top">
           <Linked n={1} bind={merge}>
-            <RulesDuplicatesPanel clusters={duplicateSets} onMerge={() => setMergeOpen(true)} />
+            <DuplicatesRung
+              sets={duplicateSets}
+              allRules={formattedRules}
+              merged={[]}
+              groupName={demoGroupName}
+              onViewRule={noop}
+              onReviewMerge={setMergeRequest}
+            />
           </Linked>
         </Marker>
-        <RuleConsolidationModal
-          phase={mergeOpen ? 'preview' : 'idle'}
-          preview={preview}
-          result={null}
-          error={null}
-          searchGroups={async () => []}
-          onChooseGroup={noop}
-          onExecute={() => setMergeOpen(false)}
-          onClose={() => setMergeOpen(false)}
-        />
+        {mergeRun && <VerbRunner run={mergeRun} basket={EMPTY_BASKET} />}
       </Scene>
     </ChapterPage>
   );

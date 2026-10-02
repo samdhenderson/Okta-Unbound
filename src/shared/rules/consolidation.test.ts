@@ -1,19 +1,15 @@
 /**
  * @module shared/rules/consolidation.test
- * @description Unit tests for the pure rule-consolidation helpers.
+ * @description Unit tests for the pure duplicate-rule detection helpers.
  */
 
 import { describe, it, expect } from 'vitest';
 import {
-  buildConsolidatedRulePayload,
-  consolidatedRuleName,
-  unionTargetGroups,
   mergeIdentityKey,
   haveIdenticalConditions,
   findMergeableRuleGroups,
-  CONSOLIDATED_SUFFIX,
+  findExclusionDifferRuleGroups,
 } from './consolidation';
-import { MAX_RULE_NAME_LENGTH } from './ruleTargets';
 import type { OktaGroupRule } from '../types';
 
 function rule(over: Partial<OktaGroupRule> = {}): OktaGroupRule {
@@ -29,44 +25,6 @@ function rule(over: Partial<OktaGroupRule> = {}): OktaGroupRule {
     ...over,
   };
 }
-
-describe('consolidatedRuleName', () => {
-  it('appends the suffix', () => {
-    expect(consolidatedRuleName('Eng')).toBe(`Eng${CONSOLIDATED_SUFFIX}`);
-  });
-
-  it('truncates to stay within the 50-char Okta limit', () => {
-    const long = 'x'.repeat(60);
-    const name = consolidatedRuleName(long);
-    expect(name.length).toBeLessThanOrEqual(50);
-    expect(name.length).toBeLessThanOrEqual(MAX_RULE_NAME_LENGTH);
-    expect(name.endsWith(CONSOLIDATED_SUFFIX)).toBe(true);
-  });
-});
-
-describe('unionTargetGroups', () => {
-  it('adds new ids without duplicating existing ones, order-preserving', () => {
-    expect(
-      unionTargetGroups(rule({ actions: { assignUserToGroups: { groupIds: ['g1', 'g2'] } } }), [
-        'g2',
-        'g3',
-      ]),
-    ).toEqual(['g1', 'g2', 'g3']);
-  });
-});
-
-describe('buildConsolidatedRulePayload', () => {
-  it('copies conditions verbatim and unions the target groups', () => {
-    const src = rule();
-    const payload = buildConsolidatedRulePayload(src, ['g2']);
-    expect(payload).toEqual({
-      type: 'group_rule',
-      name: `Eng${CONSOLIDATED_SUFFIX}`,
-      conditions: src.conditions,
-      actions: { assignUserToGroups: { groupIds: ['g1', 'g2'] } },
-    });
-  });
-});
 
 /** A rule with the given expression and `conditions.people`, for identity tests. */
 function withConditions(
@@ -204,5 +162,50 @@ describe('findMergeableRuleGroups', () => {
       rule({ id: 'c', conditions: { expression: { value: '', type: 't' } } }),
     ];
     expect(findMergeableRuleGroups(rules)).toEqual([]);
+  });
+});
+
+describe('findExclusionDifferRuleGroups', () => {
+  it('finds rules that share a condition but exclude different people', () => {
+    const rules = [
+      withConditions('a', 'user.dept == "Sales"', {
+        groups: { exclude: ['00gFAKE1'] },
+        users: { exclude: ['00uFAKE1'] },
+      }),
+      withConditions('b', 'user.dept=="Sales"', { groups: { exclude: ['00gFAKE1'] } }),
+      withConditions('c', 'user.dept == "Eng"'),
+    ];
+    const groups = findExclusionDifferRuleGroups(rules);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].rules.map((r) => r.id)).toEqual(['a', 'b']);
+    expect(groups[0].expression).toBe('user.dept == "Sales"');
+  });
+
+  it('says nothing about rules whose exclusions match too — those merge', () => {
+    const rules = [
+      withConditions('a', 'user.dept == "X"'),
+      withConditions('b', 'user.dept == "X"'),
+    ];
+    expect(findExclusionDifferRuleGroups(rules)).toEqual([]);
+    expect(findMergeableRuleGroups(rules)).toHaveLength(1);
+  });
+
+  it('lists every rule on the condition when a mergeable pair has a third that differs', () => {
+    const rules = [
+      withConditions('a', 'user.dept == "X"'),
+      withConditions('b', 'user.dept == "X"'),
+      withConditions('c', 'user.dept == "X"', { users: { exclude: ['00uFAKE1'] } }),
+    ];
+    expect(findMergeableRuleGroups(rules)[0].rules.map((r) => r.id)).toEqual(['a', 'b']);
+    expect(findExclusionDifferRuleGroups(rules)[0].rules.map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('ignores rules with no expression and conditions held by one rule', () => {
+    const rules = [
+      withConditions('a', ''),
+      withConditions('b', '', { users: { exclude: ['00uFAKE1'] } }),
+      withConditions('c', 'user.dept == "X"'),
+    ];
+    expect(findExclusionDifferRuleGroups(rules)).toEqual([]);
   });
 });

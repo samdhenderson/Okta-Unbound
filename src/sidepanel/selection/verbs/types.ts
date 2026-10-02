@@ -134,7 +134,17 @@ export type VerbRefusalCode =
    */
   | 'invalid-value'
   /** No Okta tab is connected, so nothing can be spent at all. */
-  | 'not-connected';
+  | 'not-connected'
+  /**
+   * What the run was set up against has changed in Okta since it was shown —
+   * a rule's groups, name or condition. Re-measured rather than written over.
+   */
+  | 'changed-since'
+  /**
+   * Okta would refuse the run as stated: one of its limits (a rule's 100 target
+   * groups, a 50-character name) or an entity's state (a Broken rule) forbids it.
+   */
+  | 'not-allowed';
 
 /**
  * A stop a verb reaches **before** it could measure anything — thrown from
@@ -262,6 +272,13 @@ export interface VerbPreflight {
    */
   lines: readonly string[];
   /**
+   * Structured findings rendered under {@link VerbPreflight.lines} — a list of
+   * named entities with the change each undergoes (`+ new` target group, a rule
+   * to retire). For a confirm a flat sentence list cannot carry without turning
+   * ids and names into prose. Omitted or empty renders nothing.
+   */
+  sections?: readonly PreflightSection[];
+  /**
    * Set when the run may not proceed. The `code` is the gate; `message` is the
    * sentence shown beside it (`docs/claims.md`).
    */
@@ -271,6 +288,35 @@ export interface VerbPreflight {
    * again. Opaque to every surface — only the verb that produced it reads it.
    */
   payload?: unknown;
+}
+
+/**
+ * One entity in a {@link PreflightSection} — a target group, a rule.
+ *
+ * Data, like the verb: the run surface draws it as a `ListRow`, painting `tone`
+ * and speaking `badge`, so a staged change is said in words as well as colour.
+ */
+export interface PreflightRow {
+  /** The entity's id. Shown, in mono, only when {@link PreflightRow.label} is absent. */
+  id: string;
+  /** The entity's name. Absent when this view has no name for it — never the id restated. */
+  label?: string;
+  /** The staged change this row is part of, if any. */
+  tone?: 'added' | 'removed';
+  /** A short word naming the change or role — *New*, *Retired*. Spoken; the tone is paint. */
+  badge?: string;
+}
+
+/** A titled group of {@link PreflightRow}s on a confirm, with an optional sentence after it. */
+export interface PreflightSection {
+  /** Stable key, unique within the preflight. */
+  id: string;
+  /** The section's eyebrow — *Target groups*, *Retiring 1 rule*. */
+  heading: string;
+  /** The entities, in reading order. */
+  rows: readonly PreflightRow[];
+  /** One measured sentence under the rows — the consequence of this section's change. */
+  note?: string;
 }
 
 /** How a run ended. The **code** every surface branches on. */

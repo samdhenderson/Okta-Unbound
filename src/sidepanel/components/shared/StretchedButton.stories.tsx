@@ -28,6 +28,10 @@ const meta = {
     },
     title: { description: 'Tooltip text; defaults to `label`.' },
     disabled: { description: 'Disables activation.' },
+    checked: {
+      description:
+        'Makes the overlay one choice in a set: `role="radio"` with this as `aria-checked`. Omit for a card that navigates.',
+    },
     className: { description: 'Extra classes merged after the base positioning classes.' },
   },
   args: {
@@ -106,6 +110,55 @@ export const ActivatingTheCard: Story = {
     await expect(args.onClick).not.toHaveBeenCalled();
 
     await userEvent.click(canvas.getByRole('button', { name: 'View group details' }));
+    await expect(args.onClick).toHaveBeenCalledTimes(1);
+  },
+};
+
+/**
+ * The card as one **choice** in a set — the shape the Duplicates rung uses to
+ * pick the kept rule. The overlay is a `radio` inside a `radiogroup`, and the
+ * card's own **View** stays a separate control above it.
+ */
+export const AsAChoice: Story = {
+  args: { label: 'Keep', onClick: fn() },
+  render: (args) => (
+    <div role="radiogroup" aria-label="Rule to keep" className="w-80 space-y-2">
+      {[
+        { id: 'a', name: 'Engineering - US', checked: true },
+        { id: 'b', name: 'Engineering - EU', checked: false },
+      ].map((rule) => (
+        <div
+          key={rule.id}
+          className={`relative flex items-center justify-between rounded-md border px-3 py-2 ${
+            rule.checked ? 'border-primary bg-primary-light' : 'border-neutral-200 bg-white'
+          }`}
+        >
+          <StretchedButton
+            {...args}
+            label={`Keep ${rule.name}`}
+            checked={rule.checked}
+            describedBy={`choice-${rule.id}`}
+          />
+          <span id={`choice-${rule.id}`} className="text-sm text-neutral-900">
+            {rule.name}
+          </span>
+          <div className="relative z-10">
+            <IconButton label={`View ${rule.name}`} variant="ghost" size="sm">
+              <Icon type="chevron-right" size="sm" />
+            </IconButton>
+          </div>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    // A name per choice, not one shared label: a description is not a name.
+    const first = canvas.getByRole('radio', { name: 'Keep Engineering - US' });
+    const second = canvas.getByRole('radio', { name: 'Keep Engineering - EU' });
+    await expect(first).toBeChecked();
+    await expect(second).not.toBeChecked();
+    await userEvent.click(second);
     await expect(args.onClick).toHaveBeenCalledTimes(1);
   },
 };

@@ -2,10 +2,12 @@
  * @module sidepanel/components/rules/RulesListActionBar
  * @description The rules-list rung's action strip.
  *
- * The three analysis surfaces — duplicate conditions, the current group's
- * relations, and the stat tiles — are inline panels this strip toggles; the
- * search field is its `subRow`, and the filter chips live behind that field's
- * `FilterToggle`.
+ * Two analysis surfaces — the current group's relations and the stat tiles —
+ * are inline panels this strip toggles; the search field is its `subRow`, and
+ * the filter chips live behind that field's `FilterToggle`. Duplicate rules are
+ * not a panel: **View duplicates** pushes the Duplicates rung, where a set can
+ * be merged, so it navigates rather than toggles and sits in the row as a
+ * `secondary` verb.
  *
  * **`primary` is constant.** This rung has no acting verb (the enumeration is
  * spelled out above the descriptor array), so its one whole-rung export —
@@ -14,11 +16,14 @@
  * panel is open: an `ActionDescriptor` carries no `aria-pressed`, so a colour
  * wash would state the panel's state to nobody.
  *
- * All three panel toggles start in the tier on **frequency**: reading rules is
- * the common act, and auditing duplicates should not spend row width at 360px.
+ * Both panel toggles start in the tier on **frequency**: reading rules is the
+ * common act. **View duplicates** is `flex` — in the row while it fits — because
+ * a duplicate set is a finding the reader can act on, and it is only offered
+ * when one exists.
  *
- * **No verb without an object.** A panel toggle whose panel would be empty is
- * omitted, not disabled. *This group* is the careful case: its object is the
+ * **No verb without an object.** A verb whose object would be empty is omitted,
+ * not disabled: **View duplicates** at zero sets, a panel toggle whose panel
+ * would be empty. *This group* is the careful case: its object is the
  * detected group, not the relations, because *"no loaded rule assigns users to
  * this group"* is the most interesting answer the panel gives. *Export rules*
  * fetches its own rows, so it is live whether or not anything loaded here.
@@ -30,7 +35,7 @@ import React from 'react';
 import { ActionBar, type ActionDescriptor } from '../shared';
 
 /** Which inline analysis panel (if any) is open below the bar. */
-export type RulesPanel = 'none' | 'duplicates' | 'currentGroup' | 'stats';
+export type RulesPanel = 'none' | 'currentGroup' | 'stats';
 
 /** Props for {@link RulesListActionBar}. */
 interface RulesListActionBarProps {
@@ -43,8 +48,13 @@ interface RulesListActionBarProps {
   search?: React.ReactNode;
   /** Whether any rules are loaded. Gates *Stats*, whose object is the loaded list. */
   hasRules: boolean;
-  /** Number of duplicate-condition clusters found. Below 1 the *Duplicates* verb is omitted. */
-  duplicateClusterCount: number;
+  /**
+   * Sets of rules sharing a condition (`findDuplicateSets`), mergeable or not.
+   * Below 1 the *View duplicates* verb is omitted.
+   */
+  duplicateSetCount: number;
+  /** Push the Duplicates rung. */
+  onViewDuplicates: () => void;
   /**
    * Whether a group is detected on the Okta page. This — not the relation count — is what
    * the *This group* verb acts on: with no group there is no question, and with one there
@@ -72,7 +82,8 @@ interface RulesListActionBarProps {
  * <RulesListActionBar
  *   search={<RulesSearchRow … />}
  *   hasRules={rules.length > 0}
- *   duplicateClusterCount={mergeableClusters.length}
+ *   duplicateSetCount={duplicateSets.length}
+ *   onViewDuplicates={() => nav.push({ kind: 'duplicates' })}
  *   hasCurrentGroup={Boolean(currentGroupId)}
  *   currentGroupRelationCount={currentGroupRelationCount}
  *   activePanel={activePanel}
@@ -84,7 +95,8 @@ interface RulesListActionBarProps {
 const RulesListActionBar: React.FC<RulesListActionBarProps> = ({
   search,
   hasRules,
-  duplicateClusterCount,
+  duplicateSetCount,
+  onViewDuplicates,
   hasCurrentGroup,
   currentGroupRelationCount,
   activePanel,
@@ -121,8 +133,9 @@ const RulesListActionBar: React.FC<RulesListActionBarProps> = ({
     | Candidate                                     | Fails                                        |
     | --------------------------------------------- | -------------------------------------------- |
     | Search field, `Filters (N)`, the filter chips | object is the filter, not the rung           |
-    | `Duplicates (N)`, `This group (N)`, `Stats`   | read-only panel toggles; they never commit   |
-    | `Merge` (inside the duplicates panel)         | object is one duplicate cluster              |
+    | `This group (N)`, `Stats`                     | read-only panel toggles; they never commit   |
+    | `View duplicates`                             | navigates to a rung; commits nothing         |
+    | `Review merge` (on the Duplicates rung)       | object is one duplicate set                  |
     | A rule card, `View` (relations panel)         | object is one rule, and it navigates         |
     | Activate / Deactivate / Preview impact        | declared on `RuleActionBar`, the detail rung |
 
@@ -143,21 +156,24 @@ const RulesListActionBar: React.FC<RulesListActionBarProps> = ({
         ]
       : []),
 
-    /*
-      Behind **More** from the start, all three, on frequency. Each is omitted
-      outright when its panel would have nothing in it.
-    */
-    ...(duplicateClusterCount > 0
+    ...(duplicateSetCount > 0
       ? [
-          panelAction(
-            'duplicates',
-            `Duplicates (${duplicateClusterCount})`,
-            'Hide duplicates',
-            'link',
-            `${duplicateClusterCount} set${duplicateClusterCount === 1 ? '' : 's'} of rules share an identical condition`,
-          ),
+          {
+            id: 'view-duplicates',
+            label: 'View duplicates',
+            icon: 'link',
+            variant: 'secondary',
+            priority: 'flex',
+            onClick: onViewDuplicates,
+            title: `${duplicateSetCount} set${duplicateSetCount === 1 ? '' : 's'} of rules share a condition`,
+          } satisfies ActionDescriptor,
         ]
       : []),
+
+    /*
+      Behind **More** from the start, both, on frequency. Each is omitted
+      outright when its panel would have nothing in it.
+    */
     ...(hasCurrentGroup
       ? [
           panelAction(

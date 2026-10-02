@@ -1,22 +1,26 @@
 /**
  * @module shared/rules/consolidation
- * @description Pure helpers for group-rule consolidation (Feature A4).
+ * @description Pure detection of duplicate group rules (Feature A4): rules that
+ * match exactly the same people, and rules that share a condition but differ in
+ * who they exclude.
  *
- * Okta only lets you set a rule's target groups at **creation**, not on edit. So
- * "add a target group" is really "create a replacement rule carrying the union of
- * target groups, then retire the original". These helpers build that replacement
- * payload and detect rules that are safe to merge (identical conditions).
- * All pure — the write sequencing/audit lives in the hook.
+ * A merge keeps one rule, saves the union of the set's target groups onto it in
+ * place, and retires the others. Two rules may be merged only when they match
+ * the same people — the same parsed expression **and** the same exclusions — so
+ * the merged rule changes nobody's membership. {@link findMergeableRuleGroups}
+ * finds those sets; {@link findExclusionDifferRuleGroups} finds the near misses
+ * (same condition, different exclusions) a reader should see but cannot merge.
  *
- * @see {@link buildConsolidatedRulePayload}
+ * All pure. The writes, their order and their audit live in `hooks/useRuleMerge`.
+ *
  * @see {@link findMergeableRuleGroups}
+ * @see {@link findExclusionDifferRuleGroups}
  */
 
 import type { OktaGroupRule } from '../types';
 import { parseRuleExpression } from '../ruleEvaluator';
-import { MAX_RULE_NAME_LENGTH } from './ruleTargets';
 
-/** The `POST /api/v1/groups/rules` body for a consolidated rule. */
+/** The `POST /api/v1/groups/rules` body — the create-a-rule write's payload. */
 export interface CreateRulePayload {
   type: string;
   name: string;
@@ -24,62 +28,20 @@ export interface CreateRulePayload {
   actions: { assignUserToGroups: { groupIds: string[] } };
 }
 
-/** Suffix appended to a consolidated rule's name (Okta rule names must be unique). */
-export const CONSOLIDATED_SUFFIX = ' (consolidated)';
-
 /**
- * Derive the name for a consolidated rule: the base name plus a suffix, truncated
- * to Okta's 50-char limit. Exposed so the UI can preview the exact resulting name.
+ * A rule's match expression as a comparable key: its parse tree, or its exact
+ * trimmed text when the parser rejects it. Whitespace falls out of the tree;
+ * string literals and attribute names keep their case, since Okta compares both
+ * case-sensitively.
  *
- * @param baseName - The original rule's name.
- * @returns A unique, length-capped consolidated name.
+ * @param rule - A raw rule.
+ * @returns The key, or `null` for a rule with no expression.
  */
-export function consolidatedRuleName(baseName: string): string {
-  const room = MAX_RULE_NAME_LENGTH - CONSOLIDATED_SUFFIX.length;
-  const base = baseName.length > room ? baseName.slice(0, room) : baseName;
-  return `${base}${CONSOLIDATED_SUFFIX}`;
-}
-
-/**
- * Compute the union of a rule's current target groups with additional group ids
- * (order-preserving, de-duplicated).
- *
- * @param rule - The source rule.
- * @param addGroupIds - Group ids to add.
- * @returns The resulting target group id list.
- */
-export function unionTargetGroups(rule: OktaGroupRule, addGroupIds: string[]): string[] {
-  const current = rule.actions?.assignUserToGroups?.groupIds ?? [];
-  const seen = new Set(current);
-  const result = [...current];
-  for (const id of addGroupIds) {
-    if (!seen.has(id)) {
-      seen.add(id);
-      result.push(id);
-    }
-  }
-  return result;
-}
-
-/**
- * Build the create-rule payload for a consolidated rule: the source rule's
- * expression and people conditions, a unique consolidated name, and the union of
- * its target groups with the added ones.
- *
- * @param rule - The raw source rule (its conditions are copied verbatim).
- * @param addGroupIds - Group ids to add to the target set.
- * @returns The `POST /api/v1/groups/rules` body.
- */
-export function buildConsolidatedRulePayload(
-  rule: OktaGroupRule,
-  addGroupIds: string[],
-): CreateRulePayload {
-  return {
-    type: rule.type || 'group_rule',
-    name: consolidatedRuleName(rule.name),
-    conditions: rule.conditions,
-    actions: { assignUserToGroups: { groupIds: unionTargetGroups(rule, addGroupIds) } },
-  };
+function expressionKey(rule: OktaGroupRule): string | null {
+  const text = rule.conditions?.expression?.value ?? '';
+  if (!text.trim()) return null;
+  const parsed = parseRuleExpression(text);
+  return parsed.ok ? JSON.stringify(parsed.ast) : text.trim();
 }
 
 /**
@@ -100,12 +62,11 @@ export function buildConsolidatedRulePayload(
  * @returns The key, or `null` for a rule with no expression (never merge-safe).
  */
 export function mergeIdentityKey(rule: OktaGroupRule): string | null {
-  const text = rule.conditions?.expression?.value ?? '';
-  if (!text.trim()) return null;
-  const parsed = parseRuleExpression(text);
+  const expression = expressionKey(rule);
+  if (expression === null) return null;
   const people = rule.conditions?.people;
   return JSON.stringify([
-    parsed.ok ? JSON.stringify(parsed.ast) : text.trim(),
+    expression,
     sortedIds(people?.users?.exclude),
     sortedIds(people?.groups?.exclude),
     sortedIds(people?.groups?.include),
@@ -183,5 +144,52 @@ export function findMergeableRuleGroups(rules: OktaGroupRule[]): MergeableRuleGr
     });
   }
 
+  return groups;
+}
+
+/**
+ * A set of rules that share a match expression but not their exclusions — the
+ * near miss a merge must refuse. Merging them would copy one rule's exclusions
+ * onto the others' groups and change who is matched.
+ */
+export interface ExclusionDifferRuleGroup {
+  /** The shared match expression, verbatim from the set's first rule — for display only. */
+  expression: string;
+  /** Every rule carrying that expression (2+), in input order. */
+  rules: OktaGroupRule[];
+}
+
+/**
+ * Group rules by match expression alone, and keep each group whose rules do not
+ * all share one {@link mergeIdentityKey} — same condition, different exclusions.
+ *
+ * The sibling of {@link findMergeableRuleGroups}. A group that holds a mergeable
+ * pair **and** a third rule with other exclusions appears in both answers: the
+ * pair can still be merged, and the reader should still see that the third rule
+ * is not part of it.
+ *
+ * @param rules - All group rules to scan, with `conditions.people` intact.
+ * @returns One {@link ExclusionDifferRuleGroup} per such expression.
+ */
+export function findExclusionDifferRuleGroups(rules: OktaGroupRule[]): ExclusionDifferRuleGroup[] {
+  const byExpression = new Map<string, OktaGroupRule[]>();
+  for (const rule of rules) {
+    const key = expressionKey(rule);
+    if (key === null) continue;
+    const bucket = byExpression.get(key);
+    if (bucket) bucket.push(rule);
+    else byExpression.set(key, [rule]);
+  }
+
+  const groups: ExclusionDifferRuleGroup[] = [];
+  for (const bucket of byExpression.values()) {
+    if (bucket.length < 2) continue;
+    const identities = new Set(bucket.map((rule) => mergeIdentityKey(rule)));
+    if (identities.size < 2) continue;
+    groups.push({
+      expression: (bucket[0].conditions?.expression?.value ?? '').trim(),
+      rules: bucket,
+    });
+  }
   return groups;
 }

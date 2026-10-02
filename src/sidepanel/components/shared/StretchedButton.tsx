@@ -52,6 +52,13 @@ interface StretchedButtonProps {
   expanded?: boolean;
   /** `id` of the region this button shows/hides — reflected as `aria-controls`. */
   controls?: string;
+  /**
+   * For a card that is one **choice** in a set — the merge's kept rule, say.
+   * Set, the overlay takes `role="radio"` and reports this as `aria-checked`;
+   * wrap the cards in a `role="radiogroup"`. Omit it for a card that navigates
+   * or discloses. Paint the choice on the card too (`ListRow`'s `selected`).
+   */
+  checked?: boolean;
   /** Tooltip text; defaults to `label`. */
   title?: string;
   disabled?: boolean;
@@ -70,6 +77,7 @@ const StretchedButton: React.FC<StretchedButtonProps> = ({
   describedBy,
   expanded,
   controls,
+  checked,
   title,
   disabled = false,
   className = '',
@@ -80,6 +88,8 @@ const StretchedButton: React.FC<StretchedButtonProps> = ({
     aria-describedby={describedBy}
     aria-expanded={expanded}
     aria-controls={controls}
+    role={checked === undefined ? undefined : 'radio'}
+    aria-checked={checked}
     title={title ?? label}
     onClick={onClick}
     disabled={disabled}

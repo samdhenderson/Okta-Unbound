@@ -12,8 +12,8 @@
  * ## The confirm quotes measurements, never projections
  *
  * For a `write` verb the body is the preflight's own `lines` — per-group facts
- * something actually counted — above the exact cost of the run those facts
- * authorise. A verb with no preflight (a report, a converter) states the cost it
+ * something actually counted — and its structured `sections`, above the exact
+ * cost of the run those facts authorise. A verb with no preflight (a report, a converter) states the cost it
  * derived from the basket and nothing else, because that is all it knows.
  *
  * ## A verb that needs an answer asks for it as data
@@ -42,6 +42,7 @@
 import React from 'react';
 import { Button, LoadingSpinner, Modal } from '../../shared';
 import ComposeField from './ComposeField';
+import PreflightSections from './PreflightSections';
 import RunSteps from './RunSteps';
 import { costSentence } from '../../../selection/verbs/costSentence';
 import { downloadCSV, generateCSV, sanitizeFilename } from '../../../../shared/utils/csvUtils';
@@ -174,6 +175,8 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
               ))}
             </ul>
           )}
+
+          {preflight?.sections && <PreflightSections sections={preflight.sections} />}
 
           {preflight && preflight.items === 0 && !refusal && (
             <p className="text-sm text-neutral-700">
