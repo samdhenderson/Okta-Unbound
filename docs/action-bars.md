@@ -25,6 +25,12 @@ over a one-rule basket and confirms in `primary`, because the results offer **Un
 a create-a-replacement-rule-and-retire-this-one wizard, and Okta now edits a rule's
 targets in place.
 
+Each kept row in edit mode carries **Move to another rule…** (an `IconButton`) when
+the rung was handed the loaded rules and the rule has a group to spare — a rule's
+last target cannot move off it, so the control is omitted there. It opens
+`RuleMovePicker`, an in-memory pick among the loaded rules (the current one never
+offered, the rest left out counted by reason), then the move's `VerbRunner` confirm.
+
 ## Every page wraps the strip
 
 **No page renders `<ActionBar>` directly.** It renders its own `<Entity>ActionBar`,

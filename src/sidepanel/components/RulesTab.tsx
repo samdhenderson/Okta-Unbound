@@ -700,6 +700,8 @@ const RulesTab: React.FC<RulesTabProps> = ({
             // edit left paused resumes through the same lifecycle write as Activate.
             onTargetsSaved={reloadRules}
             onResumeRule={(ruleId) => void lifecycle.activateRule(ruleId)}
+            // The loaded rules are the move's destinations, filtered in memory.
+            rules={rules}
             resolveGroupName={resolveRuleGroupName}
             targetTabId={targetTabId ?? null}
             isActive={isActive}

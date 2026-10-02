@@ -90,6 +90,10 @@ export interface RuleTargetRun {
   actorNotice: AlertMessageData | null;
   /** Dismiss {@link RuleTargetRun.actorNotice}. */
   dismissActorNotice: () => void;
+  /** Run one edit — the same write the card's own run uses, for the move flow. */
+  writeTargets: ReturnType<typeof useRuleTargetWrite>['writeTargets'];
+  /** Raise (or retire) the left-paused banner from a run this hook did not start. */
+  notePaused: (paused: boolean) => void;
 }
 
 /**
@@ -219,6 +223,10 @@ export function useRuleTargetRun({
   }, [start, host, ruleId, ruleName, rule.groupIds, nextGroupIds, names]);
 
   const endFlash = useCallback(() => setFlash(false), []);
+  const notePaused = useCallback(
+    (paused: boolean) => setPausedRuleId(paused ? ruleId : null),
+    [ruleId],
+  );
 
   const resume = useMemo(
     () =>
@@ -251,5 +259,7 @@ export function useRuleTargetRun({
     endFlash,
     actorNotice,
     dismissActorNotice,
+    writeTargets,
+    notePaused,
   };
 }

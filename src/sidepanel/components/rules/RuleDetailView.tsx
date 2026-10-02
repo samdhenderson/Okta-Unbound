@@ -13,7 +13,8 @@
  * from a row with no loading state. Requests happen only when asked for: a
  * user evaluated against the rule, or a target-group edit
  * (`RuleTargetsEditor`) searched, reviewed and saved through the house
- * `VerbRunner`.
+ * `VerbRunner` — or a target group moved to another loaded rule
+ * (`RuleMovePicker`, `useRuleTargetMove`) through that same runner.
  */
 import React, { useMemo } from 'react';
 import { AlertMessage, DetailSection, RawExpressionWell, type GroupNameResolver } from '../shared';
@@ -25,8 +26,10 @@ import UserPickerModal from '../qualification/UserPickerModal';
 import VerbRunner from '../selection/run/VerbRunner';
 import { useOktaApi } from '../../hooks/useOktaApi';
 import { useRuleUserCheck } from '../../hooks/useRuleUserCheck';
-import { useRuleTargetEdit, type TargetGroup } from '../../hooks/useRuleTargetEdit';
+import { useRuleTargetEdit } from '../../hooks/useRuleTargetEdit';
 import { useRuleTargetRun } from './useRuleTargetRun';
+import { useRuleTargetMove } from './useRuleTargetMove';
+import RuleMovePicker from './RuleMovePicker';
 import type { FormattedRule } from '../../../shared/types';
 
 /** Props for {@link RuleDetailView}. */
@@ -70,8 +73,11 @@ export interface RuleDetailViewProps {
   onTargetsSaved?: () => void;
   /** Resume (activate) a rule an edit left paused. Required for **Edit groups**. */
   onResumeRule?: (ruleId: string) => void;
-  /** Move a target group to another rule. Omitted, the edit rows offer no move. */
-  onMoveTargetGroup?: (group: TargetGroup) => void;
+  /**
+   * Every rule the tab has loaded — the destinations a target group can move
+   * to, filtered in memory. Omitted, the edit rows offer no move.
+   */
+  rules?: readonly FormattedRule[];
   /** Defaults to `true`; pass `false` in a story, where there is nothing to scroll. */
   sticky?: boolean;
 }
@@ -102,7 +108,7 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   onRequestDeactivate,
   onTargetsSaved,
   onResumeRule,
-  onMoveTargetGroup,
+  rules,
   sticky = true,
 }) => {
   const hasConflicts = Boolean(rule.conflicts && rule.conflicts.length > 0);
@@ -136,6 +142,7 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
     onTargetsSaved,
     onResumeRule,
   });
+  const move = useRuleTargetMove({ rule, rules, targets, onTargetsSaved, onResumeRule });
 
   return (
     <div className="space-y-(--sp-rung)">
@@ -228,7 +235,7 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         canEdit={targets.canEdit}
         onReview={targets.review}
         searchGroups={targets.searchGroups}
-        onMove={onMoveTargetGroup}
+        onMove={move.open}
         flash={targets.flash}
         onFlashEnd={targets.endFlash}
       />
@@ -295,6 +302,8 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         title="Evaluate user"
         hint="Reads the user and their groups — two requests, writes nothing."
       />
+
+      <RuleMovePicker {...move.picker} />
 
       <VerbRunner run={targets.run} basket={targets.basket} />
     </div>

@@ -275,13 +275,24 @@ filtered roster (`docs/adr/0008`, and the tier carve-out in `docs/action-bars.md
 The rule detail rung does it too: _Edit groups_ runs over a basket of exactly the
 rule on screen (`cohortBasket.ruleBasket`, wired in `rules/useRuleTargetRun`).
 
-Those two rule verbs (`selection/verbs/ruleTargets`, deliberately outside `definitions/`, whose every module the registry globs) are **factories**, not registry
+The rule verbs (`selection/verbs/ruleTargets`, `selection/verbs/ruleTargetMove`, deliberately outside `definitions/`, whose every module the registry globs) are **factories**, not registry
 entries: what they save is a draft staged in the rule card, which no basket holds,
 so the rung builds each verb from its draft and imports it by name. They never
 appear in the Actions pane. Their preflight re-reads the rule, refuses as
 `changed-since` when its groups moved since the card loaded them, and quotes the
 plan's cost; the results' follow-ups (_Undo_, _Resume rule_, _Review groups_, _Back
 to edit_) are codes the rung acts on.
+
+A target group's **Move to another rule…** runs the same way, on the same run
+(`selection/verbs/ruleTargetMove`, wired in `rules/useRuleTargetMove`). The move is
+two in-place edits in a fixed order — add to the destination, then, only once Okta
+confirmed that, remove from the source — so the group is always on at least one
+rule. Its preflight re-reads both rules in one `runOperation`, refuses as
+`changed-since` if either moved, and returns both diffs as `sections`, destination
+first. A removal that did not land is named, with **Retry removal**: a second
+factory verb that re-reads the source and removes the group only if it is still
+there. A clean move offers **Move it back**, a move of its own in the other
+direction.
 
 The contract, if you add a second one:
 
