@@ -92,11 +92,36 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
 
     // Core
     makeApiRequest: makeApiRequestFn(),
-    // The "many calls, one tracked operation" wiring (ADR-0009). Consumers pass
-    // it a body; the benign default just runs it, so a story exercises the
-    // caller's own logic rather than the scheduler's bookkeeping.
-    runOperation: fn(async (_name?: unknown, body?: unknown) =>
-      typeof body === 'function' ? (body as () => unknown)() : undefined,
+    // The "many calls, one tracked operation" wiring, in `CoreApi.runOperation`'s
+    // real shape: `(name, items, task)`. The benign default runs `task` over each
+    // item in order and reports a `BatchOutcome`, so a story exercises the
+    // caller's own logic rather than the scheduler's bookkeeping. A task that
+    // throws counts as failed, as `runBatch` counts it.
+    runOperation: fn(
+      async (
+        _name: string,
+        items: unknown[],
+        task: (item: unknown, index: number) => Promise<unknown>,
+      ) => {
+        const results = [];
+        for (const [index, item] of items.entries()) {
+          try {
+            results.push({ item, index, status: 'fulfilled', value: await task(item, index) });
+          } catch (error) {
+            results.push({ item, index, status: 'rejected', error });
+          }
+        }
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        return {
+          results,
+          total: items.length,
+          completed: items.length - failed,
+          failed,
+          skipped: 0,
+          stoppedByError: false,
+          cancelled: false,
+        };
+      },
     ),
     // Audit attribution. `null` is the honest default — a story has no signed-in
     // admin — and callers must never substitute a placeholder identity (D-013b).
