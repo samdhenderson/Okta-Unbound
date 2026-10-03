@@ -20,6 +20,13 @@ function dataRow(csv: string, index = 0): string {
 }
 
 describe('buildGroupsListCsv', () => {
+  it('writes an unread member count as a blank cell, not 0', () => {
+    const csv = buildGroupsListCsv([makeGroup({ memberCount: null, pushMappings: [] })]);
+    expect(dataRow(csv)).toBe(
+      '"00gFAKE00000000000001","Engineering","the eng group","OKTA_GROUP","","Not Pushed"',
+    );
+  });
+
   it('emits the expected header row', () => {
     const csv = buildGroupsListCsv([]);
     expect(csv.split('\n')[0]).toBe(

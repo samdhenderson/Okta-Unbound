@@ -3,10 +3,17 @@
  * @description Access's engine: can this user reach this app, and if not,
  * what stands between them.
  *
- * "Yes" is read straight off the user's app assignments, with how Okta says it
- * was granted. "No" is stated only after **two** complete walks — the user's
- * apps (so absence is real) and the app's assigned groups (so every way in is
- * known); either one short withholds the answer with its reason.
+ * The answer turns on one record: the user's assignment to the app, read by id.
+ * Present, it is a yes with the scope Okta reports — and any granting group the
+ * user also holds is named beside it, because a user-level assignment and a
+ * group are two ways in and Okta reports only one scope per pair. A 404 is a
+ * no, stated only once the app's groups are walked whole (so every way in is
+ * known); a walk short of that withholds the answer with its reason.
+ *
+ * A 404 for a user who is in one of the app's groups is withheld: Okta assigns
+ * the app to every member of such a group, so the two reads disagree, and
+ * neither is picked over the other. That also makes every path a "no" lists a
+ * group the user is not in.
  *
  * For each way in the engine reports how that group gets members: an
  * app-sourced group is fed by its app, never a rule; otherwise every rule that
@@ -14,46 +21,24 @@
  * group list (`shared/membership/qualification`). A clause the evaluator
  * cannot read is withheld as `unevaluable`, never rounded to a failure.
  */
-import { assessRuleForUser } from '../../../shared/membership/qualification';
 import { groupContextOfGroups } from '../../../shared/membership/groupContext';
-import { targetGroupIdsOf } from '../../../shared/membership/ruleExpression';
-import type { RuleUserVerdict } from '../../../shared/membership/qualificationTypes';
 import type { FormattedRule } from '../../../shared/types';
 import { obtainRuleInventory } from '../../hooks/ruleInventory';
 import type { QualificationSubjectResult } from '../../hooks/useOktaApi/qualificationSubject';
-import type { AccessAnswer, AccessPath, RuleVerdict } from '../answers';
+import { accessPaths } from '../accessPaths';
+import type { AccessAnswer, Grant } from '../answers';
 import type { EntityRef } from '../slots';
-import { grantOf } from './compare';
-import { readAppGrantingGroups, readUserApps, readUserGroups, type GrantingGroup } from './reads';
-import type { AskEngine } from './types';
+import {
+  readAppGrantingGroups,
+  readAppUser,
+  readUserGroups,
+  type AppUserRead,
+  type GrantingGroup,
+} from './reads';
+import type { AskApi, AskEngine } from './types';
+import { createLogger } from '../../../shared/utils/logger';
 
-/** A rule × user verdict, as the evidence Access shows. */
-export function ruleVerdictOf(verdict: RuleUserVerdict): RuleVerdict {
-  switch (verdict.headline) {
-    case 'does-not-match':
-      return {
-        kind: 'fails',
-        clauses: (verdict.failure?.failingClauses ?? []).map((clause) => clause.expressionText),
-      };
-    case 'undetermined':
-      return { kind: 'unevaluable' };
-    case 'grants':
-      return { kind: 'matches' };
-    case 'inactive-would-match':
-      return { kind: 'inactive-would-match' };
-    case 'excluded':
-      return { kind: 'excluded' };
-  }
-}
-
-/** The fewest clauses the user fails on a path; paths with no failing rule sort last. */
-function failingClauseCount(path: AccessPath): number {
-  if (path.feed !== 'rules') return Number.POSITIVE_INFINITY;
-  const counts = path.rules.flatMap(({ verdict }) =>
-    verdict.kind === 'fails' ? [verdict.clauses.length] : [],
-  );
-  return counts.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...counts);
-}
+const log = createLogger('askAccess');
 
 /** One of the three independent reads a "no" needs. */
 type Leg = 'app-groups' | 'subject' | 'rules';
@@ -65,30 +50,27 @@ export const runAccess: AskEngine = async ({ api, oktaOrigin, onProgress }, slot
   if (!user || !app) return { kind: 'failed', reason: 'request-failed' };
   const base = { verb: 'access' as const, user, app };
 
-  onProgress({ step: 'user-apps', done: 0, total: null });
-  const userApps = await readUserApps(api, user.id);
-  const row = userApps.apps.find((assigned) => assigned.id === app.id);
+  onProgress({ step: 'assignment', done: 0, total: null });
+  const assignment = await readAppUser(api, app.id, user.id);
 
-  if (row) {
-    // Naming the granting group needs the user's groups; a scope needs nothing more.
-    const needsGroups = row.scope !== 'USER' && row.grantGroupId !== undefined;
-    const groups = needsGroups ? ((await readUserGroups(api, user.id)) ?? []) : [];
-    const grant = grantOf(row, groups);
+  if (assignment.kind === 'failed') {
     const answer: AccessAnswer = {
       ...base,
-      completeness: 'complete',
-      outcome: { kind: 'yes', grant },
-      established: [user, app, ...(grant.scope === 'GROUP' && grant.via ? [grant.via] : [])],
+      completeness: { partial: 'walk-failed' },
+      outcome: { kind: 'withheld', reason: 'assignment-unread' },
+      established: [user, app],
     };
     return { kind: 'answer', answer };
   }
 
-  if (!userApps.complete) {
+  if (assignment.kind === 'assigned') {
+    const { grant, alsoVia } = await readWaysIn(api, user, app, assignment);
+    const via = grant.scope === 'GROUP' && grant.via ? [grant.via] : [];
     const answer: AccessAnswer = {
       ...base,
-      completeness: { partial: 'walk-failed' },
-      outcome: { kind: 'withheld', reason: 'user-apps-incomplete' },
-      established: [user, app],
+      completeness: 'complete',
+      outcome: { kind: 'yes', grant, alsoVia },
+      established: [user, app, ...via, ...(alsoVia ?? [])],
     };
     return { kind: 'answer', answer };
   }
@@ -129,23 +111,29 @@ export const runAccess: AskEngine = async ({ api, oktaOrigin, onProgress }, slot
   // Without the whole user and their groups no rule can be assessed honestly.
   if (!who?.ok) return { kind: 'failed', reason: outcome.cancelled ? 'stopped' : 'request-failed' };
 
-  const assessed = { user: who.user, groupContext: groupContextOfGroups(who.groups) };
-  let rulesChecked = 0;
-  const paths: AccessPath[] = groups.map(({ ref, type }): AccessPath => {
-    if (type === 'APP_GROUP') return { group: ref, feed: 'app-managed' };
-    if (!inventory) return { group: ref, feed: 'rules-unavailable' };
-    const feeding = inventory.filter((rule) => targetGroupIdsOf(rule).includes(ref.id));
-    rulesChecked += feeding.length;
-    return {
-      group: ref,
-      feed: 'rules',
-      rules: feeding.map((rule) => ({
-        rule: { id: rule.id, name: rule.name },
-        verdict: ruleVerdictOf(assessRuleForUser(rule, assessed)),
-      })),
+  // Okta assigns an app to every member of a group the app is assigned to, so
+  // a 404 for a user in one of those groups contradicts itself. Withheld rather
+  // than picked — and it is what makes every path below one the user is
+  // genuinely not in.
+  const memberOf = new Set(who.groups.map((group) => group.id));
+  const held = groups.find(({ ref }) => memberOf.has(ref.id));
+  if (held) {
+    // Identifiers only.
+    log.warn('No assignment reported for a user in a granting group', {
+      appId: app.id,
+      groupId: held.ref.id,
+    });
+    const answer: AccessAnswer = {
+      ...base,
+      completeness: { partial: 'walk-failed' },
+      outcome: { kind: 'withheld', reason: 'assignment-contradicts-groups' },
+      established: [user, app, held.ref],
     };
-  });
-  paths.sort((a, b) => failingClauseCount(a) - failingClauseCount(b));
+    return { kind: 'answer', answer };
+  }
+
+  const assessed = { user: who.user, groupContext: groupContextOfGroups(who.groups) };
+  const { paths, rulesChecked } = accessPaths(groups, inventory, assessed);
 
   const answer: AccessAnswer = {
     ...base,
@@ -155,3 +143,52 @@ export const runAccess: AskEngine = async ({ api, oktaOrigin, onProgress }, slot
   };
   return { kind: 'answer', answer };
 };
+
+/** The yes path's two reads, as one operation. */
+type YesLeg = 'app-groups' | 'user-groups';
+const YES_LEGS: YesLeg[] = ['app-groups', 'user-groups'];
+
+/**
+ * How an assigned user reaches the app: the grant Okta reports, and every other
+ * granting group they hold. The group named by a `GROUP` scope is resolved
+ * against the app's groups first (they carry names), then the user's.
+ */
+async function readWaysIn(
+  api: AskApi,
+  user: EntityRef,
+  app: EntityRef,
+  assignment: Extract<AppUserRead, { kind: 'assigned' }>,
+): Promise<{ grant: Grant; alsoVia: EntityRef[] | null }> {
+  let granting: GrantingGroup[] | null = null;
+  let held: EntityRef[] | null = null;
+  await api.runOperation(
+    'Check which groups also grant an app',
+    YES_LEGS,
+    async (leg) => {
+      if (leg === 'app-groups') granting = await readAppGrantingGroups(api, app.id);
+      else held = await readUserGroups(api, user.id);
+    },
+    { message: (p) => `Checking app access (${p.completed}/${p.total})` },
+  );
+  const appGroups = (granting as GrantingGroup[] | null)?.map(({ ref }) => ref) ?? null;
+  const userGroups = held as EntityRef[] | null;
+
+  const named = [...(appGroups ?? []), ...(userGroups ?? [])].find(
+    (group) => group.id === assignment.grantGroupId,
+  );
+  const grant: Grant =
+    assignment.scope === 'USER'
+      ? { scope: 'USER' }
+      : assignment.scope === 'GROUP'
+        ? { scope: 'GROUP', via: named ?? null }
+        : // No scope reported, but Okta named the group the assignment came through.
+          named
+          ? { scope: 'GROUP', via: named }
+          : { scope: 'unreported' };
+
+  if (!appGroups || !userGroups) return { grant, alsoVia: null };
+  const memberOf = new Set(userGroups.map((group) => group.id));
+  const viaId = grant.scope === 'GROUP' ? grant.via?.id : undefined;
+  const alsoVia = appGroups.filter((group) => memberOf.has(group.id) && group.id !== viaId);
+  return { grant, alsoVia };
+}

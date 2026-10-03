@@ -3,22 +3,23 @@
  * @description The overture's title, in portrait: the mark building itself
  * above the headline.
  *
- * `show/KeysTitle` is a landscape composition, the mark with the sentence set
+ * `show/KeysTitle` is a landscape composition, the mark with the lockup set
  * beside it, and a phone cannot hold that at a legible size. What does not need
  * the landscape is the part a reader actually watches: eighteen keys descending
- * a track and taken up one at a time by the rolling circle until the logo is
- * whole. So narrow keeps the arrival and drops what the sentence needed, the
- * slide left and the wordmark and the railroad that cleared the stage for it.
- * The headline underneath stays the plain display type it has always been, and
- * this is what now sits above it.
+ * a track, taken up one at a time by the rolling ring, and the ring unfurling
+ * into the U. So narrow keeps the arrival and the unfurl and drops what the
+ * lockup needed, the slide left and the words and the railroad that cleared the
+ * stage for them. The headline underneath stays the plain display type it has
+ * always been, and this is what now sits above it.
  *
  * It is the same arithmetic, not a second animation: {@link arrivalAt} is the
- * wide card's own first phase at a fixed centre, so the sweep, the cue and the
- * easing are shared and `keysGeometry.test.ts` pins them once for both.
+ * wide card's own first two scenes at a fixed centre, so the sweep, the cue,
+ * the easing and the wave are shared and `keysGeometry.test.ts` pins them once
+ * for both.
  *
  * Its first frame is the pose the build starts from where a clock is coming, and
- * the settled logo where none is (`willAnimate`, the same one answer the card
- * reads). The settled logo in both cases is what made the mark arrive whole and
+ * the settled U where none is (`willAnimate`, the same one answer the card
+ * reads). The settled U in both cases is what made the mark arrive whole and
  * then come apart to assemble itself.
  *
  * Which of the two appears is a stylesheet decision (`guide.css`, the 64rem
@@ -31,20 +32,28 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
-import { transformOf } from './keysFrame';
+import { applyPose } from './keysFrame';
 import { readDurToken, willAnimate } from './motion';
-import { ARRIVAL_RUN, CX1, CY, KEY_PATH, N, R, arrivalAt, settledPoses } from './keysGeometry';
+import {
+  ARRIVAL_RUN,
+  CX1,
+  CY,
+  KEY_PATH,
+  MARK_REACH,
+  N,
+  arrivalAt,
+  settledPoses,
+} from './keysGeometry';
 
 /**
- * Half the frame, measured from the logo's centre. The rim sits at `R`, and a
- * key standing on it reaches about `4.5` glyph units further out, which is
- * `45` on screen; the remainder is air. The track the keys descend stands at
+ * Half the frame, measured from the mark's centre: the furthest the mark's ink
+ * reaches in either formation, and air. The track the keys descend stands at
  * `CX1 + R`, inside this, and runs off the top edge, which is where they are
  * meant to come from.
  */
-const REACH = R + 45 + 23;
+const REACH = MARK_REACH + 23;
 
-/** A square frame centred on the logo, not on the wide card's composition. */
+/** A square frame centred on the mark, not on the wide card's composition. */
 const FRAME = `${CX1 - REACH} ${CY - REACH} ${REACH * 2} ${REACH * 2}`;
 
 /** Fraction on screen before it plays. Matches `useShowPlayer` and the wide card. */
@@ -55,10 +64,10 @@ const KeysMark: React.FC = () => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const keyRefs = useRef<Array<SVGPathElement | null>>([]);
 
-  /** Put the mark at `t` tells into the arrival, or settled for `null`. */
+  /** Put the mark at `t` tells into the build, or settled as the U for `null`. */
   const paint = useCallback((t: number | null) => {
     (t === null ? settledPoses() : arrivalAt(t)).forEach((pose, index) => {
-      keyRefs.current[index]?.setAttribute('transform', transformOf(pose));
+      applyPose(keyRefs.current[index], pose);
     });
   }, []);
 
@@ -67,8 +76,8 @@ const KeysMark: React.FC = () => {
   /**
    * The first frame, and which of the two it is. A clock that is going to run
    * starts at `0`, so that is what the mark holds until it is scrolled to: paint
-   * the settled logo here instead and a reader watches it arrive whole and then
-   * come apart to build itself. Where nothing is going to run, the settled logo
+   * the settled U here instead and a reader watches it arrive whole and then
+   * come apart to build itself. Where nothing is going to run, the settled U
    * is the whole picture and there is no clock to hand it to.
    *
    * A layout effect, so the pose is set before the browser paints. With an
@@ -89,7 +98,7 @@ const KeysMark: React.FC = () => {
      * reads. So the pose is settled here, not there, and the two can never
      * disagree. They did: where the scale arrived late the card was left holding
      * the finished picture with a clock armed behind it, and a reader who scrolled
-     * to it watched the logo vanish and build itself. The layout effect's paint is
+     * to it watched the mark vanish and build itself. The layout effect's paint is
      * only a first guess, to keep the untransformed markup off the screen.
      */
     if (!willAnimate(reduced)) {
@@ -106,7 +115,7 @@ const KeysMark: React.FC = () => {
     let raf = 0;
     let origin = 0;
     // Watched once. Having built itself, the mark stays built: scrolling away
-    // and back does not take the logo apart again.
+    // and back does not take the U apart again.
     let spent = false;
 
     const frame = (now: number) => {
@@ -132,7 +141,7 @@ const KeysMark: React.FC = () => {
 
     // Scrolled away before the arrival was spent. Back to the pose it started
     // from, not the settled one: a reader who comes back gets the build from its
-    // first frame, and there is no finished logo to take apart first.
+    // first frame, and there is no finished U to take apart first.
     const stop = () => {
       if (!raf) return;
       cancel();

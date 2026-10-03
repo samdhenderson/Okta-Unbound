@@ -2,6 +2,9 @@
  * @module sidepanel/components/home/ask/AskCard
  * @description Home's Ask card: pick a verb, complete the sentence, run it.
  *
+ * Each user, group or app slot in the sentence is its own type-ahead; the
+ * band under it holds the attribute and narrower pickers, the run and the answer.
+ *
  * Composes and does not decide: the sentence's rules live in `sidepanel/ask/`
  * and its wiring in {@link module:sidepanel/hooks/useHomeAsk}. Once the
  * sentence can run, the card shows what running will cost before Run is
@@ -36,11 +39,10 @@ const AskCard: React.FC<AskCardProps> = ({ ask, searchers, isActive }) => {
   const running = state.run.status === 'running';
 
   return (
-    <section
-      aria-label="Ask"
-      className="relative bg-white border border-neutral-200 rounded-md overflow-hidden"
-    >
-      <div aria-hidden="true" className="h-0.5 overflow-hidden">
+    <section aria-label="Ask" className="relative bg-white border border-neutral-200 rounded-md">
+      {/* Not clipped by the card, which an open slot's list hangs out of: the scan
+          line clips itself and keeps to the card's top corners. */}
+      <div aria-hidden="true" className="h-0.5 overflow-hidden rounded-t-md">
         {running && <div className="h-full w-[30%] bg-primary animate-scan" />}
       </div>
       <div className="px-(--sp-card) pt-2 pb-(--sp-card) space-y-3">
@@ -64,11 +66,22 @@ const AskCard: React.FC<AskCardProps> = ({ ask, searchers, isActive }) => {
           onToggleSlot={(slot) =>
             ask.focusSlot(state.activeSlot === slot && state.pickerFocus ? null : slot)
           }
+          fields={{
+            suggestions: ask.suggestions,
+            searchers,
+            searchEnabled: isActive,
+            takeFocus: state.pickerFocus,
+            // A card's narrower list for the slot shows under the sentence instead.
+            listOpen: ask.scoped.kind === 'none',
+            onPick: ask.fill,
+            onClear: ask.clear,
+            onFocusSlot: ask.focusSlot,
+          }}
         />
         {/* The quote of what Run will do — shown once there is a run to quote. */}
         {ask.ready && <p className="text-xs text-neutral-600">{ask.cost}</p>}
       </div>
-      <AskTray ask={ask} searchers={searchers} pickerId={pickerId} isActive={isActive} />
+      <AskTray ask={ask} pickerId={pickerId} />
     </section>
   );
 };

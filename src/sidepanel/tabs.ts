@@ -2,16 +2,14 @@
  * @module sidepanel/tabs
  * @description Central registry of the side panel's top-level tabs.
  *
- * Single source of truth for the tab id union, the display order/labels the
- * navigation bar renders, and the migration of retired tab ids persisted by
- * older versions. Adding a top-level section means adding one entry here.
+ * Single source of truth for the tab id union, the display order, labels and
+ * glyphs the launchpad's **Go to** grid renders, and the migration of retired
+ * tab ids persisted by older versions. Adding a top-level section means adding
+ * one entry here.
  *
- * {@link TAB_DEFS} is every section; {@link RAIL_TAB_DEFS} is the subset the
- * icon rail gives a permanent glyph to. They differ by {@link TabDef.railHidden},
- * which Explorer, History and Selection carry: the first two are reached through
- * the ⌘K palette, Selection also through `ContextBar`'s count (ADR-0005). Anything
- * enumerating sections — the palette, the id migration, a destination label —
- * reads `TAB_DEFS`; only the rail reads the shorter list.
+ * Anything enumerating sections reads {@link TAB_DEFS}: Go to (every section
+ * but Selection, which the panel top's selection count reaches), the id
+ * migration, a destination label.
  */
 import type { IconType } from './components/shared/Icon';
 import { FEATURE_FLAGS } from './featureFlags';
@@ -29,36 +27,25 @@ export type TabType =
   | 'history'
   | 'selection';
 
-/** One top-level tab: its stable id, its visible label, and its rail glyph. */
+/** One top-level tab: its stable id, its visible label, and its glyph. */
 export interface TabDef {
   /** Stable id, persisted in `chrome.storage.local` and matched on restore. */
   id: TabType;
   /**
-   * Visible label. Also the tab's accessible name in the icon rail, where it is
-   * the only text an inactive (icon-only) tab exposes — keep it short enough to
-   * unfurl inside a 360px panel.
+   * Visible label: the section's button in Go to and its name in the address.
+   * Keep it short enough to sit in a Go to cell inside a 360px panel.
    */
   label: string;
-  /**
-   * Glyph shown by the `rail` variant of the shared `Tabs` strip. Every name
-   * must already exist in the {@link IconType} registry; the rail is icon-first,
-   * so a tab without a distinct glyph is not addable here.
-   */
+  /** Glyph beside the label in Go to, from the {@link IconType} registry. */
   icon: IconType;
-  /**
-   * Set when this section has no seat in the icon rail. The tab is otherwise
-   * ordinary: a real `TabType`, persisted and restored, linkable, and listed in
-   * the palette.
-   */
-  railHidden?: true;
 }
 
 /**
- * The top-level tabs in display order, with their visible labels and rail glyphs.
+ * The top-level tabs in display order, with their visible labels and glyphs.
  *
- * @remarks The `policies` label is `'Policies'`, not `'Auth Policies'` — the rail
- * unfurls one label at a time and the shorter word survives a 360px panel. The
- * export descriptor's `displayName: 'Auth Policies'` is a separate concept.
+ * @remarks The `policies` label is `'Policies'`, not `'Auth Policies'` — the
+ * shorter word fits a Go to cell in a 360px panel. The export descriptor's
+ * `displayName: 'Auth Policies'` is a separate concept.
  */
 const ALL_TAB_DEFS: ReadonlyArray<TabDef> = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -68,35 +55,26 @@ const ALL_TAB_DEFS: ReadonlyArray<TabDef> = [
   { id: 'rules', label: 'Rules', icon: 'bolt' },
   { id: 'policies', label: 'Policies', icon: 'shield' },
   { id: 'export', label: 'Export', icon: 'download' },
-  // Power-user sections: reached through ⌘K, no permanent rail seat.
-  { id: 'explorer', label: 'Explorer', icon: 'terminal', railHidden: true },
-  { id: 'history', label: 'History', icon: 'clipboard', railHidden: true },
-  // Reached from `ContextBar`'s Selection count, which appears only when the
-  // basket has something in it (ADR-0005).
-  { id: 'selection', label: 'Selection', icon: 'clipboard-check', railHidden: true },
+  { id: 'explorer', label: 'Explorer', icon: 'terminal' },
+  { id: 'history', label: 'History', icon: 'clipboard' },
+  // Left out of Go to: reached from the panel top's selection count, which
+  // appears only when the basket has something in it (ADR-0005).
+  { id: 'selection', label: 'Selection', icon: 'clipboard-check' },
 ];
 
 /** Sections withheld from this build by {@link FEATURE_FLAGS}. */
 const FLAGGED_OFF: ReadonlySet<TabType> = new Set(FEATURE_FLAGS.explorer ? [] : ['explorer']);
 
 /**
- * The top-level tabs in display order, with their visible labels and rail glyphs.
+ * The top-level tabs in display order, with their visible labels and glyphs.
  *
  * A section behind a `false` {@link FEATURE_FLAGS} entry is absent here, which
- * is what makes it unreachable: the palette, the rail and the persisted-tab
- * migration all enumerate this list, and a saved id that is not in it restores
- * to `'home'`.
+ * is what makes it unreachable: Go to and the persisted-tab migration both
+ * enumerate this list, and a saved id that is not in it restores to `'home'`.
  */
 export const TAB_DEFS: ReadonlyArray<TabDef> = ALL_TAB_DEFS.filter(
   (def) => !FLAGGED_OFF.has(def.id),
 );
-
-/**
- * The tabs the icon rail actually renders, in display order. A strict subset of
- * {@link TAB_DEFS}, never a second registry — reading this where a section
- * enumeration is meant makes a rail-hidden section unreachable.
- */
-export const RAIL_TAB_DEFS: ReadonlyArray<TabDef> = TAB_DEFS.filter((def) => !def.railHidden);
 
 /** Retired tab ids from earlier versions mapped to their current equivalents. */
 const LEGACY_TAB_MAP: Readonly<Record<string, TabType>> = {

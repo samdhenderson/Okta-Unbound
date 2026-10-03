@@ -26,13 +26,9 @@
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import PageHeader from './shared/PageHeader';
-import Breadcrumbs from './shared/Breadcrumbs';
 import AlertMessage from './shared/AlertMessage';
 import Button from './shared/Button';
-import EntityIdentity from './shared/EntityIdentity';
 import FilterToggle from './shared/FilterToggle';
-import OpenInOktaLink from './shared/OpenInOktaLink';
-import WorkingSetPinButton from './shared/WorkingSetPinButton';
 import { groupIdentity } from './groups/groupIdentity';
 import { useOktaApi } from '../hooks/useOktaApi';
 import type { OperationResult } from '../hooks/useOktaApi/types';
@@ -42,7 +38,6 @@ import { useGroupFilters } from '../hooks/useGroupFilters';
 import { useGroupSelection } from '../hooks/useGroupSelection';
 import { useGroupMembersCache } from '../hooks/useGroupMembersCache';
 import { useViewStack } from '../hooks/useViewStack';
-import { useWorkingSet } from '../hooks/useWorkingSet';
 import { useScrollPreservation } from '../hooks/useScrollPreservation';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
@@ -251,12 +246,9 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     ? (groups.find((g) => g.id === pushedGroup.id) ?? pushedGroup)
     : undefined;
 
-  // The header's whole description of this group — title, type badge, member count and
-  // deep link — from one pure builder, so those four never disagree with each other.
+  // The group's whole description — name, type, member count and deep link — from
+  // one pure builder, so the header's facts and the address bar never disagree.
   const identity = detailGroup ? groupIdentity(detailGroup) : undefined;
-
-  // Read only for the pin's own state; the list of pinned entities is Home's.
-  const workingSet = useWorkingSet(oktaOrigin);
 
   const { push: pushView } = nav;
   const handleOpenDetail = useCallback(
@@ -397,57 +389,19 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
       {/* One header for the whole tab; its contents swap as views push/pop. On the
-          detail rung it also *describes* the group — name, type and member count all
-          come from one `groupIdentity()` descriptor, so the body below opens on the
-          membership source rather than on a card repeating this title. */}
+          detail rung it states the group's facts — type, member count, timestamps —
+          from one `groupIdentity()` descriptor, which also feeds the panel's address
+          bar the name and id, so the body below opens on the membership source
+          rather than on a card repeating them. */}
       <PageHeader
         title={identity ? identity.name : 'Groups'}
         subtitle={identity ? undefined : 'Browse, search, and manage groups'}
         onBack={detailGroup ? nav.pop : undefined}
-        backLabel="Back to groups"
-        breadcrumbs={detailGroup ? <Breadcrumbs items={nav.trail} /> : undefined}
         sticky={isActive}
-        identityKey={identity?.key}
-        identity={identity ? <EntityIdentity rows={identity.rows} /> : undefined}
-        badge={
-          /* The selection is NOT here: `PageHeader` describes what you are browsing,
-             and a badge flipping from `214 Cached` to `3 Selected` would overwrite a
-             durable property of the rung with a transient one. The selection count is
-             stated on `GroupsListPanel`'s own line beneath the list. */
-          identity
-            ? identity.badge
-            : searchMode === 'cached'
-              ? { text: `${groups.length} Cached`, variant: 'success' }
-              : { text: 'Live', variant: 'primary' }
-        }
-        actions={
-          identity ? (
-            identity.link && <OpenInOktaLink oktaOrigin={oktaOrigin} target={identity.link} />
-          ) : searchMode === 'live' ? (
-            <Button
-              variant="primary"
-              onClick={() => void loadAllGroups()}
-              disabled={loading || !targetTabId}
-              loading={loading}
-            >
-              Load All Groups
-            </Button>
-          ) : null
-        }
-        cornerAction={
-          detailGroup && (
-            <WorkingSetPinButton
-              pinned={workingSet.isPinned('group', detailGroup.id)}
-              onToggle={() =>
-                workingSet.togglePin({
-                  kind: 'group',
-                  id: detailGroup.id,
-                  name: detailGroup.name,
-                })
-              }
-            />
-          )
-        }
+        tabId="groups"
+        isActive={isActive}
+        descriptor={identity}
+        trail={detailGroup ? nav.trail : undefined}
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
@@ -482,8 +436,20 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
             />
           ) : (
             // Live mode has no selection and so no verbs to strip; the search field
-            // stands on its own rather than inside an empty band.
-            searchRow
+            // stands on its own rather than inside an empty band, beside the one verb
+            // live mode has — loading the whole org into the cached list.
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">{searchRow}</div>
+              <Button
+                variant="primary"
+                onClick={() => void loadAllGroups()}
+                disabled={loading || !targetTabId}
+                loading={loading}
+                className="shrink-0"
+              >
+                Load All Groups
+              </Button>
+            </div>
           )}
 
           <div className="space-y-(--sp-toolbar)">

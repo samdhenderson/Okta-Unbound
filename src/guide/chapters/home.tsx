@@ -4,11 +4,12 @@
  *
  * The show runs one question from greeting to answer, on the page of the demo
  * org's new hire, Priya Achterberg: the greeting names her page, its three
- * cards land, the Compare card lands in Ask with her already in it and the
- * picker open on the other user, Amara Okonkwo is chosen from the pins and the
- * run is priced, and the answer lists the groups and apps Amara has that Priya
- * has not. Priya's department is mistyped in the demo org (`demo/users.ts`),
- * so the gap is what the demo's own rules derive, not a caption.
+ * cards land, the Access card lands in Ask with her already in it and the
+ * app blank open on its list, GitHub Enterprise is chosen from the recents and the
+ * run is priced, and the answer says no and ends on the clause she fails in the
+ * rule that fills GitHub - Engineering. Priya's department is mistyped in the
+ * demo org (`demo/users.ts`), so the failing clause is what the demo's own rule
+ * derives, not a caption.
  *
  * Four scenes, in the order a reader meets the tab: the concierge on a group
  * page, the search field under it, Ask (titled Sentence and Answer, because a
@@ -20,7 +21,8 @@
  * are fed the values those hooks would hand over, built from the demo org by
  * the same pure functions: the cards and their costs (`fixtures/concierge`),
  * the Compose answer from the group's members and its feeding rule, the
- * Compare answer from the two people's memberships, and every follow-up from
+ * Access answer from the app's assignments and the rules that fill them
+ * (`ask/accessPaths`, the engine's own assessment), and every follow-up from
  * `thenChips`.
  *
  * Each scene ties its markers to its legend rows, one marker per row: rest on
@@ -58,7 +60,8 @@ import { ASK_VERBS, type WarmRead } from '../../sidepanel/ask/registry';
 import { VERB_ORDER } from '../../sidepanel/ask/grammar';
 import { INITIAL_ASK_STATE, type AskState } from '../../sidepanel/ask/reducer';
 import { thenChips } from '../../sidepanel/ask/then';
-import type { CompareAnswer, ComposeAnswer } from '../../sidepanel/ask/answers';
+import type { AccessAnswer, ComposeAnswer } from '../../sidepanel/ask/answers';
+import { accessPaths } from '../../sidepanel/ask/accessPaths';
 import type { EntityRef, SlotMap, SlotValue } from '../../sidepanel/ask/slots';
 import type { Suggestion } from '../../sidepanel/ask/suggest';
 import type { UseHomeAsk } from '../../sidepanel/hooks/useHomeAsk';
@@ -83,7 +86,13 @@ import {
 import { currentUserById } from '../../sidepanel/demo/state';
 import { demoGroupMembers, demoUserGroups, GROUP } from '../../sidepanel/demo/memberships';
 import { DEMO_ORIGIN, fakeId } from '../../sidepanel/demo/org';
-import { currentGroupsById, demoRules, DEMO_HERO_GROUP_ID } from '../../sidepanel/demo/snapshot';
+import {
+  currentGroupsById,
+  demoAppGroups,
+  demoApps,
+  demoRules,
+  DEMO_HERO_GROUP_ID,
+} from '../../sidepanel/demo/snapshot';
 
 const noop = () => {};
 
@@ -120,8 +129,6 @@ const amara = userRef(amaraUser);
 /** The new hire the show follows, whose department is mistyped. */
 const priyaUser = present(demoUsersById.get(DEMO_ONBOARDING_USER), 'user Priya');
 const priya = userRef(priyaUser);
-/** The contractor the Users chapter compares Amara with, here a recent. */
-const tomas = userRef(present(demoUsersById.get(DEMO_COMPARISON_PAIR.right), 'user Tomas'));
 
 /** The rules that fill a group, in the shape the panel's checks read. */
 const feedingRules = (groupId: string) =>
@@ -162,68 +169,66 @@ const composeAnswer: ComposeAnswer = {
 const composeSlots: SlotMap = { grp: engineering };
 
 /* ------------------------------------------------------------------------ */
-/* Compare: Priya with Amara                                                 */
+/* Access: can Priya reach GitHub Enterprise                                 */
 /* ------------------------------------------------------------------------ */
 
-/** A user's groups, named, from the demo org's memberships. */
-const groupsOf = (user: EntityRef): EntityRef[] =>
-  (demoUserGroups().get(user.id) ?? []).map(groupRef);
+/** The app the show asks about: GitHub Enterprise, which only a rule-fed group grants. */
+const githubApp: EntityRef = (() => {
+  const id = fakeId('0oa', 3);
+  const label = demoApps.find((candidate) => candidate.id === id)?.label;
+  return { kind: 'app', id, name: present(label, 'app GitHub Enterprise') };
+})();
+
+/** Every group the app is assigned to, typed, as `expand=group` returns them. */
+const githubGranting = demoAppGroups
+  .filter(({ appId }) => appId === githubApp.id)
+  .map(({ assignment }) => ({
+    ref: groupRef(assignment.id),
+    type: present(groupsById.get(assignment.id), `group ${assignment.id}`).type,
+  }));
 
 /**
- * A user's apps, the way the demo org reports them: one per group whose
- * source is an app (`demo/api.demoGetUserApps`), so the app diff is a
- * consequence of the group diff beside it.
+ * Priya assessed whole, with her complete group list, against every rule that
+ * fills a group the app is assigned to: the same paths the Access engine
+ * builds once its reads are in.
  */
-function appsOf(user: EntityRef): EntityRef[] {
-  const apps = new Map<string, EntityRef>();
-  for (const { id } of groupsOf(user)) {
-    const source = groupsById.get(id)?.source;
-    if (source && !apps.has(source.id)) {
-      apps.set(source.id, { kind: 'app', id: source.id, name: source.name ?? source.id });
-    }
+const priyaAssessed = {
+  user: present(currentUserById(priya.id), 'user Priya'),
+  groupContext: (demoUserGroups().get(priya.id) ?? []).map((id) => ({
+    id,
+    name: groupRef(id).name,
+  })),
+};
+const githubPaths = accessPaths(
+  githubGranting,
+  demoRules.map((rule) => formatRuleForDisplay(rule)),
+  priyaAssessed,
+);
+
+/**
+ * The rule the answer ends on, and the clause Priya fails in it. The show
+ * argues from a failing clause, so a demo org that stops producing one is a
+ * fixture bug, not a different answer to caption.
+ */
+const failingRule = (() => {
+  const first = githubPaths.paths[0];
+  const fails =
+    first?.feed === 'rules' ? first.rules.find((r) => r.verdict.kind === 'fails') : undefined;
+  if (!first || !fails || fails.verdict.kind !== 'fails' || fails.verdict.clauses.length !== 1) {
+    throw new Error('Demo Access answer does not end on one failing clause');
   }
-  return [...apps.values()];
-}
+  return { group: first.group, rule: fails.rule, clause: fails.verdict.clauses[0] };
+})();
 
-/** The entities in `from` whose id is absent from `other`, as the Compare engine diffs them. */
-const onlyIn = (from: EntityRef[], other: EntityRef[]): EntityRef[] => {
-  const ids = new Set(other.map((ref) => ref.id));
-  return from.filter((ref) => !ids.has(ref.id));
-};
-const sharedCount = (a: EntityRef[], b: EntityRef[]): number => a.length - onlyIn(a, b).length;
-
-const priyaGroups = groupsOf(priya);
-const amaraGroups = groupsOf(amara);
-const priyaApps = appsOf(priya);
-const amaraApps = appsOf(amara);
-const groupDiff = {
-  onlyA: onlyIn(priyaGroups, amaraGroups),
-  onlyB: onlyIn(amaraGroups, priyaGroups),
-  shared: sharedCount(priyaGroups, amaraGroups),
-};
-const appDiff = {
-  onlyA: onlyIn(priyaApps, amaraApps),
-  onlyB: onlyIn(amaraApps, priyaApps),
-  shared: sharedCount(priyaApps, amaraApps),
-};
-const compareAnswer: CompareAnswer = {
-  verb: 'compare',
-  a: priya,
-  b: amara,
-  groups: groupDiff,
+const accessAnswer: AccessAnswer = {
+  verb: 'access',
+  user: priya,
+  app: githubApp,
   completeness: 'complete',
-  apps: appDiff,
-  focus: null,
-  established: [
-    priya,
-    amara,
-    ...groupDiff.onlyA,
-    ...groupDiff.onlyB,
-    ...appDiff.onlyA,
-    ...appDiff.onlyB,
-  ],
+  outcome: { kind: 'no', ...githubPaths },
+  established: [priya, githubApp, ...githubPaths.paths.map((path) => path.group)],
 };
-const compareSlots: SlotMap = { u1: priya, u2: amara };
+const accessSlots: SlotMap = { u1: priya, tgt: githubApp };
 
 /* ------------------------------------------------------------------------ */
 /* The Ask card's state                                                      */
@@ -238,14 +243,15 @@ const COMPOSE_READS: WarmRead[] = [
   { kind: 'group-members', groupId: engineering.id },
   { kind: 'group-rules' },
 ];
-const COMPARE_READS: WarmRead[] = [priya, amara].flatMap((user): WarmRead[] => [
-  { kind: 'user-groups', userId: user.id },
-  { kind: 'user-apps', userId: user.id },
-]);
+const ACCESS_READS: WarmRead[] = [
+  { kind: 'user-apps', userId: priya.id },
+  { kind: 'app-groups', appId: githubApp.id },
+  { kind: 'group-rules' },
+];
 
-/** The Compare quote before Run, for the beat that states it. */
-const compareQuote = quoteFor('compare', compareSlots);
-const compareWalks = (compareQuote.walks ?? []).reduce((sum, walk) => sum + walk.count, 0);
+/** The Access quote before Run, for the beat that states it. */
+const accessQuote = quoteFor('access', accessSlots);
+const accessWalks = (accessQuote.walks ?? []).reduce((sum, walk) => sum + walk.count, 0);
 
 /**
  * The card's state and verbs as `useHomeAsk` would hand them over. Every verb
@@ -275,29 +281,26 @@ function askOf(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseHom
   };
 }
 
-/** What the picker offers before anything is typed: Amara is pinned, Tomas was open lately. */
-const userSuggestions: Suggestion[] = [
-  { ref: amara, source: 'pin' },
-  { ref: tomas, source: 'recent' },
-];
+/** What the app picker offers before anything is typed: GitHub Enterprise, open lately. */
+const appSuggestions: Suggestion[] = [{ ref: githubApp, source: 'recent' }];
 
 /** The Ask card in each pose the show takes it through. */
 function showAsk(beat: number): UseHomeAsk {
-  const provenance = { u1: 'page' as const, u2: 'reader' as const };
+  const provenance = { u1: 'page' as const, tgt: 'reader' as const };
   if (beat === 2) {
     return askOf(
-      { verb: 'compare', slots: { u1: priya }, provenance: { u1: 'page' }, activeSlot: 'u2' },
-      { suggestions: userSuggestions, cost: costSentence(quoteFor('compare', { u1: priya })) },
+      { verb: 'access', slots: { u1: priya }, provenance: { u1: 'page' }, activeSlot: 'tgt' },
+      { suggestions: appSuggestions, cost: costSentence(quoteFor('access', { u1: priya })) },
     );
   }
-  const base = { verb: 'compare' as const, slots: compareSlots, provenance };
-  if (beat === 3) return askOf(base, { ready: true, cost: costSentence(compareQuote) });
+  const base = { verb: 'access' as const, slots: accessSlots, provenance };
+  if (beat === 3) return askOf(base, { ready: true, cost: costSentence(accessQuote) });
   return askOf(
-    { ...base, run: { status: 'done', answer: compareAnswer }, runId: 1 },
+    { ...base, run: { status: 'done', answer: accessAnswer }, runId: 1 },
     {
       ready: true,
-      cost: costSentence(quoteFor('compare', compareSlots, COMPARE_READS)),
-      chips: thenChips(compareAnswer),
+      cost: costSentence(quoteFor('access', accessSlots, ACCESS_READS)),
+      chips: thenChips(accessAnswer),
     },
   );
 }
@@ -459,15 +462,15 @@ const SHOW: ShowSpec = {
       hold: 3,
     },
     {
-      caption: `Choose Compare and it lands in Ask with ${priya.name} filled in. You choose who with.`,
+      caption: `Choose Access and it lands in Ask with ${priya.name} filled in. You choose the app.`,
       hold: 3,
     },
     {
-      caption: `${amara.name} chosen, Ask states what Run will spend before you press it: ${phrase(compareWalks, 'walk', 'walks')}.`,
+      caption: `${githubApp.name} chosen, Ask states what Run will spend before you press it: ${phrase(accessWalks, 'walk', 'walks')} and ${phrase(accessQuote.requests, 'request', 'requests')}.`,
       hold: 3,
     },
     {
-      caption: `${amara.name} is in ${phrase(groupDiff.onlyB.length, 'group', 'groups')} ${priya.name} is not, and has ${phrase(appDiff.onlyB.length, 'app', 'apps')} she has not.`,
+      caption: `No. ${githubApp.name} is assigned to ${failingRule.group.name}, and ${priya.name} fails one clause of the rule that fills it: ${failingRule.clause}.`,
     },
   ],
   render: (beat) => (
@@ -765,7 +768,7 @@ const HomeChapter: React.FC = () => (
     <HotScope>
       <Scene
         title="Sentence and Answer"
-        intro="Ask is a sentence with blanks. Pick one of five verbs (Compare, Access, Compose, Build, Find) and fill its blanks; each takes one kind of thing, and tapping it opens a picker under the sentence. Here the concierge's first card has landed and run: what is inside Engineering - All."
+        intro="Ask is a sentence with blanks. Pick one of five verbs (Compare, Access, Compose, Build, Find) and fill its blanks; each takes one kind of thing. Type a name into a blank and pick from the list it drops; an attribute blank opens a picker under the sentence instead. Here the concierge's first card has landed and run: what is inside Engineering - All."
         legend={[
           {
             text: (

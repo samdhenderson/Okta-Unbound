@@ -3,10 +3,9 @@
  * @description The chrome control that reports what is in the selection
  * basket and opens the surface that manages it.
  *
- * Lives in `ContextBar`'s trailing group, immediately left of Refresh. At
+ * Lives in the panel top's selection slot, immediately left of Refresh. At
  * rest it is a single glyph and a total — constant width, nothing that could
- * overflow — because the trailing group is built so the verb under the
- * pointer never changes identity (`ContextBar`'s own module doc). Hovering
+ * overflow — so the verb under the pointer never changes identity. Hovering
  * or focusing it discloses the per-kind breakdown, but that disclosure is
  * pure convenience: the accessible name already states the whole breakdown
  * at rest, so a mouse-only or a keyboard-only reader ends up knowing the
@@ -21,18 +20,27 @@
  *
  * ## Growing leftward without moving anything else
  *
- * The expanded breakdown is absolutely positioned and right-anchored, so it
- * can cover the subject name to its left without shifting the Refresh
- * control to its right or changing the band's own height — the same
- * constraint `ContextBar` states for its trailing group. Motion runs on the
- * shared duration/easing tokens only — `--dur-move`, the duration
- * `docs/motion.md` assigns to popovers, since this is a panel that arrives and
- * leaves rather than a pill that scales. Reduced motion needs no code here: the
- * blanket rule in `tailwind.css` already collapses every transition to 1ms, and
- * reimplementing it in a component would add a `matchMedia` subscription to
- * re-derive what CSS guarantees.
+ * The expanded breakdown is a white strip — one `neutral-200` border,
+ * `rounded-md`, the rest control's own height — absolutely positioned against
+ * the control's left edge, so it can cover the address to its left without
+ * shifting the Refresh control to its right or changing the band's own height. Its motion is
+ * the panel-top intro strip's: the strip spreads leftward out of the control
+ * while each kind's chip pops in on a stagger, and gathers back toward the
+ * control with the chips held still and clipped. The choreography lives in
+ * `tailwind.css` (`.basket-strip`) on the shared duration, easing and stagger
+ * tokens. Reduced motion needs no code here: the blanket rule collapses the
+ * transitions, and the strip's own entry in that block zeroes the chip delays,
+ * so the strip simply appears.
+ *
+ * ## Touch
+ *
+ * A touch screen has no hover, so the first tap on the control discloses the
+ * strip and the second opens the selection. Focus leaving the control re-arms
+ * the gate. A mouse click and a keyboard press open on the first activation,
+ * as they always have — both readers already have the breakdown (by hover, or
+ * in the accessible name).
  */
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import Button from './Button';
 import Icon from './Icon';
 import { typeIcon, typeNounForms } from './entityKind';
@@ -89,6 +97,14 @@ const SelectionSummaryButton: React.FC<SelectionSummaryButtonProps> = ({
   total,
   onOpen,
 }) => {
+  // Touch only: whether a first tap has already disclosed the strip, so the
+  // next tap opens rather than discloses again.
+  const [touchExpanded, setTouchExpanded] = useState(false);
+  // The pointer that started the current activation. A keyboard press fires no
+  // pointer event, so this is cleared after every click — a stale `'touch'`
+  // must never gate a later Enter.
+  const pointerType = useRef('');
+
   if (total === 0) return null;
 
   const kinds = KIND_ORDER.filter((kind) => (counts[kind] ?? 0) > 0);
@@ -96,13 +112,31 @@ const SelectionSummaryButton: React.FC<SelectionSummaryButtonProps> = ({
     kinds.map((kind) => pluralize(counts[kind] as number, typeNounForms[kind])),
   )} selected`;
 
+  const handleClick = () => {
+    const fromTouch = pointerType.current === 'touch';
+    pointerType.current = '';
+    if (fromTouch && !touchExpanded) {
+      setTouchExpanded(true);
+      return;
+    }
+    setTouchExpanded(false);
+    onOpen();
+  };
+
   return (
-    <span className="group relative inline-flex shrink-0">
+    <span
+      className="basket-strip-host relative inline-flex shrink-0"
+      data-expanded={touchExpanded}
+      onPointerDown={(event) => {
+        pointerType.current = event.pointerType;
+      }}
+      onBlur={() => setTouchExpanded(false)}
+    >
       <Button
         variant="ghost"
         size="sm"
         icon="clipboard-check"
-        onClick={onOpen}
+        onClick={handleClick}
         // The visible content is a bare number, which tells a screen-reader
         // user nothing on its own — the sentence is the name (see `Button`'s
         // own doc on when `ariaLabel` earns its keep).
@@ -112,39 +146,35 @@ const SelectionSummaryButton: React.FC<SelectionSummaryButtonProps> = ({
         {total.toLocaleString()}
       </Button>
       {/*
-        Out of flow on purpose: this may cover the subject name to its left,
-        but it must never push the Refresh control beside it, and the band's
-        resting height must not change. `pointer-events-none` is permanent rather
-        than a resting state: this panel sits directly over the button it
-        describes, so letting it take pointer events would mean a hovered control
-        swallows its own click and never opens anything.
+        Out of flow on purpose: `right-full` hangs the strip off the control's
+        left edge, so it may cover the subject name but never pushes the Refresh
+        control beside it, and `inset-y-0` holds it to the control's own height
+        so the band's resting height cannot change. `pointer-events-none` keeps
+        a decoration from ever intercepting a click on whatever it covers.
 
-        `z-40` is picked against `docs/page-shell.md`'s band ladder rather than
-        reused by coincidence: it clears `ActionBar`'s `z-30`, which is the
-        highest band inside the scroller, and stays under the `ActivityBar` and
-        the modal layer. `ContextBar` sits above the scroll root, so in practice
-        this never overlaps those bands — the value is chosen so that it would
-        still resolve correctly if it ever did. `origin-right` plus a horizontal
-        scale is what makes the growth read as leftward rather than as a
-        fade. Purely a convenience — the accessible name above already says
-        everything this holds — so it is `aria-hidden`.
+        `z-40` only orders the strip within the panel top, whose own `z-40`
+        context already sits above every band in the scroller and under the
+        `ActivityBar` and the modal layer. Purely a convenience — the accessible name above
+        already says everything this holds — so it is `aria-hidden`.
       */}
       <span
         aria-hidden="true"
         className={`
-          pointer-events-none absolute right-0 top-1/2 z-40 flex
-          origin-right -translate-y-1/2 scale-x-75 items-center gap-(--sp-inline)
-          whitespace-nowrap rounded-md border border-neutral-200 bg-white
-          px-2 py-1 text-xs font-medium text-neutral-700 opacity-0 shadow-sm
-          group-hover:scale-x-100 group-hover:opacity-100
-          group-focus-within:scale-x-100 group-focus-within:opacity-100
-          transition-all duration-(--dur-move) ease-(--ease-standard)
+          basket-strip pointer-events-none absolute inset-y-0 right-full z-40 mr-1
+          flex items-center gap-(--sp-inline) whitespace-nowrap rounded-md
+          border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700
         `
           .trim()
           .replace(/\s+/g, ' ')}
       >
-        {kinds.map((kind) => (
-          <span key={kind} className="inline-flex items-center gap-1">
+        {kinds.map((kind, index) => (
+          <span
+            key={kind}
+            className="inline-flex items-center gap-1"
+            // The strip opens from its right edge, so the chip nearest the
+            // control is uncovered first and pops first.
+            style={{ '--i': kinds.length - 1 - index } as React.CSSProperties}
+          >
             <Icon type={typeIcon[kind]} size="xs" className="shrink-0 text-neutral-500" />
             {(counts[kind] as number).toLocaleString()}
           </span>

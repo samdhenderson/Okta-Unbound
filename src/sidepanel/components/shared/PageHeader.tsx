@@ -1,29 +1,35 @@
 /**
  * @module sidepanel/components/shared/PageHeader
- * @description Top-of-view header bar — title with optional subtitle, status badge, leading
- * back affordance, breadcrumb trail, trailing actions, and an expanding identity region.
+ * @description The rung's facts row — the slimmed header under the panel's address bar.
  *
- * All leading-slot props (`onBack`, `leading`, `breadcrumbs`) are additive, so a
- * tab using {@link sidepanel/hooks/useViewStack.useViewStack} keeps **one**
- * header mounted and swaps its contents as views are pushed and popped.
+ * The panel's top chrome names where you are: section, trail, entity and id, and
+ * the way back up. This header says only what the address does not: an entity's
+ * facts (counts, status, type, timestamps) from its
+ * {@link sidepanel/components/shared/identityDescriptor.EntityIdentityDescriptor},
+ * or a one-line description on a rung with no entity. It renders no title, badge,
+ * back button, breadcrumbs or verbs — its `title` is a visually hidden `<h1>`.
  *
- * {@link PageHeaderProps.identity} makes this the single place the entity you
- * are browsing is described, so a detail view does not open with a card
- * repeating the title. This component owns chrome only — it never learns what a
- * group or a user is; tabs pass an opaque node, normally an
- * {@link sidepanel/components/shared/EntityIdentity.EntityIdentity}.
+ * A tab using {@link sidepanel/hooks/useViewStack.useViewStack} keeps **one**
+ * header mounted and swaps its contents as views are pushed and popped; the
+ * facts crossfade on a change of entity and swap silently on a refresh.
  *
- * Only the identity region crossfades: the `<h1>`, its badge and the breadcrumbs
- * update synchronously, because holding an outgoing headline on screen while the
- * incoming one mounts would put two `<h1>`s in the tree mid-transition.
+ * Given a {@link PageHeaderProps.tabId} and {@link PageHeaderProps.isActive}, the
+ * header publishes its rung's address — section, trail, entity name, id and
+ * link — to {@link sidepanel/contexts/PanelAddressContext.usePublishAddress}, which
+ * is what the address bar renders. Without a provider it is a no-op.
+ *
+ * Sticky, it pins to the top of the scroller, collapses, and publishes its
+ * measured height as `--header-h` for the action strip to dock under.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import Icon from '../shared/Icon';
-import IconButton from './IconButton';
-import Badge, { type BadgeVariant } from './Badge';
+import EntityIdentity from './EntityIdentity';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { usePublishedHeight } from '../../hooks/usePublishedHeight';
 import { useStuck } from '../../hooks/useStuck';
+import { usePublishAddress } from '../../contexts/PanelAddressContext';
+import type { TabType } from '../../tabs';
+import type { EntityIdentityDescriptor } from './identityDescriptor';
+import { pageAddress, type PageAddressCrumb } from './pageAddress';
 
 /**
  * How long the outgoing identity is held before the incoming one replaces it.
@@ -34,98 +40,75 @@ import { useStuck } from '../../hooks/useStuck';
 const SWAP_MS = 220;
 
 interface PageHeaderProps {
-  /** Page/section heading. */
+  /**
+   * What the rung is — the section, the entity's name, or a pushed view's own
+   * name. Rendered as a visually hidden `<h1>`: the panel's address bar shows the
+   * name, and this keeps one level-1 heading per rung for assistive tech.
+   */
   title: string;
-  /** Optional secondary line under the title. */
+  /**
+   * The one-line description of a rung with no entity — a section root, or a
+   * pushed view such as a comparison. Not rendered when
+   * {@link PageHeaderProps.descriptor} is set: an entity is described by its facts.
+   */
   subtitle?: string;
   /**
-   * Optional trailing action node(s), right-aligned (e.g. a {@link Button} or an
-   * {@link OpenInOktaLink}). Shares the trailing cluster with
-   * {@link PageHeaderProps.badge}, which sits to their left.
+   * The rung's entity, when it describes one. Its `rows` render as the facts row
+   * (the `id` fact excepted — the address bar carries it), and its `key` drives
+   * the crossfade: a changed key means a different entity and animates, an
+   * unchanged key means the same entity's data refreshed and swaps silently. Its
+   * name, id and link are published to the panel's address.
    */
-  actions?: React.ReactNode;
+  descriptor?: EntityIdentityDescriptor;
   /**
-   * Optional node parked in the **bottom-right corner** of the header, below
-   * {@link PageHeaderProps.actions} — today the working-set pin. A separate slot
-   * because `actions` holds the page's verbs and a small convenience among them
-   * would read as one. In flow, not absolutely positioned.
-   */
-  cornerAction?: React.ReactNode;
-  /**
-   * Optional back handler. When set, a leading chevron-left {@link IconButton} is
-   * rendered before the title. Pass `undefined` at the root of a view stack to
-   * hide it. Ignored when {@link PageHeaderProps.leading} is supplied.
-   */
-  onBack?: () => void;
-  /** Accessible name / tooltip for the back button. Defaults to `Back`. */
-  backLabel?: string;
-  /**
-   * Custom node for the leading slot, replacing the default back button (e.g. an
-   * avatar or a status glyph). Takes precedence over
-   * {@link PageHeaderProps.onBack}.
-   */
-  leading?: React.ReactNode;
-  /**
-   * Optional breadcrumb trail rendered above the title — typically a
-   * {@link Breadcrumbs} fed from a view stack's `trail`.
-   */
-  breadcrumbs?: React.ReactNode;
-  /**
-   * Optional coloured mark rendered in the trailing cluster, immediately before
-   * {@link PageHeaderProps.actions}. Defaults to `neutral`.
-   *
-   * On an **entity-identity rung** (a group or user detail view) this is reserved
-   * for the one status that must shout — `danger`. Every calmer status is demoted
-   * to a dot-marked `status` fact inside {@link PageHeaderProps.identity}, so the
-   * header's height stops depending on how many statuses an entity carries.
-   * List-rung callers with no identity region are unaffected.
-   */
-  badge?: {
-    text: string;
-    /** Treatment from the canonical shared {@link BadgeVariant} vocabulary. */
-    variant?: BadgeVariant;
-  };
-  /**
-   * Optional identity region rendered below the title, expanding and collapsing with its
-   * own content. Pass `undefined` on a rung with no entity (a list, a search) and the
-   * region closes to nothing.
-   */
-  identity?: React.ReactNode;
-  /**
-   * Stable key for whatever {@link PageHeaderProps.identity} describes — normally the
-   * entity's Okta id.
-   *
-   * A **changed** key means a different entity and plays the crossfade. An
-   * **unchanged** key means the same entity's data refreshed and swaps silently.
-   */
-  identityKey?: string;
-  /**
-   * Pin the header below the tab rail as the page scrolls under it, collapsing the
-   * identity region so the title, its badge and the back button stay on screen through a
-   * long list. Defaults to `false`, which leaves the header scrolling away as before.
+   * Pin the header to the top of the scroller as the page scrolls under it,
+   * collapsing its facts so the action strip docks beneath a zero-height band.
+   * Defaults to `false`, which leaves the header scrolling away.
    *
    * Pass the tab's `isActive`, not a bare `true`: a hidden panel is
    * `display: none`, so its sentinel never intersects and the header would report
    * itself permanently pinned and publish a stale height.
    */
   sticky?: boolean;
+  /**
+   * The tab this header belongs to. With {@link PageHeaderProps.isActive}, turns on
+   * publishing the rung's address; omitted, the header publishes nothing.
+   */
+  tabId?: TabType;
+  /**
+   * Whether this header's tab is the visible one. Only the active tab's header
+   * publishes its address — every tab stays mounted, so a bare `true` would let a
+   * hidden tab overwrite the visible one's. Defaults to `false`.
+   */
+  isActive?: boolean;
+  /**
+   * The view stack's full trail, root-first with the current view last. Published
+   * as the address's trail, current-view name and pop-to-root; it does not render.
+   */
+  trail?: ReadonlyArray<PageAddressCrumb>;
+  /**
+   * Pops one level up the tab's view stack; absent at the root. Published as the
+   * address's way up — the header itself renders no back control.
+   */
+  onBack?: () => void;
 }
 
-/** Standardized header bar rendered at the top of a tab/view. */
+/** The rung's facts row: what the address bar does not already say. */
 const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   subtitle,
-  actions,
-  cornerAction,
-  badge,
-  onBack,
-  backLabel = 'Back',
-  leading,
-  breadcrumbs,
-  identity,
-  identityKey,
+  descriptor,
   sticky = false,
+  tabId,
+  isActive = false,
+  trail,
+  onBack,
 }) => {
+  usePublishAddress(
+    tabId ? pageAddress({ tabId, descriptor, trail, subtitle, onBack }) : null,
+    isActive,
+  );
+
   const reduced = useReducedMotion();
   const headerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -133,24 +116,27 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   const pinned = useStuck(sentinelRef, headerRef, sticky);
 
   // The action strip parks beneath this header, so it needs the header's current
-  // height — including mid-collapse, which keeps the two flush as the region shuts.
+  // height — including mid-collapse, which keeps the two flush as the facts shut.
   usePublishedHeight(headerRef, '--header-h', {
     scopeSelector: '[data-header-scope]',
     enabled: sticky,
   });
 
-  // The outgoing identity has to survive its own fade, so it is held in state while
-  // the incoming one waits. `latest` reaches the current node from the swap timer
-  // without being an effect dependency — `identity` is a fresh element every render,
-  // so depending on it would re-arm the timer continuously.
-  const latest = useRef(identity);
+  const identityKey = descriptor?.key;
+  const facts = descriptor ? <EntityIdentity rows={descriptor.rows} layout="facts" /> : undefined;
+
+  // The outgoing facts have to survive their own fade, so they are held in state
+  // while the incoming ones wait. `latest` reaches the current node from the swap
+  // timer without being an effect dependency — `facts` is a fresh element every
+  // render, so depending on it would re-arm the timer continuously.
+  const latest = useRef(facts);
   useEffect(() => {
-    latest.current = identity;
+    latest.current = facts;
   });
 
   const [held, setHeld] = useState<{ key: string | undefined; node: React.ReactNode }>({
     key: identityKey,
-    node: identity,
+    node: facts,
   });
   const [fading, setFading] = useState(false);
 
@@ -178,21 +164,12 @@ const PageHeader: React.FC<PageHeaderProps> = ({
     return () => window.clearTimeout(timer);
   }, [fading, reduced]);
 
-  const leadingNode =
-    leading ??
-    (onBack ? (
-      <IconButton label={backLabel} variant="subtle" onClick={onBack}>
-        <Icon type="chevron-left" size="md" />
-      </IconButton>
-    ) : null);
-
   // While fading, the frozen outgoing node stays on screen; otherwise the live one does, so
   // a same-entity data refresh is reflected without waiting on any timer.
-  const shownIdentity = fading ? held.node : identity;
-  const regionOpen = Boolean(shownIdentity) && !fading && !pinned;
-
-  const hasRegion = Boolean(identity) || fading;
-  const align = hasRegion ? 'items-start' : 'items-center';
+  const shownFacts = fading ? held.node : facts;
+  const regionOpen = Boolean(shownFacts) && !fading && !pinned;
+  const hasRegion = Boolean(facts) || fading;
+  const blurb = descriptor ? undefined : subtitle;
 
   return (
     <>
@@ -202,71 +179,36 @@ const PageHeader: React.FC<PageHeaderProps> = ({
       */}
       {sticky && <div ref={sentinelRef} aria-hidden="true" className="h-0" />}
       <div ref={headerRef} className={`bg-white ${sticky ? 'sticky top-0 z-20' : ''}`}>
-        <div className={`px-(--sp-gutter) py-(--sp-card) flex ${align} justify-between gap-4`}>
-          <div className={`flex-1 min-w-0 flex ${align} gap-2`}>
-            {leadingNode && <div className="shrink-0">{leadingNode}</div>}
-            <div className="flex-1 min-w-0">
-              {breadcrumbs && <div className="mb-1">{breadcrumbs}</div>}
-              <h1
-                className="text-lg font-semibold text-neutral-900"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {title}
-              </h1>
-              {/*
-                The subtitle collapses when the header pins, through the same
-                `.disclose` grid the identity region uses — a list rung has no
-                identity region, so without this its header pins at full height.
-              */}
-              {subtitle && (
-                <div className="disclose" data-open={pinned ? 'false' : 'true'}>
-                  <div>
-                    <p className="mt-0.5 text-sm text-neutral-600">{subtitle}</p>
-                  </div>
-                </div>
-              )}
-
-              {/*
-              Inside the title column rather than below the whole row, so the lines align
-              with the title instead of with the back button. `.disclose` needs exactly one
-              child carrying the clipping; the padded content is that child's child, which
-              is also why its `mt-2` cannot add height while the region is closed.
-            */}
-              {hasRegion && (
-                <div className="disclose" data-open={regionOpen ? 'true' : 'false'}>
-                  <div>
-                    <div
-                      className={`mt-2 transition-opacity duration-(--dur-quick) ${
-                        fading ? 'opacity-0 ease-exit' : 'opacity-100 ease-entrance'
-                      }`}
-                    >
-                      {shownIdentity}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+        {/*
+          `.intro-reveal`: during the first-run intro the facts row waits hidden and
+          fades in two steps after the panel top's address (`--i: 2`). Inert at rest.
+        */}
+        <div className="intro-reveal px-(--sp-gutter)" style={{ '--i': 2 } as React.CSSProperties}>
+          <h1 className="sr-only">{title}</h1>
           {/*
-            The badge is a trailing mark, not part of the title: at 360px a badge
-            beside the `<h1>` pushes a long entity name onto a third line.
+            Both the blurb and the facts collapse when the header pins, through the
+            `.disclose` grid. `.disclose` needs exactly one child carrying the
+            clipping; the padded content is that child's child, which is why its
+            padding cannot add height while the region is closed.
           */}
-          {(badge || actions || cornerAction) && (
-            <div
-              className={`shrink-0 flex flex-col items-end gap-2 ${hasRegion ? 'self-stretch' : ''}`}
-            >
-              {(badge || actions) && (
-                <div className="flex items-center gap-2">
-                  {badge && <Badge variant={badge.variant}>{badge.text}</Badge>}
-                  {actions}
+          {blurb && (
+            <div className="disclose" data-open={pinned ? 'false' : 'true'}>
+              <div>
+                <p className="pt-1 pb-3.5 text-[13px] leading-4.5 text-neutral-600">{blurb}</p>
+              </div>
+            </div>
+          )}
+          {hasRegion && (
+            <div className="disclose" data-open={regionOpen ? 'true' : 'false'}>
+              <div>
+                <div
+                  className={`pt-1 pb-3.5 transition-opacity duration-(--dur-quick) ${
+                    fading ? 'opacity-0 ease-exit' : 'opacity-100 ease-entrance'
+                  }`}
+                >
+                  {shownFacts}
                 </div>
-              )}
-              {/*
-                `mt-auto` parks this in the corner: with an identity region the
-                column is stretched to the header's full height and the margin
-                pushes the node down; without one the margin collapses.
-              */}
-              {cornerAction && <div className="mt-auto">{cornerAction}</div>}
+              </div>
             </div>
           )}
         </div>

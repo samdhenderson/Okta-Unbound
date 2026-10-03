@@ -1,6 +1,6 @@
 # Security assessment
 
-_A reviewer-facing description of Okta Unbound's security posture: the trust model,
+_A reviewer-facing description of Unbound for Okta's security posture: the trust model,
 the controls that enforce it (with links to the implementing code), and an honest
 account of residual risks and known gaps. Written for security professionals
 evaluating the extension before enterprise approval._
@@ -14,7 +14,7 @@ by name (line numbers drift). Independently verifiable — see
 
 ## 1. Posture summary
 
-Okta Unbound is a Chrome **Manifest V3** side-panel extension that acts **only as the
+Unbound for Okta is a Chrome **Manifest V3** side-panel extension that acts **only as the
 signed-in administrator, only against that administrator's own Okta tenant, only for the
 life of the browser session**. It has no backend, stores no credentials, and opens no
 external message surface.

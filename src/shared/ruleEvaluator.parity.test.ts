@@ -1249,6 +1249,11 @@ const REGEX_CASES: readonly RegexCase[] = [
     expected: 'match',
   },
   {
+    name: 'a regex escape in the rule text reaches the pattern intact (D-175)',
+    expression: 'isMemberOfGroupNameRegex("SecOps-\\w+")',
+    expected: 'match',
+  },
+  {
     name: 'a substring match is not a match (Java matches() semantics)',
     expression: 'isMemberOfGroupNameRegex("SecOps")',
     expected: 'no-match',
@@ -1280,7 +1285,9 @@ const REGEX_CASES: readonly RegexCase[] = [
   },
   {
     name: 'a backreference is declined',
-    expression: 'isMemberOfGroupNameRegex("(Sec)\\\\1")',
+    // `\1` in the rule text: Okta reads a backslash in a string literally (D-175),
+    // so the pattern holds a backreference. `\\1` would be a literal backslash.
+    expression: 'isMemberOfGroupNameRegex("(Sec)\\1")',
     expected: 'unevaluable',
   },
   {

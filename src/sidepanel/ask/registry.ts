@@ -13,7 +13,7 @@
  * `cost` is synchronous, so what it knows arrives as {@link CostFacts} — facts
  * already in memory. A read the facts say is warm costs nothing and is not
  * quoted. Where a verb's later reads depend on its first answer (Access reads
- * the app's groups only when the user lacks the app), the quote covers every
+ * the rules only when the user lacks the app), the quote covers every
  * read the run may make: generous in the one direction that never spends what
  * the reader did not agree to (D-147).
  *
@@ -114,20 +114,17 @@ const access: AskVerb = {
   ready: (slots) => isReady('access', slots),
   cost(slots, facts) {
     const entries: Array<[VerbWalk['kind'], number]> = [];
-    if (slots.u1) {
-      const userId = slots.u1.id;
-      entries.push(['app-assignment', facts.isWarm({ kind: 'user-apps', userId }) ? 0 : 1]);
-    }
     if (slots.tgt) {
       const appId = slots.tgt.id;
       entries.push(['app-group-assignment', facts.isWarm({ kind: 'app-groups', appId }) ? 0 : 1]);
     }
-    // Assessing the user against the rules reads them whole: the user, and a
-    // fresh walk of their groups — never a cached list, which may be stale by
-    // exactly the membership in question.
+    // One request reads the user's assignment to the app. Assessing the user
+    // against the rules reads them whole: the user, and a fresh walk of their
+    // groups — never a cached list, which may be stale by exactly the
+    // membership in question.
     const assess = slots.u1 && slots.tgt;
     if (assess) entries.push(['user-membership', 1], rulesWalk(facts));
-    return { requests: assess ? 1 : 0, walks: walksOf(entries), writes: 0 };
+    return { requests: assess ? 2 : 0, walks: walksOf(entries), writes: 0 };
   },
 };
 

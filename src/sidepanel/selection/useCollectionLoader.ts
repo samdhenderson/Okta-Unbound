@@ -32,7 +32,7 @@ import { useCallback } from 'react';
 import { useOktaApi } from '../hooks/useOktaApi';
 import { useOrgEntityIndex } from '../contexts/OrgEntityIndexContext';
 import { peek } from '../cache/entityCache';
-import { fetchPolicyList, POLICIES_CACHE_KEY } from '../hooks/usePoliciesData';
+import { fetchPolicyList, policiesCacheKey } from '../hooks/usePoliciesData';
 import type { OktaPolicyListItem } from '../../shared/schemas/okta';
 import type { Collection, CollectionRow } from './collectionStore';
 import type { SelectionKind } from './selectionStore';
@@ -104,7 +104,7 @@ export function useCollectionLoader(options: {
       }
 
       if (kind === 'policy') {
-        const policies = peek<OktaPolicyListItem[]>(POLICIES_CACHE_KEY);
+        const policies = peek<OktaPolicyListItem[]>(policiesCacheKey(oktaOrigin));
         if (!policies) return { status: 'unknown' };
         const found = policies.find((policy) => policy.id === id);
         // The cached list is the whole set for this type, so an absence here is
@@ -119,7 +119,7 @@ export function useCollectionLoader(options: {
       // local answer — every name costs its own request.
       return { status: 'unknown' };
     },
-    [index],
+    [index, oktaOrigin],
   );
 
   const plan = useCallback(
@@ -138,7 +138,7 @@ export function useCollectionLoader(options: {
         // Unreadable policies leave their rows showing the stored id, which is
         // what a collection row falls back to anyway. Caught here rather than
         // cached, so the Policies tab can still tell a refusal from an empty org.
-        const policies = await fetchPolicyList(listPolicies).catch(() => []);
+        const policies = await fetchPolicyList(listPolicies, oktaOrigin).catch(() => []);
         for (const id of current.needsFetch.policy) {
           const found = policies?.find((policy) => policy.id === id);
           if (found?.name) fetched.set(nameKey('policy', id), found.name);
@@ -172,7 +172,7 @@ export function useCollectionLoader(options: {
       // feature exists to prevent, and a bulk write is what happens next.
       return unnamed.length > 0 ? { refs: [], unnamed } : { refs, unnamed: [] };
     },
-    [localName, listPolicies, getGroupById, getAppById, getUserById],
+    [localName, listPolicies, oktaOrigin, getGroupById, getAppById, getUserById],
   );
 
   return { plan, load };

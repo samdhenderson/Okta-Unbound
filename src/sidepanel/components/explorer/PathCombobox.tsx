@@ -11,15 +11,13 @@
  * **Focus never leaves the field.** The active row is pointed at with
  * `aria-activedescendant` rather than focused, because accepting a suggestion
  * here edits text the reader goes on typing, and the suggester's entire input is
- * the caret position. Roving focus — which the ⌘K palette correctly uses, since
- * activating a row there navigates away — would move focus out of the input on
- * every arrow press and destroy the state the list is derived from.
+ * the caret position. Roving focus — right for a list whose rows navigate away
+ * when activated — would move focus out of the input on every arrow press and
+ * destroy the state the list is derived from.
  *
  * Headings are `<li role="presentation">` inside the listbox, so a heading can
  * never become the active descendant and the active index stays plain arithmetic
- * over the rows. The palette makes the opposite call for the opposite reason: its
- * rows are real interactive elements, and a heading there is a sibling of the
- * list rather than a member of it.
+ * over the rows.
  */
 import React from 'react';
 import { Input } from '../shared';

@@ -227,7 +227,8 @@ const AppsTab: React.FC<AppsTabProps> = ({
       <PageHeader
         title="Applications"
         subtitle="Browse the org's application inventory (read-only)"
-        badge={{ text: `${apps.length.toLocaleString()} Apps`, variant: 'primary' }}
+        tabId="apps"
+        isActive={isActive}
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">

@@ -333,7 +333,7 @@ function seedSnapshot(
  */
 /**
  * Stands in for the chrome band's one refresh control. The rung registers a subject
- * and `ContextBar` — a sibling of the tab, not a child — renders the control, so a
+ * and the panel top — a sibling of the tab, not a child — renders the control, so a
  * test rendering `GroupsTab` alone has no button to press. This reads the live
  * registration through the same public hook the real control uses.
  */
@@ -431,6 +431,16 @@ function renderedGroupNames() {
  */
 function countLine() {
   return screen.getByTestId('groups-count-line');
+}
+
+/**
+ * Live mode, as the user sees it: the by-name search, `Load All Groups` beside it,
+ * and no filter toggle — filters work over a loaded list, and there is none.
+ */
+function expectLiveMode() {
+  expect(screen.getByPlaceholderText('Search groups by name...')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Load All Groups' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
 }
 
 /** The wrapper div of a labelled filter section, for scoped button queries. */
@@ -833,7 +843,7 @@ describe('loadAllGroups', () => {
 
     // Mode flipped to cached: the cached-mode search placeholder + selection bar appear.
     expect(screen.getByPlaceholderText('Search groups...')).toBeInTheDocument();
-    expect(screen.getByText('2 Cached')).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 2 of 2');
     // One refresh lives in the chrome band and the rung tells it what "again"
     // means, so the control names this list rather than saying "this".
     expect(screen.getByRole('button', { name: 'Refresh the groups list' })).toBeInTheDocument();
@@ -1051,7 +1061,7 @@ describe('activation top-up', () => {
     seedWalkedAgo(FRESH);
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
     await act(async () => {});
-    expect(screen.getByText('1 Cached')).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 1 of 1');
     expect(syncRequests()).toHaveLength(0);
   });
 
@@ -1059,7 +1069,7 @@ describe('activation top-up', () => {
     seedWalkedAgo(STALE);
     const { rerender } = render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive={false} />);
     await act(async () => {});
-    expect(screen.getByText('1 Cached')).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 1 of 1');
     expect(syncRequests()).toHaveLength(0);
 
     rerender(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
@@ -1081,7 +1091,7 @@ describe('activation top-up', () => {
   it('does not treat a never-loaded org as a top-up', async () => {
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
     await act(async () => {});
-    expect(screen.getByText('Live')).toBeInTheDocument();
+    expectLiveMode();
     expect(syncRequests()).toHaveLength(0);
   });
 
@@ -1119,7 +1129,7 @@ describe('activation top-up', () => {
 
       expect(screen.queryByText('Top-up failed')).not.toBeInTheDocument();
       // The list it already had stays on screen.
-      expect(screen.getByText('1 Cached')).toBeInTheDocument();
+      expect(countLine()).toHaveTextContent('Showing 1 of 1');
     });
 
     it('still banners a failed Refresh, which the user asked for', async () => {
@@ -1177,7 +1187,7 @@ describe('mount snapshot rehydrate', () => {
     await renderCached([cachedGroup({ id: 'g1', name: 'Engineering' })]);
 
     expect(renderedGroupNames()).toEqual(['Engineering']);
-    expect(screen.getByText('1 Cached')).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 1 of 1');
   });
 
   // The date mapping is only observable through the sort comparator, which calls
@@ -1198,7 +1208,7 @@ describe('mount snapshot rehydrate', () => {
   it('an empty snapshot leaves the mode live', async () => {
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
     await act(async () => {});
-    expect(screen.getByText('Live')).toBeInTheDocument();
+    expectLiveMode();
     expect(renderedGroupNames()).toEqual([]);
   });
 });
@@ -1937,26 +1947,24 @@ describe('empty states', () => {
 
 describe('page header', () => {
   /*
-    `PageHeader` describes what you are *browsing*, so the cached count — a
-    durable property of the rung — is never overwritten by the transient
-    selection. The selection is prose on the list's own line, and both numbers
-    are readable at once.
+    The header no longer carries a count badge; the list's own count line states
+    the cached count, and a selection is added to it as prose rather than
+    overwriting it — so both numbers are readable at once.
   */
-  it('keeps the cached-count badge when rows are selected, and states the selection on the list', async () => {
+  it('keeps the cached count when rows are selected, and states the selection on the list', async () => {
     const uev = userEvent.setup();
     await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
-    expect(screen.getByText('1 Cached')).toBeInTheDocument();
+    expect(countLine()).toHaveTextContent('Showing 1 of 1');
 
     await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
 
-    expect(screen.getByText('1 Cached')).toBeInTheDocument();
     expect(screen.queryByText('1 Selected')).not.toBeInTheDocument();
     expect(countLine()).toHaveTextContent('Showing 1 of 1 · 1 selected');
   });
 
-  it('shows the Live badge in live mode', () => {
+  it('shows the live-mode controls in live mode', () => {
     render(<GroupsTab targetTabId={1} />);
-    expect(screen.getByText('Live')).toBeInTheDocument();
+    expectLiveMode();
   });
 
   it('disables Load All Groups without a target tab', () => {

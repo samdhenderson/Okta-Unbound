@@ -136,11 +136,14 @@ export function createRuleImpactOperations(
     planId?: string,
   ): Promise<{ name: string; type?: GroupType }> => {
     try {
-      const response = await coreApi.makeApiRequest(`/api/v1/groups/${groupId}`, {
-        priority: 'low',
-        reason: 'Rule impact preview',
-        planId,
-      });
+      const response = await coreApi.makeApiRequest(
+        `/api/v1/groups/${encodeURIComponent(groupId)}`,
+        {
+          priority: 'low',
+          reason: 'Rule impact preview',
+          planId,
+        },
+      );
       if (response.success && response.data) {
         return {
           name: response.data.profile?.name || fallbackName,

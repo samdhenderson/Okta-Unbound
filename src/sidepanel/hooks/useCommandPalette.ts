@@ -6,32 +6,32 @@
  * fire once per mounted tab for one keypress. Call this once, from the shell.
  *
  * The handler calls `preventDefault()` so Chrome's own ⌘K/Ctrl+K does not swallow it, and
- * ignores auto-repeat so holding the chord does not strobe the palette.
+ * ignores auto-repeat so holding the chord does not strobe the surface it drives. The shell
+ * passes {@link UseCommandPaletteOptions.onChord}, which toggles the launchpad (the mark
+ * menu) with the caret in its search field.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
-/** Open/close state for the ⌘K palette, plus the imperative controls the shell needs. */
-export interface CommandPaletteControls {
-  /** Whether the palette is currently requested open. */
-  isOpen: boolean;
-  /** Open the palette (e.g. from a toolbar affordance). */
-  open: () => void;
-  /** Close the palette — passed to the palette's `onClose`. */
-  close: () => void;
+/** Options for {@link useCommandPalette}. */
+export interface UseCommandPaletteOptions {
+  /** Called once per press of the bare chord. The surface it drives owns its own open state. */
+  onChord: () => void;
 }
 
 /**
- * Register the app-wide ⌘K / Ctrl+K shortcut and track whether the jump-to palette is
- * open. Call this exactly once, from the app shell. The chord toggles.
+ * Register the app-wide ⌘K / Ctrl+K shortcut. Call this exactly once, from the app shell.
  *
  * @example
  * ```tsx
- * const palette = useCommandPalette();
- * return <TabJumpPalette isOpen={palette.isOpen} onClose={palette.close} … />;
+ * useCommandPalette({ onChord: () => toggleLaunchpad({ focusSearch: true }) });
  * ```
  */
-export function useCommandPalette(): CommandPaletteControls {
-  const [isOpen, setIsOpen] = useState(false);
+export function useCommandPalette({ onChord }: UseCommandPaletteOptions): void {
+  // Read when the chord lands, so a fresh callback each render never re-binds the listener.
+  const onChordRef = useRef(onChord);
+  useEffect(() => {
+    onChordRef.current = onChord;
+  });
 
   useEffect(() => {
     // `globalThis.`-qualified because eslint's `no-undef` runs off the explicit
@@ -43,15 +43,10 @@ export function useCommandPalette(): CommandPaletteControls {
       // Holding the chord down would otherwise toggle once per repeat.
       if (event.repeat) return;
       event.preventDefault();
-      setIsOpen((prev) => !prev);
+      onChordRef.current();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
-
-  const open = useCallback(() => setIsOpen(true), []);
-  const close = useCallback(() => setIsOpen(false), []);
-
-  return { isOpen, open, close };
 }

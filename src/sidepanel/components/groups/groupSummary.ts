@@ -32,6 +32,15 @@ export interface RawOktaGroup {
 }
 
 /**
+ * The group's member count off `_embedded.stats`, or `null` when Okta sent no
+ * stats. An absent count is not an empty group (`docs/claims.md`, absent is not zero).
+ */
+function readMemberCount(group: RawOktaGroup): number | null {
+  const count = group._embedded?.stats?.usersCount;
+  return typeof count === 'number' ? count : null;
+}
+
+/**
  * Map a raw Okta group (from `getAllGroups`) to a {@link GroupSummary}.
  *
  * Does NOT attribute group rules — `hasRules`/`ruleCount`/`usedInRuleCount` are
@@ -41,7 +50,7 @@ export interface RawOktaGroup {
  * is only surfaced when it differs from the id.
  */
 export function toGroupSummary(group: RawOktaGroup): GroupSummary {
-  const memberCount = group._embedded?.stats?.usersCount ?? 0;
+  const memberCount = readMemberCount(group);
 
   let sourceAppId: string | undefined;
   let sourceAppName: string | undefined;
@@ -91,7 +100,7 @@ export function liveSearchToGroupSummary(group: RawOktaGroup): GroupSummary {
     name: group.profile?.name || group.id,
     description: group.profile?.description,
     type: group.type,
-    memberCount: group._embedded?.stats?.usersCount ?? 0,
+    memberCount: readMemberCount(group),
     lastUpdated: group.lastUpdated ? new Date(group.lastUpdated) : undefined,
     lastMembershipUpdated: group.lastMembershipUpdated
       ? new Date(group.lastMembershipUpdated)

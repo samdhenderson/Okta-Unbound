@@ -52,36 +52,50 @@ describe('userIdentity', () => {
   it.each([
     ['LOCKED_OUT', 'danger'],
     ['DEPROVISIONED', 'danger'],
-  ] as const)('keeps the loud badge for %s — the one status that must shout', (status, variant) => {
-    // The label stays the raw Okta string on purpose: those are the terms the Admin
-    // Console uses, so humanising them would make the panel and Okta disagree.
-    const identity = userIdentity(makeUser({}, status));
+  ] as const)(
+    'states %s as a danger Status fact — the one status that must shout',
+    (status, variant) => {
+      // The label stays the raw Okta string on purpose: those are the terms the Admin
+      // Console uses, so humanising them would make the panel and Okta disagree.
+      const identity = userIdentity(makeUser({}, status));
 
-    expect(identity.badge).toEqual({ text: status, variant });
-    expect(identity.rows[0]).not.toContainEqual(expect.objectContaining({ kind: 'status' }));
-  });
+      expect(identity.badge).toBeUndefined();
+      expect(identity.rows[0]).toContainEqual({
+        kind: 'status',
+        label: 'Status',
+        variant,
+        text: status,
+      });
+    },
+  );
 
   it.each([
     ['ACTIVE', 'success'],
     ['PROVISIONED', 'info'],
     ['STAGED', 'neutral'],
     ['SUSPENDED', 'warning'],
-  ] as const)('demotes %s to a status fact rather than a badge', (status, variant) => {
+  ] as const)('states %s as a Status fact rather than a badge', (status, variant) => {
     const identity = userIdentity(makeUser({}, status));
 
     expect(identity.badge).toBeUndefined();
-    expect(identity.rows[0]).toContainEqual({ kind: 'status', variant, text: status });
+    expect(identity.rows[0]).toContainEqual({
+      kind: 'status',
+      label: 'Status',
+      variant,
+      text: status,
+    });
   });
 
   it('opens with the status fact, then the copyable user id, for a calm status', () => {
     expect(rowsOf(makeUser()).identity).toEqual([
-      { kind: 'status', variant: 'success', text: 'ACTIVE' },
+      { kind: 'status', label: 'Status', variant: 'success', text: 'ACTIVE' },
       { kind: 'id', value: '00uFAKE9z8y7x6w5v', copyLabel: 'Copy user id' },
     ]);
   });
 
-  it('opens with only the copyable user id when the status is alarming enough to badge', () => {
+  it('opens with the status fact, then the copyable user id, for an alarming status too', () => {
     expect(rowsOf(makeUser({}, 'LOCKED_OUT')).identity).toEqual([
+      { kind: 'status', label: 'Status', variant: 'danger', text: 'LOCKED_OUT' },
       { kind: 'id', value: '00uFAKE9z8y7x6w5v', copyLabel: 'Copy user id' },
     ]);
   });
@@ -156,14 +170,16 @@ describe('userIdentity', () => {
   it('states a null last login as "never" rather than dropping the fact', () => {
     // `null` is Okta answering the question; `undefined` is Okta not being asked.
     expect(rowsOf(makeUser({ lastLogin: null })).timestamps[0]).toMatchObject({
-      text: 'Last login never',
+      label: 'Last login',
+      text: 'never',
     });
   });
 
   it('renders a known last login as recency', () => {
     expect(rowsOf(makeUser({ lastLogin: daysAgo(2) })).timestamps[0]).toMatchObject({
       icon: 'clock',
-      text: 'Last login 2 days ago',
+      label: 'Last login',
+      text: '2 days ago',
     });
   });
 

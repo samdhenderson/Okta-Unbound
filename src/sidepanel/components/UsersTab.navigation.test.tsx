@@ -23,9 +23,26 @@
  * `useOktaApi` → scheduler stack real.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement, ReactNode } from 'react';
 import UsersTab from './UsersTab';
+import { withAddressBar } from '../../test/harness/addressBar';
+
+// The way back up is the panel's address bar, fed by what the tab's header
+// publishes — so every render (and rerender) carries the real one.
+const render = (ui: ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => withAddressBar('users', children),
+  });
+
+/** The panel's address bar. */
+const address = () => within(screen.getByRole('navigation', { name: 'Address' }));
+/** The section label, a button below the root: pops back to the search. */
+const backToSearch = () => address().getByRole('button', { name: 'Users' });
+/** The user's crumb, a button only on the comparison rung: back to the profile. */
+const backToUser = () => address().getByRole('button', { name: 'Ada Lovelace' });
+const queryBackToUser = () => address().queryByRole('button', { name: 'Ada Lovelace' });
 
 // Hook / module test doubles
 const userContext = vi.hoisted(() => ({
@@ -190,7 +207,7 @@ async function selectAda(uev: ReturnType<typeof userEvent.setup>) {
 async function pushCompare(uev: ReturnType<typeof userEvent.setup>) {
   const trigger = screen.getByRole('button', { name: /Compare/ });
   await uev.click(trigger);
-  await screen.findByRole('button', { name: 'Back to user' });
+  await address().findByRole('button', { name: 'Ada Lovelace' });
   return trigger;
 }
 
@@ -225,8 +242,8 @@ describe('UsersTab sub-navigation', () => {
     // Selecting a user pushes the detail rung, so the header already names them
     // and already offers a way back — to the search results, not to a user.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace');
-    expect(screen.getByRole('button', { name: 'Back to search' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Back to user' })).not.toBeInTheDocument();
+    expect(backToSearch()).toBeInTheDocument();
+    expect(queryBackToUser()).not.toBeInTheDocument();
 
     await pushCompare(uev);
 
@@ -267,12 +284,14 @@ describe('UsersTab sub-navigation', () => {
     await renderWithAda(uev);
     await pushCompare(uev);
 
-    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(trail).toHaveTextContent('User Search');
-    expect(trail).toHaveTextContent('Compare users');
+    const trail = screen.getByRole('navigation', { name: 'Address' });
+    expect(trail).toHaveTextContent('Users');
+    expect(backToUser()).toBeInTheDocument();
+    expect(address().getByText('Compare users')).toHaveAttribute('aria-current', 'page');
 
-    await uev.click(screen.getByRole('button', { name: 'User Search' }));
-    expect(screen.queryByRole('button', { name: 'Back to user' })).not.toBeInTheDocument();
+    await uev.click(backToSearch());
+    expect(queryBackToUser()).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('User Search');
   });
 
   it('titles the pushed view with the live selected user, not the push-time snapshot', async () => {
@@ -299,7 +318,7 @@ describe('UsersTab sub-navigation', () => {
     expect(trigger).toBeInTheDocument();
     expect(trigger.closest('div.hidden')).not.toBeNull();
 
-    await uev.click(screen.getByRole('button', { name: 'Back to user' }));
+    await uev.click(backToUser());
 
     expect(screen.getByRole('heading', { name: 'Ada Lovelace' })).toBeInTheDocument();
     expect(tabSearchInput()).toHaveValue('ada');
@@ -322,7 +341,7 @@ describe('UsersTab sub-navigation', () => {
     await new Promise((resolve) => setTimeout(resolve, 900));
 
     expect(screen.getByTestId('user-comparison-view')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Back to user' })).toBeInTheDocument();
+    expect(backToUser()).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Compare users');
   });
 
@@ -337,7 +356,7 @@ describe('UsersTab sub-navigation', () => {
     // own effect claimed focus for its close button.
     expect(document.activeElement).toBe(compareSearchInput());
 
-    await uev.click(screen.getByRole('button', { name: 'Back to user' }));
+    await uev.click(backToUser());
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -368,7 +387,7 @@ describe('UsersTab sub-navigation', () => {
       'true',
     );
 
-    await uev.click(screen.getByRole('button', { name: 'Back to user' }));
+    await uev.click(backToUser());
 
     // The reset effect is keyed on "a comparison is pushed", NOT on an unmount: the
     // host is still mounted, so this is the assertion that would go red if the
@@ -460,9 +479,7 @@ describe('UsersTab sub-navigation', () => {
     // otherwise the body it loads into is hidden behind the comparison.
     rerender(<UsersTab targetTabId={1} selectedUserId="u1" onUserSelected={onUserSelected} />);
 
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Back to user' })).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(queryBackToUser()).not.toBeInTheDocument());
     // The deep link targets a profile, so it lands on that user's detail rung —
     // named in the header. Awaited, not asserted synchronously: the `waitFor`
     // above is satisfied the instant `resetNav()` pops the comparison, before
@@ -560,7 +577,7 @@ describe('UsersTab sub-navigation', () => {
       />,
     );
 
-    await screen.findByRole('button', { name: 'Back to user' });
+    await address().findByRole('button', { name: 'Ada Lovelace' });
     await waitFor(() => expect(schedulerEndpoints()).toContain('/api/v1/users/u2'));
     // Bob's memberships load because he was selected, not searched for: no
     // search request was spent on the comparison side.
@@ -588,7 +605,7 @@ describe('UsersTab sub-navigation', () => {
     // this pins the invariant, not a reachable click path.
     await uev.click(screen.getByRole('button', { name: 'Clear search' }));
 
-    expect(screen.queryByRole('button', { name: 'Back to user' })).not.toBeInTheDocument();
+    expect(queryBackToUser()).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('User Search');
     expect(screen.queryByRole('heading', { name: 'Ada Lovelace' })).not.toBeInTheDocument();
   });
@@ -612,7 +629,7 @@ describe('UsersTab sub-navigation', () => {
     expect(adaGroupsCalls()).toHaveLength(1);
     expect(userAppsCalls()).toHaveLength(0);
 
-    await uev.click(screen.getByRole('button', { name: 'Back to search' }));
+    await uev.click(backToSearch());
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('User Search');
 
     // Back down the same rung. The search itself is a request; re-selecting the
@@ -625,7 +642,7 @@ describe('UsersTab sub-navigation', () => {
         { timeout: 3000 },
       ),
     );
-    await screen.findByRole('button', { name: 'Back to search' });
+    await address().findByRole('button', { name: 'Users' });
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace');
     expect(adaGroupsCalls()).toHaveLength(1);
@@ -641,8 +658,11 @@ describe('UsersTab sub-navigation', () => {
     const groupsBefore = adaGroupsCalls().length;
     const appsBefore = userAppsCalls().length;
 
-    await uev.click(screen.getByRole('button', { name: 'Back to user' }));
-    await screen.findByRole('button', { name: 'Back to search' });
+    await uev.click(backToUser());
+    // Back on the profile rung: the user is the page, no longer a crumb.
+    await waitFor(() =>
+      expect(address().getByText('Ada Lovelace')).toHaveAttribute('aria-current', 'page'),
+    );
     // Long enough for a reset-driven effect to re-fire if one were going to.
     await new Promise((r) => setTimeout(r, 700));
 

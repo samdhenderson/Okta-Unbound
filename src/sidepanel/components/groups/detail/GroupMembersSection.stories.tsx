@@ -188,6 +188,12 @@ export const ErrorState: Story = {
 /** An empty group: nothing to add or remove, and no gate on offer. */
 export const Empty: Story = { args: { memberCount: 0 } };
 
+/**
+ * Okta sent no `_embedded.stats`, so the count is unread: the gate states no
+ * figure, never says the group is empty, and still offers the load.
+ */
+export const CountUnread: Story = { args: { memberCount: null } };
+
 /** Loaded: the roster with per-member remove. */
 export const Loaded: Story = { args: { status: 'done', members } };
 

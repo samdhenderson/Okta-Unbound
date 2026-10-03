@@ -198,7 +198,7 @@ export function useGroupAccessGrants(
 
     fetchAllPages(
       (url) => makeApiRequest(url, { reason: 'Load group app assignments' }),
-      `/api/v1/groups/${groupId}/apps?limit=${OKTA_PAGE_SIZE}`,
+      `/api/v1/groups/${encodeURIComponent(groupId)}/apps?limit=${OKTA_PAGE_SIZE}`,
       {
         schema: oktaAppListItemSchema,
         context: 'GET /api/v1/groups/{id}/apps',
@@ -218,7 +218,7 @@ export function useGroupAccessGrants(
 
     fetchAllPages(
       (url) => makeApiRequest(url, { reason: 'Load group admin roles' }),
-      `/api/v1/groups/${groupId}/roles`,
+      `/api/v1/groups/${encodeURIComponent(groupId)}/roles`,
       {
         schema: oktaGroupRoleRowSchema,
         context: 'GET /api/v1/groups/{id}/roles',

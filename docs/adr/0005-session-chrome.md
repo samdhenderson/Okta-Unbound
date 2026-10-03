@@ -1,6 +1,6 @@
 # 0005 — `ContextBar` carries session chrome, and that is a closed list of two
 
-Status: Accepted — 2026-09-12
+Status: Accepted — 2026-09-12 · Amended — 2026-10-02 (see the end: `ContextBar` is gone)
 
 ## Context
 
@@ -93,3 +93,27 @@ band mixing two kinds of fact: where Okta is, and what this session has
 accumulated. That is a real loss of purity, and it is the price of the count being
 visible from the rung where the next tick happens. The alternative costs a band we
 do not have, and it is the reason this record exists rather than a line in a spec.
+
+## Amendment — 2026-10-02
+
+`ContextBar` is gone. The panel top (`components/panelTop/PanelTopChrome.tsx`)
+replaced it, together with the tab rail and the session-expiry banner, as one white
+row: `[mark] [address bar] [Selection] [Refresh]`.
+
+- **The session chrome moved, unchanged.** Selection and Refresh sit at the trailing
+  end of the panel top's row 1, in that order, Refresh last. Selection is still
+  absent at zero.
+- **The session state is a segment at the address bar's trailing end** —
+  `Connecting`, `Live`, `No Okta tab`, `Reconnect`, `Sign in`. It states the panel's
+  link to the Okta tab; it is not a control whose object is the session, so it is not
+  a third member of the list.
+- **The two subjects are now the address bar** (what the panel is browsing,
+  published by the active tab's `PageHeader`) **and the mark with its handoff offer**
+  (the live Okta tab). Neither describes the other's entity.
+- **The closed list and its admission test are unchanged.** "Fits on one line at
+  360px without displacing the subject" now reads as: fits on row 1 at 360px without
+  displacing the address.
+
+The fixed-chrome figure in §"The forced choice" (~91px across `ContextBar` and the
+rail) describes the shell as it was; the panel top's designed height is in
+`docs/page-shell.md`.

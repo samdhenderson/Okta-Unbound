@@ -36,7 +36,7 @@ async function fetchAllMembers(
 
   const members: OktaUser[] = await fetchAllPages<OktaUserListItem>(
     (url) => coreApi.makeApiRequest(url, { reason: 'Load group members for cleanup' }),
-    `/api/v1/groups/${groupId}/users?limit=${OKTA_PAGE_SIZE}`,
+    `/api/v1/groups/${encodeURIComponent(groupId)}/users?limit=${OKTA_PAGE_SIZE}`,
     {
       // Malformed rows are dropped leniently by parseOktaList, never thrown on.
       schema: oktaUserListItemSchema,
@@ -111,9 +111,12 @@ export function createGroupCleanupOperations(
       coreApi.checkCancelled();
 
       coreApi.callbacks.onProgress?.(0, 100, 'Checking group type...', apiCallsMade);
-      const groupDetails = await coreApi.makeApiRequest(`/api/v1/groups/${groupId}`, {
-        reason: 'Check group type before removing deprovisioned users',
-      });
+      const groupDetails = await coreApi.makeApiRequest(
+        `/api/v1/groups/${encodeURIComponent(groupId)}`,
+        {
+          reason: 'Check group type before removing deprovisioned users',
+        },
+      );
       trackApiCall();
 
       if (groupDetails.success && groupDetails.data?.type === 'APP_GROUP') {

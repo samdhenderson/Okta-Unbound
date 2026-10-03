@@ -39,7 +39,7 @@
  *
  * ## Why a module store rather than a context
  *
- * The count renders in `ContextBar`, which `App` draws as a **sibling** of every
+ * The count renders in the panel top, which `App` draws as a **sibling** of every
  * tab, while the ticking happens deep inside those tabs. A provider mounted
  * inside `App`'s tree could not be read by `App`'s own body, and
  * `docs/state-management.md` holds the panel to four contexts. This is the shape

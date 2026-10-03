@@ -2,7 +2,7 @@
  * @module sidepanel/hooks/useSnapshotTopUp
  * @description Home's one top-up of the org snapshot per mount.
  *
- * Search and the ⌘K palette read groups and group rules from the snapshot the
+ * Search and the launchpad read groups and group rules from the snapshot the
  * shell mounts ({@link module:sidepanel/contexts/OrgEntityIndexContext}), and
  * Export's org reports read it too. The background tops it up as the reader
  * navigates the admin console; Home tops it up once more on its first

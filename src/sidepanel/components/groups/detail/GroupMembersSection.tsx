@@ -64,8 +64,12 @@ const STREAM_PAGE = 50;
 export interface GroupMembersSectionProps {
   /** Determines whether add/remove controls render at all — see the module doc. */
   groupType: GroupSummary['type'];
-  /** The group's member count, used for the pre-analysis cost estimate. */
-  memberCount: number;
+  /**
+   * The group's member count, used for the pre-analysis cost estimate. `null` when
+   * Okta returned no stats: the section then states no count and never says the
+   * group is empty — only a read `0` does that.
+   */
+  memberCount: number | null;
   /** The roster, once the shared member analysis has populated it. */
   members: OktaUser[] | null;
   /**
@@ -174,7 +178,8 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
   pendingFilter,
   cohort,
 }) => {
-  const hasMembers = memberCount > 0;
+  // Only a read `0` is an empty group; an unread count (`null`) still offers the load.
+  const isEmpty = memberCount === 0;
   const readOnlyReason = READ_ONLY_REASON[groupType];
   const [streamVisible, setStreamVisible] = useState(STREAM_PAGE);
   const revealMoreStreamed = useCallback(() => setStreamVisible((n) => n + STREAM_PAGE), []);
@@ -201,7 +206,7 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
        repeat what the header above it says. */
     <DetailSection
       actions={
-        status === 'idle' && hasMembers ? (
+        status === 'idle' && !isEmpty ? (
           <Button
             variant="secondary"
             size="sm"
@@ -216,13 +221,16 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
     >
       {readOnlyReason && <p className="mb-3 text-xs text-neutral-500">{readOnlyReason}</p>}
 
-      {!hasMembers ? (
+      {isEmpty ? (
         <p className="text-sm text-neutral-500">This group has no members.</p>
       ) : status === 'idle' ? (
         <p className="text-sm text-neutral-500">
-          Not loaded yet. Reads all {memberCount.toLocaleString()} member
-          {memberCount === 1 ? '' : 's'} once, then classifies each against the rules that assign
-          into this group — one read for both.
+          Not loaded yet. Reads{' '}
+          {memberCount === null
+            ? 'every member'
+            : `all ${memberCount.toLocaleString()} member${memberCount === 1 ? '' : 's'}`}{' '}
+          once, then classifies each against the rules that assign into this group — one read for
+          both.
         </p>
       ) : status === 'loading' && provisional && provisional.members.length > 0 ? (
         /* The walk's first pages, or the roster as last read while a walk
@@ -236,7 +244,7 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
           visibleCount={streamVisible}
           onLoadMore={revealMoreStreamed}
           loadingMore={provisional.kind === 'streaming'}
-          expectedTotal={memberCount}
+          expectedTotal={memberCount ?? undefined}
           refreshingFrom={provisional.kind === 'stale' ? provisional.readAt : undefined}
           oktaOrigin={oktaOrigin}
         />

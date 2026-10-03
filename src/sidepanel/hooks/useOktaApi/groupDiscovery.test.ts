@@ -887,3 +887,23 @@ describe('getGroupById', () => {
     expect(await createGroupDiscoveryOperations(core).getGroupById('g1')).toBeNull();
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes the group id on the member-count and by-id reads', async () => {
+    const hostile = 'x/lifecycle/deactivate';
+    const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });
+    const ops = createGroupDiscoveryOperations(makeFakeCore({ makeApiRequest }));
+
+    await ops.getGroupMemberCount(hostile);
+    await ops.getGroupById(hostile);
+
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      '/api/v1/groups/x%2Flifecycle%2Fdeactivate/users?limit=200',
+      '/api/v1/groups/x%2Flifecycle%2Fdeactivate',
+    ]);
+  });
+});

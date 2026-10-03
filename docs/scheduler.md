@@ -192,8 +192,8 @@ reached Okta is worse. **Nothing is auto-retried**: interrupted work is
 reported, not resumed.
 
 The panel renders it **once**, globally: `useSessionExpiry(targetTabId)` reads
-`SchedulerState.expiredSessionTabIds` and `App`'s `SessionExpiryNotice` shows
-one `danger` `AlertMessage`, and a `null` tab is never expired. Per-surface
+`SchedulerState.expiredSessionTabIds` and the panel top's session segment
+reads **Sign in**, and a `null` tab is never expired. Per-surface
 error states are wrong here — they multiply one fact into nine. It clears on
 evidence, never on a timer, and carries no Retry control: while a tab is
 suspended the scheduler lets **one** request per settled round through as a

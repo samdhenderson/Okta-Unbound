@@ -4,11 +4,12 @@
  *
  * The card is wide-screen only, but `guide.css` enforces that with
  * `display: none`, not by unmounting: below 64rem the component still mounts
- * and its effects still run against a subtree with no layout. WebKit answers
- * `getSubStringLength`/`getStartPositionOfChar` there by throwing
+ * and its effects still run against a subtree with no layout. WebKit answered
+ * the SVG text metric calls the card once made there by throwing
  * `IndexSizeError`, because a non-rendered run has no addressable characters,
  * so every phone opening the hosted guide hit an unhandled DOMException on the
- * welcome chapter.
+ * welcome chapter. The card now asks `getComputedTextLength`, behind the same
+ * guard.
  *
  * jsdom reproduces the shape of that exactly: no layout, so `getClientRects()`
  * is empty and the SVG text metric methods are not implemented at all. Render
@@ -25,13 +26,12 @@ import KeysTitle from './KeysTitle';
 
 describe('KeysTitle where the browser draws nothing', () => {
   it('mounts without reaching for metrics that do not exist', () => {
-    expect(() =>
-      render(<KeysTitle text="Okta, unbound." passage={<p>A passage.</p>} />),
-    ).not.toThrow();
+    expect(() => render(<KeysTitle passage={<p>A passage.</p>} />)).not.toThrow();
   });
 
-  it('still renders the sentence, so the still is not lost with the measuring', () => {
-    const { container } = render(<KeysTitle text="Okta, unbound." passage={<p>A passage.</p>} />);
-    expect(container.textContent).toContain('unbound');
+  it('still renders the lockup, so the still is not lost with the measuring', () => {
+    const { container } = render(<KeysTitle passage={<p>A passage.</p>} />);
+    expect(container.textContent).toContain('Unbound');
+    expect(container.textContent).toContain('for Okta');
   });
 });

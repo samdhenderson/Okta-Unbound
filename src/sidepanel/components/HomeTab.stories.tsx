@@ -165,7 +165,7 @@ const meta = {
     // reach nothing and searches nothing. The real app registers group and user.
     //
     // `OrgEntityIndexProvider` stands in for the shell: the snapshot index is
-    // mounted once there and read by both Home and the ⌘K palette (`I-033`), so
+    // mounted once there and read by both Home and the launchpad (`I-033`), so
     // a story renders it with the same arguments `App` passes — including
     // `enabled`, which is what decides whether this tab spends a sync.
     (Story, { args }) => (
@@ -199,6 +199,7 @@ const meta = {
       markPlayed: fn(),
       dismissInvite: fn(),
       openGuide: fn(),
+      browseGuide: fn(),
       replay: fn(),
     },
   },

@@ -30,7 +30,15 @@ export type SlotProvenance = 'page' | 'reader';
 /** Where a run has got to. `step` is a code; the line beside it is copy. */
 export interface AskProgress {
   /** What is being read. */
-  step: 'user-groups' | 'user-apps' | 'app-groups' | 'members' | 'rules' | 'search' | 'schema';
+  step:
+    | 'assignment'
+    | 'user-groups'
+    | 'user-apps'
+    | 'app-groups'
+    | 'members'
+    | 'rules'
+    | 'search'
+    | 'schema';
   /** Items read so far. */
   done: number;
   /** Items in all, when known before the walk — `null` otherwise, never a guess. */

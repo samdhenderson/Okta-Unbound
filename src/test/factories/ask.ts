@@ -83,7 +83,7 @@ export const everyAnswer: AskAnswer[] = [
     user: joe,
     app: salesforce,
     completeness: 'complete',
-    outcome: { kind: 'yes', grant: { scope: 'GROUP', via: salesNa } },
+    outcome: { kind: 'yes', grant: { scope: 'GROUP', via: salesNa }, alsoVia: [] },
     established: [joe, salesforce, salesNa],
   },
   {
@@ -91,7 +91,7 @@ export const everyAnswer: AskAnswer[] = [
     user: joe,
     app: salesforce,
     completeness: 'complete',
-    outcome: { kind: 'yes', grant: { scope: 'USER' } },
+    outcome: { kind: 'yes', grant: { scope: 'USER' }, alsoVia: [] },
     established: [joe, salesforce],
   },
   {
@@ -122,7 +122,7 @@ export const everyAnswer: AskAnswer[] = [
     user: jon,
     app: salesforce,
     completeness: { partial: 'walk-stopped' },
-    outcome: { kind: 'withheld', reason: 'user-apps-incomplete' },
+    outcome: { kind: 'withheld', reason: 'assignment-unread' },
     established: [jon, salesforce],
   },
   {

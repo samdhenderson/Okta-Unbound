@@ -1260,3 +1260,42 @@ describe('isMemberOfGroupNameRegex', () => {
     });
   });
 });
+
+// ===========================================================================
+// String literals read a backslash the way Okta does: literally (D-175). Okta's
+// EL reference returns `XDOMAIN\wchurchill` from `"XDOMAIN\" + …`.
+// ===========================================================================
+describe('string literals', () => {
+  const holder = (employeeNumber: string, title = '') =>
+    ({ id: '00uFAKE', profile: { employeeNumber, title } }) as unknown as OktaUser;
+
+  it('compares a backslash as itself, so a DOMAIN\\user login can match', () => {
+    expect(tryEvaluateRuleExpression('user.title == "CORP\\jdoe"', holder('1', 'CORP\\jdoe'))).toBe(
+      'match',
+    );
+  });
+
+  it('reads a backslash before the closing quote as the last character', () => {
+    const parsed = parseRuleExpression('user.title == "XDOMAIN\\"');
+    expect(parsed.ok && parsed.ast.type === 'BinaryExpression').toBe(true);
+    expect(tryEvaluateRuleExpression('user.title == "XDOMAIN\\"', holder('1', 'XDOMAIN\\'))).toBe(
+      'match',
+    );
+  });
+
+  it('reads `\\n` as two characters, not a newline', () => {
+    expect(tryEvaluateRuleExpression('user.title == "a\\nb"', holder('1', 'a\\nb'))).toBe('match');
+  });
+
+  it('reads a single-quoted string, which may hold a double quote', () => {
+    expect(tryEvaluateRuleExpression(`user.title == 'say "hi"'`, holder('1', 'say "hi"'))).toBe(
+      'match',
+    );
+  });
+
+  it('cannot read a doubled quote, which Okta does not document', () => {
+    expect(tryEvaluateRuleExpression("user.title == 'it''s'", holder('1', "it's"))).toBe(
+      'unevaluable',
+    );
+  });
+});

@@ -44,6 +44,7 @@ import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
 import Scene from '../shell/Scene';
 import { Marker } from '../shell/Callout';
 import Assemble from '../show/Assemble';
+import { PanelTopFrame } from './parts/panelTop';
 import SelectionPane from '../../sidepanel/components/selection/panes/SelectionPane';
 import VerbList from '../../sidepanel/components/selection/panes/VerbList';
 import VerbRunner from '../../sidepanel/components/selection/run/VerbRunner';
@@ -51,14 +52,12 @@ import type { VerbRun } from '../../sidepanel/components/selection/run/useVerbRu
 import {
   Badge,
   Button,
-  IconButton,
   ListRow,
   SelectionSummaryButton,
   Tabs,
   type TabItem,
   typeNounForms,
 } from '../../sidepanel/components/shared';
-import Icon from '../../sidepanel/components/shared/Icon';
 import { useCountUp } from '../../sidepanel/hooks/useCountUp';
 import type { BasketVerb } from '../../sidepanel/selection/verbs/types';
 import type {
@@ -306,26 +305,22 @@ const SavedCollections: React.FC<{ count: number; children: React.ReactNode }> =
 };
 
 /**
- * The top of the panel, as `ContextBar` draws it: the live Okta tab's subject
- * on the left, then the trailing verb group, which is `shrink-0` so the count
- * appearing never moves Refresh. The band is white and full bleed in the
- * panel, closed by the rail's rule; inside a stage it is a crop, so it takes a
- * card's hairline to have an edge at all. `min-h-9` holds its height whether
- * or not the count is there.
+ * The top of the panel, on the Selection section: the real panel top, shut,
+ * with the count in its selection slot beside Refresh (`parts/panelTop`). The
+ * band is white and full bleed in the panel; inside a stage it is a crop, so it
+ * takes a card's hairline to have an edge at all.
  */
-const ContextStrip: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="flex min-h-9 items-center gap-2 rounded-md border border-neutral-200 bg-white px-(--sp-gutter) py-1.5">
-    {/* `ContextBar`'s subject is the live Okta tab, never what you are
-        browsing, so it names the group page the admin is ticking from. */}
-    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
-      {salesAll.name}
-    </span>
-    <div className="relative flex shrink-0 items-center gap-1">
-      {children}
-      <IconButton label="Refresh" variant="ghost" size="sm" title="Refresh">
-        <Icon type="refresh" size="sm" />
-      </IconButton>
-    </div>
+const PanelTopStrip: React.FC<{ scene: string; children: React.ReactNode }> = ({
+  scene,
+  children,
+}) => (
+  <div className="overflow-hidden rounded-md border border-neutral-200">
+    <PanelTopFrame
+      place={{ section: 'selection' }}
+      open={false}
+      selection={children}
+      addressLabel={`Address, ${scene}`}
+    />
   </div>
 );
 
@@ -420,7 +415,7 @@ const VERB_PIECES = ':scope > div > *';
 const CONFIRM_PIECES = '[role="dialog"] li';
 
 /**
- * The stage for every beat: the context strip, the pane strip, and the pane the
+ * The stage for every beat: the panel top, the pane strip, and the pane the
  * beat is on. The basket fills on beat 1, and the count in the strip and the
  * badge on the Selection tab climb together from nothing, since they are the
  * same number said twice. Beat 2 moves to Actions, and beat 3 opens the
@@ -439,14 +434,14 @@ const ShowStage: React.FC<{ beat: number }> = ({ beat }) => {
 
   return (
     <div className="flex flex-col gap-(--sp-gutter)">
-      <ContextStrip>
+      <PanelTopStrip scene="the show">
         {/* The control is absent at zero rather than showing one, which is
             `SelectionSummaryButton`'s own rule; the key makes it rise in on
             the beat that fills the basket. */}
         <span key={String(filled)} className="inline-flex animate-rise-in">
           <SelectionSummaryButton counts={counts} total={total} onOpen={noop} />
         </span>
-      </ContextStrip>
+      </PanelTopStrip>
       {/* `SelectionTab`'s own stack: the strip, then `--sp-rung` to the pane. */}
       <div>
         <Tabs
@@ -569,7 +564,7 @@ const SelectionChapter: React.FC = () => {
             text: (
               <HotLine scene="basket" n={1} {...basketScene}>
                 The count is the whole basket. Hover it and the per-kind breakdown grows leftward
-                over the tab name, never pushing Refresh out of its pixel. Untick everything and the
+                over the address, never pushing Refresh out of its pixel. Untick everything and the
                 control goes, rather than sitting there reading zero.
               </HotLine>
             ),
@@ -588,9 +583,9 @@ const SelectionChapter: React.FC = () => {
         <div className="flex flex-col gap-(--sp-gutter)">
           <Marker n={1}>
             <HotTarget scene="basket" n={1} {...basketScene}>
-              <ContextStrip>
+              <PanelTopStrip scene="building a basket">
                 <SelectionSummaryButton counts={counts} total={total} onOpen={noop} />
-              </ContextStrip>
+              </PanelTopStrip>
             </HotTarget>
           </Marker>
           <Marker n={2} align="top">
@@ -609,7 +604,7 @@ const SelectionChapter: React.FC = () => {
             </HotTarget>
           </Marker>
           {/* The one control here that is not the panel's, so it sits below the
-              frame's own surfaces rather than inside the context strip. The row
+              frame's own surfaces rather than inside the panel top. The row
               keeps its height whether or not the button is in it, so putting a
               person back never moves the pane above. */}
           <div className="flex min-h-7 items-center justify-end">
@@ -741,9 +736,9 @@ const SelectionChapter: React.FC = () => {
         <div className="flex flex-col gap-(--sp-gutter)">
           <Marker n={1}>
             <HotTarget scene="keep" n={1} {...keepScene}>
-              <ContextStrip>
+              <PanelTopStrip scene="keeping a collection">
                 <SelectionSummaryButton counts={loadedCounts} total={loadedTotal} onOpen={noop} />
-              </ContextStrip>
+              </PanelTopStrip>
             </HotTarget>
           </Marker>
           <Marker n={2} align="top">

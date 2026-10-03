@@ -305,3 +305,32 @@ describe('getMembershipRuleProof', () => {
     await expect(proof('00gFAKE1', '00uFAKE1')).resolves.toEqual({ state: 'unknown' });
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes both the group and the user id on every membership endpoint', async () => {
+    const hostile = 'x/lifecycle/deactivate';
+    const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });
+    const core = makeCore({ makeApiRequest, runOperation: sequentialRunOperation() });
+    const ops = createGroupMemberOperations(core);
+    const user = { ...validMember, id: hostile } as OktaUser;
+
+    await ops.removeUserFromGroup(hostile, 'Group', user, true);
+    await ops.removeUserFromGroups(hostile, [hostile]);
+    await ops.getAllGroupMembers(hostile);
+    await ops.getMembershipRuleProof(hostile, hostile);
+    await ops.addUserToGroup(hostile, 'Group', user);
+
+    const segment = 'x%2Flifecycle%2Fdeactivate';
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      `/api/v1/groups/${segment}/users/${segment}`,
+      `/api/v1/groups/${segment}/users/${segment}`,
+      `/api/v1/groups/${segment}/users?limit=200&expand=group-rules`,
+      `/api/v1/groups/${segment}/users/${segment}/group-rules`,
+      `/api/v1/groups/${segment}/users/${segment}`,
+    ]);
+  });
+});

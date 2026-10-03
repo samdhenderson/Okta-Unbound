@@ -3,7 +3,7 @@
  * @description The glyph and the noun for each {@link EntityType} — one decision, two readers.
  *
  * `EntityLink` was the only reader of these maps until a second component
- * (`SelectionSummaryButton`, the selection-basket chip in `ContextBar`) needed
+ * (`SelectionSummaryButton`, the selection-basket chip in the panel top) needed
  * the same glyph and the same noun for the same five kinds. Two private copies
  * would let "which icon means group" drift into two different answers the
  * moment one file changed without the other — so the decision moves here, and

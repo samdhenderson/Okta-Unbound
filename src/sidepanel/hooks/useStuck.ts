@@ -64,7 +64,7 @@ export function useStuck(
     };
 
     observe();
-    // The offset changes only when the rail rewraps, so re-arm on resize rather than
+    // The offset changes only when the chrome above rewraps, so re-arm on resize rather than
     // polling the variable.
     window.addEventListener('resize', observe);
 

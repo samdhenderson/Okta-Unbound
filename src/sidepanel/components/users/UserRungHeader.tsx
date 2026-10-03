@@ -5,29 +5,26 @@
  * The tab keeps **one** `PageHeader` mounted and swaps its contents as views are
  * pushed and popped; this is that swap. Three rungs, three subjects:
  *
- * | Rung | Title | Identity region |
+ * | Rung | Title (hidden `<h1>`) | Facts |
  * | --- | --- | --- |
- * | search | `User Search` — the stack's own `rootLabel` | none |
+ * | search | `User Search` — the stack's own `rootLabel` | the blurb |
  * | detail | the user's display name | `userIdentity(user)` |
- * | compare | `Compare users` | none — the subject is *two* users |
+ * | compare | `Compare users` | the blurb — the subject is *two* users |
  *
  * The header describes a user **only** on the detail rung, and only once the
  * loaded user is the one that rung is for; otherwise the stack's push-time
- * snapshot name still stands and the status badge would belong to somebody else.
+ * snapshot name still stands and the status fact would belong to somebody else.
  * The name is re-resolved against the live selection rather than read from the
  * snapshot, because a lifecycle action patches the selected user in place.
  *
- * It never falls back to the entity detected on the live Okta tab: that is
- * `ContextBar`'s subject, and the two must not converge.
+ * It never falls back to the entity detected on the live Okta tab: that is the
+ * mark's and the handoff offer's subject, and the two must not converge.
  */
 import React from 'react';
-import Breadcrumbs from '../shared/Breadcrumbs';
 import PageHeader from '../shared/PageHeader';
-import { EntityIdentity, OpenInOktaLink, WorkingSetPinButton } from '../shared';
 import { userIdentity } from './userIdentity';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
 import type { OktaUser } from '../../../shared/types';
-import { useWorkingSet } from '../../hooks/useWorkingSet';
 import type { ViewStack } from '../../hooks/useViewStack';
 import type { UsersViewEntry } from '../../hooks/useUsersTabState';
 
@@ -41,11 +38,10 @@ export interface UserRungHeaderProps {
   isCompareOpen: boolean;
   /** The user the tab has loaded, or `null`. */
   selectedUser: OktaUser | null;
-  /** How many groups that user is in. */
   /**
    * How many groups the user is in, or `undefined` when nobody has read them.
-   * Absent is not zero: an unread list renders no badge at all rather than
-   * *0 Groups*.
+   * Absent is not zero: an unread list states no count at all rather than
+   * *0 groups*.
    */
   membershipCount?: number;
   /** True while the memberships are loading — the group count is then omitted. */
@@ -55,12 +51,11 @@ export interface UserRungHeaderProps {
    * `undefined` omits the fact rather than rendering a zero.
    */
   appCount?: number;
-  /** Okta org origin for the header's "Open in Okta" link; the link hides without one. */
-  oktaOrigin: string | null;
   /**
    * Whether the Users tab is the visible one. Passed through to `sticky`: a hidden
    * panel is `display: none`, so its sentinel never intersects and it would
-   * otherwise publish a stale `--header-h`.
+   * otherwise publish a stale `--header-h`. Also passed as `isActive`, so only the
+   * visible tab publishes the panel address.
    */
   isActive: boolean;
 }
@@ -78,7 +73,6 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
   membershipCount,
   isLoadingMemberships,
   appCount,
-  oktaOrigin,
   isActive,
 }) => {
   // Re-resolve the pushed entry against the live selection: the entry is a push-time
@@ -92,8 +86,6 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
     isDetailOpen && !isCompareOpen && isLoadedUserThisRung
       ? (selectedUser ?? undefined)
       : undefined;
-  // Read only for the pin's own state; the list of pinned entities is Home's.
-  const workingSet = useWorkingSet(oktaOrigin);
 
   const identity = detailUser
     ? userIdentity(detailUser, {
@@ -121,36 +113,11 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
             : 'Search users and analyze their group memberships'
       }
       onBack={nav.isRoot ? undefined : nav.pop}
-      backLabel={isCompareOpen ? 'Back to user' : 'Back to search'}
-      breadcrumbs={nav.isRoot ? undefined : <Breadcrumbs items={nav.trail} />}
       sticky={isActive}
-      identityKey={identity?.key}
-      identity={identity ? <EntityIdentity rows={identity.rows} /> : undefined}
-      badge={
-        // On the detail rung `userIdentity` reserves the badge for the alarming
-        // statuses (`LOCKED_OUT`, `DEPROVISIONED`) and states calmer ones as an
-        // identity row. Elsewhere the group count stays the badge.
-        identity
-          ? identity.badge
-          : selectedUser && membershipCount !== undefined
-            ? { text: `${membershipCount} Groups`, variant: 'primary' }
-            : undefined
-      }
-      actions={identity?.link && <OpenInOktaLink oktaOrigin={oktaOrigin} target={identity.link} />}
-      cornerAction={
-        detailUser && (
-          <WorkingSetPinButton
-            pinned={workingSet.isPinned('user', detailUser.id)}
-            onToggle={() =>
-              workingSet.togglePin({
-                kind: 'user',
-                id: detailUser.id,
-                name: userDisplayName(detailUser),
-              })
-            }
-          />
-        )
-      }
+      tabId="users"
+      isActive={isActive}
+      descriptor={identity}
+      trail={nav.isRoot ? undefined : nav.trail}
     />
   );
 };

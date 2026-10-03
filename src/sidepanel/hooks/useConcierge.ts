@@ -15,8 +15,8 @@
  * settled once its read has answered or failed.
  */
 import { useMemo, useState } from 'react';
-import { conciergeCards, type ConciergeCard } from '../ask/concierge';
-import { askText, cardHowText, greetingText, pageLineText } from '../ask/copy';
+import { conciergeCards, PIN_COST, type ConciergeCard } from '../ask/concierge';
+import { askText, cardHowText, greetingText, pageLineText, pinHowText } from '../ask/copy';
 import { cacheCostFacts } from '../ask/engines/reads';
 import { ASK_VERBS } from '../ask/registry';
 import type { EntityRef } from '../ask/slots';
@@ -101,7 +101,7 @@ export function useConcierge({
             key: `pin:${card.entity.id}`,
             card,
             text: `Pin ${card.entity.name}`,
-            how: 'Keeps it on Home until you unpin it. No request.',
+            how: pinHowText(costSentence(PIN_COST)),
           },
         ];
       }

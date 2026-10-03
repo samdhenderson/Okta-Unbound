@@ -5,6 +5,7 @@
  * schema exactly (the row set is scoped; the columns are not).
  */
 import { describe, it, expect } from 'vitest';
+import { buildExportEndpoint } from '../endpoint';
 import { usersDescriptor, selectedUsersDescriptor } from './users';
 import { userColumns, exportUserSchema } from '../columns/userColumns';
 
@@ -37,5 +38,19 @@ describe('selectedUsersDescriptor', () => {
 
   it('offers no filter box, so it cannot ship fewer rows than were ticked', () => {
     expect(selectedUsersDescriptor.filter.kind).toBe('none');
+  });
+});
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the export names.
+ */
+describe('hostile ids reach the request as one encoded segment (D-167)', () => {
+  it('encodes the ticked user id', () => {
+    expect(
+      buildExportEndpoint(selectedUsersDescriptor, {
+        selectionRef: { kind: 'user', id: 'x/lifecycle/deactivate' },
+      }),
+    ).toBe('/api/v1/users/x%2Flifecycle%2Fdeactivate');
   });
 });

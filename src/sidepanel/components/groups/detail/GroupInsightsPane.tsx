@@ -49,8 +49,8 @@ import type { OktaUser, MemberMfaResult, MfaScanStatus } from '../../../../share
 interface GroupInsightsPaneProps {
   /** The group's Okta id — used by the folded "About this group" section. */
   groupId: string;
-  /** The group's member count, used for the attribute gate's cost estimate. */
-  memberCount: number;
+  /** The group's member count, used for the attribute gate's cost estimate; `null` when unread. */
+  memberCount: number | null;
   /** The group's roster, once `useGroupSource`'s member analysis has populated it; `null` before then. */
   members: OktaUser[] | null;
   /** Status of the gated member analysis (shared with the Members tab). */

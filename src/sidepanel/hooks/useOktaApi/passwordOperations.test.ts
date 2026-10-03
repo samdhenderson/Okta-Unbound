@@ -217,3 +217,26 @@ describe('expirePasswordWithTempPassword', () => {
     expect(result.kind).toBe('unknown');
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes the user id on all three password writes', async () => {
+    const hostile = 'x/lifecycle/deactivate';
+    const core = makeCore();
+    const ops = createPasswordOperations(core);
+
+    await ops.setUserPassword(hostile, FAKE_PASSWORD);
+    await ops.expirePassword(hostile);
+    await ops.expirePasswordWithTempPassword(hostile);
+
+    const makeApiRequest = vi.mocked(core.makeApiRequest);
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate/lifecycle/expire_password',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate/lifecycle/expire_password_with_temp_password',
+    ]);
+  });
+});

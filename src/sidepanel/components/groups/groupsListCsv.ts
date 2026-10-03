@@ -19,7 +19,7 @@ const HEADERS = ['ID', 'Name', 'Description', 'Type', 'Member Count', 'Push Stat
  * `escapeCSV` only wraps when RFC 4180 requires it; this export quotes every cell,
  * so an unwrapped result is wrapped here to keep the output format stable.
  */
-function quoteCell(value: string | number): string {
+function quoteCell(value: string | number | null): string {
   const escaped = escapeCSV(value);
   return escaped.startsWith('"') ? escaped : `"${escaped}"`;
 }
@@ -37,7 +37,8 @@ export function buildGroupsListCsv(groups: GroupSummary[]): string {
     g.name,
     g.description || '',
     g.type || '',
-    g.memberCount ?? 0,
+    // An unread count is a blank cell (`escapeCSV(null)` → `""`), never `0`.
+    g.memberCount,
     g.pushMappings?.length ? `Pushed (${g.pushMappings.length})` : 'Not Pushed',
   ]);
   return [HEADERS, ...rows].map((row) => row.map(quoteCell).join(',')).join('\n');

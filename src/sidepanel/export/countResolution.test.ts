@@ -202,6 +202,31 @@ describe('resolveCount', () => {
     expect(suppressed.note).toBe('Groups have not been read yet.');
   });
 
+  it('says a refused read was refused, for its own collection and for a gate', () => {
+    for (const status of [401, 403]) {
+      const own = resolveCount({
+        ...base,
+        counted: named({ complete: false, lastFullWalkAt: null, count: 0, status }, 'group rules'),
+      });
+      expect(own).toMatchObject({ status: 'unavailable', value: null });
+      expect(own.note).toBe('You are not allowed to read group rules.');
+
+      const gated = resolveCount({
+        ...base,
+        gates: [named({ complete: false, lastFullWalkAt: null, count: 0, status }, 'group rules')],
+      });
+      expect(gated.note).toBe('Needs group rules, which you are not allowed to read.');
+    }
+  });
+
+  it('keeps the not-read sentence for a failure that is not a refusal', () => {
+    const throttled = resolveCount({
+      ...base,
+      counted: named({ complete: false, lastFullWalkAt: null, count: 0, status: 429 }),
+    });
+    expect(throttled.note).toBe('Groups have not been read yet.');
+  });
+
   it('shows no note while reading — the skeleton is the message', () => {
     const reading = resolveCount({ ...base, counted: named({ isReading: true }) });
     expect(reading).toMatchObject({ status: 'reading', value: null, note: undefined });

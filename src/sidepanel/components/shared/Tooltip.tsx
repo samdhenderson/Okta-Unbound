@@ -126,8 +126,8 @@ const Tooltip: React.FC<TooltipProps> = ({ label, disabled = false, children }) 
   useEffect(() => {
     if (!pending) return;
     const timer = window.setTimeout(() => {
-      // Measured when the timer fires rather than when it is set: the rail scrolls
-      // the active tab into view, so the trigger can still be moving at t=0.
+      // Measured when the timer fires rather than when it is set: a scrolling strip
+      // can still be carrying the trigger at t=0.
       const rect = pending.getBoundingClientRect();
       setAnchor({ centre: rect.left + rect.width / 2, bottom: rect.bottom });
     }, HOVER_INTENT_MS);

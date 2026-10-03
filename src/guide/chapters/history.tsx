@@ -609,7 +609,7 @@ const HistoryChapter: React.FC = () => {
     <ChapterPage id="history" show={SHOW}>
       <Scene
         title="The Log"
-        intro="Every write this panel makes gets an entry in History: who, what, and when. The entries live in this browser only, for as long as the retention window in Settings says, and are never sent anywhere. History is not on the rail: open the command palette and type history. Newest first, with the kind of write on a badge and the age beside it. The chevron opens the ids and the values that went with it."
+        intro="Every write this panel makes gets an entry in History: who, what, and when. The entries live in this browser only, for as long as the retention window in Settings says, and are never sent anywhere. Open it from Go to in the launchpad. Newest first, with the kind of write on a badge and the age beside it. The chevron opens the ids and the values that went with it."
         legend={CHANGED_LINES.map((line, index) => ({
           text: (
             <HotLine scene="changed" n={index + 1} {...changed}>

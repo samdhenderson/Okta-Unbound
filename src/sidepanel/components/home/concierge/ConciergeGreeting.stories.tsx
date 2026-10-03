@@ -22,7 +22,7 @@ function conciergeFor(page: EntityRef | null, memberCount: number | null = null)
             key: `pin:${card.entity.id}`,
             card,
             text: `Pin ${card.entity.name}`,
-            how: 'Keeps it on Home until you unpin it. No request.',
+            how: 'Keeps it on Home until you unpin it. Takes no requests.',
           }
         : {
             key: `${card.ask.verb}:${i}`,
@@ -102,7 +102,7 @@ export const FirstRun: Story = {
     const canvas = within(canvasElement);
     await expect(args.onShowDone).toHaveBeenCalledTimes(1);
     await expect(canvas.getByRole('list', { name: 'Suggested questions' })).toBeInTheDocument();
-    await expect(canvas.getByText(/^New to Okta Unbound\?/)).toBeInTheDocument();
+    await expect(canvas.getByText(/^New to Unbound for Okta\?/)).toBeInTheDocument();
   },
 };
 
@@ -129,6 +129,33 @@ export const DismissKeepsFocus: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Dismiss' }));
     await expect(canvas.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    await expect(canvas.getByRole('region', { name: 'Welcome' })).toHaveFocus();
+  },
+};
+
+/** Pinning removes the Pin card; the pin is announced and focus lands on the greeting. */
+export const PinAnnounced: Story = {
+  render: function Render(args) {
+    const [concierge, setConcierge] = useState(args.concierge);
+    return (
+      <ConciergeGreeting
+        {...args}
+        concierge={concierge}
+        onChoose={(card) => {
+          args.onChoose(card);
+          if (card.kind === 'pin') {
+            setConcierge({ ...concierge, cards: concierge.cards.filter((c) => c.card !== card) });
+          }
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent('');
+    await userEvent.click(canvas.getByRole('button', { name: 'Pin Engineering' }));
+    await expect(canvas.queryByRole('button', { name: 'Pin Engineering' })).toBeNull();
+    await expect(canvas.getByRole('status')).toHaveTextContent('Pinned Engineering to Home.');
     await expect(canvas.getByRole('region', { name: 'Welcome' })).toHaveFocus();
   },
 };

@@ -39,7 +39,7 @@ const InstallCta: React.FC<InstallCtaProps> = ({ variant = 'rail' }) => {
 
   return (
     <p className="max-w-(--guide-prose-w) text-sm leading-relaxed text-neutral-700">
-      Reading this on the web? Install Okta Unbound, then open the panel beside your Okta tab.{' '}
+      Reading this on the web? Install Unbound for Okta, then open the panel beside your Okta tab.{' '}
       <span className="whitespace-nowrap">{link}</span>
     </p>
   );

@@ -6,9 +6,14 @@
  * callers can drop it in unconditionally. The target is an
  * {@link module:shared/utils/oktaUrl.OktaAdminTarget}, which is what forces an
  * app link to carry the app type key its Admin Console route is built from.
+ *
+ * It opens an Okta tab, so it wears the Unbound mark's still ring
+ * (`okta-ring`), and hover or focus turns the panel-top mark into the ring
+ * through `OktaIntentContext`.
  */
 import React from 'react';
 import Icon from '../shared/Icon';
+import { useOktaIntent } from '../../contexts/OktaIntentContext';
 import { oktaAdminEntityUrl, type OktaAdminTarget } from '../../../shared/utils/oktaUrl';
 
 /** Props for {@link OpenInOktaLink}. */
@@ -46,6 +51,7 @@ const OpenInOktaLink: React.FC<OpenInOktaLinkProps> = ({
   size = 'sm',
   className = '',
 }) => {
+  const intent = useOktaIntent();
   const href = oktaAdminEntityUrl(oktaOrigin, target);
   if (!href) return null;
 
@@ -57,9 +63,10 @@ const OpenInOktaLink: React.FC<OpenInOktaLinkProps> = ({
       title={`Open this ${target.type} in the Okta Admin Console`}
       className={`inline-flex items-center ${sizeClasses[size]} font-medium bg-white text-neutral-700 border border-neutral-200 rounded-md hover:bg-neutral-50 hover:border-neutral-500 transition-colors duration-(--dur-instant) ${className}`}
       style={{ fontFamily: 'var(--font-heading)' }}
+      {...intent}
     >
       <span>{label}</span>
-      <Icon type="external-link" size="sm" />
+      <Icon type="okta-ring" size="sm" />
     </a>
   );
 };

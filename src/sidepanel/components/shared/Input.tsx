@@ -18,7 +18,7 @@
  * the rendered `<input>` is byte-identical to what it has always been, so the
  * mode costs the ~20 existing consumers nothing.
  *
- * It exists because `TabJumpPalette` picked roving focus over combobox ARIA and
+ * It exists because the old ⌘K palette picked roving focus over combobox ARIA and
  * wrote down why: bending a shared primitive with four loose ARIA props for one
  * consumer is the wrong trade, *revisit if a second consumer wants the shape*.
  * The API Explorer's path field is that consumer, and it is a different shape
@@ -28,8 +28,9 @@
  * every arrow press, which destroys the caret the suggestions are derived from.
  * `aria-activedescendant` is the only model where focus never leaves.
  *
- * The palette keeps roving focus, and should: there, activating a row navigates
- * and closes, and nothing cares where the caret was.
+ * The launchpad makes the palette's call in its own way: its items are menu items
+ * the menu focuses, and in search mode the caret stays put while a highlight
+ * moves, because activating a row there navigates and closes.
  */
 import React from 'react';
 

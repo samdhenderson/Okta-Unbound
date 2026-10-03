@@ -4,7 +4,7 @@
  *
  * The subject is a **count**, not a rendering: `useOrgEntityIndexSource` opens four
  * `useOrgSnapshot` reads and four `snapshotUpdated` listeners, and rendering both
- * real consumers (Home and the ⌘K palette) together must open exactly one set.
+ * real consumers (Home and the launchpad's search) together must open exactly one set.
  *
  * `useOrgSnapshot` is mocked and is also the instrument — the call count is the
  * assertion. `useOktaApi` is mocked so no scheduler context is dragged in.
@@ -24,9 +24,24 @@ vi.mock('../hooks/useOktaApi', () => ({
 
 const { OrgEntityIndexProvider, useOrgEntityIndex } = await import('./OrgEntityIndexContext');
 const { default: HomeTab } = await import('../components/HomeTab');
-const { default: CommandPalette } = await import('../components/CommandPalette');
+const { useLaunchpadSearch } = await import('../components/panelTop/useLaunchpadSearch');
+
+/** The launchpad's data half, mounted closed the way the shell mounts it at rest. */
+const ClosedLaunchpadSearch = () => {
+  useLaunchpadSearch({
+    enabled: false,
+    query: '',
+    recents: NO_ENTITIES,
+    commands: NO_COMMANDS,
+    targetTabId: 1,
+    oktaOrigin: ORIGIN,
+  });
+  return null;
+};
 
 const ORIGIN = 'https://example.okta.com';
+const NO_ENTITIES: never[] = [];
+const NO_COMMANDS: never[] = [];
 
 /** The four collections one mount of the index reads. */
 const COLLECTIONS = ['groups', 'rules', 'apps', 'appGroups'];
@@ -63,7 +78,7 @@ beforeEach(() => {
 });
 
 /**
- * Home and the ⌘K palette, mounted together the way the shell mounts them. `act` is
+ * Home and the launchpad's search, mounted together the way the shell mounts them. `act` is
  * awaited because Home's working-set store resolves after mount.
  */
 async function renderShell({ enabled = true }: { enabled?: boolean } = {}) {
@@ -80,26 +95,18 @@ async function renderShell({ enabled = true }: { enabled?: boolean } = {}) {
             markPlayed: vi.fn(),
             dismissInvite: vi.fn(),
             openGuide: vi.fn(),
+            browseGuide: vi.fn(),
             replay: vi.fn(),
           }}
         />
-        <CommandPalette
-          isOpen={false}
-          onClose={vi.fn()}
-          onOpenGuide={vi.fn()}
-          onReplayWelcome={vi.fn()}
-          activeTab="home"
-          onSelect={vi.fn()}
-          targetTabId={1}
-          oktaOrigin={ORIGIN}
-        />
+        <ClosedLaunchpadSearch />
       </OrgEntityIndexProvider>,
     );
   });
 }
 
 describe('OrgEntityIndexProvider', () => {
-  it('opens one set of snapshot reads for Home and the palette together', async () => {
+  it('opens one set of snapshot reads for Home and the launchpad together', async () => {
     await renderShell();
 
     // Four collections, each asked for exactly once — not once per surface.
@@ -118,7 +125,7 @@ describe('OrgEntityIndexProvider', () => {
     }
   });
 
-  it('passes its own enabled through, so a closed palette on a hidden Home syncs nothing', async () => {
+  it('passes its own enabled through, so a closed launchpad on a hidden Home syncs nothing', async () => {
     await renderShell({ enabled: false });
 
     for (const call of useOrgSnapshot.mock.calls) {

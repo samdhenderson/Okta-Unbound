@@ -49,10 +49,8 @@ export interface UseWorkingSetResult {
  * @example
  * ```tsx
  * const workingSet = useWorkingSet(oktaOrigin);
- * <WorkingSetPinButton
- *   pinned={workingSet.isPinned('group', group.id)}
- *   onToggle={() => workingSet.togglePin({ kind: 'group', id: group.id, name: group.name })}
- * />
+ * const pinned = workingSet.isPinned('group', group.id);
+ * workingSet.togglePin({ kind: 'group', id: group.id, name: group.name });
  * ```
  */
 export function useWorkingSet(origin: string | null | undefined): UseWorkingSetResult {

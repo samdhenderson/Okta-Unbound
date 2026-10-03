@@ -59,6 +59,8 @@ const config: StorybookConfig = {
     'storybook-addon-pseudo-states',
   ],
   framework: '@storybook/react-vite',
+  // The brand assets (the favicon `manager-head.html` links) at `/brand/`.
+  staticDirs: [{ from: '../assets/brand', to: '/brand' }],
   docs: { autodocs: 'tag' },
   typescript: {
     // Read prop types + TSDoc from the strict interfaces for autodocs/Controls.

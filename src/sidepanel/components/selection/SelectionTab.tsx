@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/components/selection/SelectionTab
- * @description The rail-hidden `selection` section's body — the surface that
+ * @description The `selection` section's body (reached from the panel top's count, not Go to) — the surface that
  * reviews the entity-selection basket (ADR-0005), keeps a cohort worth keeping,
  * and spends it.
  *
@@ -163,6 +163,8 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
         title="Selection"
         subtitle="Review what you've ticked across the panel, and keep it"
         sticky={isActive}
+        tabId="selection"
+        isActive={isActive}
       />
 
       <SelectionActionBar

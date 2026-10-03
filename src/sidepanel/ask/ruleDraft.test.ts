@@ -14,10 +14,22 @@ describe('draftExpression', () => {
     expect(equalityOf(expression as string)).toEqual(deptEng);
   });
 
-  it('drafts nothing for a value that would need an escape', () => {
-    for (const value of ['R&D "core"', "O'Brien", 'a\\b']) {
-      expect(draftExpression({ ...deptEng, value })).toBeNull();
+  it('quotes a value the way Okta documents, and reads it back to the same predicate', () => {
+    const cases: Array<[string, string]> = [
+      ['R&D "core"', `user.department=='R&D "core"'`],
+      ["O'Brien", `user.department=="O'Brien"`],
+      ['CORP\\eng', 'user.department=="CORP\\eng"'],
+      ['ends\\', 'user.department=="ends\\"'],
+    ];
+    for (const [value, expected] of cases) {
+      const expression = draftExpression({ ...deptEng, value });
+      expect(expression).toBe(expected);
+      expect(equalityOf(expression as string)).toEqual({ ...deptEng, value });
     }
+  });
+
+  it('drafts nothing for a value holding both quotes, which Okta has no spelling for', () => {
+    expect(draftExpression({ ...deptEng, value: `O'Brien "core"` })).toBeNull();
   });
 
   it('drafts nothing for a predicate no reader could have entered', () => {

@@ -427,7 +427,9 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   // Not gated on `isActive` directly: `openedGroupId` is only truthy once
   // `open()` has run, and that owed-load already carries the gate.
   const openedGroupId = source.group?.id;
-  const withinAutoLoadBudget = group.memberCount <= AUTO_LOAD_MEMBER_CAP;
+  // An unread count (`null`) is not known to fit the budget, so it never auto-loads.
+  const withinAutoLoadBudget =
+    group.memberCount !== null && group.memberCount <= AUTO_LOAD_MEMBER_CAP;
   const shouldAnalyze = initialPane === 'members' || withinAutoLoadBudget;
   useOwedLoad(group.id, shouldAnalyze && openedGroupId === group.id, () => {
     analyzeMembers();

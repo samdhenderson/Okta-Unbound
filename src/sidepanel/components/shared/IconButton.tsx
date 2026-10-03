@@ -12,8 +12,16 @@
  */
 import React from 'react';
 
-/** Low-emphasis treatments: `ghost` and `subtle` differ in hover intensity; `danger` hovers red. */
-export type IconButtonVariant = 'ghost' | 'subtle' | 'danger';
+/**
+ * Low-emphasis treatments: `ghost` and `subtle` differ in hover intensity; `danger` hovers red.
+ * `bare` adds nothing but the focus ring: no padding, colour, hover wash or press scale. It is for
+ * a glyph that owns its own interaction feedback (the clickable `BrandMark`, which recolours on
+ * hover), so the button only contributes semantics and focus.
+ * `glyph` is `bare` with no focus ring either — never a box around the glyph. The button is a
+ * Tailwind `group`, and the glyph must show keyboard focus itself through `group-focus-visible:`
+ * (the panel-top mark lifts and turns primary).
+ */
+export type IconButtonVariant = 'ghost' | 'subtle' | 'danger' | 'bare' | 'glyph';
 /** `sm` (p-1) or `md` (p-1.5) padding around the glyph. */
 export type IconButtonSize = 'sm' | 'md';
 
@@ -35,6 +43,15 @@ interface IconButtonProps {
   expanded?: boolean;
   /** `id` of the region this button shows/hides — reflected as `aria-controls`. */
   controls?: string;
+  /**
+   * The kind of popup this button opens — reflected as `aria-haspopup`. Pair with
+   * {@link IconButtonProps.expanded}.
+   */
+  hasPopup?: 'menu' | 'dialog' | 'listbox';
+  /** Pointer-enter handler, for a button that opens on hover intent (the mark menu). */
+  onPointerEnter?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  /** Pointer-leave handler, paired with {@link IconButtonProps.onPointerEnter}. */
+  onPointerLeave?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   /**
    * Pointer-down handler, for a button that starts a gesture rather than firing
    * on click — a drag handle. A click still fires `onClick` as usual.
@@ -59,6 +76,8 @@ const variantClasses: Record<IconButtonVariant, string> = {
   ghost: 'text-neutral-400 hover:text-neutral-700 hover:bg-neutral-50',
   subtle: 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100',
   danger: 'text-neutral-400 hover:text-danger hover:bg-danger-light',
+  bare: '',
+  glyph: '',
 };
 
 const sizeClasses: Record<IconButtonSize, string> = {
@@ -82,29 +101,41 @@ const IconButton: React.FC<IconButtonProps> = ({
   active,
   expanded,
   controls,
+  hasPopup,
+  onPointerEnter,
+  onPointerLeave,
   onPointerDown,
   onKeyDown,
   describedBy,
   buttonRef,
   className = '',
-}) => (
-  <button
-    ref={buttonRef}
-    type={type}
-    onClick={onClick}
-    onPointerDown={onPointerDown}
-    onKeyDown={onKeyDown}
-    disabled={disabled}
-    aria-label={label}
-    aria-pressed={active}
-    aria-expanded={expanded}
-    aria-controls={controls}
-    aria-describedby={describedBy}
-    title={title ?? label}
-    className={`inline-flex items-center justify-center rounded-md press active:brightness-90 focus:outline-2 focus:outline-offset-2 focus:outline-primary disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
-  >
-    {children}
-  </button>
-);
+}) => {
+  const unstyled = variant === 'bare' || variant === 'glyph';
+  const chrome = unstyled
+    ? ''
+    : `press active:brightness-90 disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]}`;
+  return (
+    <button
+      ref={buttonRef}
+      type={type}
+      onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      onKeyDown={onKeyDown}
+      disabled={disabled}
+      aria-label={label}
+      aria-pressed={active}
+      aria-expanded={expanded}
+      aria-controls={controls}
+      aria-haspopup={hasPopup}
+      aria-describedby={describedBy}
+      title={title ?? label}
+      className={`inline-flex items-center justify-center rounded-md disabled:cursor-not-allowed ${variant === 'glyph' ? 'group outline-none' : 'focus:outline-2 focus:outline-offset-2 focus:outline-primary'} ${chrome} ${className}`}
+    >
+      {children}
+    </button>
+  );
+};
 
 export default IconButton;

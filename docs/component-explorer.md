@@ -158,7 +158,7 @@ route each container to where it belongs:
 - **`Export/`** — the export flow.
 - **`Shared/`** — reusable primitives (`components/shared/`).
 - **`Sidepanel/`** — app-shell chrome that isn't feature-specific (`ActivityBar`,
-  `ActivityBarView`, `TabNavigation`, `ContextBar`, `ErrorBoundary`,
+  `ActivityBarView`, `PanelTop/*`, `Launchpad`, `ErrorBoundary`,
   `AuditLogViewer`).
 - **`Demo/`** — the reel's stages. Rules in [reel.md](./reel.md).
 

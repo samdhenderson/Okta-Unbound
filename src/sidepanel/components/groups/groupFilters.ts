@@ -73,8 +73,15 @@ export function matchesSearchQuery(group: GroupSummary, query: string): boolean 
   );
 }
 
-/** Member-count bucket predicate. `default` (unrecognised filter) matches everything. */
-export function matchesSizeFilter(memberCount: number, sizeFilter: string): boolean {
+/**
+ * Member-count bucket predicate. `default` (unrecognised filter) matches everything.
+ *
+ * An unread count (`null`) matches no bucket — not even `empty`. Placing it in any
+ * bucket would assert a size the app never read (`docs/claims.md`, absent is not
+ * zero); it stays visible only while no size filter is set.
+ */
+export function matchesSizeFilter(memberCount: number | null, sizeFilter: string): boolean {
+  if (memberCount === null) return !sizeFilter;
   switch (sizeFilter) {
     case 'empty':
       return memberCount === 0;
@@ -94,13 +101,16 @@ export function matchesSizeFilter(memberCount: number, sizeFilter: string): bool
 /**
  * Undirected comparator for the sort field. Callers apply the sort direction.
  * `lastUpdated` sorts a missing date LAST in ascending order (returns 1/-1 for the
- * absent side regardless of the other's value).
+ * absent side regardless of the other's value); an unread `memberCount` does the
+ * same, and {@link filterAndSortGroups} keeps it last in either direction.
  */
 export function compareGroupsBy(a: GroupSummary, b: GroupSummary, sortBy: SortField): number {
   switch (sortBy) {
     case 'name':
       return a.name.localeCompare(b.name);
     case 'memberCount':
+      if (a.memberCount === null) return b.memberCount === null ? 0 : 1;
+      if (b.memberCount === null) return -1;
       return a.memberCount - b.memberCount;
     case 'lastUpdated':
       if (!a.lastUpdated) return 1;
@@ -159,6 +169,12 @@ export function filterAndSortGroups(
   }
 
   filtered.sort((a, b) => {
+    // An unread count is no size at all, so it sorts after every read one in both
+    // directions rather than flipping to the top of a descending sort.
+    if (state.sortBy === 'memberCount') {
+      const unread = Number(a.memberCount === null) - Number(b.memberCount === null);
+      if (unread !== 0) return unread;
+    }
     const cmp = compareGroupsBy(a, b, state.sortBy);
     return state.sortDesc ? -cmp : cmp;
   });

@@ -109,8 +109,13 @@ export type AccessPath = {
 
 /** Why an Access answer is withheld. */
 export type AccessWithheldReason =
-  /** The user's app walk did not finish, so absence proves nothing. */
-  | 'user-apps-incomplete'
+  /** The user's assignment to the app could not be read, so neither yes nor no is known. */
+  | 'assignment-unread'
+  /**
+   * Okta reports no assignment, yet the user is in a group the app is assigned
+   * to. The two reads disagree, and neither is picked over the other.
+   */
+  | 'assignment-contradicts-groups'
   /** The app's group-assignment walk did not finish, so the paths are not all known. */
   | 'app-groups-incomplete';
 
@@ -122,7 +127,16 @@ export type AccessAnswer = AnswerBase & {
   /** The app asked about. */
   app: EntityRef;
 } & (
-    | { completeness: 'complete'; outcome: { kind: 'yes'; grant: Grant } }
+    | {
+        completeness: 'complete';
+        /**
+         * `grant` is the scope Okta reports for this user and app. `alsoVia` is
+         * every granting group the user holds besides the one `grant` names —
+         * a second way in — or `null` when the app's groups or the user's could
+         * not be read.
+         */
+        outcome: { kind: 'yes'; grant: Grant; alsoVia: EntityRef[] | null };
+      }
     | {
         completeness: 'complete';
         /**
@@ -193,7 +207,7 @@ export type FindAnswer = AnswerBase & {
 
 /** Why Build drafted no preview. A code; the sentence beside it is copy. */
 export type BuildWithheldReason =
-  /** The value holds a quote or backslash, which this panel cannot prove Okta reads literally. */
+  /** The value holds both a single and a double quote, which no documented Okta string can carry. */
   | 'unquotable-value'
   /** The evaluator did not read the draft as matching every user the search found. */
   | 'evaluator-disagrees'

@@ -57,8 +57,8 @@ _id_, not the group, because two groups in one condition can share a display nam
 ## `Tabs`
 
 The accessible tab-bar primitive (`role="tablist"/"tab"`, roving `tabindex`, arrow-key nav) with
-two variants: `underline` (section nav, the default) and `rail` (icon-first primary nav). There is
-no third: picking one of N views is what `underline` is for, and a pill-in-a-tray look for the same
+one variant, `underline` (section nav, the default). Top-level navigation is the launchpad's Go to
+grid, not a tab strip. There is no second: picking one of N views is what `underline` is for, and a pill-in-a-tray look for the same
 job only invites strips that match neither neighbour. **Never hand-roll a `role="tablist"`** — the
 ARIA attributes are the part that gets copied and the keyboard handling is the part that gets left
 behind.
@@ -66,10 +66,10 @@ behind.
 Two additive capabilities keep a caller from forking it for styling, each a property of a tab
 rather than of one surface:
 
-| Capability             | What it is                                                                                                                                     |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TabItem.icon`         | a glyph before the label, in **every** variant; only `rail` collapses the tab to it. Decorative outside `rail` — the visible label is the name |
-| `TabItem.countDisplay` | `always` (default) badges a `0`, right for a count that states a **size**; `nonzero` suppresses it, for one that states a **finding**          |
+| Capability             | What it is                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabItem.icon`         | a glyph before the label; decorative, because the visible label is the name                                                           |
+| `TabItem.countDisplay` | `always` (default) badges a `0`, right for a count that states a **size**; `nonzero` suppresses it, for one that states a **finding** |
 
 `countDisplay: 'nonzero'` also holds the badge's slot open at two digits from first render
 (`StableWidth`), because such a count arrives with a fetch: three badges landing at once would
@@ -80,26 +80,7 @@ strip 328px of track, and the user-comparison bar's four tabs went 489px with bo
 the glyphs, and 292px as bare labels. A tab that gives up a count is not giving up the fact: that
 strip's tabs each state their own difference count in the body, beside the items being counted.
 
-The **`rail`** variant is what `TabNavigation` uses for the panel's top-level sections; which
-sections it draws, what it shows when you stand on one it does not, and how its indicator is
-sequenced are in [page-shell.md](./page-shell.md). The active tab's label unfurls via
-`grid-template-columns: 0fr → 1fr` at `--dur-move`, so the strip never toggles `display` to make
-room. What still overflows scrolls, scrollbar hidden, with `mask-image` edge fades keyed off a
-`data-overflow` attribute. Every rail tab's `aria-label` is derived from its own `label` inside
-`Tabs` — never passed separately — so an icon-only tab always has an accessible name that cannot
-drift from the visible one. (A rail tab's `count` badge is therefore _not_ in its accessible name;
-read the JSDoc on `TabItem.label` before adding counts to the rail.) The measurement behind the edge
-state, the scroll-active-into-view and the sliding indicator lives in `hooks/useTabRail.ts`.
-
-The rail's interaction states are read from Odyssey rather than invented. Active is `Tabs`' marking
-— a 2px `--color-primary` underline plus a `--color-primary-text` (`TypographyColorAction`) label at
-`font-semibold` (`TypographyWeightBodyBold`, 600) — never a filled block, which is `SideNav`'s
-pattern and belongs to a vertical rail. The `--color-neutral-50` hover wash and the **inset** focus
-ring (`box-shadow: inset 0 0 0 2px` with `outline: none`, Odyssey's `theme.mixins.insetFocusRing`)
-are `SideNav`'s, identical across both Odyssey navigations, and deliberately _not_ the outset
-`ring-2` that `underline` uses — which is why weight and focus classes live per-variant, not in
-`Tabs`' shared base. The `underline` variant keeps its `border-b`: there the
-rule is the indicator's own track.
+The `underline` variant keeps its `border-b`: the rule is the indicator's own track.
 
 ## `Tooltip`
 
@@ -110,8 +91,8 @@ in JS as `HOVER_INTENT_MS` the way `useCountUp` mirrors `--dur-tell`), carries `
 wired to its trigger with `aria-describedby`, closes on Escape, blur, pointer-leave or any scroll
 that would move the trigger, and traps no focus.
 
-A tooltip **describes; it does not name.** An icon-only control still needs its own `aria-label` —
-the rail's tabs keep theirs, and the chip is additive. It renders **no wrapper element**: the
+A tooltip **describes; it does not name.** An icon-only control still needs its own `aria-label`,
+and the chip is additive. It renders **no wrapper element**: the
 trigger comes from a render prop and the chip is portalled to `document.body`, which is what lets it
 sit inside a `role="tablist"` (an intervening `<span>` fails axe's `aria-required-children`) and
 inside a scroll container that would otherwise clip it. `children` is that render prop — `(trigger)
@@ -163,6 +144,13 @@ prop on a hidden tab, and bound the cost (`GroupListItem` offers it only for a g
 member count fits one page, so a hover buys one request at most). A disabled overlay reads no
 intent.
 
+`IconButton variant="bare"` contributes only semantics and the focus ring: no padding, colour,
+hover wash, press scale or disabled dimming. It is for a glyph that supplies its own hover and press
+feedback (the clickable `BrandMark`); anything else uses `ghost`, `subtle` or `danger`.
+`variant="glyph"` drops the focus ring too, so no box ever draws around the glyph — the panel-top
+mark. The button is a Tailwind `group`, and the glyph **must** show keyboard focus itself through
+`group-focus-visible:`; the mark lifts and turns primary.
+
 `IconButton` is also the **gesture-handle** primitive. `onPointerDown` starts a gesture without
 waiting for a click, `onKeyDown` lets the handle own a keyboard conversation while it holds focus,
 and `buttonRef` lets it take focus back after the list around it re-renders. Together they are what
@@ -179,13 +167,24 @@ same grid cell, so the browser measures it in the reader's own font, not a hard-
 `defaultIgnore`, so a text query never sees it. It reserves the **box** only; a numeric readout
 still needs `tabular-nums` to stop its digits twitching inside it.
 
-## `Breadcrumbs` and `PageHeader`
+## `TextLink`
 
-`Breadcrumbs` is the trail primitive for **in-tab push/pop sub-navigation** (`nav > ol`, ancestor
-crumbs are buttons, the last carries `aria-current="page"`). It shapes to the `trail` from
-`hooks/useViewStack.ts` and drops into `PageHeader`'s additive `breadcrumbs` slot beside its
-`onBack` / `leading` slot — see [page-shell.md](./page-shell.md) for how one header serves a whole
-stack of views.
+A real `<button>` that reads as a phrase in a line of text: no box, no padding, no minimum height,
+so it sits inside a 20px line without moving it. That is the line between it and
+`Button variant="link"`, which keeps the vertical half of the size scale so it matches the row of
+buttons it sits in. `tone` is `neutral` (a path segment), `muted` (metadata that acts — a copyable
+id), `primary` (an offer) or `danger` (the one fix for a fault, such as Sign in); `size` is
+`sm | md | lg` (12/14/16px); `weight` is `regular | medium | semibold`. The base sets no layout,
+so `className` may add `gap-*`, `h-*`, `px-*` or truncation without colliding. To truncate a
+label, wrap it in a `truncate` span — the control is `inline-flex`, and a bare text node inside a
+flex box does not ellipsize. The panel top's address bar is its first consumer.
+
+## `PageHeader`
+
+The trail of an in-tab push/pop stack (`hooks/useViewStack.ts`) is not rendered in the body.
+`PageHeader` publishes its rung's address (section, trail, entity, id) and the panel top's
+`AddressBar` renders it, each crumb going back to its level — see [page-shell.md](./page-shell.md)
+for how one header serves a whole stack of views.
 
 `PageHeader` takes the browsed entity's description as `identity` (an opaque node, normally an
 `EntityIdentity`) plus `identityKey` (the entity's id — a change crossfades the region, no change

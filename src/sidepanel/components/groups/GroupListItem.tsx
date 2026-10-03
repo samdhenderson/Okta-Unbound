@@ -95,11 +95,11 @@ interface GroupListItemProps {
 
 /**
  * Whether a group's members are worth fetching on a hover: a stated count that one
- * page of {@link OKTA_PAGE_SIZE} answers. `0` is excluded because the summary
- * carries `0` both for an empty group and for one with no `expand=stats` count.
+ * page of {@link OKTA_PAGE_SIZE} answers. An empty group has nothing to fetch, and
+ * an unread count (`null`, no `expand=stats`) is not known to fit a page.
  */
-function fitsOnePage(memberCount: number): boolean {
-  return memberCount > 0 && memberCount <= OKTA_PAGE_SIZE;
+function fitsOnePage(memberCount: number | null): boolean {
+  return memberCount !== null && memberCount > 0 && memberCount <= OKTA_PAGE_SIZE;
 }
 
 /** Memoised compact row for one group in the groups list. */
@@ -252,7 +252,7 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
                 <span className={REVEAL_ON_HOVER}>
                   <IconButton
                     label="Analyze member source"
-                    title={`Analyze where ${group.name}'s ${model.memberCount.toLocaleString()} ${model.memberNoun} came from — reads them all once`}
+                    title={`Analyze where ${group.name}'s ${model.memberCount === null ? '' : `${model.memberCount.toLocaleString()} `}${model.memberNoun} came from — reads them all once`}
                     onClick={handleAnalyzeSource}
                     size="sm"
                   >

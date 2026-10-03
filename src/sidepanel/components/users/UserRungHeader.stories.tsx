@@ -91,8 +91,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** shows the stack’s root label, **detail** the user’s display name plus the `userIdentity` region, and **compare** `Compare users`, because the subject there is two users.\n\n' +
-          'An unloaded count is absent, not `0` — `appCount: undefined` drops the metric entirely, and the group count does the same while memberships load. The header never falls back to the entity detected on the live Okta tab; that is `ContextBar`’s subject.',
+          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** states the section’s blurb, **detail** the `userIdentity` facts, and **compare** a one-line description, because the subject there is two users. The name itself is in the panel’s address bar; here it is a visually hidden `<h1>`.\n\n' +
+          'An unloaded count is absent, not `0` — `appCount: undefined` drops the metric entirely, and the group count does the same while memberships load. The header never falls back to the entity detected on the live Okta tab; that is the mark’s subject.',
       },
     },
   },
@@ -111,7 +111,6 @@ const meta = {
     membershipCount: 12,
     isLoadingMemberships: false,
     appCount: undefined,
-    oktaOrigin: 'https://example.okta.com',
     isActive: true,
   },
   argTypes: {
@@ -127,9 +126,6 @@ const meta = {
       description:
         'How many apps the user has; `undefined` omits the metric rather than zeroing it.',
     },
-    oktaOrigin: {
-      description: 'Origin for the header’s "Open in Okta" link; it hides without one.',
-    },
     isActive: {
       description:
         'Whether the Users tab is the visible one, so a hidden panel publishes no `--header-h`.',
@@ -143,7 +139,7 @@ type Story = StoryObj<typeof meta>;
 /** The detail rung, with memberships loaded and the apps count not yet known. */
 export const Default: Story = {};
 
-/** The root rung: no identity region, no breadcrumbs, and the tab’s own subtitle. */
+/** The root rung: no facts, just the section’s one-line description. */
 export const SearchRung: Story = {
   args: {
     nav: searchNav,
@@ -165,8 +161,8 @@ export const DetailWithoutAppsMetric: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('12')).toBeInTheDocument();
-    await expect(canvas.queryByText('apps')).toBeNull();
-    await expect(canvas.queryByText('app')).toBeNull();
+    await expect(canvas.queryByText('Apps')).toBeNull();
+    await expect(canvas.queryByText('App')).toBeNull();
   },
 };
 
@@ -175,7 +171,7 @@ export const DetailWithAppsMetric: Story = {
   args: { appCount: 7 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('apps')).toBeInTheDocument();
+    await expect(canvas.getByText('Apps')).toBeInTheDocument();
   },
 };
 
@@ -184,7 +180,7 @@ export const DetailWithOneApp: Story = {
   args: { appCount: 1 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('app')).toBeInTheDocument();
+    await expect(canvas.getByText('App')).toBeInTheDocument();
   },
 };
 
@@ -193,12 +189,12 @@ export const Loading: Story = {
   args: { isLoadingMemberships: true, appCount: undefined },
 };
 
-/** A long display name at full width, with the status badge in the trailing cluster so the title keeps its line. */
+/** A long display name at full width — the name lives in the address bar, so the facts keep their grid. */
 export const LongDisplayName: Story = {
   args: { nav: longNameNav, selectedUser: longNameUser, membershipCount: 41, appCount: 23 },
 };
 
-/** The comparison rung: the subject is two users, so there is no identity region at all. */
+/** The comparison rung: the subject is two users, so there are no facts at all. */
 export const CompareRung: Story = {
   args: { nav: compareNav, isCompareOpen: true },
   play: async ({ canvasElement }) => {
@@ -214,12 +210,7 @@ export const SnapshotNameOnly: Story = {
   args: { selectedUser: null },
 };
 
-/** No org origin, so the header carries no "Open in Okta" action rather than a broken one. */
-export const WithoutOktaOrigin: Story = {
-  args: { oktaOrigin: null, appCount: 7 },
-};
-
-/** The 360px floor, where the title, the status badge and the identity facts all compete. */
+/** The 360px floor, where the facts grid wraps onto a second line. */
 export const Compact: Story = {
   args: { nav: longNameNav, selectedUser: longNameUser, membershipCount: 41, appCount: 23 },
   parameters: { viewport: { value: 'sidepanelCompact' } },

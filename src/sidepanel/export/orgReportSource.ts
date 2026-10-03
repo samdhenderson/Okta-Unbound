@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { parseOktaList } from '@/shared/schemas/okta';
 import { splitShardedId } from '@/shared/snapshot/types';
 import { formatDateShort } from '@/shared/utils/dateFormat';
+import { pluralize } from '@/shared/utils/plural';
 import {
   appNamesByGroup,
   dormantAccessCaveat,
@@ -155,8 +156,10 @@ interface JoinInputs {
 /**
  * Validate and project the snapshot into the shape the joins take.
  *
- * The `?? 0` and `|| id` fallbacks match `toGroupSummary`, so a group named in
- * an exported row is named the same way on the tab the row deep-links to.
+ * The `|| id` name fallback and the `null` for a row with no `_embedded.stats`
+ * match `toGroupSummary`, so a group is named and counted the same way on the
+ * tab the row deep-links to. An unread count stays `null` — never `0`, which
+ * would report the group as empty.
  */
 export function readJoinInputs(snapshot: OrgSnapshotView): JoinInputs {
   const rawGroups = snapshot.groups.rows;
@@ -176,7 +179,7 @@ export function readJoinInputs(snapshot: OrgSnapshotView): JoinInputs {
   const candidates: OrphanCandidateGroup[] = groupRows.map((group) => ({
     id: group.id,
     name: group.profile?.name || group.id,
-    memberCount: group._embedded?.stats?.usersCount ?? 0,
+    memberCount: group._embedded?.stats?.usersCount ?? null,
     type: group.type ?? undefined,
     lastMembershipUpdated: group.lastMembershipUpdated ?? undefined,
   }));
@@ -242,6 +245,43 @@ function toSnapshotRows(
 }
 
 /**
+ * How many groups with an unread member count a count-dependent join left out:
+ * those that meet every one of its other conditions, so would have been
+ * findings under some count. Re-runs the join itself over those rows with a
+ * stand-in count, so "every other condition" cannot drift from the join's own.
+ *
+ * @param candidates - Every candidate row.
+ * @param standIn - A count that satisfies the join's count condition.
+ * @param join - The join, closed over its other inputs.
+ */
+function countUncounted(
+  candidates: readonly OrphanCandidateGroup[],
+  standIn: number,
+  join: (groups: OrphanCandidateGroup[]) => readonly GroupFinding[],
+): number {
+  const unread = candidates
+    .filter((group) => group.memberCount === null)
+    .map((group) => ({ ...group, memberCount: standIn }));
+  return unread.length === 0 ? 0 : join(unread).length;
+}
+
+/**
+ * Mark a published count as a floor when the join left out groups whose member
+ * count was not read, and say how many. The findings listed are still certain;
+ * only the total is not. A count already withheld (`value === null`) is left
+ * alone — its note names a read that must happen first.
+ */
+function withUncounted(resolution: CountResolution, uncounted: number): CountResolution {
+  if (uncounted === 0 || resolution.value === null) return resolution;
+  const skipped =
+    `${pluralize(uncounted, 'group')} carried no member count and ` +
+    `${uncounted === 1 ? 'was' : 'were'} left out.`;
+  return resolution.status === 'partial'
+    ? { ...resolution, note: `${resolution.note ?? 'At least —'} ${skipped}` }
+    : { status: 'partial', value: resolution.value, note: `At least — ${skipped}` };
+}
+
+/**
  * *Empty groups nothing fills*, as export rows.
  *
  * Rules and assignments are read to exclude groups, so both are gates: a
@@ -249,13 +289,21 @@ function toSnapshotRows(
  */
 export function readGroupCleanupRows(snapshot: OrgSnapshotView): SnapshotRows<ReportRow> {
   const input = readJoinInputs(snapshot);
-  const findings = findCleanupCandidates(input.candidates, input.filled, input.appLinked);
+  const join = (groups: readonly OrphanCandidateGroup[]) =>
+    findCleanupCandidates(groups, input.filled, input.appLinked);
+  const findings = join(input.candidates);
   const resolution = resolveReportCount({
     counted: input.groups,
     gates: [input.rules, input.appGroups],
     count: findings.length,
   });
-  return toSnapshotRows(findings, CLEANUP_CAVEAT, resolution, input.dropped);
+  const uncounted = countUncounted(input.candidates, 0, join);
+  return toSnapshotRows(
+    findings,
+    CLEANUP_CAVEAT,
+    withUncounted(resolution, uncounted),
+    input.dropped,
+  );
 }
 
 /**
@@ -266,14 +314,22 @@ export function readGroupCleanupRows(snapshot: OrgSnapshotView): SnapshotRows<Re
  */
 export function readUnmaintainedAppAccessRows(snapshot: OrgSnapshotView): SnapshotRows<ReportRow> {
   const input = readJoinInputs(snapshot);
-  const findings = findUnmaintainedAppAccess(input.candidates, input.filled, input.appsByGroup);
+  const join = (groups: readonly OrphanCandidateGroup[]) =>
+    findUnmaintainedAppAccess(groups, input.filled, input.appsByGroup);
+  const findings = join(input.candidates);
   const resolution = resolveReportCount({
     counted: input.groups,
     floors: [input.appGroups, input.apps],
     gates: [input.rules],
     count: findings.length,
   });
-  return toSnapshotRows(findings, APP_ACCESS_CAVEAT, resolution, input.dropped);
+  const uncounted = countUncounted(input.candidates, 1, join);
+  return toSnapshotRows(
+    findings,
+    APP_ACCESS_CAVEAT,
+    withUncounted(resolution, uncounted),
+    input.dropped,
+  );
 }
 
 /**
@@ -293,9 +349,9 @@ export function readDormantAccessRows(
 ): SnapshotRows<ReportRow> {
   const input = readJoinInputs(snapshot);
   const anchor = resolveDormantAnchor(input.lastGroupWalkAt, now);
-  const findings = anchor.usable
-    ? findDormantAccess(input.candidates, input.filled, input.appsByGroup, anchor.at)
-    : [];
+  const join = (groups: readonly OrphanCandidateGroup[]) =>
+    anchor.usable ? findDormantAccess(groups, input.filled, input.appsByGroup, anchor.at) : [];
+  const findings = join(input.candidates);
   const resolution = resolveReportCount(
     {
       counted: input.groups,
@@ -308,5 +364,6 @@ export function readDormantAccessRows(
   const caveat = anchor.usable
     ? dormantAccessCaveat(formatDateShort(anchor.at))
     : DORMANT_ACCESS_CAVEAT_UNANCHORED;
-  return toSnapshotRows(findings, caveat, resolution, input.dropped);
+  const uncounted = countUncounted(input.candidates, 1, join);
+  return toSnapshotRows(findings, caveat, withUncounted(resolution, uncounted), input.dropped);
 }

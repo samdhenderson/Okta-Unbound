@@ -23,7 +23,7 @@ export interface GuideInviteProps {
 const GuideInvite: React.FC<GuideInviteProps> = ({ onOpenGuide, onDismiss }) => (
   <div className="space-y-2 rounded-md bg-primary-light p-(--sp-card)">
     <p className="text-sm text-primary-text">
-      New to Okta Unbound? The user guide walks through every section of the panel.
+      New to Unbound for Okta? The user guide walks through every section of the panel.
     </p>
     <div className="flex flex-wrap items-center gap-2">
       <Button size="sm" onClick={onOpenGuide}>

@@ -9,12 +9,15 @@
  * this", so no engine may treat a partial read as a whole one.
  */
 import { getOrFetch, invalidate, peek } from '../../cache/entityCache';
-import { cacheKeys, RULE_INVENTORY_KEY, TTL_LONG } from '../../cache/keys';
+import { cacheKeys, TTL_LONG } from '../../cache/keys';
 import { getUserGroupsRequest } from '../../hooks/getUserGroupsRequest';
 import type { UserAppsResult } from '../../hooks/useOktaApi/userOperations';
 import { z } from 'zod';
 import {
+  extractAppAssignmentScope,
+  extractAppGrantGroupId,
   oktaAppGroupAssignmentSchema,
+  oktaAppUserSchema,
   oktaGroupSchema,
   parseOktaList,
   type OktaUserProfileSchema,
@@ -66,6 +69,51 @@ export async function readUserApps(api: AskApi, userId: string): Promise<UserApp
   const result = await getOrFetch(key, () => api.getUserApps(userId));
   if (!result.complete) invalidate(key);
   return result;
+}
+
+/** What Okta says about one user's assignment to one app. */
+export type AppUserRead =
+  /** Okta holds an assignment, with the scope and granting group it reports. */
+  | { kind: 'assigned'; scope: 'USER' | 'GROUP' | undefined; grantGroupId: string | undefined }
+  /** Okta answered 404: the user has no assignment to the app. */
+  | { kind: 'unassigned' }
+  /** The read failed or the record did not validate; nothing is known. */
+  | { kind: 'failed' };
+
+/**
+ * One user's assignment to one app, read by id
+ * (`GET /api/v1/apps/{appId}/users/{userId}`) — one request, and the scope Okta
+ * reports for exactly this pair rather than a search of the user's whole app list.
+ *
+ * Never cached: it is the fact the question turns on, and a stale one is a wrong
+ * answer.
+ */
+export async function readAppUser(
+  api: AskApi,
+  appId: string,
+  userId: string,
+): Promise<AppUserRead> {
+  const response = await api.makeApiRequest(
+    `/api/v1/apps/${encodeURIComponent(appId)}/users/${encodeURIComponent(userId)}`,
+    { reason: 'Read a user’s assignment to an app' },
+  );
+  if (!response.success) {
+    if (response.status === 404) return { kind: 'unassigned' };
+    log.warn('App-user read failed', { code: 'app_user_failed', appId, status: response.status });
+    return { kind: 'failed' };
+  }
+  const parsed = oktaAppUserSchema.safeParse(response.data);
+  // The record must be this user's: an id that disagrees is not an answer about them.
+  if (!parsed.success || parsed.data.id !== userId) {
+    log.warn('App-user record did not validate', { code: 'app_user_invalid', appId });
+    return { kind: 'failed' };
+  }
+  const embedded = { user: response.data };
+  return {
+    kind: 'assigned',
+    scope: extractAppAssignmentScope(embedded),
+    grantGroupId: extractAppGrantGroupId(embedded),
+  };
 }
 
 /** Whether a read is already in memory and fresh — what the cost quote leaves out. */
@@ -195,7 +243,7 @@ export function cacheCostFacts(oktaOrigin: string | null | undefined): CostFacts
         case 'group-members':
           return peek(cacheKeys.groupMembers(read.groupId)) !== null;
         case 'group-rules':
-          return peek(RULE_INVENTORY_KEY) !== null;
+          return peek(cacheKeys.ruleInventory(oktaOrigin)) !== null;
         case 'user-schema':
           return peek(cacheKeys.userSchema(oktaOrigin)) !== null;
       }

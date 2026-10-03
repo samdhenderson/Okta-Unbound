@@ -29,8 +29,11 @@ import type { OktaUser } from '../../../../shared/types';
 
 /** Props for {@link AttributeSpreadSection}. */
 export interface AttributeSpreadSectionProps {
-  /** The group's member count, used for the gate's cost estimate. */
-  memberCount: number;
+  /**
+   * The group's member count, used for the gate's cost estimate. `null` when Okta
+   * returned no stats: no count is stated and the group is never called empty.
+   */
+  memberCount: number | null;
   /** The group's roster once the shared member analysis has populated it; `null` before then. */
   members: OktaUser[] | null;
   /** Status of the gated member analysis (shared with the Members tab). */
@@ -145,7 +148,7 @@ const AttributeSpreadSection: React.FC<AttributeSpreadSectionProps> = ({
       itemCount={ranked.length > 0 ? ranked.length : undefined}
       summary={<p className="text-sm text-neutral-600">{summary}</p>}
       actions={
-        memberStatus === 'idle' && memberCount > 0 ? (
+        memberStatus === 'idle' && memberCount !== 0 ? (
           <Button
             variant="secondary"
             size="sm"
@@ -164,9 +167,11 @@ const AttributeSpreadSection: React.FC<AttributeSpreadSectionProps> = ({
         </p>
       ) : memberStatus === 'idle' ? (
         <p className="text-sm text-neutral-500">
-          Not analyzed yet. Reads all {memberCount.toLocaleString()} member
-          {memberCount === 1 ? '' : 's'} once to compute every profile attribute&apos;s blank rate
-          and value spread.
+          Not analyzed yet. Reads{' '}
+          {memberCount === null
+            ? 'every member'
+            : `all ${memberCount.toLocaleString()} member${memberCount === 1 ? '' : 's'}`}{' '}
+          once to compute every profile attribute&apos;s blank rate and value spread.
         </p>
       ) : memberStatus === 'loading' ? (
         <LoadingSpinner size="sm" message="Analyzing members…" centered />

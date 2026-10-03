@@ -68,9 +68,12 @@ export function createGroupBulkOperations(
       const groupId = operation.targetGroups[i];
 
       try {
-        const groupResponse = await coreApi.makeApiRequest(`/api/v1/groups/${groupId}`, {
-          reason: 'Load group name for bulk operation',
-        });
+        const groupResponse = await coreApi.makeApiRequest(
+          `/api/v1/groups/${encodeURIComponent(groupId)}`,
+          {
+            reason: 'Load group name for bulk operation',
+          },
+        );
         const groupName = groupResponse.data?.profile?.name || groupId;
 
         onProgress?.(i + 1, totalGroups, groupName);
@@ -128,7 +131,7 @@ export function createGroupBulkOperations(
           case 'remove_user': {
             if (operation.config?.userId) {
               const removeResult = await coreApi.makeApiRequest(
-                `/api/v1/groups/${groupId}/users/${operation.config.userId}`,
+                `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(operation.config.userId)}`,
                 { method: 'DELETE', reason: 'Bulk remove user from group' },
               );
               result.status = removeResult.success ? 'success' : 'failed';

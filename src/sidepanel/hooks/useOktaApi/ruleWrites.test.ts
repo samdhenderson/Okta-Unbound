@@ -485,3 +485,30 @@ describe('rule-write cache invalidation', () => {
     await expect(ops.activateGroupRule('0prFAKERULE')).resolves.toEqual({ kind: 'done' });
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes the rule id on the read, the update and every lifecycle write', async () => {
+    const hostile = 'x/lifecycle/deactivate';
+    const core = makeCore();
+    const ops = createRuleWriteOperations(core);
+
+    await ops.getRawGroupRule(hostile);
+    await ops.updateGroupRule(hostile, {} as UpdateRulePayload);
+    await ops.deleteGroupRule(hostile);
+    await ops.activateGroupRule(hostile);
+    await ops.deactivateGroupRule(hostile);
+
+    const makeApiRequest = vi.mocked(core.makeApiRequest);
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      '/api/v1/groups/rules/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/groups/rules/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/groups/rules/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/groups/rules/x%2Flifecycle%2Fdeactivate/lifecycle/activate',
+      '/api/v1/groups/rules/x%2Flifecycle%2Fdeactivate/lifecycle/deactivate',
+    ]);
+  });
+});

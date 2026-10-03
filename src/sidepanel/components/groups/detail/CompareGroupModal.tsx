@@ -44,12 +44,14 @@ export interface CompareGroupModalProps {
   onConfirm: () => void;
 }
 
-/** One hit: name over type and member count. */
+/** One hit: name over type and member count (the count is omitted when unread). */
 const groupRow = (hit: GroupSummary): React.ReactNode => (
   <span className="flex min-w-0 flex-col items-start text-left">
     <span className="truncate text-sm text-neutral-900">{hit.name}</span>
     <span className="text-xs text-neutral-600">
-      {hit.type} · {hit.memberCount.toLocaleString()} member{hit.memberCount === 1 ? '' : 's'}
+      {hit.type}
+      {hit.memberCount !== null &&
+        ` · ${hit.memberCount.toLocaleString()} member${hit.memberCount === 1 ? '' : 's'}`}
     </span>
   </span>
 );

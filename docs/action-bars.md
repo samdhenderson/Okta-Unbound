@@ -328,8 +328,8 @@ It carries **no visible label, no badge and no count** — the name never appear
 rendered chrome. An initial load belongs in the rung's own empty state, not in a
 control whose label swaps between _Load_ and _Refresh_.
 
-Refresh is one of exactly two **session chrome** controls in `ContextBar` — the
-other is Selection, the basket's count. The category and its closure at two are
+Refresh is one of exactly two **session chrome** controls in the panel top's row 1 —
+the other is Selection, the basket's count. The category and its closure at two are
 [ADR-0005](adr/0005-session-chrome.md) / `docs/page-shell.md`.
 
 ## The band

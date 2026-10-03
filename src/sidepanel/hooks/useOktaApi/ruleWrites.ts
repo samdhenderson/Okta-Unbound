@@ -128,9 +128,12 @@ export function createRuleWriteOperations(
    * A read: it never invalidates the snapshot.
    */
   const getRawGroupRule = async (ruleId: string): Promise<OktaGroupRule | null> => {
-    const response = await coreApi.makeApiRequest(`/api/v1/groups/rules/${ruleId}`, {
-      reason: 'Fetch raw group rule for consolidation',
-    });
+    const response = await coreApi.makeApiRequest(
+      `/api/v1/groups/rules/${encodeURIComponent(ruleId)}`,
+      {
+        reason: 'Fetch raw group rule for consolidation',
+      },
+    );
     if (!response.success || !response.data) return null;
     try {
       return parseOkta(
@@ -193,11 +196,14 @@ export function createRuleWriteOperations(
   ): Promise<RuleUpdateResult> => {
     let response: Awaited<ReturnType<CoreApi['makeApiRequest']>>;
     try {
-      response = await coreApi.makeApiRequest(`/api/v1/groups/rules/${ruleId}`, {
-        method: 'PUT',
-        body,
-        reason: 'Save group rule target groups',
-      });
+      response = await coreApi.makeApiRequest(
+        `/api/v1/groups/rules/${encodeURIComponent(ruleId)}`,
+        {
+          method: 'PUT',
+          body,
+          reason: 'Save group rule target groups',
+        },
+      );
     } catch {
       // Identifier + outcome only: a transport error can echo the request body.
       log.error('Rule update outcome unknown', { ruleId });
@@ -254,13 +260,18 @@ export function createRuleWriteOperations(
 
   /** Delete a group rule (Okta requires it to be `INACTIVE`). Invalidates on success. */
   const deleteGroupRule = (ruleId: string): Promise<RuleLifecycleResult> =>
-    lifecycleWrite(ruleId, `/api/v1/groups/rules/${ruleId}`, 'DELETE', 'Delete group rule');
+    lifecycleWrite(
+      ruleId,
+      `/api/v1/groups/rules/${encodeURIComponent(ruleId)}`,
+      'DELETE',
+      'Delete group rule',
+    );
 
   /** Activate a group rule. Invalidates on success (status + the active/inactive totals). */
   const activateGroupRule = (ruleId: string): Promise<RuleLifecycleResult> =>
     lifecycleWrite(
       ruleId,
-      `/api/v1/groups/rules/${ruleId}/lifecycle/activate`,
+      `/api/v1/groups/rules/${encodeURIComponent(ruleId)}/lifecycle/activate`,
       'POST',
       'Activate group rule',
     );
@@ -269,7 +280,7 @@ export function createRuleWriteOperations(
   const deactivateGroupRule = (ruleId: string): Promise<RuleLifecycleResult> =>
     lifecycleWrite(
       ruleId,
-      `/api/v1/groups/rules/${ruleId}/lifecycle/deactivate`,
+      `/api/v1/groups/rules/${encodeURIComponent(ruleId)}/lifecycle/deactivate`,
       'POST',
       'Deactivate group rule',
     );

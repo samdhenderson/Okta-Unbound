@@ -6,7 +6,7 @@
  * The jump bar mixes result kinds in one list, so **every result row names its
  * destination on the right edge** (`Groups ›`, `Rules ›`). The label is read
  * from {@link module:sidepanel/tabs}' `TAB_DEFS` rather than written down here,
- * so a renamed tab cannot leave the rail and the jump row disagreeing.
+ * so a renamed tab cannot leave Go to and the jump row disagreeing.
  *
  * The side-panel half of a split: {@link module:shared/utils/oktaId} classifies
  * an id and knows nothing about tabs, so `src/shared/` stays free of
@@ -61,7 +61,7 @@ export const KIND_ICON: Readonly<Record<JumpKind, IconType>> = {
  * The destination tab's visible name, for a result row's right edge.
  *
  * @param kind - The resolved entity kind.
- * @returns The owning tab's label exactly as the icon rail spells it (`Groups`,
+ * @returns The owning tab's label exactly as the tab registry spells it (`Groups`,
  * `Rules`, `Users`, `Apps`). The caller supplies the trailing chevron.
  *
  * @example

@@ -768,3 +768,37 @@ describe('getUserApps grant group', () => {
     vi.restoreAllMocks();
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes the id on every user endpoint, path and query alike', async () => {
+    const hostile = 'x/lifecycle/deactivate';
+    const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });
+    const ops = createUserOperations(makeCore({ makeApiRequest }));
+
+    await ops.getUserLastLogin(hostile);
+    await ops.getUserApps(hostile);
+    await ops.batchGetUserDetails([hostile]);
+    await ops.scanGroupMfa([hostile]);
+    await ops.getUserGroupMemberships(hostile);
+    await ops.getUserById(hostile);
+    await ops.suspendUser(hostile);
+    await ops.unsuspendUser(hostile);
+    await ops.resetPassword(hostile);
+
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/apps?filter=user.id+eq+"x%2Flifecycle%2Fdeactivate"&limit=200&expand=user/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate/factors',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate/groups?limit=1',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate/lifecycle/suspend',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate/lifecycle/unsuspend',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate/lifecycle/reset_password?sendEmail=true',
+    ]);
+  });
+});

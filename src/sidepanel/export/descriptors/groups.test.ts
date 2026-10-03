@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { buildExportEndpoint } from '../endpoint';
 import { groupsDescriptor, groupWithStatsSchema, selectedGroupsDescriptor } from './groups';
 
 describe('groups descriptor', () => {
@@ -79,5 +80,19 @@ describe('selectedGroupsDescriptor', () => {
   it('reuses the whole-org catalog and schema rather than adding its own', () => {
     expect(selectedGroupsDescriptor.columnCatalog).toBe(groupsDescriptor.columnCatalog);
     expect(selectedGroupsDescriptor.schema).toBe(groupWithStatsSchema);
+  });
+});
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the export names.
+ */
+describe('hostile ids reach the request as one encoded segment (D-167)', () => {
+  it('encodes the ticked group id', () => {
+    expect(
+      buildExportEndpoint(selectedGroupsDescriptor, {
+        selectionRef: { kind: 'group', id: 'x/lifecycle/deactivate' },
+      }),
+    ).toBe('/api/v1/groups/x%2Flifecycle%2Fdeactivate?expand=stats');
   });
 });

@@ -33,7 +33,7 @@ const baseState: SchedulerState = {
   expiredSessionTabIds: [],
 };
 
-/** The banner `App` mounts under `ContextBar`, in miniature. */
+/** A consumer of the expiry flag, in miniature: it renders only once the session has expired. */
 function Notice({ targetTabId }: { targetTabId: number | null }) {
   const expired = useSessionExpiry(targetTabId);
   if (!expired) return null;

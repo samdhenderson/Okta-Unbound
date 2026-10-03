@@ -13,8 +13,14 @@
  * The Home and command palette chapters both render it, so the greeting the
  * palette opens over is the one the Home chapter explains.
  */
-import { conciergeCards } from '../../sidepanel/ask/concierge';
-import { askText, cardHowText, greetingText, pageLineText } from '../../sidepanel/ask/copy';
+import { conciergeCards, PIN_COST } from '../../sidepanel/ask/concierge';
+import {
+  askText,
+  cardHowText,
+  greetingText,
+  pageLineText,
+  pinHowText,
+} from '../../sidepanel/ask/copy';
 import { ASK_VERBS, type CostFacts, type WarmRead } from '../../sidepanel/ask/registry';
 import type { EntityRef } from '../../sidepanel/ask/slots';
 import type { Concierge, ConciergeCardView } from '../../sidepanel/hooks/useConcierge';
@@ -22,7 +28,7 @@ import { costSentence } from '../../sidepanel/selection/verbs/costSentence';
 import { currentGroupsById } from '../../sidepanel/demo/snapshot';
 
 /** The Pin card's words, as `useConcierge` writes them. */
-const PIN_HOW = 'Keeps it on Home until you unpin it. No request.';
+const PIN_HOW = pinHowText(costSentence(PIN_COST));
 
 /** A demo group's member count, as `expand=stats` reports it. */
 export function demoMemberCount(groupId: string): number | null {

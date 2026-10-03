@@ -64,7 +64,7 @@ const ADMIN: PageDetection = { pageType: 'admin', ...NO_ENTITY };
  * @param enabled - When `false`, live re-detection on navigation is suspended and
  *   a resync is deferred until re-enabled while the panel is visible. Defaults to
  *   `true`, which is what `App` uses; nothing in the panel passes `false`. It is
- *   not gated on any tab — `ContextBar` renders above every one of them — and the
+ *   not gated on any tab — the panel top renders above every one of them — and the
  *   single engine also carries connection health, so freezing it would freeze the
  *   health readout with it.
  * @returns The detected `pageType` with the corresponding `groupInfo` /

@@ -1,4 +1,4 @@
-# Okta Unbound
+# Unbound for Okta
 
 [![CI](https://github.com/samdhenderson/Okta-Unbound/actions/workflows/ci.yml/badge.svg)](https://github.com/samdhenderson/Okta-Unbound/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-gated-brightgreen)](vitest.config.ts)
@@ -14,7 +14,7 @@
 
 **Advanced group, user, and rule management for Okta administrators — delivered as a browser-local Chrome extension that never stores or transmits your credentials.**
 
-Okta Unbound is a Chrome Manifest V3 side-panel extension that gives Okta administrators
+Unbound for Okta is a Chrome Manifest V3 side-panel extension that gives Okta administrators
 bulk operations, intelligent filtering, rule-impact analysis, and audit logging directly
 alongside the Okta admin console. It operates **entirely within the administrator's own
 browser session** — no backend, no external servers, no stored secrets. Every API call
@@ -215,7 +215,7 @@ Full policy: [`PRIVACY.md`](PRIVACY.md).
 
 ### Option A — Chrome Web Store (recommended)
 
-Install from the store listing: **[Okta Unbound](https://chromewebstore.google.com/detail/okta-unbound/pjgofecdjgljhpokbpjjbnbelcpkgibn)**.
+Install from the store listing: **[Unbound for Okta](https://chromewebstore.google.com/detail/okta-unbound/pjgofecdjgljhpokbpjjbnbelcpkgibn)**.
 
 Chrome keeps it updated, and the store build is the one the version badge above tracks.
 
@@ -246,7 +246,7 @@ Then load the `dist/` folder as an unpacked extension (steps under Option B).
 ## Usage
 
 1. Log into your Okta admin console.
-2. Click the Okta Unbound icon to open the side panel.
+2. Click the Unbound for Okta icon to open the side panel.
 3. The extension automatically detects your current context (group, user, app).
 4. Use the tabs to access different functionality.
 

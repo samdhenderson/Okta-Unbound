@@ -48,10 +48,10 @@ contract and deliberately drops the other half:
 - **No focus trap, and no `aria-modal`.** Nothing behind a pushed view is inert, so
   the tab bar and the activity bar must stay reachable by keyboard. Trapping focus
   here would strand a keyboard user in a region they can see past.
-- **Breadcrumbs carry the way back.** Render the `trail` through the shared
-  `Breadcrumbs` in `PageHeader`'s slot: ancestor crumbs are buttons, the current one
-  is plain text with `aria-current="page"`. The back button and the current crumb are
-  the same affordance — do not give them competing labels.
+- **The address carries the way back.** `PageHeader` publishes the `trail`, and the
+  panel top's `AddressBar` renders it: the section label and each ancestor crumb are
+  controls that go back to their level, and the current entity is plain text with
+  `aria-current="page"`. There is no separate back button to give a competing label.
 - **The header describes the pushed entity; the body does not repeat it.** A detail
   rung passes `identity` / `identityKey` to `PageHeader` and opens its body on the
   first real section. Two headings carrying the same string is a redundant
@@ -66,9 +66,9 @@ story**, since neither has a scroller, so it is a manual pass in the loaded
 extension:
 
 1. Drill into a group with a long member list and scroll. The header must collapse to
-   one line and pin at the **top of the content region**, directly under the fixed rail,
+   one line and pin at the **top of the content region**, directly under the panel top,
    with the action strip flush beneath it — no overlap, no gap, no jump at the moment it
-   pins. The scrollbar must start at the rail's bottom edge, not at the top of the panel.
+   pins. The scrollbar must start at the panel top's bottom edge, not at the top of the panel.
 2. Pop and drill into a different entity: the region morphs height and crossfades; the
    title swaps immediately.
 3. Switch tabs mid-scroll and back. `--header-h` is `TabPanel`-scoped, so a hidden tab

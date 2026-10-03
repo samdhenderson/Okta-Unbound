@@ -14,6 +14,14 @@
  */
 import { prefill, type AskPrefill } from './then';
 import type { EntityRef } from './slots';
+import type { VerbCost } from '../selection/verbs/types';
+
+/**
+ * What pinning spends: nothing in Okta. A pin is a local write, but its card
+ * still states its spend through the cost model, so it reads like every other
+ * card and cannot drift from the vocabulary they share.
+ */
+export const PIN_COST: VerbCost = { requests: 0, writes: 0 };
 
 /** One recommendation card. */
 export type ConciergeCard =

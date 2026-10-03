@@ -9,6 +9,10 @@ import { GREETING_PLAYED_STORAGE_KEY } from '../../shared/storage/greetingStore'
 import { WELCOME_SEEN_STORAGE_KEY } from '../../shared/storage/welcomeStore';
 
 vi.mock('../../shared/guide', () => ({ openGuide: vi.fn(async () => {}) }));
+const logError = vi.hoisted(() => vi.fn());
+vi.mock('../../shared/utils/logger', () => ({
+  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: logError }),
+}));
 const { openGuide } = await import('../../shared/guide');
 const { useFirstRun } = await import('./useFirstRun');
 
@@ -66,6 +70,21 @@ describe('useFirstRun', () => {
     expect(result.current.invite).toBe('answered');
     expect(set()).toHaveBeenCalledWith({ [WELCOME_SEEN_STORAGE_KEY]: true });
     expect(openGuide).toHaveBeenCalledWith('welcome');
+  });
+
+  it('opens the guide from Home without answering the invitation, and logs a tab that will not open', async () => {
+    stored({});
+    const { result } = renderHook(() => useFirstRun());
+    await waitFor(() => expect(result.current.invite).toBe('open'));
+    const refused = new Error('tabs.create refused');
+    vi.mocked(openGuide).mockRejectedValueOnce(refused);
+
+    await act(async () => result.current.browseGuide());
+
+    expect(openGuide).toHaveBeenCalledWith('welcome');
+    expect(logError).toHaveBeenCalledWith('Failed to open the guide', refused);
+    expect(result.current.invite).toBe('open');
+    expect(set()).not.toHaveBeenCalledWith({ [WELCOME_SEEN_STORAGE_KEY]: true });
   });
 
   it('brings both back on Replay', async () => {

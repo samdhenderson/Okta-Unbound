@@ -15,6 +15,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RulesTab from './RulesTab';
 import { ProgressProvider } from '../contexts/ProgressContext';
+import { withAddressBar } from '../../test/harness/addressBar';
 import type { FormattedRule } from '../../shared/types';
 
 // Child test doubles — observe the handler contracts RulesTab brokers.
@@ -503,7 +504,10 @@ describe('RulesTab characterization', () => {
   */
   it('View duplicates pushes the Duplicates rung, and a member opens over it', async () => {
     // The two default fixtures share a condition and exclusions, so they form one set.
-    renderTab();
+    // Under the panel's address bar, which is where the way back up now lives.
+    render(
+      <ProgressProvider>{withAddressBar('rules', <RulesTab targetTabId={1} />)}</ProgressProvider>,
+    );
     await rulesLoaded();
     await waitFor(() => expect(screen.getByTestId('rule-r1')).toBeInTheDocument());
     expect(screen.queryByTestId('rule-action-bar')).not.toBeInTheDocument();
@@ -515,7 +519,11 @@ describe('RulesTab characterization', () => {
     await userEvent.click(screen.getByRole('button', { name: 'View Engineering Rule' }));
     expect(await screen.findByLabelText('Actions for Engineering Rule')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Back to duplicates' }));
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Address' })).getByRole('button', {
+        name: 'Duplicates',
+      }),
+    );
     expect(await screen.findByRole('heading', { name: 'Duplicate rules' })).toBeInTheDocument();
     expect(screen.queryByTestId('rule-action-bar')).not.toBeInTheDocument();
   });

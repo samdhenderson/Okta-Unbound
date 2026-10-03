@@ -99,7 +99,7 @@ export function useDetectedUser({
 
       try {
         // First fetch user details.
-        const userResponse = await makeApiRequest(`/api/v1/users/${userId}`, {
+        const userResponse = await makeApiRequest(`/api/v1/users/${encodeURIComponent(userId)}`, {
           reason: 'Detect current Okta user',
         });
 

@@ -103,8 +103,11 @@ export interface GroupRowModel {
   sourceApp: string | null;
   /** The line under the name: description, or the id when there is none. */
   identity: GroupIdentityLine;
-  /** Exact member count — free from Okta's `?expand=stats`, never a fetch. */
-  memberCount: number;
+  /**
+   * Exact member count — free from Okta's `?expand=stats`, never a fetch. `null`
+   * when the response carried no stats: the row then prints no count at all.
+   */
+  memberCount: number | null;
   /** `member` / `members`, pluralized for {@link GroupRowModel.memberCount}. */
   memberNoun: string;
   /** Rule and push facts, in render order. Empty when the group has neither. */
@@ -113,8 +116,8 @@ export interface GroupRowModel {
   source: MemberSourceState;
 }
 
-/** `''` for 1, `'s'` otherwise. */
-const plural = (n: number): string => (n === 1 ? '' : 's');
+/** `''` for 1, `'s'` otherwise (an unread count takes the plural noun). */
+const plural = (n: number | null): string => (n === 1 ? '' : 's');
 
 /**
  * The badge for an Okta group type.
@@ -189,11 +192,13 @@ export function groupRowFacts(group: GroupSummary): GroupRowFact[] {
  * rule names are unbounded in length and a list row is not. Full per-segment
  * detail lives in the row's tooltip.
  *
+ * @param memberCount - The exact member count, or `null` when unread. Only a read
+ *   `0` yields `no-members`; an unread count never asserts the group is empty.
  * @param breakdown - An already-computed split, or `null` when none is cached.
  *   Callers must never fetch one to satisfy this argument from a list row.
  */
 export function describeMemberSource(
-  memberCount: number,
+  memberCount: number | null,
   breakdown: MemberSourceBreakdown | null,
 ): MemberSourceState {
   if (memberCount === 0) {

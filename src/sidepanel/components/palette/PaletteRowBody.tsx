@@ -4,16 +4,11 @@
  * line, optional right-edge mark. The class string that wraps it lives beside
  * this in `paletteRowStyles`.
  *
- * Split out from {@link PaletteRow} because two surfaces need the same row and
- * cannot share the same element. The ⌘K palette's rows are interactive
- * (`<button>`/`<a>`, roving `tabIndex`); the API Explorer's path suggestions are
- * `role="option"` inside a `role="listbox"`, where an interactive child is a
- * `nested-interactive` axe violation and a focusable option would defeat the
- * `aria-activedescendant` model the field depends on.
- *
- * So the element is the caller's and the interior is here. Duplicating the markup
- * instead would give the two lists the same look until the first time someone
- * edited one of them.
+ * Its one consumer is the API Explorer's path field (`PathCombobox`), whose
+ * suggestions are `role="option"` inside a `role="listbox"`, where an
+ * interactive child is a `nested-interactive` axe violation and a focusable
+ * option would defeat the `aria-activedescendant` model the field depends on.
+ * So the element is the caller's and the interior is here.
  */
 import React from 'react';
 import Icon, { type IconType } from '../shared/Icon';

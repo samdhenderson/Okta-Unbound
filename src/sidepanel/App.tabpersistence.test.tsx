@@ -190,18 +190,12 @@ const renderApp = () =>
     </ProgressProvider>,
   );
 
-/**
- * Click a top-level tab in the app's ARIA tablist. Scoped by `aria-label` ("Main
- * sections") rather than the bare role: a drilled-into group puts a second
- * `tablist` on screen, which an unscoped query would ambiguously match.
- */
+/** Open a top-level section from the launchpad's Go to grid, as a reader does. */
 async function openTab(uev: ReturnType<typeof userEvent.setup>, label: string) {
-  // `findByRole`, not `getByRole`, so the click waits out the mount-time reads.
-  await uev.click(
-    within(await screen.findByRole('tablist', { name: 'Main sections' })).getByRole('tab', {
-      name: label,
-    }),
-  );
+  // Sections are reached through the mark's launchpad menu. `findByRole`, not
+  // `getByRole`, so the click waits out the mount-time reads.
+  await uev.click(await screen.findByRole('button', { name: 'Open the menu' }));
+  await uev.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: label }));
 }
 
 /**
@@ -366,10 +360,15 @@ describe('App tab lifetime', () => {
       }),
     );
     expect(within(detail).getByText('g1')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Back to groups' })).toBeVisible();
+    // The way back up is the panel's address bar, below the Groups root. Found, not
+    // got: the address crossfades from the Rules root for `--dur-quick` first.
+    const backToGroups = await within(
+      screen.getByRole('navigation', { name: 'Address' }),
+    ).findByRole('button', { name: 'Groups' });
+    expect(backToGroups).toBeVisible();
 
     // …and the list behind it is intact: same query, same selection.
-    await uev.click(screen.getByRole('button', { name: 'Back to groups' }));
+    await uev.click(backToGroups);
     expect(screen.getByPlaceholderText('Search groups...')).toHaveValue('Engin');
     expect(screen.getByLabelText('Select Engineering')).toBeChecked();
   });

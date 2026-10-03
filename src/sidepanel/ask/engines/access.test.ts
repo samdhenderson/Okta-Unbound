@@ -1,9 +1,10 @@
 /**
  * Tests for Access's engine against a fake CoreApi.
  *
- * The claims pinned here: "yes" names the grant as Okta reported it; "no" is
- * stated only after both the user's app walk and the app's group walk finished,
- * and is otherwise withheld with its reason; each way in reports how the group
+ * The claims pinned here: "yes" names the grant Okta reports for the one
+ * app-user record, and any granting group the user also holds; a 404 is "no"
+ * only after the app's group walk finished, and is withheld when the user is in
+ * a granting group; a failed read is withheld with its reason; each way in reports how the group
  * is fed — an app-sourced group never by a rule — with the clauses the user
  * fails; and a cold "no" spends exactly the requests the quote names.
  */
@@ -11,7 +12,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeFakeCore, sequentialRunOperation } from '@/test/factories/coreApi';
 import { joe, salesforce } from '@/test/factories/ask';
 import { resetEntityCache } from '@/sidepanel/cache/entityCache';
-import { createUserOperations } from '@/sidepanel/hooks/useOktaApi/userOperations';
 import { createProfileOperations } from '@/sidepanel/hooks/useOktaApi/profileOperations';
 import { createQualificationSubjectOperations } from '@/sidepanel/hooks/useOktaApi/qualificationSubject';
 import type { CoreApi } from '@/sidepanel/hooks/useOktaApi/core';
@@ -47,34 +47,30 @@ const RULE = {
   actions: { assignUserToGroups: { groupIds: [SALES.id] } },
 };
 
-const appRow = (scope?: 'USER' | 'GROUP', groupId?: string) => ({
-  id: salesforce.id,
-  label: 'Salesforce',
-  name: 'salesforce',
-  _embedded: {
-    user: {
-      id: joe.id,
-      scope,
-      _links: groupId
-        ? { group: { href: `https://example.okta.com/api/v1/groups/${groupId}` } }
-        : {},
-    },
-  },
+/** The app-user record Okta returns for an assigned pair. */
+const appUser = (scope?: 'USER' | 'GROUP', groupId?: string, id = joe.id) => ({
+  id,
+  scope,
+  _links: groupId ? { group: { href: `https://example.okta.com/api/v1/groups/${groupId}` } } : {},
 });
 
 interface Org {
-  userApps: unknown[] | 'fail';
+  /** The user's app-user record, Okta's 404, or a failed read. */
+  appUser: unknown | 404 | 'fail';
   appGroups: unknown[] | 'fail';
   userGroups?: unknown[];
 }
 
 const FAILED = { success: false, error: 'boom', status: 500 };
+const NOT_FOUND = { success: false, error: 'Not found', status: 404 };
 const ok = (data: unknown) => ({ success: true, data, headers: {} });
 
 function apiFor(org: Org) {
   const makeApiRequest = vi.fn(async (url: string) => {
-    if (url.startsWith('/api/v1/apps?filter='))
-      return org.userApps === 'fail' ? FAILED : ok(org.userApps);
+    if (url === `/api/v1/apps/${salesforce.id}/users/${joe.id}`) {
+      if (org.appUser === 'fail') return FAILED;
+      return org.appUser === 404 ? NOT_FOUND : ok(org.appUser);
+    }
     if (/^\/api\/v1\/apps\/[^/]+\/groups/.test(url)) {
       return org.appGroups === 'fail' ? FAILED : ok(org.appGroups);
     }
@@ -90,7 +86,7 @@ function apiFor(org: Org) {
   const api = {
     makeApiRequest: core.makeApiRequest,
     runOperation: core.runOperation,
-    getUserApps: createUserOperations(core).getUserApps,
+    getUserApps: vi.fn(),
     loadQualificationSubject: createQualificationSubjectOperations(
       core,
       createProfileOperations(core).getUserRaw,
@@ -116,44 +112,88 @@ const grantingRow = (group: typeof SALES) => ({ id: group.id, _embedded: { group
 
 beforeEach(() => resetEntityCache());
 
+const ref = (group: typeof SALES) => ({ kind: 'group', id: group.id, name: group.profile.name });
+
 describe('runAccess', () => {
-  it('says yes through the group Okta named, without reading the app’s groups', async () => {
-    const { api, makeApiRequest } = apiFor({
-      userApps: [appRow('GROUP', SALES.id)],
+  it('states a user-level assignment, and names a granting group the user also holds', async () => {
+    const { api } = apiFor({
+      appUser: appUser('USER'),
+      appGroups: [grantingRow(SALES), grantingRow(PUSHED)],
+      userGroups: [ALL, SALES],
+    });
+    const answer = await ask(api);
+    expect(answer.outcome).toEqual({
+      kind: 'yes',
+      grant: { scope: 'USER' },
+      alsoVia: [ref(SALES)],
+    });
+  });
+
+  it('says yes through the group Okta named, and lists no group twice', async () => {
+    const { api } = apiFor({
+      appUser: appUser('GROUP', SALES.id),
+      appGroups: [grantingRow(SALES), grantingRow(ALL)],
+      userGroups: [SALES, ALL],
+    });
+    const answer = await ask(api);
+    expect(answer.outcome).toEqual({
+      kind: 'yes',
+      grant: { scope: 'GROUP', via: ref(SALES) },
+      alsoVia: [ref(ALL)],
+    });
+  });
+
+  it('still names the grant when the app’s groups fail, and says the second ways in are unread', async () => {
+    const { api } = apiFor({
+      appUser: appUser('GROUP', SALES.id),
       appGroups: 'fail',
       userGroups: [SALES, ALL],
     });
     const answer = await ask(api);
     expect(answer.outcome).toEqual({
       kind: 'yes',
-      grant: { scope: 'GROUP', via: { kind: 'group', id: SALES.id, name: 'Sales NA' } },
+      grant: { scope: 'GROUP', via: ref(SALES) },
+      alsoVia: null,
     });
-    expect(makeApiRequest.mock.calls.some(([url]) => /\/apps\/[^/]+\/groups/.test(url))).toBe(
-      false,
-    );
   });
 
-  it('withholds "no" when the user’s app walk did not finish', async () => {
-    const { api, makeApiRequest } = apiFor({ userApps: 'fail', appGroups: [] });
+  it('withholds the answer when the assignment could not be read', async () => {
+    const { api, makeApiRequest } = apiFor({ appUser: 'fail', appGroups: [] });
     const answer = await ask(api);
-    expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'user-apps-incomplete' });
+    expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'assignment-unread' });
     expect(makeApiRequest).toHaveBeenCalledTimes(1);
   });
 
+  it('withholds the answer when the record Okta returns is another user’s', async () => {
+    const { api } = apiFor({ appUser: appUser('USER', undefined, 'someoneElse'), appGroups: [] });
+    const answer = await ask(api);
+    expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'assignment-unread' });
+  });
+
+  it('withholds, rather than picks, when Okta reports no assignment but the user holds a granting group', async () => {
+    const { api } = apiFor({
+      appUser: 404,
+      appGroups: [grantingRow(SALES)],
+      userGroups: [ALL, SALES],
+    });
+    const answer = await ask(api);
+    expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'assignment-contradicts-groups' });
+  });
+
   it('withholds "no" when the app’s group walk did not finish', async () => {
-    const { api } = apiFor({ userApps: [], appGroups: 'fail' });
+    const { api } = apiFor({ appUser: 404, appGroups: 'fail' });
     const answer = await ask(api);
     expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'app-groups-incomplete' });
   });
 
   it('withholds "no" when a granting group arrives without its embedded group', async () => {
-    const { api } = apiFor({ userApps: [], appGroups: [grantingRow(SALES), { id: PUSHED.id }] });
+    const { api } = apiFor({ appUser: 404, appGroups: [grantingRow(SALES), { id: PUSHED.id }] });
     const answer = await ask(api);
     expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'app-groups-incomplete' });
   });
 
   it('says no, with every way in and what the user fails on each', async () => {
-    const { api } = apiFor({ userApps: [], appGroups: [grantingRow(PUSHED), grantingRow(SALES)] });
+    const { api } = apiFor({ appUser: 404, appGroups: [grantingRow(PUSHED), grantingRow(SALES)] });
     const answer = await ask(api);
     if (answer.outcome.kind !== 'no') throw new Error(`expected no, got ${answer.outcome.kind}`);
     expect(answer.outcome.rulesChecked).toBe(1);
@@ -174,7 +214,7 @@ describe('runAccess', () => {
   });
 
   it('spends exactly the requests its cold quote names', async () => {
-    const { api, makeApiRequest } = apiFor({ userApps: [], appGroups: [grantingRow(SALES)] });
+    const { api, makeApiRequest } = apiFor({ appUser: 404, appGroups: [grantingRow(SALES)] });
     await ask(api);
     const quote = ASK_VERBS.access.cost(
       { u1: joe, tgt: salesforce },
@@ -183,6 +223,6 @@ describe('runAccess', () => {
     // Every walk here is one page, so the quote's requests plus one per walk is the total.
     const walks = (quote.walks ?? []).reduce((sum, walk) => sum + walk.count, 0);
     expect(makeApiRequest).toHaveBeenCalledTimes(quote.requests + walks);
-    expect(costSentence(quote)).toContain('1 request');
+    expect(costSentence(quote)).toContain('2 requests');
   });
 });

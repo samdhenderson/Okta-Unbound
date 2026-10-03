@@ -4,11 +4,19 @@ import { toGroupSummary, liveSearchToGroupSummary, type RawOktaGroup } from './g
 const base: RawOktaGroup = { id: 'g1', type: 'OKTA_GROUP', profile: { name: 'Engineering' } };
 
 describe('toGroupSummary', () => {
-  it('reads memberCount from _embedded.stats.usersCount, defaulting to 0', () => {
+  it('reads memberCount from _embedded.stats.usersCount', () => {
     expect(toGroupSummary({ ...base, _embedded: { stats: { usersCount: 42 } } }).memberCount).toBe(
       42,
     );
-    expect(toGroupSummary(base).memberCount).toBe(0);
+    // A read zero is a real answer: the group is empty.
+    expect(toGroupSummary({ ...base, _embedded: { stats: { usersCount: 0 } } }).memberCount).toBe(
+      0,
+    );
+  });
+
+  it('carries an unread member count as null, not 0, when the group has no _embedded.stats', () => {
+    expect(toGroupSummary(base).memberCount).toBeNull();
+    expect(toGroupSummary({ ...base, _embedded: {} }).memberCount).toBeNull();
   });
 
   it('falls back to the id when the profile name is missing', () => {
@@ -102,6 +110,10 @@ describe('toGroupSummary', () => {
 });
 
 describe('liveSearchToGroupSummary', () => {
+  it('carries an unread member count as null, not 0, when the hit has no _embedded.stats', () => {
+    expect(liveSearchToGroupSummary(base).memberCount).toBeNull();
+  });
+
   it('maps the shared fields like toGroupSummary', () => {
     const s = liveSearchToGroupSummary({
       ...base,

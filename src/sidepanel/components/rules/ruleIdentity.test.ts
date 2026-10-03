@@ -54,33 +54,38 @@ describe('ruleIdentity', () => {
 });
 
 describe('ruleIdentity status', () => {
-  it('states an active rule quietly, in the identity row, with no header badge', () => {
+  it('states an active rule as an Active status fact, with no badge', () => {
     const identity = ruleIdentity(rule({ status: 'ACTIVE' }));
 
     expect(identity.badge).toBeUndefined();
     expect(identity.rows.flat()).toContainEqual({
       kind: 'status',
+      label: 'Status',
       variant: 'success',
       text: 'Active',
     });
   });
 
-  it('promotes a paused rule to the header badge, and does not also say it in the row', () => {
+  it('states a paused rule as one Paused status fact, with no badge', () => {
     // The counts describe what the rule *would* do; this says whether it is
     // doing it.
     const identity = ruleIdentity(rule({ status: 'INACTIVE' }));
 
-    expect(identity.badge).toEqual({ text: 'Paused', variant: 'warning' });
-    expect(identity.rows.flat().filter((f) => f.kind === 'status')).toHaveLength(0);
+    expect(identity.badge).toBeUndefined();
+    expect(identity.rows.flat().filter((f) => f.kind === 'status')).toEqual([
+      { kind: 'status', label: 'Status', variant: 'warning', text: 'Paused' },
+    ]);
   });
 
   it('marks an INVALID rule Broken, never Paused (D-085)', () => {
     // `isPaused = status !== 'ACTIVE'` gave a rule Okta can no longer evaluate
-    // the *Paused* badge, asserting a decision no admin made.
+    // the *Paused* word, asserting a decision no admin made.
     const identity = ruleIdentity(rule({ status: 'INVALID' }));
 
-    expect(identity.badge).toEqual({ text: 'Broken', variant: 'danger' });
-    expect(identity.rows.flat().filter((f) => f.kind === 'status')).toHaveLength(0);
+    expect(identity.badge).toBeUndefined();
+    expect(identity.rows.flat().filter((f) => f.kind === 'status')).toEqual([
+      { kind: 'status', label: 'Status', variant: 'danger', text: 'Broken' },
+    ]);
   });
 });
 
@@ -127,12 +132,11 @@ describe('ruleIdentity counts', () => {
 
 describe('ruleIdentity timestamps', () => {
   it('states both timestamps relatively', () => {
-    const texts = facts(rule())
+    const labels = facts(rule())
       .filter((f) => f.kind === 'text')
-      .map((f) => (f.kind === 'text' ? f.text : ''));
+      .map((f) => (f.kind === 'text' ? f.label : undefined));
 
-    expect(texts.some((t) => t.startsWith('Updated '))).toBe(true);
-    expect(texts.some((t) => t.startsWith('Created '))).toBe(true);
+    expect(labels).toEqual(['Updated', 'Created']);
   });
 
   /*

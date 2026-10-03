@@ -4,9 +4,9 @@
  *
  * Pure by design: an `OktaUser` in, plain data out, no JSX and no `oktaOrigin`.
  *
- * The header's loud trailing badge is reserved for `danger` — `LOCKED_OUT` and
- * `DEPROVISIONED`. Every calmer status is a dot-marked `status` fact in the
- * identity rows instead, so the header's height does not vary with the status.
+ * The status is always a dot-marked `status` fact labelled `Status` — the page
+ * header draws facts and no badge, so `LOCKED_OUT` and `DEPROVISIONED` read in
+ * the same place as `ACTIVE`, distinguished by their `danger` variant.
  */
 import type { OktaUser } from '../../../shared/types';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
@@ -68,7 +68,7 @@ const metric = (
  *   groupCount: memberships.length,
  *   appCount: apps?.length, // `undefined` until the apps request resolves
  * });
- * // rows → [[● ACTIVE · id], [42 groups], [Last login 2 days ago]]
+ * // rows → [[Status ● ACTIVE · id], [42 groups], [Last login 2 days ago]]
  * ```
  */
 export function userIdentity(
@@ -80,13 +80,10 @@ export function userIdentity(
   // The raw Okta status string is the label on purpose: `SUSPENDED` and `LOCKED_OUT` are
   // the terms the Admin Console uses, so a humanised version would make the panel and
   // Okta disagree about what a user's state is called.
-  const statusVariant = userStatusVariant(user.status);
-  const isAlarming = statusVariant === 'danger';
-
-  const identityRow: IdentityRow = isAlarming
-    ? []
-    : [{ kind: 'status', variant: statusVariant, text: user.status }];
-  identityRow.push({ kind: 'id', value: user.id, copyLabel: 'Copy user id' });
+  const identityRow: IdentityRow = [
+    { kind: 'status', label: 'Status', variant: userStatusVariant(user.status), text: user.status },
+    { kind: 'id', value: user.id, copyLabel: 'Copy user id' },
+  ];
 
   const counts: IdentityRow = [];
   if (groupCount !== undefined) {
@@ -106,17 +103,17 @@ export function userIdentity(
     timestamps.push({
       kind: 'text',
       icon: 'clock',
-      text: `Last login ${relative ?? (user.lastLogin ? formatDateShort(user.lastLogin) : 'never')}`,
+      label: 'Last login',
+      text: relative ?? (user.lastLogin ? formatDateShort(user.lastLogin) : 'never'),
     });
   }
   if (user.created) {
-    timestamps.push({ kind: 'text', text: `Created ${formatDateShort(user.created)}` });
+    timestamps.push({ kind: 'text', label: 'Created', text: formatDateShort(user.created) });
   }
 
   return {
     key: user.id,
     name: userDisplayName(user),
-    badge: isAlarming ? { text: user.status, variant: statusVariant } : undefined,
     rows: [identityRow, counts, timestamps],
     link: { type: 'user', id: user.id },
   };

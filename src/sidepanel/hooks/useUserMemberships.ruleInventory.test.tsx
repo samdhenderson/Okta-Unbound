@@ -42,6 +42,7 @@ vi.mock('idb', () => ({ openDB: vi.fn(async () => fakeDB) }));
 
 import { useUserMemberships } from './useUserMemberships';
 import { setEntry, resetEntityCache } from '../cache/entityCache';
+import { cacheKeys } from '../cache/keys';
 import { detectConflicts, formatRuleForDisplay } from '../../shared/ruleUtils';
 import { emptySyncMeta } from '../../shared/snapshot/syncMeta';
 import type { OktaGroupRule, OktaUser } from '../../shared/types';
@@ -137,6 +138,24 @@ describe('useUserMemberships rule inventory on a memberships cache hit', () => {
       expect(result.current.rules).toEqual({ status: 'available', rules: [rule] }),
     );
     expect(tabsSendMessage).not.toHaveBeenCalled();
+  });
+
+  it('never adopts another org’s inventory (D-162)', async () => {
+    setEntry(['userMemberships', user.id], []);
+    setEntry(cacheKeys.ruleInventory(ORIGIN), [rule]);
+
+    const { result } = renderHook(() =>
+      useUserMemberships({ targetTabId: 1, oktaOrigin: 'https://other.okta.com' }),
+    );
+    await act(async () => {
+      await result.current.loadMemberships(user);
+    });
+
+    await waitFor(() =>
+      expect(runtimeSendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ endpoint: expect.stringContaining('/api/v1/groups/rules') }),
+      ),
+    );
   });
 
   it('asks for the rules listing when neither local source holds one', async () => {

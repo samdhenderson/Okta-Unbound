@@ -1,9 +1,10 @@
 /**
  * @module shared/storage/greetingStore
- * @description Whether the concierge's typed first-run greeting has played.
+ * @description Whether the first-run show — the panel top's intro, then the
+ * concierge's typed greeting — has played.
  *
- * One boolean under one `chrome.storage.local` key, written when the show ends
- * or is skipped (ADR-0012: once, then never again unless asked). The ⌘K
+ * One boolean under one `chrome.storage.local` key for both halves, written
+ * when the greeting ends or is skipped (ADR-0012: once, then never again unless asked). The ⌘K
  * "Replay the welcome" command clears it. Separate from
  * {@link module:shared/storage/welcomeStore}, which records an explicit choice
  * about the guide invitation rather than something the panel did.

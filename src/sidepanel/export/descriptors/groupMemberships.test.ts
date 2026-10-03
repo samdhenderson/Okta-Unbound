@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { buildExportEndpoint } from '../endpoint';
 import { groupMembershipsDescriptor, selectedGroupMembershipsDescriptor } from './groupMemberships';
 import { userColumns, exportUserSchema } from '../columns/userColumns';
 
@@ -60,5 +61,23 @@ describe('selectedGroupMembershipsDescriptor', () => {
       groupMembershipsDescriptor.columnCatalog,
     );
     expect(selectedGroupMembershipsDescriptor.schema).toBe(groupMembershipsDescriptor.schema);
+  });
+});
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the export names.
+ */
+describe('hostile ids reach the request as one encoded segment (D-167)', () => {
+  it('encodes the chosen and the ticked group id', () => {
+    const hostile = 'x/lifecycle/deactivate';
+    expect(buildExportEndpoint(groupMembershipsDescriptor, { contextId: hostile })).toBe(
+      '/api/v1/groups/x%2Flifecycle%2Fdeactivate/users?limit=200',
+    );
+    expect(
+      buildExportEndpoint(selectedGroupMembershipsDescriptor, {
+        selectionRef: { kind: 'group', id: hostile },
+      }),
+    ).toBe('/api/v1/groups/x%2Flifecycle%2Fdeactivate/users?limit=200');
   });
 });

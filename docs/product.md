@@ -7,7 +7,7 @@ before adding a tab, and before arguing that something belongs in the roadmap.
 ## Purpose
 
 Okta's admin console shows you a **curated subset** of what your admin role can
-actually do, and it never explains **why** access is the way it is. Okta Unbound
+actually do, and it never explains **why** access is the way it is. Unbound for Okta
 removes both limits — with the explanation, preflight, audit, and undo the
 console would not have given you either.
 

@@ -18,7 +18,7 @@
   "excludeInternal": false,
   "includeVersion": true,
   "readme": "none",
-  "name": "Okta Unbound Internals",
+  "name": "Unbound for Okta Internals",
   "sort": ["source-order", "required-first"],
   "hideGenerator": true,
   "skipErrorChecking": true,

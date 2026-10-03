@@ -69,11 +69,14 @@ export function createGroupMemberOperations(
     skipUndoLog = false,
     planId?: string,
   ) => {
-    const result = await coreApi.makeApiRequest(`/api/v1/groups/${groupId}/users/${user.id}`, {
-      method: 'DELETE',
-      reason: 'Remove user from group',
-      planId,
-    });
+    const result = await coreApi.makeApiRequest(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(user.id)}`,
+      {
+        method: 'DELETE',
+        reason: 'Remove user from group',
+        planId,
+      },
+    );
 
     // Fires regardless of `skipUndoLog`: that flag controls the *audit* entry a
     // bulk caller aggregates, not whether this group's membership actually moved.
@@ -125,11 +128,14 @@ export function createGroupMemberOperations(
       'Remove user from groups',
       groupIds,
       async (groupId, _index, planId) => {
-        await coreApi.makeApiRequest(`/api/v1/groups/${groupId}/users/${userId}`, {
-          method: 'DELETE',
-          reason: 'Remove user from groups',
-          planId,
-        });
+        await coreApi.makeApiRequest(
+          `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(userId)}`,
+          {
+            method: 'DELETE',
+            reason: 'Remove user from groups',
+            planId,
+          },
+        );
         onMembershipChanged?.(groupId);
         completedCount += 1;
         onProgress?.(completedCount, groupIds.length);
@@ -173,7 +179,7 @@ export function createGroupMemberOperations(
   ): Promise<OktaUser[]> => {
     let pageCount = 0;
     const soFar: OktaUser[] = [];
-    const firstPage = `/api/v1/groups/${groupId}/users?limit=${OKTA_PAGE_SIZE}&expand=${GROUP_RULES_EXPAND}`;
+    const firstPage = `/api/v1/groups/${encodeURIComponent(groupId)}/users?limit=${OKTA_PAGE_SIZE}&expand=${GROUP_RULES_EXPAND}`;
 
     // A caller holding the group's member count — free with `expand=stats` on
     // the groups listing — prices the whole walk up front; one that does not
@@ -261,7 +267,7 @@ export function createGroupMemberOperations(
     userId: string,
   ): Promise<MemberRuleAttribution> => {
     const result = await coreApi.makeApiRequest(
-      `/api/v1/groups/${groupId}/users/${userId}/group-rules`,
+      `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(userId)}/group-rules`,
       { reason: 'Check group rule attribution for member' },
     );
 
@@ -296,10 +302,13 @@ export function createGroupMemberOperations(
       profile: { login: string; firstName: string; lastName: string; email: string };
     },
   ): Promise<{ success: boolean; error?: string }> => {
-    const result = await coreApi.makeApiRequest(`/api/v1/groups/${groupId}/users/${user.id}`, {
-      method: 'PUT',
-      reason: 'Add user to group',
-    });
+    const result = await coreApi.makeApiRequest(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(user.id)}`,
+      {
+        method: 'PUT',
+        reason: 'Add user to group',
+      },
+    );
 
     if (result.success) {
       onMembershipChanged?.(groupId);

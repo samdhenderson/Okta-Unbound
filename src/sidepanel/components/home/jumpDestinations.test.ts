@@ -22,7 +22,7 @@ describe('DESTINATION_TAB', () => {
     });
   });
 
-  it('names only tabs that exist in the rail', () => {
+  it('names only tabs that exist in the registry', () => {
     const railIds = TAB_DEFS.map((def) => def.id);
     for (const kind of ALL_KINDS) {
       expect(railIds).toContain(DESTINATION_TAB[kind]);
@@ -31,7 +31,7 @@ describe('DESTINATION_TAB', () => {
 });
 
 describe('destinationLabel', () => {
-  it('reads the label from the rail rather than restating it', () => {
+  it('reads the label from the registry rather than restating it', () => {
     // Resolved through TAB_DEFS rather than hardcoded strings, since that is
     // the only place a tab is named: a rename in tabs.ts moves both or neither.
     for (const kind of ALL_KINDS) {

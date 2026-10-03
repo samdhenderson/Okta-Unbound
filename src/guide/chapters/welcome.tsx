@@ -11,24 +11,21 @@
  * to the edge and are the dock (`Dock.formFromRail`), so the nav is never
  * introduced: it is the thing the reader was just reading, moved.
  *
- * Nothing in a frame here wears chrome the panel does not wear: `TabNavigation`
- * is its own white band closed by a bottom rule, so it is not wrapped in a
- * card. Every piece is the real component fed local state, under the frame
- * rule (`docs/guide.md`): nothing here, or anything it imports, reaches the
- * API, storage, or `chrome`.
+ * Nothing in a frame here wears chrome the panel does not wear: the panel top
+ * is its own white band, so it is not wrapped in a card. Every piece is the
+ * real component fed local state, under the frame rule (`docs/guide.md`):
+ * nothing here, or anything it imports, reaches the API, storage, or `chrome`.
  *
- * One reader scene shows the rail again, poke-able this time, and shows it
- * once: `TabNavigation` prints the chord the reader's own keyboard listens
- * for, so a Mac sees Command K and everything else sees Ctrl K. Two strips
- * side by side would make the reader work out which of them is theirs, and
- * the answer is a fact the component already knows. Every figure the copy
- * quotes (how many seats, which sections have none) is read from the tab
- * registry, and the contents list from the chapter registry, so neither can
- * drift from the panel or the dock.
+ * One reader scene shows the top of the panel, poke-able: the key mark, the
+ * address beside it, and the launchpad open over them on its **Go to** grid
+ * (`parts/panelTop`). Choosing a section closes the launchpad and the address
+ * takes the section's name, which is how the panel moves. The section count
+ * the copy quotes is read from the launchpad's own list, and the contents list
+ * from the chapter registry, so neither can drift from the panel or the dock.
  *
  * The scene ties its markers to their legend rows: hovering (or tabbing into)
- * a marked part of the rail tints its sentence in the legend and halos its
- * dot, and hovering the sentence rings the rail. The link is local state in
+ * the marked panel top tints its sentence in the legend and halos its dot,
+ * and hovering the sentence rings the frame. The link is local state in
  * this file, so the shell's `Marker` and `Legend` contracts stay as they are.
  * Nothing in the tie moves: a ring and a tint, on the instant duration, and
  * the dot never changes place.
@@ -45,35 +42,17 @@ import KeysTitle from '../show/KeysTitle';
 import KeysMark from '../show/KeysMark';
 import { CHAPTERS, chapterById, hashFor } from '../chapters';
 import { IS_HOSTED_GUIDE } from '../host';
-import TabNavigation, { type TabType } from '../../sidepanel/components/TabNavigation';
 import Icon from '../../sidepanel/components/shared/Icon';
-import { RAIL_TAB_DEFS, TAB_DEFS } from '../../sidepanel/tabs';
+import { LAUNCHPAD_SECTIONS } from '../../sidepanel/components/panelTop/launchpadModel';
+import { GuidePanelTop } from './parts/panelTop';
+import { sectionLabel, type GuidePlace } from './parts/panelTopFixtures';
 
 const noop = () => {};
 
-/** The seat's visible name, for the readout under the frame. */
-const labelOf = (id: TabType): string => RAIL_TAB_DEFS.find((def) => def.id === id)?.label ?? id;
+const NUMBER_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
-/** How many seats the rail has. Counted, never typed into the copy. */
-const SEAT_COUNT = RAIL_TAB_DEFS.length;
-
-const NUMBER_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
-
-/** `SEAT_COUNT` as a word where a sentence wants one. */
-const seats = (n: number): string => NUMBER_WORD[n] ?? String(n);
-
-/** The same word at the head of a sentence. */
-const opens = (n: number): string => {
-  const word = seats(n);
-  return word.charAt(0).toUpperCase() + word.slice(1);
-};
-
-/** "Explorer, History and Selection", from the registry, in the panel's order. */
-const SEATLESS = TAB_DEFS.filter((def) => def.railHidden).map((def) => def.label);
-const seatlessList =
-  SEATLESS.length > 1
-    ? `${SEATLESS.slice(0, -1).join(', ')} and ${SEATLESS[SEATLESS.length - 1]}`
-    : (SEATLESS[0] ?? '');
+/** How many sections **Go to** lists, as a word. Counted, never typed into the copy. */
+const GO_TO_COUNT = NUMBER_WORD[LAUNCHPAD_SECTIONS.length] ?? String(LAUNCHPAD_SECTIONS.length);
 
 /* ------------------------------------------------------------------------ */
 /* The marker-to-legend tie                                                  */
@@ -146,38 +125,53 @@ const HotText: React.FC<{ n: number; children: React.ReactNode }> = ({ n, childr
 };
 
 /* ------------------------------------------------------------------------ */
-/* The rail scene                                                            */
+/* The panel top scene                                                       */
 /* ------------------------------------------------------------------------ */
 
-/**
- * The real rail, poke-able, exactly once. Selection lives in the scene so a
- * reader can click a seat and watch its label unfurl; the palette button goes
- * nowhere. No `shortcutPlatform`, so the chord printed on that button is the
- * one this reader's keyboard actually listens for.
- */
-const Rail: React.FC<{ active: TabType; onChange: (id: TabType) => void }> = ({
-  active,
-  onChange,
-}) => <TabNavigation activeTab={active} onTabChange={onChange} onOpenCommandPalette={noop} />;
+/** Where the scene opens: Home, the section a first-time reader lands on. */
+const HOME: GuidePlace = { section: 'home' };
+
+/** The readout's sentence for a place. */
+function placeLine(place: GuidePlace): React.ReactNode {
+  const section = sectionLabel(place.section);
+  if (!place.entity) {
+    return (
+      <>
+        <span className="font-medium text-neutral-900">{section}</span> is on screen, and the
+        address says so.
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="font-medium text-neutral-900">{place.entity.name}</span> is open in {section}
+      .
+    </>
+  );
+}
 
 /**
- * One rail, with a readout under it that names the active seat. The readout is
- * always present and holds its line box, so a click never moves the markers
- * above it; only its words change, and they rise in on each change.
+ * The panel top, poke-able, with a readout under it that names the place on
+ * screen. The launchpad is open as the reader arrives; a pick closes it and
+ * moves the address. The frame holds a floor tall enough for the open
+ * launchpad, so opening it never moves the readout. The readout keeps its line
+ * box too; only its words change, and they rise in on each change.
  */
-const RailScene: React.FC = () => {
-  const [active, setActive] = useState<TabType>('home');
+const PanelTopScene: React.FC = () => {
+  const [place, setPlace] = useState<GuidePlace>(HOME);
+  const key = place.entity?.id ?? place.section;
   return (
     <div className="flex flex-col gap-2">
-      <Marker n={1}>
+      <Marker n={1} align="top">
         <HotTarget n={1}>
-          <Rail active={active} onChange={setActive} />
+          <div className="min-h-[540px]">
+            <GuidePanelTop initial={HOME} openOnMount onPlaceChange={setPlace} />
+          </div>
         </HotTarget>
       </Marker>
       <p className="mt-1 h-5 text-xs leading-5 text-neutral-600" aria-live="polite">
-        <span key={active} className="inline-block animate-rise-in">
-          <span className="font-medium text-neutral-900">{labelOf(active)}</span> is the active
-          seat, so it is the one wearing its name.
+        <span key={key} className="inline-block animate-rise-in">
+          {placeLine(place)}
         </span>
       </p>
     </div>
@@ -251,16 +245,16 @@ const Contents: React.FC = () => (
 const WELCOME = chapterById('welcome');
 
 /**
- * What the card resolves into. The animation takes the sentence apart and leaves
- * one word standing; this is the paragraph that says what that word means, so it
- * belongs to the title screen rather than to the band below it, which is about
- * opening the panel and not about what the panel is.
+ * What the card resolves into. The animation sends the lockup's byline off with
+ * the track and leaves the name standing; this is the paragraph that says what
+ * that name is, so it belongs to the title screen rather than to the band below
+ * it, which is about opening the panel and not about what the panel is.
  */
 const LEAD_IN = (
   <p className="text-base leading-7 text-pretty text-neutral-800">
-    Okta Unbound is a side panel that sits beside the Okta admin console. It answers the questions
-    the console makes you work for: why does this person have this, who breaks if I change it, prove
-    it, and now fix it. You never leave the page you are on.
+    Unbound for Okta is a side panel that sits beside the Okta admin console. It answers the
+    questions the console makes you work for: why does this person have this, who breaks if I change
+    it, prove it, and now fix it. You never leave the page you are on.
   </p>
 );
 
@@ -276,7 +270,7 @@ const LEAD_IN = (
  */
 const Greeting: React.FC = () => (
   <div className="flex flex-col gap-8">
-    <p className="guide-eyebrow text-sm text-neutral-600">Okta Unbound user guide</p>
+    <p className="guide-eyebrow text-sm text-neutral-600">Unbound for Okta user guide</p>
     <Headline size="hero" text={WELCOME.title} subline={WELCOME.subline} />
     <p
       className="guide-subline flex items-center gap-1.5 text-sm text-neutral-500"
@@ -299,12 +293,12 @@ const OVERTURE: ShowSpec = {
   hero: true,
   opening: {
     greeting: <Greeting />,
-    card: <KeysTitle text={WELCOME.headline} passage={LEAD_IN} />,
+    card: <KeysTitle passage={LEAD_IN} />,
     mark: <KeysMark />,
   },
   beats: [
     {
-      caption: `Every section of the panel, and every page of this guide. ${opens(SEAT_COUNT)} of them have a seat on the rail.`,
+      caption: 'Every section of the panel, and every page of this guide.',
       hold: 4,
     },
     { caption: 'Scroll. They move to the edge and stay with you.' },
@@ -334,7 +328,8 @@ const WelcomeChapter: React.FC = () => (
     <Band title="Open the Panel">
       <p className={LEAD}>
         Pin the extension from the puzzle-piece menu in the toolbar, then click its icon. Or
-        right-click anywhere on an Okta admin page and choose <strong>Open Okta Unbound</strong>.
+        right-click anywhere on an Okta admin page and choose <strong>Open Unbound for Okta</strong>
+        .
       </p>
       <p className={PROSE}>
         The panel reads the Okta admin tab in front of it and stays open while you move between tabs
@@ -353,33 +348,33 @@ const WelcomeChapter: React.FC = () => (
     <HotScope>
       <Scene
         title="Navigating Unbound"
-        intro="The panel's own rail, live. Click a seat to move the selection, or rest on the number to see what it points at."
+        intro="The top of the panel, live, with the launchpad open over it. Choose a section under Go to, or press the key mark to open the launchpad again."
         legend={[
           {
             text: (
               <HotText n={1}>
-                {opens(SEAT_COUNT)} seats, in the order the panel keeps them. The seat you are on
-                unfurls its name and the rest stay down to a glyph, so all {seats(SEAT_COUNT)} still
-                fit when you drag the panel in to 360px.
+                The key mark at the left opens the launchpad. Go to lists all {GO_TO_COUNT} sections
+                and shades the one on screen. Choose one and the address beside the mark takes its
+                name, then the name of whatever you open there.
               </HotText>
             ),
           },
         ]}
         outro={
           <>
-            The button at the trailing end prints the chord your own keyboard listens for, Command K
-            on a Mac and Ctrl K everywhere else. It opens the command palette, which is how you
-            reach {seatlessList}, the sections that keep no seat.
+            Command K on a Mac, or Ctrl K everywhere else, opens the same launchpad with the caret
+            in its search field. Selection is not under Go to: the count beside Refresh opens it,
+            and that count appears once you tick something.
           </>
         }
       >
-        <RailScene />
+        <PanelTopScene />
       </Scene>
     </HotScope>
 
     <Band title="Contents">
       <p className={PROSE}>
-        One chapter per section, in the order the rail seats them, each built around the one
+        One chapter per section, in the order the panel lists them, each built around the one
         question that section answers. Open any of them now, or take them in order from the
         contents.
       </p>

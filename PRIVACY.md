@@ -1,11 +1,11 @@
-# Privacy Policy for Okta Unbound
+# Unbound for Okta Privacy Policy
 
 **Effective Date:** September 9, 2026
 **Last Updated:** September 9, 2026
 
 ## Overview
 
-Okta Unbound is a Chrome extension that provides group, user, application, and
+Unbound for Okta is a Chrome extension that provides group, user, application, and
 rule management tools for Okta administrators. It runs entirely inside your
 browser. It does not collect, transmit, or share any data with the developer,
 with an analytics service, or with any other third party. The extension makes
@@ -267,7 +267,7 @@ org inventory snapshot, and no single "delete everything" button. The audit trai
 ages out at 90 days on its own; the org inventory does not age out. Data from an
 org you previously connected to remains stored under that org's origin key.
 
-**Removing the extension deletes all of it.** Uninstalling Okta Unbound causes
+**Removing the extension deletes all of it.** Uninstalling Unbound for Okta causes
 Chrome to delete the extension's Chrome storage and all four of its IndexedDB
 databases. That is the reliable way to remove everything the extension has stored.
 

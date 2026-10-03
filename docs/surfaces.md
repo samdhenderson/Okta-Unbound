@@ -44,8 +44,9 @@ A card that is itself a click target may carry the `.lift` class, which cross-fa
 ## Shadows are for overlays
 
 Everything else that carries a shadow lifts clear of the canvas: the `Modal`
-(`shadow-xl`), dropdowns and popovers (`SearchDropdown`'s `shadow-sm`), and small
-chips floating on a coloured field. The fixed `ActivityBar` sits on a top border,
+(`shadow-xl`), dropdowns and popovers (`SearchDropdown`'s `shadow-sm`), the
+launchpad (`shadow-(--shadow-overlay)`, which covers the chrome and can extend past the
+panel body), and small chips floating on a coloured field. The fixed `ActivityBar` sits on a top border,
 not a shadow.
 
 There is exactly one shadow on a non-overlay surface: `--shadow-dock`, grown by an

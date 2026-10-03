@@ -44,7 +44,10 @@ export async function handleGetGroupInfo(): Promise<MessageResponse<GroupInfo>> 
     if (!groupName) {
       log.debug('Fetching group name from API');
       try {
-        const response = await handleMakeApiRequest(`/api/v1/groups/${groupId}`, 'GET');
+        const response = await handleMakeApiRequest(
+          `/api/v1/groups/${encodeURIComponent(groupId)}`,
+          'GET',
+        );
         if (response.success) {
           const group = parseOkta(oktaGroupSchema, response.data, 'GET /api/v1/groups/{id}');
           groupName = group.profile.name;

@@ -15,7 +15,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { peek, resetEntityCache, setEntry } from '../cache/entityCache';
-import { cacheKeys, RULE_INVENTORY_KEY } from '../cache/keys';
+import { cacheKeys } from '../cache/keys';
 import { invalidateGroupDetail } from '../cache/rungInvalidation';
 import { useRefreshSubject, useAppRefresh } from './useRefreshSubject';
 // Imported for its import-time `registerDerived('memberSource', 'groupMembers')`
@@ -58,8 +58,8 @@ function seedCache(): void {
   setEntry(cacheKeys.mfaScan(OTHER_GROUP_ID), new Map());
   setEntry(cacheKeys.userMemberships(USER_ID), []);
   setEntry(cacheKeys.apps(ORIGIN), []);
-  setEntry(cacheKeys.policies('ACCESS_POLICY'), []);
-  setEntry([RULE_INVENTORY_KEY], []);
+  setEntry(cacheKeys.policies(ORIGIN, 'ACCESS_POLICY'), []);
+  setEntry(cacheKeys.ruleInventory(ORIGIN), []);
 }
 
 /** Which of the seeded keys are still present. */
@@ -73,8 +73,8 @@ function survivors(): string[] {
     [`mfaScan/${OTHER_GROUP_ID}`, peek(cacheKeys.mfaScan(OTHER_GROUP_ID))],
     [`userMemberships/${USER_ID}`, peek(cacheKeys.userMemberships(USER_ID))],
     ['apps', peek(cacheKeys.apps(ORIGIN))],
-    ['policies', peek(cacheKeys.policies('ACCESS_POLICY'))],
-    [RULE_INVENTORY_KEY, peek([RULE_INVENTORY_KEY])],
+    ['policies', peek(cacheKeys.policies(ORIGIN, 'ACCESS_POLICY'))],
+    ['ruleInventory', peek(cacheKeys.ruleInventory(ORIGIN))],
   ];
   return entries.filter(([, value]) => value !== null).map(([name]) => name);
 }
@@ -175,7 +175,7 @@ describe('the app-level refresh control', () => {
         `userMemberships/${USER_ID}`,
         'apps',
         'policies',
-        RULE_INVENTORY_KEY,
+        'ruleInventory',
       ]);
     });
 

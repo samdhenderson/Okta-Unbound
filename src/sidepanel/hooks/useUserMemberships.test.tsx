@@ -8,7 +8,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useUserMemberships } from './useUserMemberships';
-import { setEntry, resetEntityCache } from '../cache/entityCache';
+import { peek, setEntry, resetEntityCache } from '../cache/entityCache';
+import { getUserGroupsRequest } from './getUserGroupsRequest';
 import type { OktaUser } from '../../shared/types';
 
 // D-051: the load's catch must log a narrowed string, never the raw caught
@@ -118,5 +119,26 @@ describe('a membership list nobody read is not an empty one', () => {
       result.current.clearMemberships();
     });
     expect(result.current.memberships).toBeUndefined();
+  });
+});
+
+describe('membership rows are validated before they are analysed or cached (D-169)', () => {
+  it('fails the load on a row that does not parse, and caches nothing', async () => {
+    vi.mocked(getUserGroupsRequest).mockResolvedValueOnce({
+      success: true,
+      // A group with no profile: not a group this panel can name or classify.
+      data: [{ group: { id: '00gFAKE0000000000001' } }],
+    } as unknown as Awaited<ReturnType<typeof getUserGroupsRequest>>);
+    const { result } = renderHook(() => useUserMemberships({ targetTabId: 1 }));
+
+    await act(async () => {
+      await result.current.loadMemberships(user);
+    });
+
+    expect(result.current.error).toBe(
+      'Okta returned a group this panel could not read, so this user’s group list is incomplete.',
+    );
+    expect(result.current.memberships).toBeUndefined();
+    expect(peek(['userMemberships', user.id])).toBeNull();
   });
 });

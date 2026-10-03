@@ -11,23 +11,23 @@
   (the panel's single mount of the org snapshot index). Add a fifth only when
   state is needed by distant, unrelated parts of the tree — or, as with the
   index, when a _cost_ must be paid once for parts of the tree that cannot share
-  a parent below the shell — Home and the ⌘K palette are siblings, and a copy of
+  a parent below the shell — Home and the launchpad's search are siblings, and a copy of
   `useOrgEntityIndex` each would mean duplicate IndexedDB reads and broadcast
   listeners for one org's collections.
 
   A context that owns a cost, rather than only a value, still answers to the
   visibility rule below: `OrgEntityIndexProvider` takes an `enabled` that `App`
-  sets to the union of its readers (Home on screen, or the palette open), so a
+  sets to the union of its readers (Home on screen, or the launchpad open), so a
   provider mounted for the whole session drives no traffic for a surface nobody
   is looking at.
 
-  Panel-wide state that a component in `ContextBar` needs to read is a **module
-  store, not a fifth context**, when `ContextBar` is a sibling of the tree that
-  writes it: `App` draws `ContextBar` beside every tab, so a provider mounted
-  inside `App`'s tree could not be read by `App`'s own body.
+  Panel-wide state that the panel top needs to read is a **module store, not a
+  fifth context**, when the reader is a sibling of the tree that writes it: `App`
+  draws `PanelTopChrome` beside every tab, so a provider mounted inside `App`'s
+  tree could not be read by `App`'s own body.
   `sidepanel/cache/entityCache`, `hooks/useRefreshSubject` (the app's one
   refresh control) and `sidepanel/selection/selectionStore` (the entity-selection
-  basket behind `ContextBar`'s Selection count, [ADR-0005](adr/0005-session-chrome.md))
+  basket behind the panel top's Selection count, [ADR-0005](adr/0005-session-chrome.md))
   all take this shape for exactly that reason.
 
   `entityCache` holds two more shapes of entry than fresh and stale. A long walk

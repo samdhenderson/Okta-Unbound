@@ -24,10 +24,8 @@ describe('Tabs', () => {
   });
 
   it('keeps one tab stop when activeKey matches no tab, without claiming a selection', () => {
-    // A real state, not a bug: the rail has no seat for the rail-hidden sections,
-    // so standing on one selects none of its tabs. Anchoring to the first tab is
-    // what keeps the tablist in the page's tab order — WAI-ARIA's tabs pattern
-    // requires exactly one tab stop.
+    // Anchoring to the first tab is what keeps the tablist in the page's tab
+    // order — WAI-ARIA's tabs pattern requires exactly one tab stop.
     render(<Tabs tabs={TABS} activeKey="not-a-tab" onChange={vi.fn()} />);
 
     const tabs = screen.getAllByRole('tab');
@@ -100,9 +98,9 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { name: /Groups/ })).toHaveTextContent('0');
   });
 
-  it('leaves a non-rail tab named by its label alone when it carries an icon', () => {
-    // The glyph sits beside a visible label in every variant but `rail`, so it is
-    // decorative — announcing it would only repeat the tab's name.
+  it('leaves a tab named by its label alone when it carries an icon', () => {
+    // The glyph sits beside a visible label, so it is decorative — announcing it
+    // would only repeat the tab's name.
     render(
       <Tabs
         tabs={[{ key: 'groups', label: 'Groups', icon: 'users' }]}
@@ -112,24 +110,5 @@ describe('Tabs', () => {
       />,
     );
     expect(screen.getByRole('tab', { name: 'Groups' })).toBeInTheDocument();
-  });
-
-  describe('rail variant', () => {
-    const RAIL_TABS: TabItem[] = [
-      { key: 'overview', label: 'Overview', icon: 'chart' },
-      { key: 'groups', label: 'Groups', icon: 'users' },
-    ];
-
-    it('names every icon-only tab after its label, exactly once', () => {
-      render(<Tabs tabs={RAIL_TABS} activeKey="overview" onChange={vi.fn()} variant="rail" />);
-      // The collapsed label is still in the DOM (it animates, it is not display:none),
-      // so the accessible name has to come from `aria-label` — which overrides the
-      // contents — or it would read "Groups Groups".
-      expect(screen.getByRole('tab', { name: 'Groups' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-    });
   });
 });

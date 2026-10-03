@@ -2,7 +2,9 @@
 
 Status: Accepted — 2026-10-02. Amended the same day: the welcome screen is
 removed, so the greeting plays on the first open, and the ⌘K command replays
-the whole welcome.
+the whole welcome. Amended 2026-10-02 again: the licence covers **the first-run
+show** — the panel top's mark intro, then the greeting — as one piece (see
+[Amendment: the first-run show](#amendment-2026-10-02-the-first-run-show)).
 
 ## Context
 
@@ -84,3 +86,36 @@ lands on the final state.
 greeting while doing something else, and misses it has missed it for good unless
 they find the ⌘K command. That is deliberate: a greeting that plays again
 whenever it might have been missed is a greeting on every open by another name.
+
+## Amendment (2026-10-02): the first-run show
+
+The panel top (`docs/page-shell.md`) arrives with an intro of its own from the
+same design handoff: the panel's sections fan out of the mark across the address
+field, gather back into it, the mark rolls, and the row is revealed — about 3.5s.
+Measured against the rule it is decoration, exactly as the greeting is.
+
+**"The first-run show" — the mark intro followed by the greeting — is the one
+decorative motion.** It is one piece under one licence, not a second exception:
+
+- **Once.** The intro plays on the first open, and the greeting follows the
+  moment it ends (on Home; on another tab, the first time Home is active). One
+  persisted flag covers both: the greeting's, written when the greeting has
+  played or been skipped. A panel closed between the two halves plays the show
+  again from the intro next time.
+- **Skippable.** Escape, or a tap on the chrome, finishes the intro at once — the
+  tap does nothing else, so it never also opens the launchpad. The greeting then
+  starts, and is skippable as before.
+- **Silent to assistive tech.** The intro's strip is `aria-hidden` and `inert`;
+  the chrome's controls stay in the accessibility tree throughout.
+- **Off under reduced motion.** The intro lands on its resting state at once, as
+  does the greeting. So does `[data-motion='off']`, and so does a page with no
+  stylesheet.
+- **Replayable only on request.** "Replay the welcome" plays the intro, then the
+  greeting, and offers the guide invitation again.
+
+The launchpad stays shut until the intro has finished: a menu opening over a
+row that is still arriving is two motions competing for one surface.
+
+The intro's phase clock (`usePanelTopIntro`) is a set of timers, so its offsets
+are named constants; everything that moves inside a phase is CSS keyed on
+`data-intro` and timed by the motion tokens.

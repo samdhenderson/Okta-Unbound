@@ -4,7 +4,7 @@
  * runs on — built once, in one place, for every surface that resolves an entity.
  *
  * {@link UseEntitySearchSourcesOptions.kinds} is an allow-list: each surface states
- * what it searches, so adding a kind for the palette does not silently widen the Home
+ * what it searches, so adding a kind for the launchpad does not silently widen the Home
  * jump bar's fan-out.
  *
  * Rules and apps are matched locally against the org snapshot at zero requests. Apps
@@ -100,6 +100,8 @@ export interface UseEntitySearchSourcesOptions {
    * the `searchers` memo is defeated — see the module header.
    */
   kinds: ReadonlyArray<JumpKind>;
+  /** The connected org, which scopes the cached policy list. */
+  oktaOrigin?: string | null;
 }
 
 /** What {@link useEntitySearchSources} returns. */
@@ -136,6 +138,7 @@ export function useEntitySearchSources({
   api,
   index,
   kinds,
+  oktaOrigin,
 }: UseEntitySearchSourcesOptions): EntitySearchSources {
   const nav = useEntityNavigation();
   const { searchGroups, searchUsers, searchApps, listPolicies } = api;
@@ -199,7 +202,7 @@ export function useEntitySearchSources({
         // palette has its own no-results state and no room to explain a 403.
         // `fetchPolicyList` throws rather than caching either, so the Policies
         // tab still gets to name which one happened.
-        const policies = await fetchPolicyList(listPolicies).catch(() => []);
+        const policies = await fetchPolicyList(listPolicies, oktaOrigin).catch(() => []);
         return filterPolicies(policies, query)
           .slice(0, POLICY_RESULT_LIMIT)
           .map((policy) => ({
@@ -219,6 +222,7 @@ export function useEntitySearchSources({
     searchUsers,
     searchApps,
     listPolicies,
+    oktaOrigin,
     searchByName,
     isAuthoritative,
   ]);

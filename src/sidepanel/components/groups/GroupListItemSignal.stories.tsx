@@ -89,3 +89,11 @@ export const NotAnalyzed: Story = { args: { model: summarizeGroupRow(group, null
 export const Empty: Story = {
   args: { model: summarizeGroupRow({ ...group, memberCount: 0 }, null) },
 };
+
+/**
+ * Okta sent no `_embedded.stats`, so the count was never read: the row prints no
+ * count at all rather than a `0` that would call the group empty.
+ */
+export const CountUnread: Story = {
+  args: { model: summarizeGroupRow({ ...group, memberCount: null }, null) },
+};

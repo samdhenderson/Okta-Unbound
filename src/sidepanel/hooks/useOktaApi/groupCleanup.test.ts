@@ -103,3 +103,25 @@ describe('removeDeprovisioned boundary validation', () => {
     );
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes the group id on the type check and the member walk', async () => {
+    const makeApiRequest = vi.fn(async (endpoint: string): Promise<RequestResult> => {
+      if (endpoint.includes('/users')) return { success: true, data: [], headers: {} };
+      return { success: true, data: { type: 'OKTA_GROUP', profile: { name: 'G' } } };
+    });
+    const core = makeCore({ makeApiRequest });
+    const { removeDeprovisioned } = createGroupCleanupOperations(core, vi.fn());
+
+    await removeDeprovisioned('x/lifecycle/deactivate');
+
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      '/api/v1/groups/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/groups/x%2Flifecycle%2Fdeactivate/users?limit=200',
+    ]);
+  });
+});

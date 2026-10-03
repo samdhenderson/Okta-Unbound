@@ -320,3 +320,24 @@ describe('getUserProfileSchema', () => {
     expect(Object.keys(result?.definitions?.base?.properties ?? {})).toEqual(['login']);
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes the user id on the raw read and the profile write', async () => {
+    const hostile = 'x/lifecycle/deactivate';
+    const core = makeCore();
+    const ops = createProfileOperations(core);
+
+    await ops.getUserRaw(hostile);
+    await ops.updateUserProfile(hostile, { title: 'Engineer' });
+
+    const makeApiRequest = vi.mocked(core.makeApiRequest);
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate',
+      '/api/v1/users/x%2Flifecycle%2Fdeactivate',
+    ]);
+  });
+});

@@ -426,7 +426,7 @@ describe('useOktaTabContext reload recovery', () => {
 });
 
 /**
- * The masthead's feed. `ContextBar` renders above the rail on every tab, so the
+ * The panel top's feed. It renders above every tab, so the
  * detection is ungated by tab, and `App` passes no `enabled` at all — no caller
  * disables the feed. `enabled` remains the engine's own dual-axis gate, fixed
  * here on its own terms.

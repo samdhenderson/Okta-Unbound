@@ -70,7 +70,7 @@ export const Unquotable: Story = {
   args: {
     answer: {
       verb: 'build',
-      predicate: { ...predicate, value: 'R&D "core"' },
+      predicate: { ...predicate, value: `O'Brien "core"` },
       group: engineering,
       completeness: 'complete',
       outcome: { kind: 'withheld', reason: 'unquotable-value' },

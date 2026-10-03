@@ -71,7 +71,7 @@ export const HeldBack: Story = {
     const heading = canvas.getByRole('heading', { level: 3, name: 'Held Back' });
     await expect(heading).toBeInTheDocument();
     await expect(canvas.getByText(/API Explorer/)).toHaveTextContent(
-      /the rail and the command palette do not offer them yet/,
+      /the launchpad does not offer them yet/,
     );
   },
 };

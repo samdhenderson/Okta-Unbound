@@ -33,7 +33,7 @@ const GuideLinkRow: React.FC<GuideLinkRowProps> = ({ onOpenGuide }) => (
       User guide
     </Button>
     {/* §3 exception: raw <a>. A navigation that leaves the extension is a link, not a
-        button (the same call `ListRow` and `PaletteRow` make when given an `href`), and
+        button (the same call `ListRow` makes when given an `href`), and
         `Button` cannot render an anchor. The classes below mirror `Button`'s `link`
         variant at `size="sm"`; when `Button` grows an `href`, this moves onto it. */}
     <a

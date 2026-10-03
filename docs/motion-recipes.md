@@ -30,7 +30,7 @@ the header, and scroll offset does not carry that.
 .dock-sentinel {
   view-timeline: --dock-progress block;
   /* the band already parked at the top, less the rung margin between sentinel
-     and band — so `cover 100%` is exactly the docking line. The tab rail is not in
+     and band — so `cover 100%` is exactly the docking line. The panel top is not in
      this sum: it sits outside the scroller, so the scrollport starts below it
      already. */
   view-timeline-inset: calc(var(--header-h, 0px) - var(--dock-offset, 0px)) 0px;
@@ -126,7 +126,7 @@ fill, on an element between a sticky band and the header it merges into, will br
 that merge in exactly this way — and it will look like a CSS-border bug, not a
 paint-order one, because the merge itself still runs perfectly.
 
-Bands out of flow publish their heights as custom properties (`--rail-h`, `--header-h`,
+Bands out of flow publish their heights as custom properties (`--header-h` and
 `--activity-h`), and the timeline inset above is computed from `--header-h`. Never
 hard-code an offset around one — a literal de-syncs the docking line from the band that
 defines it.

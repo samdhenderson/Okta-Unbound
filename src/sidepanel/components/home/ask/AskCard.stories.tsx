@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import AskCard from './AskCard';
 import { INITIAL_ASK_STATE, type AskState } from '../../../ask/reducer';
 import type { UseHomeAsk } from '../../../hooks/useHomeAsk';
@@ -64,12 +64,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The page’s user filled; the reader picks who to compare with. */
+/** The page’s user filled; the reader picks who to compare with, in the slot itself. */
 export const ChoosingCounterpart: Story = {
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: /Run/ })).toBeDisabled();
-    await expect(canvas.getByRole('group', { name: 'Choose from users' })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole('combobox', { name: 'Search users: someone else' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(canvas.getByRole('option', { name: /Jon Ruiz/ }));
+    await expect(args.ask.fill).toHaveBeenCalledWith('u2', jon);
   },
 };
 

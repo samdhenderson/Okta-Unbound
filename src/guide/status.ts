@@ -77,7 +77,7 @@ export const CHAPTER_STANDING: Readonly<Record<FeatureChapterId, ChapterStanding
     note: 'History records and undoes the writes this panel makes. It is being widened to cover more of them.',
   },
   selection: { status: 'shipped' },
-  palette: { status: 'shipped' },
+  launchpad: { status: 'shipped' },
 };
 
 /** The standing of one feature chapter, or `null` for a bookend chapter. */

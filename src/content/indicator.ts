@@ -5,7 +5,7 @@
  */
 
 /**
- * Inject the "Okta Unbound Active" badge into the page, then fade and remove it
+ * Inject the "Unbound for Okta Active" badge into the page, then fade and remove it
  * after a short delay.
  */
 export function injectIndicator(): void {
@@ -25,7 +25,7 @@ export function injectIndicator(): void {
     box-shadow: 0 2px 8px rgba(0,0,0,0.15);
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   `;
-  indicator.textContent = 'Okta Unbound Active';
+  indicator.textContent = 'Unbound for Okta Active';
 
   document.body.appendChild(indicator);
   setTimeout(() => {

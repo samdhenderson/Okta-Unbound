@@ -105,6 +105,14 @@ describe('GroupMembersSection', () => {
     expect(screen.getByText('This group has no members.')).toBeInTheDocument();
   });
 
+  it('withholds both the count and "no members" when the count was never read', () => {
+    render(<GroupMembersSection {...base} memberCount={null} />);
+
+    expect(screen.queryByText('This group has no members.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Not loaded yet\. Reads every member once/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load members' })).toBeInTheDocument();
+  });
+
   it('shows a spinner while loading', () => {
     render(<GroupMembersSection {...base} status="loading" />);
     expect(screen.getByText('Loading members…')).toBeInTheDocument();

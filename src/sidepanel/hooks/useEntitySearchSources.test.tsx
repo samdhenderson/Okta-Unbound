@@ -1,6 +1,6 @@
 /**
  * Tests for the shared searcher/fetcher builder behind Home's jump bar and the
- * ⌘K palette.
+ * launchpad.
  *
  * Three contracts are pinned here:
  *
@@ -189,7 +189,7 @@ describe('useEntitySearchSources', () => {
         status: 'INVALID',
       } as never);
 
-      // A rule Okta can no longer evaluate must not reach the palette described
+      // A rule Okta can no longer evaluate must not reach the launchpad described
       // as running.
       await expect(result.current.fetchers.rule!('0prFAKE7')).resolves.toMatchObject({
         kind: 'rule',

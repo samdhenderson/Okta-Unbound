@@ -1,6 +1,6 @@
 # Security: residual risks & verification
 
-_The findings register for Okta Unbound: what a reviewer should scrutinize, what was
+_The findings register for Unbound for Okta: what a reviewer should scrutinize, what was
 fixed, what is accepted and why — plus the commands and tests that let a reviewer
 reproduce the claims without trusting the prose. The posture itself (trust model, threat
 model, and the controls that enforce it) lives in [`security.md`](./security.md)._

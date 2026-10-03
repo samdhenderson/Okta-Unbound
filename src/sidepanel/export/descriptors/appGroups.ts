@@ -29,7 +29,7 @@ export const appGroupsDescriptor: EntityExport<AppGroup> = {
     kind: 'search-to-select',
     label: 'App',
     placeholder: 'Search apps by name…',
-    endpoint: (appId) => `/api/v1/apps/${appId}/groups`,
+    endpoint: (appId) => `/api/v1/apps/${encodeURIComponent(appId)}/groups`,
   },
   defaultQuery: { limit: 200 },
   schema: appGroupSchema,

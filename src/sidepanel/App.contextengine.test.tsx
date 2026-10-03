@@ -122,12 +122,12 @@ describe('App context engine', () => {
   it('probes the live tab once per navigation, from one listener', async () => {
     renderApp();
 
-    // The masthead naming the group is the proof the probe landed and reached the
-    // ContextBar — the same detection the feature tabs' target tab comes from.
-    // Queried by the bar's own control: Home's Ask card names the page's group too.
-    expect(
-      await screen.findByRole('button', { name: /^Open Engineering in / }),
-    ).toBeInTheDocument();
+    // The panel top's offer naming the group is the proof the probe landed and reached
+    // the chrome — the same detection the feature tabs' target tab comes from.
+    // Queried by the offer's own region: Home's Ask card names the page's group too.
+    expect(await screen.findByRole('group', { name: 'Okta tab offer' })).toHaveTextContent(
+      'Engineering',
+    );
 
     // One engine means one listener and one `getOktaOrigin` round trip per boot.
     expect(updateListeners()).toHaveLength(1);
@@ -138,7 +138,7 @@ describe('App context engine', () => {
     onGroupPage(FINANCE);
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /^Open Finance in / })).toBeInTheDocument(),
+      expect(screen.getByRole('group', { name: 'Okta tab offer' })).toHaveTextContent('Finance'),
     );
     expect(originCalls()).toBe(before + 1);
   });

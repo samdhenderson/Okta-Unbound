@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { buildExportEndpoint } from '../endpoint';
 import appGroupsDescriptor, { appGroupSchema } from './appGroups';
 
 describe('appGroupsDescriptor', () => {
@@ -28,5 +29,17 @@ describe('appGroupsDescriptor', () => {
       id: '00gFAKE1',
       priority: 1,
     });
+  });
+});
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the export names.
+ */
+describe('hostile ids reach the request as one encoded segment (D-167)', () => {
+  it('encodes the chosen app id', () => {
+    expect(buildExportEndpoint(appGroupsDescriptor, { contextId: 'x/lifecycle/deactivate' })).toBe(
+      '/api/v1/apps/x%2Flifecycle%2Fdeactivate/groups?limit=200',
+    );
   });
 });

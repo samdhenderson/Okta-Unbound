@@ -31,6 +31,7 @@ import { EXTERNAL_LINK_PROPS, GITHUB_HOME_URL } from '../links';
 import { IS_HOSTED_GUIDE } from '../host';
 import InstallCta from './InstallCta';
 import { motionAvailable, readDurToken } from '../show/motion';
+import BrandMark from '../../sidepanel/components/shared/BrandMark';
 import Icon from '../../sidepanel/components/shared/Icon';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
 import { useStaggerReveal } from '../../sidepanel/hooks/useStaggerReveal';
@@ -255,7 +256,15 @@ const Dock: React.FC<DockProps> = ({
       data-formed={(formsOnScroll && !held) || undefined}
     >
       <div className="guide-dock-chrome sr-only lg:not-sr-only lg:mb-5 lg:flex lg:flex-col lg:gap-0.5 lg:border-b lg:border-neutral-200 lg:px-2 lg:pb-4">
-        <p className="text-xs text-neutral-600">Okta Unbound</p>
+        <p className="mb-2 flex items-center gap-2.5">
+          <BrandMark size="seal" colorway="primary" nudge={-1} decorative />
+          <span className="flex flex-col">
+            <span className="text-2xl leading-tight font-semibold tracking-tight text-neutral-900">
+              Unbound
+            </span>
+            <span className="text-xs text-neutral-600">for Okta</span>
+          </span>
+        </p>
         <h1 className="text-base font-semibold tracking-tight text-neutral-900">User guide</h1>
         <p className="text-[11px] tabular-nums text-neutral-500">Version {pkg.version}</p>
       </div>

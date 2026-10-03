@@ -116,6 +116,17 @@ const appsGranted = demoAppGroups.filter((a) => a.assignment.id === DEMO_HERO_GR
 const HAND_ADDED = 4;
 
 /**
+ * Engineering - All's member count. The demo org always carries `expand=stats`, so an
+ * unread count here is a broken fixture, not a state to paper over with `0`.
+ */
+const engineeringMembers = ((): number => {
+  if (engineering.memberCount === null) {
+    throw new Error('Demo fixture: Engineering - All has no member count');
+  }
+  return engineering.memberCount;
+})();
+
+/**
  * Engineering - All's split for a given pair of shares, shaped as the Members
  * pane banks it. The reader scenes pass the settled figures; the show passes
  * the pair mid-count, so the source bar and the notes beneath it read the same
@@ -141,7 +152,7 @@ const splitOf = (ruleBased: number, direct: number): MemberSourceBreakdown => ({
 
 /** Engineering - All's analyzed split, as the Members pane banks it. */
 const engineeringSplit: MemberSourceBreakdown = splitOf(
-  engineering.memberCount - HAND_ADDED,
+  engineeringMembers - HAND_ADDED,
   HAND_ADDED,
 );
 

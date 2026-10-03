@@ -48,7 +48,7 @@ export const Show: Story = {
 /**
  * The first basket is live. Unticking a person drops the count in the strip
  * above; Clear on the group section asks, then empties it; with nothing left
- * the count is gone from the context strip and the pane states the absence in
+ * the count is gone from the panel top and the pane states the absence in
  * the panel's own words; Put them back restores the five.
  */
 export const BasketThinned: Story = {

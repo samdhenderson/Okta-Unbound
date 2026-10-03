@@ -41,29 +41,34 @@ not legacy debt.
 | `--dur-travel`  | 320ms | panel-crossing — drawer, view push/pop                       |
 | `--dur-tell`    | 500ms | deliberately noticeable — count-up, success flash, progress  |
 
-Four more durations sit outside the arrival scale, each for a stated reason:
+Eight more durations sit outside the arrival scale, each for a stated reason:
 
-| Token            | Value  | What it is                                                                                                                        |
-| ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `--stagger-char` | 17ms   | one typed character of a sentence (the greeting's second line)                                                                    |
-| `--stagger-word` | 40ms   | one typed character of a headline; the step between risen words                                                                   |
-| `--stagger-card` | 130ms  | the step between cards in an assembling stack                                                                                     |
-| `--dur-presence` | 2400ms | one period of the concierge orb's loop — only there ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)) |
+| Token                  | Value  | What it is                                                                                                                        |
+| ---------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `--stagger-char`       | 17ms   | one typed character of a sentence (the greeting's second line)                                                                    |
+| `--stagger-word`       | 40ms   | one typed character of a headline; the step between risen words                                                                   |
+| `--stagger-card`       | 130ms  | the step between cards in an assembling stack                                                                                     |
+| `--stagger-menu-lead`  | 30ms   | the launchpad surface's head start over its first item                                                                            |
+| `--stagger-menu`       | 16ms   | the step between launchpad items                                                                                                  |
+| `--stagger-intro-lead` | 120ms  | the first-run intro strip's head start over its first glyph                                                                       |
+| `--stagger-reveal`     | 90ms   | the step between the intro's revealed bands — address, Refresh, facts                                                             |
+| `--dur-presence`       | 2400ms | one period of the concierge orb's loop — only there ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)) |
 
 A stagger is a **step**, not a duration: the call site sets `--i` on each item and
-the delay is `--i × step`. Both cascade classes zero their delay under reduced
+the delay is `--i × step`. Every staggered class zeroes its delay under reduced
 motion, because the blanket rule shortens durations but leaves a delay standing.
+The same holds for a `transition-delay`: `.basket-strip` (the selection count's
+per-kind strip) zeroes its chips' pop-in stagger and gather hold in both blocks.
 
 ## Easings
 
-| Token             | Curve                             | Use for                                               |
-| ----------------- | --------------------------------- | ----------------------------------------------------- |
-| `--ease-standard` | `cubic-bezier(0.2, 0, 0, 1)`      | the workhorse                                         |
-| `--ease-entrance` | `cubic-bezier(0, 0, 0, 1)`        | arriving                                              |
-| `--ease-exit`     | `cubic-bezier(0.3, 0, 1, 1)`      | leaving — always one step faster than entrance        |
-| `--ease-affirm`   | `cubic-bezier(0.2, 1.3, 0.4, 1)`  | **confirmation only** — the one curve that overshoots |
-| `--ease-press`    | `cubic-bezier(0.2, 0, 0.1, 1)`    | the depress — front-loaded, no overshoot              |
-| `--ease-glide`    | `cubic-bezier(0.3, 1.12, 0.5, 1)` | the rail indicator's slide — a gentler overshoot      |
+| Token             | Curve                            | Use for                                               |
+| ----------------- | -------------------------------- | ----------------------------------------------------- |
+| `--ease-standard` | `cubic-bezier(0.2, 0, 0, 1)`     | the workhorse                                         |
+| `--ease-entrance` | `cubic-bezier(0, 0, 0, 1)`       | arriving                                              |
+| `--ease-exit`     | `cubic-bezier(0.3, 0, 1, 1)`     | leaving — always one step faster than entrance        |
+| `--ease-affirm`   | `cubic-bezier(0.2, 1.3, 0.4, 1)` | **confirmation only** — the one curve that overshoots |
+| `--ease-press`    | `cubic-bezier(0.2, 0, 0.1, 1)`   | the depress — front-loaded, no overshoot              |
 
 ## Arrival and response
 
@@ -96,7 +101,8 @@ not get to borrow its permission.
 
 1. **Motion explains causality, never decorates.** If an animation isn't telling
    the user something happened, it shouldn't exist. There is exactly one named
-   exception — the concierge's first-run greeting, once, skippable
+   exception — the first-run show (the panel top's mark intro, then the
+   concierge's greeting), once, skippable
    ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)).
 2. **Distance sets duration, not importance.** A small chevron rotation is quick
    regardless of how much you care about it; a panel crossing the whole width of
@@ -151,6 +157,39 @@ staggered item hidden through its delay.
 | Scan      | `animate-scan` + `.motion-exempt`         | `2 × --dur-tell`, looping          | a running question's progress track — live state, so exempt     |
 | Orb       | `animate-orb-breathe`, `animate-orb-halo` | `--dur-presence`, looping          | the concierge orb, and nowhere else (ADR-0012)                  |
 
+### The launchpad's primitive
+
+| Primitive    | Class                   | Duration / easing                | Use for                                       |
+| ------------ | ----------------------- | -------------------------------- | --------------------------------------------- |
+| Drop in      | `.drop-in`              | `--dur-move` / `--ease-entrance` | the mark menu's surface dropping 4px in       |
+| Menu cascade | `.menu-cascade` + `--i` | `--dur-move` / `--ease-entrance` | its items, 6px, `lead + --i × --stagger-menu` |
+
+One `drop-in` keyframe serves both; the distance is `--drop-from`, which
+`.menu-cascade` sets to `-6px`. It fills `backwards`, like Home's primitives.
+
+### The first-run intro
+
+The panel top's half of the first-run show
+([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)).
+[`usePanelTopIntro`](../src/sidepanel/components/panelTop/usePanelTopIntro.ts)
+runs only the phase clock — `pre → spread → gather → absorb → reveal → done`
+on `INTRO_SCHEDULE`, named timer offsets like `NAVIGATION_ROLL_MS` — and writes
+the phase as `data-intro` on the panel top and the shell. Everything that moves
+is CSS keyed on that attribute:
+
+| Class               | Phase it moves in                                                        | Duration / easing                                                |
+| ------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `.intro-strip`      | width 0 → 100% at `spread`, back at `gather`; fades at `absorb`          | `--dur-travel` (width), `--dur-quick` (fade) / `--ease-standard` |
+| `.intro-strip-icon` | pops in at `spread`, `lead + --i × --stagger-word`; held at `gather`     | `--dur-move` / `--ease-standard`                                 |
+| `.intro-reveal`     | hidden until `reveal`, then fades and rises in, `--i × --stagger-reveal` | `--dur-move` / `--ease-standard`                                 |
+
+Only the `reveal` phase carries a transition on `.intro-reveal`: the hidden and
+resting states snap, so an intro that does not play, or is skipped, shows the
+chrome at once. Both stagger delays are zeroed in the two reduced-motion
+blocks. The hook's no-motion paths — reduced motion, `[data-motion='off']`, no
+stylesheet — land on `done` in the same render; Escape or a tap on the chrome
+finishes it. The concierge greeting is held until it ends.
+
 `.unfurl` is `.disclose` turned sideways: it transitions `max-width` (capped by
 `--unfurl-max`, default 140px) so a row re-flows instead of jumping.
 
@@ -200,9 +239,8 @@ Two related, non-`animate-*` primitives in `@layer components`:
   The hook sets `data-stagger-reveal="on"` — the attribute the CSS hold keys on —
   only _after_ its `IntersectionObserver` exists, so a missing API, a disabled hook,
   or reduced motion falls back to the plain on-mount stagger and no path leaves a row
-  invisible. That `:nth-child` fallback is also correct for the two hookless
-  consumers, `Skeleton`'s repeats and `TabJumpPalette`'s results, both inside the
-  eight-child cap.
+  invisible. That `:nth-child` fallback is also correct for the hookless
+  consumer, `Skeleton`'s repeats, inside the eight-child cap.
 
 A tenth keyframe, `skeleton-sweep` (`.skeleton`, 1.4s linear infinite), drives the
 shimmer surface behind loading placeholders — categorically different from the
@@ -213,13 +251,30 @@ The user guide has the one **clock-driven** piece in the codebase: the overture'
 title card ([`src/guide/show/KeysTitle.tsx`](../src/guide/show/KeysTitle.tsx)), a
 rolling logo sampled every frame. It does not break the rule above. Its clock's
 unit is `--dur-tell`, read from computed style, and its scene lengths are whole
-multiples of one, so it is timed by this scale like everything else. Its five
-easing curves come from the design handoff and are **not** the `--ease-*` tokens:
+multiples of one, so it is timed by this scale like everything else. Its four
+roll easing curves come from the design handoff and are **not** the `--ease-*` tokens:
 they are numeric analogues named for the role each stands in for, the same
 licence `useCountUp`'s `easeOut` takes, and the reason is that a roll has to read
 as one physical object, which needs curves that pair. The frame loop runs only
-while the card is in view, and every no-motion path lands on the settled logo at
-once. See [guide.md](./guide.md#the-title-card).
+while the card is in view, and every no-motion path lands on the settled U at
+once. Between the roll and the U it plays the Unbound mark's own U↔ring tween
+(below), imported rather than restated, at two tells per handoff second. See [guide.md](./guide.md#the-title-card).
+
+The Unbound mark's **U↔ring tween** is the panel's one **scripted** move. It is
+neither a CSS transition nor a spring: the keys follow a fixed per-key schedule —
+ring → U one clockwise wave (25ms between keys, 750ms each, back-out with a slight
+overshoot, about 1.18s); U → ring the lead group first (right arm and first arc key,
+30ms apart, 420ms each), the rest together from 150ms for 500ms (smoothstep, about
+0.65s). Positions blend in polar coordinates around the centre so no gap opens
+mid-move, and each key's shape morphs from the angled Okta key to the squared one as
+it arrives. The timings are named constants in
+[`unboundGeometry`](../src/sidepanel/components/shared/unboundGeometry.ts)
+(`TWEEN_TIMING`, `TWEEN_DURATION`, `BACK_OUT_C1`) — the handoff's own numbers, the
+same licence the guide's title card takes — and not `--dur-*`/`--ease-*`, because a
+key wave has to read as one object. Ring-to-ring moves (roll, ripple, dot, bloom)
+stay on the engine's springs; a wheel released into the U first coasts forward to
+the next slot. Under reduced motion, `data-motion="off"` or below 24px the mark
+snaps to the still form of its shape, and the loop idles at rest.
 
 `.dock-band` is the panel's only **progress-driven** animation — it advances with
 scroll position rather than a clock, so no duration token applies to it and the
@@ -259,7 +314,7 @@ A blanket rule in `@layer components`, with an opt-in exemption:
   [motion-recipes.md](./motion-recipes.md#four-things-to-know-before-adding-another-one).
 - **The block leaves `animation-delay` alone**, so a staggered cascade would still
   wait out its steps before popping in. `.word-rise` and `.assemble` zero their own
-  delay in both blocks; `.rise-in-stagger`'s eight-step cap keeps its worst case
+  delay in both blocks, as do `.basket-strip`'s chips (a `transition-delay`); `.rise-in-stagger`'s eight-step cap keeps its worst case
   short enough that it does not.
 - **The block is duplicated verbatim under `[data-motion='off'] *…`**, not combined
   with the media query: CSS cannot `OR` a media feature with an attribute selector in
@@ -270,7 +325,7 @@ A blanket rule in `@layer components`, with an opt-in exemption:
   which exercises the second block on every CI run.
 - **`scroll-behavior: auto !important` cannot suppress a JS
   `scrollIntoView({ behavior: 'smooth' })` call** — the JS option always wins.
-  Components that scroll programmatically (`useTabRail`, `useScrollPreservation`)
+  Components that scroll programmatically (`useScrollPreservation`)
   read [`useReducedMotion`](../src/sidepanel/hooks/useReducedMotion.ts) and pass
   `'auto'` themselves. That hook is a `matchMedia` + `change` listener, guarded on
   `matchMedia`'s existence. There is no `matchMedia` stub in

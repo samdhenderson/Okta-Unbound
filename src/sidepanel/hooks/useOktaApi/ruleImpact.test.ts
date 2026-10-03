@@ -419,3 +419,30 @@ describe('fetchRawRules snapshot consultation', () => {
     expect(summary.totalHeldSolely).toBe(0);
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes a target group id on the group-meta read', async () => {
+    const makeApiRequest = vi.fn(async (_endpoint: string): Promise<RequestResult> => ({
+      success: true,
+      data: [],
+      headers: {},
+    }));
+    const core = makeCore({ makeApiRequest });
+    const { captureRuleImpact } = createRuleImpactOperations(core, vi.fn().mockResolvedValue([]));
+
+    await captureRuleImpact({
+      id: '0prFAKE1',
+      name: 'Rule One',
+      groupIds: ['x/lifecycle/deactivate'],
+    });
+
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      '/api/v1/groups/rules?limit=200',
+      '/api/v1/groups/x%2Flifecycle%2Fdeactivate',
+    ]);
+  });
+});

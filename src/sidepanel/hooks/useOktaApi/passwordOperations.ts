@@ -169,7 +169,7 @@ export function createPasswordOperations(coreApi: CoreApi) {
     }
     return write(
       userId,
-      `/api/v1/users/${userId}`,
+      `/api/v1/users/${encodeURIComponent(userId)}`,
       'Set user password',
       { credentials: { password: { value: password } } },
       false,
@@ -187,7 +187,7 @@ export function createPasswordOperations(coreApi: CoreApi) {
   const expirePassword = async (userId: string): Promise<PasswordWriteResult> =>
     write(
       userId,
-      `/api/v1/users/${userId}/lifecycle/expire_password`,
+      `/api/v1/users/${encodeURIComponent(userId)}/lifecycle/expire_password`,
       'Expire user password',
       undefined,
       false,
@@ -205,7 +205,7 @@ export function createPasswordOperations(coreApi: CoreApi) {
   const expirePasswordWithTempPassword = async (userId: string): Promise<PasswordWriteResult> =>
     write(
       userId,
-      `/api/v1/users/${userId}/lifecycle/expire_password_with_temp_password`,
+      `/api/v1/users/${encodeURIComponent(userId)}/lifecycle/expire_password_with_temp_password`,
       'Expire password with temporary password',
       undefined,
       true,

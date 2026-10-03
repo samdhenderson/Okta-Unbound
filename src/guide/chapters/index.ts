@@ -23,6 +23,6 @@ export const CHAPTER_COMPONENTS: Readonly<Record<ChapterId, ChapterComponent>> =
   export: lazy(() => import('./export')),
   history: lazy(() => import('./history')),
   selection: lazy(() => import('./selection')),
-  palette: lazy(() => import('./palette')),
+  launchpad: lazy(() => import('./launchpad')),
   roadmap: lazy(() => import('./roadmap')),
 };

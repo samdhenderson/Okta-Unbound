@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ComponentType } from 'react';
 import { expect, fn, within } from 'storybook/test';
 import SelectionSummaryButton from './SelectionSummaryButton';
 
 /**
  * The chrome control that reports what is in the selection basket and opens
- * the surface that manages it. Lives in `ContextBar`'s trailing group,
+ * the surface that manages it. Lives in the panel top's selection slot,
  * immediately left of Refresh.
  */
 const meta = {
@@ -23,9 +24,13 @@ const meta = {
           '"not yet read" (`docs/claims.md`).\n\n' +
           '**The breakdown is a convenience, never load-bearing.** The accessible name states the ' +
           'whole breakdown as a sentence — `"3 users, 1 group and 1 rule selected"` — at rest. Hovering ' +
-          'or focusing the control discloses the same breakdown visually, per kind, growing leftward ' +
-          'out of flow so it can cover the subject beside it without moving the Refresh control on its ' +
-          'other side or changing the row height.',
+          'or focusing the control spreads a white strip leftward out of it, in which one icon and ' +
+          'count per kind pops in on a stagger; leaving gathers the strip back into the control. The ' +
+          'strip is out of flow, so it can cover the subject beside it without moving the Refresh ' +
+          'control on its other side or changing the row height. Under reduced motion it simply ' +
+          'appears.\n\n' +
+          '**Touch.** With no hover to disclose it, the first tap shows the strip and the second opens ' +
+          'the selection.',
       },
     },
   },
@@ -122,4 +127,57 @@ export const NarrowPanel: Story = {
       </div>
     ),
   ],
+};
+
+/**
+ * The leftward room the strip spreads into, standing in for the subject name
+ * it covers in the panel top. Right-aligned so the control sits where it does in
+ * the band's trailing group.
+ */
+const trailingGroup = (Story: ComponentType) => (
+  <div className="flex w-[360px] justify-end p-2">
+    <Story />
+  </div>
+);
+
+/**
+ * Focused, so the strip is open: one icon and count per kind, hanging off the
+ * control's left edge. Focus is the disclosure a play function can drive for
+ * real — a scripted hover dispatches events but never sets `:hover`. With motion
+ * off (the Storybook default, and the reduced-motion path) it simply appears.
+ */
+export const Expanded: Story = {
+  args: {
+    counts: { user: 3, group: 1, app: 2, rule: 1, policy: 1 },
+    total: 8,
+  },
+  decorators: [trailingGroup],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole('button', {
+      name: '3 users, 1 group, 2 apps, 1 rule and 1 policy selected',
+    });
+    button.focus();
+    await expect(button).toHaveFocus();
+  },
+};
+
+/**
+ * The same disclosure with motion on: the strip spreads leftward out of the
+ * control and the chips pop in nearest-first. Blur and re-focus the control (or
+ * hover it) to watch the gather and the spread again.
+ */
+export const Spread: Story = {
+  args: {
+    counts: { user: 3, group: 1, rule: 1 },
+    total: 5,
+  },
+  parameters: { motion: 'on' },
+  decorators: [trailingGroup],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole('button', { name: '3 users, 1 group and 1 rule selected' });
+    button.focus();
+    await expect(button).toHaveFocus();
+  },
 };

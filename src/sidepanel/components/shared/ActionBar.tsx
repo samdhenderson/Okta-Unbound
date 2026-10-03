@@ -13,8 +13,8 @@
  * {@link ActionBarProps.expansion}.
  *
  * The band is the second sticky band: `top` resolves to `--header-h` (default
- * `0px`) and it sits at `z-30`, above the page header, so the docking merge can
- * cover that header's bottom border. The merge itself is a CSS scroll-driven
+ * `0px`) and it sits at `z-30`, above the page header, so the docking merge
+ * paints over the seam where the two meet. The merge itself is a CSS scroll-driven
  * animation driven by the zero-size view-timeline sentinel this component renders
  * beside the band; the geometry lives in `.dock-band` / `.dock-sentinel` in
  * `tailwind.css`. `sticky={false}` renders no sentinel and never docks.
@@ -372,8 +372,8 @@ const ActionBar: React.FC<ActionBarProps> = ({
       dock-band
       ${
         sticky
-          ? // `z-30`: above the page header (`z-20`) so the merge can cover its 1px
-            // bottom border, still below the tab rail (`z-40`).
+          ? // `z-30`: above the page header (`z-20`) so the merge paints over the seam
+            // between them, still below the panel top (`z-40`, outside the scroller).
             'sticky top-[var(--header-h,0px)] z-30'
           : ''
       }

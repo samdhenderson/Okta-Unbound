@@ -62,6 +62,17 @@ interface ButtonProps {
    * the accessible description, not the name.
    */
   ariaLabel?: string;
+  /**
+   * ARIA role, for a button that is an item of a composite widget rather than a
+   * free-standing control — `menuitem` inside a `role="menu"` (the launchpad).
+   * Pair it with `tabIndex={-1}`: a menu moves focus between its items itself.
+   */
+  role?: 'menuitem';
+  /**
+   * `-1` takes the button out of the tab order, for an item whose composite
+   * widget manages focus programmatically. Omit for an ordinary button.
+   */
+  tabIndex?: -1;
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -136,6 +147,8 @@ const Button: React.FC<ButtonProps> = ({
   expanded,
   controls,
   ariaLabel,
+  role,
+  tabIndex,
 }) => {
   // A `link` takes no horizontal padding, no press scale, and justifies from its start edge.
   const isLink = variant === 'link';
@@ -163,6 +176,8 @@ const Button: React.FC<ButtonProps> = ({
       aria-label={ariaLabel}
       aria-expanded={expanded}
       aria-controls={controls}
+      role={role}
+      tabIndex={tabIndex}
       style={{ fontFamily: 'var(--font-heading)' }}
     >
       {loading && (

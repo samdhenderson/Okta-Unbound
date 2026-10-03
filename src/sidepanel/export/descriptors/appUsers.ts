@@ -79,7 +79,7 @@ export const appUsersDescriptor: EntityExport<AppUser> = {
     kind: 'search-to-select',
     label: 'App',
     placeholder: 'Search apps by name…',
-    endpoint: (appId) => `/api/v1/apps/${appId}/users`,
+    endpoint: (appId) => `/api/v1/apps/${encodeURIComponent(appId)}/users`,
   },
   defaultQuery: { limit: 200 },
   schema: appUserSchema,

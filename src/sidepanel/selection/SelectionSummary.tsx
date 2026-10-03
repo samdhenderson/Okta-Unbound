@@ -6,7 +6,7 @@
  * A container and nothing else: it subscribes to the basket and hands the numbers
  * to {@link SelectionSummaryButton}, which knows how to draw them. The split is
  * what keeps the subscription **narrow**. A tick happens on every checkbox press
- * anywhere in the panel, and if `App` or `ContextBar` read the basket directly,
+ * anywhere in the panel, and if `App` or the panel top read the basket directly,
  * every one of those presses would re-render the whole shell to move one number.
  * Subscribing here confines the repaint to this subtree.
  *

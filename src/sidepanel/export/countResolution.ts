@@ -33,8 +33,8 @@ export interface FigureSource {
   error?: string | null;
   /**
    * HTTP status of the last failed sync (`WalkOutcome.status`), or nullish when
-   * there was no failure or it carried no status. Only 401/403 change the copy
-   * `unavailableNote` shows.
+   * there was no failure or it carried no status. Only 401/403 change the copy:
+   * an unavailable count then says the read was refused.
    */
   status?: number | null;
 }
@@ -146,11 +146,21 @@ function countNote(
     return `At least — the last read of ${(short ?? counted).noun} did not finish.`;
   }
 
+  // A refusal is named as one: "not read yet" would send the admin to refresh
+  // something a refresh cannot fix.
   const blocking = [...gates, ...floors].find((source) => figureStatus(source.source) !== 'ok');
-  return blocking
-    ? `Needs ${blocking.noun}, which have not been read.`
+  if (blocking) {
+    return isRefused(blocking.source)
+      ? `Needs ${blocking.noun}, which you are not allowed to read.`
+      : `Needs ${blocking.noun}, which have not been read.`;
+  }
+  return isRefused(counted.source)
+    ? `You are not allowed to read ${counted.noun}.`
     : `${counted.noun[0].toUpperCase()}${counted.noun.slice(1)} have not been read yet.`;
 }
+
+/** Whether the last sync of a collection was refused by Okta (401/403). */
+const isRefused = (source: FigureSource): boolean => source.status === 401 || source.status === 403;
 
 /**
  * Resolve one count against the collections behind it — the shared core of

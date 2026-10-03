@@ -500,7 +500,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 
   chrome.contextMenus.create({
     id: 'openSidebar',
-    title: 'Open Okta Unbound',
+    title: 'Open Unbound for Okta',
     contexts: ['page'],
     documentUrlPatterns: [
       'https://*.okta.com/*',
@@ -520,7 +520,7 @@ chrome.action.onClicked.addListener((tab) => {
     chrome.notifications.create({
       type: 'basic',
       iconUrl: '/assets/icons/icon128.png',
-      title: 'Okta Unbound',
+      title: 'Unbound for Okta',
       message: 'Please navigate to an Okta page to use this extension.',
     });
     log.debug('Notification shown - not on Okta page');

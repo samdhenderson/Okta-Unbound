@@ -136,6 +136,31 @@ describe('readGroupCleanupRows', () => {
     expect(result.resolution.value).toBe(60);
   });
 
+  it('does not report a group with no member count as empty, and says how many it left out', () => {
+    const result = readGroupCleanupRows(
+      view({
+        groups: complete([
+          group('00gFAKE1', 'Truly Empty', 0),
+          // No `_embedded.stats`: the count was never read, not read as zero.
+          { id: '00gFAKE2', profile: { name: 'Count Unread' } },
+          // Also unread, but a rule fills it — it could never be a finding, so
+          // it is not one the report left out either.
+          { id: '00gFAKE3', profile: { name: 'Unread But Filled' } },
+        ]),
+        rules: complete([rule('00gFAKE3')]),
+      }),
+    );
+
+    expect(result.rows.map((row) => row.groupId)).toEqual(['00gFAKE1']);
+    // The listed finding stands; the total is a floor, and the row says why.
+    expect(result.resolution.status).toBe('partial');
+    expect(result.resolution.value).toBe(1);
+    expect(result.resolution.note).toBe(
+      'At least — 1 group carried no member count and was left out.',
+    );
+    expect(result.rows[0].completeness).toBe(result.resolution.note);
+  });
+
   it('drops a malformed snapshot row and counts it rather than throwing', () => {
     const result = readGroupCleanupRows(
       view({ groups: complete([group('00gFAKE1', 'Real', 0), { profile: { name: 'No id' } }]) }),
@@ -165,6 +190,30 @@ describe('readUnmaintainedAppAccessRows', () => {
     // The shortfall is stated on the row, in the resolution's own words.
     expect(result.rows[0].completeness).toBe(result.resolution.note);
     expect(result.rows[0].completeness).toContain('At least');
+  });
+});
+
+describe('readUnmaintainedAppAccessRows, with an unread member count', () => {
+  it('leaves the group out and states it, rather than reporting a complete list', () => {
+    const result = readUnmaintainedAppAccessRows(
+      view({
+        groups: complete([
+          group('00gFAKE1', 'Sales Access', 12),
+          { id: '00gFAKE2', profile: { name: 'Count Unread' } },
+        ]),
+        apps: complete([{ id: '0oaFAKE1', label: 'Salesforce' }]),
+        appGroups: complete(
+          [{ id: '00gFAKE1' }, { id: '00gFAKE2' }],
+          [{ id: '0oaFAKE1::00gFAKE1' }, { id: '0oaFAKE1::00gFAKE2' }],
+        ),
+      }),
+    );
+
+    expect(result.rows.map((row) => row.groupId)).toEqual(['00gFAKE1']);
+    expect(result.resolution.status).toBe('partial');
+    expect(result.resolution.note).toBe(
+      'At least — 1 group carried no member count and was left out.',
+    );
   });
 });
 

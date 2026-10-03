@@ -49,8 +49,12 @@ export interface OrphanCandidateGroup {
   id: string;
   /** Group name, for display. */
   name: string;
-  /** Members Okta reports for the group. */
-  memberCount: number;
+  /**
+   * Members Okta reports for the group, or `null` when the row carried no
+   * `_embedded.stats`. `null` is an unread count, not an empty group: every
+   * count-dependent join here leaves such a row out rather than guess its size.
+   */
+  memberCount: number | null;
   /**
    * Okta's source classification. `APP_GROUP` and `BUILT_IN` rows are mastered
    * elsewhere, so neither is waiting for a rule and neither is a finding —
@@ -175,6 +179,17 @@ export function findRulesWithMissingTargets(
   return findings;
 }
 
+/** A candidate whose member count was read. */
+type CountedGroup = OrphanCandidateGroup & { memberCount: number };
+
+/**
+ * Whether Okta reported this group's member count. Every join below that reads
+ * the count filters on this first, so an unread count is never taken for `0`.
+ */
+function hasCount(group: OrphanCandidateGroup): group is CountedGroup {
+  return group.memberCount !== null;
+}
+
 /** Sort findings by name, so the same org produces the same list twice running. */
 function byName(a: GroupFinding, b: GroupFinding): number {
   return a.name.localeCompare(b.name);
@@ -184,7 +199,7 @@ function byName(a: GroupFinding, b: GroupFinding): number {
  * Groups with nothing in them and nothing filling them: empty, unfilled by any
  * rule, not app-sourced, and carrying no app access. A group assigned to an app
  * is load-bearing even while empty — deleting it revokes the access it holds
- * open.
+ * open. A group whose member count was not read is not empty and is left out.
  *
  * @param groups - Group rows from the snapshot.
  * @param filledGroupIds - From {@link groupIdsFilledByRules}.
@@ -197,6 +212,7 @@ export function findCleanupCandidates(
   appLinkedGroupIds: ReadonlySet<string>,
 ): GroupFinding[] {
   return groups
+    .filter(hasCount)
     .filter(
       (group) =>
         group.memberCount === 0 &&
@@ -216,7 +232,8 @@ export function findCleanupCandidates(
 /**
  * Groups that grant app access and that no rule fills: membership is unmanaged
  * while an app is held open. Empty groups are excluded — they are
- * {@link findCleanupCandidates}'s subject and carry no consequence here.
+ * {@link findCleanupCandidates}'s subject and carry no consequence here — and so
+ * are groups whose member count was not read.
  *
  * @param groups - Group rows from the snapshot.
  * @param filledGroupIds - From {@link groupIdsFilledByRules}.
@@ -229,6 +246,7 @@ export function findUnmaintainedAppAccess(
   appsByGroup: ReadonlyMap<string, readonly string[]>,
 ): GroupFinding[] {
   return groups
+    .filter(hasCount)
     .filter(
       (group) =>
         group.memberCount > 0 && !filledGroupIds.has(group.id) && appsByGroup.has(group.id),
@@ -417,8 +435,9 @@ export function dormantAccessLabel(): string {
  *
  * A row whose `lastMembershipUpdated` is absent or unparseable is **excluded**:
  * the schema types it as a string, not a date, and an unreadable date is not
- * evidence of silence. `APP_GROUP` rows stay in, carrying an `app-sourced`
- * marker, since this report proposes no deletion.
+ * evidence of silence. A row whose member count was not read is excluded too.
+ * `APP_GROUP` rows stay in, carrying an `app-sourced` marker, since this report
+ * proposes no deletion.
  *
  * @param groups - Group rows from the snapshot.
  * @param filledGroupIds - From {@link groupIdsFilledByRules}.
@@ -435,6 +454,7 @@ export function findDormantAccess(
 ): GroupFinding[] {
   const threshold = DORMANT_ACCESS_DAYS * DAY_MS;
   return groups
+    .filter(hasCount)
     .filter(
       (group) =>
         group.memberCount > 0 && !filledGroupIds.has(group.id) && appsByGroup.has(group.id),

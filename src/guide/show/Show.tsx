@@ -60,8 +60,8 @@ export interface ShowProps {
   /**
    * The overture's two extra screens, frameless shows only. `greeting` is the
    * screen a reader lands on and `card` is the title, which plays when they
-   * scroll to it. Given these, the registry headline is the card's to draw, so
-   * it is carried here only as the screen's accessible name.
+   * scroll to it. Given these, the card draws the title (the mark's lockup), so
+   * the registry headline is carried here only as the screen's accessible name.
    *
    * `mark` is the same title where the card cannot go. The card is landscape;
    * narrow it is hidden and the headline below is the plain display type it
@@ -159,7 +159,7 @@ const Show: React.FC<ShowProps> = ({
           >
             {/* Narrow only: the mark building itself above the sentence. */}
             {opening.mark}
-            {/* Wide, the card draws the sentence and this is only its
+            {/* Wide, the card draws the title and this is only its
                 accessible name. Narrow, where the card does not appear, this is
                 the sentence: the plain display type the overture showed before
                 the card existed. */}

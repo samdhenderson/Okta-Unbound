@@ -16,14 +16,14 @@ doesn't exist, add a token; don't inline a literal.
 
 Semantic (each has base + variants where defined):
 
-| Token     | Base      | Variants                                                       |
-| --------- | --------- | -------------------------------------------------------------- |
-| `primary` | `#546be7` | `-text`, `-dark`, `-light`, `-highlight`                       |
-| `danger`  | `#e72500` | `-text`, `-light`                                              |
-| `success` | `#16884a` | `-text`, `-light`                                              |
-| `warning` | `#a16c03` | `-text`, `-light`                                              |
-| `info`    | `#546be7` | `-light`                                                       |
-| `accent`  | `#9333ea` | `-dark` — distinguishes the "user page" context (`ContextBar`) |
+| Token     | Base      | Variants                                             |
+| --------- | --------- | ---------------------------------------------------- |
+| `primary` | `#546be7` | `-text`, `-dark`, `-light`, `-highlight`             |
+| `danger`  | `#e72500` | `-text`, `-light`                                    |
+| `success` | `#16884a` | `-text`, `-light`                                    |
+| `warning` | `#a16c03` | `-text`, `-light`                                    |
+| `info`    | `#546be7` | `-light`                                             |
+| `accent`  | `#9333ea` | `-dark` — no consumer since `ContextBar` was removed |
 
 Neutral scale: `neutral-50, 100, 200, 300, 400, 500, 600, 700, 900`
 (note: no `800`). Use for text (`neutral-900` headings, `neutral-700` body,
@@ -157,7 +157,7 @@ still `rounded-md`. Component sizing goes through the size props, not ad-hoc pad
 
 No known token violations. Every color in `components/**` maps to an Odyssey token;
 the `ActivityBar` and `AttributeFacet` (palette in `theme/chartPalette.ts`) are
-token-based, and `ContextBar` carries no raw hex.
+token-based.
 
 ## Motion
 

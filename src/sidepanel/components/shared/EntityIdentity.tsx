@@ -9,11 +9,14 @@
  * `id` goes through the shared {@link CopyableId}. Facts in a row wrap together,
  * separated by a middot; an empty row is dropped rather than rendered blank.
  *
- * Rows only — the entity's name, badge and Okta link belong to the header's
- * title row, which is what keeps them on screen when the header is pinned and
- * this region is collapsed. A calmer-than-`danger` status is demoted here into a
- * dot plus a label rather than a trailing badge, so it cannot push the header to
- * a third line.
+ * Two layouts. `inline` (the default, the Home pinned card) writes each row as
+ * one wrapping line of middot-separated facts. `facts` is the page header's
+ * facts row: a grid of label-over-value cells — an 11px label, a 13px value —
+ * with the `id` fact left out, because the panel's address bar carries the id.
+ *
+ * Rows only — the entity's name and Okta link belong to the panel's address bar
+ * and launchpad. A status is a dot plus its word; a `danger` one is also set in
+ * the danger ink, which is all the shouting the header does.
  */
 import React from 'react';
 import Icon, { type IconType } from '../shared/Icon';
@@ -25,7 +28,15 @@ import type { IdentityFact, IdentityRow } from './identityDescriptor';
 export interface EntityIdentityProps {
   /** The descriptor's fact rows, in render order. Renders nothing when all are empty. */
   rows: IdentityRow[];
+  /**
+   * `inline` — wrapping middot-separated lines, one per row (the default).
+   * `facts` — the page header's label-over-value grid, with the `id` fact omitted.
+   */
+  layout?: EntityIdentityLayout;
 }
+
+/** How {@link EntityIdentity} lays its facts out. */
+export type EntityIdentityLayout = 'inline' | 'facts';
 
 /**
  * A `status` fact's dot fill per {@link BadgeVariant}. Mirrors the background
@@ -84,13 +95,70 @@ const Fact: React.FC<{ fact: IdentityFact }> = ({ fact }) => {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5" title={fact.title}>
       {fact.icon && <FactIcon type={fact.icon} />}
-      <span className="truncate">{fact.text}</span>
+      <span className="truncate">{fact.label ? `${fact.label} ${fact.text}` : fact.text}</span>
     </span>
   );
 };
 
+/** First letter up: a metric's unit (`members`) becomes a cell label (`Members`). */
+const asLabel = (unit: string): string => unit.charAt(0).toUpperCase() + unit.slice(1);
+
+/** A facts-grid cell's label and value, or `null` for a fact the grid does not draw. */
+function cellOf(
+  fact: IdentityFact,
+): { label?: string; value: React.ReactNode; title?: string } | null {
+  switch (fact.kind) {
+    case 'id':
+      return null;
+    case 'metric':
+      return { label: asLabel(fact.label), value: fact.value, title: fact.title };
+    case 'text':
+      return { label: fact.label, value: fact.text, title: fact.title };
+    case 'status':
+      return {
+        label: fact.label,
+        title: fact.text,
+        value: (
+          <span
+            className={`inline-flex min-w-0 max-w-full items-center gap-1.5 ${fact.variant === 'danger' ? 'text-danger-text' : ''}`}
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT_BG[fact.variant]}`}
+            />
+            <span className="truncate">{fact.text}</span>
+          </span>
+        ),
+      };
+  }
+}
+
+/** The page header's facts row: label-over-value cells in an auto-fitting grid. */
+const FactsGrid: React.FC<{ rows: IdentityRow[] }> = ({ rows }) => {
+  const cells = rows.flat().flatMap((fact) => {
+    const cell = cellOf(fact);
+    return cell ? [cell] : [];
+  });
+  if (cells.length === 0) return null;
+
+  return (
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))] gap-x-3 gap-y-1.5">
+      {cells.map((cell, index) => (
+        // Cells are a fixed, builder-authored sequence with no reordering, so the index is stable.
+        <div key={index} className="flex min-w-0 flex-col" title={cell.title}>
+          <dt className="truncate text-[11px] leading-4 text-neutral-500">{cell.label}</dt>
+          <dd className="flex min-w-0 text-[13px] leading-4.5 font-medium text-neutral-900">
+            <span className="truncate">{cell.value}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+};
+
 /** Render the identity region's fact rows. */
-const EntityIdentity: React.FC<EntityIdentityProps> = ({ rows }) => {
+const EntityIdentity: React.FC<EntityIdentityProps> = ({ rows, layout = 'inline' }) => {
+  if (layout === 'facts') return <FactsGrid rows={rows} />;
   const populated = rows.filter((row) => row.length > 0);
   if (populated.length === 0) return null;
 

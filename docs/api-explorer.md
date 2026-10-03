@@ -1,6 +1,6 @@
 # API Explorer
 
-The Explorer is a rail-hidden tab, reached from ⌘K. It sends one same-origin Okta
+The Explorer is a section reached from the launchpad's Go to (⌘K). It sends one same-origin Okta
 request and shows the response three ways. This doc covers the two things about it
 that are not obvious from the code: **the catalog the path field suggests from**,
 and **how a `{hole}` in a path gets filled**.
@@ -69,8 +69,8 @@ asking whether any catalog path still starts with what has been typed. A literal
 
 ### Why combobox ARIA here and roving focus in ⌘K
 
-The palette moves real focus onto a real `<button>` and is right to: activating a
-row there navigates and closes. Here, accepting a row **edits the text and the
+The launchpad moves real focus onto its `menuitem` rows and is right to: activating
+a row there navigates and closes. Here, accepting a row **edits the text and the
 reader keeps typing**, and the suggester's entire input is `selectionStart`. Roving
 focus would move focus out of the field on every arrow press and destroy the state
 the list is derived from. So focus never leaves the field, the active row is

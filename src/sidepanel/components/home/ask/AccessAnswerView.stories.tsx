@@ -74,13 +74,16 @@ export const YesThroughGroup: Story = {
       user: jon,
       app: salesforce,
       completeness: 'complete',
-      outcome: { kind: 'yes', grant: { scope: 'GROUP', via: salesNa } },
+      outcome: { kind: 'yes', grant: { scope: 'GROUP', via: salesNa }, alsoVia: [] },
       established: [jon, salesforce, salesNa],
     },
   },
 };
 
-/** Yes, with a user-level assignment — never called “direct only”. */
+/**
+ * Yes, with a user-level assignment — never called “direct only” — and a
+ * granting group the user also holds, named on its own line.
+ */
 export const YesUserLevel: Story = {
   args: {
     answer: {
@@ -88,13 +91,38 @@ export const YesUserLevel: Story = {
       user: jon,
       app: salesforce,
       completeness: 'complete',
-      outcome: { kind: 'yes', grant: { scope: 'USER' } },
-      established: [jon, salesforce],
+      outcome: { kind: 'yes', grant: { scope: 'USER' }, alsoVia: [salesNa] },
+      established: [jon, salesforce, salesNa],
     },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.textContent).toMatch(/Jon Ruiz has a user-level assignment/);
+    await expect(canvasElement.textContent).toMatch(
+      /Jon Ruiz is also a member of Sales NA, which is assigned Salesforce\./,
+    );
   },
 };
 
-/** The user's app walk did not finish: no answer, and why. */
+/** Yes, but the groups that might also grant it did not load: said, not skipped. */
+export const YesSecondWaysUnread: Story = {
+  args: {
+    answer: {
+      verb: 'access',
+      user: jon,
+      app: salesforce,
+      completeness: 'complete',
+      outcome: { kind: 'yes', grant: { scope: 'USER' }, alsoVia: null },
+      established: [jon, salesforce],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.textContent).toMatch(
+      /Whether a group also grants Salesforce wasn’t checked: a group list didn’t load\./,
+    );
+  },
+};
+
+/** The user's assignment could not be read: no answer, and why. */
 export const Withheld: Story = {
   args: {
     answer: {
@@ -102,12 +130,33 @@ export const Withheld: Story = {
       user: jon,
       app: salesforce,
       completeness: { partial: 'walk-failed' },
-      outcome: { kind: 'withheld', reason: 'user-apps-incomplete' },
+      outcome: { kind: 'withheld', reason: 'assignment-unread' },
       established: [jon, salesforce],
     },
   },
   play: async ({ canvasElement }) => {
     // The headline is painted word by word, so it is matched as the paragraph's text.
-    await expect(canvasElement.textContent).toMatch(/Not answered: Jon Ruiz’s app list/);
+    await expect(canvasElement.textContent).toMatch(
+      /Not answered: Jon Ruiz’s assignment to Salesforce couldn’t be read/,
+    );
+  },
+};
+
+/** Okta reports no assignment, but the user is in a granting group: withheld, not picked. */
+export const Contradiction: Story = {
+  args: {
+    answer: {
+      verb: 'access',
+      user: jon,
+      app: salesforce,
+      completeness: { partial: 'walk-failed' },
+      outcome: { kind: 'withheld', reason: 'assignment-contradicts-groups' },
+      established: [jon, salesforce, salesNa],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.textContent).toMatch(
+      /Okta reports no assignment of Salesforce to Jon Ruiz, yet Jon Ruiz is in a group/,
+    );
   },
 };

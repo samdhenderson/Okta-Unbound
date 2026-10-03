@@ -26,8 +26,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import RuleImpactModal from './RuleImpactModal';
 import PageHeader from './shared/PageHeader';
-import Breadcrumbs from './shared/Breadcrumbs';
-import EntityIdentity from './shared/EntityIdentity';
 import AlertMessage from './shared/AlertMessage';
 import RulesMetaRow from './rules/RulesMetaRow';
 import RulesStatsGrid from './rules/RulesStatsGrid';
@@ -503,11 +501,10 @@ const RulesTab: React.FC<RulesTabProps> = ({
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
-      {/* One `PageHeader` for both rungs, swapping its contents as a rule is pushed
+      {/* One `PageHeader` for every rung, swapping its contents as a rule is pushed
           and popped — never a second header inside the detail view, and never a second
-          identity card inside its body. No `actions` on either rung: the list's verbs
-          live in the strip, and `ruleIdentity` emits no `link` because Okta has no
-          per-rule route. */}
+          identity card inside its body. The list's verbs live in the strip, and
+          `ruleIdentity` emits no `link` because Okta has no per-rule route. */}
       <PageHeader
         title={identity ? identity.name : onDuplicates ? 'Duplicate rules' : 'Group Rules'}
         subtitle={
@@ -521,22 +518,11 @@ const RulesTab: React.FC<RulesTabProps> = ({
               : 'Analyze group rules and detect potential conflicts'
         }
         onBack={nav.isRoot ? undefined : popRule}
-        backLabel={
-          nav.entries.length > 1 && nav.entries[nav.entries.length - 2].kind === 'duplicates'
-            ? 'Back to duplicates'
-            : 'Back to rules'
-        }
-        breadcrumbs={nav.isRoot ? undefined : <Breadcrumbs items={nav.trail} />}
         sticky={isActive}
-        identityKey={identity?.key}
-        identity={identity ? <EntityIdentity rows={identity.rows} /> : undefined}
-        badge={
-          identity
-            ? identity.badge
-            : stats.conflicts > 0
-              ? { text: `${stats.conflicts} Conflicts`, variant: 'warning' }
-              : undefined
-        }
+        tabId="rules"
+        isActive={isActive}
+        descriptor={identity ?? undefined}
+        trail={nav.isRoot ? undefined : nav.trail}
       />
 
       <div

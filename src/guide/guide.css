@@ -104,7 +104,7 @@
 /* ------------------------------------------------------------------------ */
 
 /*
- * The overture's title card draws its own sentence and its own mark
+ * The overture's title card draws its own lockup and its own mark
  * (`show/KeysTitle.tsx`), so the screen it stands on gives it the room and
  * adds nothing: no prose column, no frame, nothing to read but the title.
  */
@@ -113,8 +113,8 @@
 }
 
 /*
- * The card is a wide screen treatment. Its composition is a logo with the
- * sentence beside it in a landscape frame, which a phone cannot hold at a
+ * The card is a wide screen treatment. Its composition is the mark with the
+ * lockup beside it in a landscape frame, which a phone cannot hold at a
  * legible size, so it appears from the breakpoint where the guide starts giving
  * each band a screen of its own. Narrow, the heading it would have drawn is
  * plain display type instead, which is what the overture showed before the card
@@ -127,7 +127,7 @@
 /*
  * What narrow gets instead (`show/KeysMark.tsx`): the mark alone, building
  * itself above the headline, on the same left edge the headline holds. It is
- * the card's own first scene at a fixed centre, not a second animation, so the
+ * the card's own first two scenes at a fixed centre, not a second animation, so the
  * two cannot drift apart. Square by its viewBox, so only one axis is set here,
  * and it is bounded in `vw` as well as `rem` because the screens this appears
  * on are the narrow ones.
@@ -190,26 +190,21 @@
     color: var(--color-neutral-900);
   }
 
-  /* The sentence is set in the page's own face, not one the card brings along. */
+  /* The lockup is set in the page's own face, not one the card brings along. */
   .guide-keys-title text {
     font-family: inherit;
   }
 
-  /* The half of the sentence that stays, a step back from the half that leaves. */
-  .guide-keys-title-rest {
+  /* The lockup's byline, a step back from the name (the mark's handoff). */
+  .guide-keys-title-byline {
     fill: var(--color-neutral-600);
-    transition: fill var(--dur-tell) var(--ease-standard);
-  }
-
-  [data-word='alone'] .guide-keys-title-rest {
-    fill: var(--color-neutral-900);
   }
 
   /*
    * The passage the card resolves into: centred under the word that stayed, on
    * the card's own centre line rather than the reading column's, because by the
    * time it arrives the card is the screen. It waits, held on the card's
-   * `data-passage`, until the track has run out and the word has moved.
+   * `data-passage`, until the track has run out and the name has moved.
    *
    * Both halves of where it sits are measured, not assumed, and
    * `show/KeysTitle.tsx` publishes them:
@@ -221,9 +216,9 @@
    *   short one, which is a title drawn straight through this paragraph.
    * - `--guide-card-drop` is how far under that line the passage goes, converted
    *   from the film's units to the page's, so a window that draws a larger title
-   *   leaves the same air under it. It clears the mark rather than the sentence:
-   *   the settled logo is a ring of keys on the same line the sentence is set on,
-   *   and it hangs about three times further below it than a descender does.
+   *   leaves the same air under it. It clears the mark rather than the lockup:
+   *   the settled U is centred on the same line the lockup is set on, and its
+   *   bowl hangs well below the byline.
    *
    * The two fallbacks are the frame before anything has been measured.
    */

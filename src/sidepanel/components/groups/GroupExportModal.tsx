@@ -79,7 +79,8 @@ function getColumnValue(group: GroupSummary, columnId: string): string {
     case 'type':
       return group.type;
     case 'memberCount':
-      return String(group.memberCount);
+      // An unread count exports blank, never `0` or the string `null`.
+      return group.memberCount === null ? '' : String(group.memberCount);
     case 'hasRules':
       return group.hasRules ? 'Yes' : 'No';
     case 'ruleCount':

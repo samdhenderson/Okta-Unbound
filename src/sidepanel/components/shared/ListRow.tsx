@@ -191,6 +191,12 @@ export interface ListRowProps {
    * {@link ListRowProps.state} is paint alone.
    */
   role?: string;
+  /**
+   * `-1` takes an interactive row out of the tab order, for a row inside a
+   * composite widget that moves focus itself — a `menuitem` in the launchpad.
+   * Omit for an ordinary row.
+   */
+  tabIndex?: -1;
   /** Selected state for a row whose {@link ListRowProps.role} takes one. */
   ariaChecked?: boolean;
   /**
@@ -231,6 +237,7 @@ const ListRow: React.FC<ListRowProps> = ({
   target,
   ariaLabel,
   role,
+  tabIndex,
   ariaChecked,
   ariaPressed,
   title,
@@ -284,6 +291,7 @@ const ListRow: React.FC<ListRowProps> = ({
     title,
     'aria-label': ariaLabel,
     role,
+    tabIndex,
     'aria-checked': ariaChecked,
     'aria-pressed': ariaPressed,
     'aria-describedby': describedBy,

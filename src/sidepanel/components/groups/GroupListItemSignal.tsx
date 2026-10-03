@@ -12,7 +12,8 @@
  *    {@link module:sidepanel/components/groups/groupSourceSummary.COMPACT_RULE_SEGMENTS}
  *    named rules with the tail aggregated, and a `min-w-0.5` floor so a
  *    one-member segment is still a visible sliver rather than nothing,
- * 2. the exact member count, which Okta returns free with `?expand=stats`,
+ * 2. the exact member count, which Okta returns free with `?expand=stats` —
+ *    omitted, not zeroed, when the response carried no stats,
  * 3. what the source split says, or an honest "not analyzed",
  * 4. the exact rule and push facts, with "fed by" and "used in" kept apart.
  *
@@ -53,10 +54,12 @@ const GroupListItemSignal: React.FC<GroupListItemSignalProps> = ({ model }) => {
         </span>
       )}
 
-      <span className="whitespace-nowrap">
-        <span className="font-semibold text-neutral-700">{memberCount.toLocaleString()}</span>{' '}
-        <span>{memberNoun}</span>
-      </span>
+      {memberCount !== null && (
+        <span className="whitespace-nowrap">
+          <span className="font-semibold text-neutral-700">{memberCount.toLocaleString()}</span>{' '}
+          <span>{memberNoun}</span>
+        </span>
+      )}
 
       {source.kind === 'computed' && (
         <span className="text-neutral-700" title={source.title}>

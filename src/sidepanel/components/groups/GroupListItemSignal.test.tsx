@@ -81,3 +81,15 @@ describe('GroupListItemSignal member-source bar', () => {
     expect(bar.getAttribute('title')).toContain('Matched by 2+ rules');
   });
 });
+
+describe('GroupListItemSignal member count', () => {
+  it('prints no count at all when the count was never read', () => {
+    render(
+      <GroupListItemSignal model={summarizeGroupRow({ ...group, memberCount: null }, null)} />,
+    );
+
+    expect(screen.queryByText(/^members?$/)).not.toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+    expect(screen.queryByText('No members')).not.toBeInTheDocument();
+  });
+});

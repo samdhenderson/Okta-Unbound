@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import Icon from '../shared/Icon';
 import IconButton from './IconButton';
 
-/** Icon-only button primitive — three variants and two sizes, optionally a toggle. */
+/** Icon-only button primitive — four variants and two sizes, optionally a toggle. */
 const meta = {
   title: 'Shared/IconButton',
   component: IconButton,
@@ -15,7 +15,8 @@ const meta = {
         component:
           'Icon-only button primitive (close, remove, clear, expand). `label` is required and ' +
           'becomes the accessible name plus default tooltip. Three low-emphasis variants ' +
-          '(`ghost`, `subtle`, `danger`), two sizes, and optional toggle (`active` → ' +
+          '(`ghost`, `subtle`, `danger`), a `bare` variant that adds only the focus ring for a glyph ' +
+          'that owns its own feedback (the clickable `BrandMark`), two sizes, and optional toggle (`active` → ' +
           '`aria-pressed`) or disclosure (`expanded` + `controls`) semantics.',
       },
     },
@@ -28,7 +29,7 @@ const meta = {
     },
     variant: {
       description:
-        'Low-emphasis treatment: `ghost` and `subtle` differ in hover intensity; `danger` hovers red.',
+        'Low-emphasis treatment: `ghost` and `subtle` differ in hover intensity; `danger` hovers red; `bare` adds only the focus ring; `glyph` adds no ring and the glyph shows focus itself.',
     },
     size: { description: '`sm` (p-1) or `md` (p-1.5) padding around the glyph.' },
     disabled: { description: 'Disables the button and dims it.' },
@@ -84,6 +85,34 @@ export const Subtle: Story = {
 /** Danger variant — hovers red. */
 export const Danger: Story = {
   args: { variant: 'danger', label: 'Delete' },
+};
+
+/**
+ * Bare variant — no padding, colour, hover wash or press scale; only the focus
+ * ring. For a glyph that supplies its own hover and press feedback.
+ */
+export const Bare: Story = {
+  args: {
+    variant: 'bare',
+    label: 'Open in Okta',
+    children: <Icon type="external-link" size="lg" />,
+  },
+};
+
+/**
+ * Glyph variant — no box at all, not even a focus ring. The glyph shows
+ * keyboard focus itself via `group-focus-visible:`; here it turns primary.
+ */
+export const Glyph: Story = {
+  args: {
+    variant: 'glyph',
+    label: 'Open the menu',
+    children: (
+      <span className="text-neutral-900 group-focus-visible:text-primary">
+        <Icon type="home" size="lg" />
+      </span>
+    ),
+  },
 };
 
 /** Disabled — the click never reaches the handler. */

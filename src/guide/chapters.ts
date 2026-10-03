@@ -28,7 +28,7 @@ export type ChapterId =
   | 'export'
   | 'history'
   | 'selection'
-  | 'palette'
+  | 'launchpad'
   | 'roadmap';
 
 /** One chapter: its stable id, its title, and the question it answers. */
@@ -63,7 +63,7 @@ export const CHAPTERS: ReadonlyArray<ChapterDef> = [
     icon: 'book',
     title: 'Welcome',
     question: 'How to open the panel, and what it is for.',
-    headline: 'Okta, unbound.',
+    headline: 'Unbound for Okta.',
     subline:
       'A side panel that answers the questions the admin console makes you work for, without leaving the page.',
   },
@@ -146,12 +146,13 @@ export const CHAPTERS: ReadonlyArray<ChapterDef> = [
       'Gather people, groups, and rules from any tab into one basket, then run one verb on all of them.',
   },
   {
-    id: 'palette',
+    id: 'launchpad',
     icon: 'search',
-    title: 'Command Palette',
+    title: 'Launchpad',
     question: 'Get anywhere in two keystrokes.',
     headline: 'One key. Anywhere.',
-    subline: 'Jump to a section, a group, an app, a rule, or a person from wherever you are.',
+    subline:
+      'Jump to a section, a group, a person, an app, a rule, or a policy from wherever you are.',
   },
   {
     id: 'roadmap',

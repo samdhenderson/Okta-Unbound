@@ -51,7 +51,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
   const getGroupMemberCount = async (groupId: string): Promise<number> => {
     try {
       const usersResponse = await coreApi.makeApiRequest(
-        `/api/v1/groups/${groupId}/users?limit=${OKTA_PAGE_SIZE}`,
+        `/api/v1/groups/${encodeURIComponent(groupId)}/users?limit=${OKTA_PAGE_SIZE}`,
         { reason: 'Get group member count' },
       );
       if (usersResponse.success && usersResponse.data) {
@@ -167,9 +167,12 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
     groupId: string,
   ): Promise<{ id: string; name: string; description: string; type: string } | null> => {
     try {
-      const response = await coreApi.makeApiRequest(`/api/v1/groups/${groupId}`, {
-        reason: 'Fetch group by ID',
-      });
+      const response = await coreApi.makeApiRequest(
+        `/api/v1/groups/${encodeURIComponent(groupId)}`,
+        {
+          reason: 'Fetch group by ID',
+        },
+      );
       if (response.success && response.data) {
         const group = response.data;
         return {

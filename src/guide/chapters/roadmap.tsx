@@ -193,8 +193,8 @@ const RoadmapChapter: React.FC = () => {
       <Band title="Held Back">
         <p className={PARAGRAPH}>
           Two more parts are built and switched off: the API Explorer, and the SAML assertion reader
-          it opens. A feature flag holds them back until they are ready, so the rail and the command
-          palette do not offer them yet.
+          it opens. A feature flag holds them back until they are ready, so the launchpad does not
+          offer them yet.
         </p>
         <p className={PARAGRAPH}>
           The code, the open issues and every release live at{' '}

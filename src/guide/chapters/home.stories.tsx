@@ -30,9 +30,10 @@ export const Default: Story = {};
 
 /**
  * The show, played through: the still is Priya's page with its three cards,
- * and Compare answered under them, Amara's extra groups and apps listed, with
- * the follow-ups. The headless runner loads no motion scale, so the still is up
- * at once; the play is the gate for the pose.
+ * and Access answered under them, ending on the clause she fails in the rule
+ * that fills GitHub - Engineering, with the follow-ups. The headless runner
+ * loads no motion scale, so the still is up at once; the play is the gate for
+ * the pose.
  */
 export const Show: Story = {
   parameters: { ...CHAPTER_PARAMETERS, motion: 'on' },
@@ -43,14 +44,13 @@ export const Show: Story = {
     if (!show) return;
     const stage = within(show);
     await expect(stage.getByTestId('guide-caption')).toHaveTextContent(
-      'Amara Okonkwo is in 4 groups Priya Achterberg is not, and has 3 apps she has not.',
+      'No. GitHub Enterprise is assigned to GitHub - Engineering, and Priya Achterberg fails one clause of the rule that fills it: user.department == "Engineering".',
     );
     await expect(stage.getByRole('list', { name: 'Suggested questions' })).toBeVisible();
     const ask = stage.getByRole('region', { name: 'Ask' });
-    await expect(ask).toHaveTextContent(
-      'Priya Achterberg is in none Amara Okonkwo isn’t; Amara Okonkwo is in 4 groups Priya Achterberg isn’t.',
-    );
-    await expect(ask).toHaveTextContent('Groups only Amara Okonkwo is in');
+    await expect(ask).toHaveTextContent('No. Priya Achterberg isn’t assigned GitHub Enterprise.');
+    await expect(ask).toHaveTextContent('Priya Achterberg fails one clause:');
+    await expect(ask).toHaveTextContent('user.department == "Engineering"');
   },
 };
 

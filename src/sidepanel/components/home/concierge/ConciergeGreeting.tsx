@@ -14,7 +14,8 @@
  *
  * Answering the invitation, or pinning from a card, removes the button that
  * was pressed; focus then moves to the greeting rather than falling to the
- * page.
+ * page. A pin is also announced, once its card has gone — focus says where
+ * the reader is, not what changed.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import type { ConciergeCard } from '../../../ask/concierge';
@@ -46,9 +47,13 @@ export interface ConciergeGreetingProps {
   onChoose: (card: ConciergeCard) => void;
 }
 
-/** The blinking bar at the end of the text being typed. */
+/**
+ * The blinking bar at the end of the text being typed. Sized in the text's own
+ * units, like a cursor, so it fits both the heading and the line: one em tall,
+ * seated on the text's bottom, a border-width stroke rather than a spacing step.
+ */
 const Caret: React.FC = () => (
-  <span className="ml-0.5 inline-block h-[1em] w-0.5 translate-y-0.5 bg-primary animate-caret" />
+  <span className="inline-block h-[1em] border-l-2 border-primary align-text-bottom animate-caret" />
 );
 
 const iconOf = (card: ConciergeCard): IconType =>
@@ -84,6 +89,14 @@ const ConciergeGreeting: React.FC<ConciergeGreetingProps> = ({
   }
   const playing = show && !skipped;
 
+  // The pin card last pressed. Announced only while its card is absent, so the
+  // sentence states what the screen now shows rather than what was asked for.
+  const [pinned, setPinned] = useState<{ key: string; name: string } | null>(null);
+  const pinAnnouncement =
+    pinned !== null && !cards.some(({ key }) => key === pinned.key)
+      ? `Pinned ${pinned.name} to Home.`
+      : '';
+
   // Set when a press will unmount its own button; read after the next commit.
   const sectionRef = useRef<HTMLElement>(null);
   const refocus = useRef(false);
@@ -111,7 +124,7 @@ const ConciergeGreeting: React.FC<ConciergeGreetingProps> = ({
   useEffect(() => {
     if (!playing) return;
     const onKey = (event: KeyboardEvent) => {
-      // A modal or the palette that handled this Escape keeps it.
+      // A modal or the launchpad that handled this Escape keeps it.
       if (event.key === 'Escape' && !event.defaultPrevented) setSkipped(true);
     };
     window.addEventListener('keydown', onKey);
@@ -128,6 +141,9 @@ const ConciergeGreeting: React.FC<ConciergeGreetingProps> = ({
       onPointerDown={typing ? () => setSkipped(true) : undefined}
     >
       <Orb dim={!connected} breathing={typing} />
+      <p role="status" className="sr-only">
+        {pinAnnouncement}
+      </p>
 
       <div className="space-y-2">
         <h2
@@ -166,7 +182,12 @@ const ConciergeGreeting: React.FC<ConciergeGreetingProps> = ({
                 how={how}
                 icon={iconOf(card)}
                 onChoose={
-                  card.kind === 'pin' ? removing(() => onChoose(card)) : () => onChoose(card)
+                  card.kind === 'pin'
+                    ? removing(() => {
+                        setPinned({ key, name: card.entity.name });
+                        onChoose(card);
+                      })
+                    : () => onChoose(card)
                 }
               />
             </li>

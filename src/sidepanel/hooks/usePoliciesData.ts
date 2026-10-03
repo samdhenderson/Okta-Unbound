@@ -8,7 +8,7 @@
  * path (side panel → background `ApiScheduler` → content script).
  *
  * Caching is delegated to the session-scoped
- * {@link module:sidepanel/cache/entityCache} under a module-level key, so switching
+ * {@link module:sidepanel/cache/entityCache} under an origin-scoped key, so switching
  * away from the tab and back re-renders the list with no refetch, and concurrent
  * loads coalesce onto one request. `force` bypasses both the cache and the
  * de-duplication (the header's Refresh action).
@@ -34,8 +34,9 @@ const log = createLogger('usePoliciesData');
  */
 export const AUTH_POLICY_TYPE: OktaPolicyType = 'ACCESS_POLICY';
 
-/** Entity-cache key holding the fetched {@link AUTH_POLICY_TYPE} list. */
-export const POLICIES_CACHE_KEY: EntityKey = cacheKeys.policies(AUTH_POLICY_TYPE);
+/** Entity-cache key holding one org's fetched {@link AUTH_POLICY_TYPE} list. */
+export const policiesCacheKey = (oktaOrigin: string | null | undefined): EntityKey =>
+  cacheKeys.policies(oktaOrigin, AUTH_POLICY_TYPE);
 
 /**
  * What the tab knows about the policy list.
@@ -54,6 +55,8 @@ export type PolicyReadState = 'unread' | 'listed' | 'forbidden';
 export interface UsePoliciesDataOptions {
   /** Connected Okta tab id; loading reports an error when absent. */
   targetTabId?: number;
+  /** The connected org, which scopes the cached list. */
+  oktaOrigin?: string | null;
   /** Surface a message in the tab's banner; `''` clears it. */
   onError: (message: string) => void;
 }
@@ -94,7 +97,7 @@ export class PolicyReadForbiddenError extends Error {
 }
 
 /**
- * Read the shared policy list through {@link POLICIES_CACHE_KEY}, storing an
+ * Read one org's shared policy list through {@link policiesCacheKey}, storing an
  * answer and nothing else.
  *
  * The one place the caching rule is written, because three surfaces share the key
@@ -103,6 +106,7 @@ export class PolicyReadForbiddenError extends Error {
  * policies". Non-answers leave as a throw, which `getOrFetch` does not store.
  *
  * @param listPolicies - The bound `useOktaApi` operation.
+ * @param oktaOrigin - The org the list belongs to; scopes the cache entry.
  * @param force - Bypass the cache and any in-flight coalescing (manual refresh).
  * @returns The policies Okta listed.
  * @throws {PolicyReadForbiddenError} when the admin role may not read policies.
@@ -110,10 +114,11 @@ export class PolicyReadForbiddenError extends Error {
  */
 export function fetchPolicyList(
   listPolicies: (type?: OktaPolicyType) => Promise<PolicyListResult>,
+  oktaOrigin: string | null | undefined,
   force = false,
 ): Promise<OktaPolicyListItem[]> {
   return getOrFetch<OktaPolicyListItem[]>(
-    POLICIES_CACHE_KEY,
+    policiesCacheKey(oktaOrigin),
     async () => {
       const result = await listPolicies(AUTH_POLICY_TYPE);
       if (result.outcome === 'listed') return result.policies;
@@ -147,11 +152,13 @@ function isoFetchedAt(key: EntityKey): string | null {
  */
 export function usePoliciesData({
   targetTabId,
+  oktaOrigin,
   onError,
 }: UsePoliciesDataOptions): UsePoliciesDataReturn {
+  const cacheKey = policiesCacheKey(oktaOrigin);
   // Seed from the session cache so returning to the tab paints instantly.
   const [policies, setPolicies] = useState<OktaPolicyListItem[]>(
-    () => peek<OktaPolicyListItem[]>(POLICIES_CACHE_KEY) ?? [],
+    () => peek<OktaPolicyListItem[]>(cacheKey) ?? [],
   );
   const [isLoading, setIsLoading] = useState(false);
   /*
@@ -162,9 +169,7 @@ export function usePoliciesData({
   const [readState, setReadState] = useState<PolicyReadState>('unread');
   // Seeded from the cache, like `policies` above, so a cache hit never paints
   // real policies under "never fetched".
-  const [lastFetchTime, setLastFetchTime] = useState<string | null>(() =>
-    isoFetchedAt(POLICIES_CACHE_KEY),
-  );
+  const [lastFetchTime, setLastFetchTime] = useState<string | null>(() => isoFetchedAt(cacheKey));
 
   // Own a useOktaApi slice so the read routes through the scheduler, mirroring
   // useRulesData. No `onResult` — errors are surfaced through `onError` below.
@@ -181,10 +186,10 @@ export function usePoliciesData({
       onError('');
 
       try {
-        const loaded = await fetchPolicyList(listPolicies, force);
+        const loaded = await fetchPolicyList(listPolicies, oktaOrigin, force);
         setPolicies(loaded);
         setReadState('listed');
-        setLastFetchTime(isoFetchedAt(POLICIES_CACHE_KEY));
+        setLastFetchTime(isoFetchedAt(policiesCacheKey(oktaOrigin)));
         // Outcome + count only — never policy names or descriptions.
         log.debug('Loaded auth policies', { type: AUTH_POLICY_TYPE, count: loaded.length });
       } catch (err) {
@@ -205,7 +210,7 @@ export function usePoliciesData({
         setIsLoading(false);
       }
     },
-    [targetTabId, onError, listPolicies],
+    [targetTabId, oktaOrigin, onError, listPolicies],
   );
 
   return { policies, readState, isLoading, lastFetchTime, loadPolicies };

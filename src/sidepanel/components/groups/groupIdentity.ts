@@ -7,10 +7,8 @@
  * enough to show. Pure by design: a `GroupSummary` in, plain data out, no JSX and
  * no `oktaOrigin`.
  *
- * The type mark is a dot-marked `status` fact in the identity rows, not the loud
- * trailing badge: no current group type is `danger`, so a group descriptor never
- * populates {@link EntityIdentityDescriptor.badge} — but the check is written
- * against the variant, so a future alarming type would earn the loud treatment.
+ * The type is a dot-marked `status` fact labelled `Type`, always — the page
+ * header draws facts and no badge, so there is no louder place to promote it to.
  */
 import type { GroupSummary, GroupType } from '../../../shared/types';
 import type {
@@ -62,8 +60,9 @@ export const groupTypeMark = (type: GroupType): { text: string; variant: BadgeVa
  * Rows are identity, then counts, then timestamps. A count Okta has not reported yet is
  * **omitted rather than shown as zero** — `usedInRuleCount` is `undefined` until the rules
  * payload loads, and `ruleCount` reads `0` in that same window, so neither is rendered
- * until it is positive. That is deliberately asymmetric with `memberCount`, which the list
- * payload always carries and where `0 members` is a real answer.
+ * until it is positive. That is deliberately asymmetric with `memberCount`, where `0 members`
+ * is a real answer; the member count is omitted only when it is unread (`null`, no
+ * `expand=stats` on the response).
  *
  * @param group - The group being browsed.
  * @returns The descriptor the Groups tab spreads onto `PageHeader`.
@@ -71,19 +70,19 @@ export const groupTypeMark = (type: GroupType): { text: string; variant: BadgeVa
  * @example
  * ```ts
  * const identity = groupIdentity(group);
- * // rows → [[● Okta group · id], [1,284 members · 2 rules], [Created 12 Mar 2021 · Updated 4 days ago]]
+ * // rows → [[Type ● Okta group · id], [1,284 members · 2 rules], [Created 12 Mar 2021 · Profile 4 days ago]]
  * ```
  */
 export function groupIdentity(group: GroupSummary): EntityIdentityDescriptor {
   const typeMark = groupTypeMark(group.type);
-  const isAlarming = typeMark.variant === 'danger';
 
-  const identityRow: IdentityRow = isAlarming
-    ? []
-    : [{ kind: 'status', variant: typeMark.variant, text: typeMark.text }];
-  identityRow.push({ kind: 'id', value: group.id, copyLabel: 'Copy group id' });
+  const identityRow: IdentityRow = [
+    { kind: 'status', label: 'Type', variant: typeMark.variant, text: typeMark.text },
+    { kind: 'id', value: group.id, copyLabel: 'Copy group id' },
+  ];
 
-  const counts: IdentityRow = [metric('users', group.memberCount, 'member')];
+  const counts: IdentityRow =
+    group.memberCount === null ? [] : [metric('users', group.memberCount, 'member')];
   if (group.ruleCount > 0) {
     counts.push(metric('bolt', group.ruleCount, 'rule', 'Rules that assign members here'));
   }
@@ -103,7 +102,8 @@ export function groupIdentity(group: GroupSummary): EntityIdentityDescriptor {
     timestamps.push({
       kind: 'text',
       icon: 'clock',
-      text: `Created ${formatDateShort(group.created)}`,
+      label: 'Created',
+      text: formatDateShort(group.created),
     });
   }
   if (group.lastUpdated) {
@@ -114,21 +114,22 @@ export function groupIdentity(group: GroupSummary): EntityIdentityDescriptor {
     const relative = getRelativeTime(group.lastUpdated.toISOString());
     timestamps.push({
       kind: 'text',
-      text: `Profile ${relative ?? formatDateShort(group.lastUpdated)}`,
+      label: 'Profile',
+      text: relative ?? formatDateShort(group.lastUpdated),
     });
   }
   if (group.lastMembershipUpdated) {
     const relative = getRelativeTime(group.lastMembershipUpdated.toISOString());
     timestamps.push({
       kind: 'text',
-      text: `Membership ${relative ?? formatDateShort(group.lastMembershipUpdated)}`,
+      label: 'Membership',
+      text: relative ?? formatDateShort(group.lastMembershipUpdated),
     });
   }
 
   return {
     key: group.id,
     name: group.name,
-    badge: isAlarming ? typeMark : undefined,
     rows: [identityRow, counts, timestamps],
     link: { type: 'group', id: group.id },
   };

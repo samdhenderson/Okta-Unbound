@@ -151,7 +151,7 @@ export const selectedGroupsDescriptor: EntityExport<GroupWithStats> = {
     kinds: ['group'],
     label: 'groups',
     rows: 'entity',
-    endpoint: (ref) => `/api/v1/groups/${ref.id}`,
+    endpoint: (ref) => `/api/v1/groups/${encodeURIComponent(ref.id)}`,
     query: { expand: 'stats' },
     identity: (g) => g.id,
   },

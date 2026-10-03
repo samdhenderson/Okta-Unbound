@@ -34,8 +34,9 @@ describe('the card frame', () => {
 
   it('is centred on the title, whatever shape the box is', () => {
     const { x, y, w, h } = boxOf(frameFor(16 / 9, 2000));
-    // The title's own centre in the film's space, from `KeysTitle`.
-    expect(x + w / 2).toBeCloseTo(1014, 6);
+    // The title's own centre in the film's space: the mark's left rim to the
+    // end of the name in the lockup beside it.
+    expect(x + w / 2).toBeCloseTo(913, 6);
     expect(y + h / 2).toBeCloseTo(540, 6);
   });
 

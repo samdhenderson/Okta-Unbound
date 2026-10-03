@@ -91,7 +91,8 @@ describe('AuthPoliciesTab', () => {
 
     // Only ACCESS_POLICY is read this release.
     expect(api.listPolicies).toHaveBeenCalledWith('ACCESS_POLICY');
-    expect(screen.getByText('2 Policies')).toBeInTheDocument();
+    // The count is the list's own count row now — the header carries no badge.
+    expect(screen.getByTestId('policies-count-line')).toHaveTextContent('Showing 2 of 2');
     // Status + system metadata from the validated scalars.
     expect(screen.getByText('ACTIVE')).toBeInTheDocument();
     expect(screen.getByText('INACTIVE')).toBeInTheDocument();

@@ -73,6 +73,12 @@ describe('useConcierge', () => {
     expect(pinned.result.current.cards.map((c) => c.text)).not.toContain('Pin Engineering');
   });
 
+  it('states what Pin spends in the cost model’s own words', () => {
+    const { result } = renderHook(() => useConcierge(options({})));
+    const pin = result.current.cards.find((c) => c.card.kind === 'pin');
+    expect(pin?.how).toBe('Keeps it on Home until you unpin it. Takes no requests.');
+  });
+
   it('offers no card without a connected tab, and says how to get one', () => {
     const { result } = renderHook(() => useConcierge(options({ connected: false })));
     expect(result.current.cards).toEqual([]);

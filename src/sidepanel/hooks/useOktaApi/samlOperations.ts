@@ -120,7 +120,7 @@ export function createSamlOperations(core: CoreApi): SamlOperations {
     // line, not this one's excuse to skip its own.
     if (!oktaOrigin) return { ok: false, reason: 'origin-unknown' };
 
-    const app = await core.makeApiRequest(`/api/v1/apps/${appId}`, {
+    const app = await core.makeApiRequest(`/api/v1/apps/${encodeURIComponent(appId)}`, {
       method: 'GET',
       priority: 'interactive',
       reason: 'Read app sign-on link',

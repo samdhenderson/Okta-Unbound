@@ -371,7 +371,7 @@ describe('rules-to-upstream-rules', () => {
     ]).getSnapshot();
     expect(rulesToUpstreamRules.cost(basket)).toEqual({
       requests: 3,
-      walks: [{ count: 1, kind: 'membership' }],
+      walks: [{ count: 1, kind: 'group-rule' }],
       writes: 0,
     });
   });

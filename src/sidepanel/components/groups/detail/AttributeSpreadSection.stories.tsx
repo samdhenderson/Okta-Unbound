@@ -134,6 +134,18 @@ export const LoadFailed: Story = {
   },
 };
 
+/**
+ * Okta sent no `_embedded.stats`, so the count is unread: the gate states no figure
+ * and never calls the group empty, but Analyze stays on offer.
+ */
+export const IdleCountUnread: Story = {
+  args: { members: null, memberStatus: 'idle', memberCount: null },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Reads every member once/)).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Analyze' })).toBeEnabled();
+  },
+};
+
 /** An empty group: nothing to profile, and it says so rather than showing an empty grid. */
 export const NoMembers: Story = {
   args: { members: [], memberCount: 0, memberStatus: 'done' },

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import WelcomeChapter from './welcome';
 import { CHAPTERS } from '../chapters';
 import { CHAPTER_PARAMETERS, awaitShow, readerCanvas, withGuideShell } from './chapterStory';
@@ -43,32 +43,35 @@ export const Overture: Story = {
 };
 
 /**
- * Clicking a seat moves the selection and the readout under the rail names the
- * new seat. One rail, because the chord on its palette button is the one this
- * reader's keyboard listens for, so there is no second strip to keep in step.
+ * The launchpad is open as the reader arrives. Choosing a section under Go to
+ * closes it, the address takes the section's name, and the readout under the
+ * frame says what is on screen. The mark opens the launchpad again.
  */
-export const SeatClicked: Story = {
+export const SectionChosen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
-    const rail = await canvas.findByRole('tablist', { name: 'Main sections' });
-    await expect(canvas.queryByRole('tablist', { name: 'Main sections, off a Mac' })).toBeNull();
-    const groups = within(rail).getByRole('tab', { name: 'Groups' });
-    await userEvent.click(groups);
-    await expect(groups).toHaveAttribute('aria-selected', 'true');
-    await expect(within(rail).getByRole('tab', { name: 'Home' })).toHaveAttribute(
-      'aria-selected',
-      'false',
+    const goTo = await canvas.findByRole('group', { name: 'Go to' });
+    await expect(within(goTo).getByRole('menuitem', { name: 'Home' })).toBeVisible();
+    await userEvent.click(within(goTo).getByRole('menuitem', { name: 'Groups' }));
+    await waitFor(() => expect(canvas.queryByRole('menu')).not.toBeInTheDocument());
+    // The address crossfades: the old path holds for one beat, then the new one lands.
+    await waitFor(() =>
+      expect(
+        within(canvas.getByRole('navigation', { name: 'Address' })).getByText('Groups'),
+      ).toHaveAttribute('aria-current', 'page'),
     );
-    await expect(canvas.getByText('is the active seat', { exact: false })).toHaveTextContent(
-      'Groups is the active seat, so it is the one wearing its name.',
+    await expect(canvas.getByText('is on screen', { exact: false })).toHaveTextContent(
+      'Groups is on screen, and the address says so.',
     );
+    await userEvent.click(canvas.getByRole('button', { name: 'Open the menu' }));
+    await expect(await canvas.findByRole('menu', { name: 'Go to and actions' })).toBeVisible();
   },
 };
 
 /**
  * The marker-to-legend tie, with motion on so the ring and tint ease in.
- * Resting on the rail lights its sentence; resting on the sentence rings the
- * rail. Leaving clears both.
+ * Resting on the panel top lights its sentence; resting on the sentence rings
+ * the frame. Leaving clears both.
  */
 export const MarkerTied: Story = {
   parameters: { ...CHAPTER_PARAMETERS, motion: 'on' },
@@ -76,7 +79,7 @@ export const MarkerTied: Story = {
     const scene = canvasElement.querySelector(
       '[data-testid="guide-body"] section[aria-labelledby="scene-navigating-unbound"]',
     );
-    if (!scene) throw new Error('Missing the rail scene');
+    if (!scene) throw new Error('Missing the panel top scene');
     const find = (selector: string): Element => {
       const hit = scene.querySelector(selector);
       if (!hit) throw new Error(`Missing ${selector}`);

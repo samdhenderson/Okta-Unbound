@@ -44,13 +44,12 @@ describe('groupIdentity', () => {
     ['OKTA_GROUP', 'Okta group', 'primary'],
     ['APP_GROUP', 'App group', 'warning'],
     ['BUILT_IN', 'Built-in', 'neutral'],
-  ] as const)('demotes a %s to a "%s" status fact rather than a badge', (type, text, variant) => {
-    // No group type is `danger`, so the header's loud trailing badge is unused for a
-    // group; the type mark lives in the identity row instead.
+  ] as const)('states a %s as a "%s" Type fact rather than a badge', (type, text, variant) => {
+    // The header renders facts and no badge, so the type is a labelled fact.
     const identity = groupIdentity(makeGroup({ type }));
 
     expect(identity.badge).toBeUndefined();
-    expect(identity.rows[0]).toContainEqual({ kind: 'status', variant, text });
+    expect(identity.rows[0]).toContainEqual({ kind: 'status', label: 'Type', variant, text });
   });
 
   it('falls back to the built-in status fact for a group type Okta added after this map', () => {
@@ -61,6 +60,7 @@ describe('groupIdentity', () => {
     expect(identity.badge).toBeUndefined();
     expect(identity.rows[0]).toContainEqual({
       kind: 'status',
+      label: 'Type',
       variant: 'neutral',
       text: 'Built-in',
     });
@@ -68,7 +68,7 @@ describe('groupIdentity', () => {
 
   it('opens with the type status fact, then the copyable group id', () => {
     expect(rowsOf(makeGroup()).identity).toEqual([
-      { kind: 'status', variant: 'primary', text: 'Okta group' },
+      { kind: 'status', label: 'Type', variant: 'primary', text: 'Okta group' },
       { kind: 'id', value: '00gFAKE1a2b3c4d5e6', copyLabel: 'Copy group id' },
     ]);
   });
@@ -88,6 +88,12 @@ describe('groupIdentity', () => {
     [2, 'members'],
   ])('labels %i as "%s"', (memberCount, label) => {
     expect(rowsOf(makeGroup({ memberCount })).counts[0]).toMatchObject({ label });
+  });
+
+  it('omits the member count when it was never read', () => {
+    expect(rowsOf(makeGroup({ memberCount: null })).counts).not.toContainEqual(
+      expect.objectContaining({ icon: 'users' }),
+    );
   });
 
   it('reports the rules that assign members here, once there are any', () => {
@@ -128,10 +134,15 @@ describe('groupIdentity', () => {
       }),
     );
 
-    expect(timestamps[0]).toMatchObject({ kind: 'text', icon: 'clock' });
-    expect((timestamps[0] as { text: string }).text).toMatch(/^Created /);
-    expect(timestamps[1]).toMatchObject({ kind: 'text', text: 'Profile 4 days ago' });
-    expect(timestamps[2]).toMatchObject({ kind: 'text', text: 'Membership 2 years ago' });
+    expect(timestamps[0]).toMatchObject({ kind: 'text', icon: 'clock', label: 'Created' });
+    // Absolute, not relative: a date, never "… ago".
+    expect((timestamps[0] as { text: string }).text).not.toMatch(/ago$/);
+    expect(timestamps[1]).toMatchObject({ kind: 'text', label: 'Profile', text: '4 days ago' });
+    expect(timestamps[2]).toMatchObject({
+      kind: 'text',
+      label: 'Membership',
+      text: '2 years ago',
+    });
   });
 
   it('names which clock each chip reports, so a fresh profile cannot read as a fresh roster', () => {
@@ -141,7 +152,9 @@ describe('groupIdentity', () => {
       makeGroup({ lastUpdated: daysAgo(4), lastMembershipUpdated: daysAgo(900) }),
     );
 
-    const texts = timestamps.map((fact) => ('text' in fact ? fact.text : ''));
+    const texts = timestamps.map((fact) =>
+      fact.kind === 'text' ? `${fact.label} ${fact.text}` : '',
+    );
     expect(texts).toEqual(['Profile 4 days ago', 'Membership 2 years ago']);
   });
 
@@ -150,9 +163,9 @@ describe('groupIdentity', () => {
     // dropped rather than rendered as an absence.
     const { timestamps } = rowsOf(makeGroup({ lastUpdated: daysAgo(4) }));
 
-    expect(timestamps.map((fact) => ('text' in fact ? fact.text : ''))).toEqual([
-      'Profile 4 days ago',
-    ]);
+    expect(
+      timestamps.map((fact) => (fact.kind === 'text' ? `${fact.label} ${fact.text}` : '')),
+    ).toEqual(['Profile 4 days ago']);
   });
 
   it('leaves the timestamp row empty when Okta reported neither date', () => {

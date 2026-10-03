@@ -15,14 +15,20 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import GroupsTab from './GroupsTab';
 import { ProgressProvider } from '../contexts/ProgressContext';
+import { withAddressBar } from '../../test/harness/addressBar';
 
+// The way back up is the panel's address bar, fed by what the tab's header
+// publishes — so every render carries the real one.
 const render = (ui: ReactElement, container?: HTMLElement) =>
   rtlRender(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <ProgressProvider>{children}</ProgressProvider>
+      <ProgressProvider>{withAddressBar('groups', children)}</ProgressProvider>
     ),
     ...(container ? { container } : {}),
   });
+
+/** The panel's address bar. */
+const address = () => within(screen.getByRole('navigation', { name: 'Address' }));
 
 // The list comes from the background-owned org snapshot, which is
 // IndexedDB-backed. jsdom has no IndexedDB and `fake-indexeddb` is not a
@@ -244,7 +250,7 @@ describe('GroupsTab sub-navigation', () => {
     await renderCached([cachedGroup()]);
     await drillInto(uev, 'Engineering');
 
-    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    const trail = address();
     expect(trail.getByRole('button', { name: 'Groups' })).toBeInTheDocument();
     expect(trail.getByText('Engineering')).toHaveAttribute('aria-current', 'page');
 
@@ -265,7 +271,7 @@ describe('GroupsTab sub-navigation', () => {
     expect(checkbox).toBeChecked();
     expect(checkbox.closest('div.hidden')).not.toBeNull();
 
-    await uev.click(screen.getByRole('button', { name: 'Back to groups' }));
+    await uev.click(address().getByRole('button', { name: 'Groups' }));
 
     expect(screen.getByLabelText('Select Engineering')).toBeChecked();
     expect(screen.getByRole('button', { name: 'View group details' })).toBeInTheDocument();
@@ -281,7 +287,7 @@ describe('GroupsTab sub-navigation', () => {
     expect(screen.queryByLabelText('Select Design')).not.toBeInTheDocument();
 
     await drillInto(uev, 'Engineering');
-    await uev.click(screen.getByRole('button', { name: 'Back to groups' }));
+    await uev.click(address().getByRole('button', { name: 'Groups' }));
 
     expect(screen.getByPlaceholderText('Search groups...')).toHaveValue('Engin');
     expect(screen.queryByLabelText('Select Design')).not.toBeInTheDocument();
@@ -296,7 +302,7 @@ describe('GroupsTab sub-navigation', () => {
     const detail = screen.getByTestId('group-detail-view');
     expect(detail.parentElement?.contains(document.activeElement)).toBe(true);
 
-    await uev.click(screen.getByRole('button', { name: 'Back to groups' }));
+    await uev.click(address().getByRole('button', { name: 'Groups' }));
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -325,7 +331,7 @@ describe('GroupsTab sub-navigation', () => {
     await drillInto(uev, 'Engineering');
     scroller.scrollTop = 0; // what a shorter detail view clamps it to
 
-    await uev.click(screen.getByRole('button', { name: 'Back to groups' }));
+    await uev.click(address().getByRole('button', { name: 'Groups' }));
     expect(scroller.scrollTop).toBe(240);
   });
 

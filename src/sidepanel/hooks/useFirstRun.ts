@@ -4,6 +4,9 @@
  * the concierge's typed greeting (ADR-0012), and its invitation to the user
  * guide.
  *
+ * The greeting flag also gates the panel top's intro (`usePanelTopIntro`): the
+ * intro and the greeting are one first-run show under one flag.
+ *
  * Two flags, because they end differently. The greeting is something the panel
  * does, so it is retired the moment it has played or been skipped. The
  * invitation is a question put to the reader, so only their answer retires it
@@ -29,6 +32,13 @@ import { createLogger } from '../../shared/utils/logger';
 
 const log = createLogger('FirstRun');
 
+/** Open the welcome chapter; a tab that will not open is logged, never unhandled. */
+function openWelcome(): void {
+  openGuideTab('welcome').catch((error: unknown) => {
+    log.error('Failed to open the guide', error);
+  });
+}
+
 /** Whether the typed greeting is still to play. */
 export type GreetingState = 'unknown' | 'play' | 'played';
 
@@ -47,6 +57,8 @@ export interface FirstRun {
   dismissInvite: () => void;
   /** Open the guide's welcome chapter in a new tab, answering the invitation. */
   openGuide: () => void;
+  /** Open the guide's welcome chapter without touching the invitation — Home's guide link. */
+  browseGuide: () => void;
   /** Play the greeting and offer the invitation again — the ⌘K command. */
   replay: () => void;
 }
@@ -86,9 +98,7 @@ export function useFirstRun(): FirstRun {
   const openGuide = useCallback(() => {
     setInvite('answered');
     void markWelcomeSeen();
-    openGuideTab('welcome').catch((error: unknown) => {
-      log.error('Failed to open the guide', error);
-    });
+    openWelcome();
   }, []);
 
   const replay = useCallback(() => {
@@ -98,5 +108,13 @@ export function useFirstRun(): FirstRun {
     void resetWelcomeSeen();
   }, []);
 
-  return { greeting, invite, markPlayed, dismissInvite, openGuide, replay };
+  return {
+    greeting,
+    invite,
+    markPlayed,
+    dismissInvite,
+    openGuide,
+    browseGuide: openWelcome,
+    replay,
+  };
 }

@@ -42,7 +42,10 @@ export async function handleGetUserInfo(): Promise<MessageResponse<UserInfo>> {
 
     log.debug('Fetching user details from API');
     try {
-      const response = await handleMakeApiRequest(`/api/v1/users/${userId}`, 'GET');
+      const response = await handleMakeApiRequest(
+        `/api/v1/users/${encodeURIComponent(userId)}`,
+        'GET',
+      );
       if (response.success) {
         const user = parseOkta(oktaUserSchema, response.data, 'GET /api/v1/users/{id}');
         const profile = user.profile;

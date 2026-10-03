@@ -52,7 +52,7 @@ export const selectedUsersDescriptor: EntityExport<ExportUser> = {
     kinds: ['user'],
     label: 'users',
     rows: 'entity',
-    endpoint: (ref) => `/api/v1/users/${ref.id}`,
+    endpoint: (ref) => `/api/v1/users/${encodeURIComponent(ref.id)}`,
     identity: (u) => u.id,
   },
   defaultQuery: {},

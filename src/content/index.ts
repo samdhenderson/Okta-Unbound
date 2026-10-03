@@ -175,7 +175,10 @@ async function handleGetAppInfo(): Promise<MessageResponse<AppInfo>> {
     if (!appName) {
       log.debug('Fetching app details from API');
       try {
-        const response = await handleMakeApiRequest(`/api/v1/apps/${appId}`, 'GET');
+        const response = await handleMakeApiRequest(
+          `/api/v1/apps/${encodeURIComponent(appId)}`,
+          'GET',
+        );
         if (response.success && response.data) {
           // `oktaAppListItemSchema` is the lenient app contract (only `id` is
           // required), reused rather than redeclared so this handler cannot drift
@@ -252,11 +255,14 @@ async function handleGetPolicyInfo(): Promise<MessageResponse<PolicyInfo>> {
     let policyStatus: string | undefined;
     log.debug('Extracted policyName from page', { found: Boolean(policyName) });
 
-    // `policyId` already matched the strict `rst`/`00p` alphanumeric shape guard
-    // in extractPolicyIdFromUrl, so it is safe to interpolate into the path.
+    // `policyId` already matched the alphanumeric shape guard in
+    // extractPolicyIdFromUrl; it is encoded anyway, like every id segment (D-167).
     log.debug('Fetching policy details from API');
     try {
-      const response = await handleMakeApiRequest(`/api/v1/policies/${policyId}`, 'GET');
+      const response = await handleMakeApiRequest(
+        `/api/v1/policies/${encodeURIComponent(policyId)}`,
+        'GET',
+      );
       if (response.success && response.data) {
         const policy = parseOkta(
           oktaPolicyListItemSchema,

@@ -372,7 +372,7 @@ export const rulesToUpstreamRules: BasketVerb = {
   needs: ['rule'],
   cost: (basket) => ({
     requests: countOfKind(basket, 'rule') + 1,
-    walks: [{ count: 1, kind: 'membership' }],
+    walks: [{ count: 1, kind: 'group-rule' }],
     writes: 0,
   }),
   async run(context) {

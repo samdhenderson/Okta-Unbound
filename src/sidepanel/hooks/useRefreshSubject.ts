@@ -7,7 +7,7 @@
  * the rung registers it through {@link useRefreshSubject} and the chrome reads
  * the current registration through {@link useCurrentRefreshSubject}.
  *
- * A module store rather than a context: the control lives in `ContextBar`, which
+ * A module store rather than a context: the control lives in the panel top, which
  * `App` renders as a sibling of every tab, so a provider inside `App`'s tree
  * could not be read by `App`'s own body. This is the shape
  * `sidepanel/cache/entityCache` already uses for panel-wide session state.

@@ -103,6 +103,13 @@ describe('matchesSizeFilter', () => {
   it('matches everything for an unrecognised filter', () => {
     expect(matchesSizeFilter(123, '')).toBe(true);
   });
+
+  it('places an unread count in no size bucket, not even "empty"', () => {
+    for (const bucket of ['empty', 'small', 'medium', 'large', 'xlarge']) {
+      expect(matchesSizeFilter(null, bucket)).toBe(false);
+    }
+    expect(matchesSizeFilter(null, '')).toBe(true);
+  });
 });
 
 describe('compareGroupsBy', () => {
@@ -165,6 +172,21 @@ describe('compareGroupsBy', () => {
 });
 
 describe('filterAndSortGroups', () => {
+  it('sorts an unread member count after every read one, in both directions', () => {
+    const groups = [
+      g({ id: 'unread', memberCount: null }),
+      g({ id: 'empty', memberCount: 0 }),
+      g({ id: 'big', memberCount: 900 }),
+    ];
+    const by = (sortDesc: boolean) =>
+      filterAndSortGroups(groups, { ...emptyState, sortBy: 'memberCount', sortDesc }).map(
+        (x) => x.id,
+      );
+
+    expect(by(false)).toEqual(['empty', 'big', 'unread']);
+    expect(by(true)).toEqual(['big', 'empty', 'unread']);
+  });
+
   const groups = [
     g({
       id: 'g1',

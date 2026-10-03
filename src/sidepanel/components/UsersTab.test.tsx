@@ -17,6 +17,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import UsersTab from './UsersTab';
+import { withAddressBar } from '../../test/harness/addressBar';
 
 const userContext = vi.hoisted(() => ({
   current: { userInfo: null, isLoading: false, oktaOrigin: null } as {
@@ -380,7 +381,7 @@ describe('user search: 600ms debounce contract', () => {
 //    a load happens only when asked for. Accepting the masthead handoff offer sets
 //    `selectedUserId`, the same `loadUserById` path, so each case asks through it.
 //    That the offer renders, and dismissal behaviour, belong to
-//    `useEntityHandoff.test.ts` and the `ContextBar` handoff stories.
+//    `useEntityHandoff.test.ts` and the panel top's `HandoffFold` stories.
 describe('admin navigation never hijacks the tab', () => {
   const detected = {
     userInfo: { userId: 'u1', userName: 'Ada Lovelace', userStatus: 'ACTIVE' },
@@ -542,16 +543,20 @@ describe('compare entry point', () => {
     };
     route(USER_GROUPS, () => ({ success: true, data: [] }));
     route(/^\/api\/v1\/users\/u1$/, () => ({ success: true, data: oktaUser() }));
-    render(<UsersTab targetTabId={1} selectedUserId="u1" />);
+    // Under the panel's address bar, which is where the way back up now lives.
+    render(withAddressBar('users', <UsersTab targetTabId={1} selectedUserId="u1" />));
     await screen.findByRole('heading', { name: 'Ada Lovelace' });
   }
+
+  /** The panel's address bar. */
+  const address = () => within(screen.getByRole('navigation', { name: 'Address' }));
 
   it('pushes the comparison view from the Compare action', async () => {
     await renderWithSelectedUser();
 
     // On the detail rung, one below the root: the header names the user being read.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace');
-    expect(screen.queryByRole('button', { name: 'Back to user' })).not.toBeInTheDocument();
+    expect(address().queryByRole('button', { name: 'Ada Lovelace' })).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Compare/ }));
@@ -561,7 +566,7 @@ describe('compare entry point', () => {
     // in place and grows a back affordance.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Compare users');
-    expect(screen.getByRole('button', { name: 'Back to user' })).toBeInTheDocument();
+    expect(address().getByRole('button', { name: 'Ada Lovelace' })).toBeInTheDocument();
   });
 });
 

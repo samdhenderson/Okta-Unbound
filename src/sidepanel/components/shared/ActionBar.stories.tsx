@@ -4,7 +4,6 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import ActionBar from './ActionBar';
 import Button from './Button';
 import DetailSection from './DetailSection';
-import EntityIdentity from './EntityIdentity';
 import Input from './Input';
 import PageHeader from './PageHeader';
 
@@ -173,17 +172,15 @@ export const StickyInAScroller: Story = {
       <PageHeader
         sticky
         title="Jane Doe"
-        badge={{ text: 'Active', variant: 'success' }}
-        identityKey="00uFAKE1a2b3c4d5e6"
-        identity={
-          <EntityIdentity
-            rows={[
-              [{ kind: 'text', text: 'jane.doe@example.com' }],
-              [{ kind: 'id', value: '00uFAKE1a2b3c4d5e6', copyLabel: 'Copy user id' }],
-              [{ kind: 'metric', icon: 'users', value: '14', label: 'groups' }],
-            ]}
-          />
-        }
+        descriptor={{
+          key: '00uFAKE1a2b3c4d5e6',
+          name: 'Jane Doe',
+          rows: [
+            [{ kind: 'status', label: 'Status', variant: 'success', text: 'ACTIVE' }],
+            [{ kind: 'id', value: '00uFAKE1a2b3c4d5e6', copyLabel: 'Copy user id' }],
+            [{ kind: 'metric', icon: 'users', value: '14', label: 'groups' }],
+          ],
+        }}
       />
       <div className="space-y-6 px-6 py-6">
         <ActionBar {...args} />
@@ -229,16 +226,15 @@ export const DockedInsideAnAnimatedRung: Story = {
       <PageHeader
         sticky
         title="Engineering - All"
-        badge={{ text: 'Okta Group', variant: 'primary' }}
-        identityKey="00gFAKE1a2b3c4d5e6"
-        identity={
-          <EntityIdentity
-            rows={[
-              [{ kind: 'id', value: '00gFAKE1a2b3c4d5e6', copyLabel: 'Copy group id' }],
-              [{ kind: 'metric', icon: 'users', value: '128', label: 'members' }],
-            ]}
-          />
-        }
+        descriptor={{
+          key: '00gFAKE1a2b3c4d5e6',
+          name: 'Engineering - All',
+          rows: [
+            [{ kind: 'status', label: 'Type', variant: 'primary', text: 'Okta group' }],
+            [{ kind: 'id', value: '00gFAKE1a2b3c4d5e6', copyLabel: 'Copy group id' }],
+            [{ kind: 'metric', icon: 'users', value: '128', label: 'members' }],
+          ],
+        }}
       />
       {/*
         The wrapper under test: `GroupsTab` puts exactly this between the scroller and the rung

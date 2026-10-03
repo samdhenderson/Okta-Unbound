@@ -162,6 +162,21 @@ export async function demoMakeApiRequest(endpoint?: string): Promise<DemoResult>
   const singleUserId = captured(/^\/api\/v1\/users\/([^/]+)$/);
   if (singleUserId !== undefined) return ok(currentUserById(singleUserId) ?? null);
 
+  // One user's assignment to one app, as Ask's Access reads it: the record
+  // when the demo grants the app through a group, Okta's 404 when it does not.
+  const appUser = /^\/api\/v1\/apps\/([^/]+)\/users\/([^/]+)$/.exec(path);
+  if (appUser) {
+    const [, appId, assignedUserId] = appUser;
+    const { apps } = await demoGetUserApps(assignedUserId);
+    const assigned = apps.find((app) => app.id === appId);
+    if (!assigned) return { success: false, error: 'Not found', status: 404 };
+    return ok({
+      id: assignedUserId,
+      scope: 'GROUP',
+      _links: assigned.groupId ? { group: { href: `/api/v1/groups/${assigned.groupId}` } } : {},
+    });
+  }
+
   if (path.startsWith('/api/v1/apps')) return ok(demoApps);
 
   return ok([]);

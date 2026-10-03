@@ -67,7 +67,7 @@
   --color-info: #546be7;
   --color-info-light: #f2f3fd;
 
-  /* Accent — used to distinguish the "user page" context (ContextBar) */
+  /* Accent — used to distinguish the "user page" context */
   --color-accent: #9333ea;
   --color-accent-dark: #7e22ce;
 
@@ -112,9 +112,9 @@
    * deliberate enquiry rather than a pass-through. `Tooltip` is the only consumer.
    *
    * It sits apart from the scale above because it is not the length of an animation:
-   * nothing moves for these 400ms. It is a *threshold*, tuned against the icon rail,
-   * where nine targets sit ~40px apart — anything shorter and sweeping the pointer
-   * across the strip strobes a chip over every glyph on the way past.
+   * nothing moves for these 400ms. It is a *threshold*, tuned against a strip of
+   * icon targets ~40px apart — anything shorter and sweeping the pointer across the
+   * strip strobes a chip over every glyph on the way past.
    *
    * Mirrored in JS as `HOVER_INTENT_MS` in `shared/Tooltip.tsx`, for the same reason
    * `useCountUp` mirrors `--dur-tell`: a delay is a `setTimeout`, not a transition,
@@ -141,14 +141,6 @@
    */
   --dur-press: 60ms;
   --ease-press: cubic-bezier(0.2, 0, 0.1, 1);
-  /*
-   * The rail indicator's slide. A second overshoot curve, deliberately gentler than
-   * `--ease-affirm`'s 1.3: the underline travels a short distance directly under the
-   * pointer, where affirm's overshoot reads as a wobble rather than a confirmation.
-   * Not `--ease-standard`, because with the label unfurl sequenced behind it
-   * (ADR-0028) a slide with no overshoot at all reads as a teleport.
-   */
-  --ease-glide: cubic-bezier(0.3, 1.12, 0.5, 1);
 
   /*
    * Home's arrival vocabulary (ADR-0012). The step between consecutive items of a
@@ -160,6 +152,20 @@
   --stagger-char: 17ms; /* one typed character of a sentence */
   --stagger-word: 40ms; /* one typed character of a headline; one risen word */
   --stagger-card: 130ms; /* one card of a stack */
+  /*
+   * The launchpad's cascade (the mark menu): its items drop in one short step
+   * apart, after a lead that lets the surface itself land first. The total stays
+   * inside `--dur-travel` for the ~17 items the launch view holds.
+   */
+  --stagger-menu-lead: 30ms; /* the surface's head start over its first item */
+  --stagger-menu: 16ms; /* one item of a menu */
+  /*
+   * The first-run intro (ADR-0012). Its strip's glyphs pop in after a lead that
+   * lets the strip open first, one `--stagger-word` apart (the basket strip's step);
+   * at the reveal the address, Refresh and the facts row follow one step apart.
+   */
+  --stagger-intro-lead: 120ms; /* the strip's head start over its first glyph */
+  --stagger-reveal: 90ms; /* one band of the reveal */
   /*
    * One period of a presence loop — the concierge orb's breath. Not an arrival:
    * a continuous loop's length is how calm it reads, so it sits apart from the
@@ -209,6 +215,11 @@
   --animate-assemble: assemble var(--dur-tell) var(--ease-entrance) backwards;
   --animate-pop: pop var(--dur-tell) var(--ease-affirm) backwards;
   --animate-draw: draw var(--dur-travel) var(--ease-standard) backwards;
+  /*
+   * The launchpad: the surface drops 4px into place, its items 6px. One keyframe,
+   * the distance read from `--drop-from` so the two stay one motion.
+   */
+  --animate-drop-in: drop-in var(--dur-move) var(--ease-entrance) backwards;
   /* Loops. The caret blinks on a whole number of `--dur-tell`s; scan is live state. */
   --animate-caret: caret calc(var(--dur-tell) * 2) steps(1) infinite;
   --animate-scan: scan calc(var(--dur-tell) * 2) var(--ease-standard) infinite;
@@ -264,6 +275,11 @@
    * scroll underneath it. It only exists at full merge; at rest it is `none`.
    */
   --shadow-dock: 0 7px 11px -9px rgb(16 24 40 / 0.1);
+  /*
+   * A true overlay's lift — the launchpad, which covers the chrome and may extend
+   * past the panel body. Derived from the ink token rather than a literal.
+   */
+  --shadow-overlay: 0 12px 28px color-mix(in oklch, var(--color-neutral-900) 12%, transparent);
 
   /*
    * Interactive-card elevation (ADR-0047). Read from Odyssey, not invented: this is
@@ -427,6 +443,17 @@
       opacity: 1;
       transform: none;
       filter: none;
+    }
+  }
+
+  @keyframes drop-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--drop-from, -4px));
+    }
+    to {
+      opacity: 1;
+      transform: none;
     }
   }
 
@@ -858,6 +885,20 @@
   }
 
   /*
+   * The launchpad. `.drop-in` is the surface; `.menu-cascade` one of its items,
+   * indexed by `--i` like the cascades above.
+   */
+  .drop-in {
+    animation: var(--animate-drop-in);
+  }
+
+  .menu-cascade {
+    --drop-from: -6px;
+    animation: var(--animate-drop-in);
+    animation-delay: calc(var(--stagger-menu-lead) + var(--i, 0) * var(--stagger-menu));
+  }
+
+  /*
    * A label that opens sideways — the active verb's name, the selected pin's.
    * The horizontal sibling of `.disclose`: it transitions `max-width` so the row
    * re-flows smoothly instead of jumping (rule 4). `--unfurl-max` is the widest
@@ -878,6 +919,112 @@
   .unfurl[data-open='false'] {
     max-width: 0;
     opacity: 0;
+  }
+
+  /*
+   * The selection basket's per-kind strip (`SelectionSummaryButton`), in the
+   * panel-top intro strip's vocabulary. `.basket-strip-host` is the trigger —
+   * hovered, focused within, or `data-expanded` after a first touch tap — and
+   * `.basket-strip` the right-anchored strip; each child is one chip carrying
+   * its stagger index as `--i`.
+   *
+   * Spread: the strip's `clip-path` opens from its right edge, so it grows
+   * leftward out of the control, and each chip pops (opacity 0→1, scale .7→1)
+   * a `--stagger-word` step after its right-hand neighbour. Gather: the clip
+   * closes back toward the control on the faster exit curve while the chips
+   * hold still at full opacity — they are clipped, not faded — and reset only
+   * once the clip has closed (a `0s` transition delayed by that same
+   * `--dur-move`). A clip rather than a width keeps the chips from re-flowing
+   * mid-motion and costs no layout.
+   */
+  .basket-strip {
+    clip-path: inset(0 0 0 100% round var(--radius-md));
+    transition: clip-path var(--dur-move) var(--ease-exit);
+  }
+
+  .basket-strip > * {
+    opacity: 0;
+    transform: scale(0.7);
+    transition:
+      opacity 0s linear var(--dur-move),
+      transform 0s linear var(--dur-move);
+  }
+
+  .basket-strip-host:is(:hover, :focus-within, [data-expanded='true']) .basket-strip {
+    clip-path: inset(0 0 0 0 round var(--radius-md));
+    transition: clip-path var(--dur-travel) var(--ease-entrance);
+  }
+
+  .basket-strip-host:is(:hover, :focus-within, [data-expanded='true']) .basket-strip > * {
+    opacity: 1;
+    transform: scale(1);
+    transition:
+      opacity var(--dur-move) var(--ease-entrance),
+      transform var(--dur-move) var(--ease-entrance);
+    transition-delay: calc(var(--i, 0) * var(--stagger-word));
+  }
+
+  /*
+   * The first-run intro (ADR-0012, `usePanelTopIntro`). The phase is a
+   * `data-intro` attribute on the panel top and on the shell; everything here
+   * keys on it, so the hook runs only the phase clock.
+   *
+   * `.intro-strip` is the white strip over the address field: it opens from the
+   * field's leading edge at `spread`, shrinks back toward the mark at `gather`
+   * (a width, so its right edge and border travel with it), and fades at
+   * `absorb`. `.intro-strip-icon` is one section glyph, indexed by `--i`: it
+   * pops in (opacity 0→1, scale .7→1) on the spread, then holds still and is
+   * clipped by the shrinking strip.
+   *
+   * `.intro-reveal` is a band that waits hidden until the reveal — the
+   * address, Refresh, a rung's facts row — indexed by `--i` for its step. Only
+   * the `reveal` phase carries a transition: the hidden and resting states
+   * snap, so an intro that turns out not to play (the flag read "played") or is
+   * skipped shows the chrome at once rather than fading it.
+   */
+  .intro-strip {
+    width: 0;
+    transition:
+      width var(--dur-travel) var(--ease-standard),
+      opacity var(--dur-quick) var(--ease-standard);
+  }
+
+  [data-intro='spread'] .intro-strip {
+    width: 100%;
+  }
+
+  [data-intro='absorb'] .intro-strip {
+    opacity: 0;
+  }
+
+  .intro-strip-icon {
+    opacity: 0;
+    transform: scale(0.7);
+    transition:
+      opacity var(--dur-move) var(--ease-standard),
+      transform var(--dur-move) var(--ease-standard);
+  }
+
+  :is([data-intro='spread'], [data-intro='gather']) .intro-strip-icon {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  [data-intro='spread'] .intro-strip-icon {
+    transition-delay: calc(var(--stagger-intro-lead) + var(--i, 0) * var(--stagger-word));
+  }
+
+  :is([data-intro='pre'], [data-intro='spread'], [data-intro='gather'], [data-intro='absorb'])
+    .intro-reveal {
+    opacity: 0;
+    transform: translateY(calc(var(--spacing) * 1.5));
+  }
+
+  [data-intro='reveal'] .intro-reveal {
+    transition:
+      opacity var(--dur-move) var(--ease-standard),
+      transform var(--dur-move) var(--ease-standard);
+    transition-delay: calc(var(--i, 0) * var(--stagger-reveal));
   }
 
   /*
@@ -1038,7 +1185,7 @@
       /*
        * Shrink the scrollport by the header already parked at the top, so the
        * timeline's end lands on the strip's parking line rather than on the
-       * scroller's own top edge. The tab rail is not in this sum — it sits
+       * scroller's own top edge. The panel top is not in this sum — it sits
        * outside the scroller, so the scrollport already starts below it.
        *
        * Less `--dock-offset`, because the sentinel does not sit where it claims
@@ -1128,8 +1275,20 @@
   }
 
   .word-rise,
-  .assemble {
+  .assemble,
+  .menu-cascade {
     animation-delay: 0ms !important;
+  }
+
+  /* The basket strip's chips: both the pop-in stagger and the gather hold. */
+  .basket-strip > * {
+    transition-delay: 0ms !important;
+  }
+
+  /* The first-run intro's staggers. The intro itself does not play here (`usePanelTopIntro`). */
+  .intro-strip-icon,
+  .intro-reveal {
+    transition-delay: 0ms !important;
   }
 }
 
@@ -1147,6 +1306,16 @@
 }
 
 [data-motion='off'] .word-rise,
-[data-motion='off'] .assemble {
+[data-motion='off'] .assemble,
+[data-motion='off'] .menu-cascade {
   animation-delay: 0ms !important;
+}
+
+[data-motion='off'] .basket-strip > * {
+  transition-delay: 0ms !important;
+}
+
+[data-motion='off'] .intro-strip-icon,
+[data-motion='off'] .intro-reveal {
+  transition-delay: 0ms !important;
 }

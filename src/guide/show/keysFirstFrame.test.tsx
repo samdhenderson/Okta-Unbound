@@ -7,8 +7,12 @@
  * picture, because nothing is coming to put it there.
  *
  * Both components used to paint the settled picture either way, so with motion on
- * a reader watched the finished logo arrive whole and then vanish to build
- * itself. `willAnimate` is the one answer both the paint and the clock read, and
+ * a reader watched the finished mark arrive whole and then vanish to build
+ * itself.
+ *
+ * The settled picture is the Unbound U, never the closed ring: the ring is
+ * Okta's logo, and the card shows it only in passing. So the still is pinned
+ * here as the U, key by key, outline included. `willAnimate` is the one answer both the paint and the clock read, and
  * this is where it is pinned on the paint side: the clock's own conditions are
  * `motion.test.ts`.
  *
@@ -18,7 +22,7 @@
  * the layout effect reads no scale and paints the still, and the clock effect,
  * which runs after the first paint, reads one and arms. That left the card
  * holding the finished picture with a clock armed behind it, and a reader who
- * scrolled to it watched the logo vanish and build itself. The clock effect owns
+ * scrolled to it watched the mark vanish and build itself. The clock effect owns
  * the pose for that reason, and the last case here is what pins it.
  *
  * jsdom gives all three honestly. It parses no stylesheet, so the motion scale is
@@ -30,12 +34,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import KeysMark from './KeysMark';
 import KeysTitle from './KeysTitle';
+import { keyPath } from '../../sidepanel/components/shared/unboundGeometry';
 import { transformOf } from './keysFrame';
-import { arrivalAt, settledPoses } from './keysGeometry';
+import { CX1, arrivalAt, arrivalPoses, settledPoses } from './keysGeometry';
 
 /** The transform the first key carries, which is what a pose comes down to. */
 const firstKey = (container: HTMLElement): string | null =>
   container.querySelector('path')?.getAttribute('transform') ?? null;
+
+/** Every key drawn as the settled U: in its place, and in the U's own outline. */
+function expectTheU(container: HTMLElement): void {
+  const keys = container.querySelectorAll('path');
+  const u = settledPoses();
+  expect(keys).toHaveLength(u.length);
+  keys.forEach((key, id) => {
+    expect(key.getAttribute('transform')).toBe(transformOf(u[id]!));
+    expect(key.getAttribute('d')).toBe(keyPath(u[id]!.m));
+  });
+}
+
+/** The closed ring the arrival ends on: Okta's logo, which no first frame may be. */
+const ringKey = transformOf(arrivalPoses(0, CX1)[0]!);
 
 /** Turn the motion scale and an observer on, the way a real page has them. */
 function withMotion() {
@@ -56,28 +75,32 @@ afterEach(() => {
 });
 
 describe('the first frame, with no clock coming', () => {
-  it('the mark is settled, because nothing is going to build it', () => {
+  it('the mark is the settled U, because nothing is going to build it', () => {
     const { container } = render(<KeysMark />);
-    expect(firstKey(container)).toBe(transformOf(settledPoses()[0]!));
+    expectTheU(container);
+    expect(firstKey(container)).not.toBe(ringKey);
   });
 
-  it('the card is settled, for the same reason', () => {
-    const { container } = render(<KeysTitle text="Okta, unbound." passage={<p>A passage.</p>} />);
-    expect(firstKey(container)).toBe(transformOf(settledPoses()[0]!));
+  it('the card is the settled U beside the whole lockup, for the same reason', () => {
+    const { container } = render(<KeysTitle passage={<p>A passage.</p>} />);
+    expectTheU(container);
+    expect(firstKey(container)).not.toBe(ringKey);
+    expect(container.querySelector('svg')?.textContent).toBe('Unboundfor Okta');
   });
 });
 
 describe('the first frame, with a clock about to run', () => {
-  it('the mark holds the pose the build starts from, not the finished logo', () => {
+  it('the mark holds the pose the build starts from, not the finished U or the ring', () => {
     withMotion();
     const { container } = render(<KeysMark />);
     expect(firstKey(container)).toBe(transformOf(arrivalAt(0)[0]!));
     expect(firstKey(container)).not.toBe(transformOf(settledPoses()[0]!));
+    expect(firstKey(container)).not.toBe(ringKey);
   });
 
   it('the card holds its own first pose, and keeps the passage waiting', () => {
     withMotion();
-    const { container } = render(<KeysTitle text="Okta, unbound." passage={<p>A passage.</p>} />);
+    const { container } = render(<KeysTitle passage={<p>A passage.</p>} />);
     expect(firstKey(container)).not.toBe(transformOf(settledPoses()[0]!));
     // The passage arrives with the run, so before it starts there is nothing
     // under the title yet.
@@ -116,7 +139,7 @@ describe('the first frame, when the two effects disagree', () => {
 
   it('the card holds the pose its clock will run from, not the still it guessed', () => {
     scaleArrivesLate();
-    const { container } = render(<KeysTitle text="Okta, unbound." passage={<p>A passage.</p>} />);
+    const { container } = render(<KeysTitle passage={<p>A passage.</p>} />);
     expect(firstKey(container)).not.toBe(transformOf(settledPoses()[0]!));
   });
 

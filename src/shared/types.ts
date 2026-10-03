@@ -1,6 +1,6 @@
 /**
  * @module shared/types
- * @description Central shared TypeScript types for the Okta Unbound extension.
+ * @description Central shared TypeScript types for the Unbound for Okta extension.
  *
  * Covers Okta domain shapes (users, groups, rules, apps, MFA factors), the
  * side-panel↔background↔content message envelopes ({@link MessageRequest} /
@@ -627,7 +627,12 @@ export interface GroupSummary {
   name: string;
   description?: string;
   type: GroupType;
-  memberCount: number;
+  /**
+   * The group's member count from Okta's `_embedded.stats.usersCount`, or `null`
+   * when the response carried no stats (no `expand=stats`). `null` is an unread
+   * count, never an empty group — consumers withhold rather than assert on it.
+   */
+  memberCount: number | null;
   lastUpdated?: Date;
   /**
    * When this group's *membership* last changed, per Okta's

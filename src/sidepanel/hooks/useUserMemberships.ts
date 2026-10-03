@@ -41,10 +41,11 @@ import type {
 import { formatSnapshotRules } from '../../shared/rules/snapshotRules';
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
 import { getOrFetch, peek, setEntry, invalidate } from '../cache/entityCache';
-import { cacheKeys, RULE_INVENTORY_KEY } from '../cache/keys';
+import { cacheKeys } from '../cache/keys';
 import { analyzeMemberships, unclassifiedMemberships } from '../../shared/utils/membershipAnalysis';
 import { groupContextOfGroups } from '../../shared/membership/groupContext';
 import { createLogger } from '../../shared/utils/logger';
+import { oktaGroupSchema, parseOktaList } from '../../shared/schemas/okta';
 import { useOktaApi } from './useOktaApi';
 import { getUserGroupsRequest } from './getUserGroupsRequest';
 import { loadOrgRules, snapshotRulesCurrent } from './fetchGroupRulesRequest';
@@ -109,7 +110,7 @@ interface UseUserMembershipsReturn {
    * callers answering "why does this user not have that group" ask the same
    * question of the same rules.
    *
-   * Resolved on every load path and shared through {@link RULE_INVENTORY_KEY}, so
+   * Resolved on every load path and shared through {@link cacheKeys.ruleInventory}, so
    * it costs at most one fetch per cache TTL across all users. It resolves after
    * the memberships land, so it can legitimately read `unresolved` on the render
    * that first shows them.
@@ -224,7 +225,7 @@ export function useUserMemberships({
    *   {@link ensureRuleInventory}'s cue to go and ask.
    */
   const adoptCachedRuleInventory = useCallback(async (): Promise<boolean> => {
-    const cached = peek<FormattedRule[] | null>(RULE_INVENTORY_KEY);
+    const cached = peek<FormattedRule[] | null>(cacheKeys.ruleInventory(oktaOriginRef.current));
     if (cached) {
       setRuleInventory({ status: 'available', rules: cached });
       return true;
@@ -234,7 +235,7 @@ export function useUserMemberships({
     // Publish the join, not just the state: the next consumer — another user's
     // load, or this hook after a remount — then peeks it instead of paying the
     // quadratic conflict pass again.
-    setEntry(RULE_INVENTORY_KEY, derived);
+    setEntry(cacheKeys.ruleInventory(oktaOriginRef.current), derived);
     setRuleInventory({ status: 'available', rules: derived });
     return true;
   }, [deriveSnapshotRuleInventory]);
@@ -242,7 +243,7 @@ export function useUserMemberships({
   /**
    * Obtain the org rule inventory and publish it, returning what was obtained.
    *
-   * Shared through the entity cache under {@link RULE_INVENTORY_KEY} so the
+   * Shared through the entity cache under {@link cacheKeys.ruleInventory} so the
    * memberships-cache-hit path and the fetcher path coalesce onto one request,
    * and so a second user's comparison reuses the first's answer.
    *
@@ -252,7 +253,8 @@ export function useUserMemberships({
    * the rules became reachable again.
    */
   const loadRuleInventory = useCallback(async (): Promise<FormattedRule[] | null> => {
-    const rules = await getOrFetch<FormattedRule[] | null>(RULE_INVENTORY_KEY, async () => {
+    const key = cacheKeys.ruleInventory(oktaOriginRef.current);
+    const rules = await getOrFetch<FormattedRule[] | null>(key, async () => {
       const derived = await deriveSnapshotRuleInventory();
       if (derived) {
         log.debug('Deriving the rule inventory from the org snapshot', { count: derived.length });
@@ -274,7 +276,7 @@ export function useUserMemberships({
       }
     });
 
-    if (rules === null) invalidate(RULE_INVENTORY_KEY);
+    if (rules === null) invalidate(key);
 
     setRuleInventory(rules === null ? { status: 'unavailable' } : { status: 'available', rules });
     return rules;
@@ -287,7 +289,7 @@ export function useUserMemberships({
    * the fall-through the state would stay `unresolved` for the life of the hook.
    *
    * The fall-through costs one paginated `GET /api/v1/groups/rules`, shared
-   * org-wide under {@link RULE_INVENTORY_KEY} and coalesced through the entity
+   * org-wide under {@link cacheKeys.ruleInventory} and coalesced through the entity
    * cache, so a second user's load pays nothing.
    */
   const ensureRuleInventory = useCallback(async (): Promise<void> => {
@@ -354,10 +356,24 @@ export function useUserMemberships({
             }
 
             // `groupsResponse.data` is `{ group, membershipType, addedDate }[]`.
-            const membershipData: Array<{ group?: OktaGroup }> = groupsResponse.data || [];
-            const rawGroups: OktaGroup[] = membershipData.map(
-              (m) => m.group || (m as unknown as OktaGroup),
-            );
+            // Every row is untrusted until it parses, and it is parsed here, before
+            // the analysis and the cache, so every reader of the cached rows reads
+            // validated ones. A row that fails fails the load: a list missing a row
+            // is not the user's groups (the rule Ask's `readUserGroups` applies).
+            const membershipData: Array<{ group?: unknown }> = groupsResponse.data || [];
+            const unparsed = membershipData.map((m) => m.group ?? m);
+            // The schema leaves `type` optional where `OktaGroup` requires it — the
+            // same gap the unparsed cast this replaces carried.
+            const rawGroups = parseOktaList(
+              oktaGroupSchema,
+              unparsed,
+              'GET /api/v1/users/{id}/groups',
+            ) as OktaGroup[];
+            if (rawGroups.length !== unparsed.length) {
+              throw new Error(
+                'Okta returned a group this panel could not read, so this user’s group list is incomplete.',
+              );
+            }
 
             // No rule inventory → say "unknown", never "added by hand".
             if (rules === null) {

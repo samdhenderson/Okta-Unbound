@@ -4,11 +4,9 @@
  * component file so both consumers can import it without tripping Fast Refresh's
  * one-kind-of-export rule.
  *
- * Two surfaces render a row of this kind and cannot share an element: the ⌘K
- * palette's rows are interactive, and the API Explorer's path suggestions are
- * `<li role="option">` inside a listbox, where an interactive child is a
- * `nested-interactive` violation. The element is each caller's; the appearance
- * is here, so editing one list's look cannot leave the other behind.
+ * Its one consumer is the API Explorer's path field (`PathCombobox`), whose
+ * suggestions are `<li role="option">` inside a listbox. The element is the
+ * caller's; the appearance is here, beside the row interior in `PaletteRowBody`.
  */
 
 /**

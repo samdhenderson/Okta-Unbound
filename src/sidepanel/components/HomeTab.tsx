@@ -17,7 +17,8 @@
  * searchers exist, where a result or a card goes) and delegates the rest.
  * `searchers` is built from `canNavigateTo`, so the jump bar searches exactly
  * the kinds this build can open. Home has no `PageHeader`: a header here could
- * only say "Home".
+ * only say "Home". It still publishes a section-only address while active, so
+ * the panel's address bar names where the reader is on every section.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import JumpBar from './home/JumpBar';
@@ -41,10 +42,10 @@ import { useJumpResolver, type JumpResult } from '../hooks/useJumpResolver';
 import { useEntitySearchSources } from '../hooks/useEntitySearchSources';
 import { useStaggerReveal } from '../hooks/useStaggerReveal';
 import { useEntityNavigation } from '../contexts/NavigationContext';
+import { usePublishAddress, type PanelAddress } from '../contexts/PanelAddressContext';
 import { useOrgEntityIndex } from '../contexts/OrgEntityIndexContext';
 import { navigationTarget } from './home/jumpDestinations';
 import type { WorkingSetRef } from '../../shared/storage/workingSetStore';
-import { openGuide } from '../../shared/guide';
 
 /** Props for {@link HomeTab}. */
 export interface HomeTabProps {
@@ -70,10 +71,16 @@ export interface HomeTabProps {
    * owns it because ⌘K replays both.
    */
   firstRun: FirstRun;
+  /**
+   * The panel top's intro is still playing. The greeting is the second half of
+   * the first-run show, so a show still to play is held — not rendered — until
+   * the intro ends, and then types from its first character. Defaults to `false`.
+   */
+  greetingHeld?: boolean;
 }
 
 /**
- * The kinds Home's jump bar fans out over: two, not the five the ⌘K palette
+ * The kinds Home's jump bar fans out over: two, not the five the launchpad
  * searches, because every kind added here is another endpoint queried per settle.
  * Module-level because {@link module:sidepanel/hooks/useEntitySearchSources}
  * memoizes on this reference; an inline literal would re-issue the fan-out every
@@ -91,15 +98,28 @@ function askPageEntity(tabEntity: TabEntity | null | undefined): AskEntityRef | 
   return kind === 'user' || kind === 'group' || kind === 'app' ? { kind, id, name: label } : null;
 }
 
+/**
+ * Home's address: the section alone. Home has no view stack, so it has no trail
+ * and no entity; the blurb says what the section holds.
+ */
+const HOME_ADDRESS: PanelAddress = {
+  tabId: 'home',
+  section: 'Home',
+  trail: [],
+  blurb: 'Search the org, ask about it, and return to what you pinned',
+};
+
 const HomeTab: React.FC<HomeTabProps> = ({
   isActive,
   targetTabId,
   oktaOrigin,
   tabEntity,
   firstRun,
+  greetingHeld = false,
 }) => {
   const api = useOktaApi({ targetTabId, oktaOrigin });
   const nav = useEntityNavigation();
+  usePublishAddress(HOME_ADDRESS, isActive);
 
   // The shell's one mount, read here rather than opened here: the provider gates the
   // sync on Home being on screen, so `isActive` still decides whether this tab drives
@@ -114,11 +134,21 @@ const HomeTab: React.FC<HomeTabProps> = ({
   // visibility because an open-but-hidden panel must not pull focus.
   const [autoFocus] = useState(() => isActive && document.visibilityState === 'visible');
 
-  const { searchers, fetchers } = useEntitySearchSources({ api, index, kinds: HOME_JUMP_KINDS });
+  const { searchers, fetchers } = useEntitySearchSources({
+    api,
+    index,
+    kinds: HOME_JUMP_KINDS,
+    oktaOrigin,
+  });
 
   const jump = useJumpResolver({ index, searchers, fetchers, enabled: isActive });
 
-  const { searchers: askSearchers } = useEntitySearchSources({ api, index, kinds: ASK_SLOT_KINDS });
+  const { searchers: askSearchers } = useEntitySearchSources({
+    api,
+    index,
+    kinds: ASK_SLOT_KINDS,
+    oktaOrigin,
+  });
   const page = useMemo(() => askPageEntity(tabEntity), [tabEntity]);
   const remembered = useMemo(
     () => ({ pinned: workingSet.pinned, recent: workingSet.recent }),
@@ -175,7 +205,7 @@ const HomeTab: React.FC<HomeTabProps> = ({
         data-testid="home-card-stack"
         className="w-full max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung) rise-in-stagger"
       >
-        {firstRun.greeting !== 'unknown' && (
+        {(firstRun.greeting === 'played' || (firstRun.greeting === 'play' && !greetingHeld)) && (
           <ConciergeGreeting
             concierge={concierge}
             connected={connected}
@@ -207,7 +237,7 @@ const HomeTab: React.FC<HomeTabProps> = ({
           onOpen={handleOpenEntry}
         />
 
-        <GuideLinkRow onOpenGuide={() => void openGuide('welcome')} />
+        <GuideLinkRow onOpenGuide={firstRun.browseGuide} />
       </div>
     </div>
   );

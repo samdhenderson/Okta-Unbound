@@ -6,7 +6,7 @@ Feature components live under `components/{groups,users,apps,home}/`.
 This doc answers **which primitive to reach for, and what the rules are**; the per-primitive prop
 and mode contracts are in [component-primitives.md](./component-primitives.md). Verb strips —
 `ActionBar`, descriptors, `primary`, refresh: [action-bars.md](./action-bars.md). Shell layout, the
-rail, sticky bands, the view stack: [page-shell.md](./page-shell.md). Card chrome and `ListRow`'s
+panel top, sticky bands, the view stack: [page-shell.md](./page-shell.md). Card chrome and `ListRow`'s
 row contract: [surfaces.md](./surfaces.md).
 
 ## Hard rules
@@ -19,7 +19,7 @@ row contract: [surfaces.md](./surfaces.md).
 2. **Import from the barrel** `components/shared` — not deep paths. The barrel exports every shared
    component.
 3. **No raw hex / no ad-hoc spacing** — see [design-system.md](./design-system.md).
-4. **Icons come from the `Icon` registry** (`shared/Icon.tsx`, 31 typed icons, `currentColor`).
+4. **Icons come from the `Icon` registry** (`shared/Icon.tsx`, typed names, `currentColor`).
    Don't inline `<svg>` in feature code.
 
 ## The variant/size convention
@@ -58,17 +58,18 @@ const sizeClasses: Record<FooSize, string> = { sm: '…', md: '…', lg: '…' }
 
 ## Catalog
 
-`shared/`: `Button`, `IconButton`, `StretchedButton`, `FilterPill`, `SortPill`, `CopyButton`,
+`shared/`: `Button`, `IconButton`, `StretchedButton`, `TextLink`, `FilterPill`, `SortPill`, `CopyButton`,
 `CopyableId`, `CopyIconButton`, `OpenInOktaLink`, `Modal`, `Input`, `Checkbox`, `Select`,
-`Textarea`, `PageHeader`, `EntityIdentity`, `EntityLink`, `Badge`, `Breadcrumbs`, `Tabs`, `Tooltip`,
+`Textarea`, `PageHeader`, `EntityIdentity`, `EntityLink`, `Badge`, `Tabs`, `Tooltip`,
 `CollapsibleSection`, `DetailSection`, `ActionBar`, `AlertMessage`, `EmptyState`, `Eyebrow`,
 `StableWidth`, `LoadingSpinner`, `Skeleton`, `ListRow`, `ListCountLine`, `ListCountRow`,
 `FilterToggle`, `ScrollableList`,
 `SearchDropdown`,
 `SelectionChips`, `RuleExpressionText`, `ClauseLedger`, `ClauseLedgerBranch`, `ClauseLedgerClause`,
-`GroupReferenceChip`, `RawExpressionWell`.
+`GroupReferenceChip`, `RawExpressionWell`, `KeyMark`, `BrandMark`.
 
 - [`ClauseLedger`](#clauseledger-family) — the tree-shaped rule-condition explanation (below)
+- [`BrandMark`](#brandmark-and-keymark) — the Unbound mark: the U at rest, the ring in motion (below)
 
 ### `ClauseLedger` family
 
@@ -88,13 +89,14 @@ These carry a written contract; read it before using one:
 
 - [`EntityLink`](./component-primitives.md#entitylink) — reference another entity
 - [`RuleExpressionText`](./component-primitives.md#ruleexpressiontext) — print a rule's condition
-- [`Tabs`](./component-primitives.md#tabs) — the tab bar: `underline` (default) or `rail`
+- [`Tabs`](./component-primitives.md#tabs) — the tab bar (`underline`)
 - [`Tooltip`](./component-primitives.md#tooltip) — the hover- and focus-triggered label chip
 - [`IconButton` / `StretchedButton`](./component-primitives.md#iconbutton-and-stretchedbutton) — the
   disclosure control, and the whole-card press target
 - [`StableWidth`](./component-primitives.md#stablewidth) — hold a slot open at its widest state
-- [`Breadcrumbs` / `PageHeader`](./component-primitives.md#breadcrumbs-and-pageheader) — the in-tab
-  trail, and the rung's header
+- [`TextLink`](./component-primitives.md#textlink) — a phrase in a line of text that acts
+- [`PageHeader`](./component-primitives.md#pageheader) — the rung's facts row, which publishes the
+  address the panel top renders
 - [`ListRow`](./surfaces.md) — the row chrome primitive; props and interior contract in surfaces.md
 - [`ListCountRow` / `FilterToggle`](./list-controls.md) — the two lines of furniture around a list:
   the count row (the numbers plus `Select all` / `Deselect all`) and the filter row (search plus the
@@ -118,6 +120,47 @@ identifier in a line of metadata — never hand-roll that pair again. `CopyIconB
 icon button alone, for a control copying an id the surface already shows another way (`EntityLink`'s
 `copyId`); `CopyableId` delegates to it, so the glyph swap and the ~1.5s `"Copied!"` accessible-name
 flip are decided in one place (`D-015`).
+
+### `BrandMark` and `KeyMark`
+
+`BrandMark` is the Unbound mark: 18 keys that **rest as a U** and roll into a **ring** whenever
+the mark is in motion. It reports one thing: **the panel's relationship with Okta**. Pass a
+`role` (`seal`, `action`, `progress`, `activity`, `empty`) and that role's `state`; the rule
+table (`resolveMark` in `shared/brandMarkRules.ts`) picks formation and colour. Rest is the U;
+syncing, loading, processing, detecting and throttled are the ring (rolling or rippling); offline
+is the dot, pulled in from the ring; determinate progress is the ring with lit keys; synced,
+failed and cancelling are the U in their status colour. Omit `role` for the plain mark at rest.
+
+- **`shape`** — `u` (default) or `ring`. `ring` makes the still ring the rest shape: the icon on
+  an action that opens an Okta tab. Moving rows still move.
+- **Sizes** are named: `icon` 16px, `inline` 20px, `action` 28px, `masthead` 34px, `seal` 40px.
+  It never animates below 24px, under reduced motion, under `data-motion="off"`, or with `still`;
+  a still mark shows the still form of its shape (`stillFormation`: the U, the ring, the dot).
+- **`colorway`** — `ink` (default), `primary`, `inverse` (white, on primary). A status tone
+  overrides it. No other colourways.
+- **Accessibility** — without `onClick` it is `role="img"` named "Unbound" (or `ariaLabel`);
+  `decorative` hides it beside a text label. With `onClick` it renders through
+  `IconButton variant="bare"` and requires `ariaLabel`.
+- **The ring on a control.** Anything that opens an Okta tab wears the still ring. A `Button`,
+  a `LaunchpadVerb` or an inline `Icon` takes it as **`icon="okta-ring"`** — an `Icon` registry
+  entry drawn from the same geometry (`stillMarkKeys('ring')`), so `Button` needs no node slot.
+  Where a node goes (`GatheredChip`'s `mark`), use `<BrandMark shape="ring" size="icon" decorative />`.
+- **Pointing at Okta.** Such a control also spreads `useOktaIntent()`'s handlers
+  (`contexts/OktaIntentContext`) on itself or a wrapper; while it is hovered or focused,
+  `usePointingAtOkta()` is true and the panel-top mark turns from the U into the ring. A
+  `LaunchpadVerb` opts in with `opensOkta: true`; `OpenInOktaLink` and the session segment's
+  Sign in / Reconnect are wired already.
+- Never in list rows as a status, never a generic spinner (local work keeps
+  `LoadingSpinner`/`Skeleton`). One meaning per motion: wheel = indeterminate, fill =
+  determinate, ripple = detecting/waiting, dot = no Okta tab, the U = at rest.
+- `KeyMark` is the engine underneath: the scripted U↔ring tween into and out of `u`, springs
+  between ring formations (polar ring transitions, the `dot` clip). Product code renders
+  `BrandMark`; the panel top passes its own resolved formation to `KeyMark`. Its rAF loop idles
+  once the keys are at rest in a static formation (`u`, `logo`, `bloom`, `dot`).
+- Geometry: `KEY_PATH`, the key morph `keyPath(m)`, the U, the ring, the slot mapping and the
+  tween timing live in `shared/unboundGeometry.ts` (the guide's title card imports `KEY_PATH`
+  from there); the ring formations and their springs in `shared/keyGeometry.ts`.
+- Full design spec: `designDocs/design_handoff_unbound_mark/README.md`.
 
 ## Two conventions that outlive their primitive
 
@@ -172,30 +215,19 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
   they compose `Input` + `Icon` + `LoadingSpinner` like `MemberSearchBar`, and a new search field
   does the same. The two that remain have a larger delta and need a design call, not a mechanical
   swap.
-- **Roving-focus rows:** `palette/PaletteRow`, the row the ⌘K palette renders for both its sections
-  and its entity results — a left-aligned icon + label + trailing-mark row carrying a roving
-  `tabIndex` and a ref for programmatic focus. **Neither** shared primitive can host that: `Button`
-  is a centred CTA and exposes neither `tabIndex` nor a ref; `ListRow` exposes `elementRef` but no
-  `tabIndex` and no `onKeyDown`, so it can carry neither the roving anchor nor the Up/Down handler.
-  The gap is structural, not stylistic, so a new variant would not discharge it. The row renders as
-  an `<a>` rather than a `<button>` when given an `href` — a kind this build cannot open in-panel
-  has the Okta console as its only route, and a link nested inside the row button is a
-  `nested-interactive` axe violation (`home/JumpResultRow` makes the same call with `as`). One
-  interactive element per row, chosen by what the row can do. (The same file records why the palette
-  uses roving focus rather than combobox ARIA, and that an `Input`-level combobox mode was accepted
-  future work gated on a second consumer. **That gate has been met and the mode shipped**: `Input`
-  takes a `combobox` prop group — see the row below — and the palette keeps roving focus, because
-  activating one of its rows navigates away and nothing there cares where the caret was. The two
-  models are not interchangeable and the choice is made per surface, not once for the app.)
+- **Menu rows:** `panelTop/Launchpad`'s rows are not exceptions. `ListRow` and `Button` take
+  `tabIndex={-1}`, and `Button` `role="menuitem"`, for a `role="menu"` that owns the arrow keys at
+  the menu rather than the row, so its rows are `ListRow`s (`panelTop/LaunchpadRow`). In search mode
+  the caret stays in the field and a highlight moves instead, because activating a row navigates
+  and closes, and nothing there cares where the caret was.
 - **Combobox rows:** `explorer/PathCombobox`'s suggestions are `<li role="option">` inside a
-  `role="listbox"`, which is the opposite of the palette's call and made for the opposite reason.
+  `role="listbox"`, the opposite of the launchpad's call, made for the opposite reason.
   Accepting a suggestion there **edits the text and the reader keeps typing**, and the suggester's
   entire input is `selectionStart` — so focus must never leave the field, the active row is pointed
   at with `aria-activedescendant`, and an option must not be interactive (a `<button>` inside
   `role="option"` is a `nested-interactive` violation, and a focusable option defeats the model).
-  The visual identity is shared rather than duplicated: `palette/PaletteRowBody` renders the
-  interior and `palette/paletteRowStyles` the class string, and each surface supplies its own
-  element. Headings are `<li role="presentation">` **inside** the listbox here, so the row list stays
+  `palette/PaletteRowBody` renders the interior and `palette/paletteRowStyles` the class
+  string; the element is the combobox's. Headings are `<li role="presentation">` **inside** the listbox here, so the row list stays
   one flat array and `activeIndex` stays index arithmetic.
 - **Tree disclosure rows:** `explorer/SamlXmlTree`'s expandable node is a raw
   `<button>`. `Button` is a centred CTA and `IconButton` is icon-only; the node needs a
@@ -211,10 +243,10 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
   (`role="button"` icon+title+description rows; `Button` is a centered CTA and does not fit — but
   `ListRow as="button"` does, so `EntityPicker` is on the `ListRow` migration list rather than a
   permanent exception).
-- **Awaiting a new shared primitive (accepted future work):** chromeless **text-links** ("Clear
-  all", "View details") have no shared `TextLink` primitive — adding one would discharge
-  `GroupFilterPanel`, `AttributeFacet`, `AttributeHealthCard` (its `Other (N values)` drill-in) and
-  `ComparisonOverviewTab`; `FilterPill` legend-row toggles and the semantic-colored variants need a
+- **Awaiting migration (accepted future work):** chromeless **text-links** ("Clear all", "View
+  details") now have the shared `TextLink` primitive; moving `GroupFilterPanel`, `AttributeFacet`,
+  `AttributeHealthCard` (its `Other (N values)` drill-in) and `ComparisonOverviewTab` onto it
+  discharges them; `FilterPill` legend-row toggles and the semantic-colored variants need a
   `className` escape hatch to match without inline classes; the active-filter chip's `rounded-full`
   close button has no home (`IconButton` is `rounded-md`).
 

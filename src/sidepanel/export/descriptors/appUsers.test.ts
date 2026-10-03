@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { buildExportEndpoint } from '../endpoint';
 import appUsersDescriptor, { appUsersDescriptor as named } from './appUsers';
 
 // Obviously-fake app id — never a real Okta org identifier.
@@ -58,5 +59,17 @@ describe('appUsersDescriptor', () => {
     const userNameColumn = appUsersDescriptor.columnCatalog.find((c) => c.id === 'userName');
     expect(userNameColumn).toBeDefined();
     expect(userNameColumn?.accessor(row)).toBe('user@example.com');
+  });
+});
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the export names.
+ */
+describe('hostile ids reach the request as one encoded segment (D-167)', () => {
+  it('encodes the chosen app id', () => {
+    expect(buildExportEndpoint(appUsersDescriptor, { contextId: 'x/lifecycle/deactivate' })).toBe(
+      '/api/v1/apps/x%2Flifecycle%2Fdeactivate/users?limit=200',
+    );
   });
 });

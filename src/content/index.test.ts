@@ -1037,7 +1037,7 @@ describe('bootstrap', () => {
 
     const indicator = document.getElementById('okta-extension-indicator');
     expect(indicator).not.toBeNull();
-    expect(indicator!.textContent).toBe('Okta Unbound Active');
+    expect(indicator!.textContent).toBe('Unbound for Okta Active');
   });
 
   it('waits for DOMContentLoaded when readyState is "loading"', async () => {

@@ -3,11 +3,13 @@
  * @description The rule expression Build drafts from a predicate, and the one
  * reading of an expression it trusts: a single `user.<attr> == "<value>"`.
  *
- * **Never guess the language.** Okta's expression language derives from SpEL,
- * and how it escapes a quote or a backslash inside a string is not documented
- * where this panel can check it. A value containing either is therefore not
- * drafted at all — the question is narrowed until it is answerable, rather
- * than answered with an escape that might mean something else to Okta.
+ * **Never guess the language.** Okta's EL reference documents a string in
+ * either quote (`'Hello world'` is a String constant) and reads a backslash
+ * inside one literally (`"XDOMAIN\" + …` returns `XDOMAIN\wchurchill`). It
+ * documents no escape for the quote itself. So a value is drafted in double
+ * quotes, or in single quotes when it holds a double quote — and a value holding
+ * both is not drafted at all, rather than written with an escape that might
+ * mean something else to Okta.
  *
  * Reading is done by the rule evaluator's own parser (`parseRuleExpression`),
  * so the draft is proven to parse back to exactly the predicate it came from,
@@ -18,18 +20,31 @@ import type jsep from 'jsep';
 import { parseRuleExpression } from '../../shared/ruleEvaluator';
 import { isWellFormedPredicate, type AttrPredicate } from './slots';
 
-/** Characters this panel cannot prove Okta reads literally inside a string. */
-const UNQUOTABLE = /["'\\]/;
+/**
+ * The value as an Okta string literal: double-quoted unless it holds a double
+ * quote, then single-quoted. `null` for a value holding both, which no
+ * documented spelling can carry.
+ */
+function quoted(value: string): string | null {
+  if (!value.includes('"')) return `"${value}"`;
+  if (!value.includes("'")) return `'${value}'`;
+  return null;
+}
 
 /**
- * The expression a rule for this predicate would carry.
+ * The expression a rule for this predicate would carry, proven to read back to
+ * exactly that predicate.
  *
  * @returns The expression, or `null` when the predicate cannot be written
- * without an escape this panel cannot vouch for.
+ * without an escape Okta does not document.
  */
 export function draftExpression(predicate: AttrPredicate): string | null {
-  if (!isWellFormedPredicate(predicate) || UNQUOTABLE.test(predicate.value)) return null;
-  return `user.${predicate.attr}=="${predicate.value}"`;
+  if (!isWellFormedPredicate(predicate)) return null;
+  const literal = quoted(predicate.value);
+  if (literal === null) return null;
+  const expression = `user.${predicate.attr}==${literal}`;
+  const readBack = equalityOf(expression);
+  return readBack !== null && samePredicate(readBack, predicate) ? expression : null;
 }
 
 /** The equality operators the evaluator reads as `==`. */

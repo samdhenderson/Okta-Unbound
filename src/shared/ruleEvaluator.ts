@@ -69,6 +69,34 @@ for (const operator of WORD_UNARY_OPERATORS) {
 }
 
 /**
+ * Okta's string literals read a backslash literally. Its EL reference shows
+ * `"XDOMAIN\" + …` returning `XDOMAIN\wchurchill`, so a `\` neither escapes
+ * the closing quote nor starts a sequence like `\n`. jsep's own lexer is
+ * JavaScript's, which would turn `matches "^\d+$"` into the regex `^d+$` and then
+ * answer for a rule Okta does not hold. So a string runs, literally, from its
+ * opening quote to the next quote of the same kind.
+ *
+ * Okta documents no way to put that quote inside the string (SpEL's doubled
+ * `''` is not stated for Okta), so `'it''s'` stays two adjacent literals, which
+ * jsep rejects — unreadable, never guessed. Property access after a literal
+ * keeps jsep's own handling.
+ */
+jsep.hooks.add('gobble-token', function gobbleOktaString(env) {
+  const quote = this.char;
+  if (quote !== '"' && quote !== "'") return;
+  const start = this.index;
+  const end = this.expr.indexOf(quote, start + 1);
+  if (end === -1) this.throwError('Unclosed quote');
+  this.index = end + 1;
+  const literal: jsep.Literal = {
+    type: 'Literal',
+    value: this.expr.slice(start + 1, end),
+    raw: this.expr.slice(start, end + 1),
+  };
+  env.node = this.gobbleTokenProperty(literal);
+});
+
+/**
  * Every unary *negation* operator this evaluator understands, symbolic and word
  * forms. Unary minus is handled separately, and only for a numeric literal.
  *

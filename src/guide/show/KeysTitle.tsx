@@ -1,17 +1,19 @@
 /**
  * @module guide/show/KeysTitle
- * @description The overture's title card: the mark as 18 keys, arriving as a
- * descending track and leaving as a railroad, and the sentence coming apart on
- * its comma so that what is left is the word the passage underneath explains.
+ * @description The overture's title card: the mark as 18 keys, rolling in as a
+ * ring and unfurling into the Unbound U, the lockup landing beside it, and the
+ * ring leaving as a railroad that takes "for Okta" with it, so that what is
+ * left is the name the passage underneath explains.
  *
- * The geometry and the timeline are in {@link module:guide/show/keysGeometry},
- * transcribed from the design handoff in `designDocs/Animation Title`. This file
- * is only the rendering and the clock.
+ * The geometry and the timeline are in {@link module:guide/show/keysGeometry}:
+ * the roll transcribed from the design handoff in `designDocs/Animation Title`,
+ * the U and its tween the side panel's own mark. This file is only the
+ * rendering and the clock.
  *
  * The ending is this card's rather than the handoff's. The film loops: it ends
  * on an empty frame and starts again. A page does not loop, so the card resolves
- * instead. "Okta," leaves on the train it named, "unbound." moves to the middle,
- * and the passage rises under it. The card is then an ordinary opening band, and
+ * instead. "for Okta" leaves on the train, "Unbound" moves to the middle, and
+ * the passage rises under it. The card is then an ordinary opening band, and
  * the animation is how the reader got to it.
  *
  * It is the one clock driven piece in the guide. Everything else here is a CSS
@@ -26,21 +28,20 @@
  * frames a second, reconciling 20 elements per frame is work with no reader
  * facing benefit, and every pose is derived from one number.
  *
- * Every no-motion path paints the settled logo with the whole sentence beside it
- * and the passage already under it: reduced motion, Storybook's
- * `data-motion="off"`, no `IntersectionObserver`, no motion scale. That is
- * deliberately the title pose and not the resolved one. The rule is that the
- * still should be the finished picture, and the finished picture of this card is
- * its subject, the mark and its whole name. A reader who gets no motion should
- * not be handed the half of the sentence that only reads because they watched
- * the other half leave.
+ * Every no-motion path paints the settled U with the whole lockup beside it and
+ * the passage already under it: reduced motion, Storybook's `data-motion="off"`,
+ * no `IntersectionObserver`, no motion scale. That is deliberately the title
+ * pose and not the resolved one. The rule is that the still should be the
+ * finished picture, and the finished picture of this card is its subject, the
+ * mark and its whole name. It is never the closed ring: that is Okta's logo,
+ * and this card shows it only in passing.
  *
  * Where a clock *is* coming, the first frame is the other one: the pose the run
  * starts from, held until the card is scrolled to. Painting the still in both
  * cases is what made the title arrive whole and then vanish to build itself, so
  * the paint and the clock read the one answer, `willAnimate`.
  *
- * The card is a wide screen treatment. Its composition is a logo with a sentence
+ * The card is a wide screen treatment. Its composition is a mark with a lockup
  * beside it in a landscape frame, which a phone cannot hold at a legible size,
  * so `guide.css` shows it only from the breakpoint where the guide gives each
  * band its own screen. Narrow, the heading beside it is plain display type and
@@ -48,12 +49,16 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
-import { TITLE_CX, TITLE_CY, frameFor, passageDrop, transformOf } from './keysFrame';
+import { TITLE_CX, TITLE_CY, applyPose, frameFor, passageDrop } from './keysFrame';
 import { readDurToken, willAnimate } from './motion';
 import {
+  BYLINE_SIZE,
+  BYLINE_Y,
   KEY_PATH,
+  LOCKUP,
   N,
   RUN,
+  WORD_SIZE,
   WORD_X,
   WORD_Y,
   cameraAt,
@@ -61,33 +66,30 @@ import {
   passageAt,
   posesAt,
   restCentredAt,
-  sentenceAt,
+  lockupAt,
   settledPoses,
 } from './keysGeometry';
 
 /** Fraction of the card that has to be on screen before it plays. Matches `useShowPlayer`. */
 const START_RATIO = 0.5;
 
+/** The name's tracking, in film units: the setting the card's display type has always had. */
+const WORD_TRACKING = -2.4;
+
 export interface KeysTitleProps {
-  /**
-   * The sentence. Comes from the chapter registry, never typed in. Everything up
-   * to and including the first comma is the lead, set heavier, and it is the
-   * half that leaves; the rest is the half that stays.
-   */
-  text: string;
-  /** The passage that arrives under the word that stayed. */
+  /** The passage that arrives under the name once the byline has left with the track. */
   passage: React.ReactNode;
 }
 
 /**
  * Tell the stylesheet where the picture is and how large it is drawn, so the
- * passage can be placed under the sentence rather than near it.
+ * passage can be placed under the title rather than near it.
  *
  * Two numbers, both measured rather than assumed:
  *
  * - `--guide-card-drop`, how far under that line the passage goes. The card is
  *   drawn in film units and the passage is set in the page's, so the drop is the
- *   conversion, and it clears the mark rather than the sentence: the mark is the
+ *   conversion, and it clears the mark rather than the lockup: the mark is the
  *   card's lowest ink by some way. A constant in `rem` is what let a tall window
  *   draw the title straight through the passage's first line.
  * - `--guide-card-mid`, the drawn centre line, as a distance from the top of the
@@ -110,67 +112,52 @@ function publish(svg: SVGSVGElement, aspect: number, drawnHeight: number): void 
   wrap.style.setProperty('--guide-card-drop', `${passageDrop(aspect, drawnHeight).toFixed(1)}px`);
 }
 
-const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
+const KeysTitle: React.FC<KeysTitleProps> = ({ passage }) => {
   const reduced = useReducedMotion();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const cameraRef = useRef<SVGGElement | null>(null);
-  const leadRef = useRef<SVGTextElement | null>(null);
-  const restRef = useRef<SVGTextElement | null>(null);
-  const refRestRef = useRef<SVGTSpanElement | null>(null);
+  const nameRef = useRef<SVGTextElement | null>(null);
+  const bylineRef = useRef<SVGTextElement | null>(null);
   const keyRefs = useRef<Array<SVGPathElement | null>>([]);
 
-  const comma = text.indexOf(',');
-  const lead = comma === -1 ? text : text.slice(0, comma + 1);
-  const rest = (comma === -1 ? '' : text.slice(comma + 1)).trim();
-
   /**
-   * Where the two halves of the sentence sit. The halves are drawn as two
-   * elements so one of them can leave, but two elements have no word space
-   * between them, and a guessed one shows. So the measurements come off a
-   * hidden reference: the same sentence, set as one run, where the browser has
-   * put the space itself. Re-measured whenever the box changes, which also
-   * covers a face that finished loading after the first paint.
+   * Where the name ends up: centred on the card, which needs its drawn width.
+   * Re-measured whenever the box changes, which also covers a face that
+   * finished loading after the first paint.
    */
-  const places = useRef({ restX: WORD_X, restCentredX: TITLE_CX });
+  const centredX = useRef(TITLE_CX);
 
   const measure = useCallback(() => {
-    const restEl = refRestRef.current;
-    if (!restEl || !rest) return;
+    const nameEl = nameRef.current;
+    if (!nameEl) return;
     // Only rendered text has metrics. Below 64rem the whole card is
-    // `display: none` (`guide.css`), and WebKit answers the two calls below on
-    // a subtree with no layout by throwing `IndexSizeError`: an unrendered run
-    // has no addressable characters, so index 1 is out of range. Ask whether
-    // the browser is drawing this before asking it how wide it is.
-    if (!restEl.getClientRects().length) return;
-    // Character 0 of the reference run is the word space; the word itself starts
-    // at 1, and it is the word that is measured and placed, never the space.
-    const width = restEl.getSubStringLength(1, rest.length);
+    // `display: none` (`guide.css`), and WebKit answers text metric calls on a
+    // subtree with no layout by throwing `IndexSizeError`. Ask whether the
+    // browser is drawing this before asking it how wide it is.
+    if (!nameEl.getClientRects().length) return;
+    const width = nameEl.getComputedTextLength();
     if (!width) return;
-    places.current = {
-      restX: restEl.getStartPositionOfChar(1).x,
-      restCentredX: TITLE_CX - width / 2,
-    };
-  }, [rest]);
+    centredX.current = TITLE_CX - width / 2;
+  }, []);
 
   /** Put the card at `t` tells into the run, or on its settled pose for `null`. */
   const paint = useCallback((t: number | null) => {
     (t === null ? settledPoses() : posesAt(t)).forEach((pose, index) => {
-      keyRefs.current[index]?.setAttribute('transform', transformOf(pose));
+      applyPose(keyRefs.current[index], pose);
     });
 
-    const { opacity, dx } = t === null ? { opacity: 1, dx: 0 } : sentenceAt(t);
-    const leadEl = leadRef.current;
-    if (leadEl) {
-      leadEl.setAttribute('x', String(WORD_X + dx + (t === null ? 0 : leadOutAt(t))));
-      leadEl.setAttribute('opacity', opacity.toFixed(3));
+    const { opacity, dx } = t === null ? { opacity: 1, dx: 0 } : lockupAt(t);
+    const bylineEl = bylineRef.current;
+    if (bylineEl) {
+      bylineEl.setAttribute('x', String(WORD_X + dx + (t === null ? 0 : leadOutAt(t))));
+      bylineEl.setAttribute('opacity', opacity.toFixed(3));
     }
-    const restEl = restRef.current;
-    if (restEl) {
-      const { restX, restCentredX } = places.current;
+    const nameEl = nameRef.current;
+    if (nameEl) {
       const centred = t === null ? 0 : restCentredAt(t);
-      restEl.setAttribute('x', String(restX + dx + (restCentredX - restX) * centred));
-      restEl.setAttribute('opacity', opacity.toFixed(3));
+      nameEl.setAttribute('x', String(WORD_X + dx + (centredX.current - WORD_X) * centred));
+      nameEl.setAttribute('opacity', opacity.toFixed(3));
     }
 
     const camera = cameraRef.current;
@@ -185,11 +172,6 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
     const wrap = wrapRef.current;
     if (wrap) {
       wrap.setAttribute('data-passage', (t === null ? 1 : passageAt(t)) > 0 ? 'in' : 'waiting');
-      // Once it is standing on its own, the word that stayed takes the full ink.
-      // The lighter tone was the second half of a two part wordmark; a title is
-      // not a second half of anything.
-      const alone = t !== null && restCentredAt(t) > 0.5;
-      wrap.setAttribute('data-word', alone ? 'alone' : 'paired');
     }
   }, []);
 
@@ -236,7 +218,7 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
      * reads. So the pose is settled here, not there, and the two can never
      * disagree. They did: where the scale arrived late the card was left holding
      * the finished picture with a clock armed behind it, and a reader who scrolled
-     * to it watched the logo vanish and build itself. The layout effect's paint is
+     * to it watched the mark vanish and build itself. The layout effect's paint is
      * only a first guess, to keep the untransformed markup off the screen.
      */
     if (!willAnimate(reduced)) {
@@ -328,42 +310,28 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ text, passage }) => {
               fill="currentColor"
             />
           ))}
-          {/* The reference setting: the whole sentence as one run, drawn but
-              never shown, so the two halves below can be placed exactly where
-              the browser would have put them. */}
           <text
-            y={WORD_Y}
+            ref={nameRef}
             x={WORD_X}
-            fontSize={104}
-            letterSpacing={-2.4}
-            visibility="hidden"
-            aria-hidden="true"
-          >
-            <tspan fontWeight={600}>{lead}</tspan>
-            <tspan ref={refRestRef} fontWeight={400}>
-              {` ${rest}`}
-            </tspan>
-          </text>
-          <text
-            ref={leadRef}
             y={WORD_Y}
-            fontSize={104}
-            letterSpacing={-2.4}
+            fontSize={WORD_SIZE}
+            letterSpacing={WORD_TRACKING}
             fontWeight={600}
             fill="currentColor"
-            className="guide-keys-title-half"
+            className="guide-keys-title-word guide-keys-title-name"
           >
-            {lead}
+            {LOCKUP.name}
           </text>
           <text
-            ref={restRef}
-            y={WORD_Y}
-            fontSize={104}
-            letterSpacing={-2.4}
+            ref={bylineRef}
+            x={WORD_X}
+            y={BYLINE_Y}
+            fontSize={BYLINE_SIZE}
+            letterSpacing={WORD_TRACKING / 2}
             fontWeight={400}
-            className="guide-keys-title-half guide-keys-title-rest"
+            className="guide-keys-title-word guide-keys-title-byline"
           >
-            {rest}
+            {LOCKUP.byline}
           </text>
         </g>
       </svg>

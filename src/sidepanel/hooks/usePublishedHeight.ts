@@ -11,7 +11,7 @@
  *
  * Every tab stays mounted, so all page headers exist at once and one publishing to a
  * shared root would be overwritten by whichever hidden tab measured last. `scopeSelector`
- * lets a per-tab band publish to its own `TabPanel`; singletons like the rail pass no
+ * lets a per-tab band publish to its own `TabPanel`; singletons pass no
  * selector and publish to the document root.
  */
 import { useEffect, type RefObject } from 'react';

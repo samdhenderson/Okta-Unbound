@@ -63,8 +63,16 @@ export const cacheKeys = {
    */
   appAssignmentCounts: (appId: string): EntityKey => ['appAssignmentCounts', appId],
 
-  /** The policy list for one policy type, e.g. `ACCESS_POLICY`. */
-  policies: (policyType: string): EntityKey => ['policies', policyType],
+  /**
+   * One org's policy list for one policy type, e.g. `ACCESS_POLICY`. Scoped by
+   * origin like every org-wide read; `null`/`undefined` collapses to `'unknown'`,
+   * as {@link cacheKeys.apps} does.
+   */
+  policies: (oktaOrigin: string | null | undefined, policyType: string): EntityKey => [
+    'policies',
+    oktaOrigin ?? 'unknown',
+    policyType,
+  ],
 
   /**
    * The org's user-profile schema — every base and custom attribute definition
@@ -145,14 +153,17 @@ export const cacheKeys = {
    * (`noteRuleWrite`).
    */
   orgRules: (oktaOrigin: string): EntityKey => ['orgRules', oktaOrigin],
-} as const;
 
-/**
- * Entity-cache key for the org-wide rule inventory, plus the derived conflict join
- * (`detectConflicts` is quadratic in the org's rule count, so it is paid once per
- * key rather than once per consumer).
- *
- * A singleton: nothing scopes it, so it is a bare string rather than a function.
- * Read by `useUserMemberships`.
- */
-export const RULE_INVENTORY_KEY = 'groupRuleInventory';
+  /**
+   * One org's rule inventory as membership attribution reads it, plus the derived
+   * conflict join (`detectConflicts` is quadratic in the org's rule count, so it
+   * is paid once per key rather than once per consumer). Scoped by origin so a
+   * second org's memberships are never classified against the first org's rules;
+   * `null`/`undefined` collapses to `'unknown'`, as {@link cacheKeys.apps} does.
+   * Read by `useUserMemberships`, and by Ask's cost quote to tell a warm read.
+   */
+  ruleInventory: (oktaOrigin: string | null | undefined): EntityKey => [
+    'groupRuleInventory',
+    oktaOrigin ?? 'unknown',
+  ],
+} as const;

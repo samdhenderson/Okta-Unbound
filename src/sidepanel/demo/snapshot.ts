@@ -29,8 +29,9 @@ import { demoRevision } from './state';
  * @param n - Ordinal, which becomes the `00gFAKE…` id.
  * @param name - Display name.
  * @param description - The one-line description the list row shows.
- * @param options - Group type, the sourcing app for `APP_GROUP`s, and
- * `membershipDaysAgo` to move the roster clock independently of the profile one.
+ * @param options - Group type; `source`, the app an `APP_GROUP` is sourced from
+ * or an Okta group is pushed to (the demo's user→app walk reads it either way);
+ * and `membershipDaysAgo` to move the roster clock independently of the profile one.
  */
 function group(
   n: number,
@@ -62,8 +63,8 @@ function group(
 
 /**
  * The org's groups — a mix of shapes so the list has something to say at every
- * row: rule-fed department groups, hand-managed privileged groups, an
- * app-sourced group with a `source`, and a built-in.
+ * row: rule-fed department groups, hand-managed privileged groups, app-sourced
+ * groups with a `source`, a rule-fed Okta group pushed to an app, and a built-in.
  */
 const groupTemplates: readonly RawOktaGroup[] = [
   group(GROUP.everyone, 'Everyone', 'All users in your organization', { type: 'BUILT_IN' }),
@@ -118,8 +119,10 @@ const groupTemplates: readonly RawOktaGroup[] = [
     type: 'APP_GROUP',
     source: { id: fakeId('0oa', 2), name: 'Workday HR' },
   }),
+  // An Okta group, not an app group: rule 3 fills it, and a group rule can only
+  // target an Okta group. Okta pushes it to GitHub Enterprise; its `source` is
+  // kept so the demo's user→app walk still reaches GitHub through it.
   group(GROUP.githubEngineering, 'GitHub - Engineering', 'Pushed to GitHub Enterprise', {
-    type: 'APP_GROUP',
     source: { id: fakeId('0oa', 3), name: 'GitHub Enterprise' },
   }),
   group(GROUP.zoomLicensed, 'Zoom - Licensed', 'Pushed to Zoom', {

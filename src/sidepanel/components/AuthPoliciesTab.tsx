@@ -47,7 +47,7 @@ const policyName = (policy: { name?: string; id: string }) => policy.name ?? pol
 interface AuthPoliciesTabProps {
   /** Chrome tab id of the connected Okta tab; required to fetch policies. */
   targetTabId?: number;
-  /** Okta org origin of the connected tab (reserved for future deep links). */
+  /** Okta org origin of the connected tab; scopes the cached policy list. */
   oktaOrigin?: string | null;
   /**
    * Whether this is the selected top-level tab. The tab stays mounted while hidden,
@@ -70,6 +70,7 @@ interface AuthPoliciesTabProps {
  */
 const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   targetTabId,
+  oktaOrigin,
   isActive = true,
   selectedPolicyId,
   onPolicySelected,
@@ -89,6 +90,7 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   const api = useOktaApi({ targetTabId: targetTabId ?? null, onResult: handleResult });
   const { policies, readState, isLoading, lastFetchTime, loadPolicies } = usePoliciesData({
     targetTabId,
+    oktaOrigin,
     onError: handleError,
   });
 
@@ -166,14 +168,8 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
       <PageHeader
         title="Auth Policies"
         subtitle="Browse the app authentication (sign-on) policies that govern how users authenticate into apps"
-        badge={
-          hasPolicies
-            ? {
-                text: `${policies.length} ${policies.length === 1 ? 'Policy' : 'Policies'}`,
-                variant: 'neutral',
-              }
-            : undefined
-        }
+        tabId="policies"
+        isActive={isActive}
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">

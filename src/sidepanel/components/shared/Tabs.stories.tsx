@@ -24,20 +24,7 @@ const COMPOSITION_TABS: TabItem[] = [
   { key: 'mfa', label: 'MFA factors' },
 ];
 
-/** The side panel's nine top-level sections, mirroring `sidepanel/tabs.ts`. */
-const RAIL_TABS: TabItem[] = [
-  { key: 'home', label: 'Home', icon: 'home' },
-  { key: 'users', label: 'Users', icon: 'user' },
-  { key: 'groups', label: 'Groups', icon: 'users' },
-  { key: 'apps', label: 'Apps', icon: 'app' },
-  { key: 'rules', label: 'Rules', icon: 'bolt' },
-  { key: 'policies', label: 'Policies', icon: 'shield' },
-  { key: 'export', label: 'Export', icon: 'download' },
-  { key: 'explorer', label: 'Explorer', icon: 'terminal' },
-  { key: 'history', label: 'History', icon: 'clipboard' },
-];
-
-/** Accessible tab bar with `underline` and `rail` variants. */
+/** Accessible tab bar (`underline` variant). */
 const meta = {
   title: 'Shared/Tabs',
   component: Tabs,
@@ -47,8 +34,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Accessible tab bar with `underline` and `rail` variants. It renders the strip only — callers own the panels and toggle them on the active key — and implements the ARIA tablist pattern with roving `tabindex` and Left/Right/Home/End navigation.\n\n' +
-          "The `rail` variant is icon-first: inactive tabs show only their glyph while the active tab's label unfurls beside it, so many sections fit a narrow panel. Every rail tab carries its label as `aria-label` and a tooltip naming it on hover and focus.",
+          'Accessible tab bar (`underline` variant). It renders the strip only — callers own the panels and toggle them on the active key — and implements the ARIA tablist pattern with roving `tabindex` and Left/Right/Home/End navigation.',
       },
     },
   },
@@ -57,8 +43,7 @@ const meta = {
     activeKey: { description: 'Key of the currently selected tab.' },
     onChange: { description: 'Invoked with the newly selected tab key.' },
     variant: {
-      description:
-        '`underline` (default) for section navigation; `rail` for icon-first navigation in a narrow panel.',
+      description: '`underline` (default, and today the only treatment) for section navigation.',
     },
     ariaLabel: { description: 'Accessible label for the tablist (e.g. “User profile sections”).' },
     className: { description: 'Extra classes merged onto the tablist container.' },
@@ -116,7 +101,7 @@ export const UnderlineCompact: Story = {
   ),
 };
 
-/** A tab's `icon` renders before its label in every variant, and `countDisplay: 'nonzero'` suppresses a count of `0`. */
+/** A tab's `icon` renders before its label, and `countDisplay: 'nonzero'` suppresses a count of `0`. */
 export const UnderlineWithIcons: Story = {
   render: () => (
     <ControlledTabs tabs={COMPARISON_TABS} initial="overview" variant="underline" width={480} />
@@ -134,22 +119,6 @@ export const UnderlineCompactPanel: Story = {
       width={330}
     />
   ),
-};
-
-/** Rail variant — nine sections in a 360px panel, with only the active label unfurled. */
-export const Rail: Story = {
-  render: () => <ControlledTabs tabs={RAIL_TABS} initial="home" variant="rail" width={360} />,
-};
-
-/** The rail with motion enabled, to review the sequence: the underline slides first, then the labels cross over. */
-export const RailMotion: Story = {
-  parameters: { motion: 'on' },
-  render: () => <ControlledTabs tabs={RAIL_TABS} initial="groups" variant="rail" width={360} />,
-};
-
-/** Rail at a comfortable width, where the whole strip fits and no edge fades. */
-export const RailWide: Story = {
-  render: () => <ControlledTabs tabs={RAIL_TABS} initial="history" variant="rail" width={720} />,
 };
 
 /**

@@ -163,3 +163,29 @@ describe('useGroupAccessGrants', () => {
     });
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the read names.
+ */
+describe('hostile ids reach the scheduler as one encoded segment (D-167)', () => {
+  it('encodes the group id on the apps and the roles read', async () => {
+    const scheduled: string[] = [];
+    runtimeSendMessage.mockImplementation(
+      async (message: { action?: string; endpoint?: string }) => {
+        if (message?.action !== 'scheduleApiRequest') return { success: true };
+        scheduled.push(message.endpoint ?? '');
+        return { headers: {}, success: true, data: [] };
+      },
+    );
+
+    const { result } = renderHook(() => useGroupAccessGrants('x/lifecycle/deactivate', TAB_ID));
+    await waitFor(() => expect(result.current.appsStatus).toBe('done'));
+    await waitFor(() => expect(result.current.rolesStatus).toBe('available'));
+
+    expect([...scheduled].sort()).toEqual([
+      '/api/v1/groups/x%2Flifecycle%2Fdeactivate/apps?limit=200',
+      '/api/v1/groups/x%2Flifecycle%2Fdeactivate/roles',
+    ]);
+  });
+});

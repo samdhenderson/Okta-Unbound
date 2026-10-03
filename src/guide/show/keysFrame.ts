@@ -13,23 +13,37 @@
  * layout, and a runner that loads no stylesheet could not see it anyway.
  */
 
-import { type KeyPose, PX, PY, R, S } from './keysGeometry';
+import { keyPath, keyTransform } from '../../sidepanel/components/shared/unboundGeometry';
+import { type KeyPose, MARK_REACH } from './keysGeometry';
 
 /**
  * A key's transform: to its place, turned, then scaled about its own pivot.
- *
- * Both the card and the mark draw the same glyph from the same poses, so the one
- * string that turns a pose into an attribute lives here rather than twice.
+ * The panel's own `keyTransform`, so the film and the panel place a key with
+ * one function.
  */
 export const transformOf = (pose: KeyPose): string =>
-  `translate(${pose.x.toFixed(2)} ${pose.y.toFixed(2)}) rotate(${pose.deg.toFixed(3)}) scale(${S}) translate(${-PX} ${-PY})`;
+  keyTransform(pose.x, pose.y, pose.deg, pose.s);
+
+/**
+ * Put one key node in its pose: the transform, and the outline its shape morph
+ * asks for. Both the card and the mark draw the same glyph from the same poses,
+ * so the one place a pose becomes attributes lives here rather than twice. The
+ * outline is only rewritten when it changes, which during the roll is never.
+ */
+export function applyPose(node: SVGPathElement | null | undefined, pose: KeyPose): void {
+  if (!node) return;
+  node.setAttribute('transform', transformOf(pose));
+  const d = keyPath(pose.m);
+  if (node.getAttribute('d') !== d) node.setAttribute('d', d);
+}
 
 /**
  * The settled title's own bounds in the film's coordinate space: from the mark's
- * left rim at 460 to the end of the sentence at 1568, on the logo's centre line.
- * The frame is built around this, so the card is centred on what it draws.
+ * left rim at 460 to the end of "Unbound" at 1367 (Inter semibold at the card's
+ * 104 units sets it 444 wide), on the mark's centre line. The frame is built
+ * around this, so the card is centred on what it draws.
  */
-export const TITLE_CX = 1014;
+export const TITLE_CX = 913;
 export const TITLE_CY = 540;
 
 /**
@@ -101,16 +115,16 @@ export function drawnUnit(aspect: number, drawnHeight: number): number {
 
 /**
  * How far below the title's centre line the card's lowest ink reaches, in film
- * units, with the air the passage should keep under it.
+ * units.
  *
- * The lowest ink is the mark, not the sentence: the settled logo is a ring of
- * keys centred on the same line the sentence is set on, and it hangs about three
- * times further below it than a descender does. Measuring the sentence alone is
- * what put the passage's first line through the bottom of the mark at every wide
- * size. `R` is the rim and a key standing on it reaches about 45 further out,
- * which is the same pair of numbers `show/KeysMark.tsx` frames itself with.
+ * The lowest ink is the mark, not the lockup: the settled U is centred on the
+ * same line the lockup is set on, and its bowl hangs further below it than the
+ * byline does. Measuring the words alone is what once put the passage's first
+ * line through the bottom of the mark at every wide size. `MARK_REACH` is half
+ * the box the panel fits the U into, which is the same number
+ * `show/KeysMark.tsx` frames itself with.
  */
-const INK_BELOW_CENTRE = R + 45;
+const INK_BELOW_CENTRE = MARK_REACH;
 
 /**
  * The air between the card's lowest ink and the passage, in screen pixels.

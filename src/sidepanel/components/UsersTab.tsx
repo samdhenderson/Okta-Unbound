@@ -139,7 +139,6 @@ const UsersTab: React.FC<UsersTabProps> = ({
         membershipCount={memberships?.length}
         isLoadingMemberships={isLoadingMemberships}
         appCount={panes.appCount}
-        oktaOrigin={state.oktaOrigin}
         isActive={isActive}
       />
 

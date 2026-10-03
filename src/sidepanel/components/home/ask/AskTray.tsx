@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/components/home/ask/AskTray
  * @description The band under the sentence, in exactly one mode at a time:
- * the picker for the open slot, the running line, the answer, a failure, or
- * the questions asked earlier.
+ * the open attribute slot's picker or a card's narrower list, the running
+ * line, the answer, a failure, or the questions asked earlier.
  *
- * The picker wins over a shown answer: opening a slot to edit the question is
- * the reader moving on, and the answer is retired once the slot changes.
+ * A user, group or app slot searches in the sentence itself (`SlotField`), so
+ * it puts nothing here. A picker here wins over a shown answer: opening a slot
+ * to edit the question is the reader moving on, and the answer is retired once
+ * the slot changes.
  */
 import React from 'react';
-import SlotPicker from './SlotPicker';
 import AttributePicker from './AttributePicker';
 import GrantingGroupPicker from './GrantingGroupPicker';
 import HeldValuePicker from './HeldValuePicker';
@@ -26,19 +27,14 @@ import { fullViewOf } from '../../../ask/fullView';
 import { isAttrPredicate, SLOT_KIND, type SlotValue } from '../../../ask/slots';
 import type { AskAnswer } from '../../../ask/answers';
 import type { UseHomeAsk } from '../../../hooks/useHomeAsk';
-import type { JumpKind, JumpResult } from '../../../hooks/useJumpResolver';
 import { useEntityNavigation } from '../../../contexts/NavigationContext';
 
 /** Props for {@link AskTray}. */
 export interface AskTrayProps {
   /** The Ask card's state and verbs. */
   ask: UseHomeAsk;
-  /** Name searches, by kind. */
-  searchers: Partial<Record<JumpKind, (query: string) => Promise<JumpResult[]>>>;
   /** Id of the picker region, which the pills' `aria-controls` names. */
   pickerId: string;
-  /** Whether Home is on screen; gates the picker's search. */
-  isActive: boolean;
 }
 
 /** The view for one answer, by verb. */
@@ -76,7 +72,7 @@ function AnswerView({
  *
  * @param props - See {@link AskTrayProps}.
  */
-const AskTray: React.FC<AskTrayProps> = ({ ask, searchers, pickerId, isActive }) => {
+const AskTray: React.FC<AskTrayProps> = ({ ask, pickerId }) => {
   const nav = useEntityNavigation();
   const { state } = ask;
   const { run, activeSlot } = state;
@@ -117,21 +113,6 @@ const AskTray: React.FC<AskTrayProps> = ({ ask, searchers, pickerId, isActive })
         onPick={(predicate) => ask.fill(activeSlot, predicate)}
         onClear={() => ask.clear(activeSlot)}
         onRetry={ask.retryAttributes}
-      />
-    );
-  } else if (activeSlot && slotKind && slotKind !== 'attrPredicate' && run.status !== 'running') {
-    body = (
-      <SlotPicker
-        key={activeSlot}
-        id={pickerId}
-        kind={slotKind}
-        suggestions={ask.suggestions}
-        search={searchers[slotKind]}
-        enabled={isActive}
-        autoFocus={state.pickerFocus}
-        filled={state.slots[activeSlot] !== undefined}
-        onPick={(ref) => ask.fill(activeSlot, ref)}
-        onClear={() => ask.clear(activeSlot)}
       />
     );
   } else if (run.status === 'running') {

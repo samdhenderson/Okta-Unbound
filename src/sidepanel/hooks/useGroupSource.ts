@@ -298,8 +298,12 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     // above a mutation reflects it immediately.
     const walk = ({ setPartial }: FetchFlight<OktaUser[]>) =>
       // `memberCount` rides in free on the groups listing's `expand=stats`, so
-      // the walk's page count is known without spending a probe request.
-      getAllGroupMembers(group.id, { memberCount: group.memberCount, onPage: setPartial });
+      // the walk's page count is known without spending a probe request. An unread
+      // count (`null`) prices nothing up front — the walk declares its floor instead.
+      getAllGroupMembers(group.id, {
+        memberCount: group.memberCount ?? undefined,
+        onPage: setPartial,
+      });
 
     Promise.all([readCurrentRoster(membersKey, walk), getGroupRulesForGroup(group.id)])
       .then(([members, rules]) => {

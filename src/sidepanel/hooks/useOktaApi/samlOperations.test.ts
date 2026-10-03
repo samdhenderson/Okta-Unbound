@@ -170,3 +170,20 @@ describe('fetchAppAssertion', () => {
     expect(await fetchAppAssertion(APP_ID, ORIGIN)).toEqual({ ok: false, reason: 'fetch-failed' });
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes the app id on the sign-on link read', async () => {
+    const core = makeCore();
+
+    await createSamlOperations(core).fetchAppAssertion('x/lifecycle/deactivate', ORIGIN);
+
+    const makeApiRequest = vi.mocked(core.makeApiRequest);
+    expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      '/api/v1/apps/x%2Flifecycle%2Fdeactivate',
+    ]);
+  });
+});

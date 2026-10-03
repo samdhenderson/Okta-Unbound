@@ -141,7 +141,7 @@ export function createProfileOperations(coreApi: CoreApi) {
     options: { planId?: string; reason?: string } = {},
   ): Promise<OktaUser | null> => {
     try {
-      const response = await coreApi.makeApiRequest(`/api/v1/users/${userId}`, {
+      const response = await coreApi.makeApiRequest(`/api/v1/users/${encodeURIComponent(userId)}`, {
         reason: options.reason ?? 'Fetch user profile for editing',
         planId: options.planId,
       });
@@ -209,7 +209,7 @@ export function createProfileOperations(coreApi: CoreApi) {
     assertNoExcludedKeys(patch);
 
     try {
-      const response = await coreApi.makeApiRequest(`/api/v1/users/${userId}`, {
+      const response = await coreApi.makeApiRequest(`/api/v1/users/${encodeURIComponent(userId)}`, {
         method: 'POST',
         body: { profile: patch },
         reason: 'Update user profile attributes',

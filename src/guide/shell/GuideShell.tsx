@@ -46,7 +46,7 @@ const GuideShell: React.FC<GuideShellProps> = ({ chapter, children }) => {
         data-guide-overture={overture || undefined}
       >
         <p className="px-6 pt-5 text-sm text-neutral-600 lg:hidden">
-          <span className="font-semibold text-neutral-900">Okta Unbound</span> user guide
+          <span className="font-semibold text-neutral-900">Unbound for Okta</span> user guide
         </p>
         <div className="lg:flex lg:items-start">
           <div className="lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:shrink-0">

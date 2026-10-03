@@ -8,7 +8,7 @@ itself:
 - the background service worker on a fresh install (`#/welcome`) and on an
   update that crosses a `major.minor` boundary (`#/roadmap`, decided by
   `src/background/guideOnUpdate.ts`; a patch release opens nothing);
-- the command palette's "Open the user guide" row;
+- the launchpad's "Open the user guide" command (the Panel group, and search);
 - the last row on Home (`src/sidepanel/components/home/GuideLinkRow.tsx`) and
   the concierge's guide invitation.
 
@@ -186,13 +186,26 @@ arrive as they are scrolled to. The kit is `src/guide/show/`:
 the part of the arithmetic that is the guide's rather than the handoff's (which
 part of the film's space a given window sees, how large a film unit may be
 drawn, and where the passage goes under it): the mark as 18 keys, arriving
-as a track that descends the right of the logo's place and is taken up one key
-at a time by the right spoke as the circle rolls, then leaving as a railroad the
-circle sheds from its bottom spoke. `show/keysGeometry.ts` is the arithmetic,
-transcribed from the design handoff in `designDocs/Animation Title`, which is
-the piece's source of truth; its README states the three invariants
-(18 keys always, track pitch equal to the circle's arc pitch, no rotation at
-join or detach) and `keysGeometry.test.ts` pins all three.
+as a track that descends the right of the mark's place and is taken up one key
+at a time by the right spoke as the ring rolls; on the frame the ring closes it
+unfurls into the Unbound U (the panel's ring → U wave); the U slides left and
+the lockup lands beside it, "Unbound" with "for Okta" under it at half size in
+neutral-600; then the U curls back into the ring (the panel's U → ring timing)
+and the ring leaves as a railroad shed from its bottom spoke, taking "for Okta"
+with it, and "Unbound" moves to the middle over the passage.
+
+`show/keysGeometry.ts` is the arithmetic. The roll is transcribed from the
+design handoff in `designDocs/Animation Title`; the U, the ring-slot mapping,
+the polar blend, the key morph and the tween's easings are imported from
+`sidepanel/components/shared/unboundGeometry.ts`, never restated, and scaled
+into the film's 1920x1080 space by one adapter (`toFilm`, factor `UNIT`). Its
+header states four invariants (18 keys always; track pitch equal to the ring's
+arc pitch; no rotation discontinuity at a join, a detach or any hand-over
+between the roll and the tween; the settled pose is the panel's U, scaled) and
+`keysGeometry.test.ts` pins each. **The closed ring is Okta's logo and is
+never held**: it exists for the one frame the arrival hands to the unfurl and
+the one frame the curl hands to the railroad. The still, the settled pose and
+the reduced-motion frame are the U.
 
 Five things about it are guide decisions rather than the handoff's:
 
@@ -201,11 +214,15 @@ Five things about it are guide decisions rather than the handoff's:
   on a token delay. The loop exists only while the card is in view.
 - **Its clock's unit is `--dur-tell`**, read through `readDurToken`, and its
   scenes are whole multiples of one. Arrive is seven, which is what
-  `--guide-overture` already budgets for the overture's assembly.
-- **Its easings are not the `--ease-*` tokens.** Five curves come with the
-  handoff, paired so the roll reads as one object, and they are named in
+  `--guide-overture` already budgets for the overture's assembly. The panel's
+  tween is timed in seconds, and `TELLS_PER_HANDOFF_SECOND` (2, the ratio the
+  shipped 500ms tell draws) is the one conversion: the unfurl is 2.35 tells,
+  the curl 1.3.
+- **Its easings are not the `--ease-*` tokens.** Four curves come with the
+  roll handoff, paired so the roll reads as one object, and they are named in
   `keysGeometry.ts` for the token role each stands in for. This is the same
-  licence `useCountUp` takes.
+  licence `useCountUp` takes. The tween's back-out and smoothstep are the
+  panel's own, imported.
 - **It has a ceiling, and its passage is measured from what it drew.** The
   frame takes the box's proportions so the card fills it, which means everything
   in it is drawn at the box's height over a film frame and grows for as long as
@@ -216,27 +233,26 @@ Five things about it are guide decisions rather than the handoff's:
   `--guide-card-drop`, and the passage is placed from them. Neither is an
   optimisation: the card's box is not its band's box (a width plus an intrinsic
   ratio over-constrains the block insets, so the browser drops `bottom`), and the
-  card's lowest ink is the mark rather than the sentence, by about three times.
-  Place the passage at a constant `rem` below the band's own `50%`, as it once
-  was, and it lands on the mark at every wide size and on the sentence too past
-  about 1150px of band height. The card also takes a `max-height` of the room its
+  card's lowest ink is the U's bowl rather than the lockup. Place the passage at
+  a constant `rem` below the band's own `50%`, as it once was, and it lands on
+  the mark at every wide size. The card also takes a `max-height` of the room its
   insets ask for, or it cannot be shorter than the window is wide and pushes its
   own passage off a short screen.
 
-- **It is a wide screen treatment**, shown from `64rem`. Its composition is a
-  logo with the sentence beside it in a landscape frame, which a phone cannot
+- **It is a wide screen treatment**, shown from `64rem`. Its composition is the
+  mark with the lockup beside it in a landscape frame, which a phone cannot
   hold at a legible size; narrow, the heading is plain display type, and the
   mark stands above it (below).
 
-Every no-motion path lands on the settled logo with the sentence beside it, and
-so does the first paint where nothing is going to move, so the still is the
+Every no-motion path lands on the settled U with the lockup beside it, and so
+does the first paint where nothing is going to move, so the still is the
 finished picture.
 
 **Where a clock is coming, the first frame is the run's first pose, not the
 still.** A clock driven piece has two right first frames and which one it is
 depends on whether the clock will run at all, so `motion.willAnimate` is that
 one answer and a layout effect paints from it, before the browser paints
-anything. Painting the still in both cases is what made the overture's logo
+anything. Painting the still in both cases is what made the overture's mark
 arrive whole and then vanish to build itself; painting nothing at all leaves a
 frame of untransformed markup, which for these two is eighteen keys stacked at
 the glyph's origin. Scrolling away mid run returns to that first pose rather
@@ -245,11 +261,12 @@ pose belongs to the layout effect.
 
 **Narrow gets the mark, not nothing.** `show/KeysMark.tsx` is shown below
 `64rem` and hidden from it, directly opposite the card, and it draws the
-arrival alone at the centre the logo settles on: `arrivalAt`, which is the
-card's own first scene with `centreAt` taken out. Same sweep, same cue, same
-easing, pinned once in `keysGeometry.test.ts` — one object at two aspect
-ratios, not two animations. What portrait drops is everything the sentence
-needed: the slide left, the wordmark, and the railroad that cleared the stage.
+arrival and the unfurl into the U at the centre the mark settles on:
+`arrivalAt`, which is the card's own first two scenes with `centreAt` taken
+out. Same sweep, same cue, same easing, same wave, pinned once in
+`keysGeometry.test.ts` — one object at two aspect ratios, not two animations.
+What portrait drops is everything the lockup needed: the slide left, the words,
+and the railroad that cleared the stage.
 
 Two rules hold it there:
 
@@ -309,8 +326,11 @@ as a screenshot where the page means "this is the thing". Two cases earn it:
 
 1. the show's lit stage, which is the product held up to be looked at; and
 2. a scene whose frame does work a bare column cannot: a `Modal` opened inside
-   needs a containing block to be centred in (`contain: layout`), and the
-   command palette is an overlay that needs something to overlay.
+   needs a containing block to be centred in (`contain: layout`).
+
+The launchpad does not earn one: it is positioned inside the panel top it
+overlays, so a frame showing it open gives it a floor tall enough to open into
+(`parts/panelTop`) and no box.
 
 Everywhere else the fixture stands bare on the page at the panel's own width,
 with the marker gutter kept so the numbered dots still land beside it.
@@ -401,7 +421,7 @@ once declared only inside the wide query, and a rule outside that query reading
 an undefined length is a dropped declaration, not a smaller gap.
 
 A frame never has to be scrolled through either. It keeps its own honest
-height (a palette overlay really is 1120px tall) and `FitBox` scales it down
+height (a scene with an open modal really is that tall) and `FitBox` scales it down
 to the room its band has (`useFitToView` writes `--guide-fit`), so a reader
 reaches the rest of the product without moving inside the frame. The scale is a transform, so the frame's measured height never
 moves and the fit cannot feed back on itself; below half size the frame
@@ -423,7 +443,7 @@ their still at once.
 | Chapter   | Beats                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | welcome   | no frame, three screens: a greeting the reader lands on · the title card, which plays when it is scrolled to (`show/KeysTitle.tsx`, or `show/KeysMark.tsx` narrow) · then the contents alone, the dock's own rows drawn at 1.4x, landing one at a time · scroll off that screen and every row travels to the rail as one formation, glyph pivoting on glyph, while the row it left leaves the page on the same frame (`Dock.formFromRail`); the dock's chrome arrives once they land |
-| home      | the concierge greets Priya's page · her three `RecommendationCard`s land · the Compare card fills the Ask sentence and the picker opens on a pin and a recent · Amara is chosen and the run is priced · the answer lists the gap, Then chips under it                                                                                                                                                                                                                                |
+| home      | the concierge greets Priya's page · her three `RecommendationCard`s land · the Access card fills the Ask sentence and the app blank drops its list on a recent app · GitHub Enterprise is chosen and the run is priced · the answer says no and ends on the clause she fails, Then chips under it                                                                                                                                                                                    |
 | users     | "Ama" types into `UserSearchBar` · hits cascade in `UserSearchResults` · four `GroupMembershipRow`s land · the ambiguous VPN row opens, both candidate rules visible                                                                                                                                                                                                                                                                                                                 |
 | groups    | three group rows · the Engineering row expands its preview · `GroupOverviewPane` rises · `MemberSourceMeter` wipes in and the sum line counts                                                                                                                                                                                                                                                                                                                                        |
 | apps      | inventory rows land · a `GroupAppRow` expands its push mapping · four `UserAppRow`s land with their source chips                                                                                                                                                                                                                                                                                                                                                                     |
@@ -432,7 +452,7 @@ their still at once.
 | export    | `EntityPicker` · the filter types into `ExportFilterBox` and the match count counts up · two columns tick on in `ColumnPicker` · `ExportPreviewTable` rises                                                                                                                                                                                                                                                                                                                          |
 | history   | three rows · the profile row expands · `AuditLogUndoModal` opens · `ActivityBarView` progresses 35% to 100%, every figure counted together                                                                                                                                                                                                                                                                                                                                           |
 | selection | "Nothing ticked" · four users and a group tick in, `SelectionPane` rows cascade, the summary counts per kind · `VerbList` rises · `VerbRunner` confirm with its preflight lines cascading                                                                                                                                                                                                                                                                                            |
-| palette   | closed panel with the rail · `TabJumpPalette` opens · `entityMode` searching · results cascade with their section meta                                                                                                                                                                                                                                                                                                                                                               |
+| launchpad | Home under the panel top · `Launchpad` opens over it on Go to · three letters in the field, the searching line holds · result groups cascade, each heading counting its rows                                                                                                                                                                                                                                                                                                         |
 | roadmap   | type only: headline · status pills count in · entries cascade                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Status vocabulary
@@ -466,8 +486,9 @@ read by `src/sidepanel/hooks/useFirstRun.ts`, because they record two
 different acts:
 
 - **The greeting played** (`src/shared/storage/greetingStore.ts`) — the
-  panel's act. The typed show plays the first time Home is on screen, and the
-  flag is written when it ends or is skipped (ADR-0012).
+  panel's act. The first-run show — the panel top's intro, then the typed
+  greeting the first time Home is on screen after it — plays once, and the flag
+  is written when the greeting ends or is skipped (ADR-0012).
 - **The invitation answered** (`src/shared/storage/welcomeStore.ts`, the key
   the old welcome screen wrote, so an earlier dismissal carries over) — the
   reader's act. The invitation to the guide stays on Home until its own
@@ -475,8 +496,9 @@ different acts:
   connecting to an org does not count.
 - **Three-valued.** Each flag is `unknown` until its storage read lands, and
   Home renders no greeting in that window, so nothing flashes on a guess.
-- **Palette reset.** The "Replay the welcome" command clears both flags and
-  switches to Home, where the show plays again and the invitation returns.
+- **Replay.** The launchpad's "Replay the welcome" command clears both flags and
+  switches to Home, where the show — intro, then greeting — plays again and the
+  invitation returns.
 
 ## Links
 

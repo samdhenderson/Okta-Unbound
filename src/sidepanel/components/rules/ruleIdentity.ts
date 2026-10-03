@@ -3,17 +3,17 @@
  * @description Turns a group rule into the header's identity descriptor.
  *
  * The third per-entity builder, beside `groupIdentity` and `userIdentity`: a
- * `FormattedRule` in, plain data out, no JSX and no `oktaOrigin`, so the badge
+ * `FormattedRule` in, plain data out, no JSX and no `oktaOrigin`, so the status word
  * choice, the pluralisation and the omission rules are testable without
  * rendering.
  *
- * **Only `ACTIVE` is a quiet dot; the other two take the badge.** A paused rule
- * is not `danger`, but it is the fact a reader most needs off the header, so it
- * takes `warning`. `INVALID` is what the `danger` reservation was written for,
- * and is why this is a switch rather than an `isPaused = status !== 'ACTIVE'`
- * flag (D-085) — that flag gave a rule Okta can no longer evaluate the
- * **Paused** badge, asserting a decision no admin made. The word and treatment
- * come from {@link shared/ruleUtils.ruleStatusBadge}.
+ * **The status is a labelled `Status` fact, always.** `ACTIVE` reads `Active`
+ * in `success`; a paused rule is not `danger`, but it is the fact a reader most
+ * needs off the header, so it reads `Paused` in `warning`; `INVALID` takes the
+ * shared word and the `danger` treatment from
+ * {@link shared/ruleUtils.ruleStatusBadge}. A switch rather than an
+ * `isPaused = status !== 'ACTIVE'` flag (D-085) — that flag gave a rule Okta can
+ * no longer evaluate the **Paused** word, asserting a decision no admin made.
  *
  * **There is no `link`.** Okta's Admin Console has no per-rule route, and a fact
  * the builder cannot answer is omitted rather than approximated. The generic
@@ -29,27 +29,24 @@ import type {
 import { getRelativeTime } from '../../../shared/utils/dateFormat';
 
 /**
- * The header's trailing badge for a rule's status, or `undefined` when the
- * status belongs in the identity row instead.
+ * The `Status` fact for a rule.
  *
  * Exhaustive over the status union on purpose: a fourth Okta status becomes a
  * compile error here rather than inheriting a ternary's default arm (D-085).
  *
  * @param status - The rule's status exactly as Okta reported it.
- * @returns The badge to render beside the title, or `undefined` for `ACTIVE`.
+ * @returns The labelled status fact for the identity row.
  */
-function statusBadge(
-  status: FormattedRule['status'],
-): NonNullable<EntityIdentityDescriptor['badge']> | undefined {
+function statusFact(status: FormattedRule['status']): Extract<IdentityFact, { kind: 'status' }> {
   switch (status) {
     case 'ACTIVE':
-      return undefined;
+      return { kind: 'status', label: 'Status', variant: 'success', text: 'Active' };
     case 'INACTIVE':
-      return { text: 'Paused', variant: 'warning' };
+      return { kind: 'status', label: 'Status', variant: 'warning', text: 'Paused' };
     case 'INVALID': {
       // One source for the word and the treatment, shared with RuleCard's mark.
       const { text, variant } = ruleStatusBadge('INVALID');
-      return { text, variant };
+      return { kind: 'status', label: 'Status', variant, text };
     }
   }
 }
@@ -83,15 +80,10 @@ const metric = (
  * @returns The descriptor `PageHeader` renders through `EntityIdentity`.
  */
 export function ruleIdentity(rule: FormattedRule): EntityIdentityDescriptor {
-  const badge = statusBadge(rule.status);
-
-  const identityRow: IdentityRow = [];
-  // An active rule states so quietly in the row; a rule that is not in force takes the
-  // header badge above and is not repeated here.
-  if (!badge) {
-    identityRow.push({ kind: 'status', variant: 'success', text: 'Active' });
-  }
-  identityRow.push({ kind: 'id', value: rule.id, copyLabel: `Copy rule id ${rule.id}` });
+  const identityRow: IdentityRow = [
+    statusFact(rule.status),
+    { kind: 'id', value: rule.id, copyLabel: `Copy rule id ${rule.id}` },
+  ];
 
   const counts: IdentityRow = [];
   if (rule.groupIds.length > 0) {
@@ -124,14 +116,13 @@ export function ruleIdentity(rule: FormattedRule): EntityIdentityDescriptor {
   // the null gates the fact, not merely the presence of the field.
   const timestamps: IdentityRow = [];
   const updated = getRelativeTime(rule.lastUpdated);
-  if (updated) timestamps.push({ kind: 'text', icon: 'clock', text: `Updated ${updated}` });
+  if (updated) timestamps.push({ kind: 'text', icon: 'clock', label: 'Updated', text: updated });
   const created = getRelativeTime(rule.created);
-  if (created) timestamps.push({ kind: 'text', text: `Created ${created}` });
+  if (created) timestamps.push({ kind: 'text', label: 'Created', text: created });
 
   return {
     key: rule.id,
     name: rule.name,
-    badge,
     rows: [identityRow, counts, timestamps],
   };
 }

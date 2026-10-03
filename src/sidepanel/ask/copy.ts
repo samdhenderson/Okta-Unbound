@@ -18,6 +18,7 @@ import {
 } from '../components/members/memberAnalytics';
 import type {
   AccessAnswer,
+  AccessWithheldReason,
   AccessPath,
   BuildAnswer,
   BuildWithheldReason,
@@ -131,6 +132,13 @@ const SLOT_CHOICE: Readonly<Record<SlotId, string>> = {
 };
 
 /**
+ * The Pin card's "how" line.
+ *
+ * @param cost - {@link PIN_COST}, as {@link costSentence} words it.
+ */
+export const pinHowText = (cost: string): string => `Keeps it on Home until you unpin it. ${cost}`;
+
+/**
  * A recommendation card's "how" line. A card ready to run states what it will
  * spend; one that lands on an open slot states what is left to choose — a
  * cost quoted from half a question would understate the whole.
@@ -150,6 +158,7 @@ export function cardHowText(prefill: AskPrefill, cost: string): string {
 }
 
 const STEP_LABEL: Readonly<Record<AskProgress['step'], string>> = {
+  assignment: 'Reading the app assignment',
   'user-groups': 'Reading group memberships',
   'user-apps': 'Reading app assignments',
   'app-groups': 'Reading the app’s assigned groups',
@@ -244,20 +253,39 @@ export function compareText(answer: CompareAnswer): { headline: string; lines: s
   return { headline, lines };
 }
 
+/** Why an Access answer is withheld, as its headline. */
+const ACCESS_WITHHELD: Readonly<
+  Record<AccessWithheldReason, (user: EntityRef, app: EntityRef) => string>
+> = {
+  'assignment-unread': (user, app) =>
+    `Not answered: ${user.name}’s assignment to ${app.name} couldn’t be read.`,
+  'assignment-contradicts-groups': (user, app) =>
+    `Not answered: Okta reports no assignment of ${app.name} to ${user.name}, yet ${user.name} is in a group ${app.name} is assigned to.`,
+  'app-groups-incomplete': (_user, app) =>
+    `Not answered: ${app.name}’s assigned groups didn’t finish loading, so not every way in is known.`,
+};
+
+/** The yes answer's second ways in: each other granting group the user holds. */
+function alsoViaLines(user: EntityRef, app: EntityRef, alsoVia: EntityRef[] | null): string[] {
+  if (alsoVia === null) {
+    return [`Whether a group also grants ${app.name} wasn’t checked: a group list didn’t load.`];
+  }
+  return alsoVia.map(
+    (group) => `${user.name} is also a member of ${group.name}, which is assigned ${app.name}.`,
+  );
+}
+
 /** An Access answer as a headline and the lines beneath it. */
 export function accessText(answer: AccessAnswer): { headline: string; lines: string[] } {
   const { user, app, outcome } = answer;
   switch (outcome.kind) {
     case 'yes':
-      return { headline: `Yes. ${grantText(user, app, outcome.grant)}`, lines: [] };
-    case 'withheld':
       return {
-        headline:
-          outcome.reason === 'user-apps-incomplete'
-            ? `Not answered: ${user.name}’s app list didn’t finish loading, so a missing app proves nothing.`
-            : `Not answered: ${app.name}’s assigned groups didn’t finish loading, so not every way in is known.`,
-        lines: [],
+        headline: `Yes. ${grantText(user, app, outcome.grant)}`,
+        lines: alsoViaLines(user, app, outcome.alsoVia),
       };
+    case 'withheld':
+      return { headline: ACCESS_WITHHELD[outcome.reason](user, app), lines: [] };
     case 'no': {
       const headline = `No. ${user.name} isn’t assigned ${app.name}.`;
       if (outcome.paths.length === 0) {
@@ -405,7 +433,7 @@ export function buildText(answer: BuildAnswer): { headline: string; lines: strin
       answer.completeness !== 'complete' && answer.completeness.partial === 'walk-stopped';
     const headlines: Record<BuildWithheldReason, string> = {
       'unquotable-value':
-        'Not drafted: the value holds a quote or backslash, and this panel can’t confirm how Okta reads those inside a rule.',
+        'Not drafted: the value holds both a single and a double quote, and Okta documents no way to write both inside one rule string.',
       'evaluator-disagrees':
         'Not drafted: this panel’s rule evaluator didn’t read the draft as matching every user the search found.',
       'search-incomplete': stopped

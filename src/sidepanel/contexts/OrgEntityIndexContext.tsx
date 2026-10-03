@@ -34,7 +34,7 @@ export interface OrgEntityIndexProviderProps extends UseOrgEntityIndexSourceOpti
 
 /**
  * Mount the org snapshot index once and publish it. Belongs at the shell, above
- * both the tab panels and the ⌘K palette — they are siblings, so no lower node can
+ * both the tab panels and the launchpad — they are siblings, so no lower node can
  * serve both.
  */
 export const OrgEntityIndexProvider: React.FC<OrgEntityIndexProviderProps> = ({

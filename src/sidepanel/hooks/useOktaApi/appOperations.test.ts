@@ -463,3 +463,28 @@ describe('getAppGroupAssignments', () => {
     );
   });
 });
+
+/**
+ * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * segment, or it addresses a different endpoint than the operation names.
+ */
+describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+  it('encodes the app id on the by-id read, the count probes and the group walk', async () => {
+    const hostile = 'x/lifecycle/deactivate';
+    const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });
+    const ops = createAppOperations(makeCore({ makeApiRequest }));
+
+    await ops.getAppById(hostile);
+    await ops.getAppAssignmentCounts(hostile);
+    await ops.getAppGroupAssignments(hostile);
+
+    const endpoints = makeApiRequest.mock.calls.map(([endpoint]) => endpoint);
+    expect(endpoints[0]).toBe('/api/v1/apps/x%2Flifecycle%2Fdeactivate');
+    // The two count probes run concurrently; their order is not the subject.
+    expect([...endpoints.slice(1, 3)].sort()).toEqual([
+      '/api/v1/apps/x%2Flifecycle%2Fdeactivate/groups?limit=1',
+      '/api/v1/apps/x%2Flifecycle%2Fdeactivate/users?limit=1',
+    ]);
+    expect(endpoints.at(-1)).toBe('/api/v1/apps/x%2Flifecycle%2Fdeactivate/groups?limit=200');
+  });
+});

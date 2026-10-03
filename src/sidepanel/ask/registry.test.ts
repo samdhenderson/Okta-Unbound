@@ -58,9 +58,9 @@ describe('cost', () => {
 
   it('quotes every read Access may make, including the ones only a "no" needs', () => {
     expect(ASK_VERBS.access.cost({ u1: joe, tgt: salesforce }, cold)).toEqual({
-      requests: 1,
+      // The user's assignment to the app, and the user record the rules assess.
+      requests: 2,
       walks: [
-        { kind: 'app-assignment', count: 1 },
         { kind: 'app-group-assignment', count: 1 },
         { kind: 'user-membership', count: 1 },
         { kind: 'group-rule', count: 1 },
