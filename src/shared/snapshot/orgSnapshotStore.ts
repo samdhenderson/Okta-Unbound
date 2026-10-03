@@ -194,6 +194,57 @@ class OrgSnapshotStore {
   }
 
   /**
+   * Write one walk page: its rows and a patch to the collection's sync
+   * bookkeeping, together in **one** readwrite transaction.
+   *
+   * @param collection - Target collection.
+   * @param origin - Org origin.
+   * @param entities - The page's validated entities keyed by their Okta id; may
+   * be empty, when the page carried no usable row but its cursor still moves.
+   * @param now - Epoch millis stamped onto each row (the walk's mark).
+   * @param patch - Meta fields to change, merged as {@link patchMeta} merges.
+   * @remarks The rows and the resume point land or fail together, so a cursor
+   * can never point past rows that were not stored, and a page costs one
+   * transaction instead of a row write plus a separate meta read and write.
+   */
+  async writePage<T>(
+    collection: SnapshotCollection,
+    origin: string,
+    entities: ReadonlyArray<{ id: string; entity: T }>,
+    now: number,
+    patch: Partial<Omit<SyncMeta, 'origin' | 'collection'>>,
+  ): Promise<void> {
+    try {
+      const db = await this.getDB();
+      const tx = db.transaction([collection, META_STORE], 'readwrite');
+      const rows = tx.objectStore(collection);
+      const meta = tx.objectStore(META_STORE);
+      const metaKey: MetaKey = [origin, collection];
+      await Promise.all([
+        ...entities.map(({ id, entity }) =>
+          rows.put({ origin, id, entity, syncedAt: now } as SnapshotRecord),
+        ),
+        meta.get(metaKey).then((current) =>
+          meta.put({
+            ...(current ?? emptySyncMeta(origin, collection)),
+            ...patch,
+            origin,
+            collection,
+          }),
+        ),
+      ]);
+      await tx.done;
+    } catch (error) {
+      log.error('Failed to write page', {
+        code: 'snapshot_page_write_failed',
+        collection,
+        count: entities.length,
+      });
+      log.debug('Snapshot page write error detail', { reason: errorReason(error) });
+    }
+  }
+
+  /**
    * Drop rows this org no longer has.
    *
    * @param collection - Target collection.
@@ -224,34 +275,49 @@ class OrgSnapshotStore {
   }
 
   /**
-   * Drop every row a completed full walk did not touch.
+   * Drop every row a completed full walk did not touch, and count what is left.
    *
    * @param collection - Target collection.
    * @param origin - Org origin.
    * @param walkStartedAt - The walk's mark; rows stamped earlier are swept.
-   * @returns How many rows were swept.
+   * @returns How many rows were swept, and how many this org still has stored.
+   * On failure nothing is swept and `itemCount` is `null` — unknown, not zero.
    * @remarks The **sweep** half of mark-and-sweep. A full walk returns every row
    * the org still has, so an older `syncedAt` means the row is gone from Okta —
    * which is why a deletion is only ever concluded from a completed full walk.
    *
    * Sweeping by timestamp rather than by a set of seen ids is what makes a
    * **resumed** walk correct: the resumed pages carry the original mark.
+   *
+   * One cursor pass over the `origin` index in one transaction: each row is
+   * either deleted or counted, so the survivors' count costs no second read.
    */
   async sweepStale(
     collection: SnapshotCollection,
     origin: string,
     walkStartedAt: number,
-  ): Promise<number> {
+  ): Promise<{ swept: number; itemCount: number | null }> {
     try {
       const db = await this.getDB();
-      const rows = await db.getAllFromIndex(collection, 'origin', origin);
-      const stale = rows.filter((row) => row.syncedAt < walkStartedAt).map((row) => row.id);
-      await this.deleteIds(collection, origin, stale);
-      return stale.length;
+      const tx = db.transaction(collection, 'readwrite');
+      let swept = 0;
+      let itemCount = 0;
+      let cursor = await tx.store.index('origin').openCursor(origin);
+      while (cursor) {
+        if (cursor.value.syncedAt < walkStartedAt) {
+          await cursor.delete();
+          swept += 1;
+        } else {
+          itemCount += 1;
+        }
+        cursor = await cursor.continue();
+      }
+      await tx.done;
+      return { swept, itemCount };
     } catch (error) {
       log.error('Failed to sweep stale rows', { code: 'snapshot_sweep_failed', collection });
       log.debug('Snapshot sweep error detail', { reason: errorReason(error) });
-      return 0;
+      return { swept: 0, itemCount: null };
     }
   }
 

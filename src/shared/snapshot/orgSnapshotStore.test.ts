@@ -17,7 +17,9 @@ import type { SyncMeta } from './types';
  * hoisted) `vi.mock('idb')` factory can close over it. Keys are the serialized
  * compound key; `control.failAll` lets a test drive the swallow-and-degrade
  * paths. `transaction` is re-wrapped in its own `vi.fn()` because this suite
- * (uniquely among the idb-fake suites) asserts on its call count.
+ * (uniquely among the idb-fake suites) asserts on its call count, and extended
+ * with the multi-store `objectStore(name)` and `origin`-index cursor that the
+ * page write and the sweep use; the shared factory models neither.
  */
 const { fakeDB, tables, control } = await vi.hoisted(async () => {
   const { createFakeIdb } = await import('@/test/factories/idb');
@@ -27,7 +29,51 @@ const { fakeDB, tables, control } = await vi.hoisted(async () => {
     return name === 'syncMeta' ? [row.origin, row.collection] : [row.origin, row.id];
   };
   const { fakeDB: baseDB, tables, control } = createFakeIdb({ primaryKeyOf });
-  const fakeDB = { ...baseDB, transaction: vi.fn(baseDB.transaction) };
+  const keyOf = (key: unknown): string => (Array.isArray(key) ? key.join('::') : String(key));
+  const table = (name: string): Map<string, unknown> => {
+    if (!tables.has(name)) tables.set(name, new Map());
+    return tables.get(name) as Map<string, unknown>;
+  };
+  const guard = (): void => {
+    if (control.failAll) throw new Error('IndexedDB unavailable');
+  };
+  const storeOf = (name: string) => ({
+    ...baseDB.transaction(name).store,
+    get: async (key: unknown) => {
+      guard();
+      return table(name).get(keyOf(key));
+    },
+    index: () => ({
+      openCursor: async (origin: string) => {
+        guard();
+        const entries = [...table(name).entries()].filter(
+          ([, v]) => (v as { origin: string }).origin === origin,
+        );
+        const at = (i: number): unknown =>
+          i >= entries.length
+            ? null
+            : {
+                value: entries[i][1],
+                delete: async () => {
+                  table(name).delete(entries[i][0]);
+                },
+                continue: async () => at(i + 1),
+              };
+        return at(0);
+      },
+    }),
+  });
+  const fakeDB = {
+    ...baseDB,
+    transaction: vi.fn((names: string | string[]) => {
+      guard();
+      return {
+        store: storeOf(Array.isArray(names) ? names[0] : names),
+        objectStore: storeOf,
+        done: Promise.resolve(),
+      };
+    }),
+  };
   return { fakeDB, tables, control };
 });
 
@@ -153,6 +199,74 @@ describe('getIds and deleteIds', () => {
 
     const remaining = await orgSnapshotStore.getCollection<FakeGroup>('groups', ORIGIN);
     expect(remaining.map((g) => g.id).sort()).toEqual(['00g1', '00g3']);
+  });
+});
+
+describe('writePage', () => {
+  it('lands the rows and a merged meta patch in one transaction', async () => {
+    await orgSnapshotStore.patchMeta('groups', ORIGIN, { walkStartedAt: NOW, complete: false });
+    vi.clearAllMocks();
+
+    await orgSnapshotStore.writePage('groups', ORIGIN, groups(['00g1', 'A'], ['00g2', 'B']), NOW, {
+      cursor: '/api/v1/groups?limit=200&after=00g2',
+    });
+
+    // Rows and resume point commit together: a cursor never points past rows
+    // that were not stored.
+    expect(fakeDB.transaction).toHaveBeenCalledTimes(1);
+    expect(fakeDB.transaction).toHaveBeenCalledWith(['groups', 'syncMeta'], 'readwrite');
+    await expect(orgSnapshotStore.countCollection('groups', ORIGIN)).resolves.toBe(2);
+    // Merged, not replaced: the walk's mark survives the cursor patch.
+    expect(await orgSnapshotStore.getMeta('groups', ORIGIN)).toMatchObject({
+      walkStartedAt: NOW,
+      complete: false,
+      cursor: '/api/v1/groups?limit=200&after=00g2',
+    });
+  });
+
+  it('still moves the cursor for a page with no usable rows', async () => {
+    await orgSnapshotStore.writePage('groups', ORIGIN, [], NOW, { cursor: '/next' });
+    expect((await orgSnapshotStore.getMeta('groups', ORIGIN)).cursor).toBe('/next');
+  });
+
+  it('swallows a failed write', async () => {
+    control.failAll = true;
+    await expect(
+      orgSnapshotStore.writePage('groups', ORIGIN, groups(['00g1', 'A']), NOW, { cursor: null }),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('sweepStale', () => {
+  it('drops rows older than the mark and counts the survivors, in one pass', async () => {
+    await orgSnapshotStore.upsertMany('groups', ORIGIN, groups(['00g1', 'Old']), NOW - 1);
+    await orgSnapshotStore.upsertMany('groups', ORIGIN, groups(['00g2', 'A'], ['00g3', 'B']), NOW);
+    // Another org's equally old row is not this walk's to judge.
+    await orgSnapshotStore.upsertMany('groups', OTHER, groups(['00g9', 'Theirs']), NOW - 1);
+    vi.clearAllMocks();
+    const readAll = vi.spyOn(fakeDB, 'getAllFromIndex');
+    const readKeys = vi.spyOn(fakeDB, 'getAllKeysFromIndex');
+
+    const result = await orgSnapshotStore.sweepStale('groups', ORIGIN, NOW);
+
+    expect(result).toEqual({ swept: 1, itemCount: 2 });
+    // One cursor transaction, rather than a full read, a delete transaction and
+    // a second full key read to count what was left.
+    expect(fakeDB.transaction).toHaveBeenCalledTimes(1);
+    expect(readAll).not.toHaveBeenCalled();
+    expect(readKeys).not.toHaveBeenCalled();
+    await expect(orgSnapshotStore.getIds('groups', ORIGIN)).resolves.toEqual(
+      new Set(['00g2', '00g3']),
+    );
+    await expect(orgSnapshotStore.getIds('groups', OTHER)).resolves.toEqual(new Set(['00g9']));
+  });
+
+  it('reports nothing swept and the count as unknown, not zero, when the database fails', async () => {
+    control.failAll = true;
+    await expect(orgSnapshotStore.sweepStale('groups', ORIGIN, NOW)).resolves.toEqual({
+      swept: 0,
+      itemCount: null,
+    });
   });
 });
 

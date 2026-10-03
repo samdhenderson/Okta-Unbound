@@ -64,6 +64,17 @@ Okta tab settles ─► snapshotScheduler ─► snapshotSync ─► ApiSchedule
   carries **counts only** — rows are always re-read from IndexedDB.
 - **Scope is the org origin, never the tab id.** Two Chrome tabs on one org share
   an answer; two orgs never do, including the tab that navigates between them.
+- **A page is announced only after it is stored.** Each full-walk page's rows
+  and its resume cursor land in **one** IndexedDB transaction
+  (`orgSnapshotStore.writePage`), and `snapshotUpdated` fires once that write
+  resolves, so a panel woken by it finds the page; the fetch loop never waits
+  on the write. A completed walk reconciles in one cursor pass over the origin
+  index that sweeps rows older than the walk's mark and counts the survivors.
+- **The app-group fan-out waits on its inputs, not on the whole pass.** Its
+  shards derive from the app inventory, so it starts once the apps walk
+  settles — and waits for groups only when no app reports the push feature and
+  it must fall back to `APP_GROUP` sources. Shards run as a rolling pool of
+  four; each shard's rows and its place in `completedShards` commit together.
 - **Three sync modes** (`shared/snapshot/syncMeta.ts`): a full walk, a delta via
   `search=lastUpdated gt`, and a one-request drift check comparing
   `x-total-count` against the stored count. **A delta is always paired with the

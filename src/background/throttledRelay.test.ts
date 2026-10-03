@@ -4,7 +4,7 @@
  * the latest value, and an urgent value flushes immediately even mid-window.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createThrottledRelay } from './throttledRelay';
+import { createLazyThrottledRelay, createThrottledRelay } from './throttledRelay';
 
 interface Snapshot {
   status: string;
@@ -91,5 +91,53 @@ describe('createThrottledRelay', () => {
     // the 30 raw updates.
     expect(send.mock.calls.length).toBeLessThanOrEqual(3);
     expect(send.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('createLazyThrottledRelay', () => {
+  /** A relay whose value is built on demand from `current`, counting each build. */
+  function makeLazy() {
+    const current: Snapshot = { status: 'processing', queueLength: 10 };
+    const build = vi.fn(() => ({ ...current }));
+    const notify = createLazyThrottledRelay<Snapshot>(build, send, {
+      isUrgent: (previous) => previous.status !== current.status,
+    });
+    return { current, build, notify };
+  }
+
+  it('builds the value only for the sends it actually makes', () => {
+    const { current, build, notify } = makeLazy();
+    notify(); // leading edge: built and sent
+    for (let n = 9; n >= 6; n -= 1) {
+      current.queueLength = n;
+      notify(); // inside the window: marked dirty, never built
+    }
+    expect(build).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(150);
+
+    // One trailing build, carrying the state as it stands at the flush.
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith({ status: 'processing', queueLength: 6 });
+  });
+
+  it('builds and sends at once when the cheap urgency check says so', () => {
+    const { current, build, notify } = makeLazy();
+    notify();
+    current.status = 'cooldown';
+    notify();
+
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith({ status: 'cooldown', queueLength: 10 });
+    vi.advanceTimersByTime(300);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('builds nothing when a window closes with nothing pending', () => {
+    const { build, notify } = makeLazy();
+    notify();
+    vi.advanceTimersByTime(300);
+    expect(build).toHaveBeenCalledTimes(1);
   });
 });

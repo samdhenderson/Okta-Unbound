@@ -103,12 +103,23 @@ is **refused, never clamped**.
 `maxConcurrentPerBucket: 4`, `maxConcurrent: 10`, with `0 <
 maxConcurrentPerBucket < maxConcurrent` enforced at construction, and
 `SHARD_CONCURRENCY` (`shared/snapshot/snapshotSync.ts`) tracking the per-bucket
-number. The cap keys on `bucketOf(endpoint)` **unconditionally**, unlike the
+number. The fan-out fills those seats as a **rolling pool** (`runBatch` at
+concurrency 4, passed explicitly — its default is 5), never lockstep batches: a
+slow shard holds one seat, not the three beside it. The cap keys on `bucketOf(endpoint)` **unconditionally**, unlike the
 gate: the gate's question is budget, which an unobserved family cannot answer,
 and the cap's is seats. A bucket at its cap returns `'gated'`, so `drainQueue`
 tries the next request rather than ending the pass. An observed bucket is
 charged its own in-flight count at the soft gate, while the backstop keeps the
 pessimistic whole-`activeRequests` charge.
+
+**The relayed state is built lazily.** `notifyStateChange` fires on every
+dispatch, settle and status move; the background relays through
+`onStateDirty` and `createLazyThrottledRelay` (`background/throttledRelay.ts`),
+which builds `getState()` and `getMetrics()` only for the sends it makes — the
+leading edge, a status change (compared via the cheap `getStatus()`), and one
+trailing flush per 150ms window. A change the window coalesces away costs no
+snapshot. `onStateChange`, which hands every listener a built state, is for a
+listener that needs every one.
 
 **The same charge governs the settle path.** A response's headers arm that
 response's bucket, so `shouldEnterCooldown` charges that bucket's in-flight count

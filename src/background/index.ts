@@ -14,11 +14,10 @@
 import { auditStore } from '../shared/storage/auditStore';
 import { ApiScheduler } from '../shared/scheduler/apiScheduler';
 import { TabStateManager } from '../shared/tabState/tabStateManager';
-import type { SchedulerState } from '../shared/scheduler/types';
 import type { SchedulerStateChangedMessage, UpdateOperationPlanMessage } from '../shared/types';
 import { createLogger } from '../shared/utils/logger';
 import { isOktaUrl } from '../shared/utils/oktaUrl';
-import { createThrottledRelay } from './throttledRelay';
+import { createLazyThrottledRelay } from './throttledRelay';
 import { reinjectContentScripts } from './reinjectContentScripts';
 import { syncSnapshot } from './snapshotBridge';
 import { ensureRateLimitThreshold } from './rateLimitThreshold';
@@ -53,23 +52,24 @@ log.info('Global API scheduler initialized');
 
 // Throttled so a burst of settled requests cannot flood the runtime messaging
 // channel: status transitions flush immediately, volume-only changes (queue
-// length, metrics counters) coalesce into one trailing send per window.
-const relaySchedulerState = createThrottledRelay<SchedulerStateChangedMessage>(
+// length, metrics counters) coalesce into one trailing send per window. Lazy, so
+// the state and metrics snapshots are built only for the sends that happen,
+// not for every change the window coalesces away.
+const relaySchedulerState = createLazyThrottledRelay<SchedulerStateChangedMessage>(
+  () => ({
+    action: 'schedulerStateChanged',
+    state: globalScheduler.getState(),
+    metrics: globalScheduler.getMetrics(),
+  }),
   (message) => {
     chrome.runtime.sendMessage(message).catch(() => {
       // No listeners when the side panel is closed.
     });
   },
-  { isUrgent: (previous, next) => previous.state.status !== next.state.status },
+  { isUrgent: (previous) => previous.state.status !== globalScheduler.getStatus() },
 );
 
-globalScheduler.onStateChange((state: SchedulerState) => {
-  relaySchedulerState({
-    action: 'schedulerStateChanged',
-    state,
-    metrics: globalScheduler.getMetrics(),
-  });
-});
+globalScheduler.onStateDirty(relaySchedulerState);
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOWED_PRIORITIES = new Set(['interactive', 'high', 'normal', 'low']);

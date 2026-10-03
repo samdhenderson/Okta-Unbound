@@ -56,4 +56,20 @@ describe('ApiScheduler state-change notifications', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(listener).not.toHaveBeenCalled();
   });
+
+  it('tells a dirty listener of every change without building the state for it', async () => {
+    sendMessage.mockResolvedValue({ success: true, data: 'ok' });
+    scheduler = new ApiScheduler();
+    const getState = vi.spyOn(scheduler, 'getState');
+    const dirty = vi.fn();
+    scheduler.onStateDirty(dirty);
+
+    await scheduler.scheduleRequest('/api/v1/users/me', 'GET', undefined, 1);
+    await vi.waitFor(() => expect(scheduler.getStatus()).toBe('idle'));
+
+    // Notified, and the idle transition among them, but no snapshot was built:
+    // the relay builds one only for the sends its throttle lets through.
+    expect(dirty.mock.calls.length).toBeGreaterThan(0);
+    expect(getState).not.toHaveBeenCalled();
+  });
 });

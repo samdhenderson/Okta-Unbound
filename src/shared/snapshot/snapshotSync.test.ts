@@ -57,19 +57,46 @@ const { fakeDB, tables, control } = vi.hoisted(() => {
         .filter((v) => (v as SnapshotRecord).origin === origin)
         .map((v) => primaryKey(name, v));
     }),
-    transaction: vi.fn((name: string) => {
+    // Single- or multi-store, like `idb`'s: `store` is the first named store,
+    // `objectStore(name)` any of them, and the `origin` index opens a cursor.
+    transaction: vi.fn((names: string | string[]) => {
       guard();
-      return {
-        store: {
-          put: async (value: unknown) => {
-            guard();
-            table(name).set(keyOf(primaryKey(name, value)), value);
-          },
-          delete: async (key: unknown) => {
-            guard();
-            table(name).delete(keyOf(key));
-          },
+      const storeOf = (name: string) => ({
+        get: async (key: unknown) => {
+          guard();
+          return table(name).get(keyOf(key));
         },
+        put: async (value: unknown) => {
+          guard();
+          table(name).set(keyOf(primaryKey(name, value)), value);
+        },
+        delete: async (key: unknown) => {
+          guard();
+          table(name).delete(keyOf(key));
+        },
+        index: () => ({
+          openCursor: async (origin: string) => {
+            guard();
+            const entries = [...table(name).entries()].filter(
+              ([, v]) => (v as SnapshotRecord).origin === origin,
+            );
+            const at = (i: number): unknown =>
+              i >= entries.length
+                ? null
+                : {
+                    value: entries[i][1],
+                    delete: async () => {
+                      table(name).delete(entries[i][0]);
+                    },
+                    continue: async () => at(i + 1),
+                  };
+            return at(0);
+          },
+        }),
+      });
+      return {
+        store: storeOf(Array.isArray(names) ? names[0] : names),
+        objectStore: storeOf,
         done: Promise.resolve(),
       };
     }),
@@ -201,6 +228,63 @@ describe('a completed full walk', () => {
       ['groups', 1],
       ['groups', 2],
     ]);
+  });
+
+  it('announces a page only once its rows are readable from the store', async () => {
+    const page2 = '/api/v1/groups?limit=200&after=cur1';
+    const { request } = scriptedRequest({
+      [GROUPS_SPEC.firstUrl]: {
+        success: true,
+        data: [group('00g1', 'Eng')],
+        headers: linkTo(page2),
+      },
+      [`${page2}&expand=stats&expand=app`]: {
+        success: true,
+        data: [group('00g2', 'Sales')],
+        headers: {},
+      },
+    });
+    // What a reader woken by the broadcast would find in the store at that moment.
+    const storedAtAnnounce: number[] = [];
+    const onPage = vi.fn(() => {
+      storedAtAnnounce.push(tables.get('groups')?.size ?? 0);
+    });
+
+    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW, onPage });
+
+    // A broadcast that outruns its write sends the panel to re-read a store that
+    // does not have the page yet, and it paints one page behind.
+    expect(storedAtAnnounce).toEqual([1, 2]);
+  });
+
+  it('writes each page and its resume point in one transaction, and reconciles in one pass', async () => {
+    const page2 = '/api/v1/groups?limit=200&after=cur1';
+    const { request } = scriptedRequest({
+      [GROUPS_SPEC.firstUrl]: {
+        success: true,
+        data: [group('00g1', 'Eng')],
+        headers: linkTo(page2),
+      },
+      [`${page2}&expand=stats&expand=app`]: {
+        success: true,
+        data: [group('00g2', 'Sales')],
+        headers: {},
+      },
+    });
+
+    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+
+    // Two pages: one transaction each, carrying the rows and the cursor together,
+    // plus one cursor pass that sweeps and counts. The only standalone meta
+    // round-trips left are the walk's opening read, its start mark and its
+    // completion stamp.
+    expect(fakeDB.transaction).toHaveBeenCalledTimes(3);
+    expect(fakeDB.get).toHaveBeenCalledTimes(3);
+    expect(fakeDB.put).toHaveBeenCalledTimes(2);
+    expect(fakeDB.getAllFromIndex).not.toHaveBeenCalled();
+    expect(fakeDB.getAllKeysFromIndex).not.toHaveBeenCalled();
+    const meta = await orgSnapshotStore.getMeta('groups', ORIGIN);
+    expect(meta).toMatchObject({ complete: true, itemCount: 2, cursor: null });
   });
 
   it('advances the watermark to the newest lastUpdated it saw, whatever the page order', async () => {
@@ -494,6 +578,91 @@ describe('syncOrg', () => {
     await expect(orgSnapshotStore.getIds('appGroups', ORIGIN)).resolves.toEqual(
       new Set(['0oaA::00g1']),
     );
+  });
+
+  it('starts the fan-out as soon as the app inventory lands, without waiting on groups', async () => {
+    const urls: string[] = [];
+    let releaseGroups: () => void = () => {};
+    const groupsHeld = new Promise<void>((resolve) => {
+      releaseGroups = resolve;
+    });
+    const request: PageRequest = async (url) => {
+      urls.push(url);
+      if (url === GROUPS_SPEC.firstUrl) {
+        await groupsHeld;
+        return { success: true, data: [group('00g1', 'Eng')], headers: {} };
+      }
+      if (url === APPS_SPEC.firstUrl) {
+        return {
+          success: true,
+          data: [{ id: '0oaA', label: 'Payroll', features: ['GROUP_PUSH'] }],
+          headers: {},
+        };
+      }
+      if (url.startsWith('/api/v1/apps/0oaA/groups')) {
+        return { success: true, data: [{ id: '00g1' }], headers: {} };
+      }
+      return { success: true, data: [], headers: {} };
+    };
+
+    const running = syncOrg({ origin: ORIGIN, request, now: NOW });
+    // The apps answered with a push-enabled app, so the shard set is known; a
+    // groups walk still in flight has nothing to add to it.
+    await vi.waitFor(() => expect(urls).toContain('/api/v1/apps/0oaA/groups?limit=200'));
+    releaseGroups();
+
+    const outcomes = await running;
+    // The outcome order callers read is unchanged: independent first.
+    expect(outcomes.map((o) => [o.collection, o.complete])).toEqual([
+      ['groups', true],
+      ['rules', true],
+      ['apps', true],
+      ['appGroups', true],
+    ]);
+  });
+
+  it('waits for the groups walk only when it must derive the fan-out from groups', async () => {
+    const urls: string[] = [];
+    let releaseGroups: () => void = () => {};
+    const groupsHeld = new Promise<void>((resolve) => {
+      releaseGroups = resolve;
+    });
+    const appGroup = {
+      ...group('00gAPP', 'Pushed'),
+      type: 'APP_GROUP',
+      source: { id: '0oaS' },
+    };
+    const request: PageRequest = async (url) => {
+      urls.push(url);
+      if (url === GROUPS_SPEC.firstUrl) {
+        await groupsHeld;
+        return { success: true, data: [appGroup], headers: {} };
+      }
+      if (url === APPS_SPEC.firstUrl) {
+        // No app reports the push feature, so the app set comes from the groups.
+        return { success: true, data: [{ id: '0oaS', label: 'Source' }], headers: {} };
+      }
+      if (url.startsWith('/api/v1/apps/0oaS/groups')) {
+        return { success: true, data: [{ id: '00gAPP' }], headers: {} };
+      }
+      return { success: true, data: [], headers: {} };
+    };
+
+    const running = syncOrg({ origin: ORIGIN, request, now: NOW });
+    await vi.waitFor(() => expect(urls).toContain(RULES_SPEC.firstUrl));
+    await vi.waitFor(() => expect(urls).toContain(APPS_SPEC.firstUrl));
+    // Let everything not blocked on groups run to quiescence.
+    for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(urls.some((url) => url.startsWith('/api/v1/apps/0oaS/groups'))).toBe(false);
+
+    releaseGroups();
+    const outcomes = await running;
+
+    expect(urls).toContain('/api/v1/apps/0oaS/groups?limit=200');
+    expect(outcomes.find((o) => o.collection === 'appGroups')).toMatchObject({
+      complete: true,
+      written: 1,
+    });
   });
 
   it('retries rather than recording an empty fan-out when the inventory is cold', async () => {
@@ -960,6 +1129,59 @@ describe('a sharded walk', () => {
 
     expect(outcome).toMatchObject({ complete: true, written: 2, swept: 0 });
     await expect(storedShardKeys()).resolves.toEqual(['0oaA::00g1', '0oaB::00g1']);
+  });
+
+  it('keeps four listings in flight while one shard is slow, rather than waiting on it', async () => {
+    const ids = ['0oa1', '0oa2', '0oa3', '0oa4', '0oa5', '0oa6', '0oa7'];
+    const urls: string[] = [];
+    let active = 0;
+    let peak = 0;
+    let releaseSlow: () => void = () => {};
+    const slowHeld = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    const request: PageRequest = async (url) => {
+      urls.push(url);
+      active += 1;
+      peak = Math.max(peak, active);
+      if (url === shardUrl('0oa1')) await slowHeld;
+      else await new Promise((resolve) => setTimeout(resolve, 0));
+      active -= 1;
+      return { success: true, data: [{ id: '00g1' }], headers: {} };
+    };
+
+    const running = runShardedWalk(shardedSpec(ids), { origin: ORIGIN, request, now: NOW });
+    // Lockstep batches would hold shards 5–7 behind the slow first one; a rolling
+    // pool refills each seat as it frees.
+    await vi.waitFor(() => expect(urls).toContain(shardUrl('0oa7')));
+    releaseSlow();
+
+    const outcome = await running;
+    expect(peak).toBe(4);
+    expect(outcome).toMatchObject({ complete: true, written: 7 });
+  });
+
+  it('announces each shard only once its rows are readable from the store', async () => {
+    const { request } = scriptedRequest({
+      [shardUrl('0oaA')]: { success: true, data: [{ id: '00g1' }], headers: {} },
+      [shardUrl('0oaB')]: { success: true, data: [{ id: '00g2' }], headers: {} },
+    });
+    const announced: Array<[number, number]> = [];
+    const onPage = vi.fn((_collection: string, written: number) => {
+      announced.push([written, tables.get('apps')?.size ?? 0]);
+    });
+
+    await runShardedWalk(shardedSpec(['0oaA', '0oaB']), {
+      origin: ORIGIN,
+      request,
+      now: NOW,
+      onPage,
+    });
+
+    // Every announcement's count is already in the store when it is made.
+    expect(announced.length).toBeGreaterThan(0);
+    for (const [written, stored] of announced) expect(stored).toBe(written);
+    expect(announced.at(-1)).toEqual([2, 2]);
   });
 
   it('sweeps nothing and stays incomplete when a shard fails', async () => {

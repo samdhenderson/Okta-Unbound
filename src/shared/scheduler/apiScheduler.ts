@@ -179,6 +179,7 @@ export class ApiScheduler {
 
   private lastError: string | null = null;
   private stateListeners: Set<(state: SchedulerState) => void> = new Set();
+  private dirtyListeners: Set<() => void> = new Set();
 
   /**
    * @param config - Partial overrides merged over `DEFAULT_CONFIG`.
@@ -997,6 +998,15 @@ export class ApiScheduler {
     return latest;
   }
 
+  /**
+   * The current status alone — the cheap read a throttled relay compares on
+   * every change, where building {@link getState} would cost a bucket and plan
+   * summary each time.
+   */
+  getStatus(): SchedulerStatus {
+    return this.status;
+  }
+
   /** Snapshot of everything the panel renders about the scheduler. */
   getState(): SchedulerState {
     return {
@@ -1218,8 +1228,31 @@ export class ApiScheduler {
     return () => this.stateListeners.delete(listener);
   }
 
-  /** Push the current state to every listener; a throwing listener is logged. */
+  /**
+   * Subscribe to "the state changed" without being handed it. For a listener
+   * that throttles: it reads {@link getState} only when it actually forwards,
+   * so a change it coalesces away costs no snapshot.
+   *
+   * @returns An unsubscribe function that removes the listener.
+   */
+  onStateDirty(listener: () => void): () => void {
+    this.dirtyListeners.add(listener);
+    return () => this.dirtyListeners.delete(listener);
+  }
+
+  /**
+   * Tell every listener the state changed; a throwing listener is logged. The
+   * state is built only when an {@link onStateChange} listener needs it.
+   */
   private notifyStateChange(): void {
+    this.dirtyListeners.forEach((listener) => {
+      try {
+        listener();
+      } catch (error) {
+        log.error('Error in state listener:', error);
+      }
+    });
+    if (this.stateListeners.size === 0) return;
     const state = this.getState();
     this.stateListeners.forEach((listener) => {
       try {

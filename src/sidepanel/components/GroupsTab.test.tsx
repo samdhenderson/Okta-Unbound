@@ -107,17 +107,40 @@ const { fakeDB, idbTables } = vi.hoisted(() => {
       [...table(name).values()].filter((v) => v.origin === origin),
     getAllKeysFromIndex: async (name: string, _i: string, origin: string) =>
       [...table(name).values()].filter((v) => v.origin === origin).map((v) => pk(name, v)),
-    transaction: (name: string) => ({
-      store: {
+    // Single- or multi-store, as `idb`'s is: a walk page writes its rows and its
+    // sync meta in one transaction, and the sweep walks the `origin` index.
+    transaction: (names: string | string[]) => {
+      const storeOf = (name: string) => ({
+        get: async (key: unknown) => table(name).get(keyOf(key)),
         put: async (value: any) => {
           table(name).set(keyOf(pk(name, value)), value);
         },
         delete: async (key: unknown) => {
           table(name).delete(keyOf(key));
         },
-      },
-      done: Promise.resolve(),
-    }),
+        index: () => ({
+          openCursor: async (origin: string) => {
+            const entries = [...table(name).entries()].filter(([, v]) => v.origin === origin);
+            const at = (i: number): unknown =>
+              i >= entries.length
+                ? null
+                : {
+                    value: entries[i][1],
+                    delete: async () => {
+                      table(name).delete(entries[i][0]);
+                    },
+                    continue: async () => at(i + 1),
+                  };
+            return at(0);
+          },
+        }),
+      });
+      return {
+        store: storeOf(Array.isArray(names) ? names[0] : names),
+        objectStore: storeOf,
+        done: Promise.resolve(),
+      };
+    },
   };
   return { fakeDB, idbTables };
 });

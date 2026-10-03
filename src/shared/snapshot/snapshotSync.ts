@@ -41,6 +41,9 @@ import {
   type SyncMode,
 } from './syncMeta';
 import { SHARD_KEY_SEPARATOR, type SnapshotCollection, type SyncMeta } from './types';
+// Imported last: `APP_GROUPS_SPEC.identify`'s fingerprint hashes its transformed
+// source, which names imports by position.
+import { runBatch } from '../scheduler/runBatch';
 
 const log = createLogger('SnapshotSync');
 
@@ -69,10 +72,21 @@ export interface Shard {
 }
 
 /**
+ * Resolves once this sync run has settled `collection`, so a reader of the
+ * store sees what the run wrote. Resolves at once for a collection the run is
+ * not walking.
+ */
+export type CollectionSettled = (collection: SnapshotCollection) => Promise<void>;
+
+/**
  * Produce the shards to walk for an org. Runs against the snapshot rather than
  * the network wherever it can, so discovering *what to walk* costs no request.
+ *
+ * @param settled - Await a source collection before reading it, and only the
+ * ones the answer actually needs: the fan-out starts as soon as its real inputs
+ * have landed rather than after every other collection.
  */
-export type ShardProvider = (origin: string) => Promise<Shard[]>;
+export type ShardProvider = (origin: string, settled: CollectionSettled) => Promise<Shard[]>;
 
 /** What a collection needs in order to be walked. */
 export interface CollectionSpec<T = unknown> {
@@ -123,10 +137,11 @@ export interface CollectionSpec<T = unknown> {
 }
 
 /**
- * How many shards are walked at once. Matched to the scheduler's
- * `maxConcurrentPerBucket`, not its global `maxConcurrent`: every shard of a
- * fan-out shares one Okta rate-limit bucket, so extra parallelism only queues.
- * Progress is recorded per batch, so an interruption costs at most this many.
+ * How many shards are walked at once, as a rolling pool. Matched to the
+ * scheduler's `maxConcurrentPerBucket`, not its global `maxConcurrent`: every
+ * shard of a fan-out shares one Okta rate-limit bucket, so extra parallelism
+ * only queues. Progress is recorded per shard, so an interruption costs at most
+ * the shards in flight.
  */
 const SHARD_CONCURRENCY = 4;
 
@@ -171,7 +186,10 @@ function identify(row: unknown): { id: string; lastUpdated?: string } | null {
   };
 }
 
-/** Called after each page lands, so a reader can repaint mid-walk. */
+/**
+ * Called after each page's rows are written to the store, so a reader woken by
+ * it can re-read the store and repaint mid-walk.
+ */
 export type PageSink = (collection: SnapshotCollection, totalSoFar: number) => void;
 
 /** Inputs to {@link runFullWalk}. */
@@ -186,13 +204,19 @@ export interface FullWalkOptions {
   onPage?: PageSink;
   /** Skip the cheap modes and walk in full. What the Refresh button means. */
   force?: boolean;
+  /**
+   * Handed to a sharded spec's {@link ShardProvider}. {@link syncOrg} supplies
+   * it for derived collections; absent, the provider reads the store as it
+   * stands.
+   */
+  settled?: CollectionSettled;
 }
 
 /**
  * Walk one collection in full and reconcile the snapshot against it.
  *
  * Each page is validated, written with the walk's mark as its `syncedAt`, and
- * announced through `onPage`. The resume cursor and watermark are persisted per
+ * announced through `onPage` once that write has landed. The resume cursor and watermark are persisted per
  * page, so an interruption loses at most the page in flight.
  *
  * **A deletion is only ever concluded from a walk that completed.** On success
@@ -226,13 +250,17 @@ export async function runFullWalk<T>(
   let written = 0;
 
   // `fetchAllPages` does not await its page callbacks, so the store writes are
-  // chained here. Two `patchMeta` calls in flight are a read-modify-write race
-  // that can lose the cursor, and an unawaited final page would let the sweep
-  // below delete rows still being written.
+  // chained here. Two meta writes in flight are a read-modify-write race that
+  // can lose the cursor, and an unawaited final page would let the sweep below
+  // delete rows still being written.
   let drained: Promise<void> = Promise.resolve();
   const enqueue = (work: () => Promise<unknown>): void => {
     drained = drained.then(() => work()).then(() => undefined);
   };
+
+  // `onPage` and `onCursor` fire back to back for every page, so the page's rows
+  // wait here for its cursor and both land in one transaction.
+  let page: { rows: Array<{ id: string; entity: T }>; totalSoFar: number } | null = null;
 
   try {
     await fetchAllPages<T>(
@@ -259,15 +287,22 @@ export async function runFullWalk<T>(
             identified.map((item) => item.lastUpdated),
           );
           written = totalSoFar;
-
-          enqueue(() => orgSnapshotStore.upsertMany(collection, origin, identified, mark));
-          onPage?.(collection, totalSoFar);
+          page = { rows: identified, totalSoFar };
         },
         onCursor: (nextUrl) => {
           const at = watermark;
-          enqueue(() =>
-            orgSnapshotStore.patchMeta(collection, origin, { cursor: nextUrl, watermark: at }),
-          );
+          const landed = page;
+          page = null;
+          // Announced from inside the queue, once the page's write has landed: a
+          // reader woken by the broadcast re-reads the store, and must find the
+          // page there. The fetch loop itself never waits on the write.
+          enqueue(async () => {
+            await orgSnapshotStore.writePage(collection, origin, landed?.rows ?? [], mark, {
+              cursor: nextUrl,
+              watermark: at,
+            });
+            if (landed) onPage?.(collection, landed.totalSoFar);
+          });
         },
       },
     );
@@ -286,8 +321,7 @@ export async function runFullWalk<T>(
     return { collection, complete: false, written, swept: 0, error: message, status };
   }
 
-  const swept = await orgSnapshotStore.sweepStale(collection, origin, mark);
-  const itemCount = await orgSnapshotStore.countCollection(collection, origin);
+  const { swept, itemCount } = await orgSnapshotStore.sweepStale(collection, origin, mark);
 
   await orgSnapshotStore.patchMeta(collection, origin, {
     complete: true,
@@ -430,8 +464,11 @@ async function runDelta<T>(
             identified.map((item) => item.lastUpdated),
           ) as string;
           written = totalSoFar;
-          enqueue(() => orgSnapshotStore.upsertMany(collection, origin, identified, now));
-          onPage?.(collection, totalSoFar);
+          // After the write, for the same reason as the full walk's.
+          enqueue(async () => {
+            await orgSnapshotStore.upsertMany(collection, origin, identified, now);
+            onPage?.(collection, totalSoFar);
+          });
         },
       },
     );
@@ -476,7 +513,7 @@ async function runDelta<T>(
  *   whose rows simply never get re-marked.
  * - **The sweep runs only if every shard finished.** A fan-out that lost a leg
  *   is missing rows, not looking at deletions.
- * - **Progress is recorded per batch, in `completedShards`**, because `cursor`
+ * - **Progress is recorded per shard, in `completedShards`**, because `cursor`
  *   cannot describe "23 of 40 apps done". A resume re-uses the original mark.
  *
  * A sharded collection has no cheap mode, so `deltaSupported` is written `false`
@@ -508,7 +545,7 @@ export async function runShardedWalk<T>(
 
   let shards: Shard[];
   try {
-    shards = await shardsOf(origin);
+    shards = await shardsOf(origin, options.settled ?? (async () => undefined));
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Shard discovery failed';
     // Identifiers and outcomes only — never a response body or an entity name.
@@ -531,59 +568,66 @@ export async function runShardedWalk<T>(
 
   const pending = shards.filter((shard) => !done.has(shard.key));
   let written = 0;
-  let failed = 0;
 
-  for (let i = 0; i < pending.length; i += SHARD_CONCURRENCY) {
-    const batch = pending.slice(i, i + SHARD_CONCURRENCY);
-    const settled = await Promise.all(
-      batch.map(async (shard) => {
-        const rows: Array<{ id: string; entity: T; lastUpdated?: string }> = [];
-        try {
-          await fetchAllPages<T>(
-            (pageUrl) => request(pageUrl, `Org inventory sync: ${spec.context} (${shard.key})`),
-            shard.firstUrl,
-            {
-              schema: spec.schema,
-              context: `${spec.context} (${shard.key})`,
-              preserveParams: spec.preserveParams,
-              paramSource: shard.firstUrl,
-              onPage: (page) => {
-                for (const row of page) {
-                  const item = identifyRow(row, shard);
-                  // A row with no usable id cannot be keyed, so it is dropped.
-                  if (item) rows.push({ id: item.id, entity: row, lastUpdated: item.lastUpdated });
-                }
-              },
+  // Shard writes are chained so two shards finishing together cannot race their
+  // `completedShards` patches, and the sweep below waits for the last one.
+  let drained: Promise<void> = Promise.resolve();
+  const enqueue = (work: () => Promise<unknown>): void => {
+    drained = drained.then(() => work()).then(() => undefined);
+  };
+
+  // A rolling pool rather than lockstep batches: a slow shard holds one seat,
+  // not the three beside it. A task resolves `false` for a failed listing
+  // rather than throwing, so a shard counts as done only when it said so.
+  const outcome = await runBatch(
+    pending,
+    async (shard) => {
+      const rows: Array<{ id: string; entity: T; lastUpdated?: string }> = [];
+      try {
+        await fetchAllPages<T>(
+          (pageUrl) => request(pageUrl, `Org inventory sync: ${spec.context} (${shard.key})`),
+          shard.firstUrl,
+          {
+            schema: spec.schema,
+            context: `${spec.context} (${shard.key})`,
+            preserveParams: spec.preserveParams,
+            paramSource: shard.firstUrl,
+            onPage: (page) => {
+              for (const row of page) {
+                const item = identifyRow(row, shard);
+                // A row with no usable id cannot be keyed, so it is dropped.
+                if (item) rows.push({ id: item.id, entity: row, lastUpdated: item.lastUpdated });
+              }
             },
-          );
-        } catch {
-          // One app's listing failing is not the collection failing. Leaving the
-          // shard out of `completedShards` keeps its rows safe from the sweep
-          // and has the next walk retry it. Logged at batch level so a broadly
-          // failing org does not write one line per app.
-          return { shard, rows, ok: false };
-        }
-        return { shard, rows, ok: true };
-      }),
-    );
-
-    // Written after the batch settles rather than inside `onPage`: a shard that
-    // throws mid-walk must not leave a partial listing marked as this walk's.
-    for (const result of settled) {
-      if (!result.ok) {
-        failed += 1;
-        continue;
+          },
+        );
+      } catch {
+        // One app's listing failing is not the collection failing. Leaving the
+        // shard out of `completedShards` keeps its rows safe from the sweep and
+        // has the next walk retry it. Logged once below, so a broadly failing
+        // org does not write one line per app.
+        return false;
       }
-      if (result.rows.length > 0) {
-        await orgSnapshotStore.upsertMany(collection, origin, result.rows, mark);
-      }
-      written += result.rows.length;
-      done.add(result.shard.key);
-    }
-
-    await orgSnapshotStore.patchMeta(collection, origin, { completedShards: [...done] });
-    onPage?.(collection, written);
-  }
+      // Written once the shard has settled rather than inside `onPage`: a shard
+      // that throws mid-walk must not leave a partial listing marked as this
+      // walk's. Its rows and its place in `completedShards` land together, and
+      // the reader is told only after they have.
+      enqueue(async () => {
+        done.add(shard.key);
+        written += rows.length;
+        await orgSnapshotStore.writePage(collection, origin, rows, mark, {
+          completedShards: [...done],
+        });
+        onPage?.(collection, written);
+      });
+      return true;
+    },
+    { concurrency: SHARD_CONCURRENCY },
+  );
+  await drained;
+  const failed = outcome.results.filter(
+    (result) => !(result.status === 'fulfilled' && result.value),
+  ).length;
 
   if (failed > 0) {
     log.warn('Sharded walk did not reach every shard', {
@@ -603,8 +647,7 @@ export async function runShardedWalk<T>(
     };
   }
 
-  const swept = await orgSnapshotStore.sweepStale(collection, origin, mark);
-  const itemCount = await orgSnapshotStore.countCollection(collection, origin);
+  const { swept, itemCount } = await orgSnapshotStore.sweepStale(collection, origin, mark);
 
   await orgSnapshotStore.patchMeta(collection, origin, {
     complete: true,
@@ -770,7 +813,8 @@ function sourceAppIdOf(group: StoredGroupSource): string | null {
  * @throws When neither source collection has been walked yet — an empty shard
  * list would otherwise be recorded as a successful empty walk.
  */
-async function pushEnabledAppShards(origin: string): Promise<Shard[]> {
+async function pushEnabledAppShards(origin: string, settled: CollectionSettled): Promise<Shard[]> {
+  await settled('apps');
   const [apps, appsMeta] = await Promise.all([
     orgSnapshotStore.getCollection<OktaAppListItem>('apps', origin),
     orgSnapshotStore.getMeta('apps', origin),
@@ -782,6 +826,8 @@ async function pushEnabledAppShards(origin: string): Promise<Shard[]> {
   }
 
   if (appIds.size === 0) {
+    // Only this fallback reads groups, so only it waits for the groups walk.
+    await settled('groups');
     const groups = await orgSnapshotStore.getCollection<StoredGroupSource>('groups', origin);
     for (const group of groups) {
       const sourceId = sourceAppIdOf(group);
@@ -836,24 +882,40 @@ export const APP_GROUPS_SPEC: CollectionSpec = {
  * Independent collections hit different endpoints, so they are walked
  * concurrently and each picks its own mode. `force` applies to all of them.
  *
- * **Derived collections wait.** `appGroups` decides what to walk by reading the
- * app inventory, so it runs in a second pass after the independent collections
- * have settled. This is the one ordering constraint in the snapshot, and it is
- * a data dependency.
+ * **Derived collections wait on their inputs, and only on those.** `appGroups`
+ * decides what to walk by reading the app inventory, so its shard provider
+ * awaits the apps walk — and the groups walk only when it has to fall back to
+ * `APP_GROUP` sources. It starts alongside the independent collections and
+ * fans out while groups and rules are still walking. This is the one ordering
+ * constraint in the snapshot, and it is a data dependency.
  *
  * @param specs - Independent collections, walked concurrently; defaults to
  * groups, rules and apps.
  * @param derivedSpecs - Collections whose shards are computed from the ones
- * above; defaults to app-group assignments.
- * @returns One outcome per collection, independent collections first. Never
- * throws: a failed collection reports `complete: false` and the others land.
+ * above; defaults to app-group assignments. Each may await an independent
+ * collection through {@link FullWalkOptions.settled}, never a derived one.
+ * @returns One outcome per collection, independent collections first, each
+ * group in the order given. Never throws: a failed collection reports
+ * `complete: false` and the others land.
  */
 export async function syncOrg(
   options: FullWalkOptions,
   specs: ReadonlyArray<CollectionSpec> = [GROUPS_SPEC, RULES_SPEC, APPS_SPEC],
   derivedSpecs: ReadonlyArray<CollectionSpec> = [APP_GROUPS_SPEC],
 ): Promise<WalkOutcome[]> {
-  const independent = await Promise.all(specs.map((spec) => syncCollection(spec, options)));
-  const derived = await Promise.all(derivedSpecs.map((spec) => syncCollection(spec, options)));
-  return [...independent, ...derived];
+  const runs = new Map<SnapshotCollection, Promise<WalkOutcome>>();
+  const independent = specs.map((spec) => {
+    const run = syncCollection(spec, options);
+    runs.set(spec.collection, run);
+    return run;
+  });
+  // `syncCollection` never throws; the rejection arm is belt and braces so a
+  // waiting provider cannot hang on one.
+  const settled: CollectionSettled = (collection) =>
+    (runs.get(collection) ?? Promise.resolve()).then(
+      () => undefined,
+      () => undefined,
+    );
+  const derived = derivedSpecs.map((spec) => syncCollection(spec, { ...options, settled }));
+  return [...(await Promise.all(independent)), ...(await Promise.all(derived))];
 }
