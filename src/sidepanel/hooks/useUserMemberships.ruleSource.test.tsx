@@ -4,11 +4,11 @@
  * from (D-029b): the background-owned org snapshot, the same collection every other
  * rule-derived surface reads.
  *
- * Two kinds of case. **Characterisation**: when the legacy `chrome.storage.local` slot
- * and the snapshot agree, the inventory is the derived display shape — `detectConflicts`
+ * Two kinds of case. **Characterisation**: when the shared org-rules source and the
+ * snapshot agree, the inventory is the derived display shape — `detectConflicts`
  * once, then `formatRuleForDisplay` per raw row, with no `currentGroupId` because the
  * inventory is org-wide. **Disagreement**: when the two hold different rules, the
- * snapshot is the answer.
+ * completed snapshot is the answer and the shared source is never asked.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -40,11 +40,16 @@ const { fakeDB, idbTables } = vi.hoisted(() => {
 vi.mock('idb', () => ({ openDB: vi.fn(async () => fakeDB) }));
 
 vi.mock('./getUserGroupsRequest', () => ({ getUserGroupsRequest: vi.fn() }));
-vi.mock('./fetchGroupRulesRequest', () => ({ fetchGroupRulesRequest: vi.fn() }));
+// The shared org-rules source is stubbed at its one entry point; the snapshot gate
+// beside it stays real.
+vi.mock('./fetchGroupRulesRequest', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./fetchGroupRulesRequest')>()),
+  loadOrgRules: vi.fn(),
+}));
 
 import { useUserMemberships } from './useUserMemberships';
 import { getUserGroupsRequest } from './getUserGroupsRequest';
-import { fetchGroupRulesRequest } from './fetchGroupRulesRequest';
+import { loadOrgRules } from './fetchGroupRulesRequest';
 import { setEntry, resetEntityCache } from '../cache/entityCache';
 import { detectConflicts, formatRuleForDisplay } from '../../shared/ruleUtils';
 import { emptySyncMeta } from '../../shared/snapshot/syncMeta';
@@ -53,12 +58,8 @@ import type { FormattedRule, OktaGroupRule, OktaUser } from '../../shared/types'
 
 const ORIGIN = 'https://example.okta.com';
 const WALKED_AT = 1_800_000_000_000;
-const RULES_CACHE_KEY = 'global_rules_cache';
-
-const storageGet = vi.fn();
 globalThis.chrome = {
   tabs: { sendMessage: vi.fn() },
-  storage: { local: { get: storageGet, set: vi.fn(), remove: vi.fn() } },
 } as unknown as typeof chrome;
 
 const user = { id: '00uFAKEuser00001' } as OktaUser;
@@ -77,7 +78,7 @@ const currentRawRule: OktaGroupRule = {
   actions: { assignUserToGroups: { groupIds: ['00gFAKEgroup0001'] } },
 };
 
-/** A rule that no longer exists in the org — only a stale second store has it. */
+/** A rule that no longer exists in the org — only a stale second source has it. */
 const staleRawRule: OktaGroupRule = {
   ...currentRawRule,
   id: '0prFAKErule00002',
@@ -97,18 +98,15 @@ const derive = (rawRules: OktaGroupRule[]): FormattedRule[] => {
   return rawRules.map((rule) => formatRuleForDisplay(rule, undefined, conflicts));
 };
 
-/** Seed the legacy `chrome.storage.local` rules slot, un-expired. */
-function primeRulesCache(rawRules: OktaGroupRule[]): void {
-  storageGet.mockResolvedValue({
-    [RULES_CACHE_KEY]: {
-      rules: derive(rawRules),
-      rawRules,
-      groupNames: {},
-      stats: { total: rawRules.length, active: rawRules.length, inactive: 0, conflicts: 0 },
-      conflicts: [],
-      timestamp: Date.now(),
-      ttl: 5 * 60 * 1000,
-    },
+/** Have the shared org-rules source answer with `rawRules`, as a held walk would. */
+function primeOrgRules(rawRules: OktaGroupRule[]): void {
+  vi.mocked(loadOrgRules).mockResolvedValue({
+    rules: derive(rawRules),
+    rawRules,
+    stats: { total: rawRules.length, active: rawRules.length, inactive: 0, conflicts: 0 },
+    conflicts: [],
+    source: 'walk',
+    obtainedAt: WALKED_AT,
   });
 }
 
@@ -165,49 +163,45 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetEntityCache();
   idbTables.clear();
-  storageGet.mockResolvedValue({});
   vi.mocked(getUserGroupsRequest).mockResolvedValue({
     success: true,
     count: 0,
     data: [],
   } as unknown as Awaited<ReturnType<typeof getUserGroupsRequest>>);
-  vi.mocked(fetchGroupRulesRequest).mockResolvedValue({
-    success: false,
-    error: 'the test did not expect a rules listing',
-  } as unknown as Awaited<ReturnType<typeof fetchGroupRulesRequest>>);
+  vi.mocked(loadOrgRules).mockRejectedValue(new Error('the test did not expect a rules listing'));
 });
 
 describe('useUserMemberships rule inventory shape', () => {
   it('publishes the derived display shape on a full load', async () => {
-    primeRulesCache([currentRawRule]);
+    primeOrgRules([currentRawRule]);
     primeSnapshotRules([currentRawRule]);
 
     expect(await loadFresh()).toEqual(derive([currentRawRule]));
-    expect(fetchGroupRulesRequest).not.toHaveBeenCalled();
+    expect(loadOrgRules).not.toHaveBeenCalled();
   });
 
   it('publishes the derived display shape on a memberships cache hit', async () => {
-    primeRulesCache([currentRawRule]);
+    primeOrgRules([currentRawRule]);
     primeSnapshotRules([currentRawRule]);
 
     expect(await loadFromCacheHit()).toEqual(derive([currentRawRule]));
-    expect(fetchGroupRulesRequest).not.toHaveBeenCalled();
+    expect(loadOrgRules).not.toHaveBeenCalled();
   });
 });
 
 describe('useUserMemberships when the two rule stores disagree', () => {
   it('answers from the org snapshot on a full load', async () => {
-    // The org has one rule; the legacy slot still holds a rule that was deleted
-    // from Okta within its TTL. Attribution must not be derived from the deleted
+    // The org has one rule; a held walk still holds a rule that was deleted from
+    // Okta within its TTL. Attribution must not be derived from the deleted
     // one while the rest of the panel derives from the live collection.
-    primeRulesCache([staleRawRule]);
+    primeOrgRules([staleRawRule]);
     primeSnapshotRules([currentRawRule]);
 
     expect(await loadFresh()).toEqual(derive([currentRawRule]));
   });
 
   it('answers from the org snapshot on a memberships cache hit', async () => {
-    primeRulesCache([staleRawRule]);
+    primeOrgRules([staleRawRule]);
     primeSnapshotRules([currentRawRule]);
 
     expect(await loadFromCacheHit()).toEqual(derive([currentRawRule]));
@@ -220,13 +214,10 @@ describe('useUserMemberships when the snapshot cannot answer', () => {
     // makes its target group look untargeted, which the classifier would report as a
     // confident "added by hand". So it is not served.
     primeSnapshotRules([currentRawRule], false);
-    vi.mocked(fetchGroupRulesRequest).mockResolvedValue({
-      success: true,
-      rules: derive([currentRawRule, staleRawRule]),
-    } as unknown as Awaited<ReturnType<typeof fetchGroupRulesRequest>>);
+    primeOrgRules([currentRawRule, staleRawRule]);
 
     expect(await loadFresh()).toEqual(derive([currentRawRule, staleRawRule]));
-    expect(fetchGroupRulesRequest).toHaveBeenCalled();
+    expect(loadOrgRules).toHaveBeenCalledWith(expect.any(Function), ORIGIN);
   });
 
   it('reports an empty completed walk as an answer, not as a failure', async () => {
@@ -235,6 +226,72 @@ describe('useUserMemberships when the snapshot cannot answer', () => {
     primeSnapshotRules([]);
 
     expect(await loadFresh()).toEqual([]);
-    expect(fetchGroupRulesRequest).not.toHaveBeenCalled();
+    expect(loadOrgRules).not.toHaveBeenCalled();
+  });
+});
+
+describe('useUserMemberships request order', () => {
+  it('asks for the user’s groups and the org’s rules before either answers', async () => {
+    // The two reads are independent; awaiting one before issuing the other
+    // doubles the wait for every user opened on a cold org.
+    primeSnapshotRules([currentRawRule], false);
+    let releaseGroups: (value: Awaited<ReturnType<typeof getUserGroupsRequest>>) => void = () => {};
+    let releaseRules: (value: Awaited<ReturnType<typeof loadOrgRules>>) => void = () => {};
+    vi.mocked(getUserGroupsRequest).mockReturnValue(
+      new Promise((resolve) => {
+        releaseGroups = resolve;
+      }) as ReturnType<typeof getUserGroupsRequest>,
+    );
+    vi.mocked(loadOrgRules).mockReturnValue(
+      new Promise((resolve) => {
+        releaseRules = resolve;
+      }) as ReturnType<typeof loadOrgRules>,
+    );
+    const { result } = renderHook(() => useUserMemberships({ targetTabId: 1, oktaOrigin: ORIGIN }));
+
+    let loading: Promise<void> = Promise.resolve();
+    act(() => {
+      loading = result.current.loadMemberships(user);
+    });
+    await waitFor(() => {
+      expect(getUserGroupsRequest).toHaveBeenCalledTimes(1);
+      expect(loadOrgRules).toHaveBeenCalledTimes(1);
+    });
+
+    releaseGroups({ success: true, count: 0, data: [] } as unknown as Awaited<
+      ReturnType<typeof getUserGroupsRequest>
+    >);
+    releaseRules({
+      rules: derive([currentRawRule]),
+      rawRules: [currentRawRule],
+      stats: { total: 1, active: 1, inactive: 0, conflicts: 0 },
+      conflicts: [],
+      source: 'walk',
+      obtainedAt: WALKED_AT,
+    });
+    await act(async () => {
+      await loading;
+    });
+
+    expect(result.current.memberships).toEqual([]);
+    expect(result.current.rules).toEqual({ status: 'available', rules: derive([currentRawRule]) });
+  });
+
+  it('still reports a failed groups read when the rules arrive', async () => {
+    primeSnapshotRules([currentRawRule]);
+    vi.mocked(getUserGroupsRequest).mockResolvedValue({
+      success: false,
+      error: 'Forbidden',
+    } as unknown as Awaited<ReturnType<typeof getUserGroupsRequest>>);
+    const { result } = renderHook(() => useUserMemberships({ targetTabId: 1, oktaOrigin: ORIGIN }));
+
+    await act(async () => {
+      await result.current.loadMemberships(user);
+    });
+
+    expect(result.current.error).toBe('Forbidden');
+    expect(result.current.memberships).toBeUndefined();
+    // The org-wide inventory is still published: it is a fact about the org.
+    expect(result.current.rules).toEqual({ status: 'available', rules: derive([currentRawRule]) });
   });
 });

@@ -8,9 +8,10 @@
  * because the write may already have applied.
  *
  * They also pin this layer's one non-transport effect: a write that reaches Okta
- * drops the org-wide rules snapshot, and a write that does not leaves it alone.
- * `RulesCache` is mocked, so what is pinned is the invalidation call, not the
- * storage.
+ * invalidates the panel's org-rules source, and a write that does not leaves it
+ * alone. `noteRuleWrite` is mocked, so what is pinned is the invalidation call;
+ * what it does to the next read is pinned in
+ * `fetchGroupRulesRequest.orgRules.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRuleWriteOperations } from './ruleWrites';
@@ -19,15 +20,16 @@ import type { CreateRulePayload } from '../../../shared/rules/consolidation';
 import type { UpdateRulePayload } from '../../../shared/rules/ruleTargets';
 import { makeFakeCore } from '@/test/factories/coreApi';
 
-const rulesCache = vi.hoisted(() => ({ clear: vi.fn() }));
+const noteRuleWrite = vi.hoisted(() => vi.fn());
 
-vi.mock('../../../shared/rulesCache', () => ({
-  RulesCache: rulesCache,
+vi.mock('../fetchGroupRulesRequest', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../fetchGroupRulesRequest')>()),
+  noteRuleWrite,
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  rulesCache.clear.mockResolvedValue(undefined);
+  noteRuleWrite.mockResolvedValue(undefined);
 });
 
 /** Build a fake CoreApi whose transport is fully mocked. */
@@ -336,7 +338,7 @@ describe('rule-write cache invalidation', () => {
 
     await ops.createGroupRule(createPayload());
 
-    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+    expect(noteRuleWrite).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the snapshot alone when the create is rejected', async () => {
@@ -346,7 +348,18 @@ describe('rule-write cache invalidation', () => {
 
     await ops.createGroupRule(createPayload());
 
-    expect(rulesCache.clear).not.toHaveBeenCalled();
+    expect(noteRuleWrite).not.toHaveBeenCalled();
+  });
+
+  it('names the org and the tab the write went through', async () => {
+    const ops = createRuleWriteOperations(
+      coreReturning({ success: true }),
+      'https://example.okta.com',
+    );
+
+    await ops.activateGroupRule('0prFAKERULE');
+
+    expect(noteRuleWrite).toHaveBeenCalledWith({ origin: 'https://example.okta.com', tabId: 1 });
   });
 
   /*
@@ -361,7 +374,7 @@ describe('rule-write cache invalidation', () => {
     const result = await ops.createGroupRule(createPayload());
 
     expect(result.success).toBe(false);
-    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+    expect(noteRuleWrite).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -376,7 +389,7 @@ describe('rule-write cache invalidation', () => {
 
     await pick(ops)('0prFAKERULE');
 
-    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+    expect(noteRuleWrite).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -391,7 +404,7 @@ describe('rule-write cache invalidation', () => {
 
     await pick(ops)('0prFAKERULE');
 
-    expect(rulesCache.clear).not.toHaveBeenCalled();
+    expect(noteRuleWrite).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -410,7 +423,7 @@ describe('rule-write cache invalidation', () => {
 
     expect(result.kind).toBe('unknown');
     // It may have landed, so the snapshot is not trusted either.
-    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+    expect(noteRuleWrite).toHaveBeenCalledTimes(1);
   });
 
   it('drops the snapshot when an update is saved', async () => {
@@ -418,7 +431,7 @@ describe('rule-write cache invalidation', () => {
 
     await ops.updateGroupRule('0prFAKERULE', updateBody());
 
-    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+    expect(noteRuleWrite).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the snapshot alone when an update is rejected', async () => {
@@ -426,7 +439,7 @@ describe('rule-write cache invalidation', () => {
 
     await ops.updateGroupRule('0prFAKERULE', updateBody());
 
-    expect(rulesCache.clear).not.toHaveBeenCalled();
+    expect(noteRuleWrite).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -438,7 +451,7 @@ describe('rule-write cache invalidation', () => {
     const result = await ops.updateGroupRule('0prFAKERULE', updateBody());
 
     expect(result.kind).toBe('unknown');
-    expect(rulesCache.clear).toHaveBeenCalledTimes(1);
+    expect(noteRuleWrite).toHaveBeenCalledTimes(1);
   });
 
   it('never invalidates on a read', async () => {
@@ -446,7 +459,18 @@ describe('rule-write cache invalidation', () => {
 
     await ops.getRawGroupRule('0prFAKERULE');
 
-    expect(rulesCache.clear).not.toHaveBeenCalled();
+    expect(noteRuleWrite).not.toHaveBeenCalled();
+  });
+
+  it('names the org and the tab the write went through', async () => {
+    const ops = createRuleWriteOperations(
+      coreReturning({ success: true }),
+      'https://example.okta.com',
+    );
+
+    await ops.activateGroupRule('0prFAKERULE');
+
+    expect(noteRuleWrite).toHaveBeenCalledWith({ origin: 'https://example.okta.com', tabId: 1 });
   });
 
   /*
@@ -455,7 +479,7 @@ describe('rule-write cache invalidation', () => {
     decide the write's result.
   */
   it('still reports a successful write when invalidation itself fails', async () => {
-    rulesCache.clear.mockRejectedValue(new Error('storage unavailable'));
+    noteRuleWrite.mockRejectedValue(new Error('storage unavailable'));
     const ops = createRuleWriteOperations(coreReturning({ success: true }));
 
     await expect(ops.activateGroupRule('0prFAKERULE')).resolves.toEqual({ kind: 'done' });

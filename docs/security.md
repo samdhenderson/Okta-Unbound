@@ -357,9 +357,8 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   stored.
 - **TTL'd / bounded storage.** Cached entity data carries a TTL —
   [`sidepanel/cache/entityCache.ts`](../src/sidepanel/cache/entityCache.ts) (in-memory,
-  5-minute default) and [`shared/rulesCache.ts`](../src/shared/rulesCache.ts)
-  (`chrome.storage.local`, 5 minutes). `rulesCache` is the last hand-rolled cache and
-  `D-029` retires it. The background-owned org snapshot is IndexedDB-backed and
+  5-minute default); the org's group rules are held there too, keyed per origin
+  (`cacheKeys.orgRules`), and no longer written to `chrome.storage.local`. The background-owned org snapshot is IndexedDB-backed and
   **not** TTL'd the same way — it is reconciled by walk-and-sweep rather than expiry, and
   whether it needs a TTL or a clear-on-sign-out is an open question tracked as `D-028`
   item 7. Worth stating for a reviewer weighing that gap: the snapshot's collections are

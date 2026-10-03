@@ -1,38 +1,30 @@
 /**
  * @module sidepanel/hooks/useRulesData
- * @description Owns the Rules tab's rule list, stats, and load/cache pipeline.
+ * @description Owns the Rules tab's rule list, stats, and load pipeline.
  *
  * Holds the loaded rules, aggregate stats, API-cost/last-fetch metadata, and loading
- * flag, and exposes `loadRules(force)` (RulesCache-first, then the scheduler-routed
- * fetch through {@link fetchGroupRulesRequest}) plus a `hydrate` the tab uses to restore
+ * flag, and exposes `loadRules(force)` plus a `hydrate` the tab uses to restore
  * persisted state on mount.
+ *
+ * Every read goes through the panel's one org-rules source,
+ * `fetchGroupRulesRequest.loadOrgRules`: the org snapshot's `rules` collection when
+ * it can answer, otherwise one walk shared with every other rules reader for the
+ * org. The hook also watches the snapshot through `useOrgSnapshot`, so a background
+ * walk that lands while the tab is open repaints the list without a request.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormattedRule, RuleStats } from '../../shared/types';
-import { RulesCache } from '../../shared/rulesCache';
+import type { FormattedRule, OktaGroupRule, RuleStats } from '../../shared/types';
 import { useProgress } from '../contexts/ProgressContext';
 import { createLogger } from '../../shared/utils/logger';
 import { useOktaApi } from './useOktaApi';
-import { fetchGroupRulesRequest } from './fetchGroupRulesRequest';
+import { useOrgSnapshot } from '../cache/useOrgSnapshot';
+import { loadOrgRules, snapshotRulesCurrent, type OrgRulesRead } from './fetchGroupRulesRequest';
 
 const log = createLogger('RulesTab');
 
-/** The zeroed stats object, reused as the default and the fetch fallback. */
+/** The zeroed stats object, the default before anything has loaded. */
 const EMPTY_STATS: RuleStats = { total: 0, active: 0, inactive: 0, conflicts: 0 };
-
-/**
- * Strip the caller-scoped `affectsCurrentGroup` flag from rules on their way into the
- * org-wide `RulesCache`.
- *
- * The cache is a single shared slot read by every group, while this load formats for
- * whichever group the panel has open; writing those flags into the shared entry would
- * hand every other group a wrong "Current Group" answer until the TTL expired.
- * Consumers derive the relation from `groupIds` instead.
- */
-function toOrgWideRules(rules: FormattedRule[] | undefined): FormattedRule[] {
-  return (rules ?? []).map(({ affectsCurrentGroup: _scoped, ...rest }) => rest);
-}
 
 /** State restored from persistence on mount (persisted fields may be null). */
 export interface RulesDataSnapshot {
@@ -48,25 +40,29 @@ interface UseRulesDataOptions {
   /** Surface an error message in the tab's banner. */
   onError: (message: string) => void;
   /**
-   * Current group (the panel's detected group), used to flag rules that target it
-   * (`affectsCurrentGroup`). Mirrors the page-URL group the content script derived.
-   */
-  currentGroupId?: string;
-  /**
-   * The connected org's origin. The names labelling referenced group ids come from the
-   * origin-scoped org snapshot; absent, every referenced id renders as an id.
+   * The connected org's origin. Scopes the snapshot read and the shared walk; the
+   * names labelling referenced group ids come from the same origin's snapshot.
    */
   oktaOrigin?: string | null;
+  /**
+   * Whether the tab is on screen. A hidden tab neither repaints from the snapshot
+   * nor drives a sync — tabs stay mounted.
+   */
+  isActive?: boolean;
 }
 
 /** Return shape of {@link useRulesData}. */
 interface UseRulesDataReturn {
   rules: FormattedRule[];
   stats: RuleStats;
+  /** API requests the last load cost, or `null` when it is not known. */
   apiCost: number | null;
   lastFetchTime: string | null;
   isLoading: boolean;
-  /** Load rules: serves the fresh RulesCache unless `force`, else fetches + caches. */
+  /**
+   * Load rules from the org-rules source. `force` means Refresh: a full snapshot
+   * sync when the snapshot is what answers, otherwise a fresh walk.
+   */
   loadRules: (force?: boolean) => Promise<void>;
   /** Restore persisted rules/stats/last-fetch on mount (no fetch). */
   hydrate: (snapshot: RulesDataSnapshot) => void;
@@ -74,13 +70,13 @@ interface UseRulesDataReturn {
 
 /**
  * Manage the Rules tab's data: the rule list, stats, load-cost metadata, and the
- * cache-first `loadRules` pipeline.
+ * `loadRules` pipeline over the panel's one org-rules source.
  */
 export function useRulesData({
   targetTabId,
   onError,
-  currentGroupId,
   oktaOrigin,
+  isActive = true,
 }: UseRulesDataOptions): UseRulesDataReturn {
   const [rules, setRules] = useState<FormattedRule[]>([]);
   const [stats, setStats] = useState<RuleStats>(EMPTY_STATS);
@@ -89,13 +85,19 @@ export function useRulesData({
   const [isLoading, setIsLoading] = useState(false);
   const { startProgress, updateProgress, completeProgress } = useProgress();
 
-  // Own a useOktaApi slice so the rule fetch routes through the scheduler.
+  // Own a useOktaApi slice so a fallback walk routes through the scheduler.
   const { makeApiRequest } = useOktaApi({ targetTabId: targetTabId ?? null });
 
-  // `loadRules` closes the success/cache-hit progress bar on a short delay so the
-  // "Loaded N rules" message has time to be read, via a raw `setTimeout` (it fires from
-  // an async callback, not in response to a render). The pending-timer ref lets a
-  // re-fetch clear a still-pending completion, and `mountedRef` stops the callback from
+  const snapshot = useOrgSnapshot<OktaGroupRule>('rules', oktaOrigin, targetTabId ?? null, {
+    enabled: isActive,
+  });
+  const { sync: syncSnapshot } = snapshot;
+  const snapshotAnswers = Boolean(oktaOrigin) && snapshotRulesCurrent(snapshot);
+
+  // `loadRules` closes the success progress bar on a short delay so the "Loaded N
+  // rules" message has time to be read, via a raw `setTimeout` (it fires from an async
+  // callback, not in response to a render). The pending-timer ref lets a re-fetch
+  // clear a still-pending completion, and `mountedRef` stops the callback from
   // touching context state after unmount.
   const mountedRef = useRef(true);
   const completeProgressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -124,10 +126,20 @@ export function useRulesData({
     [completeProgress],
   );
 
-  const hydrate = useCallback((snapshot: RulesDataSnapshot) => {
-    if (snapshot.rules) setRules(snapshot.rules);
-    if (snapshot.stats) setStats(snapshot.stats);
-    if (snapshot.lastFetchTime) setLastFetchTime(snapshot.lastFetchTime);
+  const hydrate = useCallback((persisted: RulesDataSnapshot) => {
+    if (persisted.rules) setRules(persisted.rules);
+    if (persisted.stats) setStats(persisted.stats);
+    if (persisted.lastFetchTime) setLastFetchTime(persisted.lastFetchTime);
+  }, []);
+
+  /** Publish one read from the org-rules source. */
+  const adopt = useCallback((read: OrgRulesRead, startedAt: number) => {
+    setRules(read.rules);
+    setStats(read.stats);
+    setLastFetchTime(new Date(read.obtainedAt).toISOString());
+    // A walk this load started is one listing; a snapshot read or a walk another
+    // reader already paid for costs this load nothing.
+    setApiCost(read.source === 'walk' && read.obtainedAt >= startedAt ? 1 : 0);
   }, []);
 
   const loadRules = useCallback(
@@ -142,74 +154,34 @@ export function useRulesData({
       setApiCost(null);
 
       try {
-        log.debug('Fetching rules from tab:', targetTabId);
-
         // Total is unknown at this point, so the bar is indeterminate.
         startProgress('Loading Rules', 'Loading group rules...', 1);
 
-        let apiRequestCount = 0;
-
-        // Check the global cache first, unless this is a forced refresh.
-        if (!force) {
-          const cached = await RulesCache.get();
-          if (cached) {
-            log.debug('Using cached rules from global cache');
-            setRules(cached.rules);
-            setStats(cached.stats);
-            setLastFetchTime(new Date(cached.timestamp).toISOString());
-            setApiCost(0); // No API calls needed
-            updateProgress(1, 1, `Loaded ${cached.rules.length} rules from cache`);
-            scheduleCompleteProgress(500);
-            setIsLoading(false);
+        if (force && snapshotAnswers) {
+          // Refresh while the snapshot answers means "walk the org again"; the
+          // snapshot's re-read repaints the list through the effect below.
+          const failure = await syncSnapshot(true);
+          if (failure) {
+            onError(failure);
+            completeProgress();
             return;
           }
-        }
-
-        const response = await fetchGroupRulesRequest(makeApiRequest, currentGroupId, {
-          origin: oktaOrigin,
-        });
-
-        log.debug('Received response:', { success: response.success });
-
-        if (response.success) {
-          const rulesCount = response.rules?.length || 0;
-          updateProgress(1, 1, `Loaded ${rulesCount} rules successfully`);
-
-          setRules(response.rules || []);
-          setStats(response.stats || EMPTY_STATS);
-          setLastFetchTime(new Date().toISOString());
-
-          // Populate the global cache: the raw rules come from the same fetch as the
-          // formatted ones, so raw-rule consumers are served from here instead of
-          // re-paginating `/api/v1/groups/rules`. The entry is org-wide, so this load's
-          // group-scoped flags are stripped first ({@link toOrgWideRules}).
-          await RulesCache.set(
-            toOrgWideRules(response.rules),
-            response.rawRules || [],
-            response.stats || EMPTY_STATS,
-            response.conflicts || [],
-          );
-
-          // API cost from the response metadata: the rules fetch is one request.
-          apiRequestCount = 1;
-          setApiCost(apiRequestCount);
-
-          log.debug('Loaded rules successfully:', {
-            count: response.rules?.length,
-            stats: response.stats,
-            apiCost: apiRequestCount,
-          });
-
-          // Delay completion so the success message is readable.
+          updateProgress(1, 1, 'Rules refreshed');
           scheduleCompleteProgress(1000);
-        } else {
-          onError(response.error || 'Failed to fetch rules');
-          log.error('Error fetching rules:', response.error);
-          completeProgress();
+          return;
         }
+
+        const startedAt = Date.now();
+        const read = await loadOrgRules(makeApiRequest, oktaOrigin, { force });
+        adopt(read, startedAt);
+        updateProgress(1, 1, `Loaded ${read.rules.length} rules successfully`);
+        log.debug('Loaded rules', { count: read.rules.length, source: read.source });
+        // Delay completion so the success message is readable.
+        scheduleCompleteProgress(1000);
       } catch (err) {
-        onError(err instanceof Error ? err.message : 'Failed to communicate with Okta tab');
-        log.error('Exception:', err);
+        const message = err instanceof Error ? err.message : 'Failed to fetch rules';
+        onError(message);
+        log.error('Rules load failed', message);
         completeProgress();
       } finally {
         setIsLoading(false);
@@ -218,15 +190,34 @@ export function useRulesData({
     [
       targetTabId,
       onError,
-      currentGroupId,
       oktaOrigin,
       makeApiRequest,
+      snapshotAnswers,
+      syncSnapshot,
+      adopt,
       startProgress,
       updateProgress,
       completeProgress,
       scheduleCompleteProgress,
     ],
   );
+
+  // Repaint from the snapshot whenever it answers and its rows move — a background
+  // walk landing, or the sync a Refresh asked for. No request: `loadOrgRules` serves
+  // the snapshot without one, and shares the join with every other reader.
+  useEffect(() => {
+    if (!isActive || !snapshotAnswers) return;
+    let cancelled = false;
+    const startedAt = Date.now();
+    loadOrgRules(makeApiRequest, oktaOrigin)
+      .then((read) => {
+        if (!cancelled) adopt(read, startedAt);
+      })
+      .catch((err) => log.error('Rules repaint from the snapshot failed', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive, snapshotAnswers, snapshot.records, makeApiRequest, oktaOrigin, adopt]);
 
   return { rules, stats, apiCost, lastFetchTime, isLoading, loadRules, hydrate };
 }

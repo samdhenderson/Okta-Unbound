@@ -82,7 +82,7 @@ single total would have named neither, and folding the rules listing into
 each named: _"Takes 5 requests, 4 app-assignment walks and 1 group-rule walk."_
 
 **An org-wide walk is quoted whether or not it is cached.** The rules listing is
-served free from `RulesCache` when it is warm, and `cost(basket)` is synchronous
+served free from the org snapshot or the held org-rules read when one answers, and `cost(basket)` is synchronous
 and cannot ask. So it is quoted unconditionally — generous rather than exact, in
 the direction that never surprises a reader with spend they did not agree to.
 That is the same accounting `D-147` records for the rule verbs, and it is the

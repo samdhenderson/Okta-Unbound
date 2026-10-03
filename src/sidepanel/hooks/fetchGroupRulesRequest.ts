@@ -1,8 +1,15 @@
 /**
  * @module sidepanel/hooks/fetchGroupRulesRequest
- * @description Scheduler-routed fetch of all group rules with names + conflicts.
+ * @description The panel's one source of the org's group rules, plus the
+ * scheduler-routed walk it falls back to.
  *
- * Four stages: paginate `/api/v1/groups/rules?limit=200` validating each page;
+ * {@link loadOrgRules} is the read every rules consumer goes through: the org
+ * snapshot's `rules` collection when its walk is complete and no rule write has
+ * landed since, otherwise one paginated walk shared under
+ * `cacheKeys.orgRules(origin)`. {@link noteRuleWrite} is what a rule write calls
+ * so the next read cannot be served from before it.
+ *
+ * The walk, {@link fetchGroupRulesRequest}, has four stages: paginate `/api/v1/groups/rules?limit=200` validating each page;
  * label referenced group ids from the org snapshot (no API calls, unknown ids
  * fall back to the id); detect attribute/target conflicts between active rules
  * (O(n²)); format each rule for display. The result shape is top-level
@@ -11,13 +18,20 @@
 
 import type { OktaGroupRule, FormattedRule, RuleConflict, RuleStats } from '../../shared/types';
 import type { CoreApi } from './useOktaApi/core';
-import { detectConflicts, expressionText, formatRuleForDisplay } from '../../shared/ruleUtils';
 import { nextPageUrl } from './useOktaApi/utilities';
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
+import type { SyncMeta } from '../../shared/snapshot/types';
 import type { RawOktaGroup } from '../components/groups/groupSummary';
-import { findRulesWithMissingTargets } from '../components/groups/ruleOrphans';
 import { createLogger } from '../../shared/utils/logger';
+import { oktaOriginOf } from '../../shared/utils/oktaUrl';
 import { oktaGroupRuleSchema, parseOktaList } from '../../shared/schemas/okta';
+import {
+  formatSnapshotRules,
+  type CachedGroupIndex,
+  type OrgRulesPayload,
+} from '../../shared/rules/snapshotRules';
+import { getOrFetch, invalidate, peek } from '../cache/entityCache';
+import { cacheKeys, TTL_SHORT } from '../cache/keys';
 
 const log = createLogger('fetchGroupRulesRequest');
 
@@ -29,31 +43,13 @@ export interface FetchGroupRulesResult {
   success: boolean;
   rules?: FormattedRule[];
   /**
-   * The same rules exactly as Okta returned them, cached in `RulesCache` so
-   * raw-rule consumers never re-paginate data already in memory.
+   * The same rules exactly as Okta returned them, carried in the org-rules
+   * payload so raw-rule consumers never re-paginate data already in memory.
    */
   rawRules?: OktaGroupRule[];
   stats?: RuleStats;
   conflicts?: RuleConflict[];
   error?: string;
-}
-
-/** Matches an Okta group id embedded in a rule condition expression. */
-const GROUP_ID_IN_EXPRESSION = /\b00g[a-zA-Z0-9]{17}\b/g;
-
-/**
- * Collect every group id a rule references — assignment targets plus any group
- * ids embedded in its condition expression.
- *
- * The expression is read through `ruleUtils.expressionText`, the shared
- * string-or-`''` guard: `expression.value` is typed `string`, but that is a claim
- * about an Okta response rather than a check of one, and a non-string would throw
- * `.match` out of the caller's `.map` and cost the whole rules surface (D-066).
- */
-function groupIdsReferencedBy(rule: OktaGroupRule): string[] {
-  const ids = rule.actions?.assignUserToGroups?.groupIds || [];
-  const inExpression = expressionText(rule).match(GROUP_ID_IN_EXPRESSION) || [];
-  return [...ids, ...inExpression];
 }
 
 /**
@@ -76,26 +72,6 @@ export async function loadCachedGroupNames(
   origin: string | null | undefined,
 ): Promise<Map<string, string>> {
   return (await loadCachedGroupIndex(origin)).nameById;
-}
-
-/** What the snapshot can say about the org's groups in one read. */
-export interface CachedGroupIndex {
-  /** Group id → display name, for every group the snapshot holds. */
-  nameById: Map<string, string>;
-  /**
-   * Every group id the snapshot holds — including the ones with no usable name,
-   * which {@link CachedGroupIndex.nameById} necessarily drops. A membership
-   * question asked of this set must not turn on whether a row happened to carry
-   * a `profile.name`.
-   */
-  idsHeld: Set<string>;
-  /**
-   * Whether the group walk finished. `false` for an interrupted walk, a
-   * never-walked org, and a missing origin alike, so a reader that gates on it
-   * degrades to saying nothing rather than to a claim built on a partial
-   * inventory.
-   */
-  complete: boolean;
 }
 
 /**
@@ -187,28 +163,21 @@ export async function fetchGroupRulesRequest(
       ? await loadCachedGroupIndex(origin)
       : { nameById: new Map<string, string>(), idsHeld: new Set<string>(), complete: false };
 
-    // 3+4. Detect conflicts, then format each rule against the snapshot's index.
-    //      Both live in `formatRulesWithGroupIndex` so the other org-wide rules
-    //      fetch — `groupDiscovery.fetchAndCacheAllGroupRules`, writing the same
-    //      `RulesCache` — cannot produce a names-less shape.
-    const { rules: formattedRules, conflicts } = formatRulesWithGroupIndex(
-      rules,
-      groupIndex,
-      currentGroupId,
-    );
-
-    const activeCount = rules.filter((r) => r.status === 'ACTIVE').length;
-    const stats: RuleStats = {
-      total: rules.length,
-      active: activeCount,
-      inactive: rules.filter((r) => r.status === 'INACTIVE').length,
-      conflicts: conflicts.length,
-    };
+    // 3+4. Detect conflicts, then format each rule against the snapshot's index —
+    //      the same join the snapshot path uses, so the two sources of the org's
+    //      rules cannot produce different shapes.
+    const {
+      rules: formattedRules,
+      stats,
+      conflicts,
+    } = formatSnapshotRules(rules, groupIndex, currentGroupId);
 
     log.debug('Rule stats', stats);
     return { success: true, rules: formattedRules, rawRules: rules, stats, conflicts };
   } catch (error) {
-    log.error('fetchGroupRules error', error);
+    // A narrowed message, never the caught object (D-051): the walk is now on
+    // every rules read's path, and `logger.error` emits in production.
+    log.error('fetchGroupRules error', error instanceof Error ? error.message : 'unknown');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to fetch rules',
@@ -217,62 +186,230 @@ export async function fetchGroupRulesRequest(
 }
 
 /**
- * Turn raw Okta rules into display rules, layering on everything the org snapshot
- * knows about the groups they reference.
- *
- * Both org-wide rules fetches — {@link fetchGroupRulesRequest} and
- * `groupDiscovery.fetchAndCacheAllGroupRules` — write the same `RulesCache`, so
- * both format here: whichever runs first must win the TTL with the same shape.
- *
- * @param rules - Validated raw rules, in Okta's shape.
- * @param groupIndex - The snapshot's id→name index; see {@link CachedGroupIndex}.
- *   An empty one is legitimate and simply yields ids as their own labels.
- * @param currentGroupId - Marks `affectsCurrentGroup`; omit off a group rung.
- * @returns The display rules and the conflicts detected across them.
+ * The org-rules entry as held under `cacheKeys.orgRules(origin)`, tagged with
+ * where it came from so a read can tell when a better or newer source exists.
  */
-export function formatRulesWithGroupIndex(
-  rules: readonly OktaGroupRule[],
-  groupIndex: CachedGroupIndex,
-  currentGroupId?: string,
-): { rules: FormattedRule[]; conflicts: RuleConflict[] } {
-  const groupNameMap = groupIndex.nameById;
-  const conflicts = detectConflicts(rules as OktaGroupRule[]);
+interface HeldOrgRules {
+  read: OrgRulesRead;
+  /**
+   * The snapshot meta the payload was joined from, as {@link snapshotSignature}
+   * renders it; `null` for a payload from the panel's own walk.
+   */
+  snapshotSignature: string | null;
+  /** {@link ruleWriteGeneration} when the read started. */
+  generation: number;
+}
 
-  // Target ids with no group behind them: a set difference over rows already in
-  // hand, suppressed wholesale unless the group walk finished (D-061).
-  // `findRulesWithMissingTargets` owns that gate.
-  const missingTargetsByRule = new Map<string, string[]>(
-    findRulesWithMissingTargets(
-      rules.map((rule) => ({
-        id: rule.id,
-        name: rule.name,
-        groupIds: rule.actions?.assignUserToGroups?.groupIds ?? [],
-      })),
-      groupIndex.idsHeld,
-      groupIndex.complete,
-    ).map((finding) => [finding.id, finding.missingGroupIds]),
+/** What {@link loadOrgRules} answers: the payload plus where and when it came from. */
+export interface OrgRulesRead extends OrgRulesPayload {
+  /** `snapshot` when the org snapshot answered; `walk` for the panel's own listing. */
+  source: 'snapshot' | 'walk';
+  /**
+   * Epoch millis the rules were obtained from Okta: the start of the snapshot's
+   * last full walk, or when the panel's walk finished.
+   */
+  obtainedAt: number;
+}
+
+/**
+ * Epoch millis of the last rule write this panel session saw land in Okta, or
+ * `null` when there has been none. A snapshot walk that started before it may
+ * not contain it.
+ */
+let lastRuleWriteAt: number | null = null;
+
+/**
+ * Bumped by every {@link noteRuleWrite}. A walk already in flight when a write
+ * lands still settles into the entity cache, so a held entry from an older
+ * generation is refused on read rather than trusted.
+ */
+let ruleWriteGeneration = 0;
+
+/**
+ * Whether the snapshot's `rules` collection can answer for the org right now.
+ *
+ * Two gates. The walk must be `complete` — a partial walk is a prefix of the
+ * org, and a rule missing from it makes its target groups look untargeted
+ * (D-038). And no rule write this session may postdate the walk's start:
+ * `lastFullWalkAt` is stamped with the walk's start, so a walk that began
+ * before a write is not evidence of it.
+ *
+ * @param meta - The `rules` collection's sync meta for the org.
+ * @returns `true` when the stored rows are the org's rules as of now.
+ */
+export function snapshotRulesCurrent(meta: Pick<SyncMeta, 'complete' | 'lastFullWalkAt'>): boolean {
+  if (!meta.complete) return false;
+  if (lastRuleWriteAt === null) return true;
+  return meta.lastFullWalkAt !== null && meta.lastFullWalkAt > lastRuleWriteAt;
+}
+
+/** Everything about the stored rules that moves when the background rewrites them. */
+function snapshotSignature(meta: SyncMeta): string {
+  return [meta.lastFullWalkAt, meta.lastDeltaAt, meta.watermark, meta.itemCount].join('|');
+}
+
+/** One walk of the org's rules, as a payload; throws when the walk fails. */
+async function walkOrgRules(
+  makeApiRequest: MakeApiRequest,
+  origin: string | null | undefined,
+): Promise<OrgRulesPayload> {
+  const result = await fetchGroupRulesRequest(makeApiRequest, undefined, { origin });
+  if (!result.success || !result.rules || !result.rawRules || !result.stats) {
+    throw new Error(result.error || 'Failed to fetch rules');
+  }
+  return {
+    rules: result.rules,
+    rawRules: result.rawRules,
+    stats: result.stats,
+    conflicts: result.conflicts ?? [],
+  };
+}
+
+/**
+ * The org's group rules, from the one source the panel reads them through.
+ *
+ * Read order: the org snapshot when {@link snapshotRulesCurrent} says it can
+ * answer (no request); otherwise one paginated walk. Either way the joined
+ * payload is held under `cacheKeys.orgRules(origin)`, so concurrent callers —
+ * the two reads a group open issues — share one flight, and the quadratic
+ * conflict pass runs once per change rather than once per caller.
+ *
+ * A held payload is dropped and re-read when it no longer matches the source
+ * that should answer: the snapshot moved on, it became usable after a walk was
+ * held, or a rule write landed after the read started.
+ *
+ * @param makeApiRequest - Scheduler-routed transport for the fallback walk.
+ * @param origin - The connected org. Absent, nothing is shared: the walk runs
+ *   uncached, since an origin-less entry could be read back under another org.
+ * @param options - `force` skips a held payload and re-reads its source.
+ * @returns The org-wide payload, formatted without a current group, with its
+ *   source and when it was obtained.
+ * @throws When the walk fails. Never resolves to an empty payload for a read
+ *   that did not happen — "no rules" must not stand in for "could not read the
+ *   rules".
+ */
+export async function loadOrgRules(
+  makeApiRequest: MakeApiRequest,
+  origin: string | null | undefined,
+  options: { force?: boolean } = {},
+): Promise<OrgRulesRead> {
+  if (!origin) {
+    return {
+      ...(await walkOrgRules(makeApiRequest, origin)),
+      source: 'walk',
+      obtainedAt: Date.now(),
+    };
+  }
+
+  const key = cacheKeys.orgRules(origin);
+  const meta = await orgSnapshotStore.getMeta('rules', origin);
+  const signature = snapshotRulesCurrent(meta) ? snapshotSignature(meta) : null;
+  const generation = ruleWriteGeneration;
+
+  const held = peek<HeldOrgRules>(key);
+  if (held && (held.snapshotSignature !== signature || held.generation !== generation)) {
+    invalidate(key);
+  }
+
+  const entry = await getOrFetch<HeldOrgRules>(
+    key,
+    async () => {
+      if (signature !== null) {
+        // Rows were zod-parsed against `oktaGroupRuleSchema` on write by the
+        // background walk, so this is a read of already-validated data.
+        const [rows, groupIndex] = await Promise.all([
+          orgSnapshotStore.getCollection<OktaGroupRule>('rules', origin),
+          loadCachedGroupIndex(origin),
+        ]);
+        log.debug('Org rules served from the snapshot', { count: rows.length });
+        return {
+          read: {
+            ...formatSnapshotRules(rows, groupIndex),
+            source: 'snapshot',
+            obtainedAt: meta.lastFullWalkAt ?? Date.now(),
+          },
+          snapshotSignature: signature,
+          generation,
+        };
+      }
+      log.debug('Snapshot cannot answer for the org rules - walking them once');
+      const payload = await walkOrgRules(makeApiRequest, origin);
+      return {
+        read: { ...payload, source: 'walk', obtainedAt: Date.now() },
+        snapshotSignature: null,
+        generation,
+      };
+    },
+    { ttl: TTL_SHORT, force: options.force },
   );
+  return entry.read;
+}
 
-  const formatted = rules.map((rule) => {
-    const base = formatRuleForDisplay(rule, currentGroupId, conflicts);
-    const groupNames = base.groupIds.map((id) => groupNameMap.get(id) || id);
-    // Stamped whenever the question could be asked, so `[]` (asked, clean) stays
-    // distinguishable from `undefined` (never asked).
-    const missingGroupIds = groupIndex.complete
-      ? (missingTargetsByRule.get(rule.id) ?? [])
-      : undefined;
+/**
+ * Record that a rule write may have landed in Okta, so no read can be served
+ * from before it.
+ *
+ * Every held org-rules payload is dropped (any org — the write's org is not
+ * always known here, and a re-read is cheap), and this session refuses any
+ * snapshot walk that started before now. When the org is known, the
+ * snapshot's `rules` collection is also marked incomplete, which outlives a
+ * panel restart, and a sync is requested through the existing `syncSnapshot`
+ * path without waiting on it. An incomplete collection is walked in full by the
+ * next sync while every other collection keeps its cheap mode, so the request
+ * costs one rules listing rather than an org-wide walk.
+ *
+ * @param target - The org and the tab the write went through, when known.
+ */
+export async function noteRuleWrite(
+  target: { origin: string | null; tabId: number | null } = { origin: null, tabId: null },
+): Promise<void> {
+  lastRuleWriteAt = Date.now();
+  ruleWriteGeneration += 1;
+  invalidate(['orgRules']);
 
-    // All referenced group ids (targets + condition) → resolved names.
-    const allGroupNamesMap: Record<string, string> = {};
-    new Set(groupIdsReferencedBy(rule)).forEach((id) => {
-      const name = groupNameMap.get(id);
-      if (name) allGroupNamesMap[id] = name;
+  const { origin, tabId } = target;
+  if (!origin) return;
+  await orgSnapshotStore.patchMeta('rules', origin, { complete: false });
+  if (tabId === null) return;
+  // Not awaited: the response arrives only when the whole sync settles, and the
+  // write must not wait on it. The mark above already keeps every read honest.
+  void Promise.resolve()
+    .then(() => chrome.runtime.sendMessage({ action: 'syncSnapshot', origin, tabId, force: false }))
+    .catch(() => {
+      // Identifiers and outcomes only.
+      log.warn('Could not request a rules snapshot sync after a write', {
+        code: 'rules_resync_request_failed',
+      });
     });
+}
 
-    return missingGroupIds
-      ? { ...base, groupNames, allGroupNamesMap, missingGroupIds }
-      : { ...base, groupNames, allGroupNamesMap };
-  });
+/**
+ * The org a rules read or write is about: the caller's origin when it has one,
+ * otherwise the origin of the tab its requests are routed through. Several
+ * `useOktaApi` callers pass no origin, and the tab is where every one of their
+ * requests lands, so it names the same org.
+ *
+ * @param origin - The caller's connected org, when it knows it.
+ * @param tabId - The tab the caller's requests go through.
+ * @returns The org origin, or `null` when neither names an Okta org.
+ */
+export async function resolveRulesOrigin(
+  origin: string | null | undefined,
+  tabId: number | null,
+): Promise<string | null> {
+  if (origin) return origin;
+  if (tabId === null || typeof chrome?.tabs?.get !== 'function') return null;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    return oktaOriginOf(tab?.url);
+  } catch {
+    // A closed tab has no org; the read then walks uncached.
+    return null;
+  }
+}
 
-  return { rules: formatted, conflicts };
+/** Reset the module's write bookkeeping. Test isolation only. */
+export function resetRuleWriteState(): void {
+  lastRuleWriteAt = null;
+  ruleWriteGeneration = 0;
 }

@@ -30,13 +30,6 @@ vi.mock('../hooks/useUserContext', () => ({
   useUserContext: () => userContext.current,
 }));
 
-// RulesCache is chrome.storage-backed; stub it so nothing under test reaches real
-// extension storage. With no org snapshot seeded, membership analysis falls through
-// to the `/api/v1/groups/rules` listing, which the route table below drives.
-vi.mock('../../shared/rulesCache', () => ({
-  RulesCache: { get: vi.fn().mockResolvedValue(null), set: vi.fn() },
-}));
-
 // addUserToGroup logs an undo action on success.
 vi.mock('../../shared/undoManager', () => ({
   logAction: vi.fn(),

@@ -187,7 +187,10 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
     () => createRuleImpactOperations(coreApi, groupMemberOps.getAllGroupMembers, oktaOrigin),
     [coreApi, groupMemberOps, oktaOrigin],
   );
-  const ruleWriteOps = useMemo(() => createRuleWriteOperations(coreApi), [coreApi]);
+  const ruleWriteOps = useMemo(
+    () => createRuleWriteOperations(coreApi, oktaOrigin),
+    [coreApi, oktaOrigin],
+  );
   const qualificationSubjectOps = useMemo(
     () => createQualificationSubjectOperations(coreApi, profileOps.getUserRaw),
     [coreApi, profileOps],

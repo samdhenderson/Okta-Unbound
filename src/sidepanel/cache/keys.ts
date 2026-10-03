@@ -113,6 +113,16 @@ export const cacheKeys = {
    * change can make a cached scan describe users no longer in the group.
    */
   mfaScan: (groupId: string): EntityKey => ['mfaScan', groupId],
+
+  /**
+   * One org's group rules, joined for display (rules, raw rows, stats,
+   * conflicts) — the panel's single org-rules source, read through
+   * `fetchGroupRulesRequest.loadOrgRules`. Scoped by origin so two orgs never
+   * share an inventory. `null`/`undefined` is never written: an origin-less read
+   * walks uncached. Every rule write drops the whole family
+   * (`noteRuleWrite`).
+   */
+  orgRules: (oktaOrigin: string): EntityKey => ['orgRules', oktaOrigin],
 } as const;
 
 /**

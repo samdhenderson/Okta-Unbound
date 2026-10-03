@@ -94,13 +94,24 @@ Okta tab settles ─► snapshotScheduler ─► snapshotSync ─► ApiSchedule
   fingerprints each spec's wire shape and fails when one changes without a bump.
   Old rows keep serving during the upgrade walk, and an absent field renders as
   unknown — never as zero, never as never.
-- **Every rule write clears the org-wide `RulesCache`.** `createRuleWriteOperations`
-  (`useOktaApi/ruleWrites.ts`) drops the entry itself on create, delete, activate
+- **The org's group rules have one source.** `loadOrgRules`
+  (`hooks/fetchGroupRulesRequest.ts`) answers from the snapshot's `rules`
+  collection when its last full walk completed after the session's last rule
+  write, and otherwise runs one walk held under `cacheKeys.orgRules(origin)` —
+  concurrent readers share that flight, and two orgs never share an entry. Every
+  reader (group discovery, the Rules tab, user memberships) goes through it, and
+  `formatSnapshotRules` (`shared/rules/snapshotRules.ts`) is the one formatter. A
+  failed read is an error, never an empty list: no inventory is not no rules.
+- **Every rule write invalidates the org's rules.** `createRuleWriteOperations`
+  (`useOktaApi/ruleWrites.ts`) calls `noteRuleWrite` on create, delete, activate
   and deactivate, so no caller can forget; a read (`getRawGroupRule`) never
-  invalidates. Invalidation follows the **write**, not the returned result — a
-  `POST` Okta accepted whose response then fails zod still invalidates, because
-  the rule exists — and a storage failure is logged and swallowed rather than
-  deciding the write's outcome.
+  invalidates. It drops the held entry, distrusts any snapshot walk that started
+  before the write, marks the snapshot's `rules` collection incomplete, and asks
+  the background for an ordinary `syncSnapshot` — which re-walks rules alone.
+  Invalidation follows the **write**, not the returned result — a `POST` Okta
+  accepted whose response then fails zod still invalidates, because the rule
+  exists — and a storage failure is logged and swallowed rather than deciding the
+  write's outcome.
 - `useOrgSnapshot` is **not** built on `sidepanel/cache/entityCache`: that cache
   is in-memory, session-scoped and panel-owned, which is the ownership this
   replaces. The two coexist — `entityCache` still serves per-entity reads.

@@ -40,12 +40,6 @@ vi.mock('../hooks/useUserContext', () => ({
   useUserContext: () => userContext.current,
 }));
 
-const rulesCacheGet = vi.hoisted(() => vi.fn());
-const rulesCacheSet = vi.hoisted(() => vi.fn());
-vi.mock('../../shared/rulesCache', () => ({
-  RulesCache: { get: rulesCacheGet, set: rulesCacheSet },
-}));
-
 // addUserToGroup logs an undo action on success; not under test here.
 vi.mock('../../shared/undoManager', () => ({
   logAction: vi.fn(),
@@ -127,9 +121,6 @@ beforeEach(() => {
   route(/^\/api\/v1\/users\/u2\/groups/, () => ({ success: true, data: [gEngineering, gDesign] }));
   route(/^\/api\/v1\/groups\/rules/, () => ({ success: true, data: [] }));
   route(/^\/api\/v1\/apps/, () => ({ success: true, data: [], headers: {} }));
-
-  rulesCacheGet.mockResolvedValue(null);
-  rulesCacheSet.mockResolvedValue(undefined);
 
   runtimeSendMessage.mockImplementation(async (msg: any) => {
     if (msg.action !== 'scheduleApiRequest') return { success: false };

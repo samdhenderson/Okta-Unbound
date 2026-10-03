@@ -6,15 +6,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createGroupDiscoveryOperations } from './groupDiscovery';
 import type { CoreApi } from './core';
-import { RulesCache } from '../../../shared/rulesCache';
-import { formatRulesWithGroupIndex } from '../fetchGroupRulesRequest';
+import { loadOrgRules, resetRuleWriteState } from '../fetchGroupRulesRequest';
 import { makeFakeCore } from '@/test/factories/coreApi';
 import { orgSnapshotStore } from '../../../shared/snapshot/orgSnapshotStore';
+import { resetEntityCache } from '../../cache/entityCache';
+import { emptySyncMeta } from '../../../shared/snapshot/syncMeta';
+import type { SnapshotCollection } from '../../../shared/snapshot/types';
 
-// The org snapshot is the id->name source `fetchAndCacheAllGroupRules` formats
-// against. Mocked at the store rather than at `loadCachedGroupIndex` so the real
-// index-building code — including the `complete` gate that suppresses
-// `missingGroupIds` — is the code under test.
+// The org snapshot is both the rules source when its walk is complete and the
+// id->name source the walk formats against. Mocked at the store rather than at
+// `loadCachedGroupIndex` so the real index-building code — including the
+// `complete` gate that suppresses `missingGroupIds` — is the code under test.
 vi.mock('../../../shared/snapshot/orgSnapshotStore', () => ({
   orgSnapshotStore: {
     getCollection: vi.fn().mockResolvedValue([]),
@@ -22,22 +24,21 @@ vi.mock('../../../shared/snapshot/orgSnapshotStore', () => ({
   },
 }));
 
-// Control the rules cache directly so we can exercise both the cache-hit and
-// cache-miss branches of getGroupRulesForGroup deterministically.
-vi.mock('../../../shared/rulesCache', () => ({
-  RulesCache: {
-    get: vi.fn(),
-    getRulesForGroup: vi.fn(),
-    isFresh: vi.fn(),
-    set: vi.fn(),
-  },
-}));
+/** The connected org every rules read is scoped by. */
+const ORIGIN = 'https://example.okta.com';
 
-// vi.mocked on the class does not deep-type the static methods, so wrap each.
-const getMock = vi.mocked(RulesCache.get);
-const getRulesForGroupMock = vi.mocked(RulesCache.getRulesForGroup);
-const isFreshMock = vi.mocked(RulesCache.isFresh);
-const setMock = vi.mocked(RulesCache.set);
+/** Per-collection snapshot state the store double serves. */
+const snapshot = new Map<SnapshotCollection, { rows: unknown[]; complete: boolean }>();
+
+/** Seed the snapshot's `rules` collection as a completed background walk leaves it. */
+function seedSnapshotRules(rows: unknown[]): void {
+  snapshot.set('rules', { rows, complete: true });
+}
+
+/** Seed the snapshot's `groups` collection. */
+function seedGroups(rows: unknown[], complete: boolean): void {
+  snapshot.set('groups', { rows, complete });
+}
 
 /** Build a fake CoreApi whose transport is fully mocked. */
 const makeCore = (overrides: Partial<CoreApi> = {}): CoreApi =>
@@ -49,7 +50,7 @@ const makeCore = (overrides: Partial<CoreApi> = {}): CoreApi =>
 /**
  * One `/api/v1/groups/rules` row in the minimal shape `oktaGroupRuleSchema`
  * accepts: `id`, `name` and a `GroupRuleStatus` are all required, and the walk
- * drops a row missing any of them before it reaches {@link RulesCache}.
+ * drops a row missing any of them before it reaches any consumer.
  *
  * @param overrides - Extra fields the case exercises (`status`, `conditions`, …).
  */
@@ -66,9 +67,23 @@ const NEXT_LINK =
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getMock.mockResolvedValue(null);
-  getRulesForGroupMock.mockResolvedValue([]);
-  isFreshMock.mockResolvedValue(false);
+  resetEntityCache();
+  resetRuleWriteState();
+  snapshot.clear();
+  vi.mocked(orgSnapshotStore.getCollection).mockImplementation(
+    async (collection: SnapshotCollection) => snapshot.get(collection)?.rows ?? [],
+  );
+  vi.mocked(orgSnapshotStore.getMeta).mockImplementation(
+    async (collection: SnapshotCollection, origin: string) => {
+      const held = snapshot.get(collection);
+      return {
+        ...emptySyncMeta(origin, collection),
+        complete: held?.complete ?? false,
+        lastFullWalkAt: held?.complete ? 1_800_000_000_000 : null,
+        itemCount: held?.rows.length ?? null,
+      };
+    },
+  );
 });
 
 describe('getAllGroups', () => {
@@ -190,29 +205,27 @@ describe('getGroupMemberCount', () => {
 });
 
 describe('getGroupRulesForGroup', () => {
-  it('serves non-empty cached rules without fetching', async () => {
-    const cached = [{ id: 'r1', groupIds: ['g1'] }] as never;
-    getRulesForGroupMock.mockResolvedValue(cached);
+  it('serves a completed snapshot without fetching', async () => {
+    seedSnapshotRules([rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } })]);
     const core = makeCore();
 
-    const rules = await createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1');
+    const rules = await createGroupDiscoveryOperations(core, ORIGIN).getGroupRulesForGroup('g1');
 
-    expect(rules).toBe(cached);
+    expect(rules.map((r) => r.id)).toEqual(['r1']);
     expect(core.makeApiRequest).not.toHaveBeenCalled();
   });
 
-  it('serves empty cached rules when the cache is fresh (no fetch)', async () => {
-    getRulesForGroupMock.mockResolvedValue([]);
-    isFreshMock.mockResolvedValue(true);
+  it('serves an empty completed snapshot as no rules, without fetching', async () => {
+    seedSnapshotRules([]);
     const core = makeCore();
 
-    const rules = await createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1');
+    const rules = await createGroupDiscoveryOperations(core, ORIGIN).getGroupRulesForGroup('g1');
 
     expect(rules).toEqual([]);
     expect(core.makeApiRequest).not.toHaveBeenCalled();
   });
 
-  it('fetches on a cache miss and returns only rules targeting the group', async () => {
+  it('fetches when the snapshot cannot answer and returns only rules targeting the group', async () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({
         success: true,
@@ -228,11 +241,11 @@ describe('getGroupRulesForGroup', () => {
 
     expect(rules.map((r) => (r as { id: string }).id)).toEqual(['r1']);
     expect(core.makeApiRequest).toHaveBeenCalledWith('/api/v1/groups/rules?limit=200', {
-      reason: 'Load org-wide group rules',
+      reason: 'Load group rules',
     });
   });
 
-  it('populates userAttributes on the cache-miss path', async () => {
+  it('populates userAttributes on the walk path', async () => {
     // `userAttributes` is synthesised client-side by `formatRuleForDisplay`.
     // Without it `membershipAnalysis.inferBestMatchRule` collapses into a
     // positional guess.
@@ -262,42 +275,36 @@ describe('getGroupRulesForGroup', () => {
     expect(rules[0].userAttributes).toEqual(['department', 'title']);
   });
 
-  it('banks the org-wide rules with the snapshot group names, not bare ids', async () => {
-    // A payload banked without `groupNames`/`allGroupNamesMap`/`missingGroupIds`
+  it('holds the org-wide rules with the snapshot group names, not bare ids', async () => {
+    // A payload held without `groupNames`/`allGroupNamesMap`/`missingGroupIds`
     // serves the Rules tab raw ids for the whole five-minute TTL.
-    vi.mocked(orgSnapshotStore.getCollection).mockResolvedValue([
-      { id: '00gFAKEtarget0000001', profile: { name: 'Engineering' } },
-      { id: '00gFAKEcondition0001', profile: { name: 'Contractors' } },
-    ]);
-    // Only `complete` is read here; the rest of `SyncMeta` is irrelevant to the
-    // formatting under test.
-    vi.mocked(orgSnapshotStore.getMeta).mockResolvedValue({
-      complete: true,
-    } as Awaited<ReturnType<typeof orgSnapshotStore.getMeta>>);
+    seedGroups(
+      [
+        { id: '00gFAKEtarget0000001', profile: { name: 'Engineering' } },
+        { id: '00gFAKEcondition0001', profile: { name: 'Contractors' } },
+      ],
+      true,
+    );
 
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({
-        success: true,
-        data: [
-          rule('r1', {
-            conditions: {
-              expression: {
-                value: 'isMemberOfGroup("00gFAKEcondition0001")',
-                type: 'urn:okta:expression:1.0',
-              },
+    const makeApiRequest = vi.fn().mockResolvedValue({
+      success: true,
+      data: [
+        rule('r1', {
+          conditions: {
+            expression: {
+              value: 'isMemberOfGroup("00gFAKEcondition0001")',
+              type: 'urn:okta:expression:1.0',
             },
-            actions: {
-              assignUserToGroups: { groupIds: ['00gFAKEtarget0000001', '00gFAKEgone000000001'] },
-            },
-          }),
-        ],
-      }),
+          },
+          actions: {
+            assignUserToGroups: { groupIds: ['00gFAKEtarget0000001', '00gFAKEgone000000001'] },
+          },
+        }),
+      ],
     });
+    const ops = createGroupDiscoveryOperations(makeCore({ makeApiRequest }), ORIGIN);
 
-    const rules = await createGroupDiscoveryOperations(
-      core,
-      'https://example.okta.com',
-    ).ensureGroupRulesLoaded();
+    const rules = await ops.ensureGroupRulesLoaded();
 
     expect(rules).not.toBeNull();
     expect(rules?.[0].groupNames).toEqual(['Engineering', '00gFAKEgone000000001']);
@@ -310,11 +317,13 @@ describe('getGroupRulesForGroup', () => {
     // The walk finished, so the question could be asked: one target has no group
     // behind it.
     expect(rules?.[0].missingGroupIds).toEqual(['00gFAKEgone000000001']);
-    // And the same enriched rows are what got banked.
-    expect(setMock).toHaveBeenCalledWith(rules, expect.anything(), expect.anything(), []);
+    // And the same enriched rows are what is held: a second reader gets them
+    // without a second walk.
+    expect(await ops.ensureGroupRulesLoaded()).toEqual(rules);
+    expect(makeApiRequest).toHaveBeenCalledTimes(1);
   });
 
-  it('returns the same shape from the cache-hit and cache-miss paths', async () => {
+  it('returns the same shape from the snapshot and walk paths', async () => {
     const raw = {
       id: 'r1',
       name: 'Engineering feeder',
@@ -331,29 +340,25 @@ describe('getGroupRulesForGroup', () => {
       actions: { assignUserToGroups: { groupIds: ['g1'] } },
     };
 
-    // Cache miss: fetched, formatted, filtered.
-    const missCore = makeCore({
+    // Snapshot cannot answer: walked, formatted, filtered.
+    const walkCore = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({ success: true, data: [raw] }),
     });
-    const missRules = await createGroupDiscoveryOperations(missCore).getGroupRulesForGroup('g1');
+    const walkRules = await createGroupDiscoveryOperations(walkCore).getGroupRulesForGroup('g1');
 
-    // Cache hit: served straight from RulesCache, which stores exactly what
-    // `fetchAndCacheAllGroupRules` banked.
-    getRulesForGroupMock.mockResolvedValue(
-      formatRulesWithGroupIndex([raw], {
-        nameById: new Map(),
-        idsHeld: new Set(),
-        complete: false,
-      }).rules,
-    );
-    const hitCore = makeCore();
-    const hitRules = await createGroupDiscoveryOperations(hitCore).getGroupRulesForGroup('g1');
-    expect(hitCore.makeApiRequest).not.toHaveBeenCalled();
+    // Snapshot answers: the same row, read from the store.
+    seedSnapshotRules([raw]);
+    const snapshotCore = makeCore();
+    const snapshotRules = await createGroupDiscoveryOperations(
+      snapshotCore,
+      ORIGIN,
+    ).getGroupRulesForGroup('g1');
+    expect(snapshotCore.makeApiRequest).not.toHaveBeenCalled();
 
-    expect(missRules).toHaveLength(1);
-    expect(hitRules).toHaveLength(1);
-    expect(Object.keys(missRules[0]).sort()).toEqual(Object.keys(hitRules[0]).sort());
-    expect(missRules[0]).toEqual(hitRules[0]);
+    expect(walkRules).toHaveLength(1);
+    expect(snapshotRules).toHaveLength(1);
+    expect(Object.keys(walkRules[0]).sort()).toEqual(Object.keys(snapshotRules[0]).sort());
+    expect(walkRules[0]).toEqual(snapshotRules[0]);
   });
 
   it('selects exactly the formatted rules targeting the requested group', async () => {
@@ -384,7 +389,7 @@ describe('getGroupRulesForGroup', () => {
     expect(rules.every((r) => r.groupIds.includes('g1'))).toBe(true);
   });
 
-  it('treats missing data as no rules on a cache-miss fetch', async () => {
+  it('treats missing data as no rules on a walk', async () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({ success: true }),
     });
@@ -409,11 +414,11 @@ describe('getGroupRulesForGroup', () => {
   });
 });
 
-describe('getGroupRulesForGroup pagination + cache write-back', () => {
+describe('getGroupRulesForGroup pagination + one shared walk', () => {
   const RULES_NEXT_LINK =
     '<https://fake.okta.example.com/api/v1/groups/rules?after=CURSOR2&limit=200>; rel="next"';
 
-  it('accumulates rules across multiple pages on a cache miss', async () => {
+  it('accumulates rules across multiple pages on a walk', async () => {
     const makeApiRequest = vi
       .fn()
       // Page 1: one matching + one non-matching rule, with a next link.
@@ -443,50 +448,44 @@ describe('getGroupRulesForGroup pagination + cache write-back', () => {
     // Matching rules from BOTH pages are returned (no >200-rule truncation).
     expect(rules.map((r) => (r as { id: string }).id)).toEqual(['r1', 'r3']);
     expect(makeApiRequest).toHaveBeenNthCalledWith(1, '/api/v1/groups/rules?limit=200', {
-      reason: 'Load org-wide group rules',
+      reason: 'Load group rules',
     });
     expect(makeApiRequest).toHaveBeenNthCalledWith(
       2,
       '/api/v1/groups/rules?after=CURSOR2&limit=200',
-      { reason: 'Load org-wide group rules' },
+      { reason: 'Load group rules' },
     );
   });
 
-  it('writes the full fetched list back to RulesCache with aggregate stats', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({
-        success: true,
-        data: [
-          rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
-          rule('r2', { status: 'INACTIVE', actions: { assignUserToGroups: { groupIds: ['g2'] } } }),
-        ],
-      }),
+  it('holds the full walked list with aggregate stats, so any group is served next', async () => {
+    const makeApiRequest = vi.fn().mockResolvedValue({
+      success: true,
+      data: [
+        rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
+        rule('r2', { status: 'INACTIVE', actions: { assignUserToGroups: { groupIds: ['g2'] } } }),
+      ],
     });
 
-    await createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1');
+    await createGroupDiscoveryOperations(
+      makeCore({ makeApiRequest }),
+      ORIGIN,
+    ).getGroupRulesForGroup('g1');
+    const held = await loadOrgRules(makeApiRequest, ORIGIN);
 
-    expect(setMock).toHaveBeenCalledTimes(1);
-    const [formattedRules, rawRules, stats, conflicts] = setMock.mock.calls[0];
-    // ALL rules are cached (not just this group's) so any group can be served next.
-    expect(formattedRules.map((r) => r.id)).toEqual(['r1', 'r2']);
-    expect(rawRules.map((r) => r.id)).toEqual(['r1', 'r2']);
-    expect(stats).toEqual({ total: 2, active: 1, inactive: 1, conflicts: 0 });
-    expect(conflicts).toEqual([]);
+    // ALL rules are held (not just this group's) so any group can be served next.
+    expect(held.rules.map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect(held.rawRules.map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect(held.stats).toEqual({ total: 2, active: 1, inactive: 1, conflicts: 0 });
+    expect(held.conflicts).toEqual([]);
+    expect(makeApiRequest).toHaveBeenCalledTimes(1);
   });
 
-  it('serves a second call from the populated cache without a second fetch', async () => {
-    // Wire the mock cache: once set() stores rules, getRulesForGroup serves them.
-    setMock.mockImplementation(async (rules) => {
-      isFreshMock.mockResolvedValue(true);
-      getRulesForGroupMock.mockImplementation(async (gid) =>
-        rules.filter((r) => r.groupIds.includes(gid)),
-      );
-    });
+  it('serves a second call from the held walk without a second fetch', async () => {
     const makeApiRequest = vi.fn().mockResolvedValue({
       success: true,
       data: [rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } })],
     });
-    const ops = createGroupDiscoveryOperations(makeCore({ makeApiRequest }));
+    const ops = createGroupDiscoveryOperations(makeCore({ makeApiRequest }), ORIGIN);
 
     const first = await ops.getGroupRulesForGroup('g1');
     expect(first.map((r) => (r as { id: string }).id)).toEqual(['r1']);
@@ -494,8 +493,57 @@ describe('getGroupRulesForGroup pagination + cache write-back', () => {
 
     const second = await ops.getGroupRulesForGroup('g1');
     expect(second.map((r) => (r as { id: string }).id)).toEqual(['r1']);
-    // No additional fetch: the second call was served from the cache write-back.
+    // No additional fetch: the second call was served from the held walk.
     expect(makeApiRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('issues exactly one rules walk for two concurrent lookups on a cold org', async () => {
+    // A group open asks twice at once — the rules for its rung and the member
+    // analysis. Both must ride one listing.
+    let release: (value: unknown) => void = () => {};
+    const makeApiRequest = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const ops = createGroupDiscoveryOperations(makeCore({ makeApiRequest } as never), ORIGIN);
+
+    const first = ops.getGroupRulesForGroup('g1');
+    const second = ops.getGroupRulesForGroup('g2');
+    await vi.waitFor(() => expect(makeApiRequest).toHaveBeenCalledTimes(1));
+    release({
+      success: true,
+      data: [
+        rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
+        rule('r2', { actions: { assignUserToGroups: { groupIds: ['g2'] } } }),
+      ],
+    });
+
+    expect((await first).map((r) => r.id)).toEqual(['r1']);
+    expect((await second).map((r) => r.id)).toEqual(['r2']);
+    expect(makeApiRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves the org from the request tab when the caller passes none', async () => {
+    // `useGroupSource` builds its operations without an origin; the tab its
+    // requests go through names the org, so its two reads still share one walk.
+    const tabsGet = vi.fn(async () => ({ url: `${ORIGIN}/admin/group/00gFAKE` }));
+    (chrome.tabs as unknown as { get: unknown }).get = tabsGet;
+    try {
+      const makeApiRequest = vi.fn().mockResolvedValue({
+        success: true,
+        data: [rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } })],
+      });
+      const ops = createGroupDiscoveryOperations(makeCore({ makeApiRequest }));
+
+      await Promise.all([ops.getGroupRulesForGroup('g1'), ops.getGroupRulesForGroup('g1')]);
+
+      expect(tabsGet).toHaveBeenCalledWith(1);
+      expect(makeApiRequest).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (chrome.tabs as unknown as { get?: unknown }).get;
+    }
   });
 });
 
@@ -504,7 +552,7 @@ describe('getGroupRulesForGroup pagination + cache write-back', () => {
  * row that fails is dropped, the rest of the page survives, and the drop is
  * warned about with counts only.
  */
-describe('fetchAndCacheAllGroupRules boundary validation (D-065)', () => {
+describe('org rules walk boundary validation (D-065)', () => {
   /**
    * A rule whose `actions.assignUserToGroups.groupIds` is not an array of
    * strings — an end-user-controllable field. It still lists the requested
@@ -534,49 +582,51 @@ describe('fetchAndCacheAllGroupRules boundary validation (D-065)', () => {
     expect(rules.map((r) => r.id)).toEqual(['r1']);
   });
 
-  it('never writes the malformed rule to RulesCache, and counts it out of the stats', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({
-        success: true,
-        data: [
-          malformedGroupIds,
-          rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
-        ],
-      }),
+  it('never holds the malformed rule, and counts it out of the stats', async () => {
+    const makeApiRequest = vi.fn().mockResolvedValue({
+      success: true,
+      data: [
+        malformedGroupIds,
+        rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
+      ],
     });
 
-    await createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1');
+    await createGroupDiscoveryOperations(
+      makeCore({ makeApiRequest }),
+      ORIGIN,
+    ).getGroupRulesForGroup('g1');
+    const held = await loadOrgRules(makeApiRequest, ORIGIN);
 
-    expect(setMock).toHaveBeenCalledTimes(1);
-    const [formattedRules, rawRules, stats] = setMock.mock.calls[0];
-    expect(formattedRules.map((r) => r.id)).toEqual(['r1']);
-    expect(rawRules.map((r) => r.id)).toEqual(['r1']);
+    expect(makeApiRequest).toHaveBeenCalledTimes(1);
+    expect(held.rules.map((r) => r.id)).toEqual(['r1']);
+    expect(held.rawRules.map((r) => r.id)).toEqual(['r1']);
     // The dropped row is not counted as a rule the org has.
-    expect(stats).toEqual({ total: 1, active: 1, inactive: 0, conflicts: 0 });
+    expect(held.stats).toEqual({ total: 1, active: 1, inactive: 0, conflicts: 0 });
   });
 
   // `INVALID` is the third value of Okta's `GroupRuleStatus` — the state a rule
   // takes when it stops being evaluable, and exactly the row a broken-rule
   // surface exists to show.
-  it('caches an INVALID rule rather than dropping it (D-085)', async () => {
+  it('holds an INVALID rule rather than dropping it (D-085)', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const core = makeCore({
-        makeApiRequest: vi.fn().mockResolvedValue({
-          success: true,
-          data: [
-            rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
-            rule('rBROKEN', {
-              status: 'INVALID',
-              actions: { assignUserToGroups: { groupIds: ['gGONE'] } },
-            }),
-          ],
-        }),
+      const makeApiRequest = vi.fn().mockResolvedValue({
+        success: true,
+        data: [
+          rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
+          rule('rBROKEN', {
+            status: 'INVALID',
+            actions: { assignUserToGroups: { groupIds: ['gGONE'] } },
+          }),
+        ],
       });
 
-      await createGroupDiscoveryOperations(core).ensureGroupRulesLoaded();
+      await createGroupDiscoveryOperations(
+        makeCore({ makeApiRequest }),
+        ORIGIN,
+      ).ensureGroupRulesLoaded();
+      const { rules: formattedRules, rawRules, stats } = await loadOrgRules(makeApiRequest, ORIGIN);
 
-      const [formattedRules, rawRules, stats] = setMock.mock.calls[0];
       expect(rawRules.map((r) => r.id)).toEqual(['r1', 'rBROKEN']);
       // The status survives the formatter too, so the row can mark it.
       expect(formattedRules.map((r) => [r.id, r.status])).toEqual([
@@ -589,7 +639,7 @@ describe('fetchAndCacheAllGroupRules boundary validation (D-065)', () => {
       // Nothing was dropped, so the walk has nothing to warn about.
       expect(
         warn.mock.calls.find(
-          ([, message]) => message === 'Dropped malformed group rules before caching',
+          ([, message]) => message === 'Dropped malformed items from Okta list response',
         ),
       ).toBeUndefined();
     } finally {
@@ -598,19 +648,20 @@ describe('fetchAndCacheAllGroupRules boundary validation (D-065)', () => {
   });
 
   it('drops a rule whose status is outside Okta’s GroupRuleStatus vocabulary', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({
-        success: true,
-        data: [
-          { id: 'rWEIRD', name: 'Unknown status', status: 'PENDING' },
-          rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
-        ],
-      }),
+    const makeApiRequest = vi.fn().mockResolvedValue({
+      success: true,
+      data: [
+        { id: 'rWEIRD', name: 'Unknown status', status: 'PENDING' },
+        rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } }),
+      ],
     });
 
-    await createGroupDiscoveryOperations(core).ensureGroupRulesLoaded();
+    await createGroupDiscoveryOperations(
+      makeCore({ makeApiRequest }),
+      ORIGIN,
+    ).ensureGroupRulesLoaded();
+    const { rawRules } = await loadOrgRules(makeApiRequest, ORIGIN);
 
-    const [, rawRules] = setMock.mock.calls[0];
     expect(rawRules.map((r) => r.id)).toEqual(['r1']);
   });
 
@@ -630,7 +681,7 @@ describe('fetchAndCacheAllGroupRules boundary validation (D-065)', () => {
       await createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1');
 
       const walkWarning = warn.mock.calls.find(
-        ([, message]) => message === 'Dropped malformed group rules before caching',
+        ([, message]) => message === 'Dropped malformed items from Okta list response',
       );
       expect(walkWarning).toBeDefined();
       // Structural equality is the point: the payload is exactly the counts, so
@@ -638,7 +689,7 @@ describe('fetchAndCacheAllGroupRules boundary validation (D-065)', () => {
       expect(walkWarning?.[2]).toEqual({
         context: 'GET /api/v1/groups/rules',
         dropped: 1,
-        returned: 2,
+        total: 2,
       });
     } finally {
       warn.mockRestore();
@@ -668,26 +719,18 @@ describe('ensureGroupRulesLoaded', () => {
   const RULES_NEXT_LINK =
     '<https://fake.okta.example.com/api/v1/groups/rules?after=CURSOR2&limit=200>; rel="next"';
 
-  it('serves a warm cache without issuing any request', async () => {
-    getMock.mockResolvedValue({
-      rules: [{ id: 'r1' }],
-      rawRules: [],
-      stats: { total: 1, active: 1, inactive: 0, conflicts: 0 },
-      conflicts: [],
-      timestamp: Date.now(),
-      ttl: 1000,
-    } as unknown as Awaited<ReturnType<typeof RulesCache.get>>);
+  it('serves a completed snapshot without issuing any request', async () => {
+    seedSnapshotRules([rule('r1')]);
     const makeApiRequest = vi.fn();
     const core = makeCore({ makeApiRequest });
 
-    const rules = await createGroupDiscoveryOperations(core).ensureGroupRulesLoaded();
+    const rules = await createGroupDiscoveryOperations(core, ORIGIN).ensureGroupRulesLoaded();
 
     expect(rules?.map((r) => r.id)).toEqual(['r1']);
     expect(makeApiRequest).not.toHaveBeenCalled();
-    expect(setMock).not.toHaveBeenCalled();
   });
 
-  it('on a cold cache fetches the org-wide listing ONCE and caches it', async () => {
+  it('when the snapshot cannot answer, fetches the org-wide listing ONCE and holds it', async () => {
     const makeApiRequest = vi
       .fn()
       .mockResolvedValueOnce({
@@ -704,31 +747,36 @@ describe('ensureGroupRulesLoaded', () => {
       });
     const core = makeCore({ makeApiRequest });
 
-    const rules = await createGroupDiscoveryOperations(core).ensureGroupRulesLoaded();
+    const rules = await createGroupDiscoveryOperations(core, ORIGIN).ensureGroupRulesLoaded();
 
     expect(rules?.map((r) => r.id)).toEqual(['r1', 'r2']);
     // One org-wide listing (paged), never one request per group.
     expect(makeApiRequest).toHaveBeenNthCalledWith(1, '/api/v1/groups/rules?limit=200', {
-      reason: 'Load org-wide group rules',
+      reason: 'Load group rules',
     });
     expect(makeApiRequest).toHaveBeenNthCalledWith(
       2,
       '/api/v1/groups/rules?after=CURSOR2&limit=200',
-      { reason: 'Load org-wide group rules' },
+      { reason: 'Load group rules' },
     );
     expect(makeApiRequest).toHaveBeenCalledTimes(2);
-    expect(setMock).toHaveBeenCalledTimes(1);
-    const [, , stats] = setMock.mock.calls[0];
+    const { stats } = await loadOrgRules(makeApiRequest, ORIGIN);
     expect(stats).toEqual({ total: 2, active: 1, inactive: 1, conflicts: 0 });
+    expect(makeApiRequest).toHaveBeenCalledTimes(2);
   });
 
   it('returns null (never throws) when the listing fails, so the group load can continue', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({ success: false, error: 'boom' }),
-    });
+    const makeApiRequest = vi.fn().mockResolvedValue({ success: false, error: 'boom' });
+    const core = makeCore({ makeApiRequest });
 
-    await expect(createGroupDiscoveryOperations(core).ensureGroupRulesLoaded()).resolves.toBeNull();
-    expect(setMock).not.toHaveBeenCalled();
+    await expect(
+      createGroupDiscoveryOperations(core, ORIGIN).ensureGroupRulesLoaded(),
+    ).resolves.toBeNull();
+    // Nothing was held: the next read asks again rather than serving the failure.
+    await expect(
+      createGroupDiscoveryOperations(core, ORIGIN).ensureGroupRulesLoaded(),
+    ).resolves.toBeNull();
+    expect(makeApiRequest).toHaveBeenCalledTimes(2);
   });
 });
 

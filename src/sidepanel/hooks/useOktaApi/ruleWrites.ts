@@ -5,10 +5,13 @@
  * boundary.
  *
  * This layer is transport **plus one cache effect**: every operation here that
- * changes a rule in Okta drops the org-wide {@link RulesCache} entry, so no
- * caller can forget. That cache is a single 5-minute-TTL snapshot of the whole
- * rule inventory and is wrong the instant any rule changes, so the invariant
- * belongs to the write rather than to a caller's flow (`D-089`, `D-095`).
+ * changes a rule in Okta calls `noteRuleWrite`, so no caller can forget. The
+ * panel's org-rules source — the org snapshot's `rules` collection, or the walk
+ * held under `cacheKeys.orgRules` — is wrong the instant any rule changes, so
+ * the invariant belongs to the write rather than to a caller's flow (`D-089`,
+ * `D-095`). `noteRuleWrite` drops the held walk, refuses any snapshot walk that
+ * started before the write, marks the org's `rules` collection incomplete, and
+ * asks the background to re-walk it; the next read therefore reflects the write.
  *
  * Two consequences before adding an operation:
  *
@@ -38,7 +41,7 @@ import type { OktaGroupRule } from '../../../shared/types';
 import { oktaGroupRuleSchema, parseOkta } from '../../../shared/schemas/okta';
 import type { CreateRulePayload } from '../../../shared/rules/consolidation';
 import type { UpdateRulePayload } from '../../../shared/rules/ruleTargets';
-import { RulesCache } from '../../../shared/rulesCache';
+import { noteRuleWrite, resolveRulesOrigin } from '../fetchGroupRulesRequest';
 import { createLogger } from '../../../shared/utils/logger';
 
 const log = createLogger('useOktaApi');
@@ -88,28 +91,36 @@ const UNCONFIRMED: RuleWriteMiss = {
 };
 
 /**
- * Drop the org-wide rule snapshot after a write that landed in Okta. Swallows
- * failures: a rejection here would propagate out of the write and read as "the
- * rule was not created", and a stale snapshot expires within the TTL anyway.
- */
-async function invalidateRuleSnapshot(): Promise<void> {
-  try {
-    await RulesCache.clear();
-  } catch (err) {
-    log.error('Failed to invalidate the rules cache after a write', err);
-  }
-}
-
-/**
  * Build the group-rule write operations.
  *
- * Every returned operation that mutates a rule also invalidates the org-wide
- * {@link RulesCache} when the write reached Okta — see the module note.
+ * Every returned operation that mutates a rule also invalidates the panel's
+ * org-rules source when the write reached Okta — see the module note.
  *
  * @param coreApi - Shared transport surface (see {@link CoreApi}).
+ * @param oktaOrigin - The connected org, when the caller knows it. Absent, the
+ *   origin of the tab the write went through names the org.
  * @returns Create/read/update/delete/(de)activate rule operations.
  */
-export function createRuleWriteOperations(coreApi: CoreApi): RuleWriteOperations {
+export function createRuleWriteOperations(
+  coreApi: CoreApi,
+  oktaOrigin?: string | null,
+): RuleWriteOperations {
+  /**
+   * Invalidate the org-rules source after a write that landed — or may have —
+   * in Okta. Swallows failures: a rejection here would propagate out of the
+   * write and read as "the rule was not created". `resolveRulesOrigin` never
+   * throws, so `noteRuleWrite`'s in-memory half always runs; only its
+   * IndexedDB mark can fail.
+   */
+  const invalidateRuleSnapshot = async (): Promise<void> => {
+    try {
+      const origin = await resolveRulesOrigin(oktaOrigin, coreApi.targetTabId);
+      await noteRuleWrite({ origin, tabId: coreApi.targetTabId });
+    } catch (err) {
+      log.error('Failed to invalidate the org rules after a write', err);
+    }
+  };
+
   /**
    * Fetch one rule in its raw form (conditions + actions intact), so a consolidated
    * copy preserves the exact expression and people include/exclude lists.

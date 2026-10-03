@@ -53,14 +53,35 @@ vi.mock('./RuleImpactModal', () => ({
   },
 }));
 
+// The panel's one org-rules source. Real by default — the walk runs through the
+// mocked scheduler below — and overridable per test to serve a payload as the
+// org snapshot would, with no rules read.
+const orgRulesServed = vi.hoisted(() => ({ read: null as unknown }));
+vi.mock('../hooks/fetchGroupRulesRequest', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/fetchGroupRulesRequest')>();
+  return {
+    ...actual,
+    loadOrgRules: vi.fn((...args: Parameters<typeof actual.loadOrgRules>) =>
+      orgRulesServed.read
+        ? Promise.resolve(orgRulesServed.read as Awaited<ReturnType<typeof actual.loadOrgRules>>)
+        : actual.loadOrgRules(...args),
+    ),
+  };
+});
+
+/** Have the org-rules source answer with `rules`, as a completed snapshot would. */
+function serveOrgRules(rules: FormattedRule[]): void {
+  orgRulesServed.read = {
+    rules,
+    rawRules: [],
+    stats,
+    conflicts: [],
+    source: 'snapshot',
+    obtainedAt: Date.now(),
+  };
+}
+
 // Storage-backed modules — kept hermetic and controllable per test.
-const rulesCacheGet = vi.fn();
-vi.mock('../../shared/rulesCache', () => ({
-  RulesCache: {
-    get: (...args: unknown[]) => rulesCacheGet(...args),
-    set: vi.fn().mockResolvedValue(undefined),
-  },
-}));
 
 const loadTabState = vi.fn();
 vi.mock('../../shared/tabState/tabStateManager', () => ({
@@ -206,7 +227,7 @@ let rulesFetchResponse: () => { success: boolean; data?: unknown[]; error?: stri
 
 beforeEach(() => {
   vi.clearAllMocks();
-  rulesCacheGet.mockResolvedValue(null);
+  orgRulesServed.read = null;
   loadTabState.mockResolvedValue(null);
   rulesFetchResponse = () => ({ success: true, data: DEFAULT_RAW_RULES });
 
@@ -280,18 +301,13 @@ describe('RulesTab characterization', () => {
     expect(within(screen.getByText('Active').closest('div')!).getByText('1')).toBeInTheDocument();
   });
 
-  it('serves rules from the RulesCache without a content-script fetch', async () => {
-    rulesCacheGet.mockResolvedValue({
-      rules: [rule({ name: 'Cached Rule' })],
-      stats,
-      conflicts: [],
-      timestamp: Date.now(),
-    });
+  it('serves rules from the org snapshot without a content-script fetch', async () => {
+    serveOrgRules([rule({ name: 'Cached Rule' })]);
     renderTab();
     await rulesLoaded();
 
     await waitFor(() => expect(screen.getByText('Cached Rule')).toBeInTheDocument());
-    // A cache hit must not issue the scheduler rules read.
+    // A snapshot answer must not issue the scheduler rules read.
     expect(rulesFetchCalls()).toHaveLength(0);
   });
 
@@ -507,33 +523,28 @@ describe('RulesTab characterization', () => {
 
 /**
  * The "Current Group" chip: the relation is derived at filter time from each rule's
- * `groupIds`, never from the `affectsCurrentGroup` flag. That flag is trustworthy
- * only on a fresh group-scoped fetch — the org-wide RulesCache is formatted without
- * a current group, and persisted TabState freezes whatever flag was current.
+ * `groupIds`, never from the `affectsCurrentGroup` flag. That flag is not
+ * trustworthy — the org-wide rules payload is formatted without a current group,
+ * and persisted TabState freezes whatever flag was current.
  */
 describe('RulesTab current-group filter', () => {
-  it('scopes to the current group for rules served from the org-wide cache', async () => {
-    // The cache is warm, so every rule it serves carries a falsy
+  it('scopes to the current group for rules served from the org-wide payload', async () => {
+    // The payload is org-wide, so every rule it serves carries a falsy
     // affectsCurrentGroup — including r1, which does feed the current group g1.
-    rulesCacheGet.mockResolvedValue({
-      rules: [
-        rule({
-          id: 'r1',
-          name: 'Feeds Current Group',
-          groupIds: ['g1'],
-          affectsCurrentGroup: false,
-        }),
-        rule({
-          id: 'r2',
-          name: 'Feeds Another Group',
-          groupIds: ['g2'],
-          affectsCurrentGroup: false,
-        }),
-      ],
-      stats,
-      conflicts: [],
-      timestamp: Date.now(),
-    });
+    serveOrgRules([
+      rule({
+        id: 'r1',
+        name: 'Feeds Current Group',
+        groupIds: ['g1'],
+        affectsCurrentGroup: false,
+      }),
+      rule({
+        id: 'r2',
+        name: 'Feeds Another Group',
+        groupIds: ['g2'],
+        affectsCurrentGroup: false,
+      }),
+    ]);
 
     renderTab({ currentGroupId: 'g1' });
     await rulesLoaded();
@@ -549,20 +560,15 @@ describe('RulesTab current-group filter', () => {
   it('excludes a rule that does not target the current group, even if flagged', async () => {
     // r2 carries a stale `affectsCurrentGroup: true`; membership is decided by
     // groupIds, not the flag.
-    rulesCacheGet.mockResolvedValue({
-      rules: [
-        rule({ id: 'r1', name: 'Feeds Current Group', groupIds: ['g0', 'g1'] }),
-        rule({
-          id: 'r2',
-          name: 'Stale Flag Rule',
-          groupIds: ['g2'],
-          affectsCurrentGroup: true,
-        }),
-      ],
-      stats,
-      conflicts: [],
-      timestamp: Date.now(),
-    });
+    serveOrgRules([
+      rule({ id: 'r1', name: 'Feeds Current Group', groupIds: ['g0', 'g1'] }),
+      rule({
+        id: 'r2',
+        name: 'Stale Flag Rule',
+        groupIds: ['g2'],
+        affectsCurrentGroup: true,
+      }),
+    ]);
 
     renderTab({ currentGroupId: 'g1' });
     await rulesLoaded();

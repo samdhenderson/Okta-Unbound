@@ -70,10 +70,9 @@ const log = createLogger('RulesTab');
 
 /**
  * Does this rule assign users into the given group? Derived from the rule's own
- * target `groupIds` rather than its `affectsCurrentGroup` flag, which is only
- * meaningful on a fresh group-scoped fetch — the org-wide `RulesCache` is formatted
- * without a current group, and persisted TabState freezes whatever flag was current
- * when it was written.
+ * target `groupIds` rather than its `affectsCurrentGroup` flag: the org-wide
+ * rules payload is formatted without a current group, and persisted TabState
+ * freezes whatever flag was current when it was written.
  */
 const targetsGroup = (rule: FormattedRule, groupId?: string): boolean =>
   groupId ? rule.groupIds.includes(groupId) : false;
@@ -212,7 +211,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
     onResult: handleResult,
   });
   const impact = useRuleImpact(api.captureRuleImpact);
-  const data = useRulesData({ targetTabId, onError: handleError, currentGroupId, oktaOrigin });
+  const data = useRulesData({ targetTabId, onError: handleError, oktaOrigin, isActive });
   const { rules, stats, loadRules } = data;
   // Backed by the shared selection basket rather than local state (`useGroupSelection`'s
   // reference conversion): a rule ticked here is the same basket entry as the same rule
@@ -484,7 +483,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
     mounted, so a plain mount effect would fire while the reader is on Groups and fire
     nothing on the actual switch; `useOwedLoad` owes the load against `(tab, target)`,
     defers it while hidden, and pays it once on the first render where the tab is on
-    screen. Cache-first, so a warm `RulesCache` makes the arrival free, and the empty
+    screen. Snapshot-first, so a walked org makes the arrival free, and the empty
     state below keeps its own prompt so a failed fetch is not a dead end.
 
     Readiness carries three conditions beyond `isActive`: the persisted-state restore
@@ -506,6 +505,13 @@ const RulesTab: React.FC<RulesTabProps> = ({
     void loadRules(true);
   }, [loadRules]);
   useRefreshSubject('the rules list', reloadRules, isActive);
+
+  // After a write this panel made. Not forced: the write already invalidated the
+  // org-rules source, so a plain read reflects it, and a forced one would turn a
+  // snapshot-backed list into a walk of the whole org.
+  const reloadAfterWrite = useCallback(() => {
+    void loadRules(false);
+  }, [loadRules]);
 
   // A requested rule — a cross-tab deep-link, or a "View" press inside an analysis
   // panel — opens its rung. The rung does not care what the list is filtered to, so no
@@ -670,7 +676,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
             resolveGroupName={resolveRuleGroupName}
             requestGroupNames={requestGroupNames}
             onViewRule={pushRule}
-            onSettled={reloadRules}
+            onSettled={reloadAfterWrite}
           />
         </div>
       )}
@@ -696,9 +702,9 @@ const RulesTab: React.FC<RulesTabProps> = ({
             onCancelActivate={() => setIsConfirmingActivate(false)}
             onConfirmActivate={handleConfirmActivate}
             onRequestDeactivate={() => handleRequestDeactivate(openRule.id)}
-            // A target-group write changes the rule, so it force-refreshes; a rule the
+            // A target-group write changes the rule, so the list re-reads; a rule the
             // edit left paused resumes through the same lifecycle write as Activate.
-            onTargetsSaved={reloadRules}
+            onTargetsSaved={reloadAfterWrite}
             onResumeRule={(ruleId) => void lifecycle.activateRule(ruleId)}
             // The loaded rules are the move's destinations, filtered in memory.
             rules={rules}

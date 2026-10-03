@@ -14,17 +14,31 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useUserMemberships } from './useUserMemberships';
 import { peek, resetEntityCache } from '../cache/entityCache';
-import type { GroupMembership, OktaUser } from '../../shared/types';
+import type { FormattedRule, GroupMembership, OktaUser } from '../../shared/types';
 
 vi.mock('./getUserGroupsRequest', () => ({
   getUserGroupsRequest: vi.fn(),
 }));
-vi.mock('./fetchGroupRulesRequest', () => ({
-  fetchGroupRulesRequest: vi.fn(),
+// The org-rules source is stubbed at its one entry point; the snapshot gate beside
+// it stays real.
+vi.mock('./fetchGroupRulesRequest', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./fetchGroupRulesRequest')>()),
+  loadOrgRules: vi.fn(),
 }));
 
 import { getUserGroupsRequest } from './getUserGroupsRequest';
-import { fetchGroupRulesRequest } from './fetchGroupRulesRequest';
+import { loadOrgRules } from './fetchGroupRulesRequest';
+
+/** The org-rules source answering with `rules`, as a walk would. */
+const orgRules = (rules: FormattedRule[]) =>
+  ({
+    rules,
+    rawRules: [],
+    stats: { total: rules.length, active: rules.length, inactive: 0, conflicts: 0 },
+    conflicts: [],
+    source: 'walk',
+    obtainedAt: 0,
+  }) as Awaited<ReturnType<typeof loadOrgRules>>;
 
 globalThis.chrome = {
   tabs: { sendMessage: vi.fn() },
@@ -67,10 +81,7 @@ async function load(): Promise<GroupMembership[]> {
 
 describe('useUserMemberships when the rule inventory is unavailable', () => {
   it('reports memberships as unclassified rather than as exact manual adds', async () => {
-    vi.mocked(fetchGroupRulesRequest).mockResolvedValue({
-      success: false,
-      error: 'rate limited',
-    } as unknown as Awaited<ReturnType<typeof fetchGroupRulesRequest>>);
+    vi.mocked(loadOrgRules).mockRejectedValue(new Error('rate limited'));
 
     const [membership] = await load();
 
@@ -82,10 +93,7 @@ describe('useUserMemberships when the rule inventory is unavailable', () => {
   });
 
   it('does not bank the degraded answer, so the next load retries', async () => {
-    vi.mocked(fetchGroupRulesRequest).mockResolvedValue({
-      success: false,
-      error: 'rate limited',
-    } as unknown as Awaited<ReturnType<typeof fetchGroupRulesRequest>>);
+    vi.mocked(loadOrgRules).mockRejectedValue(new Error('rate limited'));
 
     await load();
 
@@ -95,10 +103,7 @@ describe('useUserMemberships when the rule inventory is unavailable', () => {
   it('still classifies normally when the org genuinely has no rules', async () => {
     // The distinction the fix rests on: an empty *successful* rules response is
     // an answer ("no rules exist"), not a failure, and must stay `exact`.
-    vi.mocked(fetchGroupRulesRequest).mockResolvedValue({
-      success: true,
-      rules: [],
-    } as unknown as Awaited<ReturnType<typeof fetchGroupRulesRequest>>);
+    vi.mocked(loadOrgRules).mockResolvedValue(orgRules([]));
 
     const [membership] = await load();
 
@@ -143,10 +148,7 @@ describe('useUserMemberships hands the classifier the whole group list', () => {
     vi.mocked(getUserGroupsRequest).mockResolvedValue(
       twoGroups as unknown as Awaited<ReturnType<typeof getUserGroupsRequest>>,
     );
-    vi.mocked(fetchGroupRulesRequest).mockResolvedValue({
-      success: true,
-      rules: [feedingRule],
-    } as unknown as Awaited<ReturnType<typeof fetchGroupRulesRequest>>);
+    vi.mocked(loadOrgRules).mockResolvedValue(orgRules([feedingRule as unknown as FormattedRule]));
 
     const memberships = await load();
     const engineering = memberships.find((m) => m.group.id === '00gFAKEeng');

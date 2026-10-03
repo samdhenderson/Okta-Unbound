@@ -287,9 +287,9 @@ Carried forward from the A/B build (surfaced while working, none blocking):
   through `useOktaApi`'s `getCurrentUser()` facade. An unresolvable actor records
   `performedBy: null` with `actorResolution: 'unavailable'` rather than a fabricated
   placeholder.
-- **`RulesCache` stores `rawRules: []`.** Anything needing exclusion lists (the impact
-  engine) must re-fetch raw rules. Populating `rawRules` once would let impact capture
-  skip its rules fetch entirely.
+- ~~**`RulesCache` stores `rawRules: []`.**~~ Resolved: `RulesCache` is gone. The org's
+  rules come from one source (`loadOrgRules`) whose answer carries `rawRules`, and the
+  impact engine reads the snapshot (`D-029a`).
 - **`useGroupsLoader` mount-rehydrate races `loadAllGroups`** (characterized in its
   docstring) — relevant if A2 starts triggering loads.
 - **Finish the eyebrow migration.** `Eyebrow` is the single uppercase section label,

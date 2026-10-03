@@ -1,33 +1,38 @@
 /**
- * Tests for `useRulesData`'s cache population: a rules load stores the raw rules
- * from the same single fetch that produced the formatted ones in the `RulesCache`
- * entry, so raw-rule consumers never re-paginate `/api/v1/groups/rules`.
+ * Tests for `useRulesData`: every load goes through the panel's one org-rules
+ * source (`loadOrgRules`), a Refresh while the snapshot answers forces a snapshot
+ * sync instead of a walk, and a snapshot that answers repaints the list with no
+ * request while the tab is on screen.
+ *
+ * `loadOrgRules` and `useOrgSnapshot` are stubbed at their entry points; what
+ * the source does underneath is pinned in `fetchGroupRulesRequest.orgRules.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useRulesData } from './useRulesData';
 import { ProgressProvider } from '../contexts/ProgressContext';
-import { RulesCache } from '../../shared/rulesCache';
-import type { RulesCacheEntry } from '../../shared/rulesCache';
 import { formatRuleForDisplay } from '../../shared/ruleUtils';
-import { fetchGroupRulesRequest } from './fetchGroupRulesRequest';
+import { loadOrgRules, type OrgRulesRead } from './fetchGroupRulesRequest';
+import type { UseOrgSnapshotResult } from '../cache/useOrgSnapshot';
 import type { FormattedRule, OktaGroupRule, RuleStats } from '../../shared/types';
 
-vi.mock('../../shared/rulesCache', () => ({
-  RulesCache: {
-    get: vi.fn(),
-    set: vi.fn().mockResolvedValue(undefined),
-  },
+vi.mock('./fetchGroupRulesRequest', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./fetchGroupRulesRequest')>()),
+  loadOrgRules: vi.fn(),
 }));
 
-vi.mock('./fetchGroupRulesRequest', () => ({
-  fetchGroupRulesRequest: vi.fn(),
+const snapshotState = vi.hoisted(() => ({
+  current: null as unknown as UseOrgSnapshotResult<unknown>,
+}));
+vi.mock('../cache/useOrgSnapshot', () => ({
+  useOrgSnapshot: () => snapshotState.current,
 }));
 
-const rulesCacheGet = vi.mocked(RulesCache.get);
-const rulesCacheSet = vi.mocked(RulesCache.set);
-const fetchRules = vi.mocked(fetchGroupRulesRequest);
+const loadRulesFromSource = vi.mocked(loadOrgRules);
+
+const ORIGIN = 'https://example.okta.com';
+const WALKED_AT = Date.parse('2026-05-01T12:00:00.000Z');
 
 /** The raw rule exactly as Okta returned it. */
 const rawRule: OktaGroupRule = {
@@ -40,19 +45,51 @@ const rawRule: OktaGroupRule = {
   actions: { assignUserToGroups: { groupIds: ['00gFAKE1'] } },
 };
 
-/** The same rule shaped for display. */
-const formattedRule: FormattedRule = {
-  id: '0prFAKE1',
-  name: 'Rule One',
-  status: 'ACTIVE',
-  condition: 'Everyone',
-  groupIds: ['00gFAKE1'],
-  userAttributes: [],
-  created: '2020-01-01T00:00:00.000Z',
-  lastUpdated: '2024-01-01T00:00:00.000Z',
+/** A second raw rule that targets a DIFFERENT group. */
+const otherRawRule: OktaGroupRule = {
+  id: '0prFAKE2',
+  name: 'Rule Two',
+  status: 'INACTIVE',
+  type: 'group_rule',
+  created: '2021-01-01T00:00:00.000Z',
+  lastUpdated: '2024-06-01T00:00:00.000Z',
+  actions: { assignUserToGroups: { groupIds: ['00gFAKE2'] } },
 };
 
-const stats: RuleStats = { total: 1, active: 1, inactive: 0, conflicts: 0 };
+/** The org-wide payload: formatted with no current group, as the source does. */
+const orgRules: FormattedRule[] = [rawRule, otherRawRule].map((r) =>
+  formatRuleForDisplay(r, undefined, []),
+);
+const orgStats: RuleStats = { total: 2, active: 1, inactive: 1, conflicts: 0 };
+
+/** One answer from the org-rules source. */
+function read(over: Partial<OrgRulesRead> = {}): OrgRulesRead {
+  return {
+    rules: orgRules,
+    rawRules: [rawRule, otherRawRule],
+    stats: orgStats,
+    conflicts: [],
+    source: 'snapshot',
+    obtainedAt: WALKED_AT,
+    ...over,
+  };
+}
+
+/** The snapshot hook's state, defaulting to "has not finished a walk". */
+function setSnapshot(over: Partial<UseOrgSnapshotResult<unknown>> = {}) {
+  snapshotState.current = {
+    rows: [],
+    records: [],
+    isReading: false,
+    complete: false,
+    lastFullWalkAt: null,
+    isSyncing: false,
+    error: null,
+    status: null,
+    sync: vi.fn().mockResolvedValue(null),
+    ...over,
+  };
+}
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <ProgressProvider>{children}</ProgressProvider>
@@ -60,21 +97,14 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 beforeEach(() => {
   vi.clearAllMocks();
-  rulesCacheGet.mockResolvedValue(null); // cache miss → loadRules fetches
-  rulesCacheSet.mockResolvedValue(undefined);
+  setSnapshot();
+  loadRulesFromSource.mockResolvedValue(read());
 });
 
-describe('useRulesData cache population', () => {
-  it('stores the real raw rules in the RulesCache entry after a rules load', async () => {
-    fetchRules.mockResolvedValue({
-      success: true,
-      rules: [formattedRule],
-      rawRules: [rawRule],
-      stats,
-      conflicts: [],
-    });
+describe('useRulesData loads', () => {
+  it('publishes one read of the org-rules source — rules and stats from the same answer', async () => {
     const { result } = renderHook(
-      () => useRulesData({ targetTabId: 1, onError: vi.fn(), currentGroupId: undefined }),
+      () => useRulesData({ targetTabId: 1, onError: vi.fn(), oktaOrigin: ORIGIN }),
       { wrapper },
     );
 
@@ -82,108 +112,35 @@ describe('useRulesData cache population', () => {
       await result.current.loadRules();
     });
 
-    // ONE fetch produced both shapes — and the raw rules land in the cache.
-    expect(fetchRules).toHaveBeenCalledTimes(1);
-    expect(rulesCacheSet).toHaveBeenCalledWith([formattedRule], [rawRule], stats, []);
-  });
-
-  it('still writes an empty raw list when the response carries none', async () => {
-    fetchRules.mockResolvedValue({
-      success: true,
-      rules: [formattedRule],
-      stats,
-      conflicts: [],
+    expect(loadRulesFromSource).toHaveBeenCalledTimes(1);
+    expect(loadRulesFromSource).toHaveBeenCalledWith(expect.any(Function), ORIGIN, {
+      force: false,
     });
-    const { result } = renderHook(() => useRulesData({ targetTabId: 1, onError: vi.fn() }), {
-      wrapper,
-    });
-
-    await act(async () => {
-      await result.current.loadRules();
-    });
-
-    expect(rulesCacheSet).toHaveBeenCalledWith([formattedRule], [], stats, []);
-  });
-});
-
-/**
- * The cache-hit branch. The suite's `beforeEach` forces a miss, so this block
- * re-stubs the getter.
- *
- * CHARACTERIZED: rules served from the cache carry a falsy `affectsCurrentGroup`
- * regardless of `currentGroupId`, because the cache entry is org-wide and
- * `groupDiscovery.fetchAndCacheAllGroupRules` formats it without one. Any fix
- * belongs in the reader; the writer's contract pinned here holds either way.
- */
-describe('useRulesData cache hit', () => {
-  /** A second raw rule that targets a DIFFERENT group, so filtering is observable. */
-  const otherRawRule: OktaGroupRule = {
-    id: '0prFAKE2',
-    name: 'Rule Two',
-    status: 'INACTIVE',
-    type: 'group_rule',
-    created: '2021-01-01T00:00:00.000Z',
-    lastUpdated: '2024-06-01T00:00:00.000Z',
-    actions: { assignUserToGroups: { groupIds: ['00gFAKE2'] } },
-  };
-
-  /**
-   * Exactly how the writer builds the cached entry: the real formatter, called
-   * with `undefined` for `currentGroupId` (see `groupDiscovery.ts`).
-   */
-  const cachedRules: FormattedRule[] = [rawRule, otherRawRule].map((r) =>
-    formatRuleForDisplay(r, undefined, []),
-  );
-  const cachedStats: RuleStats = { total: 2, active: 1, inactive: 1, conflicts: 0 };
-  const CACHED_AT = Date.parse('2026-05-01T12:00:00.000Z');
-
-  const cacheEntry: RulesCacheEntry = {
-    rules: cachedRules,
-    rawRules: [rawRule, otherRawRule],
-    stats: cachedStats,
-    conflicts: [],
-    timestamp: CACHED_AT,
-    ttl: 5 * 60 * 1000,
-  };
-
-  beforeEach(() => {
-    rulesCacheGet.mockResolvedValue(cacheEntry);
-  });
-
-  it('serves rules and stats from the cache without touching the network', async () => {
-    const { result } = renderHook(
-      () => useRulesData({ targetTabId: 1, onError: vi.fn(), currentGroupId: '00gFAKE1' }),
-      { wrapper },
-    );
-
-    await act(async () => {
-      await result.current.loadRules();
-    });
-
-    expect(rulesCacheGet).toHaveBeenCalledTimes(1);
-    expect(fetchRules).not.toHaveBeenCalled();
-    expect(rulesCacheSet).not.toHaveBeenCalled();
-    expect(result.current.rules).toEqual(cachedRules);
-    expect(result.current.stats).toEqual(cachedStats);
+    expect(result.current.rules).toEqual(orgRules);
+    expect(result.current.stats).toEqual(orgStats);
     expect(result.current.isLoading).toBe(false);
   });
 
-  it('reports a zero API cost and the cache entry timestamp as the last fetch time', async () => {
-    const { result } = renderHook(() => useRulesData({ targetTabId: 1, onError: vi.fn() }), {
-      wrapper,
-    });
+  it('reports a zero API cost and the walk’s start as the last fetch time for a snapshot read', async () => {
+    const { result } = renderHook(
+      () => useRulesData({ targetTabId: 1, onError: vi.fn(), oktaOrigin: ORIGIN }),
+      { wrapper },
+    );
 
     await act(async () => {
       await result.current.loadRules();
     });
 
     expect(result.current.apiCost).toBe(0);
-    expect(result.current.lastFetchTime).toBe(new Date(CACHED_AT).toISOString());
+    expect(result.current.lastFetchTime).toBe(new Date(WALKED_AT).toISOString());
   });
 
-  it('clears any previous error banner on a cache hit', async () => {
+  it('clears any previous error banner on a successful load', async () => {
     const onError = vi.fn();
-    const { result } = renderHook(() => useRulesData({ targetTabId: 1, onError }), { wrapper });
+    const { result } = renderHook(
+      () => useRulesData({ targetTabId: 1, onError, oktaOrigin: ORIGIN }),
+      { wrapper },
+    );
 
     await act(async () => {
       await result.current.loadRules();
@@ -193,12 +150,11 @@ describe('useRulesData cache hit', () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
-  it('serves rules with a falsy affectsCurrentGroup even when currentGroupId targets them', async () => {
-    // 00gFAKE1 is the group `Rule One` assigns to, yet the org-wide cache entry
-    // was formatted without a `currentGroupId`, so the flag is false for every rule
-    // the cache serves.
+  it('serves the org-wide payload as given: no rule carries a group-scoped flag', async () => {
+    // The tab derives "targets the current group" from `groupIds` itself; a flag
+    // baked into a shared payload would be wrong for every other group.
     const { result } = renderHook(
-      () => useRulesData({ targetTabId: 1, onError: vi.fn(), currentGroupId: '00gFAKE1' }),
+      () => useRulesData({ targetTabId: 1, onError: vi.fn(), oktaOrigin: ORIGIN }),
       { wrapper },
     );
 
@@ -208,20 +164,15 @@ describe('useRulesData cache hit', () => {
 
     const ruleOne = result.current.rules.find((r) => r.id === '0prFAKE1');
     expect(ruleOne?.groupIds).toContain('00gFAKE1');
-    expect(ruleOne?.affectsCurrentGroup).toBeFalsy();
     expect(result.current.rules.every((r) => !r.affectsCurrentGroup)).toBe(true);
   });
 
-  it('bypasses the cache entirely when loadRules is forced', async () => {
-    fetchRules.mockResolvedValue({
-      success: true,
-      rules: [formattedRule],
-      rawRules: [rawRule],
-      stats,
-      conflicts: [],
-    });
+  it('counts one request for a walk this load started', async () => {
+    loadRulesFromSource.mockImplementation(async () =>
+      read({ source: 'walk', obtainedAt: Date.now() }),
+    );
     const { result } = renderHook(
-      () => useRulesData({ targetTabId: 1, onError: vi.fn(), currentGroupId: '00gFAKE1' }),
+      () => useRulesData({ targetTabId: 1, onError: vi.fn(), oktaOrigin: ORIGIN }),
       { wrapper },
     );
 
@@ -229,9 +180,99 @@ describe('useRulesData cache hit', () => {
       await result.current.loadRules(true);
     });
 
-    expect(rulesCacheGet).not.toHaveBeenCalled();
-    expect(fetchRules).toHaveBeenCalledTimes(1);
-    expect(result.current.rules).toEqual([formattedRule]);
+    expect(loadRulesFromSource).toHaveBeenCalledWith(expect.any(Function), ORIGIN, {
+      force: true,
+    });
     expect(result.current.apiCost).toBe(1);
+  });
+
+  it('surfaces a failed read in the banner and keeps what was shown', async () => {
+    loadRulesFromSource.mockRejectedValue(new Error('Rate limited'));
+    const onError = vi.fn();
+    const { result } = renderHook(
+      () => useRulesData({ targetTabId: 1, onError, oktaOrigin: ORIGIN }),
+      { wrapper },
+    );
+    act(() => result.current.hydrate({ rules: orgRules, stats: orgStats }));
+
+    await act(async () => {
+      await result.current.loadRules();
+    });
+
+    expect(onError).toHaveBeenLastCalledWith('Rate limited');
+    expect(result.current.rules).toEqual(orgRules);
+    // Not known, never a made-up zero.
+    expect(result.current.apiCost).toBeNull();
+  });
+
+  it('asks nothing without a connected tab', async () => {
+    const onError = vi.fn();
+    const { result } = renderHook(() => useRulesData({ onError, oktaOrigin: ORIGIN }), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await result.current.loadRules();
+    });
+
+    expect(onError).toHaveBeenCalledWith('No Okta tab connected');
+    expect(loadRulesFromSource).not.toHaveBeenCalled();
+  });
+});
+
+describe('useRulesData when the snapshot answers', () => {
+  it('repaints from the snapshot with no load call while the tab is on screen', async () => {
+    setSnapshot({ complete: true, lastFullWalkAt: WALKED_AT, rows: [rawRule] });
+    const { result } = renderHook(
+      () => useRulesData({ targetTabId: 1, onError: vi.fn(), oktaOrigin: ORIGIN }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.rules).toEqual(orgRules));
+    expect(loadRulesFromSource).toHaveBeenCalledWith(expect.any(Function), ORIGIN);
+  });
+
+  it('does not repaint while the tab is hidden', async () => {
+    setSnapshot({ complete: true, lastFullWalkAt: WALKED_AT, rows: [rawRule] });
+    renderHook(
+      () => useRulesData({ targetTabId: 1, onError: vi.fn(), oktaOrigin: ORIGIN, isActive: false }),
+      { wrapper },
+    );
+
+    await act(async () => {});
+    expect(loadRulesFromSource).not.toHaveBeenCalled();
+  });
+
+  it('makes Refresh a forced snapshot sync, not a walk', async () => {
+    const sync = vi.fn().mockResolvedValue(null);
+    setSnapshot({ complete: true, lastFullWalkAt: WALKED_AT, rows: [rawRule], sync });
+    const { result } = renderHook(
+      () => useRulesData({ targetTabId: 1, onError: vi.fn(), oktaOrigin: ORIGIN }),
+      { wrapper },
+    );
+    await waitFor(() => expect(loadRulesFromSource).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.loadRules(true);
+    });
+
+    expect(sync).toHaveBeenCalledWith(true);
+    expect(loadRulesFromSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('surfaces a failed Refresh sync in the banner', async () => {
+    const sync = vi.fn().mockResolvedValue('Okta returned 429');
+    setSnapshot({ complete: true, lastFullWalkAt: WALKED_AT, rows: [rawRule], sync });
+    const onError = vi.fn();
+    const { result } = renderHook(
+      () => useRulesData({ targetTabId: 1, onError, oktaOrigin: ORIGIN }),
+      { wrapper },
+    );
+
+    await act(async () => {
+      await result.current.loadRules(true);
+    });
+
+    expect(onError).toHaveBeenLastCalledWith('Okta returned 429');
   });
 });

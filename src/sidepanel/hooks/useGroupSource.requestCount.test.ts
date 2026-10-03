@@ -19,6 +19,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { useGroupSource } from './useGroupSource';
 import { OKTA_PAGE_SIZE } from '../../shared/utils/oktaPagination';
 import { setEntry, resetEntityCache } from '../cache/entityCache';
+import { resetRuleWriteState } from './fetchGroupRulesRequest';
 import type { GroupSummary, OktaGroupRule, OktaUser } from '../../shared/types';
 
 const runtimeSendMessage = chrome.runtime.sendMessage as ReturnType<typeof vi.fn>;
@@ -29,6 +30,11 @@ const storageRemove = chrome.storage.local.remove as ReturnType<typeof vi.fn>;
 const GROUP_ID = '00gFAKEGROUP1';
 /** Obviously fake origin; only `pathname + search` is ever read back out of it. */
 const FAKE_ORIGIN = 'https://okta-unbound-fake.example';
+/**
+ * The org the request tab is on. `useGroupSource` passes no origin, so the rules
+ * source names the org from the tab its requests go through.
+ */
+const TAB_ORG_URL = 'https://example.okta.com/admin/group/00gFAKEGROUP1';
 
 const group: GroupSummary = {
   id: GROUP_ID,
@@ -92,16 +98,18 @@ function memberPage(url: string, total: number) {
 }
 
 /**
- * Install a stateful `chrome.storage.local` stub plus a scheduler transport that serves
- * the org rules listing and `memberCount` members. The storage stub is stateful because
- * `RulesCache` writes back the payload it fetches; a no-op mock would invent a second
- * rules read production never makes.
+ * Install a scheduler transport that serves the org rules listing and `memberCount`
+ * members, plus the request tab's URL. The org rules are held in the entity cache
+ * under the tab's org, so the tab must name a real Okta org: without one the source
+ * shares nothing, and the count would describe a panel with no connected org.
  */
 function installHarness(memberCount: number) {
   // Reset first: a test that runs two cycles must count each one on its own. That
   // includes the module-level entity cache, which banks the member walk under
   // `['groupMembers', groupId]`; the global `afterEach` only resets it between tests.
   resetEntityCache();
+  resetRuleWriteState();
+  (chrome.tabs as unknown as { get: unknown }).get = vi.fn(async () => ({ url: TAB_ORG_URL }));
   runtimeSendMessage.mockReset();
   storageGet.mockReset();
   storageSet.mockReset();
@@ -163,9 +171,9 @@ async function runOpenAndAnalyze(memberCount: number): Promise<string[]> {
 }
 
 /**
- * The non-member term. `open()` misses the cold `RulesCache` and issues one paginated
- * org-wide rules listing, then writes it back; `analyzeMembers()` reads that warm cache
- * for zero requests. One per cycle, whatever N is.
+ * The non-member term. `open()` finds no completed snapshot and issues one paginated
+ * org-wide rules listing, held under the org's key; `analyzeMembers()` reads that held
+ * walk for zero requests. One per cycle, whatever N is.
  */
 const RULES_LISTING_REQUESTS = 1;
 
@@ -182,6 +190,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  delete (chrome.tabs as unknown as { get?: unknown }).get;
 });
 
 describe('useGroupSource scheduler cost', () => {
@@ -337,5 +346,39 @@ describe('useGroupSource.resummarize', () => {
 
     expect(result.current.breakdown).toBeNull();
     expect(result.current.memberStatus).toBe('idle');
+  });
+});
+
+describe('useGroupSource rules reads on open', () => {
+  it('issues exactly one rules walk when open and analysis ask at once on a cold org', async () => {
+    // Before one shared source, the open's rules read and the analysis's each
+    // walked a cold org themselves: two listings per group open. The rules
+    // listing is held open here so the analysis asks while the open's read is
+    // still in flight.
+    installHarness(50);
+    const serve = runtimeSendMessage.getMockImplementation() as (message: unknown) => unknown;
+    let releaseRules: () => void = () => {};
+    const rulesHeld = new Promise<void>((resolve) => {
+      releaseRules = resolve;
+    });
+    runtimeSendMessage.mockImplementation(async (message: { endpoint?: string }) => {
+      if (message?.endpoint?.startsWith('/api/v1/groups/rules')) await rulesHeld;
+      return serve(message);
+    });
+    const { result } = renderHook(() => useGroupSource(1));
+
+    await act(async () => {
+      result.current.open(group);
+    });
+    await act(async () => {
+      result.current.analyzeMembers();
+    });
+    releaseRules();
+    await waitFor(() => expect(result.current.rulesStatus).toBe('done'));
+    await waitFor(() => expect(result.current.memberStatus).toBe('done'));
+
+    expect(scheduledEndpoints().filter((e) => e.startsWith('/api/v1/groups/rules'))).toHaveLength(
+      1,
+    );
   });
 });

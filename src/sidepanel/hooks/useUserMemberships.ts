@@ -5,8 +5,9 @@
  * Okta's API does not report how a user landed in a group, so this module infers
  * it heuristically via `shared/utils/membershipAnalysis` (APP_GROUP → rule,
  * rule-exclusion → direct, matching active rules → rule, otherwise direct).
- * Group rules come from the background-owned org snapshot's `rules` collection
- * and are refetched only when that collection has no completed walk for this org.
+ * Group rules come from the panel's one org-rules source
+ * (`fetchGroupRulesRequest.loadOrgRules`): the background-owned org snapshot's
+ * `rules` collection when it can answer, otherwise one shared walk.
  *
  * This is the heuristic-only attribution path. `GET /api/v1/users/{id}/groups`
  * carries no attribution embed, so every answer here is client-evaluated and is
@@ -23,8 +24,8 @@
  * {@link RuleInventoryState} keeping obtained, could-not-obtain and
  * not-resolved-yet apart.
  *
- * The inventory is joined at read time from the snapshot's raw rows the way
- * `useGroupsLoader` does — `detectConflicts` once, then `formatRuleForDisplay` per
+ * The inventory is joined at read time from the snapshot's raw rows through
+ * `formatSnapshotRules` — `detectConflicts` once, then `formatRuleForDisplay` per
  * row — rather than cached, because a cached join is one more thing to invalidate
  * (D-029b).
  */
@@ -37,7 +38,7 @@ import type {
   OktaGroupRule,
   FormattedRule,
 } from '../../shared/types';
-import { detectConflicts, formatRuleForDisplay } from '../../shared/ruleUtils';
+import { formatSnapshotRules } from '../../shared/rules/snapshotRules';
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
 import { getOrFetch, peek, setEntry, invalidate } from '../cache/entityCache';
 import { cacheKeys, RULE_INVENTORY_KEY } from '../cache/keys';
@@ -46,7 +47,7 @@ import { groupContextOfGroups } from '../../shared/membership/groupContext';
 import { createLogger } from '../../shared/utils/logger';
 import { useOktaApi } from './useOktaApi';
 import { getUserGroupsRequest } from './getUserGroupsRequest';
-import { fetchGroupRulesRequest } from './fetchGroupRulesRequest';
+import { loadOrgRules, snapshotRulesCurrent } from './fetchGroupRulesRequest';
 
 const log = createLogger('useUserMemberships');
 
@@ -70,10 +71,9 @@ interface UseUserMembershipsOptions {
   /** Tab whose content script fetches groups/rules; loading errors when undefined. */
   targetTabId: number | undefined;
   /**
-   * Connected org origin — what the org snapshot's `rules` collection is scoped by.
-   * `null`/`undefined` reads nothing rather than another org's rules, and the
-   * inventory falls back to the paginated fetch, costing one rules listing per
-   * cache TTL.
+   * Connected org origin — what the org snapshot's `rules` collection and the
+   * shared org-rules walk are scoped by. `null`/`undefined` reads nothing rather
+   * than another org's rules, and the inventory falls back to an unshared walk.
    */
   oktaOrigin?: string | null;
   /**
@@ -191,13 +191,14 @@ export function useUserMemberships({
    * Derive the org's rule inventory from the snapshot, or `null` when the snapshot
    * cannot answer for this org yet.
    *
-   * The join is computed here rather than stored: `detectConflicts` over the raw
-   * rows once, then `formatRuleForDisplay(rule, undefined, conflicts)` per row. No
-   * `currentGroupId`, because the inventory is org-wide.
+   * The join is computed here rather than stored, through `formatSnapshotRules`
+   * with no group index and no `currentGroupId` — the inventory is org-wide and
+   * analysis never reads a resolved name.
    *
-   * The gate is the collection's `complete` flag, not "the snapshot returned rows"
-   * (D-038): a partial walk is a prefix of the org, and a rule missing from it makes
-   * its target group look untargeted. An org with genuinely zero rules is a real
+   * The gate is `snapshotRulesCurrent`, not "the snapshot returned rows" (D-038):
+   * a partial walk is a prefix of the org, a rule missing from it makes its target
+   * group look untargeted, and a walk that started before a rule write this
+   * session is not evidence of it. An org with genuinely zero rules is a real
    * answer that a row count cannot distinguish from a cold store.
    *
    * @returns The derived display rules, or `null` when no origin has resolved or
@@ -207,12 +208,11 @@ export function useUserMemberships({
     const origin = oktaOriginRef.current;
     if (!origin) return null;
     const meta = await orgSnapshotStore.getMeta('rules', origin);
-    if (!meta.complete) return null;
+    if (!snapshotRulesCurrent(meta)) return null;
     // Rows were zod-parsed against `oktaGroupRuleSchema` on write by the background
     // walk, so this is a read of already-validated data.
     const rawRules = await orgSnapshotStore.getCollection<OktaGroupRule>('rules', origin);
-    const conflicts = detectConflicts(rawRules);
-    return rawRules.map((rule) => formatRuleForDisplay(rule, undefined, conflicts));
+    return formatSnapshotRules(rawRules).rules;
   }, []);
 
   /**
@@ -259,21 +259,19 @@ export function useUserMemberships({
         return derived;
       }
 
-      // No completed walk for this org yet. Membership analysis matches only on
-      // group ids, condition expressions, and user attributes — never a
-      // resolved group name — so skip the per-referenced-group name fan-out
-      // (otherwise hundreds of wasted GET /groups/{id} calls just to load one
-      // user's memberships).
-      log.debug('Snapshot cold - fetching rules (names not needed for analysis)');
-      const rulesResponse = await fetchGroupRulesRequest(makeApiRequest, undefined, {
-        resolveGroupNames: false,
-      });
-
-      if (!rulesResponse.success) {
-        log.warn('Could not fetch rules for analysis:', rulesResponse.error);
+      // The snapshot cannot answer for this org yet. The panel's org-rules
+      // source walks once, shared with every other rules reader for the org —
+      // the group view, the Rules tab — rather than this hook walking its own.
+      log.debug('Snapshot cold - reading the org rules through the shared source');
+      try {
+        return (await loadOrgRules(makeApiRequest, oktaOriginRef.current)).rules;
+      } catch (error) {
+        log.warn(
+          'Could not fetch rules for analysis:',
+          error instanceof Error ? error.message : 'unknown',
+        );
         return null;
       }
-      return rulesResponse.rules || [];
     });
 
     if (rules === null) invalidate(RULE_INVENTORY_KEY);
@@ -339,18 +337,21 @@ export function useUserMemberships({
           async () => {
             log.debug('Loading memberships for user:', user.id);
 
-            // Fetch the user's groups, scheduler-routed.
-            const groupsResponse = await getUserGroupsRequest(makeApiRequest, user.id);
+            // The user's groups and the org's rule inventory are independent
+            // reads, so both are issued before either is awaited. The inventory
+            // is org-wide and published either way: a failed groups read still
+            // leaves the next load an inventory to classify against.
+            // `null` is "we do not have the org's rules", which is NOT the same
+            // as "the org has none" — conflating them is what turns a failed
+            // fetch into a confident "added by hand" for every group.
+            const [groupsResponse, rules] = await Promise.all([
+              getUserGroupsRequest(makeApiRequest, user.id),
+              loadRuleInventory(),
+            ]);
 
             if (!groupsResponse.success) {
               throw new Error(groupsResponse.error || 'Failed to fetch user groups');
             }
-
-            // Obtain and publish the inventory this load will classify against.
-            // `null` is "we do not have the org's rules", which is NOT the same
-            // as "the org has none" — conflating them is what turns a failed
-            // fetch into a confident "added by hand" for every group.
-            const rules = await loadRuleInventory();
 
             // `groupsResponse.data` is `{ group, membershipType, addedDate }[]`.
             const membershipData: Array<{ group?: OktaGroup }> = groupsResponse.data || [];
