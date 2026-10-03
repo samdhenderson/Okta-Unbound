@@ -5,15 +5,15 @@
  *
  * A snapshot source reads; it never syncs. The view exposes no `sync`, so an
  * export cannot issue a request, mount a listener, or trigger a top-up —
- * {@link module:sidepanel/hooks/useOrgFigures} keeps sole ownership of the one
- * top-up a mount may spend.
+ * {@link module:sidepanel/hooks/useSnapshotTopUp} keeps sole ownership of the
+ * one top-up a Home mount may spend.
  *
  * Rows are typed `unknown` on purpose: they are cached Okta responses from
  * plaintext IndexedDB, so a descriptor validates them with `parseOktaList`
  * before reading a field. This module logs nothing.
  */
 
-import type { FigureSource } from '../components/home/orgFigures';
+import type { FigureSource } from './countResolution';
 
 /** One mounted collection, read-only. */
 export interface SnapshotCollection {
@@ -49,9 +49,8 @@ export interface OrgSnapshotView {
 }
 
 /**
- * Project a collection onto the completeness vocabulary `resolveCount` speaks —
- * the same projection `useHomeReports` makes, so a report's number on Home and
- * its export cannot disagree about whether a collection was read.
+ * Project a collection onto the completeness vocabulary `resolveCount` speaks,
+ * so every report decides the same way whether a collection was read.
  */
 export function collectionSource(collection: SnapshotCollection): FigureSource {
   return {

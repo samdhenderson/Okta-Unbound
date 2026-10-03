@@ -473,6 +473,110 @@ describe('UsersTab sub-navigation', () => {
     expect(screen.getByRole('button', { name: /Compare/ }).closest('div.hidden')).toBeNull();
   });
 
+  it('lands a deep link on the pane it names, once the user has loaded', async () => {
+    const onUserSelected = vi.fn();
+    render(
+      <UsersTab
+        targetTabId={1}
+        selectedUserId="u1"
+        selectedUserDestination={{ pane: 'apps' }}
+        onUserSelected={onUserSelected}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace'),
+    );
+    expect(screen.getByRole('tab', { name: /Apps/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('arrives with a forwarded group check open above the panes', async () => {
+    render(
+      <UsersTab
+        targetTabId={1}
+        selectedUserId="u1"
+        selectedUserDestination={{
+          check: { kind: 'group', id: 'g2', name: 'Design', groupType: 'OKTA_GROUP' },
+        }}
+        onUserSelected={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText('Membership of Design')).toBeInTheDocument();
+  });
+
+  it('resolves a forwarded rule check from the inventory by id', async () => {
+    route(/^\/api\/v1\/groups\/rules/, () => ({
+      success: true,
+      data: [
+        {
+          id: '0prFAKE1',
+          name: 'Design — All',
+          status: 'ACTIVE',
+          conditions: { expression: { value: 'user.department == "Design"' } },
+          actions: { assignUserToGroups: { groupIds: ['g2'] } },
+        },
+      ],
+    }));
+    render(
+      <UsersTab
+        targetTabId={1}
+        selectedUserId="u1"
+        selectedUserDestination={{ check: { kind: 'rule', id: '0prFAKE1' } }}
+        onUserSelected={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText('Against rule: Design — All')).toBeInTheDocument();
+  });
+
+  it('drops a forwarded rule check the inventory does not hold, rather than guessing', async () => {
+    render(
+      <UsersTab
+        targetTabId={1}
+        selectedUserId="u1"
+        selectedUserDestination={{ check: { kind: 'rule', id: '0prFAKEgone' } }}
+        onUserSelected={vi.fn()}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace'),
+    );
+    expect(screen.queryByText(/^Against rule:/)).not.toBeInTheDocument();
+  });
+
+  it('arrives at a comparison with the forwarded second user already chosen', async () => {
+    route(/^\/api\/v1\/users\/u2$/, () => ({
+      success: true,
+      data: { ...BOB, created: '2021-01-01T00:00:00.000Z' },
+    }));
+    render(
+      <UsersTab
+        targetTabId={1}
+        selectedUserId="u1"
+        selectedUserDestination={{ compareWith: 'u2' }}
+        onUserSelected={vi.fn()}
+      />,
+    );
+
+    await screen.findByRole('button', { name: 'Back to user' });
+    await waitFor(() => expect(schedulerEndpoints()).toContain('/api/v1/users/u2'));
+    // Bob's memberships load because he was selected, not searched for: no
+    // search request was spent on the comparison side.
+    await waitFor(() => expect(userGroupsCalls().some((e) => e.includes('/users/u2/'))).toBe(true));
+    expect(userSearchCalls()).toHaveLength(0);
+  });
+
+  it('opens a plain deep link on Groups, as it always has', async () => {
+    render(<UsersTab targetTabId={1} selectedUserId="u1" onUserSelected={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace'),
+    );
+    expect(screen.getByRole('tab', { name: /Groups/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('pops the stack when the selection is cleared, so no view outlives its host', async () => {
     const uev = userEvent.setup();
     await renderWithAda(uev);

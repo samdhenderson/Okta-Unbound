@@ -83,6 +83,14 @@ export const cacheKeys = {
   appGroups: (appId: string): EntityKey => ['appGroups', appId],
 
   /**
+   * The groups one application is assigned to, each with its name and type —
+   * the `expand=group` walk of `/api/v1/apps/{id}/groups`. Separate from
+   * {@link cacheKeys.appGroups}, which holds the bare ids of the same walk.
+   * Held at {@link TTL_LONG} for the same reason.
+   */
+  appGrantingGroups: (appId: string): EntityKey => ['appGrantingGroups', appId],
+
+  /**
    * One group's display name, resolved by id — the backstop behind
    * `useGroupNameResolver` for the groups the org snapshot has not walked. Held at
    * {@link TTL_LONG}: a group name changes rarely, and the entry exists to make
@@ -113,6 +121,20 @@ export const cacheKeys = {
    * change can make a cached scan describe users no longer in the group.
    */
   mfaScan: (groupId: string): EntityKey => ['mfaScan', groupId],
+
+  /**
+   * What Home states about one entity — a pin, or the concierge's page — read
+   * once by id (`entityFacts/entityFacts`). Scoped by origin, unlike the other
+   * entity reads: the entry is an answer *from one org*, and a `missing` cached
+   * while connected to another org must never be served for a pin from the
+   * first. A failed read is never cached.
+   */
+  entityFacts: (oktaOrigin: string | null | undefined, kind: string, id: string): EntityKey => [
+    'entityFacts',
+    oktaOrigin ?? 'unknown',
+    kind,
+    id,
+  ],
 
   /**
    * One org's group rules, joined for display (rules, raw rows, stats,

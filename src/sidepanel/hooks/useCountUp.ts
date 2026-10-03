@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from './useReducedMotion';
+import { motionAvailable } from '../theme/motion';
 
 /**
  * Count-up duration, mirroring `--dur-tell` in `tailwind.css` (500ms). Hardcoded
@@ -19,18 +20,6 @@ import { useReducedMotion } from './useReducedMotion';
  * the two in step by hand.
  */
 const COUNT_UP_MS = 500;
-
-/**
- * Whether a count-up should animate in the current environment. No when the motion
- * scale is absent (jsdom) or `[data-motion='off']` is set; `prefers-reduced-motion`
- * is the caller's answer, via {@link useReducedMotion}. Every no produces an
- * instant, exact number.
- */
-function motionAvailable(): boolean {
-  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return false;
-  if (document.querySelector('[data-motion="off"]')) return false;
-  return getComputedStyle(document.documentElement).getPropertyValue('--dur-tell').trim() !== '';
-}
 
 /** Ease-out curve — the JS analogue of `--ease-standard`: fast start, gentle settle. */
 function easeOut(t: number): number {

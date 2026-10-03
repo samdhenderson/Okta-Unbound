@@ -82,6 +82,24 @@ describe('useCreateFeedingRule', () => {
     });
   });
 
+  it('opens on a drafted expression, leaving the name for the reader', () => {
+    const { result } = renderCreateRule();
+    act(() => {
+      result.current.open('user.department=="Engineering"');
+    });
+    expect(result.current.isOpen).toBe(true);
+    expect(result.current.expression).toBe('user.department=="Engineering"');
+    expect(result.current.name).toBe('');
+  });
+
+  it('ignores a non-string handed to open, as an onClick would hand it the event', () => {
+    const { result } = renderCreateRule();
+    act(() => {
+      (result.current.open as (arg: unknown) => void)({ type: 'click' });
+    });
+    expect(result.current.expression).toBe('');
+  });
+
   it('reports the created rule so the caller can offer the jump that activates it', async () => {
     const { result } = renderCreateRule();
     draft(result);

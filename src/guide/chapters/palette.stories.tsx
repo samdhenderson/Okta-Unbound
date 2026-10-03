@@ -44,9 +44,9 @@ export const Show: Story = {
     await expect(within(dialog).getByRole('status')).toHaveTextContent('4 results');
     // The two commands the panel always hands the palette.
     await expect(within(dialog).getByRole('button', { name: 'Open the user guide' })).toBeVisible();
-    // The panel the palette opened over: the rail, and Home's snapshot card.
+    // The panel the palette opened over: the rail, and Home's greeting.
     await expect(stage.getByRole('tablist', { name: 'Main sections' })).toBeVisible();
-    await expect(stage.getByRole('heading', { name: 'This org' })).toBeVisible();
+    await expect(stage.getByRole('region', { name: 'Welcome' })).toBeVisible();
   },
 };
 

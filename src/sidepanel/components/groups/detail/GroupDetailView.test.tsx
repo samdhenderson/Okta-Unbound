@@ -296,6 +296,26 @@ describe('GroupDetailView', () => {
     expect(screen.queryByTestId('stub-insights')).not.toBeInTheDocument();
   });
 
+  it('arrives on the Members pane with a forwarded filter applied, as the Insights jump does', () => {
+    render(
+      <GroupDetailView
+        group={makeGroup()}
+        targetTabId={1}
+        initialPane="members"
+        initialMemberFilter={{
+          dimension: 'department',
+          value: 'Engineering',
+          label: 'department is Engineering',
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('stub-members')).toHaveTextContent(
+      'filtered by department is Engineering',
+    );
+  });
+
   it('switches to the Members tab, rendering its one section and unmounting Overview', async () => {
     const user = userEvent.setup();
     render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
@@ -438,6 +458,38 @@ describe('GroupDetailView', () => {
 
     await user.click(screen.getByRole('button', { name: 'Create feeding rule' }));
     expect(createFeedingRule.open).toHaveBeenCalledTimes(1);
+    // A fresh draft: the click's event is never passed through as an expression.
+    expect(createFeedingRule.open).toHaveBeenCalledWith();
+  });
+
+  it('arrives with the create dialog open on a drafted expression, once', () => {
+    const draftRule = 'user.department=="Engineering"';
+    const group = makeGroup();
+    const { rerender } = render(
+      <GroupDetailView
+        group={group}
+        targetTabId={1}
+        initialPane="rules"
+        initialDraftRule={draftRule}
+      />,
+    );
+    expect(screen.getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true');
+    expect(createFeedingRule.open).toHaveBeenCalledWith(draftRule);
+    // A re-render that hands back a new `open` must not reopen a dialog the reader closed.
+    const firstOpen = createFeedingRule.open;
+    const secondOpen = vi.fn();
+    createFeedingRule.open = secondOpen;
+    rerender(
+      <GroupDetailView
+        group={group}
+        targetTabId={1}
+        initialPane="rules"
+        initialDraftRule={draftRule}
+      />,
+    );
+    createFeedingRule.open = firstOpen;
+    expect(firstOpen).toHaveBeenCalledTimes(1);
+    expect(secondOpen).not.toHaveBeenCalled();
   });
 
   /*

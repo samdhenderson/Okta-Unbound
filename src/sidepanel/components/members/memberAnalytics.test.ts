@@ -769,6 +769,43 @@ describe('attributeSignals', () => {
     expect(signals[0]?.weight).toBe(RULE_WEIGHT);
   });
 
+  it('carries the evidence each signal was raised on', () => {
+    const signals = attributeSignals(
+      summaryOf(
+        [
+          ['Engineering', 50],
+          ['engineering', 20],
+          [OTHER_VALUE, 30],
+        ],
+        100,
+      ),
+      3,
+    );
+    expect(signals).toEqual([
+      expect.objectContaining({ kind: 'drift', driftValues: ['Engineering', 'engineering'] }),
+      expect.objectContaining({ kind: 'tail', tailCount: 30, total: 100 }),
+      expect.objectContaining({ kind: 'rule', ruleCount: 3 }),
+    ]);
+  });
+
+  it('states what drift detection found and nothing it did not', () => {
+    // Detection compares case and whitespace only; it cannot know the values
+    // were meant to be one, so the sentence must not say they were.
+    const [drift] = attributeSignals(
+      summaryOf(
+        [
+          ['Engineering', 60],
+          ['engineering', 40],
+        ],
+        100,
+      ),
+      0,
+    );
+    expect(drift?.description).toBe(
+      'Engineering, engineering — these differ only in case or spacing.',
+    );
+  });
+
   it('composes all three, in badge order', () => {
     const signals = attributeSignals(
       summaryOf(

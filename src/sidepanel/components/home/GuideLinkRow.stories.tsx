@@ -11,8 +11,8 @@ const meta = {
       description: {
         component:
           'The last row on Home: a `link` button that opens the user guide, and an anchor ' +
-          'to a pre-titled GitHub issue for feedback. No card chrome; it sits under the ' +
-          'reports card as a quiet line of two phrases.',
+          'to a pre-titled GitHub issue for feedback. No card chrome; it sits under ' +
+          'Pinned as a quiet line of two phrases.',
       },
     },
   },

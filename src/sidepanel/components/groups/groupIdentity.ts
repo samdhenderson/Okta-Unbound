@@ -47,6 +47,16 @@ const metric = (
 });
 
 /**
+ * How a group's type reads as a status mark.
+ *
+ * An unrecognised type is possible: `type` comes from an Okta response, and while zod
+ * validates the shape at the boundary, a new Okta group type would widen the union
+ * before this map knows about it.
+ */
+export const groupTypeMark = (type: GroupType): { text: string; variant: BadgeVariant } =>
+  TYPE_BADGES[type] ?? TYPE_BADGES.BUILT_IN;
+
+/**
  * Build the header identity descriptor for a group.
  *
  * Rows are identity, then counts, then timestamps. A count Okta has not reported yet is
@@ -65,10 +75,7 @@ const metric = (
  * ```
  */
 export function groupIdentity(group: GroupSummary): EntityIdentityDescriptor {
-  // An unrecognised type is possible: `type` comes from an Okta response, and while zod
-  // validates the shape at the boundary, a new Okta group type would widen the union
-  // before this map knows about it.
-  const typeMark = TYPE_BADGES[group.type] ?? TYPE_BADGES.BUILT_IN;
+  const typeMark = groupTypeMark(group.type);
   const isAlarming = typeMark.variant === 'danger';
 
   const identityRow: IdentityRow = isAlarming

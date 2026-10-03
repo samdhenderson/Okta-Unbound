@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import App from './App';
 import { ProgressProvider } from './contexts/ProgressContext';
 import { WELCOME_SEEN_STORAGE_KEY } from '../shared/storage/welcomeStore';
+import { GREETING_PLAYED_STORAGE_KEY } from '../shared/storage/greetingStore';
 
 /** The org the panel resolves; the snapshot is scoped by it. */
 const ORIGIN = 'https://example.okta.com';
@@ -74,13 +75,13 @@ const OKTA_TAB = {
 const runtimeSendMessage = vi.fn();
 const tabsSendMessage = vi.fn();
 /**
- * Answers the welcome flag as already seen, so the shell renders instead of the
- * first-run welcome; every other key gets no answer, as before (callback-style
+ * Answers both first-run flags as set, so Home is at rest — no typed greeting,
+ * no guide invitation; every other key gets no answer, as before (callback-style
  * reads are never invoked, so nothing is restored).
  */
 const storageGet = vi.fn((keys: unknown) =>
-  keys === WELCOME_SEEN_STORAGE_KEY
-    ? Promise.resolve({ [WELCOME_SEEN_STORAGE_KEY]: true })
+  keys === WELCOME_SEEN_STORAGE_KEY || keys === GREETING_PLAYED_STORAGE_KEY
+    ? Promise.resolve({ [keys]: true })
     : undefined,
 );
 const storageSet = vi.fn();
@@ -195,8 +196,7 @@ const renderApp = () =>
  * `tablist` on screen, which an unscoped query would ambiguously match.
  */
 async function openTab(uev: ReturnType<typeof userEvent.setup>, label: string) {
-  // `findByRole`, not `getByRole`: the shell renders once the welcome flag has
-  // been read, one microtask after mount, and the rail is not there before that.
+  // `findByRole`, not `getByRole`, so the click waits out the mount-time reads.
   await uev.click(
     within(await screen.findByRole('tablist', { name: 'Main sections' })).getByRole('tab', {
       name: label,

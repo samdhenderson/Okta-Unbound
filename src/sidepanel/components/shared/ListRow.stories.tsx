@@ -155,6 +155,19 @@ export const Pressed: Story = {
   parameters: { pseudo: { active: true } },
 };
 
+/** A toggle row: `ariaPressed` reports what `state="selected"` paints. */
+export const Toggle: Story = {
+  args: {
+    children: <RowBody title="Engineering" meta="Pressed: a second press undoes it" />,
+  },
+  render: (args) => (
+    <ListRow {...args} as="button" onClick={() => {}} ariaPressed state="selected" />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+  },
+};
+
 /** Inside a `<ul>` as `as="li"`, using the `space-y-3` separator pattern. */
 export const InAList: Story = {
   args: {

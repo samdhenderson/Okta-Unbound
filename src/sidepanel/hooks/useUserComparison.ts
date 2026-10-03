@@ -18,7 +18,7 @@
  * {@link UseUserComparisonOptions.searchEnabled}.
  */
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useUserSearch } from './useUserSearch';
 import { useComparisonProfileEdit } from './useComparisonProfileEdit';
 import { useUserMemberships } from './useUserMemberships';
@@ -135,6 +135,13 @@ export interface UseUserComparisonOptions {
    * Okta no longer holds.
    */
   onContextUserUpdated?: (user: OktaUser) => void;
+  /**
+   * A second user already chosen upstream — a forwarded answer that named both
+   * people. Fetched once when the surface opens and selected as if picked, so the
+   * search phase is skipped. A fetch that fails leaves the search phase in place:
+   * the reader picks, rather than seeing a comparison against nobody.
+   */
+  presetComparedUserId?: string | null;
 }
 
 /**
@@ -171,6 +178,7 @@ export function useUserComparison({
   oktaOrigin,
   onGroupsChanged,
   onContextUserUpdated,
+  presetComparedUserId = null,
 }: UseUserComparisonOptions) {
   const { searchQuery, setSearchQuery, searchResults, isSearching, resultsTruncated, clearSearch } =
     useUserSearch({
@@ -296,7 +304,32 @@ export function useUserComparison({
   // None of it touches `overallSimilarity` or `similarityScope`, which average
   // exactly two Jaccard terms: attributes are not access.
 
-  const { getUserProfileSchema } = useOktaApi({ targetTabId });
+  const { getUserProfileSchema, getUserRaw } = useOktaApi({ targetTabId });
+
+  // A preset second user: one validated read when the surface is on screen,
+  // once per preset. The ref clears when the surface closes, so the same preset
+  // forwarded again later loads again.
+  const presetRequestedRef = useRef<string | null>(null);
+  const presetEnabled = isActive && (searchEnabled ?? isActive);
+  useEffect(() => {
+    if (!isActive) presetRequestedRef.current = null;
+  }, [isActive]);
+  useEffect(() => {
+    if (!presetEnabled || !presetComparedUserId) return;
+    if (presetRequestedRef.current === presetComparedUserId) return;
+    presetRequestedRef.current = presetComparedUserId;
+    let cancelled = false;
+    void getUserRaw(presetComparedUserId, { reason: 'Load the user to compare with' }).then(
+      (user) => {
+        if (!cancelled && user) selectUser(user);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // `getUserRaw` is rebuilt each render by `useOktaApi`; keying on it would refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetEnabled, presetComparedUserId, selectUser]);
 
   // One org-wide request at TTL_LONG, shared with every other consumer of the same
   // key. Gated on the surface being visible and a user being picked: a hidden

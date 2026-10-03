@@ -31,6 +31,12 @@ const WALK_NOUNS: Record<WalkKind, NounForms> = {
   membership: { one: 'membership walk', other: 'membership walks' },
   'app-assignment': { one: 'app-assignment walk', other: 'app-assignment walks' },
   'group-rule': { one: 'group-rule walk', other: 'group-rule walks' },
+  'user-membership': { one: 'user group-list walk', other: 'user group-list walks' },
+  'app-group-assignment': {
+    one: 'app group-assignment walk',
+    other: 'app group-assignment walks',
+  },
+  'user-search': { one: 'user-search walk', other: 'user-search walks' },
 };
 
 /**

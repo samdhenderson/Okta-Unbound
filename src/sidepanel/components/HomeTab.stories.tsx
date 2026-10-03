@@ -54,7 +54,10 @@ const sampleApps = [
  * Put rows in the org snapshot the way a completed background walk would. `complete` is
  * the knob: it separates "this org has no such group" from "this snapshot cannot say".
  */
-async function seedSnapshot({ complete = true }: { complete?: boolean } = {}): Promise<void> {
+async function seedSnapshot({
+  complete = true,
+  walkedAt = Date.now(),
+}: { complete?: boolean; walkedAt?: number } = {}): Promise<void> {
   await orgSnapshotStore.clearOrigin(ORIGIN);
   await orgSnapshotStore.upsertMany(
     'groups',
@@ -70,7 +73,7 @@ async function seedSnapshot({ complete = true }: { complete?: boolean } = {}): P
   );
   await orgSnapshotStore.patchMeta('groups', ORIGIN, {
     complete,
-    lastFullWalkAt: complete ? Date.now() : null,
+    lastFullWalkAt: complete ? walkedAt : null,
     itemCount: sampleGroups.length,
   });
   await orgSnapshotStore.upsertMany(
@@ -81,12 +84,12 @@ async function seedSnapshot({ complete = true }: { complete?: boolean } = {}): P
   );
   await orgSnapshotStore.patchMeta('rules', ORIGIN, {
     complete,
-    lastFullWalkAt: complete ? Date.now() : null,
+    lastFullWalkAt: complete ? walkedAt : null,
     itemCount: sampleRules.length,
   });
   // Apps are seeded complete even in the incomplete case: that story is about
-  // one interrupted collection, and leaving a second one unwalked would make
-  // the org snapshot card top up and muddy what the story is showing.
+  // one interrupted collection, and leaving a second one unwalked would muddy
+  // what the story is showing.
   await orgSnapshotStore.patchMeta('apps', ORIGIN, {
     complete: true,
     lastFullWalkAt: Date.now(),
@@ -147,12 +150,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'The side panel’s first tab. The reader says what they want, and every fact ' +
-          'either arrives free, arrives in one list request, or is a button. Home has no ' +
-          '`PageHeader` — one could only say "Home" — so the jump bar is the first thing in ' +
-          'the scroller.\n\n' +
-          'The stories below are about that cost rule, which is the part a screenshot cannot ' +
-          'show: each asserts the number of Okta requests its interaction spends. An id ' +
+          'The side panel’s first tab: the concierge, Search, Ask and Pinned. Home has no ' +
+          '`PageHeader` — one could only say "Home".\n\n' +
+          'Most stories below are about cost, which is the part a screenshot cannot show: ' +
+          'each asserts the number of Okta requests its interaction spends. An id ' +
           'already in the local org snapshot resolves at zero, a user id costs one because ' +
           'user records are deliberately kept out of local storage, and an incomplete ' +
           'snapshot spends one rather than reporting an absence it cannot support.',
@@ -190,9 +191,16 @@ const meta = {
     isActive: true,
     targetTabId: 1,
     oktaOrigin: ORIGIN,
-    onOpenListView: fn(),
-    onOpenTab: fn(),
-    onScanGroupMfa: fn(),
+    // A returning reader: the greeting has played and the invitation is
+    // answered, so these stories show Home at rest.
+    firstRun: {
+      greeting: 'played',
+      invite: 'answered',
+      markPlayed: fn(),
+      dismissInvite: fn(),
+      openGuide: fn(),
+      replay: fn(),
+    },
   },
   beforeEach: async () => {
     resetSyncSnapshotResponder();
@@ -297,8 +305,14 @@ export const Inactive: Story = {
   },
 };
 
-/** What the reader pinned and last looked at: one press, and no request at all. */
-export const WithWorkingSet: Story = {
+/** The transport {@link WithAPin} answers its pin read through. */
+let pinTransport = fn();
+
+/**
+ * A pin: the Pinned card selects it and reads it once — the group itself, with
+ * its exact member count — and states when that read happened.
+ */
+export const WithAPin: Story = {
   beforeEach: async () => {
     setStorageSeed({
       [WORKING_SET_STORAGE_KEY]: {
@@ -314,67 +328,123 @@ export const WithWorkingSet: Story = {
                 lastSeenAt: Date.now(),
               },
             ],
-            recent: [
-              {
-                kind: 'user',
-                id: ADA_ID,
-                name: 'Ada Lovelace',
-                lastPane: 'Profile',
-                lastSeenAt: Date.now() - 86_400_000,
-              },
-            ],
+            recent: [],
           },
         },
       },
     });
+    pinTransport = fn(async (endpoint: string) =>
+      endpoint === `/api/v1/groups/${ENG_ID}?expand=stats`
+        ? {
+            success: true,
+            status: 200,
+            data: {
+              id: ENG_ID,
+              type: 'OKTA_GROUP',
+              profile: { name: 'Engineering' },
+              _embedded: { stats: { usersCount: 1284 } },
+            },
+          }
+        : { success: true, status: 200, data: [] },
+    ).mockName('makeApiRequest');
+    useOktaApi.mockReturnValue(makeUseOktaApiValue({ ...ops, makeApiRequest: pinTransport }));
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText('Engineering')).toBeInTheDocument();
-    await expect(await canvas.findByText('Ada Lovelace')).toBeInTheDocument();
-    // Pinned and recent are read from storage, not fetched.
-    await expect(ops.getGroupById).not.toHaveBeenCalled();
-    await expect(ops.getUserById).not.toHaveBeenCalled();
-  },
-};
-
-/** Nothing remembered: `Pinned` holds its space and says how to fill it. */
-export const ColdWorkingSet: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText(/Nothing pinned yet/)).toBeInTheDocument();
-  },
-};
-
-/** The org snapshot region: counts come from rows on disk, so no `syncSnapshot` is issued. */
-export const OrgFiguresAreFree: Story = {
-  beforeEach: async () => {
-    setSyncSnapshotResponder(async () => {
-      syncRequests += 1;
-      return { success: true };
-    });
-    syncRequests = 0;
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    // The findings and the totals caption both come out of rows already on
-    // disk, so a warm org paints the whole card without issuing a request. The
-    // row is the control now — `ListRow as="button"` — and it names its own
-    // count, so this pins the figure as well as the row's existence.
+    const pinned = within(await within(canvasElement).findByRole('region', { name: 'Pinned' }));
     await expect(
-      await canvas.findByRole('button', {
-        name: 'Groups with no members that no rule fills — 2',
-      }),
+      pinned.getByRole('button', { name: /Engineering/, pressed: true }),
     ).toBeInTheDocument();
-    await expect(await canvas.findByRole('button', { name: '2 groups' })).toBeInTheDocument();
-    // And so does the report, off the same handles — no second mount, no second
-    // sync ladder. Its presence in the same story is what pins that.
-    await expect(await canvas.findByText('App access no rule maintains')).toBeInTheDocument();
-    await waitFor(() => expect(syncRequests).toBe(0));
+    await expect(await pinned.findByText('1,284')).toBeInTheDocument();
+    await expect(pinned.getByText(/^Read at /)).toBeInTheDocument();
+    const pinReads = pinTransport.mock.calls.filter(([endpoint]) =>
+      String(endpoint).startsWith(`/api/v1/groups/${ENG_ID}`),
+    );
+    await expect(pinReads).toHaveLength(1);
+  },
+};
+
+/** Nothing pinned: the section does not exist until something is. */
+export const NothingPinned: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('region', { name: 'Ask' })).toBeInTheDocument();
+    await expect(canvas.queryByRole('region', { name: 'Pinned' })).not.toBeInTheDocument();
+  },
+};
+
+/** Count the `syncSnapshot` messages a story sends. */
+const countSyncs = async () => {
+  setSyncSnapshotResponder(async () => {
+    syncRequests += 1;
+    return { success: true };
+  });
+  syncRequests = 0;
+};
+
+/** A snapshot walked minutes ago: a visit to Home tops nothing up. */
+export const AFreshSnapshotCostsNothing: Story = {
+  beforeEach: countSyncs,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: 'Ask' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await expect(syncRequests).toBe(0);
+  },
+};
+
+/** A snapshot walked two hours ago: Home asks for one cheap top-up, once. */
+export const AStaleSnapshotIsToppedUpOnce: Story = {
+  beforeEach: async () => {
+    await seedSnapshot({ walkedAt: Date.now() - 2 * 60 * 60 * 1000 });
+    await countSyncs();
+  },
+  play: async () => {
+    await waitFor(() => expect(syncRequests).toBe(1));
   },
 };
 
 /**
- * The four regions arrive as one cascade. `data-stagger-reveal="on"` appears only once
+ * On a group's page the concierge names it, with its member count once read,
+ * and its Pin card pins it — the Pinned section appears holding it.
+ */
+export const ConciergeOnAGroup: Story = {
+  args: { tabEntity: { kind: 'group', id: ENG_ID, label: 'Engineering' } },
+  beforeEach: () => {
+    pinTransport = fn(async (endpoint: string) =>
+      endpoint === `/api/v1/groups/${ENG_ID}?expand=stats`
+        ? {
+            success: true,
+            status: 200,
+            data: {
+              id: ENG_ID,
+              type: 'OKTA_GROUP',
+              profile: { name: 'Engineering' },
+              _embedded: { stats: { usersCount: 1284 } },
+            },
+          }
+        : { success: true, status: 200, data: [] },
+    ).mockName('makeApiRequest');
+    useOktaApi.mockReturnValue(makeUseOktaApiValue({ ...ops, makeApiRequest: pinTransport }));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const welcome = within(await canvas.findByRole('region', { name: 'Welcome' }));
+    await expect(
+      await welcome.findByText(
+        'You’re on Engineering, a group of 1,284 members. What would you like to know?',
+        { ignore: '[aria-hidden="true"], script, style' },
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(welcome.getByRole('button', { name: 'Pin Engineering' }));
+    const pinned = within(await canvas.findByRole('region', { name: 'Pinned' }));
+    await expect(
+      pinned.getByRole('button', { name: /Engineering/, pressed: true }),
+    ).toBeInTheDocument();
+    await expect(welcome.queryByRole('button', { name: 'Pin Engineering' })).toBeNull();
+  },
+};
+
+/**
+ * The bands arrive as one cascade. `data-stagger-reveal="on"` appears only once
  * the `IntersectionObserver` exists, so the attribute is proof the hook engaged.
  */
 export const CardStackCascades: Story = {

@@ -64,6 +64,12 @@ interface StretchedButtonProps {
    * or discloses. Paint the choice on the card too (`ListRow`'s `selected`).
    */
   checked?: boolean;
+  /**
+   * For a radio set with roving focus: `0` on the checked card, `-1` on the
+   * rest, so the set is one Tab stop and the owner moves the choice with the
+   * arrow keys. Omit it everywhere else.
+   */
+  tabIndex?: 0 | -1;
   /** Tooltip text; defaults to `label`. */
   title?: string;
   disabled?: boolean;
@@ -90,6 +96,7 @@ const StretchedButton: React.FC<StretchedButtonProps> = ({
   expanded,
   controls,
   checked,
+  tabIndex,
   title,
   disabled = false,
   className = '',
@@ -106,6 +113,7 @@ const StretchedButton: React.FC<StretchedButtonProps> = ({
       aria-controls={controls}
       role={checked === undefined ? undefined : 'radio'}
       aria-checked={checked}
+      tabIndex={tabIndex}
       title={title ?? label}
       onClick={onClick}
       {...intent}

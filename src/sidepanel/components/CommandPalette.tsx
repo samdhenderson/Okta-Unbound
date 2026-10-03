@@ -39,8 +39,11 @@ export interface CommandPaletteProps {
   onClose: () => void;
   /** Open the user guide in a new tab. Rendered as a command row. */
   onOpenGuide: () => void;
-  /** Bring the first-run welcome back. Rendered as a command row. */
-  onShowWelcome: () => void;
+  /**
+   * Play Home's greeting again and offer the guide once more. Rendered as a
+   * command row.
+   */
+  onReplayWelcome: () => void;
   /** The section currently on screen. */
   activeTab: TabType;
   /** Jump to a section — the same handler the icon rail uses. */
@@ -56,7 +59,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
   onClose,
   onOpenGuide,
-  onShowWelcome,
+  onReplayWelcome,
   activeTab,
   onSelect,
   targetTabId,
@@ -121,13 +124,13 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
     () => [
       { id: 'open-guide', label: 'Open the user guide', icon: 'book', run: onOpenGuide },
       {
-        id: 'show-welcome',
-        label: 'Show the welcome screen again',
+        id: 'replay-welcome',
+        label: 'Replay the welcome',
         icon: 'sparkles',
-        run: onShowWelcome,
+        run: onReplayWelcome,
       },
     ],
-    [onOpenGuide, onShowWelcome],
+    [onOpenGuide, onReplayWelcome],
   );
 
   return (

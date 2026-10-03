@@ -8,7 +8,7 @@ import { DEFAULT_PROFILE_DISPLAY_CONFIG } from '../../../shared/storage/profileD
 import type { AttributeDescriptor } from './profileAttributes';
 import type { GroupMembership, OktaUser } from '../../../shared/types';
 import type { UserAppAssignment } from '../../hooks/useOktaApi/userOperations';
-import type { UserDetailPane } from '../../hooks/useUserDetailPanes';
+import type { UserDetailPane } from './userDetailPane';
 
 const handlers = { rule: fn(), group: fn(), user: fn(), app: fn(), policy: fn() };
 

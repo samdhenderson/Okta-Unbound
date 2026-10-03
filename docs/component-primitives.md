@@ -54,35 +54,6 @@ on `EntityLink`. Colour is the one axis that genuinely varied — a clause versu
 nested under it — so it is a two-value `tone` and not a colour. The badge's `copyIdLabel` names the
 _id_, not the group, because two groups in one condition can share a display name (`I-009`).
 
-## `EntityChooser`
-
-`EntityChooser` (`components/home/`) is the **scope-first launcher**: pick one entity out of a list
-already in memory and hand its id back. It exists for actions a surface cannot afford to run for
-everybody — Home's MFA-coverage row is a factor read per member, so the honest shape is not a number
-with a list behind it but a chooser that names the group first and lands where the scan can be
-started deliberately (`I-019`). It **filters; it never searches.**
-
-Everything offered arrives through `choices`, and typing narrows that array locally. A chooser that
-queried Okta per keystroke would spend requests to avoid spending requests. Its visible cap is
-stated on screen whenever it truncates, the same rule the reports card applies to a capped finding
-list: a list quietly cut to its first page reads as "your group is not in this org".
-
-| Prop          | Default                   | What it does                                                                                                          |
-| ------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `choices`     | — (required)              | every offerable `{ id, name, detail? }`, already in memory; **untrusted** names, rendered escaped                     |
-| `filterLabel` | — (required)              | accessible name _and_ placeholder of the filter field ("Filter groups")                                               |
-| `actionLabel` | — (required)              | accessible name of each row's press target — the **verb**, since the name is already announced via `aria-describedby` |
-| `onChoose`    | — (required)              | called with the chosen id; the caller decides where that goes                                                         |
-| `emptyLabel`  | `'Nothing matches that.'` | what to say when the filter matches nothing                                                                           |
-
-What it **refuses**: no `onFilterChange` or async source (the caller passes its 20k rows and pays
-nothing, but this component never fetches them); no `renderRow`, `className` or `variant`, because
-the row treatment is shared with the reports card's finding lists through `EntityChoiceRow` and a
-styling hatch is how those two drift apart; no `multiple`/selection state, because pressing a row is
-a one-shot hand-off with nothing to accumulate and nothing to confirm; and no fuzzy matching, since
-an admin filtering by name is recalling a name they already know and a fuzzy match only buries the
-exact hit.
-
 ## `Tabs`
 
 The accessible tab-bar primitive (`role="tablist"/"tab"`, roving `tabindex`, arrow-key nav) with

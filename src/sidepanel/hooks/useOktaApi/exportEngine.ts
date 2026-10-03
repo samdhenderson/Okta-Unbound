@@ -25,7 +25,6 @@
 import type { CoreApi } from './core';
 import type { AuditLogEntry } from './types';
 import type { EntityExport, CellValue } from '@/sidepanel/export/types';
-import type { CountResolution } from '@/sidepanel/components/home/orgFigures';
 import type { SelectionBasket } from '@/sidepanel/selection/selectionStore';
 import {
   buildSelectionRequests,
@@ -47,6 +46,7 @@ import {
 } from '@/shared/utils/csvUtils';
 import { auditStore } from '@/shared/storage/auditStore';
 import { createLogger } from '@/shared/utils/logger';
+import { type CountResolution } from '@/sidepanel/export/countResolution';
 
 const log = createLogger('useOktaApi');
 

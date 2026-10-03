@@ -56,8 +56,11 @@ export interface UseCreateFeedingRuleOptions {
 export interface UseCreateFeedingRuleReturn {
   /** Whether the confirm modal is open. */
   isOpen: boolean;
-  /** Open the modal on a fresh draft. */
-  open: () => void;
+  /**
+   * Open the modal on a fresh draft, its expression prefilled when one is given.
+   * The name is never prefilled: it is the reader's to choose.
+   */
+  open: (draftExpression?: string) => void;
   /** Close the modal and discard the draft (Cancel, Escape, overlay, header close). */
   close: () => void;
   /** Controlled rule-name draft. */
@@ -160,10 +163,15 @@ export function useCreateFeedingRule({
     setCreatedRuleId(null);
   }, []);
 
-  const open = useCallback(() => {
-    reset();
-    setIsOpen(true);
-  }, [reset]);
+  const open = useCallback(
+    (draftExpression?: string) => {
+      reset();
+      // A string only: wired straight to an onClick, this would receive the event.
+      if (typeof draftExpression === 'string') setExpression(draftExpression);
+      setIsOpen(true);
+    },
+    [reset],
+  );
 
   const close = useCallback(() => {
     setIsOpen(false);

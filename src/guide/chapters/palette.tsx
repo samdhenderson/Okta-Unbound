@@ -3,14 +3,14 @@
  * @description The Command palette chapter: get anywhere in two keystrokes.
  *
  * The show opens on the panel as a reader leaves it, Home under the rail with
- * the org snapshot already read. The real `TabJumpPalette` then opens over it,
+ * the concierge's greeting already on screen. The real `TabJumpPalette` then opens over it,
  * the spinner sits in its field while the org is searched, and the rows land
  * under their headings one at a time. The palette stays mounted across the
  * beats, so its own entrance is the one the panel plays; only its props change.
  *
  * The rail is the panel's own strip, edge to edge under the stage's title bar
- * the way it sits under `ContextBar`, and the snapshot card is the card the
- * panel puts on the canvas. Nothing here adds a box the panel does not have.
+ * the way it sits under `ContextBar`, and the greeting is the one the panel
+ * puts on the canvas. Nothing here adds a box the panel does not have.
  *
  * Two reader scenes follow, both the real `TabJumpPalette` held open inside the
  * frame: once as it looks the moment it opens (sections and the two commands),
@@ -33,7 +33,7 @@
  * org search, so a reader sees the spinner sit in the field while the rows
  * they already have stay put.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
 import Scene from '../shell/Scene';
 import Assemble from '../show/Assemble';
@@ -42,20 +42,14 @@ import TabJumpPalette, {
   type CommandRow,
   type SectionMeta,
 } from '../../sidepanel/components/TabJumpPalette';
-import OrgSnapshotCard from '../../sidepanel/components/home/OrgSnapshotCard';
-import {
-  buildBox,
-  buildFigure,
-  buildSubCount,
-  type FigureSource,
-} from '../../sidepanel/components/home/orgFigures';
+import ConciergeGreeting from '../../sidepanel/components/home/concierge/ConciergeGreeting';
+import { conciergeFor } from '../fixtures/concierge';
 import type { JumpKind, JumpMode, JumpResult } from '../../sidepanel/hooks/useJumpResolver';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
 import { TAB_DEFS } from '../../sidepanel/tabs';
 import { DEMO_COMPARISON_PAIR, demoUsersById } from '../../sidepanel/demo/users';
 import {
   DEMO_HERO_GROUP_ID,
-  currentGroups,
   currentGroupsById,
   demoApps,
   demoRules,
@@ -120,7 +114,7 @@ const sectionMeta: Partial<Record<JumpKind, SectionMeta>> = {
  */
 const commands: ReadonlyArray<CommandRow> = [
   { id: 'open-guide', label: 'Open the user guide', icon: 'book', run: noop },
-  { id: 'show-welcome', label: 'Show the welcome screen again', icon: 'sparkles', run: noop },
+  { id: 'replay-welcome', label: 'Replay the welcome', icon: 'sparkles', run: noop },
 ];
 
 const reachable = () => true;
@@ -132,57 +126,36 @@ const SEARCH_MIN_CHARS = 3;
 /* The panel the palette opens over                                          */
 /* ------------------------------------------------------------------------ */
 
-/** A collection the snapshot finished walking twenty minutes ago. */
-const READ_AT = Date.now() - 20 * 60 * 1000;
-const walked = (count: number): FigureSource => ({
-  isReading: false,
-  complete: true,
-  lastFullWalkAt: READ_AT,
-  count,
-  error: null,
-});
-
-const groups = currentGroups();
-const ruleTargets = new Set(
-  demoRules.flatMap((rule) => rule.actions?.assignUserToGroups?.groupIds ?? []),
-);
-const emptyUnfilled = groups.filter(
-  (group) => (group._embedded?.stats?.usersCount ?? 0) === 0 && !ruleTargets.has(group.id),
-).length;
-const paused = demoRules.filter((rule) => rule.status === 'INACTIVE').length;
-
-const groupsNamed = { source: walked(groups.length), noun: 'groups' };
-const rulesNamed = { source: walked(demoRules.length), noun: 'group rules' };
+/** The page the reader was on: Engineering - All, in the concierge's own words. */
+const engineeringPage = {
+  kind: 'group' as const,
+  id: engineering.id,
+  name: engineering.profile?.name ?? engineering.id,
+};
 
 /**
- * Home as a reader leaves it: the org snapshot, read twenty minutes ago,
- * through the same builders the panel uses. Nothing counts up here. The card
- * is not arriving, it is what was already on screen when you reached for the
- * chord, and a figure ticking under the palette would pull the eye off it.
+ * Home as a reader leaves it: the concierge's greeting on Engineering - All,
+ * with its three cards, already on screen. It does not type itself here and
+ * offers no invitation. It is not arriving, it is what was already there when
+ * you reached for the chord, and words typing under the palette would pull the
+ * eye off it.
  */
-const HOME_BOXES = [
-  buildBox(buildFigure('groups', 'Groups', 'users', groupsNamed.source), 'groups', 'groups', [
-    buildSubCount({
-      key: 'groups-empty-unfilled',
-      label: 'Groups with no members that no rule fills',
-      icon: 'users',
-      counted: groupsNamed,
-      gates: [rulesNamed],
-      count: emptyUnfilled,
-      request: { tab: 'groups', view: 'empty-no-rules' },
-    }),
-  ]),
-  buildBox(buildFigure('rules', 'Group rules', 'bolt', rulesNamed.source), 'rules', 'group rules', [
-    buildSubCount({
-      key: 'rules-paused',
-      label: 'Group rules paused',
-      icon: 'pause',
-      counted: rulesNamed,
-      count: paused,
-      request: { tab: 'rules', view: 'paused' },
-    }),
-  ]),
-];
+const HomeBackdrop: React.FC = () => {
+  const [hour] = useState(() => new Date().getHours());
+  const concierge = useMemo(() => conciergeFor(engineeringPage, hour), [hour]);
+  return (
+    <ConciergeGreeting
+      concierge={concierge}
+      connected
+      show={false}
+      onShowDone={noop}
+      invite={false}
+      onOpenGuide={noop}
+      onDismissInvite={noop}
+      onChoose={noop}
+    />
+  );
+};
 
 /* ------------------------------------------------------------------------ */
 /* The show                                                                  */
@@ -234,15 +207,7 @@ const SHOW: ShowSpec = {
           shortcutPlatform="apple"
         />
       </div>
-      <OrgSnapshotCard
-        boxes={HOME_BOXES}
-        readAt={READ_AT}
-        isRefreshing={false}
-        onRefresh={noop}
-        canRefresh
-        onOpenTab={noop}
-        onOpenListView={noop}
-      />
+      <HomeBackdrop />
       <Assemble selector={RESULT_PIECES}>
         <TabJumpPalette
           isOpen={beat >= 1}
@@ -566,8 +531,7 @@ const PaletteChapter: React.FC = () => (
           {
             text: (
               <Hint name="commands">
-                Under the sections sit the two commands: open this guide, or replay the welcome
-                screen.
+                Under the sections sit the two commands: open this guide, or replay the welcome.
               </Hint>
             ),
           },
@@ -625,7 +589,7 @@ const PaletteChapter: React.FC = () => (
             ),
           },
         ]}
-        outro="The two commands at the foot of the list go nowhere in the panel. Open the user guide brings this page up in a new tab, and Show the welcome screen again puts the first run screen back on the panel. They filter on the same letters as the sections."
+        outro="The two commands at the foot of the list go nowhere in the panel. Open the user guide brings this page up in a new tab, and Replay the welcome takes you to Home, where the greeting plays again and the offer of this guide comes back. They filter on the same letters as the sections."
         minHeight={1120}
       >
         <SearchingPalette />

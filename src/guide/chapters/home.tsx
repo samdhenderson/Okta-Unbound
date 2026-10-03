@@ -1,257 +1,306 @@
 /**
  * @module guide/chapters/home
- * @description The Home chapter: is the tenant OK, and what changed.
+ * @description The Home chapter: what can I ask about the page I am on.
  *
- * The show runs the tab top to bottom in five beats: an empty jump bar, "eng"
- * typed into it, three hits cascading under it, the org findings counting up,
- * and one report row landing with its count. The report is one the reader
- * scenes do not use (app access with no membership change), built from the
- * same join the export runs. Every piece is the real leaf fed local state.
+ * The show runs one question from greeting to answer, on the page of the demo
+ * org's new hire, Priya Achterberg: the greeting names her page, its three
+ * cards land, the Compare card lands in Ask with her already in it and the
+ * picker open on the other user, Amara Okonkwo is chosen from the pins and the
+ * run is priced, and the answer lists the groups and apps Amara has that Priya
+ * has not. Priya's department is mistyped in the demo org (`demo/users.ts`),
+ * so the gap is what the demo's own rules derive, not a caption.
  *
- * Four scenes, in the order a reader meets the tab: the jump bar at the top,
- * the org findings, the reports that open in place, and the pinned and recent
- * lists the panel keeps between them and the findings. Every frame is a real
- * leaf component under the frame rule
- * (`docs/guide.md`): nothing here, or anything it imports, reaches the API,
- * storage, or `chrome`. The numbers come from the demo org, joined the way the
- * tab joins them, so a count on one card agrees with the names on the next.
+ * Four scenes, in the order a reader meets the tab: the concierge on a group
+ * page, the search field under it, Ask (titled Sentence and Answer, because a
+ * scene called Ask would be a second landmark named like the card), and the
+ * pins (titled Pins, for the same reason). Every frame is a real leaf
+ * component under the frame rule (`docs/guide.md`): nothing here, or anything
+ * it imports, reaches the API, storage, or `chrome`. The hooks that drive Home
+ * (`useConcierge`, `useHomeAsk`, `useHomePinned`) all read Okta, so the frames
+ * are fed the values those hooks would hand over, built from the demo org by
+ * the same pure functions: the cards and their costs (`fixtures/concierge`),
+ * the Compose answer from the group's members and its feeding rule, the
+ * Compare answer from the two people's memberships, and every follow-up from
+ * `thenChips`.
  *
  * Each scene ties its markers to its legend rows, one marker per row: rest on
  * a marked element and its sentence tints, rest on the sentence and the element
- * rings. Where one leaf owns everything a scene explains (the org card's
- * footnote, the pinned and recent lists), the scene keeps one row, because a
- * row with no element to ring breaks the tie. The tie
- * is local state in this file, so the shell's `Marker` and `Legend` contracts
- * stay as they are, and nothing in it moves: a ring and a tint on the instant
- * duration, and the dot keeps its place. A report's findings rise in when its
- * row opens, one name after another, so the number and the names read in
- * order. Every delay scales with `--guide-motion`, which `guide.css` zeroes
- * under reduced motion.
+ * rings. Where one leaf owns everything a scene explains (the Ask card, the
+ * Pinned card), the scene keeps one row, because a row with no element to ring breaks the tie.
+ * The tie is local state in this file, so the shell's `Marker` and `Legend`
+ * contracts stay as they are, and nothing in it moves: a ring and a tint on the
+ * instant duration, and the dot keeps its place.
  *
- * Every frame carries the chrome the panel carries there and no more. The org
- * card and the working set draw no box of their own, so they sit straight on
- * the stage's canvas; the reports sit under their own `Reports` label on the
- * one bordered surface `ReportsCard` draws, rows divided by a hairline,
- * because that is the label and the surface the panel gives them. The only thing here the panel has not got is a wrapper
- * per row, so a marker has something to point at.
- *
- * The chapter ends with an open ask, because Home is the least settled tab.
+ * Every frame carries the chrome the panel carries there and no more. The
+ * greeting draws no box, the cards are `ListRow`s, Ask and Pinned draw their
+ * own bordered cards. The one thing here the panel has not got is the
+ * concierge's cards standing apart from its greeting: the greeting renders
+ * them inside itself, and a marker needs a wrapper to point at, so the frame
+ * passes the greeting no cards and lists the same `RecommendationCard`s under
+ * it, at the gap the greeting puts between them.
  */
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
-import Band from '../shell/Band';
 import Scene from '../shell/Scene';
 import { Marker } from '../shell/Callout';
-import FeedbackLink from '../shell/FeedbackLink';
 import Assemble from '../show/Assemble';
-import { useTyped } from '../show/useTyped';
-import { homeReportIssueUrl } from '../links';
+import { conciergeFor, demoCostFacts } from '../fixtures/concierge';
+import ConciergeGreeting from '../../sidepanel/components/home/concierge/ConciergeGreeting';
+import RecommendationCard from '../../sidepanel/components/home/concierge/RecommendationCard';
+import { VERB_ICON } from '../../sidepanel/components/home/ask/verbIcons';
+import AskCard from '../../sidepanel/components/home/ask/AskCard';
 import JumpBar from '../../sidepanel/components/home/JumpBar';
 import JumpResultRow from '../../sidepanel/components/home/JumpResultRow';
-import OrgSnapshotCard from '../../sidepanel/components/home/OrgSnapshotCard';
-import FigureNumber from '../../sidepanel/components/home/FigureNumber';
-import { RowDisclosure } from '../../sidepanel/components/home/ReportRow';
-import { EntityChoiceRow, type EntityChoice } from '../../sidepanel/components/home/EntityChooser';
-import MfaCoverageLauncher from '../../sidepanel/components/home/MfaCoverageLauncher';
-import Eyebrow from '../../sidepanel/components/shared/Eyebrow';
-import WorkingSet from '../../sidepanel/components/home/WorkingSet';
+import PinnedCard from '../../sidepanel/components/home/pinned/PinnedCard';
+import type { IconType } from '../../sidepanel/components/shared/Icon';
+import { conciergeCards, type ConciergeCard } from '../../sidepanel/ask/concierge';
+import { ASK_VERBS, type WarmRead } from '../../sidepanel/ask/registry';
+import { VERB_ORDER } from '../../sidepanel/ask/grammar';
+import { INITIAL_ASK_STATE, type AskState } from '../../sidepanel/ask/reducer';
+import { thenChips } from '../../sidepanel/ask/then';
+import type { CompareAnswer, ComposeAnswer } from '../../sidepanel/ask/answers';
+import type { EntityRef, SlotMap, SlotValue } from '../../sidepanel/ask/slots';
+import type { Suggestion } from '../../sidepanel/ask/suggest';
+import type { UseHomeAsk } from '../../sidepanel/hooks/useHomeAsk';
+import type { HomePinned, PinFilter } from '../../sidepanel/hooks/useHomePinned';
+import type { EntityFactsRead } from '../../sidepanel/hooks/useEntityFacts';
+import type { EntityFacts } from '../../sidepanel/entityFacts/entityFacts';
+import type { JumpResult, UseJumpResolverResult } from '../../sidepanel/hooks/useJumpResolver';
+import { costSentence } from '../../sidepanel/selection/verbs/costSentence';
 import {
-  buildBox,
-  buildFigure,
-  buildSubCount,
-  type FigureSource,
-} from '../../sidepanel/components/home/orgFigures';
-import { buildReport, type HomeReport } from '../../sidepanel/components/home/homeReports';
-import { useCountUp } from '../../sidepanel/hooks/useCountUp';
-import type {
-  JumpMode,
-  JumpResult,
-  UseJumpResolverResult,
-} from '../../sidepanel/hooks/useJumpResolver';
+  discoverAttributeBreakdowns,
+  rankAttributes,
+} from '../../sidepanel/components/members/memberAnalytics';
+import { indexRulesByAttribute } from '../../shared/rules/groupAttributeIndex';
+import { formatRuleForDisplay } from '../../shared/ruleUtils';
+import type { OktaUser } from '../../shared/types';
 import type { WorkingSetRef } from '../../shared/storage/workingSetStore';
-import { DEMO_COMPARISON_PAIR, demoUsersById } from '../../sidepanel/demo/users';
-import { DEMO_ORIGIN, fakeId } from '../../sidepanel/demo/org';
 import {
-  currentGroups,
-  demoAppGroups,
-  demoApps,
-  demoRules,
-  DEMO_HERO_GROUP_ID,
-} from '../../sidepanel/demo/snapshot';
-import { GROUP } from '../../sidepanel/demo/memberships';
+  DEMO_COMPARISON_PAIR,
+  DEMO_ONBOARDING_USER,
+  demoUsersById,
+} from '../../sidepanel/demo/users';
+import { currentUserById } from '../../sidepanel/demo/state';
+import { demoGroupMembers, demoUserGroups, GROUP } from '../../sidepanel/demo/memberships';
+import { DEMO_ORIGIN, fakeId } from '../../sidepanel/demo/org';
+import { currentGroupsById, demoRules, DEMO_HERO_GROUP_ID } from '../../sidepanel/demo/snapshot';
 
 const noop = () => {};
 
-/** A count with its noun, so no caption or legend row reads "1 groups". */
+/** A count with its noun, so no caption reads "1 walks". */
 const phrase = (n: number, one: string, many: string): string =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-/** The person the Users chapter follows, here as a search hit and a recent. */
-const amara = demoUsersById.get(DEMO_COMPARISON_PAIR.left) ?? missingUser();
-function missingUser(): never {
-  throw new Error('Demo comparison user is missing');
+/** Throws rather than renders a blank: every id here is fixed by the demo org. */
+function present<T>(value: T | undefined | null, what: string): T {
+  if (value === undefined || value === null) throw new Error(`Demo ${what} is missing`);
+  return value;
 }
 
-/** The demo org's groups, each carrying its current headcount. */
-const groups = currentGroups();
-type DemoGroup = (typeof groups)[number];
-/** A raw group's profile is optional on the wire; the demo always sets one. */
-const nameOf = (g: DemoGroup): string => g.profile?.name ?? g.id;
-const memberCount = (g: DemoGroup): number => g._embedded?.stats?.usersCount ?? 0;
-/** A demo group by id. Throws rather than renders a blank: the ids are fixed. */
-function groupById(id: string): DemoGroup {
-  const found = groups.find((g) => g.id === id);
-  if (!found) throw new Error(`Demo group ${id} is missing`);
-  return found;
-}
-const hero = groupById(DEMO_HERO_GROUP_ID);
-const awsAdmin = groupById(fakeId('00g', GROUP.awsProdAdmin));
+/* ------------------------------------------------------------------------ */
+/* The demo org, as Home would see it                                        */
+/* ------------------------------------------------------------------------ */
 
-/** What the jump bar answers for "engineering": a group, its rule, and a person. */
-const jumpHits: JumpResult[] = [
-  { kind: 'group', id: hero.id, name: nameOf(hero), secondary: hero.profile?.description },
-  {
-    kind: 'rule',
-    id: fakeId('0pr', 2),
-    name: 'Engineering by department',
-    secondary: 'user.department == "Engineering"',
-  },
-  {
-    kind: 'user',
-    id: amara.id,
-    name: `${amara.profile.firstName} ${amara.profile.lastName}`,
-    secondary: amara.profile.login,
-  },
-];
-
-/** A collection the snapshot finished walking twenty minutes ago. */
-const READ_AT = Date.now() - 20 * 60 * 1000;
-const walked = (count: number): FigureSource => ({
-  isReading: false,
-  complete: true,
-  lastFullWalkAt: READ_AT,
-  count,
-  error: null,
+const groupsById = currentGroupsById();
+const groupRef = (id: string): EntityRef => {
+  const group = present(groupsById.get(id), `group ${id}`);
+  return { kind: 'group', id, name: group.profile?.name ?? id };
+};
+const userRef = (user: OktaUser): EntityRef => ({
+  kind: 'user',
+  id: user.id,
+  name: `${user.profile.firstName} ${user.profile.lastName}`,
 });
 
-/** Groups no rule assigns into, the join both the finding and the report share. */
-const ruleTargets = new Set(
-  demoRules.flatMap((r) => r.actions?.assignUserToGroups?.groupIds ?? []),
+/** The group the reader scenes are on: Engineering - All. */
+const engineering = groupRef(DEMO_HERO_GROUP_ID);
+/** The person the Users chapter follows, here a search hit and a pin. */
+const amaraUser = present(demoUsersById.get(DEMO_COMPARISON_PAIR.left), 'user Amara');
+const amara = userRef(amaraUser);
+/** The new hire the show follows, whose department is mistyped. */
+const priyaUser = present(demoUsersById.get(DEMO_ONBOARDING_USER), 'user Priya');
+const priya = userRef(priyaUser);
+/** The contractor the Users chapter compares Amara with, here a recent. */
+const tomas = userRef(present(demoUsersById.get(DEMO_COMPARISON_PAIR.right), 'user Tomas'));
+
+/** The rules that fill a group, in the shape the panel's checks read. */
+const feedingRules = (groupId: string) =>
+  demoRules
+    .filter((rule) => rule.actions?.assignUserToGroups?.groupIds.includes(groupId))
+    .map((rule) => formatRuleForDisplay(rule));
+
+/** The reader's hour, read once, as the panel reads it. */
+const useHour = (): number => useState(() => new Date().getHours())[0];
+
+/* ------------------------------------------------------------------------ */
+/* Compose: what is inside Engineering - All                                 */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * The Compose answer the reader scene shows, joined the way the engine joins
+ * it: every member, ranked by how their attributes split, with the rules that
+ * fill the group counted against the attributes they read.
+ */
+const engineeringMembers: OktaUser[] = (demoGroupMembers().get(engineering.id) ?? []).map((id) =>
+  present(currentUserById(id), `user ${id}`),
 );
-const emptyUnfilled = groups.filter((g) => memberCount(g) === 0 && !ruleTargets.has(g.id));
-const paused = demoRules.filter((r) => r.status === 'INACTIVE').length;
+const engineeringRuleIndex = indexRulesByAttribute(feedingRules(engineering.id));
+const engineeringRanked = rankAttributes(
+  discoverAttributeBreakdowns(engineeringMembers),
+  (key) => (engineeringRuleIndex.get(key) ?? []).length,
+);
+const composeAnswer: ComposeAnswer = {
+  verb: 'compose',
+  group: engineering,
+  completeness: 'complete',
+  memberCount: engineeringMembers.length,
+  signals: engineeringRanked.filter((entry) => entry.flagged),
+  quiet: engineeringRanked.filter((entry) => !entry.flagged),
+  ruleCoupling: 'checked',
+  established: [engineering],
+};
+const composeSlots: SlotMap = { grp: engineering };
 
-const groupsNamed = { source: walked(groups.length), noun: 'groups' };
-const rulesNamed = { source: walked(demoRules.length), noun: 'group rules' };
-const appsNamed = { source: walked(demoApps.length), noun: 'applications' };
-const appGroupsNamed = { source: walked(demoAppGroups.length), noun: 'app group assignments' };
+/* ------------------------------------------------------------------------ */
+/* Compare: Priya with Amara                                                 */
+/* ------------------------------------------------------------------------ */
 
-const boxes = [
-  buildBox(buildFigure('rules', 'Group rules', 'bolt', rulesNamed.source), 'rules', 'group rules', [
-    buildSubCount({
-      key: 'rules-paused',
-      label: 'Group rules paused',
-      icon: 'pause',
-      counted: rulesNamed,
-      count: paused,
-      request: { tab: 'rules', view: 'paused' },
-    }),
-  ]),
-  buildBox(buildFigure('groups', 'Groups', 'users', groupsNamed.source), 'groups', 'groups', [
-    buildSubCount({
-      key: 'groups-empty-unfilled',
-      label: 'Groups with no members that no rule fills',
-      icon: 'users',
-      counted: groupsNamed,
-      gates: [rulesNamed],
-      count: emptyUnfilled.length,
-      request: { tab: 'groups', view: 'empty-no-rules' },
-    }),
-  ]),
+/** A user's groups, named, from the demo org's memberships. */
+const groupsOf = (user: EntityRef): EntityRef[] =>
+  (demoUserGroups().get(user.id) ?? []).map(groupRef);
+
+/**
+ * A user's apps, the way the demo org reports them: one per group whose
+ * source is an app (`demo/api.demoGetUserApps`), so the app diff is a
+ * consequence of the group diff beside it.
+ */
+function appsOf(user: EntityRef): EntityRef[] {
+  const apps = new Map<string, EntityRef>();
+  for (const { id } of groupsOf(user)) {
+    const source = groupsById.get(id)?.source;
+    if (source && !apps.has(source.id)) {
+      apps.set(source.id, { kind: 'app', id: source.id, name: source.name ?? source.id });
+    }
+  }
+  return [...apps.values()];
+}
+
+/** The entities in `from` whose id is absent from `other`, as the Compare engine diffs them. */
+const onlyIn = (from: EntityRef[], other: EntityRef[]): EntityRef[] => {
+  const ids = new Set(other.map((ref) => ref.id));
+  return from.filter((ref) => !ids.has(ref.id));
+};
+const sharedCount = (a: EntityRef[], b: EntityRef[]): number => a.length - onlyIn(a, b).length;
+
+const priyaGroups = groupsOf(priya);
+const amaraGroups = groupsOf(amara);
+const priyaApps = appsOf(priya);
+const amaraApps = appsOf(amara);
+const groupDiff = {
+  onlyA: onlyIn(priyaGroups, amaraGroups),
+  onlyB: onlyIn(amaraGroups, priyaGroups),
+  shared: sharedCount(priyaGroups, amaraGroups),
+};
+const appDiff = {
+  onlyA: onlyIn(priyaApps, amaraApps),
+  onlyB: onlyIn(amaraApps, priyaApps),
+  shared: sharedCount(priyaApps, amaraApps),
+};
+const compareAnswer: CompareAnswer = {
+  verb: 'compare',
+  a: priya,
+  b: amara,
+  groups: groupDiff,
+  completeness: 'complete',
+  apps: appDiff,
+  focus: null,
+  established: [
+    priya,
+    amara,
+    ...groupDiff.onlyA,
+    ...groupDiff.onlyB,
+    ...appDiff.onlyA,
+    ...appDiff.onlyB,
+  ],
+};
+const compareSlots: SlotMap = { u1: priya, u2: amara };
+
+/* ------------------------------------------------------------------------ */
+/* The Ask card's state                                                      */
+/* ------------------------------------------------------------------------ */
+
+/** What running a question quotes, given the reads already in memory. */
+const quoteFor = (verb: AskState['verb'], slots: SlotMap, warm: readonly WarmRead[] = []) =>
+  ASK_VERBS[verb].cost(slots, demoCostFacts(warm));
+
+/** The reads each run made, so the quote after it is the one the panel shows. */
+const COMPOSE_READS: WarmRead[] = [
+  { kind: 'group-members', groupId: engineering.id },
+  { kind: 'group-rules' },
+];
+const COMPARE_READS: WarmRead[] = [priya, amara].flatMap((user): WarmRead[] => [
+  { kind: 'user-groups', userId: user.id },
+  { kind: 'user-apps', userId: user.id },
+]);
+
+/** The Compare quote before Run, for the beat that states it. */
+const compareQuote = quoteFor('compare', compareSlots);
+const compareWalks = (compareQuote.walks ?? []).reduce((sum, walk) => sum + walk.count, 0);
+
+/**
+ * The card's state and verbs as `useHomeAsk` would hand them over. Every verb
+ * goes to a `noop`: a frame is read, not run.
+ */
+function askOf(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseHomeAsk {
+  return {
+    state: { ...INITIAL_ASK_STATE, ...state },
+    verbs: VERB_ORDER,
+    ready: false,
+    cost: costSentence({ requests: 0, writes: 0 }),
+    chips: [],
+    history: [],
+    suggestions: [],
+    attributes: { status: 'loading' },
+    retryAttributes: noop,
+    scoped: { kind: 'none' },
+    unscope: noop,
+    pickVerb: noop,
+    fill: noop,
+    clear: noop,
+    focusSlot: noop,
+    run: noop,
+    ask: noop,
+    tap: noop,
+    ...rest,
+  };
+}
+
+/** What the picker offers before anything is typed: Amara is pinned, Tomas was open lately. */
+const userSuggestions: Suggestion[] = [
+  { ref: amara, source: 'pin' },
+  { ref: tomas, source: 'recent' },
 ];
 
-const appLabel = new Map(demoApps.map((a) => [a.id, a.label]));
-
-/** Pushed app groups that no rule maintains: whoever is in them was put there by hand. */
-const unmaintainedAccess = demoAppGroups
-  .filter(({ assignment }) => !ruleTargets.has(assignment.id))
-  .map(({ appId, assignment }) => {
-    const group = groups.find((g) => g.id === assignment.id);
-    return group
-      ? {
-          id: group.id,
-          name: nameOf(group),
-          detail: `${memberCount(group)} members · ${appLabel.get(appId) ?? 'an app'}`,
-        }
-      : null;
-  })
-  .filter((finding) => finding !== null);
-
-const PUSH_APPS_ONLY = 'Only apps with group push enabled are read.';
-const CANNOT_SEE =
-  'Okta Workflows, SCIM and HR provisioning, direct API writes, and IdP group sync can all ' +
-  `fill a group without leaving anything here to see. ${PUSH_APPS_ONLY}`;
-
-const reports: HomeReport[] = [
-  buildReport({
-    key: 'group-cleanup',
-    label: 'Empty groups nothing fills',
-    counted: groupsNamed,
-    gates: [rulesNamed, appGroupsNamed],
-    findings: emptyUnfilled.map((g) => ({
-      id: g.id,
-      name: nameOf(g),
-      detail: 'No members · no rule fills it · no app assigned',
-    })),
-    caveat: `Findings, not a delete list. ${CANNOT_SEE}`,
-  }),
-  buildReport({
-    key: 'unmaintained-app-access',
-    label: 'App access no rule maintains',
-    counted: groupsNamed,
-    floors: [appGroupsNamed, appsNamed],
-    gates: [rulesNamed],
-    findings: unmaintainedAccess,
-    caveat: CANNOT_SEE,
-  }),
-];
-
-/** What the MFA launcher's chooser offers: every group, already in memory. */
-const groupChoices: EntityChoice[] = groups.map((g) => ({
-  id: g.id,
-  name: nameOf(g),
-  detail: `${memberCount(g)} members`,
-}));
-
-const HOUR = 60 * 60 * 1000;
-const pinned: WorkingSetRef[] = [
-  {
-    kind: 'group',
-    id: awsAdmin.id,
-    name: nameOf(awsAdmin),
-    lastSeenAt: Date.now() - 3 * HOUR,
-  },
-];
-const recent: WorkingSetRef[] = [
-  {
-    kind: 'user',
-    id: amara.id,
-    name: `${amara.profile.firstName} ${amara.profile.lastName}`,
-    lastPane: 'Groups',
-    lastSeenAt: Date.now() - 26 * HOUR,
-  },
-  {
-    kind: 'group',
-    id: hero.id,
-    name: nameOf(hero),
-    lastPane: 'Members',
-    lastSeenAt: Date.now() - 50 * HOUR,
-  },
-];
-
-/** The reports card's own chrome, as `ReportsCard` draws it on the canvas. */
-const CARD = 'rounded-md border border-neutral-200 bg-white';
-const PROSE = 'max-w-(--guide-prose-w) text-sm leading-relaxed text-neutral-700';
+/** The Ask card in each pose the show takes it through. */
+function showAsk(beat: number): UseHomeAsk {
+  const provenance = { u1: 'page' as const, u2: 'reader' as const };
+  if (beat === 2) {
+    return askOf(
+      { verb: 'compare', slots: { u1: priya }, provenance: { u1: 'page' }, activeSlot: 'u2' },
+      { suggestions: userSuggestions, cost: costSentence(quoteFor('compare', { u1: priya })) },
+    );
+  }
+  const base = { verb: 'compare' as const, slots: compareSlots, provenance };
+  if (beat === 3) return askOf(base, { ready: true, cost: costSentence(compareQuote) });
+  return askOf(
+    { ...base, run: { status: 'done', answer: compareAnswer }, runId: 1 },
+    {
+      ready: true,
+      cost: costSentence(quoteFor('compare', compareSlots, COMPARE_READS)),
+      chips: thenChips(compareAnswer),
+    },
+  );
+}
 
 /* ------------------------------------------------------------------------ */
 /* The marker-to-legend tie                                                  */
@@ -290,35 +339,18 @@ function useHot(n: number) {
 }
 
 /**
- * How a hot element is ringed. `around` is the default: a ring just outside a
- * piece that stands on the canvas. `within` is for a row inside the reports
- * card, where a ring outside the row would be drawn over the row above it and
- * clipped by the card's own edge: the row takes an inset ring instead, keeps
- * its square corners, and clips its own hover fill so the card's rounded
- * corners survive.
- */
-const RING = {
-  around: 'rounded-md ring-primary-highlight ring-offset-1 ring-offset-canvas data-hot:ring-2',
-  within: 'overflow-hidden data-hot:inset-ring-2 data-hot:inset-ring-primary-highlight',
-} as const;
-
-/**
  * The framed side of the tie. Goes directly inside a `Marker`, so the shell's
  * dot is its next sibling: when hot, the wrapper rings itself and the dot grows
  * a halo, both on the instant duration. The ring is a shadow, so the element
  * the dot points at stays exactly where it was.
  */
-const HotTarget: React.FC<{
-  n: number;
-  ring?: keyof typeof RING;
-  children: React.ReactNode;
-}> = ({ n, ring = 'around', children }) => {
+const HotTarget: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => {
   const { isHot, handlers } = useHot(n);
   return (
     <div
       data-guide-target={n}
       data-hot={isHot || undefined}
-      className={`${RING[ring]} transition-shadow duration-(--dur-instant) ease-(--ease-standard) [&+span]:transition-shadow [&+span]:duration-(--dur-instant) [&[data-hot]+span]:ring-4 [&[data-hot]+span]:ring-primary-highlight`}
+      className="rounded-md ring-primary-highlight ring-offset-1 ring-offset-canvas transition-shadow duration-(--dur-instant) ease-(--ease-standard) data-hot:ring-2 [&+span]:transition-shadow [&+span]:duration-(--dur-instant) [&[data-hot]+span]:ring-4 [&[data-hot]+span]:ring-primary-highlight"
       {...handlers}
     >
       {children}
@@ -349,302 +381,107 @@ const HotText: React.FC<{ n: number; children: React.ReactNode }> = ({ n, childr
 /* The frames                                                                */
 /* ------------------------------------------------------------------------ */
 
-/**
- * The surface the reports sit on: the label and the one bordered card
- * `ReportsCard` draws, with a hairline between its rows. Every report and the
- * MFA launcher share the card, exactly as they do in the panel, so no row
- * carries a box of its own, and the card's own `Reports` heading is here too,
- * because a reader who has seen the panel has seen it.
- *
- * Each child is a row's wrapper (a `Marker` around a `HotTarget`), which is the
- * one thing the panel has not got. The card therefore does not clip: a marker
- * dot sits in the stage's gutter, outside it. The rows clip themselves instead,
- * and the first and last take the card's corners so a hover fill cannot square
- * them.
- *
- * That wrapper is also why this surface is a `div` and each row carries its own
- * `ul`, where the panel's card is one `ul` of rows: the row components root on
- * an `<li>`, and a `Marker`/`HotTarget` `div` standing between a `ul` and its
- * `li` is a list with children that are not list items and a list item outside
- * a list, which axe fails. One list for the card needs the markers to be able
- * to render as `li`, which is a `guide/shell` change, not a chapter one.
- */
-const ReportsSurface: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="space-y-2">
-    <Eyebrow as="h3">Reports</Eyebrow>
-    <div
-      className={`divide-y divide-neutral-100 ${CARD} [&>*:first-child>*]:rounded-t-md [&>*:last-child>*]:rounded-b-md`}
-    >
-      {children}
-    </div>
-  </div>
-);
+/** A card's glyph, as the greeting picks it. */
+const iconOf = (card: ConciergeCard): IconType =>
+  card.kind === 'pin' ? 'pin' : VERB_ICON[card.ask.verb];
 
 /**
- * One report row on that surface, the same `RowDisclosure` the panel builds a
- * report from, in the `ul` its `<li>` root needs.
- *
- * `RowDisclosure` mounts its panel on open, so the panel's contents rise in as
- * a block, and the findings under the caveat cascade after it: the count on the
- * row, then the caveat, then the names it counted, in reading order. The
- * cascade is the shared `rise-in-stagger`, which the reduced-motion freeze in
- * `tailwind.css` already collapses.
+ * The greeting with its cards, or without them while a beat holds them back.
+ * Choosing a card goes nowhere: the stage is watched, and the reader scene's
+ * cards are read.
  */
-const ReportRow: React.FC<{ report: HomeReport }> = ({ report }) => (
-  <ul>
-    <RowDisclosure
-      rowKey={report.key}
-      figure={<FigureNumber value={report.value} />}
-      label={report.label}
-      note={report.note}
-    >
-      <div className="animate-rise-in" data-testid={`guide-report-${report.key}`}>
-        <p className="text-xs text-neutral-600">{report.caveat}</p>
-        <ul className="rise-in-stagger mt-2 space-y-px">
-          {report.findings.map((finding) => (
-            <EntityChoiceRow
-              key={finding.id}
-              choice={finding}
-              actionLabel="Open this group"
-              onChoose={noop}
-            />
-          ))}
-        </ul>
-        {report.value !== null && report.value > report.findings.length && (
-          // The panel states a capped list rather than serving its first page as
-          // the whole answer, so the frame states it too.
-          <p className="mt-2 text-xs text-neutral-600">
-            Showing the first {report.findings.length.toLocaleString()} of{' '}
-            {report.value.toLocaleString()}.
-          </p>
-        )}
-      </div>
-    </RowDisclosure>
-  </ul>
-);
+const Greeting: React.FC<{ page: EntityRef; cards: boolean }> = ({ page, cards }) => {
+  const hour = useHour();
+  const concierge = useMemo(() => conciergeFor(page, hour), [page, hour]);
+  return (
+    <ConciergeGreeting
+      concierge={cards ? concierge : { ...concierge, cards: [] }}
+      connected
+      show={false}
+      onShowDone={noop}
+      invite={false}
+      onOpenGuide={noop}
+      onDismissInvite={noop}
+      onChoose={noop}
+    />
+  );
+};
+
+/** The jump bar at rest: nothing typed, nothing sent. */
+const idleJump = (query: string, setQuery: (q: string) => void): UseJumpResolverResult => ({
+  query,
+  setQuery,
+  mode: 'idle',
+  results: [],
+  error: null,
+  isIdQuery: false,
+  resolution: null,
+  submit: noop,
+  clear: () => setQuery(''),
+});
+
+/** What the jump bar answers for "eng": a group, the rule that fills it, and a person. */
+const engineeringRule = present(feedingRules(engineering.id)[0], 'rule for Engineering - All');
+const jumpHits: JumpResult[] = [
+  {
+    kind: 'group',
+    id: engineering.id,
+    name: engineering.name,
+    secondary: groupsById.get(engineering.id)?.profile?.description,
+  },
+  {
+    kind: 'rule',
+    id: engineeringRule.id,
+    name: engineeringRule.name,
+    secondary: engineeringRule.conditionExpression,
+  },
+  { kind: 'user', id: amara.id, name: amara.name, secondary: amaraUser.profile.login },
+];
 
 /* ------------------------------------------------------------------------ */
 /* The show                                                                  */
 /* ------------------------------------------------------------------------ */
 
-/** The characters the show types into the jump bar. */
-const TYPED_QUERY = 'eng';
-
-/** Which pose the jump bar holds: results from the third beat, a search once three characters are in. */
-const jumpModeFor = (beat: number, typed: string): JumpMode => {
-  if (beat >= 2) return 'results';
-  return typed.length >= 3 ? 'searching' : 'idle';
-};
-
-/**
- * The jump bar with the show's query typed into it one character at a time,
- * and its own hits under it once the third beat is up. The field is the real
- * controlled `Input`, so the clear button and the spinner behave as they do in
- * the panel; nothing here is operated, the stage is inert.
- */
-const TypedJumpBar: React.FC<{ beat: number }> = ({ beat }) => {
-  const typed = useTyped(TYPED_QUERY, beat >= 1);
-  const jump: UseJumpResolverResult = {
-    query: typed,
-    setQuery: noop,
-    mode: jumpModeFor(beat, typed),
-    results: beat >= 2 ? jumpHits : [],
-    error: null,
-    isIdQuery: false,
-    resolution: null,
-    submit: noop,
-    clear: noop,
-  };
-  return (
-    <Assemble selector="ul > li" live={beat >= 2}>
-      <JumpBar jump={jump} onSelect={noop} canReach={() => true} oktaOrigin={DEMO_ORIGIN} />
-    </Assemble>
-  );
-};
-
-/**
- * The org findings with every figure counting up from the moment it mounts.
- * The card does not count on its own, so the show counts and feeds the values
- * through the same builders the reader scene uses; a figure mid-count is still
- * a real number of a real collection, never a placeholder.
- *
- * The sub-count keys carry a `-show` suffix: `OrgSnapshotCard` derives each
- * finding's note id from its key, and the reader scene below renders the same
- * findings under the unsuffixed keys.
- */
-const CountedSnapshot: React.FC = () => {
-  const rulesCount = useCountUp(demoRules.length).value;
-  const groupsCount = useCountUp(groups.length).value;
-  const pausedCount = useCountUp(paused).value;
-  const emptyCount = useCountUp(emptyUnfilled.length).value;
-  const rulesCounting = { source: walked(rulesCount), noun: 'group rules' };
-  const groupsCounting = { source: walked(groupsCount), noun: 'groups' };
-  const counted = [
-    buildBox(
-      buildFigure('rules', 'Group rules', 'bolt', rulesCounting.source),
-      'rules',
-      'group rules',
-      [
-        buildSubCount({
-          key: 'rules-paused-show',
-          label: 'Group rules paused',
-          icon: 'pause',
-          counted: rulesCounting,
-          count: pausedCount,
-          request: { tab: 'rules', view: 'paused' },
-        }),
-      ],
-    ),
-    buildBox(buildFigure('groups', 'Groups', 'users', groupsCounting.source), 'groups', 'groups', [
-      buildSubCount({
-        key: 'groups-empty-unfilled-show',
-        label: 'Groups with no members that no rule fills',
-        icon: 'users',
-        counted: groupsCounting,
-        gates: [rulesCounting],
-        count: emptyCount,
-        request: { tab: 'groups', view: 'empty-no-rules' },
-      }),
-    ]),
-  ];
-  return (
-    <OrgSnapshotCard
-      boxes={counted}
-      readAt={READ_AT}
-      isRefreshing={false}
-      onRefresh={noop}
-      canRefresh
-      onOpenTab={noop}
-      onOpenListView={noop}
-    />
-  );
-};
-
-/**
- * The report the show lands on, one the reader scenes do not use: app access
- * whose membership has not moved in six months, measured from the snapshot's
- * last complete read rather than from today. The tab's join (`ruleOrphans`)
- * reaches the snapshot store, which the frame rule forbids here, so the
- * chapter runs the same join over the demo org by hand: a pushed app group,
- * with members, that no rule fills, whose `lastMembershipUpdated` is older
- * than the cutoff.
- */
-const DAY = 24 * HOUR;
-const DORMANT_DAYS = 180;
-const DORMANT_LABEL = 'App access with no membership change in 6 months';
-const DORMANT_CAVEAT =
-  'Measured from the last complete read of your groups, not from today. Okta Workflows, ' +
-  "SCIM and HR provisioning, direct API writes and IdP group sync all move a group's " +
-  'membership date, so none of them has written to these groups either. What the date ' +
-  'cannot show is a maintainer who reviewed the roster and changed nothing. ' +
-  PUSH_APPS_ONLY;
-
-/** How long a silence has lasted, in the report's own words. */
-const describeSilence = (days: number): string => {
-  const years = Math.floor(days / 365);
-  if (years >= 1) return `${years} ${years === 1 ? 'year' : 'years'}`;
-  const months = Math.max(1, Math.floor(days / 30));
-  return `${months} ${months === 1 ? 'month' : 'months'}`;
-};
-
-const appsByGroup = new Map<string, string[]>();
-for (const { appId, assignment } of demoAppGroups) {
-  const names = appsByGroup.get(assignment.id) ?? [];
-  names.push(appLabel.get(appId) ?? 'an app');
-  appsByGroup.set(assignment.id, names);
-}
-const dormant = groups
-  .filter((g) => memberCount(g) > 0 && !ruleTargets.has(g.id) && appsByGroup.has(g.id))
-  .map((g) => ({
-    group: g,
-    silentFor: g.lastMembershipUpdated ? READ_AT - Date.parse(g.lastMembershipUpdated) : Number.NaN,
-  }))
-  .filter(({ silentFor }) => Number.isFinite(silentFor) && silentFor >= DORMANT_DAYS * DAY)
-  .sort((a, b) => b.silentFor - a.silentFor);
-
-/** The longest silence the report found, for the beat that states it. */
-const longestSilence = describeSilence((dormant[0]?.silentFor ?? DORMANT_DAYS * DAY) / DAY);
-
-const dormantFindings = dormant.map(({ group, silentFor }) => ({
-  id: group.id,
-  name: nameOf(group),
-  detail: [
-    `${memberCount(group)} ${memberCount(group) === 1 ? 'member' : 'members'}`,
-    (appsByGroup.get(group.id) ?? []).join(', '),
-    `no membership change in ${describeSilence(silentFor / DAY)}`,
-  ].join(' · '),
-}));
-
-/**
- * The dormant-access report, on its card, as the last beat lands it.
- *
- * It does not count: the join found one group, and a figure counting 0 to 1
- * would spend a beat showing a row that reads zero, which on this card is a
- * different row entirely (no chevron, nothing to open). The row lands whole,
- * and `RowDisclosure` opens only on a click, so the count is the pose and the
- * names stay behind it.
- */
-const dormantReport = buildReport({
-  key: 'dormant-app-access',
-  label: DORMANT_LABEL,
-  counted: groupsNamed,
-  floors: [appGroupsNamed, appsNamed],
-  gates: [rulesNamed],
-  findings: dormantFindings,
-  caveat: DORMANT_CAVEAT,
-});
-
-const DormantReport: React.FC = () => (
-  <ReportsSurface>
-    <ReportRow report={dormantReport} />
-  </ReportsSurface>
-);
-
-/**
- * Which pieces of the org card land one at a time: the "This org" heading with
- * its refresh, each finding row, the totals caption, then the footnote. The
- * card's own `<ul>` is not a piece, so the rows cascade inside a list that is
- * already where it will stay. The same selector the welcome chapter pours this
- * card in with.
- */
-const SNAPSHOT_PIECES = ':scope > section > div, :scope > section > ul > li, :scope > section > p';
-
 /**
  * The beats, top to bottom the way the tab lays them out, at the rung gap the
- * tab stacks its regions with. Every caption names the figure its pose puts on
+ * tab stacks its regions with. Every caption names what its pose puts on
  * screen, so a reader who pauses on one can check it. Holds are multiples of
  * `--dur-tell`; the floor is the height of the finished pose, so no beat moves
  * the frame.
  */
 const SHOW: ShowSpec = {
   stageLabel: 'Home',
-  minHeight: 528,
+  minHeight: 900,
   beats: [
-    { caption: 'Home opens on one field. Type a name, or paste an id.', hold: 2 },
-    { caption: 'Three characters in, the org is searched. Fewer, and nothing is sent.', hold: 2 },
+    { caption: `Home opens on the page you are on. Here, ${priya.name}.`, hold: 2 },
     {
-      caption: `Three kinds answer at once: ${nameOf(hero)}, the rule that fills it, and ${amara.profile.firstName}. Each row names the tab it opens.`,
+      caption: `Three questions about ${priya.name}, each saying what you still choose.`,
       hold: 3,
     },
     {
-      caption: `Under it, the snapshot you already hold counts what to fix: ${phrase(paused, 'group rule paused', 'group rules paused')}, ${phrase(emptyUnfilled.length, 'group no rule fills', 'groups no rule fills')}.`,
+      caption: `Choose Compare and it lands in Ask with ${priya.name} filled in. You choose who with.`,
       hold: 3,
     },
     {
-      caption: `Reports answer with names. This one counted ${phrase(dormantFindings.length, 'app group', 'app groups')} whose membership has not moved in ${longestSilence}.`,
+      caption: `${amara.name} chosen, Ask states what Run will spend before you press it: ${phrase(compareWalks, 'walk', 'walks')}.`,
+      hold: 3,
+    },
+    {
+      caption: `${amara.name} is in ${phrase(groupDiff.onlyB.length, 'group', 'groups')} ${priya.name} is not, and has ${phrase(appDiff.onlyB.length, 'app', 'apps')} she has not.`,
     },
   ],
   render: (beat) => (
     <div className="flex flex-col gap-(--sp-rung)">
-      <TypedJumpBar beat={beat} />
-      {beat >= 3 ? (
-        <Assemble selector={SNAPSHOT_PIECES}>
-          <CountedSnapshot />
-        </Assemble>
-      ) : null}
-      {beat >= 4 ? (
+      <Greeting page={priya} cards={beat >= 1} />
+      <JumpBar
+        jump={idleJump('', noop)}
+        onSelect={noop}
+        canReach={() => true}
+        oktaOrigin={DEMO_ORIGIN}
+      />
+      {beat >= 2 ? (
         <Assemble>
-          <DormantReport />
+          <AskCard ask={showAsk(beat)} searchers={{}} isActive />
         </Assemble>
       ) : null}
     </div>
@@ -652,200 +489,321 @@ const SHOW: ShowSpec = {
 };
 
 /* ------------------------------------------------------------------------ */
+/* The reader scenes                                                         */
+/* ------------------------------------------------------------------------ */
+
+/** The concierge on Engineering - All, its cards listed apart so a marker can point at them. */
+const ConciergeFrame: React.FC = () => {
+  const hour = useHour();
+  const { cards } = useMemo(() => conciergeFor(engineering, hour), [hour]);
+  return (
+    <div className="flex flex-col gap-4">
+      <Marker n={1} align="top">
+        <HotTarget n={1}>
+          <Greeting page={engineering} cards={false} />
+        </HotTarget>
+      </Marker>
+      <Marker n={2} align="top">
+        <HotTarget n={2}>
+          <ul aria-label="Suggested questions" className="space-y-2">
+            {cards.map(({ key, card, text, how }) => (
+              <li key={key}>
+                <RecommendationCard text={text} how={how} icon={iconOf(card)} onChoose={noop} />
+              </li>
+            ))}
+          </ul>
+        </HotTarget>
+      </Marker>
+    </div>
+  );
+};
+
+/** The search field, typed into locally, and what it answers for "eng". */
+const SearchFrame: React.FC = () => {
+  const [query, setQuery] = useState('');
+  return (
+    <div className="flex flex-col gap-2">
+      <Marker n={1}>
+        <HotTarget n={1}>
+          <JumpBar
+            jump={idleJump(query, setQuery)}
+            onSelect={noop}
+            canReach={() => true}
+            oktaOrigin={DEMO_ORIGIN}
+          />
+        </HotTarget>
+      </Marker>
+      <Marker n={2} align="top">
+        <HotTarget n={2}>
+          <ul className="space-y-1">
+            {jumpHits.map((result) => (
+              <li key={result.id}>
+                <JumpResultRow result={result} onSelect={noop} oktaOrigin={DEMO_ORIGIN} />
+              </li>
+            ))}
+          </ul>
+        </HotTarget>
+      </Marker>
+    </div>
+  );
+};
+
+/**
+ * The concierge's first card, landed and run: one card, because two `Ask`
+ * regions on a page are two landmarks with one name. The answer is poke-able:
+ * open an attribute and tap a value, and the follow-ups under it change to
+ * carry that value, from the same `thenChips` the panel runs.
+ */
+const AskFrame: React.FC = () => {
+  const [tapped, setTapped] = useState<SlotValue | undefined>(undefined);
+  const ask = askOf(
+    {
+      verb: 'compose',
+      slots: composeSlots,
+      provenance: { grp: 'page' },
+      run: { status: 'done', answer: composeAnswer, tapped },
+      runId: 1,
+    },
+    {
+      ready: true,
+      cost: costSentence(quoteFor('compose', composeSlots, COMPOSE_READS)),
+      chips: thenChips(composeAnswer, tapped),
+      tap: (value) => setTapped(value ?? undefined),
+    },
+  );
+  return (
+    <Marker n={1} align="top">
+      <HotTarget n={1}>
+        <AskCard ask={ask} searchers={{}} isActive />
+      </HotTarget>
+    </Marker>
+  );
+};
+
+/** The pins the reader scene holds: two groups and a person. */
+const HOUR = 60 * 60 * 1000;
+const PINS: WorkingSetRef[] = [
+  { ...groupRef(fakeId('00g', GROUP.awsProdAdmin)), lastSeenAt: Date.now() - 3 * HOUR },
+  { ...amara, lastSeenAt: Date.now() - 26 * HOUR },
+  { ...groupRef(fakeId('00g', GROUP.security)), lastSeenAt: Date.now() - 50 * HOUR },
+];
+
+/** When each pin was read: a minute ago. */
+const READ_AT = Date.now() - 60 * 1000;
+
+/** What one read of a pin establishes, from the demo org. */
+function factsOf(pin: WorkingSetRef): EntityFacts {
+  if (pin.kind === 'group') {
+    const group = present(groupsById.get(pin.id), `group ${pin.id}`);
+    return {
+      kind: 'group',
+      name: pin.name,
+      type: group.type,
+      memberCount: group._embedded?.stats?.usersCount ?? null,
+      membershipChanged: group.lastMembershipUpdated ?? null,
+    };
+  }
+  if (pin.kind === 'user') {
+    const user = present(currentUserById(pin.id), `user ${pin.id}`);
+    return {
+      kind: 'user',
+      name: pin.name,
+      status: user.status,
+      department: user.profile.department ?? null,
+      lastSignIn: user.lastLogin ? { kind: 'at', at: user.lastLogin } : { kind: 'never' },
+      textAttributes: Object.fromEntries(
+        Object.entries(user.profile).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      ),
+    };
+  }
+  throw new Error(`The demo pins hold no ${pin.kind}`);
+}
+
+const keyOf = (pin: Pick<WorkingSetRef, 'kind' | 'id'>) => `${pin.kind}:${pin.id}`;
+
+/**
+ * Pinned, held in this frame's state the way `useHomePinned` holds it: the
+ * filter, the selected pin, and an Unpin that offers Undo. Each pin's read is
+ * the demo org's, already back.
+ */
+function usePinnedFrame(): HomePinned {
+  const [pins, setPins] = useState(PINS);
+  const [chosen, setFilter] = useState<PinFilter>('all');
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [released, setReleased] = useState<{ pin: WorkingSetRef; at: number } | null>(null);
+
+  const kinds = [...new Set(pins.map((pin) => pin.kind))];
+  const filter: PinFilter = chosen !== 'all' && !kinds.includes(chosen) ? 'all' : chosen;
+  const shown = filter === 'all' ? pins : pins.filter((pin) => pin.kind === filter);
+  const selected = shown.find((pin) => keyOf(pin) === selectedKey) ?? shown[0] ?? null;
+
+  const detail: EntityFactsRead = {
+    lookup: selected ? { kind: 'found', facts: factsOf(selected) } : null,
+    isLoading: false,
+    failed: false,
+    readAt: selected ? READ_AT : null,
+    refresh: noop,
+  };
+  const asks =
+    selected && selected.kind !== 'rule'
+      ? conciergeCards({ kind: selected.kind, id: selected.id, name: selected.name }).flatMap(
+          (card) => (card.kind === 'ask' ? [card.ask] : []),
+        )
+      : [];
+
+  return {
+    total: pins.length,
+    kinds,
+    filter,
+    setFilter: (next) => {
+      setFilter(next);
+      setSelectedKey(null);
+    },
+    shown,
+    selected,
+    select: (pin) => setSelectedKey(keyOf(pin)),
+    detail,
+    readable: true,
+    asks,
+    unpin: {
+      released: released?.pin ?? null,
+      unpin: (pin) => {
+        const at = pins.findIndex((p) => keyOf(p) === keyOf(pin));
+        const after = shown[shown.indexOf(pin) + 1] ?? shown[shown.indexOf(pin) - 1];
+        setSelectedKey(after ? keyOf(after) : null);
+        setPins(pins.filter((p) => keyOf(p) !== keyOf(pin)));
+        setReleased({ pin, at });
+      },
+      undo: () => {
+        if (!released) return;
+        setPins((all) => [...all.slice(0, released.at), released.pin, ...all.slice(released.at)]);
+        setSelectedKey(keyOf(released.pin));
+        setReleased(null);
+      },
+      dismiss: () => setReleased(null),
+    },
+  };
+}
+
+const PinnedFrame: React.FC = () => {
+  const pinned = usePinnedFrame();
+  return (
+    <Marker n={1} align="top">
+      <HotTarget n={1}>
+        <PinnedCard pinned={pinned} onAsk={noop} canOpen={() => true} onOpen={noop} />
+      </HotTarget>
+    </Marker>
+  );
+};
+
+/* ------------------------------------------------------------------------ */
 /* The chapter                                                               */
 /* ------------------------------------------------------------------------ */
 
-const HomeChapter: React.FC = () => {
-  const [query, setQuery] = useState('');
-  const jump: UseJumpResolverResult = {
-    query,
-    setQuery,
-    mode: 'idle',
-    results: [],
-    error: null,
-    isIdQuery: false,
-    resolution: null,
-    submit: noop,
-    clear: () => setQuery(''),
-  };
+const engineeringCount = groupsById.get(engineering.id)?._embedded?.stats?.usersCount ?? 0;
 
-  return (
-    <ChapterPage id="home" show={SHOW}>
-      <HotScope>
-        <Scene
-          title="Launcher"
-          intro="Home is where the panel opens. It reads the org snapshot the extension already holds, so the findings and reports on it cost no requests, and it keeps whatever you pinned and whatever you had open last. One field sits at the top of the tab: it searches names and emails as you type, and resolves an Okta id exactly. Rest on a number to light the sentence beside it."
-          legend={[
-            {
-              text: (
-                <HotText n={1}>
-                  Type three characters and your org is searched; type fewer and nothing is sent.
-                  Paste an id instead, press Enter, and only that entity is resolved.
-                </HotText>
-              ),
-            },
-            {
-              text: (
-                <HotText n={2}>
-                  One search, three kinds of answer: the group, the rule that fills it, the person.
-                  Each row wears its kind on the left and names the tab it opens on the right.
-                </HotText>
-              ),
-            },
-          ]}
-        >
-          <div className="flex flex-col gap-2">
-            <Marker n={1}>
-              <HotTarget n={1}>
-                <JumpBar
-                  jump={jump}
-                  onSelect={noop}
-                  canReach={() => true}
-                  oktaOrigin={DEMO_ORIGIN}
-                />
-              </HotTarget>
-            </Marker>
-            <Marker n={2} align="top">
-              <HotTarget n={2}>
-                <ul className="space-y-1">
-                  {jumpHits.map((result) => (
-                    <li key={result.id}>
-                      <JumpResultRow result={result} onSelect={noop} oktaOrigin={DEMO_ORIGIN} />
-                    </li>
-                  ))}
-                </ul>
-              </HotTarget>
-            </Marker>
-          </div>
-        </Scene>
-      </HotScope>
+const HomeChapter: React.FC = () => (
+  <ChapterPage id="home" show={SHOW}>
+    <HotScope>
+      <Scene
+        title="Concierge"
+        intro="The top of Home knows where you are. Open a user, a group or an app in the Okta admin console and the panel greets you, names it, and offers three questions about it. Rest on a number to light the sentence beside it."
+        legend={[
+          {
+            text: (
+              <HotText n={1}>
+                The line names the page you are on. For a group it adds the member count once Okta
+                has reported it: here, {phrase(engineeringCount, 'member', 'members')}.
+              </HotText>
+            ),
+          },
+          {
+            text: (
+              <HotText n={2}>
+                Each card is a question with this page already in it. A card ready to run says what
+                it will spend; one with a blank left says what you choose. Pin keeps the page on
+                Home and sends nothing.
+              </HotText>
+            ),
+          },
+        ]}
+        outro="The first time Home opens, the greeting types itself once, and an invitation to this guide waits under it until you open the guide or dismiss it. A page no question can take, a policy or the dashboard, gets the greeting and no cards."
+      >
+        <ConciergeFrame />
+      </Scene>
+    </HotScope>
 
-      <HotScope>
-        <Scene
-          title="Org Snapshot"
-          intro="The card counts findings rather than totals: each row is one thing you can act on. A finding whose collection has not finished a read states no number and names the read it is missing; one walked to zero is a plain row with nothing to open."
-          legend={[
-            {
-              text: (
-                <HotText n={1}>
-                  Press Group rules paused and the Rules tab opens showing only those. The totals
-                  underneath open the same tab unfiltered, the footnote dates the oldest read behind
-                  the card, and Refresh walks every collection again.
-                </HotText>
-              ),
-            },
-          ]}
-        >
-          <Marker n={1} align="top">
-            <HotTarget n={1}>
-              <OrgSnapshotCard
-                boxes={boxes}
-                readAt={READ_AT}
-                isRefreshing={false}
-                onRefresh={noop}
-                canRefresh
-                onOpenTab={noop}
-                onOpenListView={noop}
-              />
-            </HotTarget>
-          </Marker>
-        </Scene>
-      </HotScope>
+    <HotScope>
+      <Scene
+        title="Search"
+        intro="Under the greeting is one field for the whole org. It searches names and emails as you type, and resolves a pasted Okta id exactly."
+        legend={[
+          {
+            text: (
+              <HotText n={1}>
+                Type three characters and your org is searched; type fewer and nothing is sent.
+                Paste an id instead, press Enter, and only that entity is resolved.
+              </HotText>
+            ),
+          },
+          {
+            text: (
+              <HotText n={2}>
+                One search, three kinds of answer: the group, the rule that fills it, the person.
+                Each row wears its kind on the left and names the tab it opens on the right.
+              </HotText>
+            ),
+          },
+        ]}
+      >
+        <SearchFrame />
+      </Scene>
+    </HotScope>
 
-      <HotScope>
-        <Scene
-          title="Reports"
-          intro="Three rows on one card. The first two answer with names rather than a number, so they open in place; the last one needs a group before it can answer at all. Press a row to open it."
-          legend={[
-            {
-              text: (
-                <HotText n={1}>
-                  Empty groups nothing fills: no members, no rule assigning into it, no app pushed
-                  to it. The caveat above the names says what the join cannot see.
-                </HotText>
-              ),
-            },
-            {
-              text: (
-                <HotText n={2}>
-                  App access no rule maintains:{' '}
-                  {phrase(unmaintainedAccess.length, 'pushed app group', 'pushed app groups')} whose
-                  members were all put there by hand. Each name opens that group.
-                </HotText>
-              ),
-            },
-            {
-              text: (
-                <HotText n={3}>
-                  MFA coverage is the one report that costs requests, a factor read per member. It
-                  asks for a group first, then opens the Insights pane for that group with the scan
-                  armed and not started.
-                </HotText>
-              ),
-            },
-          ]}
-          minHeight={320}
-        >
-          <ReportsSurface>
-            {reports.map((report, index) => (
-              <Marker key={report.key} n={index + 1} align="top">
-                <HotTarget n={index + 1} ring="within">
-                  <ReportRow report={report} />
-                </HotTarget>
-              </Marker>
-            ))}
-            <Marker n={3} align="top">
-              <HotTarget n={3} ring="within">
-                <ul>
-                  <MfaCoverageLauncher choices={groupChoices} status="ok" onScan={noop} />
-                </ul>
-              </HotTarget>
-            </Marker>
-          </ReportsSurface>
-        </Scene>
-      </HotScope>
+    <HotScope>
+      <Scene
+        title="Sentence and Answer"
+        intro="Ask is a sentence with blanks. Pick one of five verbs (Compare, Access, Compose, Build, Find) and fill its blanks; each takes one kind of thing, and tapping it opens a picker under the sentence. Here the concierge's first card has landed and run: what is inside Engineering - All."
+        legend={[
+          {
+            text: (
+              <HotText n={1}>
+                The page filled its own blank and nothing else. The answer reads all{' '}
+                {phrase(composeAnswer.memberCount, 'member', 'members')} and names what stands out,
+                with the reason. Open an attribute and tap a value: the questions under Then carry
+                that value, and nothing the answer did not establish.
+              </HotText>
+            ),
+          },
+        ]}
+        outro="Before Run, the line under the sentence states what it will spend; while the roster and the rules are still in memory, running it again costs nothing. Run reads through the same queue as everything else in the panel, so a long walk shows in the activity bar with its own Cancel. An answer that could not read everything it needs says what it is missing instead of answering."
+      >
+        <AskFrame />
+      </Scene>
+    </HotScope>
 
-      <HotScope>
-        <Scene
-          title="Working Set"
-          intro="The bottom of the tab is yours: what you chose to keep, and what you were just looking at."
-          legend={[
-            {
-              text: (
-                <HotText n={1}>
-                  Pin a group or a user from the corner of its header and it stays here until you
-                  unpin it. Recent fills itself as you open things, newest first, and remembers the
-                  pane you left on.
-                </HotText>
-              ),
-            },
-          ]}
-        >
-          <Marker n={1} align="top">
-            <HotTarget n={1}>
-              <WorkingSet
-                pinned={pinned}
-                recent={recent}
-                onOpen={noop}
-                onUnpin={noop}
-                onForget={noop}
-              />
-            </HotTarget>
-          </Marker>
-        </Scene>
-      </HotScope>
-
-      <Band title="What Home Should Show">
-        <p className={PROSE}>
-          Home is the least settled tab in the panel. The two findings and the three reports above
-          are a first draft, and what belongs there is your call more than ours. Tell us what you
-          would want to see the moment you open the panel, and what you would want it to have
-          noticed for you.
-        </p>
-        <FeedbackLink href={homeReportIssueUrl()}>Suggest a Home report</FeedbackLink>
-      </Band>
-    </ChapterPage>
-  );
-};
+    <HotScope>
+      <Scene
+        title="Pins"
+        intro="Pin a group or a user from the corner of its header, or a group from the concierge's Pin card, and it stays on Home until you unpin it. Until you pin something, this card is not there."
+        legend={[
+          {
+            text: (
+              <HotText n={1}>
+                Pins sit on a rail; with more than one kind pinned, the filter above it narrows the
+                rail. The selected pin is read once and described below it, with the time of the
+                read and the questions it can start. Unpin offers Undo.
+              </HotText>
+            ),
+          },
+        ]}
+      >
+        <PinnedFrame />
+      </Scene>
+    </HotScope>
+  </ChapterPage>
+);
 
 export default HomeChapter;

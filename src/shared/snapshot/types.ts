@@ -94,8 +94,7 @@ export interface SyncMeta {
    * reported no status.
    *
    * Overwritten on **every** sync attempt, success or failure — never merged or
-   * left stale, because `components/home/orgFigures.ts` reads it to name a
-   * 401/403 to an admin.
+   * left stale, because it exists to name a 401/403 to an admin (`D-166`).
    */
   status: number | null;
   /**

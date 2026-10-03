@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { formatDate, formatDateShort, getRelativeTime } from './dateFormat';
+import { formatDate, formatDateShort, formatTime, getRelativeTime } from './dateFormat';
 
 describe('formatDate', () => {
   it('returns "Never" for empty input', () => {
@@ -27,6 +27,19 @@ describe('formatDateShort', () => {
     expect(out).toContain('2026');
     expect(out).toMatch(/Mar/);
     expect(out).not.toMatch(/:/); // no clock time
+  });
+});
+
+describe('formatTime', () => {
+  it('returns "Never" for empty input', () => {
+    expect(formatTime(null)).toBe('Never');
+  });
+
+  it('formats a moment as a clock time, with no date', () => {
+    const at = new Date(2026, 2, 5, 14, 30);
+    const out = formatTime(at.getTime());
+    expect(out).toMatch(/30/);
+    expect(out).not.toMatch(/2026|Mar/);
   });
 });
 

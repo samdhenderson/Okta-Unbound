@@ -87,6 +87,8 @@ export interface UserComparisonPanelProps {
    * the entity cache, so **without this prop the left column is read-only**.
    */
   onContextUserUpdated?: (user: OktaUser) => void;
+  /** A second user chosen upstream; see {@link useUserComparison}'s `presetComparedUserId`. */
+  presetComparedUserId?: string | null;
 }
 
 /** Hosts the comparison surface inside the Users tab's view stack. */
@@ -99,6 +101,7 @@ const UserComparisonPanel: React.FC<UserComparisonPanelProps> = ({
   targetTabId,
   onGroupsChanged,
   onContextUserUpdated,
+  presetComparedUserId,
 }) => {
   const comparison = useUserComparison({
     isActive,
@@ -111,6 +114,7 @@ const UserComparisonPanel: React.FC<UserComparisonPanelProps> = ({
     oktaOrigin,
     onGroupsChanged,
     onContextUserUpdated,
+    presetComparedUserId,
   });
 
   // The anchor is a node this panel owns; the preserved offset is the scroller's.

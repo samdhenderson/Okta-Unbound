@@ -18,10 +18,5 @@ export function chapterIssueUrl(chapter: ChapterDef): string {
   return newIssueUrl(`${chapter.title}: `);
 }
 
-/** The one link Home's chapter shows: suggest what the Home tab should report. */
-export function homeReportIssueUrl(): string {
-  return newIssueUrl('Home report idea: ');
-}
-
 /** Attributes every outbound anchor carries. Spread onto the `<a>`. */
 export const EXTERNAL_LINK_PROPS = { target: '_blank', rel: 'noopener noreferrer' } as const;

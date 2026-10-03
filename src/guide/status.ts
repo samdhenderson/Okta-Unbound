@@ -52,7 +52,7 @@ export type FeatureChapterId = Exclude<ChapterId, 'welcome' | 'roadmap'>;
 export const CHAPTER_STANDING: Readonly<Record<FeatureChapterId, ChapterStanding>> = {
   home: {
     status: 'in-progress',
-    note: 'The reports on Home are the least settled part of the product. What should be there is an open question, and yours to answer.',
+    note: 'Home was rebuilt around the concierge and Ask, and both are still changing: which questions a page is offered, and what each verb reads to answer them.',
   },
   users: { status: 'shipped' },
   groups: { status: 'shipped' },

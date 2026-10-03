@@ -14,6 +14,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import { ProgressProvider } from './contexts/ProgressContext';
 import { WELCOME_SEEN_STORAGE_KEY } from '../shared/storage/welcomeStore';
+import { GREETING_PLAYED_STORAGE_KEY } from '../shared/storage/greetingStore';
 
 const ORIGIN = 'https://example.okta.com';
 
@@ -91,11 +92,11 @@ beforeEach(() => {
     storage: {
       // No callback is ever invoked, so nothing is restored from storage — these
       // cases are about live detection, not persistence. The one promise-style
-      // read, the welcome flag, answers "seen" so the shell renders.
+      // reads, the first-run flags, answer "set" so Home is at rest.
       local: {
         get: vi.fn((keys: unknown) =>
-          keys === WELCOME_SEEN_STORAGE_KEY
-            ? Promise.resolve({ [WELCOME_SEEN_STORAGE_KEY]: true })
+          keys === WELCOME_SEEN_STORAGE_KEY || keys === GREETING_PLAYED_STORAGE_KEY
+            ? Promise.resolve({ [keys]: true })
             : undefined,
         ),
         set: vi.fn(),
@@ -123,7 +124,10 @@ describe('App context engine', () => {
 
     // The masthead naming the group is the proof the probe landed and reached the
     // ContextBar — the same detection the feature tabs' target tab comes from.
-    expect(await screen.findByText('Engineering')).toBeInTheDocument();
+    // Queried by the bar's own control: Home's Ask card names the page's group too.
+    expect(
+      await screen.findByRole('button', { name: /^Open Engineering in / }),
+    ).toBeInTheDocument();
 
     // One engine means one listener and one `getOktaOrigin` round trip per boot.
     expect(updateListeners()).toHaveLength(1);
@@ -133,7 +137,9 @@ describe('App context engine', () => {
     navigateTo(`${ORIGIN}/admin/group/00g2`);
     onGroupPage(FINANCE);
 
-    await waitFor(() => expect(screen.getByText('Finance')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^Open Finance in / })).toBeInTheDocument(),
+    );
     expect(originCalls()).toBe(before + 1);
   });
 });

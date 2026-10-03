@@ -10,9 +10,16 @@
  * navigable target at all, such as a rule's `isMemberOfGroupName("sales")`, which
  * carries a name and no id.
  *
+ * A reference can carry a **destination inside** the entity — a group's pane —
+ * as a {@link NavigationIntent}. A plain `{ type, id }` keeps meaning exactly
+ * what it always has, so no existing link changes behaviour.
+ *
  * Nothing in this module logs the ids it carries.
  */
 import React, { createContext, useContext, useMemo, type ReactNode } from 'react';
+import type { GroupDetailTab } from '../components/groups/detail/groupDetailTab';
+import type { MemberFilter } from '../components/members/memberAnalytics';
+import type { UserDetailPane } from '../components/users/userDetailPane';
 
 /** The entity kinds one surface can send a reader to another surface to see. */
 export type EntityType = 'rule' | 'group' | 'user' | 'app' | 'policy';
@@ -26,15 +33,75 @@ export interface EntityRef {
 }
 
 /**
+ * Where inside a group to land. Omitted, a group link lands on the group's row in
+ * the list, as it always has; with a `pane`, it opens the group's detail rung at
+ * that pane. A `memberFilter` opens the Members pane already narrowed to one
+ * attribute value — only that pane has a roster to filter, so the type allows it
+ * nowhere else. A `draftRule` opens the Rules pane with the create-a-feeding-rule
+ * dialog already open on that expression: the write still happens there, behind
+ * that dialog's confirm, never at the surface that drafted it.
+ */
+export type GroupDestination =
+  | { pane?: GroupDetailTab; memberFilter?: undefined; draftRule?: undefined }
+  | { pane: 'members'; memberFilter: MemberFilter; draftRule?: undefined }
+  | { pane: 'rules'; draftRule: string; memberFilter?: undefined };
+
+/**
+ * What a user's rung is asked to check them against on arrival — *why is (or
+ * isn't) this user in that group*, or *does this rule match them*. A group is
+ * carried whole enough to assess (its type decides how membership can arise); a
+ * rule is resolved from the org's rule inventory by id once that has loaded.
+ */
+export type QualificationTarget =
+  { kind: 'group'; id: string; name: string; groupType: string } | { kind: 'rule'; id: string };
+
+/**
+ * Where inside a user to land. Omitted, a user link opens the user's detail
+ * rung on its Groups pane, as it always has. One destination at a time: a pane,
+ * a qualification check opened above the panes, or a comparison with a second
+ * user already chosen.
+ */
+export type UserDestination =
+  | { pane: UserDetailPane; check?: undefined; compareWith?: undefined }
+  | { check: QualificationTarget; pane?: undefined; compareWith?: undefined }
+  | {
+      /** The id of the user to compare against, chosen by the reader upstream. */
+      compareWith: string;
+      pane?: undefined;
+      check?: undefined;
+    };
+
+/**
+ * A reference plus, for the kinds that have one, where inside the entity to land.
+ * Every {@link EntityRef} is one, so existing callers pass what they always did.
+ */
+export type NavigationIntent =
+  | EntityRef
+  | ({ type: 'group'; id: string } & GroupDestination)
+  | ({ type: 'user'; id: string } & UserDestination);
+
+/**
  * Per-type jump handlers. A type whose handler is omitted is reported as
  * unreachable rather than silently doing nothing — see the module note.
+ *
+ * A handler is called with the destination only when the intent carried one, so
+ * a handler written for `(id)` sees exactly that for a plain link.
  */
-export type NavigationHandlers = Partial<Record<EntityType, (id: string) => void>>;
+export interface NavigationHandlers {
+  rule?: (id: string) => void;
+  group?: (id: string, destination?: GroupDestination) => void;
+  user?: (id: string, destination?: UserDestination) => void;
+  app?: (id: string) => void;
+  policy?: (id: string) => void;
+}
 
 /** The context value returned by {@link useEntityNavigation}. */
 export interface EntityNavigation {
-  /** Open the referenced entity on its own tab. A no-op for an unreachable type. */
-  navigateTo: (ref: EntityRef) => void;
+  /**
+   * Open the referenced entity on its own tab, at the destination the intent
+   * names when it names one. A no-op for an unreachable type.
+   */
+  navigateTo: (intent: NavigationIntent) => void;
   /** Whether this build can currently navigate to that entity kind. */
   canNavigateTo: (type: EntityType) => boolean;
 }
@@ -66,7 +133,22 @@ export interface NavigationProviderProps {
 export const NavigationProvider: React.FC<NavigationProviderProps> = ({ handlers, children }) => {
   const value = useMemo<EntityNavigation>(
     () => ({
-      navigateTo: ({ type, id }) => handlers[type]?.(id),
+      navigateTo: (intent) => {
+        if (intent.type === 'group' && 'pane' in intent && intent.pane !== undefined) {
+          const { type: _type, id, ...destination } = intent;
+          handlers.group?.(id, destination);
+          return;
+        }
+        if (
+          intent.type === 'user' &&
+          ('pane' in intent || 'check' in intent || 'compareWith' in intent)
+        ) {
+          const { type: _type, id, ...destination } = intent;
+          handlers.user?.(id, destination);
+          return;
+        }
+        handlers[intent.type]?.(intent.id);
+      },
       canNavigateTo: (type) => typeof handlers[type] === 'function',
     }),
     [handlers],

@@ -17,6 +17,7 @@ import {
   applyTouch,
   applyPin,
   applyUnpin,
+  applyRestore,
   prune,
   WORKING_SET_STORAGE_KEY,
   RECENT_LIMIT,
@@ -88,6 +89,31 @@ describe('normalizeFile', () => {
     expect(file.origins[ORG_A].recent).toEqual([]);
   });
 
+  it('keeps app and rule references alongside groups and users', () => {
+    const app = ref({ kind: 'app', id: '0oaFAKE0000000000001', name: 'Salesforce' });
+    const rule = ref({ kind: 'rule', id: '0prFAKE0000000000001', name: 'Eng — All ICs' });
+    const file = normalizeFile({
+      version: 1,
+      origins: { [ORG_A]: { pinned: [ref(), app, rule], recent: [] } },
+    });
+    expect(file.origins[ORG_A].pinned).toEqual([ref(), app, rule]);
+  });
+
+  it('drops a fully-formed reference of a kind it does not know, keeping its siblings', () => {
+    // The compatibility contract a widened kind relies on: a build that predates
+    // a kind loses only those rows, never the file.
+    const file = normalizeFile({
+      version: 1,
+      origins: {
+        [ORG_A]: {
+          pinned: [ref({ kind: 'policy' as WorkingSetRef['kind'] }), ref()],
+          recent: [],
+        },
+      },
+    });
+    expect(file.origins[ORG_A].pinned).toEqual([ref()]);
+  });
+
   it('caps an over-long stored list rather than trusting it', () => {
     const many = Array.from({ length: 40 }, (_, i) => ref({ id: `00gFAKE000000000000${i}` }));
     const file = normalizeFile({
@@ -154,6 +180,46 @@ describe('applyPin / applyUnpin', () => {
     // The reader just said they were done with it.
     const pinned = applyPin(set(), ref());
     expect(applyUnpin(pinned, ref())).toEqual(EMPTY_WORKING_SET);
+  });
+});
+
+describe('applyRestore', () => {
+  const three = () =>
+    ['g0', 'g1', 'g2'].reduce((current, id) => applyPin(current, ref({ id })), set());
+
+  it('puts an undone pin back at its old position, whole', () => {
+    const before = three();
+    const released = before.pinned[1];
+    const restored = applyRestore(applyUnpin(before, released), released, 1);
+    expect(restored.pinned).toEqual(before.pinned);
+  });
+
+  it('clamps a position past the end, so a shorter set still takes the pin', () => {
+    const released = ref({ id: 'g9' });
+    expect(applyRestore(three(), released, 99).pinned.map((p) => p.id)).toEqual([
+      'g0',
+      'g1',
+      'g2',
+      'g9',
+    ]);
+  });
+
+  it('does not duplicate a pin the reader already put back', () => {
+    const current = three();
+    expect(applyRestore(current, current.pinned[0], 2)).toBe(current);
+  });
+
+  it('refuses an entry a read would drop, or a position that is not one', () => {
+    const current = three();
+    const malformed = { ...ref({ id: 'g9' }), kind: 'policy' } as unknown as WorkingSetRef;
+    expect(applyRestore(current, malformed, 0)).toBe(current);
+    expect(applyRestore(current, ref({ id: 'g9' }), Number.NaN)).toBe(current);
+  });
+
+  it(`refuses at ${PINNED_LIMIT}, like any pin`, () => {
+    let current = set();
+    for (let i = 0; i < PINNED_LIMIT; i += 1) current = applyPin(current, ref({ id: `g${i}` }));
+    expect(applyRestore(current, ref({ id: 'extra' }), 0)).toBe(current);
   });
 });
 
@@ -242,6 +308,22 @@ describe('the store', () => {
   it('degrades to an empty set when the read throws', async () => {
     storage.get.mockRejectedValueOnce(new Error('storage unavailable'));
     expect(await workingSetStore.read(ORG_A, NOW)).toEqual(EMPTY_WORKING_SET);
+  });
+
+  it('writes a widened kind into a version-1 file, so an older build still reads it', async () => {
+    await workingSetStore.togglePin(
+      ORG_A,
+      { kind: 'app', id: '0oaFAKE0000000000001', name: 'Salesforce' },
+      NOW,
+    );
+    const file = store[WORKING_SET_STORAGE_KEY] as {
+      version: number;
+      origins: Record<string, WorkingSet>;
+    };
+    expect(file.version).toBe(1);
+    expect(file.origins[ORG_A].pinned).toEqual([
+      { kind: 'app', id: '0oaFAKE0000000000001', name: 'Salesforce', lastSeenAt: NOW },
+    ]);
   });
 
   it('stores only the four fields a row needs', async () => {

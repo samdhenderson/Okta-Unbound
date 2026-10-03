@@ -1,11 +1,13 @@
 /**
- * App-level welcome-gate tests.
+ * App-level first-run tests.
  *
- * The first-run welcome stands in for the whole shell until it is dismissed,
- * and nothing stands in for it while the flag is still being read. Pinned here:
- * which of the two renders for each stored value, that neither renders while
- * the read is pending, and that pressing "Start using it" writes the flag and
- * brings the rail in.
+ * There is no welcome screen: the shell renders at once, and a new reader is
+ * welcomed on Home — the concierge's typed greeting plays once, and its
+ * invitation to the guide stays until it is answered. Pinned here: the rail
+ * renders whatever the flags hold, the invitation shows exactly while the
+ * welcome flag is unset, Dismiss writes that flag, and a first show writes
+ * the greeting flag. `useFirstRun`'s own suite covers the read states and
+ * Replay; `ConciergeGreeting`'s stories cover the show itself.
  *
  * Message passing is chrome-based (not fetch), so MSW does not apply. The org
  * snapshot is IndexedDB-backed and jsdom has none, so `idb` is faked with an
@@ -17,6 +19,7 @@ import userEvent from '@testing-library/user-event';
 import App from './App';
 import { ProgressProvider } from './contexts/ProgressContext';
 import { WELCOME_SEEN_STORAGE_KEY } from '../shared/storage/welcomeStore';
+import { GREETING_PLAYED_STORAGE_KEY } from '../shared/storage/greetingStore';
 
 vi.mock('idb', () => ({
   openDB: vi.fn(async () => ({
@@ -93,60 +96,51 @@ const renderApp = () =>
     </ProgressProvider>,
   );
 
-const welcomeHeading = () => screen.queryByRole('heading', { name: 'Welcome to Okta Unbound' });
-const rail = () => screen.queryByRole('tablist', { name: 'Main sections' });
+const invite = () => screen.queryByText(/^New to Okta Unbound\?/);
 
-/** Every `chrome.storage.local.set` call that wrote the welcome flag. */
-const welcomeWrites = () =>
-  storageSet.mock.calls.filter(([value]) => value?.[WELCOME_SEEN_STORAGE_KEY] === true);
+/** Every `chrome.storage.local.set` call that wrote `key`. */
+const writesOf = (key: string) => storageSet.mock.calls.filter(([value]) => value?.[key] === true);
 
-describe('App welcome gate', () => {
-  it('renders the welcome and not the rail when the flag is unset', async () => {
+/** Answer `chrome.storage.local.get` for the given flags; every other key is unset. */
+const storeFlags = (flags: Record<string, boolean>) =>
+  storageGet.mockImplementation(async (key: unknown) =>
+    typeof key === 'string' && key in flags ? { [key]: flags[key] } : {},
+  );
+
+describe('App first run', () => {
+  it('renders the rail at once with no flag set', async () => {
     renderApp();
 
-    expect(await screen.findByRole('heading', { name: 'Welcome to Okta Unbound' })).toBeVisible();
-    expect(rail()).not.toBeInTheDocument();
+    expect(await screen.findByRole('tablist', { name: 'Main sections' })).toBeInTheDocument();
   });
 
-  it('brings the rail in and writes the flag when "Start using it" is pressed', async () => {
+  it('offers the guide on Home until the welcome flag is set, and Dismiss sets it', async () => {
+    storeFlags({ [GREETING_PLAYED_STORAGE_KEY]: true });
     const uev = userEvent.setup();
     renderApp();
-    await screen.findByRole('heading', { name: 'Welcome to Okta Unbound' });
 
-    await uev.click(screen.getByRole('button', { name: 'Start using it' }));
+    expect(await screen.findByText(/^New to Okta Unbound\?/)).toBeInTheDocument();
+    await uev.click(screen.getByRole('button', { name: 'Dismiss' }));
 
-    expect(await screen.findByRole('tablist', { name: 'Main sections' })).toBeInTheDocument();
-    expect(welcomeHeading()).not.toBeInTheDocument();
-    await waitFor(() => expect(welcomeWrites()).toHaveLength(1));
+    expect(invite()).not.toBeInTheDocument();
+    await waitFor(() => expect(writesOf(WELCOME_SEEN_STORAGE_KEY)).toHaveLength(1));
   });
 
-  it('renders the rail and no welcome when the flag is set', async () => {
-    storageGet.mockImplementation(async (key: unknown) =>
-      key === WELCOME_SEEN_STORAGE_KEY ? { [WELCOME_SEEN_STORAGE_KEY]: true } : {},
-    );
+  it('offers no guide when the welcome flag is set', async () => {
+    storeFlags({ [GREETING_PLAYED_STORAGE_KEY]: true, [WELCOME_SEEN_STORAGE_KEY]: true });
     renderApp();
 
-    expect(await screen.findByRole('tablist', { name: 'Main sections' })).toBeInTheDocument();
-    expect(welcomeHeading()).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Welcome' })).toBeInTheDocument();
+    expect(invite()).not.toBeInTheDocument();
+    expect(writesOf(GREETING_PLAYED_STORAGE_KEY)).toHaveLength(0);
   });
 
-  it('renders neither while the storage read is pending', async () => {
-    let resolveRead: (value: Record<string, unknown>) => void = () => {};
-    storageGet.mockImplementation(
-      (key: unknown) =>
-        new Promise<Record<string, unknown>>((resolve) => {
-          if (key === WELCOME_SEEN_STORAGE_KEY) resolveRead = resolve;
-          else resolve({});
-        }),
-    );
+  // jsdom finishes the typed show at once; skipping it mid-type is a story.
+  it('records the greeting as played after its first show', async () => {
+    storeFlags({ [WELCOME_SEEN_STORAGE_KEY]: true });
     renderApp();
+    await screen.findByRole('region', { name: 'Welcome' });
 
-    // Let every other mount-time read settle; the welcome read alone stays open.
-    await waitFor(() => expect(storageGet).toHaveBeenCalledWith(WELCOME_SEEN_STORAGE_KEY));
-    expect(welcomeHeading()).not.toBeInTheDocument();
-    expect(rail()).not.toBeInTheDocument();
-
-    resolveRead({});
-    expect(await screen.findByRole('heading', { name: 'Welcome to Okta Unbound' })).toBeVisible();
+    await waitFor(() => expect(writesOf(GREETING_PLAYED_STORAGE_KEY)).toHaveLength(1));
   });
 });

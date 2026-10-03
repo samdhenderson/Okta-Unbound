@@ -8,7 +8,7 @@
  * `sync`. The joins are
  * {@link module:sidepanel/components/groups/ruleOrphans}'s, uncapped, and the
  * publish verdict is
- * {@link module:sidepanel/components/home/homeReports.resolveReportCount} — the
+ * {@link module:sidepanel/export/countResolution.resolveReportCount} — the
  * same function Home calls. A report whose gate was not read yields no rows.
  *
  * Snapshot rows are cached Okta responses from plaintext IndexedDB, so the join
@@ -38,8 +38,11 @@ import {
   type GroupFinding,
   type OrphanCandidateGroup,
 } from '@/sidepanel/components/groups/ruleOrphans';
-import { resolveReportCount } from '@/sidepanel/components/home/homeReports';
-import type { CountResolution, NamedSource } from '@/sidepanel/components/home/orgFigures';
+import {
+  resolveReportCount,
+  type CountResolution,
+  type NamedSource,
+} from '@/sidepanel/export/countResolution';
 import { collectionSource, type OrgSnapshotView } from './snapshot';
 import type { SnapshotRows } from './types';
 
@@ -276,7 +279,7 @@ export function readUnmaintainedAppAccessRows(snapshot: OrgSnapshotView): Snapsh
 /**
  * *App access with no membership change in N months*, as export rows.
  *
- * Two rules carry over from the Home row: the clock is the anchor — the last
+ * Two rules: the clock is the anchor — the last
  * complete group read, never `Date.now()` — and a missing or stale anchor
  * suppresses the report outright, meaning no rows and no Download control. The
  * caveat rides along as a cell on every row.

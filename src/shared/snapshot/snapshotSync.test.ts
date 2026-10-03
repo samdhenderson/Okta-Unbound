@@ -424,8 +424,8 @@ describe('a walk that did not finish', () => {
 
   it("carries the failing page's HTTP status, so a 403 is distinguishable from a 429 (D-068)", async () => {
     // Two walks that both stop early must be distinguishable: a permissions
-    // failure and a rate limit call for different admin-facing copy
-    // (`orgFigures.ts`), and the message string cannot carry that.
+    // failure and a rate limit call for different admin-facing copy (D-166),
+    // and the message string cannot carry that.
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request: forbidden } = scriptedRequest({
       [GROUPS_SPEC.firstUrl]: {

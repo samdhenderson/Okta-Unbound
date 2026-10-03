@@ -14,7 +14,7 @@
 import type { z } from 'zod';
 import type { OktaAdminTarget } from '@/shared/utils/oktaUrl';
 import type { IconType } from '@/sidepanel/components/shared/Icon';
-import type { CountResolution } from '@/sidepanel/components/home/orgFigures';
+import type { CountResolution } from '@/sidepanel/export/countResolution';
 import type { OrgSnapshotView } from './snapshot';
 import type { SelectionKind } from '@/sidepanel/selection/selectionStore';
 
@@ -193,11 +193,11 @@ export type FilterSupport =
  * @typeParam Row - The row shape this descriptor's columns read.
  */
 export interface SnapshotRows<Row> {
-  /** Every matching row. Uncapped: `REPORT_PREVIEW_LIMIT` is a Home rule and does not follow the rows. */
+  /** Every matching row, uncapped. */
   rows: Row[];
   /**
-   * The {@link module:sidepanel/components/home/orgFigures.resolveCount} verdict
-   * over the collections behind these rows — the same rule Home's row applies.
+   * The {@link module:sidepanel/export/countResolution.resolveCount} verdict
+   * over the collections behind these rows.
    */
   resolution: CountResolution;
   /** Snapshot rows dropped for failing schema validation. */

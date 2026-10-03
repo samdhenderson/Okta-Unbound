@@ -88,7 +88,6 @@ These carry a written contract; read it before using one:
 
 - [`EntityLink`](./component-primitives.md#entitylink) — reference another entity
 - [`RuleExpressionText`](./component-primitives.md#ruleexpressiontext) — print a rule's condition
-- [`EntityChooser`](./component-primitives.md#entitychooser) — the scope-first launcher (`home/`)
 - [`Tabs`](./component-primitives.md#tabs) — the tab bar: `underline` (default) or `rail`
 - [`Tooltip`](./component-primitives.md#tooltip) — the hover- and focus-triggered label chip
 - [`IconButton` / `StretchedButton`](./component-primitives.md#iconbutton-and-stretchedbutton) — the
@@ -226,8 +225,7 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
 - Build a new shared component only for a genuinely new primitive; put it in `shared/`, follow the
   variant/size convention, add it to the barrel, and note it here. Delegate to the
   `component-builder` agent.
-- A primitive with exactly one caller lives beside that caller, not in `shared/` — `EntityChooser`
-  and `ReportRow` (`RowLines` + `RowDisclosure`) sit under `home/` for that reason. The promotion
+- A primitive with exactly one caller lives beside that caller, not in `shared/`. The promotion
   trigger is `RuleExpressionText`'s: the second feature to consume it moves it to `shared/`, into
   the barrel, unchanged.
 - New or changed `shared`/leaf components ship a co-located `.stories.tsx` — see

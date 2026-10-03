@@ -34,14 +34,11 @@ import TabNavigation from './components/TabNavigation';
 import TabPanel from './components/TabPanel';
 import CommandPalette from './components/CommandPalette';
 import { useCommandPalette } from './hooks/useCommandPalette';
-import { useWelcomeGate } from './hooks/useWelcomeGate';
-import WelcomeView from './components/welcome/WelcomeView';
+import { useFirstRun } from './hooks/useFirstRun';
 import { migrateLegacyTabId, type TabType } from './tabs';
 import { FEATURE_FLAGS } from './featureFlags';
 import HomeTab from './components/HomeTab';
 import type { ExportRequest } from './components/export';
-import type { GroupDetailTab } from './components/groups/detail/GroupDetailView';
-import { viewFor, type ListViewRequest, type ListViewTab } from './listViewRequest';
 import ActivityBar from './components/ActivityBar';
 
 // Code-split the non-default tabs so the initial load only ships the Home tab.
@@ -66,7 +63,11 @@ import { selectionStore } from './selection/selectionStore';
 import type { JumpKind } from './hooks/useJumpResolver';
 import type { TabEntity } from './hooks/useHoleCandidates';
 import { SchedulerProvider } from './contexts/SchedulerContext';
-import { NavigationProvider } from './contexts/NavigationContext';
+import {
+  NavigationProvider,
+  type GroupDestination,
+  type UserDestination,
+} from './contexts/NavigationContext';
 import { OrgEntityIndexProvider } from './contexts/OrgEntityIndexContext';
 /** Storage key under which the last-active tab is persisted in `chrome.storage.local`. */
 const SELECTED_TAB_KEY = 'okta_unbound_selected_tab';
@@ -92,10 +93,12 @@ const RETIRED_STORAGE_KEYS = ['okta_unbound_pinned_context', 'okta_unbound_group
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
-  const [groupNav, setGroupNav] = useState<{ id: string; pane?: GroupDetailTab } | null>(null);
+  const [groupNav, setGroupNav] = useState<({ id: string } & GroupDestination) | null>(null);
   // A one-shot request to open a specific user in the Users tab (e.g. from the
   // a jump into a user); cleared by the tab once consumed.
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [userNav, setUserNav] = useState<{ id: string; destination?: UserDestination } | null>(
+    null,
+  );
   // One-shot requests to open a specific app or policy on its own tab (from the
   // ⌘K palette's entity search); cleared by the tab once consumed.
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
@@ -103,7 +106,6 @@ const App: React.FC = () => {
   // A one-shot request to open the Export tab pre-scoped (e.g. from the group
   // a detail rung's export action); cleared by the tab once consumed.
   const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null);
-  const [listViewRequest, setListViewRequest] = useState<ListViewRequest | null>(null);
   // Tabs that have been activated at least once, and are therefore mounted. Kept
   // as state (not a ref) so first activation triggers the render that mounts the
   // tab; every path that sets `activeTab` funnels through the effect below, so
@@ -124,9 +126,9 @@ const App: React.FC = () => {
   // would fire once per mounted tab.
   const jumpPalette = useCommandPalette();
 
-  // The first-run welcome. Three-valued: while the flag is still being read the
-  // shell area renders nothing, so neither the welcome nor the rail flashes.
-  const welcome = useWelcomeGate();
+  // What a new reader sees on Home: the concierge's typed greeting and its
+  // invitation to the guide. Read here because ⌘K replays both.
+  const firstRun = useFirstRun();
 
   // The panel's one page-context engine: one tab lookup, one `getOktaOrigin`, one
   // entity probe and one connection latch per navigation, feeding both the
@@ -262,16 +264,16 @@ const App: React.FC = () => {
     chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'rules' });
   }, []);
 
-  // `pane` opens the group *at* a detail rung (Home's MFA launcher asks for
-  // `'insights'`); every other caller omits it and lands on the row as before.
-  const handleNavigateToGroup = useCallback((groupId: string, pane?: GroupDetailTab) => {
-    setGroupNav({ id: groupId, pane });
+  // A destination's `pane` opens the group *at* a detail rung; a plain link omits
+  // it and lands on the row as before.
+  const handleNavigateToGroup = useCallback((groupId: string, destination?: GroupDestination) => {
+    setGroupNav({ id: groupId, ...destination });
     setActiveTab('groups');
     chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'groups' });
   }, []);
 
-  const handleNavigateToUser = useCallback((userId: string) => {
-    setSelectedUserId(userId);
+  const handleNavigateToUser = useCallback((userId: string, destination?: UserDestination) => {
+    setUserNav({ id: userId, destination });
     setActiveTab('users');
     chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'users' });
   }, []);
@@ -356,30 +358,6 @@ const App: React.FC = () => {
   const handleExportRules = () => handleNavigateToExport({ descriptorId: 'group-rules' });
 
   /**
-   * Open a list tab with one filter already applied — how the Home card's
-   * sub-counts ("31 empty", "4 paused") turn into the list they describe. The tab
-   * clears the request through its own `onListViewConsumed`.
-   */
-  const handleOpenListView = useCallback((request: ListViewRequest) => {
-    setListViewRequest(request);
-    setActiveTab(request.tab);
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: request.tab });
-  }, []);
-
-  const clearListViewRequest = useCallback(() => setListViewRequest(null), []);
-
-  /**
-   * Open a list tab unfiltered — the org card's headline counts. Clears any
-   * pending request, so a filter left over from a sub-count press does not
-   * survive into a whole-list request.
-   */
-  const handleOpenTab = useCallback((tab: ListViewTab) => {
-    setListViewRequest(null);
-    setActiveTab(tab);
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: tab });
-  }, []);
-
-  /**
    * Render one tab panel: nothing until the tab has been activated once, then a
    * permanently mounted {@link TabPanel} — visibility, its own Suspense boundary,
    * and its own slice of the shared root scroller's offset all live in there.
@@ -411,22 +389,11 @@ const App: React.FC = () => {
           targetTabId={tabContext.targetTabId ?? null}
           enabled={activeTab === 'home' || jumpPalette.isOpen}
         >
-          {/* The welcome stands in for the whole shell until it is dismissed, and
-          nothing stands in for it while the flag is still being read. */}
-          {welcome.state === 'unseen' && (
-            <WelcomeView
-              connectionStatus={connectionStatus}
-              oktaOrigin={tabContext.oktaOrigin}
-              onOpenGuide={welcome.openGuide}
-              onDismiss={welcome.dismiss}
-            />
-          )}
-
           {/* The shell does not scroll: it is a full-height flex column holding the
           top chrome and, below it, the one scroller. The scrollbar therefore starts
           where the content does, rather than claiming ~15px beside `ContextBar` and
           the tab rail. */}
-          {welcome.state === 'seen' && (
+          {
             <div className="flex flex-col h-screen overflow-hidden bg-canvas">
               <ContextBar
                 pageType={page.pageType}
@@ -487,9 +454,8 @@ const App: React.FC = () => {
                     isActive={isActive}
                     targetTabId={tabContext.targetTabId ?? null}
                     oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                    onOpenListView={handleOpenListView}
-                    onOpenTab={handleOpenTab}
-                    onScanGroupMfa={(id) => handleNavigateToGroup(id, 'insights')}
+                    tabEntity={tabEntity}
+                    firstRun={firstRun}
                   />
                 ))}
                 {renderTabPanel('rules', (isActive) => (
@@ -503,8 +469,6 @@ const App: React.FC = () => {
                     onNavigateToGroup={handleNavigateToGroup}
                     onExportRules={handleExportRules}
                     scrollRootRef={scrollRootRef}
-                    listView={viewFor(listViewRequest, 'rules')}
-                    onListViewConsumed={clearListViewRequest}
                   />
                 ))}
                 {renderTabPanel('users', (isActive) => (
@@ -512,8 +476,9 @@ const App: React.FC = () => {
                     isActive={isActive}
                     targetTabId={tabContext.targetTabId ?? undefined}
                     currentGroupId={tabContext.currentGroupId}
-                    selectedUserId={selectedUserId}
-                    onUserSelected={() => setSelectedUserId(null)}
+                    selectedUserId={userNav?.id ?? null}
+                    selectedUserDestination={userNav?.destination}
+                    onUserSelected={() => setUserNav(null)}
                   />
                 ))}
                 {renderTabPanel('groups', (isActive) => (
@@ -528,12 +493,12 @@ const App: React.FC = () => {
                     onNavigateToRule={handleNavigateToRule}
                     selectedGroupId={groupNav?.id ?? null}
                     selectedGroupPane={groupNav?.pane}
+                    selectedGroupMemberFilter={groupNav?.memberFilter}
+                    selectedGroupDraftRule={groupNav?.draftRule}
                     onGroupSelected={() => setGroupNav(null)}
                     // The descriptor-driven Export Engine route. Without it the
                     // drilled-in group's "Export members" greys itself out.
                     onExportGroup={handleExportGroup}
-                    listView={viewFor(listViewRequest, 'groups')}
-                    onListViewConsumed={clearListViewRequest}
                   />
                 ))}
                 {renderTabPanel('apps', (isActive) => (
@@ -541,8 +506,6 @@ const App: React.FC = () => {
                     isActive={isActive}
                     targetTabId={tabContext.targetTabId ?? null}
                     oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                    listView={viewFor(listViewRequest, 'apps')}
-                    onListViewConsumed={clearListViewRequest}
                     selectedAppId={selectedAppId}
                     onAppSelected={() => setSelectedAppId(null)}
                   />
@@ -602,7 +565,7 @@ const App: React.FC = () => {
                 <ActivityBar />
               </div>
             </div>
-          )}
+          }
 
           {/* Rendered outside the scroll root: it is a viewport-fixed overlay, not
           part of any tab's scrollable content. Selecting a result goes through
@@ -610,8 +573,11 @@ const App: React.FC = () => {
           <CommandPalette
             isOpen={jumpPalette.isOpen}
             onClose={jumpPalette.close}
-            onOpenGuide={welcome.openGuide}
-            onShowWelcome={welcome.showAgain}
+            onOpenGuide={firstRun.openGuide}
+            onReplayWelcome={() => {
+              firstRun.replay();
+              handleTabChange('home');
+            }}
             activeTab={activeTab}
             onSelect={handleTabChange}
             targetTabId={tabContext.targetTabId ?? null}

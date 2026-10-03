@@ -1,0 +1,9 @@
+/**
+ * @module sidepanel/components/groups/detail/groupDetailTab
+ * @description The names of a group detail rung's panes, on their own so the
+ * navigation layer can address a pane without importing the rung that renders
+ * it — which would close an import cycle through the selection store.
+ */
+
+/** Which tabbed pane is on screen. A caller may push the group's rung *at* one. */
+export type GroupDetailTab = 'overview' | 'members' | 'access' | 'rules' | 'insights';

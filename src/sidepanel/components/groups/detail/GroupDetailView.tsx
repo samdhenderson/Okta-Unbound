@@ -36,7 +36,7 @@
  * through `membersSection.onMemberAdded`, so the cache-write and `resummarize`
  * logic exists once.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import GroupOverviewPane from './GroupOverviewPane';
 import GroupMembersSection from './GroupMembersSection';
 import GroupAccessSection from './GroupAccessSection';
@@ -78,9 +78,7 @@ import { cacheKeys } from '../../../cache/keys';
 import { invalidateGroupDetail } from '../../../cache/rungInvalidation';
 import { OKTA_PAGE_SIZE } from '../../../../shared/utils/oktaPagination';
 import type { GroupSummary } from '../../../../shared/types';
-
-/** Which tabbed pane is on screen. Exported: a caller may push this view *at* one. */
-export type GroupDetailTab = 'overview' | 'members' | 'access' | 'rules' | 'insights';
+import type { GroupDetailTab } from './groupDetailTab';
 
 /**
  * The auto-load/manual-gate boundary for the Members roster: 5 pages of the
@@ -124,6 +122,18 @@ interface GroupDetailViewProps {
    */
   initialPane?: GroupDetailTab;
   /**
+   * With {@link GroupDetailViewProps.initialPane} `'members'`, a filter the
+   * Members pane arrives with — the same seam the Insights → Members jump uses,
+   * so a forwarded answer and an in-page jump land identically.
+   */
+  initialMemberFilter?: MemberFilter;
+  /**
+   * An expression to open the create-a-feeding-rule dialog on, once, on arrival —
+   * a rule drafted elsewhere (Home's Build) is written here, behind this rung's
+   * own confirm.
+   */
+  initialDraftRule?: string;
+  /**
    * Whether the Groups tab is the visible top-level tab. The view stays mounted
    * while another tab is selected, so its two read-only loads are deferred rather
    * than issued from a hidden tab. Defaults to `true`.
@@ -154,6 +164,8 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   oktaOrigin,
   onNavigateToRule,
   initialPane,
+  initialMemberFilter,
+  initialDraftRule,
   isActive = true,
   onExportGroup,
 }) => {
@@ -172,7 +184,9 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
     explorer stays mounted, so an initial value would be read once and silently
     dropped.
   */
-  const [pendingMemberFilter, setPendingMemberFilter] = useState<MemberFilter | null>(null);
+  const [pendingMemberFilter, setPendingMemberFilter] = useState<MemberFilter | null>(
+    initialPane === 'members' ? (initialMemberFilter ?? null) : null,
+  );
 
   const filterMembersBy = useCallback((filter: MemberFilter) => {
     setPendingMemberFilter(filter);
@@ -385,6 +399,14 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   // regardless.
   const onRuleCreated = isActive ? source.refreshRules : undefined;
   const createFeedingRule = useCreateFeedingRule({ targetTabId, group, onCreated: onRuleCreated });
+  // Once per drafted expression: a re-render must not reopen a dialog the reader closed.
+  const openedDraftRef = useRef<string | null>(null);
+  const openCreateRule = createFeedingRule.open;
+  useEffect(() => {
+    if (!initialDraftRule || openedDraftRef.current === initialDraftRule) return;
+    openedDraftRef.current = initialDraftRule;
+    openCreateRule(initialDraftRule);
+  }, [initialDraftRule, openCreateRule]);
 
   // Compare with another group: a picker supplies the second operand, then the
   // same `GroupComparisonModal` the Groups list opens from a multi-select. This
@@ -440,7 +462,8 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
           removeError={removeDeprovisioned.error}
           filteredMemberCount={cohortVerb.count}
           onSetProfileAttribute={cohortVerb.start}
-          onCreateFeedingRule={createFeedingRule.open}
+          // Wrapped: a bare handler would receive the click event as a draft.
+          onCreateFeedingRule={() => createFeedingRule.open()}
         />
 
         {/* Between the strip and the tabs: the panes are conditionally rendered,

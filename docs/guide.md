@@ -10,7 +10,7 @@ itself:
   `src/background/guideOnUpdate.ts`; a patch release opens nothing);
 - the command palette's "Open the user guide" row;
 - the last row on Home (`src/sidepanel/components/home/GuideLinkRow.tsx`) and
-  the first-run welcome card.
+  the concierge's guide invitation.
 
 The one chrome-bound fact about the guide, its URL, lives in
 `src/shared/guide.ts`. The guide never imports that module. The rationale for
@@ -423,7 +423,7 @@ their still at once.
 | Chapter   | Beats                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | welcome   | no frame, three screens: a greeting the reader lands on · the title card, which plays when it is scrolled to (`show/KeysTitle.tsx`, or `show/KeysMark.tsx` narrow) · then the contents alone, the dock's own rows drawn at 1.4x, landing one at a time · scroll off that screen and every row travels to the rail as one formation, glyph pivoting on glyph, while the row it left leaves the page on the same frame (`Dock.formFromRail`); the dock's chrome arrives once they land |
-| home      | empty `JumpBar` · "eng" types into it · three `JumpResultRow`s cascade · `OrgSnapshotCard` counts up · a report row's findings pour in (a report the reader scene does not use)                                                                                                                                                                                                                                                                                                      |
+| home      | the concierge greets Priya's page · her three `RecommendationCard`s land · the Compare card fills the Ask sentence and the picker opens on a pin and a recent · Amara is chosen and the run is priced · the answer lists the gap, Then chips under it                                                                                                                                                                                                                                |
 | users     | "Ama" types into `UserSearchBar` · hits cascade in `UserSearchResults` · four `GroupMembershipRow`s land · the ambiguous VPN row opens, both candidate rules visible                                                                                                                                                                                                                                                                                                                 |
 | groups    | three group rows · the Engineering row expands its preview · `GroupOverviewPane` rises · `MemberSourceMeter` wipes in and the sum line counts                                                                                                                                                                                                                                                                                                                                        |
 | apps      | inventory rows land · a `GroupAppRow` expands its push mapping · four `UserAppRow`s land with their source chips                                                                                                                                                                                                                                                                                                                                                                     |
@@ -459,20 +459,24 @@ most it gets; the guide does not lecture about `docs/claims.md`.
 
 ## The first-run welcome
 
-The side panel's welcome (`src/sidepanel/components/welcome/WelcomeView.tsx`)
-stands in for the whole shell until it is dismissed. Its gate is
-`src/sidepanel/hooks/useWelcomeGate.ts` over
-`src/shared/storage/welcomeStore.ts`, one boolean under one
-`chrome.storage.local` key.
+There is no welcome screen: the shell renders at once, and a new reader is
+welcomed on Home, inside the concierge
+(`src/sidepanel/components/home/concierge/ConciergeGreeting.tsx`). Two flags,
+read by `src/sidepanel/hooks/useFirstRun.ts`, because they record two
+different acts:
 
-- **Explicit dismiss only.** The flag is written by the welcome's own buttons
-  (dismiss, or open the guide). Closing the panel or connecting to an org does
-  not count as having read it.
-- **Three-valued.** The gate is `unknown` until the storage read lands and the
-  shell renders nothing in that window, so neither the welcome nor the rail
-  flashes on a guess.
-- **Palette reset.** The "Show the welcome screen again" command clears the
-  flag and shows the welcome now.
+- **The greeting played** (`src/shared/storage/greetingStore.ts`) — the
+  panel's act. The typed show plays the first time Home is on screen, and the
+  flag is written when it ends or is skipped (ADR-0012).
+- **The invitation answered** (`src/shared/storage/welcomeStore.ts`, the key
+  the old welcome screen wrote, so an earlier dismissal carries over) — the
+  reader's act. The invitation to the guide stays on Home until its own
+  buttons answer it: open the guide, or dismiss it. Closing the panel or
+  connecting to an org does not count.
+- **Three-valued.** Each flag is `unknown` until its storage read lands, and
+  Home renders no greeting in that window, so nothing flashes on a guess.
+- **Palette reset.** The "Replay the welcome" command clears both flags and
+  switches to Home, where the show plays again and the invitation returns.
 
 ## Links
 

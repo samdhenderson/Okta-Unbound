@@ -51,6 +51,23 @@ export function formatDateShort(date: DateInput): string {
 }
 
 /**
+ * Time of day only, e.g. "02:30 PM" — for a moment within the current session,
+ * where the date is understood and a relative bucket ("today") says nothing.
+ *
+ * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
+ * @returns The localized time string; `'Never'`/the stringified raw input on the
+ *   same conditions as {@link formatDate}.
+ */
+export function formatTime(date: DateInput): string {
+  if (!date) return 'Never';
+  try {
+    return new Date(date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return String(date);
+  }
+}
+
+/**
  * One bucket of relative time, correctly pluralised. Every bucket below the day
  * one divides down to a floor, so each can produce a count of exactly one (7–13
  * days is one week; 30–59 days is one month).

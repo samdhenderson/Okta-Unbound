@@ -39,7 +39,6 @@ import type { OperationResult } from '../hooks/useOktaApi/types';
 import { useGroupsLoader } from '../hooks/useGroupsLoader';
 import { useGroupLiveSearch } from '../hooks/useGroupLiveSearch';
 import { useGroupFilters } from '../hooks/useGroupFilters';
-import type { GroupsListView } from '../listViewRequest';
 import { useGroupSelection } from '../hooks/useGroupSelection';
 import { useGroupMembersCache } from '../hooks/useGroupMembersCache';
 import { useViewStack } from '../hooks/useViewStack';
@@ -54,7 +53,9 @@ import GroupSearchBar from './groups/GroupSearchBar';
 import GroupFilterPanel from './groups/GroupFilterPanel';
 import GroupsListActionBar from './groups/GroupsListActionBar';
 import GroupsListPanel from './groups/GroupsListPanel';
-import GroupDetailView, { type GroupDetailTab } from './groups/detail/GroupDetailView';
+import GroupDetailView from './groups/detail/GroupDetailView';
+import type { GroupDetailTab } from './groups/detail/groupDetailTab';
+import type { MemberFilter } from './members/memberAnalytics';
 import { downloadCSV, getDateForFilename } from '../../shared/utils/csvUtils';
 import { buildGroupsListCsv } from './groups/groupsListCsv';
 import { DRIFT_CHECK_INTERVAL_MS } from '../../shared/snapshot/syncMeta';
@@ -74,6 +75,18 @@ interface GroupsTabProps {
    * launcher is the first caller (`'insights'`).
    */
   selectedGroupPane?: GroupDetailTab;
+  /**
+   * With {@link GroupsTabProps.selectedGroupPane} `'members'`, the filter the
+   * Members pane arrives already applied — a forwarded answer naming the members
+   * who hold one attribute value.
+   */
+  selectedGroupMemberFilter?: MemberFilter;
+  /**
+   * With {@link GroupsTabProps.selectedGroupPane} `'rules'`, an expression the
+   * detail view opens its create-a-feeding-rule dialog on — a rule drafted
+   * elsewhere, written here.
+   */
+  selectedGroupDraftRule?: string;
   /** Called once the highlighted group has been shown, so the parent can clear it. */
   onGroupSelected?: () => void;
   /**
@@ -95,14 +108,6 @@ interface GroupsTabProps {
    * detail view lives here. A no-op when omitted.
    */
   scrollRootRef?: React.RefObject<HTMLElement | null>;
-  /**
-   * A pre-filtered view requested from another tab (the Home card's group
-   * sub-counts). Applied once on arrival, then cleared via
-   * {@link GroupsTabProps.onListViewConsumed}.
-   */
-  listView?: GroupsListView | null;
-  /** Invoked once {@link GroupsTabProps.listView} has been applied. */
-  onListViewConsumed?: () => void;
 }
 
 /** Breadcrumb label for a group pushed onto the view stack. */
@@ -122,12 +127,12 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   onNavigateToRule,
   selectedGroupId,
   selectedGroupPane,
+  selectedGroupMemberFilter,
+  selectedGroupDraftRule,
   onGroupSelected,
   isActive = true,
   scrollRootRef,
   onExportGroup,
-  listView,
-  onListViewConsumed,
 }) => {
   // Shell-owned: `error` has three producers (loader, live search, `useOktaApi`
   // onResult); `searchMode` is read by three hooks; the rest is pure UI state.
@@ -177,7 +182,12 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   // Set when a push was requested *in order to* read one pane: the detail view
   // opens there rather than on its landing tab, and Members additionally runs its
   // gated analysis instead of waiting for a second click.
-  const [panePush, setPanePush] = useState<{ groupId: string; pane: GroupDetailTab } | null>(null);
+  const [panePush, setPanePush] = useState<{
+    groupId: string;
+    pane: GroupDetailTab;
+    memberFilter?: MemberFilter;
+    draftRule?: string;
+  } | null>(null);
   const nav = useViewStack<GroupSummary>({
     rootLabel: 'Groups',
     getLabel: groupCrumbLabel,
@@ -299,7 +309,12 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     // Arrived asking for a rung, not a row: push at that pane and leave the list
     // alone — nothing below applies, since a hidden list has no row to scroll to.
     if (selectedGroupPane) {
-      setPanePush({ groupId: target.id, pane: selectedGroupPane });
+      setPanePush({
+        groupId: target.id,
+        pane: selectedGroupPane,
+        memberFilter: selectedGroupMemberFilter,
+        draftRule: selectedGroupDraftRule,
+      });
       pushView(target);
       onGroupSelected?.();
       return;
@@ -327,39 +342,14 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     // Re-running only on id/groups/loading avoids churn from `filters`' unstable
     // identity while still reacting when a load completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedGroupId, selectedGroupPane, groups, loading]);
-
-  // A pre-filtered view requested from the Home card. Two things have to happen
-  // together or the arrival is a lie: the list must be in cached mode (no local
-  // filter applies to live-search results), and every other axis is cleared, so the
-  // rows on screen are the population the figure counted. The filter panel is not
-  // opened — the toggle's active-filter count already explains the short list.
-  //
-  // Groups load on demand, so a request can arrive against an empty list; the load
-  // is kicked once and the filter applies to the rows when they land.
-  const listViewHandledRef = useRef<GroupsListView | null>(null);
-  useEffect(() => {
-    if (!listView) {
-      listViewHandledRef.current = null;
-      return;
-    }
-    if (listViewHandledRef.current === listView) return;
-    listViewHandledRef.current = listView;
-
-    nav.reset();
-    setSearchMode('cached');
-    filters.clearFilters();
-    // Both axes for `empty-no-rules`, which is the Home card's finding: the
-    // count it states is the intersection, so the list it opens has to be too.
-    if (listView !== 'no-rules') filters.setSizeFilter('empty');
-    if (listView !== 'empty') filters.setRuleFilter('unruled');
-
-    if (groups.length === 0 && !loading) void loadAllGroups();
-    onListViewConsumed?.();
-    // `filters` and `nav` are recreated every render; depending on them would re-run
-    // this on every keystroke. The ref above makes it once per request.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listView, groups.length, loading]);
+  }, [
+    selectedGroupId,
+    selectedGroupPane,
+    selectedGroupMemberFilter,
+    selectedGroupDraftRule,
+    groups,
+    loading,
+  ]);
 
   const handleExportSelection = useCallback(() => {
     if (selectedGroupIds.size === 0) {
@@ -592,6 +582,12 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
               oktaOrigin={oktaOrigin}
               onNavigateToRule={onNavigateToRule}
               initialPane={panePush?.groupId === detailGroup.id ? panePush.pane : undefined}
+              initialMemberFilter={
+                panePush?.groupId === detailGroup.id ? panePush.memberFilter : undefined
+              }
+              initialDraftRule={
+                panePush?.groupId === detailGroup.id ? panePush.draftRule : undefined
+              }
               isActive={isActive}
               onExportGroup={onExportGroup}
             />

@@ -51,6 +51,7 @@ import { useDetectedUser } from './useDetectedUser';
 import { useUserLifecycleActions } from './useUserLifecycleActions';
 import { useAddToGroup } from './useAddToGroup';
 import { useViewStack, type ViewStack } from './useViewStack';
+import type { UserDestination } from '../contexts/NavigationContext';
 import { useUserDetailPanes, type UseUserDetailPanesReturn } from './useUserDetailPanes';
 import { useUserQualification, type UseUserQualificationReturn } from './useUserQualification';
 import { useUsersTabProfileEdit, type UserProfileEditing } from './useUsersTabProfileEdit';
@@ -65,6 +66,11 @@ export interface UseUsersTabStateOptions {
    * {@link UseUsersTabStateOptions.onUserSelected} to clear the request.
    */
   selectedUserId?: string | null;
+  /**
+   * Where inside the requested user to land. Held until that user has loaded,
+   * then applied once — a pane cannot be opened on a rung that is not there yet.
+   */
+  selectedUserDestination?: UserDestination;
   /** Invoked once {@link UseUsersTabStateOptions.selectedUserId} has been consumed. */
   onUserSelected?: () => void;
   /**
@@ -167,6 +173,11 @@ export interface UseUsersTabStateReturn {
   /** Pops the comparison view, returning to the search + profile body. */
   closeCompare: () => void;
   /**
+   * The second user a forwarded comparison arrived with, for the comparison to
+   * load in place of its search phase; `null` once that comparison is closed.
+   */
+  comparePreset: string | null;
+  /**
    * Reloads the selected user's memberships in place after the comparison view
    * copies a group onto them. Deliberately does NOT touch the selected user or the
    * view stack, so adding a group never closes the comparison.
@@ -230,6 +241,7 @@ const viewCrumbKey = (entry: UsersViewEntry): string => `${entry.kind}-${entry.u
 export function useUsersTabState({
   targetTabId,
   selectedUserId,
+  selectedUserDestination,
   onUserSelected,
   isActive = true,
   compareViewRef,
@@ -247,6 +259,15 @@ export function useUsersTabState({
     setResultMessage(message);
     setResultAction(action ?? null);
   }, []);
+  // A destination waits for its user: the request is cleared as soon as the load
+  // starts, but the pane it names can only open once that user is on the rung.
+  const [pendingDestination, setPendingDestination] = useState<
+    ({ userId: string } & UserDestination) | null
+  >(null);
+  // The second user a forwarded comparison arrives with, handed to the pushed
+  // comparison and cleared when it is popped.
+  const [comparePreset, setComparePreset] = useState<string | null>(null);
+
   // Id of the group most recently added, so its row can play a one-shot success
   // flash. `pendingAddGroupIdRef` is set synchronously at confirm-click time,
   // before the modal resets its own state, and read once the add resolves.
@@ -330,6 +351,9 @@ export function useUsersTabState({
       if (!targetTabId) return;
 
       setRecentlyAddedGroupId(null);
+      // The reader chose someone themselves: a destination still waiting for a
+      // forwarded user no longer applies.
+      setPendingDestination(null);
       setSelectedUser(user);
       showUserDetail(user);
       await loadMemberships(user);
@@ -422,9 +446,12 @@ export function useUsersTabState({
     // The deep-link contract targets a *profile*, so pop any pushed comparison
     // first — otherwise the body it loads into is hidden behind that view.
     resetNav();
+    setPendingDestination(
+      selectedUserDestination ? { userId: selectedUserId, ...selectedUserDestination } : null,
+    );
     loadUserById(selectedUserId);
     onUserSelected?.();
-  }, [selectedUserId, loadUserById, onUserSelected, resetNav]);
+  }, [selectedUserId, selectedUserDestination, loadUserById, onUserSelected, resetNav]);
 
   // Clearing the selected user unmounts the comparison's host, so the stack is
   // popped too rather than leaving a pushed view with nothing behind it.
@@ -510,6 +537,43 @@ export function useUsersTabState({
     enabled: isActive,
   });
 
+  // Land a pending destination once its user is the one on the rung. Adjusted
+  // during render, after the panes hook has reset a new user to Groups, so a
+  // requested pane is the first one painted. Until then the previous user may
+  // still be on screen, so a mismatch waits rather than drops; the reader picking
+  // someone themselves is what drops it (see `handleSelectUser`).
+  //
+  // A rule check also waits for the rule inventory, since a rule is resolved by
+  // id from it. A rule the inventory does not hold — deleted since the link was
+  // made, or an inventory that failed to load — is dropped, never guessed at.
+  const { setPane } = panes;
+  const { checkGroup, pickRule } = qualification;
+  if (pendingDestination && selectedUser?.id === pendingDestination.userId) {
+    const { pane, check } = pendingDestination;
+    if (pane) {
+      setPane(pane);
+      setPendingDestination(null);
+    } else if (check?.kind === 'group') {
+      checkGroup({ id: check.id, name: check.name, type: check.groupType });
+      setPendingDestination(null);
+    } else if (pendingDestination.compareWith && !isLoadingMemberships) {
+      // Only once the anchor's memberships have landed — the same gate that holds
+      // the Compare button disabled, since the comparison diffs against them.
+      setComparePreset(pendingDestination.compareWith);
+      pushView({
+        kind: 'compare',
+        userId: selectedUser.id,
+        userName: userDisplayName(selectedUser),
+      });
+      setPendingDestination(null);
+    } else if (check?.kind === 'rule' && rules.status !== 'unresolved') {
+      const rule =
+        rules.status === 'available' ? rules.rules.find((r) => r.id === check.id) : undefined;
+      if (rule) pickRule(rule);
+      setPendingDestination(null);
+    }
+  }
+
   // `enabled` is the pane gate as well as the tab gate: no draft is begun and no
   // write is sent from a pane nobody is looking at. `setSelectedUser` is the
   // lift — there is no `user` cache key, so the object Okta returns after a save
@@ -529,6 +593,10 @@ export function useUsersTabState({
   });
 
   const { pop: popCompare } = nav;
+  // A comparison closed is a preset spent: reopening it is the reader's own pick.
+  useEffect(() => {
+    if (!isCompareOpen) setComparePreset(null);
+  }, [isCompareOpen]);
   const openCompare = useCallback(() => {
     if (!selectedUser) return;
     pushView({ kind: 'compare', userId: selectedUser.id, userName: userDisplayName(selectedUser) });
@@ -558,6 +626,7 @@ export function useUsersTabState({
     proveMembershipSource,
     openCompare,
     closeCompare,
+    comparePreset,
     refreshSelectedUserMemberships,
     lifecycle,
     addToGroup,

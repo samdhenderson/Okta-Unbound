@@ -64,7 +64,7 @@ export async function getUserGroupsRequest(
 
   try {
     let allGroups: OktaGroup[] = [];
-    let nextUrl: string | null = `/api/v1/users/${userId}/groups?limit=200`;
+    let nextUrl: string | null = `/api/v1/users/${encodeURIComponent(userId)}/groups?limit=200`;
     let pagesFetched = 0;
 
     // Fetch all groups with pagination.

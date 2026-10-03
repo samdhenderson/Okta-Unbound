@@ -349,8 +349,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               mode: outcome.mode,
               complete: outcome.complete,
               written: outcome.written,
-              // Relayed so `orgFigures.ts` can tell a 401/403 apart from any
-              // other failure (D-068). `null` when the walk succeeded.
+              // Relayed so a 401/403 can be told apart from any other
+              // failure (D-068, D-166). `null` when the walk succeeded.
               status: outcome.status ?? null,
             })),
           });

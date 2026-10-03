@@ -193,6 +193,11 @@ export interface ListRowProps {
   role?: string;
   /** Selected state for a row whose {@link ListRowProps.role} takes one. */
   ariaChecked?: boolean;
+  /**
+   * Toggle state for an `as="button"` row the reader can press and press again
+   * to undo. Pair it with {@link ListRowProps.state} for the paint.
+   */
+  ariaPressed?: boolean;
   /** Tooltip text. */
   title?: string;
   /** `id` of the element describing this row, for an interactive row in a list. */
@@ -227,6 +232,7 @@ const ListRow: React.FC<ListRowProps> = ({
   ariaLabel,
   role,
   ariaChecked,
+  ariaPressed,
   title,
   describedBy,
   className = '',
@@ -279,6 +285,7 @@ const ListRow: React.FC<ListRowProps> = ({
     'aria-label': ariaLabel,
     role,
     'aria-checked': ariaChecked,
+    'aria-pressed': ariaPressed,
     'aria-describedby': describedBy,
     'data-testid': testId,
     ...dataAttributes,

@@ -71,10 +71,10 @@ export const CHAPTERS: ReadonlyArray<ChapterDef> = [
     id: 'home',
     icon: 'home',
     title: 'Home',
-    question: 'Is my tenant OK, and what changed?',
-    headline: 'Start where the problem is.',
+    question: 'What can I ask about the page I am on?',
+    headline: 'Ask about the page you are on.',
     subline:
-      'One place to jump anywhere, see what is worth fixing, and get back to what you were doing.',
+      'A greeting that knows the page, one field to jump anywhere, questions answered in a sentence, and what you pinned.',
   },
   {
     id: 'users',

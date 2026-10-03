@@ -45,9 +45,7 @@ import type { UserAppAssignment, UserAppsResult } from './useOktaApi/userOperati
 import type { RuleInventoryState } from './useUserMemberships';
 import { userDisplayName } from '../../shared/utils/userDisplay';
 import { useWorkingSetEntry } from './useWorkingSetEntry';
-
-/** Which pane of the user-detail rung is on screen. */
-export type UserDetailPane = 'groups' | 'apps' | 'profile';
+import type { UserDetailPane } from '../components/users/userDetailPane';
 
 /** Pane keys as the Home tab's working set shows them back to the reader. */
 const PANE_LABEL: Record<UserDetailPane, string> = {

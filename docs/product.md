@@ -77,7 +77,7 @@ There is no backend and no telemetry, so these are task-shaped, not dashboards.
 
 | Tab      | Its one question                          | State                       |
 | -------- | ----------------------------------------- | --------------------------- |
-| Home     | Is my tenant OK, and what changed?        | Shipped — replaced Overview |
+| Home     | What can I learn about where I am?        | Shipped — replaced Overview |
 | Users    | Why does this person have what they have? | Has a detail rung           |
 | Groups   | Who is in this and why?                   | Has a detail rung           |
 | Apps     | Who can reach this, through what?         | Needs a detail rung         |
@@ -88,9 +88,22 @@ There is no backend and no telemetry, so these are task-shaped, not dashboards.
 | Explorer | (developer tool)                          | Demote behind advanced      |
 
 **Overview is dissolved, not restyled.** A second, weaker rendering of entities that
-already have detail rungs is not a tab. Home holds the one thing a detail rung
-structurally cannot duplicate: an org-scoped report, served by the background-owned
-org snapshot. `I-012` (tiered snapshot depth) is the gate on deepening it.
+already have detail rungs is not a tab. Home holds what a detail rung structurally
+cannot: questions that cross entities, asked from wherever the reader is.
+
+- **Concierge.** A greeting, the page the live Okta tab is on, and three questions
+  about it. Each card says what running it will spend, or what the reader still
+  chooses. It doubles as the first-run welcome (ADR-0012, `docs/guide.md`).
+- **Search.** The jump bar over the org snapshot.
+- **Ask.** A sentence composer: five verbs (Compare, Access, Compose, Find, Build),
+  typed slots, and an answer that hands off deeper into the extension. Only the page
+  entity, or a value the reader tapped, fills a slot — a counterpart is never
+  guessed. Every answer is complete or says what it withheld and why.
+- **Pinned.** The reader's pins as a rail, the selected one read once and described.
+
+Home no longer carries org-wide reports. They live in Export, which resolves every
+count through `export/countResolution.ts`. `I-012` (tiered snapshot depth) is the
+gate on deepening them.
 
 ## Write verbs — the Unbind bar
 

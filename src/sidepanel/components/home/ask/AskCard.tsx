@@ -1,0 +1,76 @@
+/**
+ * @module sidepanel/components/home/ask/AskCard
+ * @description Home's Ask card: pick a verb, complete the sentence, run it.
+ *
+ * Composes and does not decide: the sentence's rules live in `sidepanel/ask/`
+ * and its wiring in {@link module:sidepanel/hooks/useHomeAsk}. Once the
+ * sentence can run, the card shows what running will cost before Run is
+ * pressed (ADR-0007), and a scan line
+ * across its top edge while a run reads.
+ */
+import React, { useId } from 'react';
+import VerbStrip from './VerbStrip';
+import Sentence from './Sentence';
+import AskTray from './AskTray';
+import type { UseHomeAsk } from '../../../hooks/useHomeAsk';
+import type { JumpKind, JumpResult } from '../../../hooks/useJumpResolver';
+
+/** Props for {@link AskCard}. */
+export interface AskCardProps {
+  /** The card's state and actions. */
+  ask: UseHomeAsk;
+  /** Name searches, by kind, for the slot pickers. */
+  searchers: Partial<Record<JumpKind, (query: string) => Promise<JumpResult[]>>>;
+  /** Whether Home is on screen. */
+  isActive: boolean;
+}
+
+/**
+ * Render the card.
+ *
+ * @param props - See {@link AskCardProps}.
+ */
+const AskCard: React.FC<AskCardProps> = ({ ask, searchers, isActive }) => {
+  const pickerId = useId();
+  const { state } = ask;
+  const running = state.run.status === 'running';
+
+  return (
+    <section
+      aria-label="Ask"
+      className="relative bg-white border border-neutral-200 rounded-md overflow-hidden"
+    >
+      <div aria-hidden="true" className="h-0.5 overflow-hidden">
+        {running && <div className="h-full w-[30%] bg-primary animate-scan" />}
+      </div>
+      <div className="px-(--sp-card) pt-2 pb-(--sp-card) space-y-3">
+        <VerbStrip
+          verbs={ask.verbs}
+          active={state.verb}
+          onPick={ask.pickVerb}
+          ready={ask.ready}
+          running={running}
+          cost={ask.cost}
+          onRun={ask.run}
+        />
+        <Sentence
+          verb={state.verb}
+          slots={state.slots}
+          activeSlot={state.activeSlot}
+          pickerId={pickerId}
+          disabled={running}
+          // A second tap closes the reader's own picker; a tap on one the page
+          // opened brings it into focus instead.
+          onToggleSlot={(slot) =>
+            ask.focusSlot(state.activeSlot === slot && state.pickerFocus ? null : slot)
+          }
+        />
+        {/* The quote of what Run will do — shown once there is a run to quote. */}
+        {ask.ready && <p className="text-xs text-neutral-600">{ask.cost}</p>}
+      </div>
+      <AskTray ask={ask} searchers={searchers} pickerId={pickerId} isActive={isActive} />
+    </section>
+  );
+};
+
+export default AskCard;

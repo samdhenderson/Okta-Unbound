@@ -39,7 +39,6 @@ import RulesSearchRow from './rules/RulesSearchRow';
 import RulesListActionBar, { type RulesPanel } from './rules/RulesListActionBar';
 import RuleDetailView from './rules/RuleDetailView';
 import { ruleIdentity } from './rules/ruleIdentity';
-import type { RulesListView } from '../listViewRequest';
 import RulesListPanel from './rules/RulesListPanel';
 import RuleDuplicatesView from './rules/RuleDuplicatesView';
 import { duplicatesMeta } from './rules/ruleMergeCopy';
@@ -120,14 +119,6 @@ interface RulesTabProps {
    */
   onExportRules?: () => void;
   /**
-   * A pre-filtered view requested from another tab (the Home card's "N paused").
-   * Applied once on arrival, then cleared via
-   * {@link RulesTabProps.onListViewConsumed}.
-   */
-  listView?: RulesListView | null;
-  /** Invoked once {@link RulesTabProps.listView} has been applied. */
-  onListViewConsumed?: () => void;
-  /**
    * Whether this is the selected top-level tab. The tab stays mounted while hidden, so
    * anything that means "on arrival" rather than "on mount" keys off this. Scroll is
    * not this component's concern — {@link sidepanel/components/TabPanel} preserves the
@@ -166,8 +157,6 @@ const RulesTab: React.FC<RulesTabProps> = ({
   onRuleSelected,
   onNavigateToGroup,
   onExportRules,
-  listView,
-  onListViewConsumed,
   isActive = true,
   scrollRootRef,
 }) => {
@@ -265,22 +254,6 @@ const RulesTab: React.FC<RulesTabProps> = ({
   useEffect(() => {
     if (isActive) void TabStateManager.markTabVisited('rules');
   }, [isActive]);
-
-  // A pre-filtered view requested from the Home card. It waits for the persisted-state
-  // restore so it beats any filter the last session left behind, and clears the search
-  // box: a stale query would silently subtract from the count the card just showed.
-  const listViewHandledRef = useRef<RulesListView | null>(null);
-  useEffect(() => {
-    if (!listView) {
-      listViewHandledRef.current = null;
-      return;
-    }
-    if (!restoreAttempted || listViewHandledRef.current === listView) return;
-    listViewHandledRef.current = listView;
-    setSearchQuery('');
-    setActiveFilter(listView);
-    onListViewConsumed?.();
-  }, [listView, restoreAttempted, onListViewConsumed]);
 
   // Persist rules + UI state whenever they change.
   useEffect(() => {

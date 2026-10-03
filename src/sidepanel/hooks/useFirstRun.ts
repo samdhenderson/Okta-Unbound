@@ -1,0 +1,102 @@
+/**
+ * @module sidepanel/hooks/useFirstRun
+ * @description What a new reader sees on Home, and the verbs that retire it:
+ * the concierge's typed greeting (ADR-0012), and its invitation to the user
+ * guide.
+ *
+ * Two flags, because they end differently. The greeting is something the panel
+ * does, so it is retired the moment it has played or been skipped. The
+ * invitation is a question put to the reader, so only their answer retires it
+ * — "Open the user guide" or "Dismiss" (`docs/guide.md`).
+ *
+ * Both are three-valued until their storage read lands: `unknown` is the honest
+ * answer for that window, and the concierge renders neither the show nor the
+ * invitation on a guess (`docs/claims.md`: absent is not zero).
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { openGuide as openGuideTab } from '../../shared/guide';
+import {
+  markGreetingPlayed,
+  readGreetingPlayed,
+  resetGreetingPlayed,
+} from '../../shared/storage/greetingStore';
+import {
+  markWelcomeSeen,
+  readWelcomeSeen,
+  resetWelcomeSeen,
+} from '../../shared/storage/welcomeStore';
+import { createLogger } from '../../shared/utils/logger';
+
+const log = createLogger('FirstRun');
+
+/** Whether the typed greeting is still to play. */
+export type GreetingState = 'unknown' | 'play' | 'played';
+
+/** Whether the guide invitation is still on offer. */
+export type InviteState = 'unknown' | 'open' | 'answered';
+
+/** What {@link useFirstRun} returns. */
+export interface FirstRun {
+  /** The typed greeting's state. */
+  greeting: GreetingState;
+  /** The guide invitation's state. */
+  invite: InviteState;
+  /** The show finished or was skipped: never play it again unasked. */
+  markPlayed: () => void;
+  /** The reader declined the invitation. */
+  dismissInvite: () => void;
+  /** Open the guide's welcome chapter in a new tab, answering the invitation. */
+  openGuide: () => void;
+  /** Play the greeting and offer the invitation again — the ⌘K command. */
+  replay: () => void;
+}
+
+/**
+ * Read both flags once on mount and expose the verbs that change them. Each
+ * verb moves local state in the same tick it starts its write; a failed write
+ * is logged by its store and the local state stands.
+ */
+export function useFirstRun(): FirstRun {
+  const [greeting, setGreeting] = useState<GreetingState>('unknown');
+  const [invite, setInvite] = useState<InviteState>('unknown');
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([readGreetingPlayed(), readWelcomeSeen()]).then(([played, seen]) => {
+      if (cancelled) return;
+      // A verb that ran before the read landed (a fast ⌘K replay) wins over it.
+      setGreeting((now) => (now === 'unknown' ? (played ? 'played' : 'play') : now));
+      setInvite((now) => (now === 'unknown' ? (seen ? 'answered' : 'open') : now));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const markPlayed = useCallback(() => {
+    setGreeting('played');
+    void markGreetingPlayed();
+  }, []);
+
+  const dismissInvite = useCallback(() => {
+    setInvite('answered');
+    void markWelcomeSeen();
+  }, []);
+
+  const openGuide = useCallback(() => {
+    setInvite('answered');
+    void markWelcomeSeen();
+    openGuideTab('welcome').catch((error: unknown) => {
+      log.error('Failed to open the guide', error);
+    });
+  }, []);
+
+  const replay = useCallback(() => {
+    setGreeting('play');
+    setInvite('open');
+    void resetGreetingPlayed();
+    void resetWelcomeSeen();
+  }, []);
+
+  return { greeting, invite, markPlayed, dismissInvite, openGuide, replay };
+}

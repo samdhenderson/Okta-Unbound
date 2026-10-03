@@ -19,6 +19,7 @@ restarts at **0001**, and the shelf is deliberately near-empty.
 | [0009](0009-a-write-with-no-prior-state.md)                         | A password change is recorded and refused an undo, because Okta returns no previous value to restore                          |
 | [0010](0010-a-subject-on-a-subjectless-rung.md)                     | A rule or group rung may hold one fetched subject — loaded whole, owned by the rung that asked, answered with its own verdict |
 | [0011](0011-user-guide-is-a-chrome-free-page-of-leaf-components.md) | The user guide is a chrome-free page of real leaf components fed static fixtures, not demo tabs against a facade seam         |
+| [0012](0012-the-concierge-greeting-is-the-one-decorative-motion.md) | The concierge's first-run greeting is the one place decorative motion is allowed — once, skippable, off under reduced motion  |
 
 ## What went wrong the first time
 

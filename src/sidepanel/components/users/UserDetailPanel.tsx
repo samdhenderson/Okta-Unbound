@@ -38,7 +38,7 @@ import type { MemberRuleAttribution } from '../../../shared/membership/memberRul
 import type { ProfileDisplayConfig } from '../../../shared/storage/profileDisplayStore';
 import type { UserAppAssignment } from '../../hooks/useOktaApi/userOperations';
 import type { AppsByGroupId } from '../../hooks/useUserApps';
-import type { UserDetailPane } from '../../hooks/useUserDetailPanes';
+import type { UserDetailPane } from './userDetailPane';
 import type { UserProfileEditing } from '../../hooks/useUsersTabProfileEdit';
 
 /** Props for {@link UserDetailPanel}. */

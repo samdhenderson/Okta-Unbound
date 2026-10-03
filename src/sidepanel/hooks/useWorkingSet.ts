@@ -35,6 +35,8 @@ export interface UseWorkingSetResult {
   togglePin: (ref: Omit<WorkingSetRef, 'lastSeenAt'>) => void;
   /** Drop an entity from both lists. */
   forget: (kind: WorkingSetKind, id: string) => void;
+  /** Put a released pin back at the position it held. */
+  restorePin: (ref: WorkingSetRef, index: number) => void;
 }
 
 /**
@@ -106,5 +108,20 @@ export function useWorkingSet(origin: string | null | undefined): UseWorkingSetR
     [origin],
   );
 
-  return { pinned: set.pinned, recent: set.recent, isReading, isPinned, togglePin, forget };
+  const restorePin = useCallback(
+    (ref: WorkingSetRef, index: number) => {
+      void workingSetStore.restorePin(origin, ref, index).then(setSet);
+    },
+    [origin],
+  );
+
+  return {
+    pinned: set.pinned,
+    recent: set.recent,
+    isReading,
+    isPinned,
+    togglePin,
+    forget,
+    restorePin,
+  };
 }

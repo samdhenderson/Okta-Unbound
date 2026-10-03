@@ -46,7 +46,7 @@ export type UserQualificationCheck =
   | { readonly kind: 'rule'; readonly rule: FormattedRule; readonly verdict: RuleUserVerdict }
   | {
       readonly kind: 'group';
-      readonly group: GroupSearchResult;
+      readonly group: QualificationGroup;
       readonly verdict: GroupUserVerdict;
     };
 
@@ -66,13 +66,21 @@ export interface UseUserQualificationReturn {
   /** Open the group picker. `undefined` with no tab — the verb is omitted. */
   openGroupPicker: (() => void) | undefined;
   pickRule: (rule: FormattedRule) => void;
+  /**
+   * Check the user against a group the reader did not pick here — a forwarded
+   * link that already names it. Takes only what the verdict reads.
+   */
+  checkGroup: (group: QualificationGroup) => void;
   /** Drop the check. */
   clear: () => void;
 }
 
+/** The fields of a group a membership check reads: identity, a name to show, and its type. */
+export type QualificationGroup = Pick<GroupSearchResult, 'id' | 'name' | 'type'>;
+
 type Picked =
   | { readonly userId: string; readonly target: { kind: 'rule'; rule: FormattedRule } }
-  | { readonly userId: string; readonly target: { kind: 'group'; group: GroupSearchResult } };
+  | { readonly userId: string; readonly target: { kind: 'group'; group: QualificationGroup } };
 
 /** Hook behind `UserQualificationSurface` and the strip's two check verbs. */
 export function useUserQualification({
@@ -98,7 +106,7 @@ export function useUserQualification({
   );
 
   const onPickGroup = useCallback(
-    (group: GroupSearchResult) => {
+    (group: QualificationGroup) => {
       if (user) setHeld({ userId: user.id, target: { kind: 'group', group } });
     },
     [user],
@@ -164,6 +172,7 @@ export function useUserQualification({
     openRulePicker: user && rules.status === 'available' ? openRule : undefined,
     openGroupPicker: user && targetTabId !== null ? groupPicker.open : undefined,
     pickRule,
+    checkGroup: onPickGroup,
     clear,
   };
 }

@@ -34,12 +34,24 @@ export const PINNED_LIMIT = 20;
 /** How long a recently-viewed entry survives without being seen again (14 days). */
 export const RECENT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** The entity kinds the working set can hold — the two with a detail rung. */
-export type WorkingSetKind = 'group' | 'user';
+/**
+ * The entity kinds the working set can hold — every kind the side panel can
+ * open by id. Groups, users and rules open their detail rung; an app opens the
+ * Apps list narrowed to it, since apps have no detail rung.
+ */
+export type WorkingSetKind = 'group' | 'user' | 'app' | 'rule';
+
+/** Every {@link WorkingSetKind}, for validating what is read back from disk. */
+const WORKING_SET_KINDS: ReadonlySet<string> = new Set<WorkingSetKind>([
+  'group',
+  'user',
+  'app',
+  'rule',
+]);
 
 /** One remembered entity. */
 export interface WorkingSetRef {
-  /** Which detail rung opens it. */
+  /** Which tab opens it. See {@link WorkingSetKind}. */
   kind: WorkingSetKind;
   /** Okta id — the identity of the row. */
   id: string;
@@ -62,7 +74,15 @@ export interface WorkingSet {
   recent: WorkingSetRef[];
 }
 
-/** The persisted file: one working set per org origin. */
+/**
+ * The persisted file: one working set per org origin.
+ *
+ * Widening {@link WorkingSetKind} is a compatible change and keeps `version: 1`:
+ * an older build's `isRef` drops the kinds it does not know and keeps the rest.
+ * A version bump is reserved for a change of shape, because an older build's
+ * {@link normalizeFile} discards a file whose version it does not recognise —
+ * every pin, not just the new kinds.
+ */
 interface WorkingSetFile {
   version: 1;
   origins: Record<string, WorkingSet>;
@@ -76,7 +96,8 @@ function isRef(value: unknown): value is WorkingSetRef {
   if (!value || typeof value !== 'object') return false;
   const ref = value as Partial<WorkingSetRef>;
   return (
-    (ref.kind === 'group' || ref.kind === 'user') &&
+    typeof ref.kind === 'string' &&
+    WORKING_SET_KINDS.has(ref.kind) &&
     typeof ref.id === 'string' &&
     ref.id.length > 0 &&
     typeof ref.name === 'string' &&
@@ -183,6 +204,34 @@ export function applyUnpin(set: WorkingSet, ref: { kind: WorkingSetKind; id: str
 }
 
 /**
+ * Put a pin back where it was — what an Undo after an unpin does. The entry is
+ * restored whole (its name, pane and timestamp), so the undone pin is the pin
+ * the reader had, not a fresh one appended at the end.
+ *
+ * @param set - The current set.
+ * @param ref - The pin as it was before it was released.
+ * @param index - Its position in `pinned` before it was released; clamped to
+ * the current length.
+ * @returns A new set with the pin back in place; unchanged when it is already
+ * pinned again or the set is at {@link PINNED_LIMIT}.
+ */
+export function applyRestore(set: WorkingSet, ref: WorkingSetRef, index: number): WorkingSet {
+  // Held to the same shape a read accepts: the file is never written with an entry
+  // that the next read would drop.
+  if (!isRef(ref) || !Number.isInteger(index)) return set;
+  if (set.pinned.some((entry) => same(entry, ref))) return set;
+  if (set.pinned.length >= PINNED_LIMIT) {
+    log.warn('Pin limit reached', { code: 'working_set_pin_limit', limit: PINNED_LIMIT });
+    return set;
+  }
+  const at = Math.max(0, Math.min(index, set.pinned.length));
+  return {
+    pinned: [...set.pinned.slice(0, at), ref, ...set.pinned.slice(at)],
+    recent: set.recent.filter((entry) => !same(entry, ref)),
+  };
+}
+
+/**
  * `chrome.storage.local`-backed working set. Prefer the {@link workingSetStore}
  * singleton over constructing new instances.
  */
@@ -278,6 +327,23 @@ class WorkingSetStore {
           : applyPin(set, { ...ref, lastSeenAt: now }),
       now,
     );
+  }
+
+  /**
+   * Put a released pin back where it was. See {@link applyRestore}.
+   *
+   * @param origin - Okta org origin.
+   * @param ref - The pin as it was.
+   * @param index - Its position before it was released.
+   * @returns The org's updated set.
+   */
+  async restorePin(
+    origin: string | null | undefined,
+    ref: WorkingSetRef,
+    index: number,
+    now = Date.now(),
+  ): Promise<WorkingSet> {
+    return this.update(origin, (set) => applyRestore(set, ref, index), now);
   }
 
   /**

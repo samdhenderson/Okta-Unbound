@@ -150,6 +150,23 @@
    */
   --ease-glide: cubic-bezier(0.3, 1.12, 0.5, 1);
 
+  /*
+   * Home's arrival vocabulary (ADR-0012). The step between consecutive items of a
+   * cascade — a typed character, a word in a sentence, a card in a stack. Applied through a `--i`
+   * index the call site sets inline, so the delay is `--i × step` and no class
+   * per position is needed. Zeroed under reduced motion (see the blocks at the
+   * end of this file): a delay is latency, and the blanket rule leaves it alone.
+   */
+  --stagger-char: 17ms; /* one typed character of a sentence */
+  --stagger-word: 40ms; /* one typed character of a headline; one risen word */
+  --stagger-card: 130ms; /* one card of a stack */
+  /*
+   * One period of a presence loop — the concierge orb's breath. Not an arrival:
+   * a continuous loop's length is how calm it reads, so it sits apart from the
+   * scale above like `--dur-hover-intent` does. ADR-0012 bounds where it may run.
+   */
+  --dur-presence: 2400ms;
+
   /* Keyframe-driven animation primitives */
   --animate-rise-in: rise-in var(--dur-move) var(--ease-entrance) both;
   --animate-collapse-out: collapse-out var(--dur-quick) var(--ease-exit) both;
@@ -181,6 +198,22 @@
   --animate-push-in: push-in var(--dur-travel) var(--ease-standard) backwards;
   --animate-pop-in: pop-in var(--dur-travel) var(--ease-standard) backwards;
   --animate-skeleton-sweep: skeleton-sweep 1.4s linear infinite;
+
+  /*
+   * Home's primitives (ADR-0012). Every one-shot here ends at its element's own
+   * resting values, so each fills `backwards` for the same reason push-in does:
+   * a forwards fill keeps the element a stacking context for no visual gain.
+   * The backwards half is what lets a staggered item sit hidden through its delay.
+   */
+  --animate-word-rise: word-rise var(--dur-tell) var(--ease-entrance) backwards;
+  --animate-assemble: assemble var(--dur-tell) var(--ease-entrance) backwards;
+  --animate-pop: pop var(--dur-tell) var(--ease-affirm) backwards;
+  --animate-draw: draw var(--dur-travel) var(--ease-standard) backwards;
+  /* Loops. The caret blinks on a whole number of `--dur-tell`s; scan is live state. */
+  --animate-caret: caret calc(var(--dur-tell) * 2) steps(1) infinite;
+  --animate-scan: scan calc(var(--dur-tell) * 2) var(--ease-standard) infinite;
+  --animate-orb-breathe: orb-breathe var(--dur-presence) var(--ease-standard) infinite;
+  --animate-orb-halo: orb-halo var(--dur-presence) var(--ease-exit) infinite;
 
   /*
    * Scroll-progress geometry for `.dock-band` (see `@layer components`). Not
@@ -381,6 +414,86 @@
     }
     to {
       background-position: -200% 0;
+    }
+  }
+
+  @keyframes word-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  @keyframes assemble {
+    from {
+      opacity: 0;
+      transform: translateY(28px) scale(0.97);
+      filter: blur(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  /* The overshoot comes from `--ease-affirm`, not from a third keyframe. */
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.55);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Pair with `origin-left`: a connector draws from the node it leaves. */
+  @keyframes draw {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes scan {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(330%);
+    }
+  }
+
+  @keyframes orb-breathe {
+    50% {
+      transform: scale(0.82);
+    }
+  }
+
+  @keyframes orb-halo {
+    from {
+      opacity: 0.9;
+      transform: scale(0.45);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.25);
     }
   }
 }
@@ -729,6 +842,45 @@
   }
 
   /*
+   * Cascades for Home (ADR-0012). The call site sets `--i` inline on each item —
+   * `style={{ '--i': index }}` — and picks the step by class. A wrapper-free
+   * index rather than `:nth-child`, because a sentence's words and a stack's
+   * cards are not always siblings of one parent.
+   */
+  .word-rise {
+    animation: var(--animate-word-rise);
+    animation-delay: calc(var(--i, 0) * var(--stagger-word));
+  }
+
+  .assemble {
+    animation: var(--animate-assemble);
+    animation-delay: calc(var(--i, 0) * var(--stagger-card));
+  }
+
+  /*
+   * A label that opens sideways — the active verb's name, the selected pin's.
+   * The horizontal sibling of `.disclose`: it transitions `max-width` so the row
+   * re-flows smoothly instead of jumping (rule 4). `--unfurl-max` is the widest
+   * the label may grow; the call site sets it when the default is wrong.
+   */
+  .unfurl {
+    display: inline-block;
+    overflow: hidden;
+    white-space: nowrap;
+    vertical-align: bottom;
+    max-width: var(--unfurl-max, 140px);
+    opacity: 1;
+    transition:
+      max-width var(--dur-travel) var(--ease-affirm),
+      opacity var(--dur-quick) var(--ease-standard);
+  }
+
+  .unfurl[data-open='false'] {
+    max-width: 0;
+    opacity: 0;
+  }
+
+  /*
    * The docking band — the sticky action strip merging into the page header as
    * the rung scrolls (ADR-0032). At rest it is a rounded card inset in the page
    * gutter; at full merge it has bled edge to edge, dropped its radius and its
@@ -974,6 +1126,11 @@
   .dock-band::before {
     animation-name: none !important;
   }
+
+  .word-rise,
+  .assemble {
+    animation-delay: 0ms !important;
+  }
 }
 
 [data-motion='off'] *:not(.motion-exempt, .motion-exempt *),
@@ -987,4 +1144,9 @@
 
 [data-motion='off'] .dock-band::before {
   animation-name: none !important;
+}
+
+[data-motion='off'] .word-rise,
+[data-motion='off'] .assemble {
+  animation-delay: 0ms !important;
 }

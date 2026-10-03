@@ -58,6 +58,7 @@ import {
 import GroupPickerModal from './qualification/GroupPickerModal';
 import RulePickerModal from './qualification/RulePickerModal';
 import { useUsersTabState } from '../hooks/useUsersTabState';
+import type { UserDestination } from '../contexts/NavigationContext';
 
 interface UsersTabProps {
   /** Chrome tab id of the connected Okta tab; required for all user/group API calls. */
@@ -69,6 +70,8 @@ interface UsersTabProps {
    * memberships, then calls {@link UsersTabProps.onUserSelected} to clear the request.
    */
   selectedUserId?: string | null;
+  /** Where inside that user to land, when the request named somewhere. */
+  selectedUserDestination?: UserDestination;
   /** Invoked once {@link UsersTabProps.selectedUserId} has been consumed. */
   onUserSelected?: () => void;
   /**
@@ -88,6 +91,7 @@ const UsersTab: React.FC<UsersTabProps> = ({
   targetTabId,
   currentGroupId,
   selectedUserId,
+  selectedUserDestination,
   onUserSelected,
   isActive = true,
 }) => {
@@ -95,6 +99,7 @@ const UsersTab: React.FC<UsersTabProps> = ({
   const state = useUsersTabState({
     targetTabId,
     selectedUserId,
+    selectedUserDestination,
     onUserSelected,
     isActive,
     compareViewRef,
@@ -270,6 +275,7 @@ const UsersTab: React.FC<UsersTabProps> = ({
                   targetTabId={targetTabId}
                   onGroupsChanged={state.refreshSelectedUserMemberships}
                   onContextUserUpdated={state.applySelectedUserUpdate}
+                  presetComparedUserId={state.comparePreset}
                 />
               </div>
             )}

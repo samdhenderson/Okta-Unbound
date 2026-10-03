@@ -29,8 +29,8 @@ import type { SelectionTarget } from '../export/types';
 import type { EntityExport, ExportColumn, EntityContextOption } from '../export/types';
 import type { ExportApiDeps } from '../export/types.deps';
 import type { OrgSnapshotView } from '../export/snapshot';
-import type { CountResolution, OrgFigureStatus } from '../components/home/orgFigures';
 import { createLogger } from '../../shared/utils/logger';
+import { type CountResolution, type OrgFigureStatus } from '../export/countResolution';
 
 const log = createLogger('useExportTab');
 

@@ -56,7 +56,16 @@ export type VerbPath = 'convert' | 'write' | 'read';
  * reads app assignments, and a reader deciding whether to spend them is entitled
  * to know which.
  */
-export type WalkKind = 'membership' | 'app-assignment' | 'group-rule';
+export type WalkKind =
+  | 'membership'
+  | 'app-assignment'
+  | 'group-rule'
+  /** One user's group list. Ask's Compare and Access read it. */
+  | 'user-membership'
+  /** One app's group assignments. Ask's Access reads it. */
+  | 'app-group-assignment'
+  /** A user search across the org. Ask's Find and Build read it. */
+  | 'user-search';
 
 /** One kind of paginated walk, and how many of them a run performs. */
 export interface VerbWalk {

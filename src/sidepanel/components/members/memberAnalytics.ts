@@ -849,23 +849,43 @@ export function nearDuplicateValues(labels: Iterable<string>): string[] {
 }
 
 /** Which of the three ranking signals an {@link AttributeSignal} reports. */
-export type AttributeSignalKind = 'drift' | 'tail' | 'rule';
+export type AttributeSignalKind = AttributeSignal['kind'];
+
+/** The fields every {@link AttributeSignal} carries, whatever its kind. */
+interface AttributeSignalBase {
+  /** This signal's contribution to the attribute's score. */
+  weight: number;
+  /** Badge text — a self-contained phrase, derived from the evidence. */
+  label: string;
+  /** The longer sentence, for the badge's tooltip, derived from the evidence. */
+  description: string;
+}
 
 /**
- * One reason an attribute ranks where it does, in a form a badge can render.
+ * One reason an attribute ranks where it does. Each kind carries the evidence it
+ * was raised on, so a surface that words it differently (Home's Ask answer, a
+ * badge) derives its copy from the same numbers instead of parsing `label`.
  * `label` is a phrase, never a bare number, so a collapsed card still explains
  * its own position; colour is never the only carrier.
  */
-export interface AttributeSignal {
-  /** Which signal this is. Mapped to a badge variant at the call site. */
-  kind: AttributeSignalKind;
-  /** This signal's contribution to the attribute's score. */
-  weight: number;
-  /** Badge text — a self-contained phrase. */
-  label: string;
-  /** The longer sentence, for the badge's tooltip. */
-  description: string;
-}
+export type AttributeSignal =
+  | (AttributeSignalBase & {
+      kind: 'drift';
+      /** The colliding spellings, grouped by collision, in first-seen order. */
+      driftValues: string[];
+    })
+  | (AttributeSignalBase & {
+      kind: 'tail';
+      /** Members holding a value the summary folded into `Other`. */
+      tailCount: number;
+      /** The roster size the share is taken over. */
+      total: number;
+    })
+  | (AttributeSignalBase & {
+      kind: 'rule';
+      /** How many feeding rules read the attribute. */
+      ruleCount: number;
+    });
 
 /**
  * How many members sit in the values a summary folded into its aggregated
@@ -911,8 +931,9 @@ export function attributeSignals(summary: AttributeSummary, ruleCount: number): 
     signals.push({
       kind: 'drift',
       weight: DRIFT_WEIGHT,
+      driftValues: drift,
       label: `${drift.length} near-duplicate values`,
-      description: `${drift.join(', ')} — these differ only in case or spacing, so they are almost certainly one value entered more than one way.`,
+      description: `${drift.join(', ')} — these differ only in case or spacing.`,
     });
   }
 
@@ -922,6 +943,8 @@ export function attributeSignals(summary: AttributeSummary, ruleCount: number): 
     signals.push({
       kind: 'tail',
       weight: TAIL_WEIGHT,
+      tailCount,
+      total: summary.total,
       label: `${Math.round(tailShare)}% hidden in the tail`,
       description: `${tailCount.toLocaleString()} of ${summary.total.toLocaleString()} members hold a value this card does not name. Open it to see them.`,
     });
@@ -931,6 +954,7 @@ export function attributeSignals(summary: AttributeSummary, ruleCount: number): 
     signals.push({
       kind: 'rule',
       weight: RULE_WEIGHT,
+      ruleCount,
       label: ruleCount === 1 ? 'A rule depends on it' : `${ruleCount} rules depend on it`,
       description: 'A feeding rule reads this attribute, so how it is spelled grants access today.',
     });

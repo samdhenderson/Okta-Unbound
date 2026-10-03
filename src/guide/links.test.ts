@@ -12,7 +12,6 @@ import {
   EXTERNAL_LINK_PROPS,
   GITHUB_ISSUES_URL,
   chapterIssueUrl,
-  homeReportIssueUrl,
   newIssueUrl,
 } from './links';
 
@@ -34,12 +33,6 @@ describe('chapterIssueUrl', () => {
   it('names the chapter in the title', () => {
     const rules = chapterById('rules');
     expect(titleOf(chapterIssueUrl(rules))).toBe('Rules: ');
-  });
-});
-
-describe('homeReportIssueUrl', () => {
-  it('asks for a Home report idea', () => {
-    expect(titleOf(homeReportIssueUrl())).toBe('Home report idea: ');
   });
 });
 

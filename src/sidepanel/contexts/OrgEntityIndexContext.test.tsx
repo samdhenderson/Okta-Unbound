@@ -74,15 +74,20 @@ async function renderShell({ enabled = true }: { enabled?: boolean } = {}) {
           isActive
           targetTabId={1}
           oktaOrigin={ORIGIN}
-          onOpenListView={vi.fn()}
-          onOpenTab={vi.fn()}
-          onScanGroupMfa={vi.fn()}
+          firstRun={{
+            greeting: 'played',
+            invite: 'answered',
+            markPlayed: vi.fn(),
+            dismissInvite: vi.fn(),
+            openGuide: vi.fn(),
+            replay: vi.fn(),
+          }}
         />
         <CommandPalette
           isOpen={false}
           onClose={vi.fn()}
           onOpenGuide={vi.fn()}
-          onShowWelcome={vi.fn()}
+          onReplayWelcome={vi.fn()}
           activeTab="home"
           onSelect={vi.fn()}
           targetTabId={1}

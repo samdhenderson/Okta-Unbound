@@ -321,7 +321,7 @@ export const DORMANT_ANCHOR_MAX_AGE_DAYS = 30;
 
 /**
  * What the dormant report says instead of a number when it has never had an
- * anchor at all. Shaped like `home/orgFigures`'s unread-collection sentences.
+ * anchor at all. Shaped like `countResolution`'s unread-collection sentences.
  */
 export const DORMANT_ANCHOR_UNREAD_NOTE =
   'Needs a complete read of your groups, which has not finished yet.';

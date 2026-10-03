@@ -40,7 +40,6 @@ import { useOrgSnapshot } from '../cache/useOrgSnapshot';
 import { splitShardedId } from '../../shared/snapshot/types';
 import { useRungSelection } from '../selection/useRungSelection';
 import type { OktaAppGroupAssignment } from '../../shared/schemas/okta';
-import type { AppsListView } from '../listViewRequest';
 
 /** Props for {@link AppsTab}. */
 export interface AppsTabProps {
@@ -53,14 +52,6 @@ export interface AppsTabProps {
    * so the inventory auto-load is deferred until it is shown. Defaults to `true`.
    */
   isActive?: boolean;
-  /**
-   * A pre-filtered view requested from another tab (the Home card's app
-   * sub-counts). Applied once on arrival, then cleared via
-   * {@link AppsTabProps.onListViewConsumed}.
-   */
-  listView?: AppsListView | null;
-  /** Invoked once {@link AppsTabProps.listView} has been applied. */
-  onListViewConsumed?: () => void;
   /**
    * A single app to arrive at, deep-linked from elsewhere in the panel. This tab has
    * no detail rung, so arriving at an app means arriving with the list filtered to
@@ -80,8 +71,6 @@ const AppsTab: React.FC<AppsTabProps> = ({
   targetTabId,
   oktaOrigin,
   isActive = true,
-  listView,
-  onListViewConsumed,
   selectedAppId,
   onAppSelected,
 }) => {
@@ -178,24 +167,6 @@ const AppsTab: React.FC<AppsTabProps> = ({
       );
     }
   }, [replaceSelection, filteredApps]);
-
-  // A pre-filtered view requested from the Home card. Both axes are set on every
-  // request — the one the card asked for, and the other back to "All" — so arriving
-  // here shows exactly the population the figure counted. The search box is cleared
-  // for the same reason.
-  const listViewHandledRef = useRef<AppsListView | null>(null);
-  useEffect(() => {
-    if (!listView) {
-      listViewHandledRef.current = null;
-      return;
-    }
-    if (listViewHandledRef.current === listView) return;
-    listViewHandledRef.current = listView;
-    setSearchQuery('');
-    setStatusFilter(listView === 'inactive' ? 'INACTIVE' : '');
-    setGroupsFilter(listView === 'pushes-nothing' ? 'no-groups' : '');
-    onListViewConsumed?.();
-  }, [listView, onListViewConsumed]);
 
   // Arriving at one app: filter the inventory down to it, clearing the other axes.
   // Keyed on the app's *label*, not its id, so the filter the reader lands on is one

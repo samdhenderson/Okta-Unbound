@@ -41,6 +41,19 @@ not legacy debt.
 | `--dur-travel`  | 320ms | panel-crossing — drawer, view push/pop                       |
 | `--dur-tell`    | 500ms | deliberately noticeable — count-up, success flash, progress  |
 
+Four more durations sit outside the arrival scale, each for a stated reason:
+
+| Token            | Value  | What it is                                                                                                                        |
+| ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `--stagger-char` | 17ms   | one typed character of a sentence (the greeting's second line)                                                                    |
+| `--stagger-word` | 40ms   | one typed character of a headline; the step between risen words                                                                   |
+| `--stagger-card` | 130ms  | the step between cards in an assembling stack                                                                                     |
+| `--dur-presence` | 2400ms | one period of the concierge orb's loop — only there ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)) |
+
+A stagger is a **step**, not a duration: the call site sets `--i` on each item and
+the delay is `--i × step`. Both cascade classes zero their delay under reduced
+motion, because the blanket rule shortens durations but leaves a delay standing.
+
 ## Easings
 
 | Token             | Curve                             | Use for                                               |
@@ -82,7 +95,9 @@ not get to borrow its permission.
 ## Four rules
 
 1. **Motion explains causality, never decorates.** If an animation isn't telling
-   the user something happened, it shouldn't exist.
+   the user something happened, it shouldn't exist. There is exactly one named
+   exception — the concierge's first-run greeting, once, skippable
+   ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)).
 2. **Distance sets duration, not importance.** A small chevron rotation is quick
    regardless of how much you care about it; a panel crossing the whole width of
    the side panel takes longer because it travels further, not because it matters
@@ -117,6 +132,40 @@ That is a paint-order fix, not a motion choice — a forwards fill on a rung wra
 keeps its element a stacking context and traps the sticky bands inside it. The full
 account, and how to check a new rung-level animation for the same trap, is in
 [motion-recipes.md](./motion-recipes.md#the-sticky-stack).
+
+### Home's primitives
+
+Added for the Home tab's concierge, Ask and Pinned. Every one-shot fills
+`backwards`: it ends at the element's resting values, so a forwards fill would
+only buy the stacking-context trap, and the backwards half is what keeps a
+staggered item hidden through its delay.
+
+| Primitive | Class                                     | Duration / easing                  | Use for                                                         |
+| --------- | ----------------------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| Word rise | `.word-rise` + `--i`                      | `--dur-tell` / `--ease-entrance`   | a sentence re-forming, an answer headline, a name being written |
+| Assemble  | `.assemble` + `--i`                       | `--dur-tell` / `--ease-entrance`   | page bands and greeting cards arriving as a set                 |
+| Pop       | `animate-pop`                             | `--dur-tell` / `--ease-affirm`     | a slot filling, an avatar or badge landing — confirmation only  |
+| Draw      | `animate-draw` + `origin-left`            | `--dur-travel` / `--ease-standard` | a connector between two nodes of a path                         |
+| Unfurl    | `.unfurl` + `data-open`                   | `--dur-travel` / `--ease-affirm`   | a label opening sideways — the active verb, the selected pin    |
+| Caret     | `animate-caret`                           | `2 × --dur-tell`, stepped, looping | the typing caret                                                |
+| Scan      | `animate-scan` + `.motion-exempt`         | `2 × --dur-tell`, looping          | a running question's progress track — live state, so exempt     |
+| Orb       | `animate-orb-breathe`, `animate-orb-halo` | `--dur-presence`, looping          | the concierge orb, and nowhere else (ADR-0012)                  |
+
+`.unfurl` is `.disclose` turned sideways: it transitions `max-width` (capped by
+`--unfurl-max`, default 140px) so a row re-flows instead of jumping.
+
+Two pieces of JavaScript drive motion the CSS cannot, and both read their timing
+from the scale through [`sidepanel/theme/motion`](../src/sidepanel/theme/motion.ts)
+rather than writing it down:
+
+- **[`useTypewriter`](../src/sidepanel/hooks/useTypewriter.ts)** — a character
+  clock for the first-run greeting only. The caller renders the full string in an
+  `sr-only` span and the typed slice `aria-hidden`, so a screen reader hears the
+  sentence once. `skip()` is wired to Escape and a tap.
+- **[`useFly`](../src/sidepanel/hooks/useFly.ts)** — a Web Animations API flight
+  of a cloned, `aria-hidden` ghost portalled to `body`, so no transform ever lands
+  between sticky bands. It is skipped, and the destination simply pops, under
+  reduced motion or when either end is out of view.
 
 Two related, non-`animate-*` primitives in `@layer components`:
 
@@ -208,6 +257,10 @@ A blanket rule in `@layer components`, with an opt-in exemption:
   drives them, so `.dock-band::before` gets its own `animation-name: none`
   override in both blocks — see
   [motion-recipes.md](./motion-recipes.md#four-things-to-know-before-adding-another-one).
+- **The block leaves `animation-delay` alone**, so a staggered cascade would still
+  wait out its steps before popping in. `.word-rise` and `.assemble` zero their own
+  delay in both blocks; `.rise-in-stagger`'s eight-step cap keeps its worst case
+  short enough that it does not.
 - **The block is duplicated verbatim under `[data-motion='off'] *…`**, not combined
   with the media query: CSS cannot `OR` a media feature with an attribute selector in
   one rule, and routing both through a shared `var()` would zero every duration by

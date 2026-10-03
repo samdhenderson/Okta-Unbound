@@ -1,35 +1,42 @@
 /**
  * @module sidepanel/components/HomeTab
- * @description The side panel's first tab: a jump bar over the org.
+ * @description The side panel's first tab: what the reader can learn about the
+ * page they are on, and the org around it.
  *
- * The reader says what they want, and every fact on the tab either arrives free,
- * arrives in one list request, or is a button. This component composes and does not
- * fetch: it owns the wiring (which searchers exist, where a result goes) and
- * delegates behaviour to {@link module:sidepanel/hooks/useJumpResolver} and the
- * request cost to the shell's
- * {@link module:sidepanel/contexts/OrgEntityIndexContext}, which the ⌘K palette
- * reads too.
+ * Four bands, top to bottom:
+ * - **Concierge** — a greeting, where the reader is, and three questions about
+ *   it; for a new reader, the invitation to the guide
+ *   ({@link module:sidepanel/hooks/useConcierge}).
+ * - **Search** — the jump bar over the org
+ *   ({@link module:sidepanel/hooks/useJumpResolver}).
+ * - **Ask** — the sentence composer ({@link module:sidepanel/hooks/useHomeAsk}).
+ * - **Pinned** — the reader's pins, the selected one read and described
+ *   ({@link module:sidepanel/hooks/useHomePinned}).
  *
- * `searchers` is built from `canNavigateTo`, so this build searches exactly the kinds
- * it can open and the bar cannot return a row that does nothing when pressed. Ids are
- * exempt: a pasted id is always resolved, and an unreachable one still gets an
- * "Open in Okta" route.
- *
- * `useHomeReports` owns no sync ladder; `useOrgFigures` owns the single top-up Home
- * is allowed to spend per mount, and a second consumer would double it. Home has no
- * `PageHeader`: a header here could only say "Home", so the jump bar is the first
- * thing in the scroller.
+ * This component composes and does not fetch: it owns the wiring (which
+ * searchers exist, where a result or a card goes) and delegates the rest.
+ * `searchers` is built from `canNavigateTo`, so the jump bar searches exactly
+ * the kinds this build can open. Home has no `PageHeader`: a header here could
+ * only say "Home".
  */
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import JumpBar from './home/JumpBar';
-import WorkingSet from './home/WorkingSet';
-import OrgSnapshotCard from './home/OrgSnapshotCard';
-import ReportsCard from './home/ReportsCard';
+import PinnedCard from './home/pinned/PinnedCard';
 import GuideLinkRow from './home/GuideLinkRow';
+import AskCard from './home/ask/AskCard';
+import ConciergeGreeting from './home/concierge/ConciergeGreeting';
+import type { ConciergeCard } from '../ask/concierge';
+import { useConcierge } from '../hooks/useConcierge';
+import type { FirstRun } from '../hooks/useFirstRun';
+import { useHomeAsk } from '../hooks/useHomeAsk';
+import { useHomePinned } from '../hooks/useHomePinned';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import type { AskPrefill } from '../ask/then';
+import type { TabEntity } from '../hooks/useHoleCandidates';
+import type { EntityRef as AskEntityRef } from '../ask/slots';
 import { useOktaApi } from '../hooks/useOktaApi';
 import { useWorkingSet } from '../hooks/useWorkingSet';
-import { useOrgFigures } from '../hooks/useOrgFigures';
-import { useHomeReports } from '../hooks/useHomeReports';
+import { useSnapshotTopUp } from '../hooks/useSnapshotTopUp';
 import { useJumpResolver, type JumpResult } from '../hooks/useJumpResolver';
 import { useEntitySearchSources } from '../hooks/useEntitySearchSources';
 import { useStaggerReveal } from '../hooks/useStaggerReveal';
@@ -37,14 +44,14 @@ import { useEntityNavigation } from '../contexts/NavigationContext';
 import { useOrgEntityIndex } from '../contexts/OrgEntityIndexContext';
 import { navigationTarget } from './home/jumpDestinations';
 import type { WorkingSetRef } from '../../shared/storage/workingSetStore';
-import type { ListViewRequest, ListViewTab } from '../listViewRequest';
 import { openGuide } from '../../shared/guide';
 
 /** Props for {@link HomeTab}. */
 export interface HomeTabProps {
   /**
    * Whether this tab is the one on screen. Every tab stays mounted, so this gates
-   * the search and the snapshot sync: a hidden tab issues no Okta traffic.
+   * every read, the search and the snapshot top-up: a hidden tab issues no Okta
+   * traffic.
    */
   isActive: boolean;
   /** Browser tab hosting the Okta session; every request is routed to it. */
@@ -52,21 +59,17 @@ export interface HomeTabProps {
   /** Okta org origin, for deep links and for scoping the org snapshot. */
   oktaOrigin?: string | null;
   /**
-   * Open a list tab with one filter already applied: what the org card's
-   * sub-counts do. See {@link module:sidepanel/listViewRequest}.
+   * The entity the live Okta tab is on, as the shell detected it. The Ask card
+   * fills its own slot with it; a page no verb can take (a policy) fills
+   * nothing.
    */
-  onOpenListView: (request: ListViewRequest) => void;
-  /** Open a list tab unfiltered: what an org card headline does. */
-  onOpenTab: (tab: ListViewTab) => void;
+  tabEntity?: TabEntity | null;
   /**
-   * Open a group's Insights pane with its MFA-coverage scan armed and un-run:
-   * where the reports card's launcher sends a chosen group.
-   *
-   * A prop rather than a `navigateTo` call: the navigation context addresses
-   * *entities*, and which pane of a group's detail view a push lands on is not a
-   * property of the group. `App.tsx` owns that route.
+   * The first-run state the shell holds: whether the greeting's typed show is
+   * still to play, and whether the guide invitation is still open. The shell
+   * owns it because ⌘K replays both.
    */
-  onScanGroupMfa: (groupId: string) => void;
+  firstRun: FirstRun;
 }
 
 /**
@@ -78,13 +81,22 @@ export interface HomeTabProps {
  */
 const HOME_JUMP_KINDS = ['group', 'user'] as const;
 
+/** The kinds an Ask slot's picker searches. Module-level for the same reason. */
+const ASK_SLOT_KINDS = ['user', 'group', 'app'] as const;
+
+/** The live page as an Ask slot value, when a verb can take its kind. */
+function askPageEntity(tabEntity: TabEntity | null | undefined): AskEntityRef | null {
+  if (!tabEntity) return null;
+  const { kind, id, label } = tabEntity;
+  return kind === 'user' || kind === 'group' || kind === 'app' ? { kind, id, name: label } : null;
+}
+
 const HomeTab: React.FC<HomeTabProps> = ({
   isActive,
   targetTabId,
   oktaOrigin,
-  onOpenListView,
-  onOpenTab,
-  onScanGroupMfa,
+  tabEntity,
+  firstRun,
 }) => {
   const api = useOktaApi({ targetTabId, oktaOrigin });
   const nav = useEntityNavigation();
@@ -94,14 +106,8 @@ const HomeTab: React.FC<HomeTabProps> = ({
   // org traffic.
   const index = useOrgEntityIndex();
   const workingSet = useWorkingSet(oktaOrigin);
-  const orgFigures = useOrgFigures({
-    index,
-    enabled: isActive,
-    connected: targetTabId !== null,
-  });
-  // No `enabled` and no sync of its own: the report is a join over the rows
-  // `useOrgFigures` already mounted, and that hook owns the single top-up.
-  const { reports, groupChoices, groupChoicesStatus } = useHomeReports({ index });
+  const connected = targetTabId !== null;
+  useSnapshotTopUp({ index, enabled: isActive, connected });
 
   // Captured once, at mount: `autoFocus` applies on mount only and the tab is never
   // unmounted, so this cannot re-steal focus on a later return to Home. Gated on
@@ -112,7 +118,45 @@ const HomeTab: React.FC<HomeTabProps> = ({
 
   const jump = useJumpResolver({ index, searchers, fetchers, enabled: isActive });
 
-  // Holds the four cards until the stack scrolls into view, then cascades them on one
+  const { searchers: askSearchers } = useEntitySearchSources({ api, index, kinds: ASK_SLOT_KINDS });
+  const page = useMemo(() => askPageEntity(tabEntity), [tabEntity]);
+  const remembered = useMemo(
+    () => ({ pinned: workingSet.pinned, recent: workingSet.recent }),
+    [workingSet.pinned, workingSet.recent],
+  );
+  const ask = useHomeAsk({ isActive, targetTabId, oktaOrigin, page, remembered });
+  const pinned = useHomePinned({
+    api,
+    oktaOrigin,
+    workingSet,
+    enabled: isActive && connected,
+  });
+
+  // A pin's question lands in the Ask sentence, which may be scrolled out of view.
+  const askRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
+  const askFromPin = (prefill: AskPrefill) => {
+    ask.ask(prefill);
+    askRef.current?.scrollIntoView?.({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'nearest',
+    });
+  };
+
+  const concierge = useConcierge({
+    api,
+    oktaOrigin,
+    page,
+    connected,
+    isActive,
+    isPinned: workingSet.isPinned,
+  });
+  const chooseCard = (card: ConciergeCard) => {
+    if (card.kind === 'ask') askFromPin(card.ask);
+    else workingSet.togglePin(card.entity);
+  };
+
+  // Holds the bands until the stack scrolls into view, then cascades them on one
   // `--dur-travel` budget rather than letting each pop in on its own mount.
   const setStaggerRef = useStaggerReveal();
 
@@ -131,6 +175,19 @@ const HomeTab: React.FC<HomeTabProps> = ({
         data-testid="home-card-stack"
         className="w-full max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung) rise-in-stagger"
       >
+        {firstRun.greeting !== 'unknown' && (
+          <ConciergeGreeting
+            concierge={concierge}
+            connected={connected}
+            show={firstRun.greeting === 'play' && isActive}
+            onShowDone={firstRun.markPlayed}
+            invite={firstRun.invite === 'open'}
+            onOpenGuide={firstRun.openGuide}
+            onDismissInvite={firstRun.dismissInvite}
+            onChoose={chooseCard}
+          />
+        )}
+
         <JumpBar
           jump={jump}
           onSelect={handleSelect}
@@ -139,30 +196,15 @@ const HomeTab: React.FC<HomeTabProps> = ({
           autoFocus={autoFocus}
         />
 
-        <WorkingSet
-          pinned={workingSet.pinned}
-          recent={workingSet.recent}
+        <div ref={askRef}>
+          <AskCard ask={ask} searchers={askSearchers} isActive={isActive} />
+        </div>
+
+        <PinnedCard
+          pinned={pinned}
+          onAsk={askFromPin}
+          canOpen={(kind) => nav.canNavigateTo(kind)}
           onOpen={handleOpenEntry}
-          onUnpin={(entry) => workingSet.forget(entry.kind, entry.id)}
-          onForget={(entry) => workingSet.forget(entry.kind, entry.id)}
-        />
-
-        <OrgSnapshotCard
-          boxes={orgFigures.boxes}
-          readAt={orgFigures.readAt}
-          isRefreshing={orgFigures.isRefreshing}
-          onRefresh={orgFigures.refresh}
-          canRefresh={orgFigures.canRefresh}
-          onOpenTab={onOpenTab}
-          onOpenListView={onOpenListView}
-        />
-
-        <ReportsCard
-          reports={reports}
-          onOpenGroup={(id) => nav.navigateTo({ type: 'group', id })}
-          groupChoices={groupChoices}
-          groupChoicesStatus={groupChoicesStatus}
-          onScanGroupMfa={onScanGroupMfa}
         />
 
         <GuideLinkRow onOpenGuide={() => void openGuide('welcome')} />
