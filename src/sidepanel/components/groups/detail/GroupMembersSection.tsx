@@ -28,9 +28,10 @@
  * that it does is unverified, and the Admin Console reportedly writes a rule
  * exclusion instead. Neither sentence ships until one is confirmed.
  */
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { AlertMessage, Button, DetailSection, EmptyState, Modal, Skeleton } from '../../shared';
 import MemberExplorer from '../../members/MemberExplorer';
+import MemberList from '../../members/MemberList';
 import { toMemberSourceContext } from '../../members/memberSourceContext';
 import type { MemberCohort } from '../../members/useMemberCohort';
 import type { MemberFilter } from '../../members/memberAnalytics';
@@ -45,7 +46,7 @@ import type {
 import type { MemberSourceBreakdown } from '../../../../shared/membership/groupSource';
 import type { MemberSourceIndex } from '../../../../shared/membership/memberSourceIndex';
 import type { MemberRuleAttribution } from '../../../../shared/membership/memberRuleAttribution';
-import type { SourceStatus } from '../../../hooks/useGroupSource';
+import type { ProvisionalRoster, SourceStatus } from '../../../hooks/useGroupSource';
 import type { MemberWriteStatus } from './useGroupMembersSection';
 import { userDisplayName } from '../../../../shared/utils/userDisplay';
 
@@ -56,6 +57,9 @@ const READ_ONLY_REASON: Partial<Record<GroupSummary['type'], string>> = {
   BUILT_IN: "This is one of Okta's built-in groups — its membership is managed by Okta, not here.",
 };
 
+/** Rows revealed per "Load more" while the walk is still streaming (as MemberList). */
+const STREAM_PAGE = 50;
+
 /** Props for {@link GroupMembersSection}. */
 export interface GroupMembersSectionProps {
   /** Determines whether add/remove controls render at all — see the module doc. */
@@ -64,6 +68,12 @@ export interface GroupMembersSectionProps {
   memberCount: number;
   /** The roster, once the shared member analysis has populated it. */
   members: OktaUser[] | null;
+  /**
+   * Rows to paint while `status` is `'loading'` — the walk's pages so far, or the
+   * roster as last read while a walk refreshes it. See `useGroupSource`'s
+   * `provisionalRoster`. Absent or empty ⇒ the skeleton shows.
+   */
+  provisional?: ProvisionalRoster | null;
   /** Status of the shared member-source analysis this section reads from. */
   status: SourceStatus;
   /** Error message when that analysis failed. */
@@ -139,6 +149,7 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
   groupType,
   memberCount,
   members,
+  provisional,
   status,
   error,
   onAnalyze,
@@ -165,6 +176,8 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
 }) => {
   const hasMembers = memberCount > 0;
   const readOnlyReason = READ_ONLY_REASON[groupType];
+  const [streamVisible, setStreamVisible] = useState(STREAM_PAGE);
+  const revealMoreStreamed = useCallback(() => setStreamVisible((n) => n + STREAM_PAGE), []);
 
   const memberSource = useMemo(
     () => toMemberSourceContext(breakdown, memberSourceIndex),
@@ -211,6 +224,22 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
           {memberCount === 1 ? '' : 's'} once, then classifies each against the rules that assign
           into this group — one read for both.
         </p>
+      ) : status === 'loading' && provisional && provisional.members.length > 0 ? (
+        /* The walk's first pages, or the roster as last read while a walk
+           refreshes it. A plain list, not the explorer: its facets, meter and verbs
+           state whole-group facts these rows cannot back, and it offers no remove
+           until the current roster is in hand. */
+        <MemberList
+          members={provisional.members}
+          mfaResults={null}
+          mfaScanned={false}
+          visibleCount={streamVisible}
+          onLoadMore={revealMoreStreamed}
+          loadingMore={provisional.kind === 'streaming'}
+          expectedTotal={memberCount}
+          refreshingFrom={provisional.kind === 'stale' ? provisional.readAt : undefined}
+          oktaOrigin={oktaOrigin}
+        />
       ) : status === 'loading' ? (
         <Skeleton variant="row" size="md" count={4} label="Loading members…" />
       ) : status === 'error' ? (

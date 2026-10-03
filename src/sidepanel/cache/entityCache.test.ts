@@ -11,6 +11,7 @@ import {
   serializeKey,
   setEntry,
   subscribe,
+  type FetchFlight,
 } from './entityCache';
 
 describe('entityCache', () => {
@@ -43,6 +44,7 @@ describe('entityCache', () => {
         // The exact epoch is not what this case is about; `fetchedAt` has its own
         // cases below.
         fetchedAt: expect.any(Number),
+        complete: true,
       });
     });
 
@@ -264,6 +266,127 @@ describe('entityCache', () => {
       unsubscribe();
       setEntry('k', '2');
       expect(cb).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  /**
+   * A walk publishes the rows it has read through its flight. Subscribers repaint
+   * from them, but no read treats them as the answer.
+   */
+  describe('partial entries', () => {
+    /** A fetcher whose pages and completion the test body drives. */
+    function streamingFetcher<T>() {
+      let publish!: (data: T) => void;
+      let finish!: (data: T) => void;
+      let fail!: (err: unknown) => void;
+      const fetcher = vi.fn(
+        ({ setPartial }: FetchFlight<T>) =>
+          new Promise<T>((resolve, reject) => {
+            publish = setPartial;
+            finish = resolve;
+            fail = reject;
+          }),
+      );
+      return {
+        fetcher,
+        publish: (data: T) => publish(data),
+        finish: (data: T) => finish(data),
+        fail: (err: unknown) => fail(err),
+      };
+    }
+
+    /** Let the fetcher start: it runs a microtask after `getOrFetch`. */
+    const started = () => Promise.resolve();
+
+    it('shows a subscriber the first page before the last page resolves', async () => {
+      const walk = streamingFetcher<string[]>();
+      const seen: Array<{ data: string[]; complete: boolean } | null> = [];
+      subscribe('k', () => {
+        const entry = peekEntry<string[]>('k');
+        seen.push(entry && { data: entry.data, complete: entry.complete });
+      });
+
+      const pending = getOrFetch('k', walk.fetcher);
+      await started();
+      walk.publish(['u1']);
+
+      expect(seen).toEqual([{ data: ['u1'], complete: false }]);
+
+      walk.finish(['u1', 'u2']);
+      await expect(pending).resolves.toEqual(['u1', 'u2']);
+      expect(seen.at(-1)).toEqual({ data: ['u1', 'u2'], complete: true });
+    });
+
+    it('is never a hit: peek misses, and a second caller joins the flight', async () => {
+      const walk = streamingFetcher<string[]>();
+      const first = getOrFetch('k', walk.fetcher);
+      await started();
+      walk.publish(['u1']);
+
+      expect(peek('k')).toBeNull();
+      expect(peekEntry('k')).toMatchObject({ isFresh: false, complete: false });
+      expect(peekFetchedAt('k')).toBeNull();
+
+      const secondFetcher = vi.fn().mockResolvedValue(['other']);
+      const second = getOrFetch('k', secondFetcher);
+      walk.finish(['u1', 'u2']);
+
+      await expect(second).resolves.toEqual(['u1', 'u2']);
+      await expect(first).resolves.toEqual(['u1', 'u2']);
+      expect(secondFetcher).not.toHaveBeenCalled();
+      expect(walk.fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    it('is cleared by invalidate, and the superseded flight cannot write it back', async () => {
+      const walk = streamingFetcher<string[]>();
+      void getOrFetch('k', walk.fetcher);
+      await started();
+      walk.publish(['u1']);
+
+      invalidate('k');
+      expect(peekEntry('k')).toBeNull();
+
+      walk.publish(['u1', 'u2']);
+      expect(peekEntry('k')).toBeNull();
+    });
+
+    it('does not store the result of a flight invalidated mid-walk', async () => {
+      // A membership write invalidates the key and writes the post-write roster;
+      // a walk that started before the write must not paint over it.
+      const walk = streamingFetcher<string[]>();
+      const pending = getOrFetch('k', walk.fetcher);
+      await started();
+
+      invalidate('k');
+      setEntry('k', ['after-write']);
+      walk.finish(['before-write']);
+
+      await expect(pending).resolves.toEqual(['before-write']);
+      expect(peek('k')).toEqual(['after-write']);
+    });
+
+    it('is dropped when the walk fails, so no reader keeps a prefix', async () => {
+      const walk = streamingFetcher<string[]>();
+      const pending = getOrFetch('k', walk.fetcher);
+      await started();
+      walk.publish(['u1']);
+
+      walk.fail(new Error('page 2 failed'));
+      await expect(pending).rejects.toThrow('page 2 failed');
+      expect(peekEntry('k')).toBeNull();
+    });
+
+    it('never replaces a complete entry while it revalidates', async () => {
+      setEntry('k', ['u1', 'u2', 'u3']);
+      const walk = streamingFetcher<string[]>();
+      const pending = getOrFetch('k', walk.fetcher, { force: true });
+      await started();
+      walk.publish(['u1']);
+
+      expect(peekEntry('k')).toMatchObject({ data: ['u1', 'u2', 'u3'], complete: true });
+      walk.finish(['u1', 'u2']);
+      await pending;
+      expect(peek('k')).toEqual(['u1', 'u2']);
     });
   });
 });

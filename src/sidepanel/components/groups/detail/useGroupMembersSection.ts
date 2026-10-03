@@ -26,7 +26,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { GroupSummary, OktaUser } from '../../../../shared/types';
 import type { VerbApi } from '../../../selection/verbs/types';
-import { peek, setEntry } from '../../../cache/entityCache';
+import { peekEntry, setEntry } from '../../../cache/entityCache';
 import { cacheKeys } from '../../../cache/keys';
 import type { SourceStatus } from '../../../hooks/useGroupSource';
 import { createLogger } from '../../../../shared/utils/logger';
@@ -98,7 +98,12 @@ export function useGroupMembersSection(
     // linter's exhaustive-deps check honest about why it's listed.
     void cacheTick;
     if (memberStatus !== 'done') return null;
-    return peek<OktaUser[]>(cacheKeys.groupMembers(group.id)) ?? [];
+    // `peekEntry`, not `peek`: `peek` answers fresh entries only, so a roster that
+    // passes its TTL while the page is open would collapse to `[]` — "no members"
+    // — on the next re-read. A complete entry is the analyzed roster at any age;
+    // a revisit past the TTL re-walks before `memberStatus` returns to `'done'`.
+    const entry = peekEntry<OktaUser[]>(cacheKeys.groupMembers(group.id));
+    return entry?.complete ? entry.data : [];
   }, [group.id, memberStatus, cacheTick]);
 
   /**

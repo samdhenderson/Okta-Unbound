@@ -30,6 +30,30 @@
   basket behind `ContextBar`'s Selection count, [ADR-0005](adr/0005-session-chrome.md))
   all take this shape for exactly that reason.
 
+  `entityCache` holds two more shapes of entry than fresh and stale. A long walk
+  publishes the rows it has read through the `FetchFlight` its fetcher receives
+  (`setPartial`); that **partial** entry repaints subscribers page by page, but it
+  is never a hit — `peek` and `getOrFetch` miss on it, a second caller joins the
+  walk's flight, `peekEntry` reports `complete: false`, and `useEntityQuery`
+  serves nothing until the whole value lands. A partial write is a no-op once its
+  flight is invalidated or superseded, never shrinks a complete entry, and is
+  dropped if the walk fails. Only rows may render from it: a count, a verdict or a
+  verb's scope waits for the complete value ([claims.md](./claims.md)).
+
+  A flight invalidated part-way does not store its result: a membership write
+  invalidates the key and writes the post-write value, and a walk that began
+  before the write must not paint over it. The flight's callers still receive
+  the result, so a reader that needs the current value re-reads when the cache
+  holds something else (`useGroupSource`'s `readCurrentRoster`).
+
+  The group roster uses both. `useGroupSource.provisionalRoster` paints rows
+  before the source analysis can answer: on a revisit past the TTL, the stale
+  roster at once, labelled with when it was read and that it is refreshing; on a
+  cold read, each page as it lands. Either way no skeleton, no meter, no facets
+  and no verb until one walk lands the current set and the analysis runs once on
+  it. Anything that builds a record (an export, a comparison) never reads a stale value,
+  which is why `useGroupMembersCache` waits for the walk.
+
   A store that also has to **survive a reload** takes one further shape, and
   `shared/storage/workingSetStore` is the reference: one `chrome.storage.local`
   key holding a `{ version, origins }` envelope, a `normalizeFile()` that treats

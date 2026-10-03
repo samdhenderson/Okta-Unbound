@@ -110,6 +110,39 @@ describe('getAllGroupMembers rule attribution', () => {
 });
 
 /**
+ * `onPage` streams the roster: after each page the caller sees every member read
+ * so far, before the next page has been requested — what lets a list paint from
+ * page one instead of waiting for the whole walk.
+ */
+describe('getAllGroupMembers onPage', () => {
+  it('hands over the members read so far after each page, before the next request', async () => {
+    const page1 = '/api/v1/groups/00gFAKE1/users?limit=200&expand=group-rules';
+    const page2 = '/api/v1/groups/00gFAKE1/users?limit=200&after=cursor2&expand=group-rules';
+    const seen: string[][] = [];
+    const requestsAtEachPage: number[] = [];
+    const makeApiRequest = vi.fn(async (url: string): Promise<RequestResult> => {
+      const headers: Record<string, string> =
+        url === page1 ? { link: `<https://example.okta.com${page2}>; rel="next"` } : {};
+      const data = url === page1 ? [validMember] : [{ ...validMember, id: '00uFAKE2' }];
+      return { success: true, data, headers };
+    });
+    const { getAllGroupMembers } = createGroupMemberOperations(makeCore({ makeApiRequest }));
+
+    const members = await getAllGroupMembers('00gFAKE1', {
+      onPage: (soFar) => {
+        seen.push(soFar.map((m) => m.id));
+        requestsAtEachPage.push(makeApiRequest.mock.calls.length);
+      },
+    });
+
+    expect(seen).toEqual([['00uFAKE1'], ['00uFAKE1', '00uFAKE2']]);
+    // Page one is handed over while only one request has been made.
+    expect(requestsAtEachPage).toEqual([1, 2]);
+    expect(members.map((m) => m.id)).toEqual(['00uFAKE1', '00uFAKE2']);
+  });
+});
+
+/**
  * Every membership write reports its group id so the assembly point
  * (`useOktaApi`) can drop that group's cached member list — and, by the
  * `registerDerived` cascade, its derived member-source breakdown.

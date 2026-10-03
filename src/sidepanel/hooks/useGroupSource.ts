@@ -14,9 +14,14 @@
  *
  * `open` is a lifecycle event, not a refresh: it resets the member analysis along
  * with the rules. `refreshRules` reloads the rules half alone.
+ *
+ * The roster paints before the analysis can answer, as `provisionalRoster`: a
+ * revisited group whose cached roster is past its TTL shows that roster at once
+ * while one walk refreshes it, and a cold walk shows each page as it lands. The
+ * classification — every whole-group answer — runs once, on the fresh complete set.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GroupSummary, OktaUser } from '../../shared/types';
 import { useOktaApi } from './useOktaApi';
 import {
@@ -28,12 +33,40 @@ import {
   type MemberSourceIndex,
 } from '../../shared/membership/memberSourceIndex';
 import { writeMemberSource } from '../cache/memberSourceCache';
-import { getOrFetch } from '../cache/entityCache';
+import {
+  getOrFetch,
+  peekEntry,
+  subscribe,
+  type EntityFetcher,
+  type EntityKey,
+  type FetchFlight,
+} from '../cache/entityCache';
 import { cacheKeys } from '../cache/keys';
 import { createLogger } from '../../shared/utils/logger';
 import type { FormattedRule } from '../../shared/types';
 
 const log = createLogger('useGroupSource');
+
+/** Walks attempted before giving up on a roster that keeps changing under the read. */
+const MAX_ROSTER_READS = 3;
+
+/**
+ * Read the roster the cache now holds as current. A stale entry is a miss here,
+ * so it waits for the walk. A walk invalidated part-way (a membership write
+ * landed mid-read) returns a result the cache refused to store, because it may
+ * predate the write; that result is discarded and the roster is read again.
+ */
+async function readCurrentRoster(
+  key: EntityKey,
+  fetcher: EntityFetcher<OktaUser[]>,
+): Promise<OktaUser[]> {
+  for (let attempt = 0; attempt < MAX_ROSTER_READS; attempt++) {
+    const members = await getOrFetch<OktaUser[]>(key, fetcher);
+    const stored = peekEntry<OktaUser[]>(key);
+    if (stored?.complete && stored.data === members) return members;
+  }
+  throw new Error('The group membership changed while it was being read. Load it again.');
+}
 
 /** Async status of a load step. */
 export type SourceStatus = 'idle' | 'loading' | 'done' | 'error';
@@ -46,6 +79,17 @@ export type SourceStatus = 'idle' | 'loading' | 'done' | 'error';
  * group rung can show the rule itself rather than a name and a status.
  */
 export type FeedingRule = FormattedRule;
+
+/**
+ * Rows the Members tab may paint while the analysis is still `'loading'`. Never
+ * the current roster: a `streaming` set is a prefix of it, and a `stale` set is
+ * the roster as it stood at `readAt`, shown while one walk refreshes it. Nothing
+ * that states a fact about the whole group (a count, the source split, a verb's
+ * scope) may read either.
+ */
+export type ProvisionalRoster =
+  | { kind: 'streaming'; members: OktaUser[] }
+  | { kind: 'stale'; members: OktaUser[]; readAt: number };
 
 /** Return shape of {@link useGroupSource}. */
 export interface UseGroupSourceReturn {
@@ -68,6 +112,12 @@ export interface UseGroupSourceReturn {
    * per-user map.
    */
   memberSourceIndex: MemberSourceIndex | null;
+  /**
+   * Rows to paint while `memberStatus` is `'loading'` — see
+   * {@link ProvisionalRoster}. `null` when there is nothing yet, and always once
+   * the analysis settles.
+   */
+  provisionalRoster: ProvisionalRoster | null;
   /** Error message for whichever step failed. */
   error: string | null;
   /** Open the insight for a group and load its feeding rules. */
@@ -119,10 +169,21 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
   const [breakdown, setBreakdown] = useState<MemberSourceBreakdown | null>(null);
   const [memberSourceIndex, setMemberSourceIndex] = useState<MemberSourceIndex | null>(null);
   const [memberStatus, setMemberStatus] = useState<SourceStatus>('idle');
+  const [provisionalRoster, setProvisionalRoster] = useState<ProvisionalRoster | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Guards a stale async load (reopened for a different group) from writing state.
   const runIdRef = useRef(0);
+
+  /** Ends the current analysis's watch on the partial member entry, if one is open. */
+  const stopStreamRef = useRef<(() => void) | null>(null);
+  const stopStream = useCallback(() => {
+    stopStreamRef.current?.();
+    stopStreamRef.current = null;
+    setProvisionalRoster(null);
+  }, []);
+  // Unmounting mid-walk releases the watch; the walk itself finishes into the cache.
+  useEffect(() => () => stopStreamRef.current?.(), []);
 
   /**
    * The rules the last completed analysis classified against, kept so a roster
@@ -134,6 +195,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
   const open = useCallback(
     (nextGroup: GroupSummary) => {
       const runId = ++runIdRef.current;
+      stopStream();
       setGroup(nextGroup);
       setFeedingRules([]);
       setBreakdown(null);
@@ -155,7 +217,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
           setRulesStatus('error');
         });
     },
-    [getGroupRulesForGroup],
+    [getGroupRulesForGroup, stopStream],
   );
 
   /**
@@ -195,8 +257,34 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
   const analyzeMembers = useCallback(() => {
     if (!group) return;
     const runId = runIdRef.current;
+    const membersKey = cacheKeys.groupMembers(group.id);
     setMemberStatus('loading');
     setError(null);
+
+    // Watch the partial entry rather than this call's own `onPage`: a walk another
+    // surface already started is joined, not restarted, and its pages must paint
+    // here too. Only partial entries are shown — the complete set is the
+    // analysis's to hand over, with its classification beside it.
+    stopStream();
+    const showPages = (): void => {
+      if (runId !== runIdRef.current) return;
+      const entry = peekEntry<OktaUser[]>(membersKey);
+      if (entry && !entry.complete)
+        setProvisionalRoster({ kind: 'streaming', members: entry.data });
+    };
+    stopStreamRef.current = subscribe(membersKey, showPages);
+
+    // A revisit whose roster is past its TTL paints that roster now — no skeleton —
+    // and labelled with when it was read. The walk below refreshes it; a partial
+    // write never shrinks the complete stale entry, so it stays until the fresh
+    // set replaces it. Painted synchronously, because it must be on screen before
+    // any promise settles.
+    const cached = peekEntry<OktaUser[]>(membersKey);
+    if (cached?.complete && !cached.isFresh) {
+      setProvisionalRoster({ kind: 'stale', members: cached.data, readAt: cached.fetchedAt });
+    } else {
+      showPages();
+    }
 
     // The member walk is the expensive half (`ceil(N/200)` scheduled requests), so
     // it goes through the shared entity cache: a fresh entry costs no network call,
@@ -208,14 +296,12 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     // Every membership write invalidates `['groupMembers', groupId]`, and the
     // derived `['memberSource', groupId]` breakdown cascades with it, so the meter
     // above a mutation reflects it immediately.
-    Promise.all([
-      getOrFetch(cacheKeys.groupMembers(group.id), () =>
-        // `memberCount` rides in free on the groups listing's `expand=stats`, so
-        // the walk's page count is known without spending a probe request.
-        getAllGroupMembers(group.id, { memberCount: group.memberCount }),
-      ),
-      getGroupRulesForGroup(group.id),
-    ])
+    const walk = ({ setPartial }: FetchFlight<OktaUser[]>) =>
+      // `memberCount` rides in free on the groups listing's `expand=stats`, so
+      // the walk's page count is known without spending a probe request.
+      getAllGroupMembers(group.id, { memberCount: group.memberCount, onPage: setPartial });
+
+    Promise.all([readCurrentRoster(membersKey, walk), getGroupRulesForGroup(group.id)])
       .then(([members, rules]) => {
         if (runId !== runIdRef.current) return;
         lastRulesRef.current = rules;
@@ -238,15 +324,17 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
         // Bank it for the session: the groups list renders this split in each
         // row's compact meter, and must never pay for it itself.
         writeMemberSource(group.id, summary);
+        stopStream();
         setMemberStatus('done');
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
         log.error('Failed to analyze members:', err);
+        stopStream();
         setError(err instanceof Error ? err.message : 'Failed to analyze members');
         setMemberStatus('error');
       });
-  }, [group, getAllGroupMembers, getGroupRulesForGroup]);
+  }, [group, getAllGroupMembers, getGroupRulesForGroup, stopStream]);
 
   /**
    * Recompute the split from a roster that just changed, without touching Okta.
@@ -282,6 +370,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
 
   const close = useCallback(() => {
     runIdRef.current++;
+    stopStream();
     setGroup(null);
     setFeedingRules([]);
     setMemberSourceIndex(null);
@@ -290,7 +379,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     setMemberStatus('idle');
     setError(null);
     lastRulesRef.current = null;
-  }, []);
+  }, [stopStream]);
 
   return {
     group,
@@ -299,6 +388,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     breakdown,
     memberStatus,
     memberSourceIndex,
+    provisionalRoster,
     error,
     open,
     refreshRules,

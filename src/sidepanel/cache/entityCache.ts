@@ -8,6 +8,11 @@
  * share a single in-flight promise; a pub/sub notifies every subscriber on a key
  * when it is written or invalidated.
  *
+ * A long walk can publish what it has read so far through the {@link FetchFlight}
+ * handed to its fetcher. That **partial** entry repaints subscribers page by page,
+ * but it is never a hit: `peek` and `getOrFetch` treat it as a miss, and a second
+ * caller joins the walk still in flight rather than taking a prefix as the answer.
+ *
  * In-memory by design — it targets unmount/remount churn within a session, not
  * cross-session persistence.
  *
@@ -55,7 +60,31 @@ export interface PeekedEntry<T> {
    * which stays unset on a cache hit and reports live data as never fetched.
    */
   fetchedAt: number;
+  /**
+   * `false` while the value is the prefix a walk in flight has read so far (see
+   * {@link FetchFlight.setPartial}). A partial value is never fresh, and nothing
+   * that states a fact about the whole set may read it as the set.
+   */
+  complete: boolean;
 }
+
+/**
+ * Handed to a fetcher by {@link getOrFetch}, for the length of that one fetch.
+ */
+export interface FetchFlight<T> {
+  /**
+   * Publish the rows read so far as a partial entry and notify subscribers, so a
+   * roster can paint from its first page. A no-op once this fetch is no longer the
+   * key's flight (invalidated or superseded by a forced refetch), and while a
+   * complete entry is held — a revalidation never shrinks a complete answer to a
+   * prefix of a new one. The fetch's own result replaces it as complete; a failed
+   * fetch drops it.
+   */
+  setPartial: (data: T) => void;
+}
+
+/** A fetcher for {@link getOrFetch}. Fetchers with nothing to stream ignore the flight. */
+export type EntityFetcher<T> = (flight: FetchFlight<T>) => Promise<T>;
 
 interface StoredEntry<T> {
   data: T;
@@ -65,6 +94,8 @@ interface StoredEntry<T> {
   expiresAt: number;
   /** Epoch millis of the most recent read — the LRU signal for eviction. */
   lastRead: number;
+  /** `false` for a partial entry published by a walk still in flight. */
+  complete: boolean;
 }
 
 // Module-level singletons — shared across every component in the panel session.
@@ -101,9 +132,11 @@ function notify(serialized: string): void {
 }
 
 /**
- * Read an entry along with its freshness, without fetching or evicting.
+ * Read an entry along with its freshness and completeness, without fetching or
+ * evicting. This is the one read that returns a partial entry; callers that render
+ * it check `complete`.
  *
- * @returns The value plus an `isFresh` flag, or `null` when nothing is cached.
+ * @returns The value plus `isFresh` and `complete` flags, or `null` when nothing is cached.
  */
 export function peekEntry<T>(key: EntityKey): PeekedEntry<T> | null {
   const entry = store.get(serializeKey(key)) as StoredEntry<T> | undefined;
@@ -112,7 +145,12 @@ export function peekEntry<T>(key: EntityKey): PeekedEntry<T> | null {
   // Reads feed the LRU ordering used by eviction. A stale read still counts as
   // interest: stale-while-revalidate renders that value, so it is in use.
   entry.lastRead = now;
-  return { data: entry.data, isFresh: now <= entry.expiresAt, fetchedAt: entry.timestamp };
+  return {
+    data: entry.data,
+    isFresh: entry.complete && now <= entry.expiresAt,
+    fetchedAt: entry.timestamp,
+    complete: entry.complete,
+  };
 }
 
 /**
@@ -120,16 +158,18 @@ export function peekEntry<T>(key: EntityKey): PeekedEntry<T> | null {
  * must not defend an entry against eviction, or a status line would keep dead
  * data alive.
  *
- * @returns Epoch millis of the write, or `null` on a miss.
+ * @returns Epoch millis of the write, or `null` on a miss or a partial entry —
+ *   a walk still in flight has not fetched the value yet.
  */
 export function peekFetchedAt(key: EntityKey): number | null {
-  return store.get(serializeKey(key))?.timestamp ?? null;
+  const entry = store.get(serializeKey(key));
+  return entry?.complete ? entry.timestamp : null;
 }
 
 /**
- * Read a cached value only if it is still fresh.
+ * Read a cached value only if it is fresh and complete.
  *
- * @returns The fresh value, or `null` on miss or expiry.
+ * @returns The fresh value, or `null` on miss, expiry, or a partial entry.
  */
 export function peek<T>(key: EntityKey): T | null {
   const peeked = peekEntry<T>(key);
@@ -145,9 +185,28 @@ export function setEntry<T>(key: EntityKey, data: T, options: EntityCacheOptions
     timestamp: now,
     expiresAt: now + (options.ttl ?? DEFAULT_TTL),
     lastRead: now,
+    complete: true,
   });
   log.debug('Set entry', { key: serialized });
   evictIfOverCapacity();
+  notify(serialized);
+}
+
+/**
+ * Store a partial entry and notify subscribers. Born expired, so eviction ranks it
+ * with stale data once its flight is gone; while the flight runs, the in-flight
+ * guard protects it.
+ */
+function writePartial(serialized: string, data: unknown): void {
+  const now = Date.now();
+  store.set(serialized, { data, timestamp: now, expiresAt: now, lastRead: now, complete: false });
+  notify(serialized);
+}
+
+/** Drop a partial entry left by a failed flight, so no reader mistakes it for an answer. */
+function dropPartial(serialized: string): void {
+  if (store.get(serialized)?.complete !== false) return;
+  store.delete(serialized);
   notify(serialized);
 }
 
@@ -247,6 +306,11 @@ function invalidateSerialized(target: string, seen: Set<string>): void {
     notify(serialized);
   }
   if (removed.length) log.debug('Invalidated', { key: target, count: removed.length });
+  // A flight with nothing stored yet is dropped too: its result predates the
+  // invalidation and must not land (see `fetchAndStore`).
+  for (const serialized of [...inFlight.keys()]) {
+    if (serialized === target || serialized.startsWith(childPrefix)) inFlight.delete(serialized);
+  }
 
   // Cascade on the requested key, not only on what was present: the derived entry
   // can be cached while its source is not.
@@ -258,45 +322,76 @@ function invalidateSerialized(target: string, seen: Set<string>): void {
   }
 }
 
-/** Run the fetcher, store the result, and clear the in-flight slot when settled. */
+/**
+ * Run the fetcher, store the result, and clear the in-flight slot when settled.
+ * The fetcher's {@link FetchFlight} writes partial entries only while this fetch
+ * is still the key's flight.
+ */
 function fetchAndStore<T>(
   serialized: string,
   key: EntityKey,
-  fetcher: () => Promise<T>,
+  fetcher: EntityFetcher<T>,
   options: EntityCacheOptions,
 ): Promise<T> {
-  const promise = Promise.resolve()
-    .then(fetcher)
+  // Assigned below, before any callback can run: the fetcher starts a microtask later.
+  let promise: Promise<T> | undefined;
+  const isCurrent = (): boolean => promise !== undefined && inFlight.get(serialized) === promise;
+  const flight: FetchFlight<T> = {
+    setPartial: (data) => {
+      if (!isCurrent() || store.get(serialized)?.complete) return;
+      writePartial(serialized, data);
+    },
+  };
+
+  const settled = Promise.resolve()
+    .then(() => fetcher(flight))
     .then((data) => {
-      setEntry(key, data, options);
+      // Stored only while this is still the key's flight. An invalidation (a
+      // write) or a forced refetch mid-walk means this result may predate what
+      // the cache now holds; its callers still get it, the cache does not.
+      if (isCurrent()) setEntry(key, data, options);
       return data;
     })
+    .catch((err: unknown) => {
+      if (isCurrent()) dropPartial(serialized);
+      throw err;
+    })
     .finally(() => {
-      if (inFlight.get(serialized) === promise) inFlight.delete(serialized);
+      if (inFlight.get(serialized) === settled) inFlight.delete(serialized);
     });
-  inFlight.set(serialized, promise);
-  return promise;
+  promise = settled;
+  inFlight.set(serialized, settled);
+  return settled;
+}
+
+/** Options accepted by {@link getOrFetch}. */
+export interface GetOrFetchOptions extends EntityCacheOptions {
+  /** Bypass both the cache and the de-dup and start a fresh fetch (manual refresh). */
+  force?: boolean;
 }
 
 /**
- * Return the cached value if fresh; otherwise fetch it, coalescing concurrent
- * requests for the same key onto one in-flight promise. Rejections are not cached,
- * so a failed fetch can be retried immediately.
+ * Return the cached value if fresh and complete; otherwise fetch it, coalescing
+ * concurrent requests for the same key onto one in-flight promise. A partial entry
+ * is a miss: the caller joins the flight that is publishing it. Rejections are not
+ * cached, so a failed fetch can be retried immediately.
  *
- * @param options - Optional TTL, plus `force` to bypass both the cache and the
- *   de-dup and start a fresh fetch (manual refresh).
+ * @param fetcher - Loads the value. It receives the {@link FetchFlight} for this
+ *   fetch, through which a long walk can publish the rows it has read so far.
+ * @param options - Optional TTL and `force` (manual refresh) — see
+ *   {@link GetOrFetchOptions}.
  */
 export function getOrFetch<T>(
   key: EntityKey,
-  fetcher: () => Promise<T>,
-  options: EntityCacheOptions & { force?: boolean } = {},
+  fetcher: EntityFetcher<T>,
+  options: GetOrFetchOptions = {},
 ): Promise<T> {
   const serialized = serializeKey(key);
   const { force, ...cacheOptions } = options;
 
   if (!force) {
-    const fresh = peek<T>(key);
-    if (fresh !== null) return Promise.resolve(fresh);
+    const entry = peekEntry<T>(key);
+    if (entry?.isFresh) return Promise.resolve(entry.data);
 
     const existing = inFlight.get(serialized) as Promise<T> | undefined;
     if (existing) return existing;

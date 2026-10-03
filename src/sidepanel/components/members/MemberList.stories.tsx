@@ -45,6 +45,18 @@ const meta = {
     },
     visibleCount: { description: 'How many rows are currently mounted.' },
     onLoadMore: { description: 'Reveal the next page of rows.' },
+    loadingMore: {
+      description:
+        'True while the member walk is still reading pages; the count row states how many have loaded.',
+    },
+    refreshingFrom: {
+      description:
+        'When the rows were read, for a roster past its TTL shown while a walk refreshes it.',
+    },
+    expectedTotal: {
+      description:
+        'The group member count, when known, for the loading count row. Omitted ⇒ no total is written.',
+    },
     oktaOrigin: {
       description: 'Okta org origin for per-member Admin Console links (null when unknown).',
     },
@@ -105,6 +117,42 @@ export const Empty: Story = {
 /** Reloading after a membership change: the stale rows are replaced by skeletons, not left showing figures about to change. */
 export const Reloading: Story = {
   args: { loading: true },
+};
+
+/**
+ * The member walk is still reading pages: the rows already loaded stay live, and
+ * the count row states how many have loaded against the group's member count —
+ * never the loaded number as the total.
+ */
+export const LoadingMore: Story = {
+  args: { members: mockUsers.slice(0, 20), loadingMore: true, expectedTotal: 1000 },
+  play: async ({ canvas }) => {
+    // In a polite live region, so each page's new figures are announced.
+    await expect(canvas.getByText(/loaded 20 of 1,000/)).toHaveAttribute('aria-live', 'polite');
+    await expect(canvas.queryByText(/^Showing 20 of 20$/)).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * A roster past its TTL, shown while a walk refreshes it: the count row says when
+ * the list was read and that it is refreshing, in a polite live region.
+ */
+export const RefreshingStale: Story = {
+  args: { members: mockUsers.slice(0, 20), refreshingFrom: Date.UTC(2026, 0, 5, 15, 42) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/as read at .*, refreshing/)).toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
+  },
+};
+
+/** Still loading with no member count to hand: the total is withheld rather than invented. */
+export const LoadingMoreWithoutTotal: Story = {
+  args: { members: mockUsers.slice(0, 20), loadingMore: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/loaded 20 so far/)).toBeInTheDocument();
+  },
 };
 
 /**

@@ -141,6 +141,45 @@ export const Default: Story = {
 /** Loading the roster (or waiting on the shared analysis). */
 export const Loading: Story = { args: { status: 'loading' } };
 
+/**
+ * The walk's first page has landed and the rest are still loading: those rows
+ * paint at once, as a plain list with no remove control, and the count row says
+ * how many of the group's members have loaded. No source meter and no facets —
+ * those wait for the whole roster.
+ */
+export const Streaming: Story = {
+  args: {
+    status: 'loading',
+    memberCount: 450,
+    provisional: { kind: 'streaming', members },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/loaded 3 of 450/)).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * A revisit whose roster has passed its TTL: that roster paints at once — no
+ * skeleton — and its count row says when it was read and that it is refreshing.
+ * No meter, facets or remove until the fresh walk lands.
+ */
+export const RefreshingStale: Story = {
+  args: {
+    status: 'loading',
+    provisional: { kind: 'stale', members, readAt: Date.UTC(2026, 0, 5, 15, 42) },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/as read at .*, refreshing/)).toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
+    await expect(canvas.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument();
+  },
+};
+
 /** The underlying member-source read failed; offers a retry. */
 export const ErrorState: Story = {
   args: { status: 'error', error: 'Members could not be read.' },

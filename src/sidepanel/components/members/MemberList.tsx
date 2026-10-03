@@ -14,6 +14,10 @@
  * `Skeleton variant="row"` placeholders — the shape is known, so there is nothing
  * for a spinner to explain — and the hook re-arms on the container that comes back.
  *
+ * While a member walk is still streaming pages in (`loadingMore`), the rows stay
+ * live and the count row says how many have loaded — against the group's member
+ * count when the caller knows it, and against nothing when it does not.
+ *
  * Selection passes straight through: this list owns none of it. `selectedIds`
  * comes from the panel-wide basket via
  * {@link module:sidepanel/selection/useRungSelection}, which resolves ids against
@@ -27,7 +31,7 @@ import type { OktaUser, MemberMfaResult } from '../../../shared/types';
 import type { MemberSourceIndex } from '../../../shared/membership/memberSourceIndex';
 import type { MembershipProofs } from '../users/GroupMembershipsListProof';
 import ScrollableList from '../shared/ScrollableList';
-import { Button, Skeleton } from '../shared';
+import { Button, LoadingSpinner, Skeleton } from '../shared';
 import MemberRow from './MemberRow';
 
 /** Props for {@link MemberList}. */
@@ -47,6 +51,24 @@ interface MemberListProps {
   visibleCount: number;
   /** Reveal the next page of rows. */
   onLoadMore: () => void;
+  /**
+   * True while the walk behind `members` is still reading pages: the rows are a
+   * prefix of the roster, so the count row states how many are loaded rather than
+   * presenting that number as the total. Defaults to `false`.
+   */
+  loadingMore?: boolean;
+  /**
+   * The group's member count, when known, for the `loadingMore` count row
+   * ("loaded 200 of 1,000"). Omitted ⇒ no total is written ("loaded 200 so far").
+   * Also withheld once the loaded rows outrun it, since it is then out of date.
+   */
+  expectedTotal?: number;
+  /**
+   * Epoch millis the rows were read at, when they are a roster past its TTL shown
+   * while a walk refreshes it. The count row then says when the list was read and
+   * that it is refreshing, so the figures are never presented as current.
+   */
+  refreshingFrom?: number;
   /** Okta org origin for per-member Admin Console links (null when unknown). */
   oktaOrigin?: string | null;
   /**
@@ -78,6 +100,11 @@ interface MemberListProps {
 /** Number of additional rows revealed per "Load more". */
 const PAGE = 50;
 
+/** Clock time a roster was read at, e.g. `3:42 PM`, in the reader's locale. */
+function formatReadAt(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
 /**
  * Scrollable member list that mounts only the first `visibleCount` rows, with a
  * "Load more" footer plus an IntersectionObserver sentinel, capping DOM size
@@ -90,6 +117,9 @@ const MemberList: React.FC<MemberListProps> = ({
   mfaScanned,
   visibleCount,
   onLoadMore,
+  loadingMore = false,
+  expectedTotal,
+  refreshingFrom,
   oktaOrigin,
   onRemoveMember,
   memberSourceIndex,
@@ -132,7 +162,8 @@ const MemberList: React.FC<MemberListProps> = ({
     return () => observer.disconnect();
   }, [hasMore, onLoadMore]);
 
-  if (!loading && members.length === 0) {
+  // While pages are still arriving, no rows yet is not "none match".
+  if (!loading && !loadingMore && members.length === 0) {
     return (
       <div className="text-center py-10 text-sm text-neutral-500">
         No members match the current search and filters.
@@ -175,9 +206,30 @@ const MemberList: React.FC<MemberListProps> = ({
       </ScrollableList>
 
       <div className="flex items-center justify-between pt-3 text-xs text-neutral-500">
-        <span>
-          Showing {visible.length.toLocaleString()} of {members.length.toLocaleString()}
-        </span>
+        {loadingMore ? (
+          <span className="flex items-center gap-2">
+            <LoadingSpinner size="sm" />
+            {/* Announced: the figures change as each page lands. */}
+            <span role="status" aria-live="polite">
+              Showing {visible.length.toLocaleString()} · loaded {members.length.toLocaleString()}
+              {expectedTotal !== undefined && members.length <= expectedTotal
+                ? ` of ${expectedTotal.toLocaleString()}`
+                : ' so far'}
+            </span>
+          </span>
+        ) : refreshingFrom !== undefined ? (
+          <span className="flex items-center gap-2">
+            <LoadingSpinner size="sm" />
+            <span role="status" aria-live="polite">
+              Showing {visible.length.toLocaleString()} of {members.length.toLocaleString()} · as
+              read at {formatReadAt(refreshingFrom)}, refreshing
+            </span>
+          </span>
+        ) : (
+          <span>
+            Showing {visible.length.toLocaleString()} of {members.length.toLocaleString()}
+          </span>
+        )}
         {hasMore && (
           <Button variant="secondary" size="sm" onClick={onLoadMore}>
             Load more (+{Math.min(PAGE, members.length - visibleCount)})

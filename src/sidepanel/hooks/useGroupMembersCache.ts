@@ -14,7 +14,7 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { useOktaApi } from './useOktaApi';
-import { getOrFetch } from '../cache/entityCache';
+import { getOrFetch, type FetchFlight } from '../cache/entityCache';
 import { cacheKeys } from '../cache/keys';
 import type { OktaUser } from '../../shared/types';
 
@@ -40,9 +40,15 @@ export function useGroupMembersCache(api: OktaApi) {
   const fetchMembers = useCallback(async (groupId: string) => {
     // Shared entity-cache key with GroupOverview (`['groupMembers', groupId]`):
     // a fresh entry is served with no network call, and concurrent fetches for
-    // the same group coalesce onto one request.
-    const members = await getOrFetch<OktaUser[]>(cacheKeys.groupMembers(groupId), () =>
-      apiRef.current.getAllGroupMembers(groupId),
+    // the same group coalesce onto one request. Each page is published as a
+    // partial entry, so a roster open on this group paints while the walk runs.
+    //
+    // Never stale: export and compare build records from this map, and a record is
+    // never built from a roster past its TTL — a stale entry waits for the walk.
+    const members = await getOrFetch<OktaUser[]>(
+      cacheKeys.groupMembers(groupId),
+      ({ setPartial }: FetchFlight<OktaUser[]>) =>
+        apiRef.current.getAllGroupMembers(groupId, { onPage: setPartial }),
     );
     setGroupMembersCache((prev) => {
       const next = new Map(prev);

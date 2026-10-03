@@ -22,7 +22,17 @@ vi.mock('./useOktaApi', () => ({
   useOktaApi: () => api,
 }));
 
+// Pass-through: the real classifier runs, and the streamed-pages cases can see
+// whether (and on what) it was called.
+vi.mock('../../shared/membership/groupSource', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/membership/groupSource')>();
+  return { ...actual, summarizeMemberSources: vi.fn(actual.summarizeMemberSources) };
+});
+
 import { useGroupSource } from './useGroupSource';
+import { summarizeMemberSources } from '../../shared/membership/groupSource';
+import { invalidate, peekEntry, resetEntityCache, setEntry } from '../cache/entityCache';
+import { cacheKeys } from '../cache/keys';
 
 /** A promise plus the handles to settle it later, from the test body. */
 function deferred<T>() {
@@ -511,5 +521,156 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
 
     expect(result.current.error).toBeNull();
     expect(result.current.rulesStatus).toBe('idle');
+  });
+});
+
+/**
+ * The member walk streams into the roster page by page, but the classification —
+ * every whole-group answer — waits for the complete set.
+ */
+describe('useGroupSource.analyzeMembers — streamed pages', () => {
+  type OnPage = (soFar: OktaUser[]) => void;
+
+  beforeEach(() => {
+    resetEntityCache();
+  });
+
+  /** A member walk whose pages and completion the test body drives. */
+  function streamingWalk() {
+    const rest = deferred<OktaUser[]>();
+    let onPage: OnPage | undefined;
+    api.getAllGroupMembers.mockImplementation(
+      (_groupId: string, options: { onPage?: OnPage } = {}) => {
+        onPage = options.onPage;
+        return rest.promise;
+      },
+    );
+    return { rest, publish: (soFar: OktaUser[]) => onPage?.(soFar) };
+  }
+
+  /** Open `groupB`, start the analysis, and return the hook. */
+  async function analyzeGroupB() {
+    api.getGroupRulesForGroup.mockResolvedValue([ruleB]);
+    const { result } = renderHook(() => useGroupSource(1));
+    await act(async () => {
+      result.current.open(groupB);
+    });
+    await waitFor(() => expect(result.current.rulesStatus).toBe('done'));
+    await act(async () => {
+      result.current.analyzeMembers();
+    });
+    return result;
+  }
+
+  it('surfaces the first page while the walk runs, and classifies only the complete set', async () => {
+    const walk = streamingWalk();
+    const result = await analyzeGroupB();
+
+    const firstPage = [makeMember(0), makeMember(1)];
+    await act(async () => {
+      walk.publish(firstPage);
+    });
+
+    expect(result.current.provisionalRoster).toEqual({ kind: 'streaming', members: firstPage });
+    expect(result.current.memberStatus).toBe('loading');
+    expect(result.current.breakdown).toBeNull();
+    expect(result.current.memberSourceIndex).toBeNull();
+    expect(summarizeMemberSources).not.toHaveBeenCalled();
+
+    const all = [...firstPage, makeMember(2)];
+    await act(async () => {
+      walk.rest.resolve(all);
+      await walk.rest.promise;
+    });
+
+    await waitFor(() => expect(result.current.memberStatus).toBe('done'));
+    expect(summarizeMemberSources).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(summarizeMemberSources).mock.calls[0][1]).toEqual(all);
+    expect(result.current.breakdown).not.toBeNull();
+    expect(result.current.provisionalRoster).toBeNull();
+  });
+
+  it('clears the streamed pages when the walk fails', async () => {
+    const walk = streamingWalk();
+    const result = await analyzeGroupB();
+    await act(async () => {
+      walk.publish([makeMember(0)]);
+    });
+    expect(result.current.provisionalRoster?.members).toHaveLength(1);
+
+    await act(async () => {
+      walk.rest.reject(new Error('Member walk failed'));
+      await walk.rest.promise.catch(() => {});
+    });
+
+    await waitFor(() => expect(result.current.memberStatus).toBe('error'));
+    expect(result.current.provisionalRoster).toBeNull();
+  });
+
+  /*
+    Stale-while-revalidate for the on-screen roster: a revisit past the TTL
+    paints what it has at once, refreshes it with one walk, and classifies only
+    the fresh set.
+  */
+  const membersKey = cacheKeys.groupMembers(groupB.id);
+  /** Seed the cache with a complete roster that is already past its TTL. */
+  const seedStale = (members: OktaUser[]) => setEntry(membersKey, members, { ttl: -1 });
+
+  it('paints a stale roster on revisit, refreshes it with one walk, and classifies only the fresh set', async () => {
+    const stale = [makeMember(0), makeMember(1)];
+    seedStale(stale);
+    const walk = streamingWalk();
+    const result = await analyzeGroupB();
+
+    // Before the refresh resolves: the stale roster is on screen, labelled stale,
+    // and nothing has been classified from it.
+    expect(result.current.provisionalRoster).toMatchObject({ kind: 'stale', members: stale });
+    expect(result.current.memberStatus).toBe('loading');
+    expect(result.current.breakdown).toBeNull();
+    expect(summarizeMemberSources).not.toHaveBeenCalled();
+
+    // The refresh's own pages never shrink the stale roster to a prefix.
+    await act(async () => {
+      walk.publish([makeMember(7)]);
+    });
+    expect(result.current.provisionalRoster).toMatchObject({ kind: 'stale', members: stale });
+
+    const fresh = [makeMember(0), makeMember(7)];
+    await act(async () => {
+      walk.rest.resolve(fresh);
+      await walk.rest.promise;
+    });
+
+    await waitFor(() => expect(result.current.memberStatus).toBe('done'));
+    expect(api.getAllGroupMembers).toHaveBeenCalledTimes(1);
+    expect(summarizeMemberSources).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(summarizeMemberSources).mock.calls[0][1]).toEqual(fresh);
+    expect(result.current.provisionalRoster).toBeNull();
+    expect(peekEntry(membersKey)).toMatchObject({ data: fresh, isFresh: true });
+  });
+
+  it('never paints a pre-write roster over a membership write made mid-refresh', async () => {
+    seedStale([makeMember(0), makeMember(1)]);
+    const walk = streamingWalk();
+    const result = await analyzeGroupB();
+
+    // A membership write lands while the refresh walk is in flight: it
+    // invalidates the key and writes the post-write roster.
+    const afterWrite = [makeMember(0), makeMember(9)];
+    await act(async () => {
+      invalidate(membersKey);
+      setEntry(membersKey, afterWrite);
+    });
+
+    // The walk that started before the write now finishes with the old roster.
+    await act(async () => {
+      walk.rest.resolve([makeMember(0), makeMember(1)]);
+      await walk.rest.promise;
+    });
+
+    await waitFor(() => expect(result.current.memberStatus).toBe('done'));
+    expect(peekEntry(membersKey)?.data).toEqual(afterWrite);
+    expect(summarizeMemberSources).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(summarizeMemberSources).mock.calls[0][1]).toEqual(afterWrite);
   });
 });

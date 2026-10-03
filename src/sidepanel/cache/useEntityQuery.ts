@@ -87,7 +87,12 @@ export function useEntityQuery<T>(
     // early on `!enabled` would leave the previous key's data in state — group A's
     // members rendering under group B's heading — since `data` is only seeded in
     // the `useState` initializer.
-    const entry = peekEntry<T>(keyRef.current);
+    //
+    // A partial entry (a walk still publishing pages) is a miss here: `data` is
+    // the whole value or nothing, so a caller of this hook can never render a
+    // prefix as the answer. The fetch below joins that walk's flight.
+    const peeked = peekEntry<T>(keyRef.current);
+    const entry = peeked?.complete ? peeked : null;
 
     if (entry?.isFresh) {
       // Served synchronously whether or not this query is enabled.

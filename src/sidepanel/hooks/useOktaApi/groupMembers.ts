@@ -158,12 +158,21 @@ export function createGroupMemberOperations(
    * uses for its own "assigned by rule" column. It rides on the listing this
    * method already issues, so attribution costs **no extra requests** — pinned by
    * `useGroupSource.requestCount.test.ts`.
+   *
+   * `options.onPage` receives every member read so far, as a new array, after each
+   * page — a prefix of the roster for a list to paint, never the roster. It costs
+   * no request; the walk is the same walk.
    */
   const getAllGroupMembers = async (
     groupId: string,
-    options: { memberCount?: number; planId?: string } = {},
+    options: {
+      memberCount?: number;
+      planId?: string;
+      onPage?: (membersSoFar: OktaUser[]) => void;
+    } = {},
   ): Promise<OktaUser[]> => {
     let pageCount = 0;
+    const soFar: OktaUser[] = [];
     const firstPage = `/api/v1/groups/${groupId}/users?limit=${OKTA_PAGE_SIZE}&expand=${GROUP_RULES_EXPAND}`;
 
     // A caller holding the group's member count — free with `expand=stats` on
@@ -204,6 +213,12 @@ export function createGroupMemberOperations(
               message: `Page ${pageCount}: Loaded ${pageMembers.length} members (Total: ${totalSoFar})`,
               type: 'info',
             });
+            if (options.onPage) {
+              soFar.push(...pageMembers);
+              // A copy per page: the receiver may hold it (a partial cache entry)
+              // while the next page is read.
+              options.onPage(soFar.slice());
+            }
           },
         },
       );

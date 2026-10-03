@@ -489,6 +489,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                   groupType={group.type}
                   memberCount={group.memberCount}
                   members={membersSection.members}
+                  provisional={source.provisionalRoster}
                   status={source.memberStatus}
                   error={source.error}
                   onAnalyze={source.analyzeMembers}
