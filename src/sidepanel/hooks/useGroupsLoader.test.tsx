@@ -6,7 +6,8 @@
  * - a cold org repaints per page, driven by the background's `snapshotUpdated` broadcast
  *   rather than by one resolve at the end of the walk;
  * - a read that resolves for an org the panel has already left is dropped;
- * - a plain load takes the cheapest honest mode, and only Refresh forces a walk.
+ * - a plain load takes the cheapest honest mode, and only Refresh forces a walk;
+ * - a streamed groups page does not re-run the quadratic rule-conflict pass.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -33,6 +34,15 @@ const { fakeDB, idbTables, gate } = await vi.hoisted(async () => {
 });
 
 vi.mock('idb', () => ({ openDB: vi.fn(async () => fakeDB) }));
+
+// A pass-through spy: the real conflict detection runs, and the call count is
+// what proves a groups-only repaint did not pay for it again.
+const { detectConflictsSpy } = vi.hoisted(() => ({ detectConflictsSpy: { fn: null as any } }));
+vi.mock('../../shared/ruleUtils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/ruleUtils')>();
+  detectConflictsSpy.fn = vi.fn(actual.detectConflicts);
+  return { ...actual, detectConflicts: (...args: any[]) => detectConflictsSpy.fn(...args) };
+});
 
 const runtimeSendMessage = vi.fn();
 const listeners = new Set<(msg: any) => void>();
@@ -209,6 +219,42 @@ describe('useGroupsLoader', () => {
 
     await waitFor(() => expect(result.current.groups[0]?.ruleCount).toBe(1));
     expect(result.current.groups[0]?.hasRules).toBe(true);
+  });
+
+  it('does not re-run rule conflict detection when only groups stream in', async () => {
+    seed('groups', [rawGroup()], ORIGIN, false);
+    seed('rules', [
+      {
+        id: '0prFAKE',
+        name: 'Engineers',
+        status: 'ACTIVE',
+        type: 'group_rule',
+        created: '2024-01-01T00:00:00.000Z',
+        lastUpdated: '2024-01-01T00:00:00.000Z',
+        conditions: {
+          expression: { value: 'user.department=="Eng"', type: 'urn:okta:expression:1.0' },
+        },
+        actions: { assignUserToGroups: { groupIds: ['g1'] } },
+      },
+    ]);
+    const { options } = harness();
+    const { result } = renderHook(() => useGroupsLoader(options as any));
+    await waitFor(() => expect(result.current.groups[0]?.ruleCount).toBe(1));
+    const callsBefore = detectConflictsSpy.fn.mock.calls.length;
+
+    seed(
+      'groups',
+      [rawGroup(), rawGroup({ id: 'g2', profile: { name: 'Design' } })],
+      ORIGIN,
+      false,
+    );
+    await act(async () => broadcastPage());
+    await waitFor(() => expect(result.current.groups).toHaveLength(2));
+
+    // The new group is annotated from the rules already in hand…
+    expect(result.current.groups.find((g) => g.id === 'g1')?.ruleCount).toBe(1);
+    // …and the O(R²) pass over rules that did not move is not paid again.
+    expect(detectConflictsSpy.fn.mock.calls.length).toBe(callsBefore);
   });
 
   // The background walks app-group assignments, so there is no deferred enrichment

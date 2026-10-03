@@ -403,7 +403,7 @@ describe('App tab lifetime', () => {
 
     // Home reads the `groups` collection at boot to resolve pasted ids, so the
     // count does not start at zero. Measuring the *delta* isolates the Groups
-    // tab's own rehydrate from the shell's.
+    // tab's own cost from the shell's.
     const groupReads = () => readsOf('groups');
 
     // Wait for boot's own reads, all of them, before taking a baseline.
@@ -413,7 +413,9 @@ describe('App tab lifetime', () => {
     await openTab(uev, 'Groups');
     await groupRow('Engineering');
     const afterGroups = groupReads();
-    expect(afterGroups - beforeGroups).toBe(1);
+    // The shell already holds a reader for `groups`, and every mount of one
+    // collection shares it — so opening the tab paints without a read of its own.
+    expect(afterGroups - beforeGroups).toBe(0);
 
     await openTab(uev, 'Apps');
     await openTab(uev, 'Groups');

@@ -4,7 +4,9 @@
  * reads what the background already stored and repaints as more is written.
  *
  * A warm org paints before any request is issued; a cold org paints per page, as
- * each `snapshotUpdated` broadcast triggers a re-read; and `complete` reports
+ * each `snapshotUpdated` broadcast triggers a re-read — one shared read per
+ * `(origin, collection)` per frame, however many hooks are mounted (see
+ * {@link module:sidepanel/cache/snapshotReader}); and `complete` reports
  * whether the last walk finished, so a caller can caveat rather than render a
  * truncated inventory as the org.
  *
@@ -12,10 +14,17 @@
  * panel-owned. The two coexist — `entityCache` still serves per-entity reads.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
 import type { SnapshotCollection, SnapshotRecord } from '../../shared/snapshot/types';
 import { createLogger } from '../../shared/utils/logger';
+import {
+  getSnapshotState,
+  NO_ORIGIN_STATE,
+  refreshSnapshot,
+  subscribeSnapshot,
+  type SnapshotReadState,
+} from './snapshotReader';
 
 const log = createLogger('useOrgSnapshot');
 
@@ -69,15 +78,12 @@ export interface UseOrgSnapshotOptions {
   enabled?: boolean;
 }
 
-/** The background's per-page progress broadcast. */
-interface SnapshotUpdatedBroadcast {
-  action?: unknown;
-  origin?: unknown;
-  collection?: unknown;
-}
-
 /**
  * Read one collection of one org's snapshot, staying live as the background fills it.
+ *
+ * The rows come from the shared {@link module:sidepanel/cache/snapshotReader}:
+ * every mount of one `(origin, collection)` shares one IndexedDB read per
+ * broadcast frame, so a second mount costs a subscription, not a read.
  *
  * @param origin - Connected org origin; `null` before it resolves, which reads
  * nothing rather than reading some other org's rows.
@@ -92,69 +98,28 @@ export function useOrgSnapshot<T>(
 ): UseOrgSnapshotResult<T> {
   const { enabled = true } = options;
 
-  // Records are held; `rows` is derived. Keeping both in state would be two
-  // copies of the org that could disagree by a render.
-  const [records, setRecords] = useState<SnapshotRecord<T>[]>([]);
-  const [isReading, setIsReading] = useState(false);
-  const [complete, setComplete] = useState(false);
-  const [lastFullWalkAt, setLastFullWalkAt] = useState<number | null>(null);
+  // Keyed by org: a new origin subscribes to a different reader, so the previous
+  // org's rows are never on screen under the new org's identity, and a read that
+  // lands for the org the panel left is published to a reader nobody holds.
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      origin ? subscribeSnapshot(collection, origin, onChange) : () => undefined,
+    [collection, origin],
+  );
+  const getState = useCallback(
+    () => (origin ? getSnapshotState(collection, origin) : NO_ORIGIN_STATE),
+    [collection, origin],
+  );
+  // The reader holds records of whatever its collection stores; this hook's
+  // caller names that type, exactly as it did over the store's own generic read.
+  const state = useSyncExternalStore(subscribe, getState, getState) as SnapshotReadState<T>;
+
   const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<number | null>(null);
 
-  // Guards every async settle against an org change mid-read: a late resolve must
-  // never write one org's rows into another org's render.
+  // Guards the sync's settle against an org change mid-request.
   const originRef = useRef(origin);
   originRef.current = origin;
-
-  const readSnapshot = useCallback(async () => {
-    if (!origin) {
-      setRecords([]);
-      setComplete(false);
-      setLastFullWalkAt(null);
-      setStatus(null);
-      return;
-    }
-    const [stored, meta] = await Promise.all([
-      orgSnapshotStore.getRecords<T>(collection, origin),
-      orgSnapshotStore.getMeta(collection, origin),
-    ]);
-    if (originRef.current !== origin) return;
-    setRecords(stored);
-    setComplete(meta.complete);
-    setLastFullWalkAt(meta.lastFullWalkAt);
-    // Read from the store, not held as request-local state, so a collection whose
-    // own `sync` was never called still learns its status (D-068).
-    setStatus(meta.status);
-  }, [collection, origin]);
-
-  // Seed from the store whenever the org changes: real rows, no request.
-  useEffect(() => {
-    let cancelled = false;
-    setIsReading(true);
-    // Blank the previous org's rows immediately rather than after the read: they
-    // must not linger on screen under the new org's identity.
-    setRecords([]);
-    void readSnapshot().finally(() => {
-      if (!cancelled) setIsReading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [readSnapshot]);
-
-  // Repaint as the background writes. The broadcast carries counts only, so the
-  // rows are re-read from the store rather than taken from the message.
-  useEffect(() => {
-    if (!origin) return;
-    const listener = (message: SnapshotUpdatedBroadcast): void => {
-      if (message?.action !== 'snapshotUpdated') return;
-      if (message.origin !== origin || message.collection !== collection) return;
-      void readSnapshot();
-    };
-    chrome.runtime.onMessage.addListener(listener);
-    return () => chrome.runtime.onMessage.removeListener(listener);
-  }, [collection, origin, readSnapshot]);
 
   const sync = useCallback(
     async (force = false): Promise<string | null> => {
@@ -193,7 +158,7 @@ export function useOrgSnapshot<T>(
         }
         // Re-read regardless of the verdict: a failed walk still wrote every page
         // it did reach, and those rows are real.
-        await readSnapshot();
+        await refreshSnapshot(collection, origin);
       } catch (err) {
         failure = err instanceof Error ? err.message : 'Failed to load from Okta';
         // Identifiers and outcomes only — never an entity name or a response body.
@@ -204,10 +169,24 @@ export function useOrgSnapshot<T>(
       }
       return failure;
     },
-    [collection, enabled, origin, readSnapshot, tabId],
+    [collection, enabled, origin, tabId],
   );
 
-  const rows = useMemo(() => records.map((record) => record.entity), [records]);
-
-  return { rows, records, isReading, complete, lastFullWalkAt, isSyncing, error, status, sync };
+  const { records, rows, hasRead, complete, lastFullWalkAt, status } = state;
+  // Stable between reads, so a consumer memoizing on this handle (the entity
+  // index publishes all four) re-derives only when something here moved.
+  return useMemo(
+    () => ({
+      rows,
+      records,
+      isReading: !hasRead,
+      complete,
+      lastFullWalkAt,
+      isSyncing,
+      error,
+      status,
+      sync,
+    }),
+    [rows, records, hasRead, complete, lastFullWalkAt, isSyncing, error, status, sync],
+  );
 }

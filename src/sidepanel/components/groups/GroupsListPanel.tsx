@@ -89,11 +89,29 @@ interface GroupsListPanelProps {
 const PAGE = 50;
 
 /**
+ * Whether a new filtered list is the old one grown or repainted, so the window
+ * may stay where the reader left it.
+ *
+ * The panel cannot see the search text or sort field, so the change is read off
+ * the rows. Kept: every old row is still present and either the list grew (a
+ * streamed page, wherever the sort slots its rows) or the order is unchanged (a
+ * repaint, e.g. rule counts landing). Reset: a row dropped out (a narrowed
+ * search or filter) or the same rows reordered (a sort change).
+ */
+function keepsWindow(previous: GroupSummary[], next: GroupSummary[]): boolean {
+  if (next.length < previous.length) return false;
+  const nextIds = new Set(next.map((group) => group.id));
+  if (!previous.every((group) => nextIds.has(group.id))) return false;
+  if (next.length > previous.length) return true;
+  return previous.every((group, index) => group.id === next[index].id);
+}
+
+/**
  * The group list plus its two mutually-exclusive empty states.
  *
  * Only the first `visibleCount` rows are mounted, growing by {@link PAGE} via
- * the footer button or the sentinel auto-pager; the window resets whenever the
- * filtered result set changes. A deep-linked `highlightedGroupId` outside the
+ * the footer button or the sentinel auto-pager; the window resets when the
+ * criteria change, and survives a streamed page growing the list. A deep-linked `highlightedGroupId` outside the
  * window raises `visibleCount` to cover its index, so the parent's
  * scroll-to-row lookup always finds a mounted row.
  */
@@ -123,12 +141,17 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset the visible window whenever the filtered set changes (an identity
-  // change of the memoized array). Done during render, not in an effect.
-  const [lastGroups, setLastGroups] = useState(filteredGroups);
-  if (filteredGroups !== lastGroups) {
-    setLastGroups(filteredGroups);
-    setVisibleCount(PAGE);
+  // Reset the visible window when the criteria change, not on every new array:
+  // a streamed snapshot page hands down a fresh, longer array under the same
+  // criteria, and snapping the window back to 50 there yanks the reader's scroll.
+  // Done during render, not in an effect.
+  const criteria = `${searchMode}\u0000${activeFilterCount}\u0000${liveSearchQuery}`;
+  const [last, setLast] = useState({ groups: filteredGroups, criteria });
+  if (filteredGroups !== last.groups || criteria !== last.criteria) {
+    setLast({ groups: filteredGroups, criteria });
+    if (criteria !== last.criteria || !keepsWindow(last.groups, filteredGroups)) {
+      setVisibleCount(PAGE);
+    }
   }
 
   // Deep-link support: the parent scrolls to `[data-group-id]` on a timeout, so

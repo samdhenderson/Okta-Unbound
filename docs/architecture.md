@@ -104,6 +104,15 @@ Okta tab settles ─► snapshotScheduler ─► snapshotSync ─► ApiSchedule
 - `useOrgSnapshot` is **not** built on `sidepanel/cache/entityCache`: that cache
   is in-memory, session-scoped and panel-owned, which is the ownership this
   replaces. The two coexist — `entityCache` still serves per-entity reads.
+- **One read per `(origin, collection)`, however many hooks are mounted.**
+  `useOrgSnapshot` subscribes (`useSyncExternalStore`) to a module-level reader
+  in `sidepanel/cache/snapshotReader.ts` that owns the one `snapshotUpdated`
+  listener. A broadcast marks its reader dirty; the read runs on the next
+  animation frame, one at a time, and broadcasts landing mid-read queue a single
+  trailing read. Readers are ref-counted and torn down with their last
+  subscriber. `sync()` and `isSyncing` stay per hook; its post-sync re-read
+  skips the frame wait. Never re-read the store from a component on a
+  broadcast — subscribe through the hook.
 
 ## The API client: `useOktaApi/`
 

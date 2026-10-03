@@ -138,16 +138,23 @@ export function useGroupsLoader({
     return byGroup;
   }, [appNames, assignmentRecords]);
 
+  // Keyed on the rules alone: `detectConflicts` is quadratic in the rule count,
+  // and a streamed groups page must not pay it again for rules that did not move.
   // `formatRuleForDisplay` is passed no `currentGroupId`: these rules are
   // org-wide, so baking one group's `affectsCurrentGroup` flag into them would
   // be wrong for every other row.
+  const displayRules = useMemo(() => {
+    if (rawRules.length === 0) return null;
+    const conflicts = detectConflicts(rawRules);
+    return rawRules.map((rule) => formatRuleForDisplay(rule, undefined, conflicts));
+  }, [rawRules]);
+
+  const baseSummaries = useMemo(() => rawGroups.map(toGroupSummary), [rawGroups]);
+
   const groups = useMemo(() => {
-    let summaries = rawGroups.map(toGroupSummary);
-    if (rawRules.length > 0) {
-      const conflicts = detectConflicts(rawRules);
-      const rules = rawRules.map((rule) => formatRuleForDisplay(rule, undefined, conflicts));
-      summaries = annotateGroupsWithRuleCounts(summaries, rules);
-    }
+    const summaries = displayRules
+      ? annotateGroupsWithRuleCounts(baseSummaries, displayRules)
+      : baseSummaries;
     if (mappingsByGroup.size === 0 && appNames.size === 0) return summaries;
 
     return summaries.map((group) => {
@@ -162,7 +169,7 @@ export function useGroupsLoader({
       }
       return Object.keys(updates).length > 0 ? { ...group, ...updates } : group;
     });
-  }, [appNames, mappingsByGroup, rawGroups, rawRules]);
+  }, [appNames, baseSummaries, displayRules, mappingsByGroup]);
 
   const { sync: syncGroups } = groupSnapshot;
 

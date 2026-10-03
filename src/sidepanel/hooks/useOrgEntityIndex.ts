@@ -8,8 +8,10 @@
  * The mount belongs to exactly one owner,
  * {@link module:sidepanel/contexts/OrgEntityIndexContext} in `App`, which is the
  * only caller of {@link useOrgEntityIndexSource}; surfaces read the published value
- * through `useOrgEntityIndex`. A second mount would double four IndexedDB reads and
- * four `snapshotUpdated` listeners (`I-033`).
+ * through `useOrgEntityIndex`. The IndexedDB reads themselves are shared per
+ * `(origin, collection)` by {@link module:sidepanel/cache/snapshotReader}, so a
+ * second mount would not add reads — it would rebuild the three id Maps below
+ * for every repaint (`I-033`).
  *
  * `complete` is load-bearing: an interrupted walk leaves real rows behind, and an
  * id not in them yet is indistinguishable from one that does not exist. So
@@ -162,8 +164,8 @@ function appName(app: OktaAppListItem): string {
 /**
  * Index one org's groups, rules and apps from the local snapshot.
  *
- * Call this from `OrgEntityIndexProvider` and nowhere else: it is the mount, four
- * `useOrgSnapshot` reads and four `snapshotUpdated` listeners. Surfaces read the
+ * Call this from `OrgEntityIndexProvider` and nowhere else: it is the mount — four
+ * `useOrgSnapshot` subscriptions and the id Maps derived from them. Surfaces read the
  * provider's published value with `useOrgEntityIndex` — see
  * {@link module:sidepanel/contexts/OrgEntityIndexContext}.
  *
