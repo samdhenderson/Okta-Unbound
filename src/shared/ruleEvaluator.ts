@@ -745,10 +745,30 @@ function calleeName(node: jsep.CallExpression): string | undefined {
 }
 
 /**
- * Hard cap on {@link parseCache} entries. 128 covers every distinct rule
- * condition a group realistically feeds through the evaluator.
+ * Hard cap on {@link parseCache} entries. Sized for the whole org's distinct
+ * rule conditions, not one group's: Ask, the rules tab and the user path all
+ * feed the same memo, and an org with a few hundred rules would otherwise
+ * thrash a smaller cap on every sweep. At most {@link MAX_EXPRESSION_LENGTH}
+ * characters per key bounds the memo's worst case.
  */
-const PARSE_CACHE_LIMIT = 128;
+const PARSE_CACHE_LIMIT = 1024;
+
+/**
+ * One memoised parse: the AST (or `undefined` for a parse failure) and the
+ * grammar gate's verdict on it, filled in on first use per group-context mode.
+ *
+ * The verdict is a pure function of the AST and `hasGroupContext` — the
+ * allow-list walk reads no other state — so caching it cannot change an answer;
+ * it only stops {@link tryEvaluateRuleExpression} re-walking the same tree once
+ * per member.
+ */
+interface ParseEntry {
+  readonly ast: jsep.Expression | undefined;
+  /** {@link canEvaluateAst} without a group context; `undefined` until asked. */
+  supportedWithoutGroups?: boolean;
+  /** {@link canEvaluateAst} with a group context; `undefined` until asked. */
+  supportedWithGroups?: boolean;
+}
 
 /**
  * Bounded memo of parsed expressions, keyed by the raw expression text.
@@ -756,40 +776,50 @@ const PARSE_CACHE_LIMIT = 128;
  * Membership attribution evaluates the same handful of conditions once per
  * member, so the memo turns a 500-member group's 1,500 parses into 3.
  *
- * Bounded with FIFO eviction, because expressions are untrusted tenant data and
- * the panel is long-lived; entries are inserted only after
- * {@link parseExpression}'s empty/length gates, so every key is at most
- * {@link MAX_EXPRESSION_LENGTH} characters. Parse failures are cached too (as
- * `undefined`, read back with `has`), or an ungrammatical expression re-parses
- * per member. Cached ASTs are shared across calls and users, so every consumer
- * treats them as strictly read-only. Nothing here is ever logged: the keys are
- * expression text, which can carry tenant PII.
+ * Bounded with least-recently-used eviction — a hit moves the entry to the back
+ * of the `Map`'s insertion order — because expressions are untrusted tenant
+ * data and the panel is long-lived, and because a sweep over more distinct
+ * expressions than the cap must not evict the conditions in constant use.
+ * Entries are inserted only after {@link parseEntry}'s empty/length gates, so
+ * every key is at most {@link MAX_EXPRESSION_LENGTH} characters. Parse failures
+ * are cached too (as an entry whose `ast` is `undefined`), or an ungrammatical
+ * expression re-parses per member. Cached ASTs are shared across calls and
+ * users, so every consumer treats them as strictly read-only. Nothing here is
+ * ever logged: the keys are expression text, which can carry tenant PII.
  */
-const parseCache = new Map<string, jsep.Expression | undefined>();
+const parseCache = new Map<string, ParseEntry>();
 
-/** Record a parse outcome, evicting the oldest entry once the cap is reached. */
-function rememberParse(
-  expression: string,
-  ast: jsep.Expression | undefined,
-): jsep.Expression | undefined {
+/** Record a parse outcome, evicting the least recently used entry at the cap. */
+function rememberParse(expression: string, ast: jsep.Expression | undefined): ParseEntry {
   if (parseCache.size >= PARSE_CACHE_LIMIT) {
     const oldest = parseCache.keys().next();
     if (!oldest.done) parseCache.delete(oldest.value);
   }
-  parseCache.set(expression, ast);
-  return ast;
+  const entry: ParseEntry = { ast };
+  parseCache.set(expression, entry);
+  return entry;
 }
 
-/** Parse an expression, or `undefined` if it is empty, oversized, or ungrammatical. */
-function parseExpression(expression: string): jsep.Expression | undefined {
+/**
+ * The memo entry for an expression, parsing it on a miss; `undefined` only when
+ * the expression is empty or oversized (neither is cached).
+ */
+function parseEntry(expression: string): ParseEntry | undefined {
   if (!expression || !expression.trim()) return undefined;
   if (expression.length > MAX_EXPRESSION_LENGTH) {
-    log.debug('Rule expression rejected', { reason: 'too-long', length: expression.length });
+    log.debugLazy(() => [
+      'Rule expression rejected',
+      { reason: 'too-long', length: expression.length },
+    ]);
     return undefined;
   }
-  // `has`, not a truthiness check: a cached parse *failure* is `undefined` and
-  // must still count as a hit.
-  if (parseCache.has(expression)) return parseCache.get(expression);
+  const cached = parseCache.get(expression);
+  if (cached) {
+    // Refresh recency: re-inserting moves the key to the back of the queue.
+    parseCache.delete(expression);
+    parseCache.set(expression, cached);
+    return cached;
+  }
   try {
     return rememberParse(expression, jsep(expression.trim()));
   } catch {
@@ -797,6 +827,30 @@ function parseExpression(expression: string): jsep.Expression | undefined {
     log.debug('Rule expression rejected', { reason: 'parse-error' });
     return rememberParse(expression, undefined);
   }
+}
+
+/** Parse an expression, or `undefined` if it is empty, oversized, or ungrammatical. */
+function parseExpression(expression: string): jsep.Expression | undefined {
+  return parseEntry(expression)?.ast;
+}
+
+/**
+ * {@link canEvaluateAst} for a memoised parse, walking the tree at most once per
+ * group-context mode. No `onUnsupported` observer is involved — a caller that
+ * wants the reason code walks the tree itself via {@link checkRuleNodeSupport}.
+ *
+ * @param entry - The memo entry; its verdict fields are filled in place.
+ * @param ast - `entry.ast`, already narrowed to a successful parse.
+ */
+function entrySupported(
+  entry: ParseEntry,
+  ast: jsep.Expression,
+  hasGroupContext: boolean,
+): boolean {
+  if (hasGroupContext) {
+    return (entry.supportedWithGroups ??= canEvaluateAst(ast, { hasGroupContext: true }));
+  }
+  return (entry.supportedWithoutGroups ??= canEvaluateAst(ast, { hasGroupContext: false }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1244,13 +1298,15 @@ export function tryEvaluateRuleExpression(
   user: OktaUser,
   groups?: RuleGroupContext,
 ): RuleMatchOutcome {
-  // Parsed once and shared by both gates below; the AST is walked twice but jsep
-  // runs at most once (and not at all on a {@link parseCache} hit).
-  const ast = parseExpression(expression);
-  if (!ast) return 'unevaluable';
+  // Parsed once and shared by both gates below. jsep runs at most once per
+  // expression, and the grammar walk at most once per group-context mode: both
+  // are memoised on the {@link parseCache} entry.
+  const entry = parseEntry(expression);
+  const ast = entry?.ast;
+  if (!entry || !ast) return 'unevaluable';
 
   // Gate 1 — grammar: is every node of the expression on the allow-list?
-  if (!canEvaluateAst(ast, { hasGroupContext: groups !== undefined })) return 'unevaluable';
+  if (!entrySupported(entry, ast, groups !== undefined)) return 'unevaluable';
 
   // Gate 2 — shape, and deliberately INDEPENDENT of gate 1: an expression can
   // be entirely allow-listed and still not be a condition (`user.department`,

@@ -469,3 +469,32 @@ describe('summarizeMemberSources with Okta-embedded rule attribution', () => {
     expect(result).toMatchObject({ total: 1, direct: 0, ruleBased: 1 });
   });
 });
+
+describe('summarizeMemberSources — rule scan cost', () => {
+  it('scans the rules for the group once, not once per heuristic member', () => {
+    let statusReads = 0;
+    const other: MembershipRule = { ...engRule, id: 'r2', name: 'Other', groupIds: ['g9'] };
+    const counted = [engRule, other].map((r) => {
+      const copy = { ...r };
+      Object.defineProperty(copy, 'status', {
+        get: () => {
+          statusReads++;
+          return r.status;
+        },
+        enumerable: true,
+      });
+      return copy;
+    });
+    const members = Array.from({ length: 50 }, (_, i) =>
+      member(`u${i}`, { department: i % 2 ? 'Eng' : 'Sales' }),
+    );
+
+    const result = summarizeMemberSources(oktaGroup, members, counted);
+
+    // Same answer as the uncounted rules give…
+    expect(result).toEqual(summarizeMemberSources(oktaGroup, members, [engRule, other]));
+    expect(result).toMatchObject({ total: 50, direct: 25, ruleBased: 25 });
+    // …from one pass over the inventory for 50 members on the fallback path.
+    expect(statusReads).toBe(2);
+  });
+});

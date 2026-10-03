@@ -315,48 +315,91 @@ export function analyzeMemberships(
   user: OktaUser,
   options: MembershipAnalysisOptions = {},
 ): GroupMembership[] {
-  log.debug('Analyzing memberships for user:', user.id);
-  log.debug(
+  // Argument building is deferred: this runs per member on the group path, and
+  // counting the ACTIVE rules is O(rules) work a production build never logs.
+  log.debugLazy(() => [
+    'Analyzing memberships for user:',
+    user.id,
     'Total rules:',
     rules.length,
     'Active rules:',
     rules.filter((r) => r.status === 'ACTIVE').length,
-  );
-  log.debug('Total groups:', groups.length);
+    'Total groups:',
+    groups.length,
+  ]);
 
-  return groups.map((group) => ({ group, ...classify(group, rules, user, options.groups) }));
+  return groups.map((group) => ({
+    group,
+    ...classify(group, () => activeRulesTargeting(group, rules), user, options.groups),
+  }));
+}
+
+/**
+ * A classifier for **one** group across many users, with the rule scan that
+ * finds the group's targeting rules paid once rather than once per user.
+ *
+ * Answers exactly what `analyzeMemberships([group], rules, user, options)[0]`
+ * answers for each user; it exists for callers that classify a whole member
+ * list against the same group and rule set (`summarizeMemberSources`), where a
+ * per-user scan made the fallback path O(members × rules).
+ *
+ * @param group - The group every classified user is a member of.
+ * @param rules - The rule inventory, scanned at most once, on the first
+ *   non-`APP_GROUP` classification; treat it as frozen from then on.
+ * @returns A function classifying one user's membership in `group`.
+ */
+export function createGroupMembershipClassifier(
+  group: OktaGroup,
+  rules: MembershipRule[],
+): (user: OktaUser, options?: MembershipAnalysisOptions) => GroupMembership {
+  let targeting: MembershipRule[] | undefined;
+  const targetingRules = (): MembershipRule[] => (targeting ??= activeRulesTargeting(group, rules));
+  return (user, options = {}) => ({
+    group,
+    ...classify(group, targetingRules, user, options.groups),
+  });
+}
+
+/** The ACTIVE rules that assign users to `group`, in inventory order. */
+function activeRulesTargeting(group: OktaGroup, rules: MembershipRule[]): MembershipRule[] {
+  return rules.filter((rule) => {
+    if (rule.status !== 'ACTIVE') return false;
+    const groupIds = rule.groupIds || rule.actions?.assignUserToGroups?.groupIds || [];
+    return groupIds.includes(group.id);
+  });
 }
 
 /**
  * The per-group decision behind {@link analyzeMemberships}. Logging here is
  * reason codes and identifiers only — never condition text, group names, or
- * resolved profile values.
+ * resolved profile values — and every line is built lazily, since this runs
+ * once per group per user.
+ *
+ * @param targetingRulesOf - The group's ACTIVE targeting rules, supplied as a
+ *   thunk so an `APP_GROUP` never pays for the scan and a caller classifying
+ *   many users can share one scan.
  */
 function classify(
   group: OktaGroup,
-  rules: MembershipRule[],
+  targetingRulesOf: () => MembershipRule[],
   user: OktaUser,
   groupContext: RuleGroupContext | undefined,
 ): Classification {
   // 1. APP_GROUPs are always managed by the application (rule-based), and no
   //    *group rule* explains them, so there is nothing to attribute.
   if (group.type === 'APP_GROUP') {
-    log.debug(`Group ${group.id}: APP_GROUP (application managed)`);
+    log.debugLazy(() => [`Group ${group.id}: APP_GROUP (application managed)`]);
     return { membershipType: 'RULE_BASED', rules: [], attribution: 'exact' };
   }
 
   // Find ACTIVE rules that assign users to this group.
-  const targetingRules = rules.filter((rule) => {
-    if (rule.status !== 'ACTIVE') return false;
-    const groupIds = rule.groupIds || rule.actions?.assignUserToGroups?.groupIds || [];
-    return groupIds.includes(group.id);
-  });
+  const targetingRules = targetingRulesOf();
 
-  log.debug(`Group ${group.id}: Found ${targetingRules.length} active rules`);
+  log.debugLazy(() => [`Group ${group.id}: Found ${targetingRules.length} active rules`]);
 
   // 2. No active rule targets this group — it must be a direct assignment.
   if (targetingRules.length === 0) {
-    log.debug(`Group ${group.id}: DIRECT (no active rules)`);
+    log.debugLazy(() => [`Group ${group.id}: DIRECT (no active rules)`]);
     return direct();
   }
 
@@ -364,14 +407,16 @@ function classify(
   const candidates = targetingRules.filter((rule) => !isUserExcluded(rule, user.id, groupContext));
 
   if (candidates.length === 0) {
-    log.debug(`Group ${group.id}: DIRECT (user excluded from all ${targetingRules.length} rules)`);
+    log.debugLazy(() => [
+      `Group ${group.id}: DIRECT (user excluded from all ${targetingRules.length} rules)`,
+    ]);
     return direct();
   }
 
   if (candidates.length < targetingRules.length) {
-    log.debug(
+    log.debugLazy(() => [
       `Group ${group.id}: user excluded from ${targetingRules.length - candidates.length} rule(s)`,
-    );
+    ]);
   }
 
   // Ask each candidate rule whether the user actually satisfies its condition.
@@ -386,9 +431,9 @@ function classify(
   // 4. Every rule the user provably satisfies — not just the first one found.
   const matched = outcomes.filter(([, outcome]) => outcome === 'match').map(([rule]) => rule);
   if (matched.length > 0) {
-    log.debug(
+    log.debugLazy(() => [
       `Group ${group.id}: RULE_BASED (${matched.length} matched rule(s), evidence: proven)`,
-    );
+    ]);
     return { membershipType: 'RULE_BASED', rules: matched, attribution: 'exact' };
   }
 
@@ -397,7 +442,9 @@ function classify(
     .filter(([, outcome]) => outcome === 'unevaluable')
     .map(([rule]) => rule);
   if (unevaluated.length === 0) {
-    log.debug(`Group ${group.id}: DIRECT (no rule condition matches; evidence: proven)`);
+    log.debugLazy(() => [
+      `Group ${group.id}: DIRECT (no rule condition matches; evidence: proven)`,
+    ]);
     return direct();
   }
 
@@ -406,9 +453,9 @@ function classify(
   //    this user, and no amount of substring coincidence outranks that.
   const scored = scoreCandidateRules(unevaluated, user);
   if (scored.length > 0) {
-    log.debug(
+    log.debugLazy(() => [
       `Group ${group.id}: RULE_BASED (${scored.length} scored rule(s), evidence: attribute-in-condition)`,
-    );
+    ]);
     return { membershipType: 'RULE_BASED', rules: scored, attribution: 'inferred' };
   }
 
@@ -416,8 +463,8 @@ function classify(
   // not, so carry the whole candidate set and report it unresolved rather than
   // dressing array order up as an answer.
   const attribution: MembershipAttribution = unevaluated.length === 1 ? 'inferred' : 'ambiguous';
-  log.debug(
+  log.debugLazy(() => [
     `Group ${group.id}: RULE_BASED (${unevaluated.length} unevaluable candidate(s), evidence: ${attribution === 'inferred' ? 'sole-candidate' : 'none'})`,
-  );
+  ]);
   return { membershipType: 'RULE_BASED', rules: unevaluated, attribution };
 }

@@ -93,14 +93,27 @@ export function checkRuleOverlap(rule1: OktaGroupRule, rule2: OktaGroupRule): Ru
   if (rule1.status !== 'ACTIVE' || rule2.status !== 'ACTIVE') {
     return null;
   }
+  return overlapOf(rule1, rule2, extractUserAttributes);
+}
 
+/**
+ * The body of {@link checkRuleOverlap} once both rules are known ACTIVE, with
+ * the attribute extraction injectable so {@link detectConflicts} can extract
+ * each rule's attributes once instead of once per pair. Attributes are only
+ * extracted for pairs that share a group, exactly as before.
+ */
+function overlapOf(
+  rule1: OktaGroupRule,
+  rule2: OktaGroupRule,
+  attributesOf: (rule: OktaGroupRule) => string[],
+): RuleConflict | null {
   const sharedGroups = assignToSameGroups(rule1, rule2);
   if (sharedGroups.length === 0) {
     return null;
   }
 
-  const attrs1 = extractUserAttributes(rule1);
-  const attrs2 = extractUserAttributes(rule2);
+  const attrs1 = attributesOf(rule1);
+  const attrs2 = attributesOf(rule2);
   const commonAttrs = attrs1.filter((a) => attrs2.includes(a));
 
   if (commonAttrs.length > 0) {
@@ -123,21 +136,90 @@ export function checkRuleOverlap(rule1: OktaGroupRule, rule2: OktaGroupRule): Ru
 }
 
 /**
- * Every pairwise conflict among the given rules.
+ * Every pairwise conflict among the given rules, in the order a full `i < j`
+ * pair sweep finds them.
+ *
+ * Only two ACTIVE rules sharing a target group can conflict, so rather than
+ * test all R² pairs this buckets the ACTIVE rules by target group id and tests
+ * each rule against the later rules in its buckets — O(R + Σ bucket²) instead
+ * of O(R²), and the same output, contents and order, as the full sweep.
  */
 export function detectConflicts(rules: OktaGroupRule[]): RuleConflict[] {
-  const conflicts: RuleConflict[] = [];
-
+  // Target group id → indexes (ascending) of the ACTIVE rules assigning to it.
+  const byGroup = new Map<string, number[]>();
   for (let i = 0; i < rules.length; i++) {
-    for (let j = i + 1; j < rules.length; j++) {
-      const conflict = checkRuleOverlap(rules[i], rules[j]);
-      if (conflict) {
-        conflicts.push(conflict);
-      }
+    if (rules[i].status !== 'ACTIVE') continue;
+    for (const groupId of targetGroupIdsOf(rules[i])) {
+      const bucket = byGroup.get(groupId);
+      if (bucket === undefined) byGroup.set(groupId, [i]);
+      else if (bucket[bucket.length - 1] !== i) bucket.push(i);
+    }
+  }
+
+  const attributes = new Map<OktaGroupRule, string[]>();
+  const attributesOf = (rule: OktaGroupRule): string[] => {
+    let extracted = attributes.get(rule);
+    if (extracted === undefined) {
+      extracted = extractUserAttributes(rule);
+      attributes.set(rule, extracted);
+    }
+    return extracted;
+  };
+
+  const conflicts: RuleConflict[] = [];
+  for (let i = 0; i < rules.length; i++) {
+    if (rules[i].status !== 'ACTIVE') continue;
+
+    // The later rules sharing at least one target group with rule i, ascending,
+    // which is the order the full sweep would have reached them in.
+    const partners = new Set<number>();
+    for (const groupId of targetGroupIdsOf(rules[i])) {
+      for (const j of byGroup.get(groupId) ?? []) if (j > i) partners.add(j);
+    }
+    const ordered = Array.from(partners).sort((a, b) => a - b);
+
+    for (const j of ordered) {
+      const conflict = overlapOf(rules[i], rules[j], attributesOf);
+      if (conflict) conflicts.push(conflict);
     }
   }
 
   return conflicts;
+}
+
+/** The group ids a rule assigns to, read exactly as {@link assignToSameGroups} reads them. */
+function targetGroupIdsOf(rule: OktaGroupRule): string[] {
+  return rule.actions?.assignUserToGroups?.groupIds || [];
+}
+
+/**
+ * Per-rule index over one conflict list, memoised by the list's identity.
+ *
+ * Callers format a whole page with `rules.map((r) => formatRuleForDisplay(r,
+ * id, conflicts))`, passing the same array every time; filtering it per rule
+ * made that O(rules × conflicts). The index is built once per array, so the
+ * array must not be mutated after it is first passed in — every producer
+ * ({@link detectConflicts}) returns a fresh array and none appends to it later.
+ */
+const conflictIndexes = new WeakMap<RuleConflict[], Map<string, RuleConflict[]>>();
+
+/** Conflicts involving each rule id, each list in the input list's order. */
+function conflictIndexOf(conflicts: RuleConflict[]): Map<string, RuleConflict[]> {
+  const cached = conflictIndexes.get(conflicts);
+  if (cached) return cached;
+  const index = new Map<string, RuleConflict[]>();
+  const add = (ruleId: string, conflict: RuleConflict) => {
+    const bucket = index.get(ruleId);
+    if (bucket) bucket.push(conflict);
+    else index.set(ruleId, [conflict]);
+  };
+  for (const conflict of conflicts) {
+    add(conflict.rule1.id, conflict);
+    // A conflict naming the same id twice is listed once, as `filter` would.
+    if (conflict.rule2.id !== conflict.rule1.id) add(conflict.rule2.id, conflict);
+  }
+  conflictIndexes.set(conflicts, index);
+  return index;
 }
 
 /**
@@ -172,8 +254,8 @@ export function formatRuleForDisplay(
   const affectsCurrentGroup = currentGroupId ? groupIds.includes(currentGroupId) : false;
 
   // Find conflicts involving this rule
-  const ruleConflicts =
-    conflicts?.filter((c) => c.rule1.id === rule.id || c.rule2.id === rule.id) || [];
+  // A fresh array per call, as `filter` returned, so no two rows share one.
+  const ruleConflicts = conflicts ? (conflictIndexOf(conflicts).get(rule.id)?.slice() ?? []) : [];
 
   return {
     id: rule.id,

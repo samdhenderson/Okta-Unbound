@@ -682,8 +682,8 @@ describe('parse memoisation', () => {
     },
   } as unknown as OktaUser;
 
-  /** Cap and eviction policy mirrored from `PARSE_CACHE_LIMIT` (module-private). */
-  const PARSE_CACHE_LIMIT = 128;
+  /** Cap mirrored from `PARSE_CACHE_LIMIT` (module-private); eviction is LRU. */
+  const PARSE_CACHE_LIMIT = 1024;
 
   let debugSpy: MockInstance;
 
@@ -725,25 +725,86 @@ describe('parse memoisation', () => {
     expect(parseAttempts()).toBe(1);
   });
 
-  it(`evicts the oldest entry only once a ${PARSE_CACHE_LIMIT + 1}th expression arrives`, () => {
-    const victim = ungrammatical('memoEviction');
+  it(`still holds the least recently used entry at exactly ${PARSE_CACHE_LIMIT} entries`, () => {
+    const victim = ungrammatical('memoAtCap');
 
     // Fill the cache to exactly its cap first, so the victim's position in the
-    // FIFO queue is deterministic regardless of what earlier tests cached.
+    // recency queue is deterministic regardless of what earlier tests cached.
+    for (let i = 0; i < PARSE_CACHE_LIMIT; i++) gateAccepts(filler('capPre', i));
+
+    gateAccepts(victim); // most recent of PARSE_CACHE_LIMIT entries
+    expect(parseAttempts()).toBe(1);
+
+    // One short of the cap: the victim is now the least recently used entry,
+    // but still cached.
+    for (let i = 0; i < PARSE_CACHE_LIMIT - 1; i++) gateAccepts(filler('capPost', i));
+    expect(gateAccepts(victim)).toBe(false);
+    expect(parseAttempts()).toBe(1);
+  });
+
+  it(`evicts the least recently used entry once a ${PARSE_CACHE_LIMIT + 1}th expression arrives`, () => {
+    const victim = ungrammatical('memoEviction');
+
     for (let i = 0; i < PARSE_CACHE_LIMIT; i++) gateAccepts(filler('pre', i));
 
-    gateAccepts(victim); // newest of PARSE_CACHE_LIMIT entries
+    gateAccepts(victim);
     expect(parseAttempts()).toBe(1);
 
-    // One short of the cap: the victim is now the oldest entry, but still cached.
-    for (let i = 0; i < PARSE_CACHE_LIMIT - 1; i++) gateAccepts(filler('post', i));
-    expect(gateAccepts(victim)).toBe(false);
-    expect(parseAttempts()).toBe(1);
-
-    // The entry that takes the cache one over the cap evicts it.
-    gateAccepts(filler('post', PARSE_CACHE_LIMIT - 1));
+    // The victim is never touched again, so PARSE_CACHE_LIMIT newer entries
+    // push it out: the one that takes the cache one over the cap evicts it.
+    for (let i = 0; i < PARSE_CACHE_LIMIT; i++) gateAccepts(filler('post', i));
     expect(gateAccepts(victim)).toBe(false);
     expect(parseAttempts()).toBe(2);
+  });
+
+  it(`keeps a hot entry while more than ${PARSE_CACHE_LIMIT} distinct expressions cycle through`, () => {
+    const hot = ungrammatical('memoHot');
+
+    gateAccepts(hot);
+    expect(parseAttempts()).toBe(1);
+
+    // Three caps' worth of one-off expressions, with the hot one in use
+    // throughout. Under FIFO it would be evicted PARSE_CACHE_LIMIT entries in;
+    // under LRU every use moves it to the back of the queue.
+    for (let i = 0; i < PARSE_CACHE_LIMIT * 3; i++) {
+      gateAccepts(filler('cycle', i));
+      if (i % 100 === 0) expect(tryEvaluateRuleExpression(hot, user)).toBe('unevaluable');
+    }
+
+    expect(gateAccepts(hot)).toBe(false);
+    expect(parseAttempts()).toBe(1);
+  });
+
+  it('answers from the memoised grammar verdict exactly as a fresh allow-list walk does', () => {
+    // `tryEvaluateRuleExpressionDetailed` walks the allow-list afresh on every
+    // call; `tryEvaluateRuleExpression` reuses the verdict stored with the
+    // parse. They must agree on every call, in both group-context modes, in
+    // either order — the `isMemberOf*` rows are supported only WITH groups, so
+    // a verdict leaking between modes would flip them.
+    const groups = [{ id: '00gFAKEeng', name: 'Engineering' }];
+    const expressions = [
+      'user.department == "Engineering"',
+      'user.department == "Sales" or user.city == "San Francisco"',
+      'isMemberOfGroup("00gFAKEeng")',
+      'isMemberOfGroup("00gFAKEother") and user.department == "Engineering"',
+      'isMemberOfAnyGroup("00gFAKEeng", "00gFAKEother")',
+      'String.toUpperCase(user.department)',
+      'app.clientId == "x"',
+      'Unknown.fn(user.department)',
+      'user.department ==',
+      '',
+    ];
+
+    for (const expression of expressions) {
+      for (const mode of [undefined, groups, undefined, groups, groups, undefined]) {
+        expect(tryEvaluateRuleExpression(expression, user, mode)).toBe(
+          tryEvaluateRuleExpressionDetailed(expression, user, mode).outcome,
+        );
+      }
+    }
+    // Pin that the two modes really do differ, so the loop above is not vacuous.
+    expect(tryEvaluateRuleExpression('isMemberOfGroup("00gFAKEeng")', user)).toBe('unevaluable');
+    expect(tryEvaluateRuleExpression('isMemberOfGroup("00gFAKEeng")', user, groups)).toBe('match');
   });
 
   it('never lets a shared cached AST drift between calls, users, or entry points', () => {

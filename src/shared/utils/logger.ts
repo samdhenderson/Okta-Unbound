@@ -7,6 +7,11 @@
  * `debug`/`info` are silenced in production builds; `warn`/`error` always emit.
  * `import.meta.env.DEV` is provided by Vite in every bundled context.
  *
+ * Silencing a line does not stop its arguments being built: `log.debug(a, f())`
+ * still runs `f()` in production. On a hot path (per member, per request, per
+ * rule) build the arguments inside {@link Logger.debugLazy}, or behind
+ * {@link Logger.isDebugEnabled}, so a production build pays nothing.
+ *
  * @example
  * const log = createLogger('Background');
  * log.info('Extension updated', { from: previousVersion, to: version });
@@ -32,6 +37,18 @@ const isDev = (() => {
  */
 export interface Logger {
   debug: (...args: LogArgs) => void;
+  /**
+   * `debug`, with the arguments built by `thunk` only when the line will
+   * actually be written. Use it wherever building the arguments costs work — a
+   * template string, an object literal, a `filter` — on a hot path.
+   */
+  debugLazy: (thunk: () => LogArgs) => void;
+  /**
+   * Whether `debug` lines are written in this build. For guarding a block of
+   * several debug lines, or one whose arguments are built over several
+   * statements; a single line reads better as {@link Logger.debugLazy}.
+   */
+  isDebugEnabled: () => boolean;
   info: (...args: LogArgs) => void;
   warn: (...args: LogArgs) => void;
   error: (...args: LogArgs) => void;
@@ -50,6 +67,10 @@ export function createLogger(scope: string): Logger {
     debug: (...args) => {
       if (isDev) console.debug(prefix, ...args);
     },
+    debugLazy: (thunk) => {
+      if (isDev) console.debug(prefix, ...thunk());
+    },
+    isDebugEnabled: () => isDev,
     info: (...args) => {
       if (isDev) console.info(prefix, ...args);
     },

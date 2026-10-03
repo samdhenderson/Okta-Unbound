@@ -108,11 +108,11 @@ export async function handleMakeApiRequest(
   method: string = 'GET',
   body?: unknown,
 ): Promise<ApiResponse> {
-  log.debug('makeApiRequest called', {
-    endpoint: endpoint.split('?')[0],
-    method,
-    hasBody: !!body,
-  });
+  // Lazy: this runs on every request, and a production build never writes it.
+  log.debugLazy(() => [
+    'makeApiRequest called',
+    { endpoint: endpoint.split('?')[0], method, hasBody: !!body },
+  ]);
 
   if (!isSameOriginPath(endpoint)) {
     log.warn('Rejected API request: endpoint is not a same-origin path');
@@ -166,11 +166,10 @@ export async function handleMakeApiRequest(
     const response = await fetch(url, options);
     log.debug('fetch() completed');
 
-    log.debug('Okta API response', {
-      endpoint: endpoint.split('?')[0],
-      status: response.status,
-      ok: response.ok,
-    });
+    log.debugLazy(() => [
+      'Okta API response',
+      { endpoint: endpoint.split('?')[0], status: response.status, ok: response.ok },
+    ]);
 
     // Only the headers a consumer actually reads leave this script (D-087).
     const headers = collectForwardedHeaders(response.headers);

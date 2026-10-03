@@ -7,6 +7,7 @@ import {
   analyzeMemberships,
   attributionNamesRules,
   attributionSemantics,
+  createGroupMembershipClassifier,
   isDeducedAttribution,
   unclassifiedMemberships,
 } from './membershipAnalysis';
@@ -537,5 +538,95 @@ describe("analyzeMemberships — with the user's complete group list", () => {
     const r = membershipRule('user.status == "ACTIVE"', { excludedGroupIds: ['g2'] });
     const [m] = analyzeMemberships(memberOf, [r], user);
     expect(m.membershipType).toBe('RULE_BASED');
+  });
+});
+
+describe('createGroupMembershipClassifier', () => {
+  const users: OktaUser[] = ['Engineering', 'Sales', undefined].flatMap((department, i) =>
+    ['San Francisco', 'Austin'].map(
+      (city, j) =>
+        ({
+          id: `00uFAKE${i}${j}`,
+          status: 'ACTIVE',
+          profile: {
+            firstName: 'Ada',
+            lastName: 'Lovelace',
+            email: 'ada@example.com',
+            login: `ada${i}${j}@example.com`,
+            city,
+            ...(department ? { department } : {}),
+          },
+        }) as OktaUser,
+    ),
+  );
+
+  const rules: MembershipRule[] = [
+    rule({ id: 'rEng', conditionExpression: 'user.department == "Engineering"' }),
+    rule({ id: 'rSf', conditionExpression: 'user.city == "San Francisco"' }),
+    rule({ id: 'rOpaque', conditionExpression: 'Groups.contains("x")' }),
+    rule({ id: 'rOff', status: 'INACTIVE', conditionExpression: 'user.city == "Austin"' }),
+    rule({ id: 'rElsewhere', groupIds: ['g2'], conditionExpression: 'user.city == "Austin"' }),
+    rule({
+      id: 'rExcl',
+      conditionExpression: 'user.city == "Austin"',
+      conditions: { people: { users: { exclude: ['00uFAKE01'] } } },
+    }),
+  ];
+
+  // Every subset of the rules above, against every user, for both a normal and
+  // an APP_GROUP: the hoisted classifier must answer exactly as the per-user
+  // `analyzeMemberships` call it replaced.
+  const subsets = Array.from({ length: 1 << rules.length }, (_, mask) =>
+    rules.filter((_, bit) => mask & (1 << bit)),
+  );
+
+  it('answers exactly as analyzeMemberships does for a single group', () => {
+    for (const target of [group(), group({ id: 'g2' }), group({ type: 'APP_GROUP' })]) {
+      for (const subset of subsets) {
+        const classify = createGroupMembershipClassifier(target, subset);
+        for (const u of users) {
+          expect(classify(u)).toEqual(analyzeMemberships([target], subset, u)[0]);
+        }
+      }
+    }
+  });
+
+  it('scans the rule inventory once, however many users it classifies', () => {
+    let statusReads = 0;
+    const counted = rules.map((r) => {
+      const copy = { ...r };
+      Object.defineProperty(copy, 'status', {
+        get: () => {
+          statusReads++;
+          return r.status;
+        },
+        enumerable: true,
+      });
+      return copy;
+    });
+
+    const classify = createGroupMembershipClassifier(group(), counted);
+    for (let round = 0; round < 10; round++) for (const u of users) classify(u);
+
+    expect(statusReads).toBe(rules.length);
+  });
+
+  it('never scans the inventory for an APP_GROUP', () => {
+    let statusReads = 0;
+    const counted = rules.map((r) => {
+      const copy = { ...r };
+      Object.defineProperty(copy, 'status', {
+        get: () => {
+          statusReads++;
+          return r.status;
+        },
+      });
+      return copy;
+    });
+
+    const classify = createGroupMembershipClassifier(group({ type: 'APP_GROUP' }), counted);
+    for (const u of users) classify(u);
+
+    expect(statusReads).toBe(0);
   });
 });

@@ -46,8 +46,8 @@
 
 import type { OktaGroup, OktaUser, MembershipRule, GroupType, GroupMembership } from '../types';
 import {
-  analyzeMemberships,
   attributionNamesRules,
+  createGroupMembershipClassifier,
   isDeducedAttribution,
 } from '../utils/membershipAnalysis';
 import { readEmbeddedGroupRules, type MemberRuleAttribution } from './memberRuleAttribution';
@@ -275,13 +275,15 @@ export function summarizeMemberSources(
   members: OktaUser[],
   rules: MembershipRule[],
 ): MemberSourceBreakdown {
-  // analyzeMemberships classifies one user's groups; feed it a single-group list
-  // shaped as the OktaGroup it expects (only id/type/profile.name are read).
+  // The heuristic classifies against an OktaGroup; shape one from the identity
+  // (only id/type/profile.name are read). One classifier serves every member, so
+  // the scan for this group's targeting rules runs once, not once per member.
   const oktaGroup: OktaGroup = {
     id: group.id,
     type: group.type,
     profile: { name: group.name },
   };
+  const classifyMember = createGroupMembershipClassifier(oktaGroup, rules);
 
   let direct = 0;
   let ruleBased = 0;
@@ -317,7 +319,7 @@ export function summarizeMemberSources(
     // non-APP_GROUP `no-rules` answer each settle the question on their own.
     const needsHeuristic =
       answer.state === 'unknown' || (answer.state === 'no-rules' && group.type === 'APP_GROUP');
-    const heuristic = needsHeuristic ? analyzeMemberships([oktaGroup], rules, member)[0] : null;
+    const heuristic = needsHeuristic ? classifyMember(member) : null;
 
     const verdict = memberSourceVerdict(answer, heuristic, group.type);
 
