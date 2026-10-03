@@ -7,14 +7,15 @@
  * source meter must render only from an already-computed breakdown — a row that
  * fetches is the bug this design exists to prevent.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import GroupListItem from './GroupListItem';
 import { writeMemberSource } from '../../cache/memberSourceCache';
 import type { GroupSummary } from '../../../shared/types';
 import type { MemberSourceBreakdown } from '../../../shared/membership/groupSource';
+import { INTENT_DWELL_MS } from '../../hooks/useIntentPrefetch';
 
 const group = (over: Partial<GroupSummary> = {}): GroupSummary => ({
   id: '00gFAKEgroup0000001',
@@ -214,6 +215,64 @@ describe('GroupListItem open affordances', () => {
       'aria-expanded',
       'true',
     );
+  });
+});
+
+describe('GroupListItem intent prefetch', () => {
+  /** Rest the pointer on the row body for `ms`, then report what was asked for. */
+  function dwell(ms: number, props: Partial<React.ComponentProps<typeof GroupListItem>> = {}) {
+    const onPrefetchMembers = vi.fn();
+    renderRow({ onOpenDetail: vi.fn(), onPrefetchMembers, ...props });
+    const body = screen.getByRole('button', { name: 'View group details' });
+    fireEvent.pointerEnter(body);
+    act(() => vi.advanceTimersByTime(ms));
+    return { onPrefetchMembers, body };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('asks for the members once the pointer has rested on the row body', () => {
+    const g = group({ memberCount: 128 });
+    const { onPrefetchMembers } = dwell(INTENT_DWELL_MS, { group: g });
+    expect(onPrefetchMembers).toHaveBeenCalledTimes(1);
+    expect(onPrefetchMembers).toHaveBeenCalledWith(g);
+  });
+
+  it('asks for a group of exactly one page', () => {
+    const { onPrefetchMembers } = dwell(INTENT_DWELL_MS, { group: group({ memberCount: 200 }) });
+    expect(onPrefetchMembers).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing when the pointer leaves before the dwell', () => {
+    const { onPrefetchMembers, body } = dwell(INTENT_DWELL_MS - 1);
+    fireEvent.pointerLeave(body);
+    act(() => vi.advanceTimersByTime(INTENT_DWELL_MS * 10));
+    expect(onPrefetchMembers).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing for a group larger than one page', () => {
+    const { onPrefetchMembers } = dwell(INTENT_DWELL_MS * 10, {
+      group: group({ memberCount: 201 }),
+    });
+    expect(onPrefetchMembers).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing for a group whose count is not stated', () => {
+    const { onPrefetchMembers } = dwell(INTENT_DWELL_MS * 10, { group: group({ memberCount: 0 }) });
+    expect(onPrefetchMembers).not.toHaveBeenCalled();
+  });
+
+  it('asks on keyboard focus as it does on hover', () => {
+    const onPrefetchMembers = vi.fn();
+    renderRow({ onOpenDetail: vi.fn(), onPrefetchMembers });
+    fireEvent.focus(screen.getByRole('button', { name: 'View group details' }));
+    act(() => vi.advanceTimersByTime(INTENT_DWELL_MS));
+    expect(onPrefetchMembers).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -23,6 +23,9 @@ import { toGroupSummary, type RawOktaGroup } from '../components/groups/groupSum
 import { useOrgSnapshot } from '../cache/useOrgSnapshot';
 import { splitShardedId } from '../../shared/snapshot/types';
 import type { OktaAppGroupAssignment, OktaAppListItem } from '../../shared/schemas/okta';
+import { createLogger } from '../../shared/utils/logger';
+
+const log = createLogger('useGroupsLoader');
 
 /** Inputs to {@link useGroupsLoader}. */
 interface UseGroupsLoaderOptions {
@@ -62,8 +65,11 @@ export interface UseGroupsLoaderResult {
    * @param force - Skip the cheap delta/drift modes and walk the org in full;
    * what a user-pressed **Refresh** means. Leave it off for "get me the groups"
    * so the freshness ladder picks the cheapest honest mode.
+   * @param options.silent - For a sync the user did not ask for (the tab's
+   * activation top-up): a failure is logged, not bannered, and an existing banner
+   * is left alone. A success repaints exactly as a loud load does.
    */
-  loadAllGroups: (force?: boolean) => Promise<void>;
+  loadAllGroups: (force?: boolean, options?: { silent?: boolean }) => Promise<void>;
 }
 
 /**
@@ -174,15 +180,19 @@ export function useGroupsLoader({
   const { sync: syncGroups } = groupSnapshot;
 
   const loadAllGroups = useCallback(
-    async (force: boolean = false) => {
-      setError(null);
+    async (force: boolean = false, { silent = false }: { silent?: boolean } = {}) => {
+      // A silent sync neither clears a banner the user is reading nor raises one
+      // for work they never asked for; the next activation retries it.
+      if (!silent) setError(null);
       // One request syncs the whole org, so only the groups hook issues it; the
       // rules hook repaints off the same walk's broadcast. Unforced by default —
       // "Load All Groups" and the empty-state CTA mean "get me the groups", so
       // the delta and drift modes stay reachable. Only Refresh forces.
       const failure = await syncGroups(force);
       if (failure) {
-        setError(failure);
+        // A reason code only — the failure text can carry an endpoint.
+        if (silent) log.warn('Background groups sync failed', { code: 'groups_topup_failed' });
+        else setError(failure);
         return;
       }
       setSearchMode('cached');

@@ -19,6 +19,10 @@
  * The overlay paints nothing, so instead of the shared `.press` scale it takes a
  * faint `--color-neutral-900` wash on `:active`.
  *
+ * `onIntent` reads a dwell on the card — pointer resting on it, or focus landing on
+ * it — through {@link module:sidepanel/hooks/useIntentPrefetch}, so a card that
+ * opens something can start loading it before the click.
+ *
  * @example
  * ```tsx
  * <div className="relative rounded-md border p-3">
@@ -31,6 +35,7 @@
  * ```
  */
 import React from 'react';
+import { useIntentPrefetch } from '../../hooks/useIntentPrefetch';
 
 /** Props for {@link StretchedButton}. */
 interface StretchedButtonProps {
@@ -62,6 +67,13 @@ interface StretchedButtonProps {
   /** Tooltip text; defaults to `label`. */
   title?: string;
   disabled?: boolean;
+  /**
+   * Called once when a pointer rests on the card, or focus lands on it, for the
+   * dwell in `INTENT_DWELL_MS`; leaving or blurring first cancels it, and it fires
+   * at most once per hover. For **prefetching** what `onClick` will open — never
+   * for anything the user would see or have to undo. Omit to read no intent.
+   */
+  onIntent?: () => void;
   /** Extra classes merged after the base positioning classes. */
   className?: string;
 }
@@ -81,20 +93,26 @@ const StretchedButton: React.FC<StretchedButtonProps> = ({
   title,
   disabled = false,
   className = '',
-}) => (
-  <button
-    type="button"
-    aria-label={label}
-    aria-describedby={describedBy}
-    aria-expanded={expanded}
-    aria-controls={controls}
-    role={checked === undefined ? undefined : 'radio'}
-    aria-checked={checked}
-    title={title ?? label}
-    onClick={onClick}
-    disabled={disabled}
-    className={`absolute inset-0 z-0 h-full w-full rounded-md transition-colors duration-(--dur-instant) active:bg-neutral-900/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed ${className}`}
-  />
-);
+  onIntent,
+}) => {
+  // A disabled card opens nothing, so it has nothing to prefetch.
+  const intent = useIntentPrefetch(disabled ? undefined : onIntent);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-describedby={describedBy}
+      aria-expanded={expanded}
+      aria-controls={controls}
+      role={checked === undefined ? undefined : 'radio'}
+      aria-checked={checked}
+      title={title ?? label}
+      onClick={onClick}
+      {...intent}
+      disabled={disabled}
+      className={`absolute inset-0 z-0 h-full w-full rounded-md transition-colors duration-(--dur-instant) active:bg-neutral-900/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed ${className}`}
+    />
+  );
+};
 
 export default StretchedButton;

@@ -3,8 +3,10 @@
  * @description Scheduler-routed Okta user search with the multi-strategy fallback.
  *
  * Each fetch goes through the rate-limited scheduler (`makeApiRequest`) at `interactive`
- * priority so a type-ahead search stays snappy. The 1–3 request fallback chain and the
- * `{ success, data, truncated }` result shape are what consumers depend on.
+ * priority so a type-ahead search stays snappy. `q=` and `search=` are issued together
+ * (one round-trip window), with `q=` preferred; the email `filter=` stays a serial last
+ * resort. The preference order and the `{ success, data, truncated }` result shape are
+ * what consumers depend on.
  *
  * Every strategy asks for one page of {@link PAGE_SIZE}, so a page that is full is not
  * the same fact as a complete result. The winning response's `Link` header settles
@@ -81,10 +83,11 @@ function nameSearchExpression(query: string): string {
 }
 
 /**
- * Search Okta users through the scheduler, trying up to three strategies in order: a
+ * Search Okta users through the scheduler, preferring up to three strategies in order: a
  * flexible `q=` match, then a `search=` SCIM expression over the name, login and email
  * fields, then — only when the query looks like an email and nothing matched — an exact
- * `profile.email` filter. The first strategy with results wins.
+ * `profile.email` filter. The first strategy with results wins. The first two are
+ * requested concurrently, so a `q=` miss costs one round-trip window, not two.
  *
  * @returns `{ success: true, data, count }`, or `{ success: false, error }` if a request
  *   throws.
@@ -101,25 +104,38 @@ export async function searchUsersRequest(
     // this is assigned beside `users` every time, never separately.
     let winningHeaders: Record<string, string> | undefined;
 
+    // Strategies 1 and 2 are issued together, not in series: a `q=` miss used to
+    // cost a second full round trip before `search=` was even asked. `q=` still
+    // wins whenever it has rows — the order of preference is unchanged, only the
+    // waiting is. `search=` is spent speculatively on a `q=` hit; on the
+    // type-ahead lane that is one extra request against one fewer serial wait.
+    //
     // Strategy 1: flexible `q=` search (multi-field, good for partial matches).
     const qParam = encodeURIComponent(trimmedQuery);
-    let response = await makeApiRequest(`/api/v1/users?q=${qParam}&limit=${PAGE_SIZE}`, {
+    const qRequest = makeApiRequest(`/api/v1/users?q=${qParam}&limit=${PAGE_SIZE}`, {
       method: 'GET',
       priority: 'interactive',
       reason: 'Search users',
     });
+    // Strategy 2: `search=` SCIM expression across the name, login and email fields.
+    const searchParam = encodeURIComponent(nameSearchExpression(trimmedQuery));
+    const searchRequest = makeApiRequest(`/api/v1/users?search=${searchParam}&limit=${PAGE_SIZE}`, {
+      method: 'GET',
+      priority: 'interactive',
+      reason: 'Search users',
+    });
+    // When `q=` wins (or throws), `searchRequest` is never awaited; this marks a
+    // rejection there as handled. Awaiting it below still sees the rejection.
+    searchRequest.catch(() => undefined);
 
+    // Awaited in preference order, so a throw surfaces exactly where the serial
+    // chain would have thrown: `q=` first, then `search=` only if it was needed.
+    let response = await qRequest;
     if (response.success && response.data && response.data.length > 0) {
       users = response.data;
       winningHeaders = response.headers;
     } else {
-      // Strategy 2: `search=` SCIM expression across the name, login and email fields.
-      const searchParam = encodeURIComponent(nameSearchExpression(trimmedQuery));
-      response = await makeApiRequest(`/api/v1/users?search=${searchParam}&limit=${PAGE_SIZE}`, {
-        method: 'GET',
-        priority: 'interactive',
-        reason: 'Search users',
-      });
+      response = await searchRequest;
       if (response.success && response.data) {
         users = response.data;
         winningHeaders = response.headers;

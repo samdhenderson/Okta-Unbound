@@ -37,6 +37,13 @@
  * rows must never do it on its own; the row instead offers an explicit "analyze"
  * action that hands the job to the detail view.
  *
+ * **Intent prefetch.** A pointer resting on the row body, or focus landing on it,
+ * calls `onPrefetchMembers` (through `StretchedButton`'s `onIntent`), so the detail
+ * view's member list can be in the cache before the click. Only for a group whose
+ * stated member count fits one page ({@link OKTA_PAGE_SIZE}): one request bought on
+ * a hover, never a walk. A count of 0 does not qualify — the row cannot tell an
+ * empty group from one whose count Okta did not state.
+ *
  * **Default shallow compare, deliberately — no custom comparator** (`D-045`).
  * `group` objects come from the groups list with stable per-id identity, so the
  * shallow compare skips unaffected rows exactly as effectively as a hand-written
@@ -52,6 +59,7 @@ import { useCachedMemberSource } from '../../hooks/useCachedMemberSource';
 import type { GroupSummary } from '../../../shared/types';
 import { oktaAdminEntityUrl } from '../../../shared/utils/oktaUrl';
 import { REVEAL_ON_HOVER } from '../shared/revealOnHover';
+import { OKTA_PAGE_SIZE } from '../../../shared/utils/oktaPagination';
 
 /** Props for {@link GroupListItem}. */
 interface GroupListItemProps {
@@ -76,6 +84,22 @@ interface GroupListItemProps {
   onAnalyzeSource?: (group: GroupSummary) => void;
   /** When true, the row auto-expands and shows a highlight ring (deep-link target). */
   isHighlighted?: boolean;
+  /**
+   * Warms the member cache the detail view reads, on a dwell over the row body.
+   * Called only for a group whose member count is stated and fits one page, so a
+   * hover costs one request at most. Omit it — as a hidden tab must — and the row
+   * reads no intent.
+   */
+  onPrefetchMembers?: (group: GroupSummary) => void;
+}
+
+/**
+ * Whether a group's members are worth fetching on a hover: a stated count that one
+ * page of {@link OKTA_PAGE_SIZE} answers. `0` is excluded because the summary
+ * carries `0` both for an empty group and for one with no `expand=stats` count.
+ */
+function fitsOnePage(memberCount: number): boolean {
+  return memberCount > 0 && memberCount <= OKTA_PAGE_SIZE;
 }
 
 /** Memoised compact row for one group in the groups list. */
@@ -88,6 +112,7 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
     onOpenDetail,
     onAnalyzeSource,
     isHighlighted = false,
+    onPrefetchMembers,
   }) => {
     const [expanded, setExpanded] = useState(false);
     // Lazily mounts `GroupListItemDetails` on first expand, then leaves it
@@ -119,6 +144,11 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
     const handleOpenDetail = useCallback(() => {
       onOpenDetail?.(group);
     }, [onOpenDetail, group]);
+
+    const prefetchable = Boolean(onPrefetchMembers) && fitsOnePage(group.memberCount);
+    const handleIntent = useCallback(() => {
+      onPrefetchMembers?.(group);
+    }, [onPrefetchMembers, group]);
 
     const handleAnalyzeSource = useCallback(() => {
       onAnalyzeSource?.(group);
@@ -172,6 +202,7 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
             describedBy={nameId}
             title={`Open the detail view for ${group.name}`}
             onClick={handleOpenDetail}
+            onIntent={prefetchable ? handleIntent : undefined}
           />
         )}
 

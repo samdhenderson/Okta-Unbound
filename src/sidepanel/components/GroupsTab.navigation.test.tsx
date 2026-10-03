@@ -137,7 +137,9 @@ function seedCache(groups: Record<string, any>[]) {
           origin: ORIGIN,
           collection: 'groups',
           complete: true,
-          lastFullWalkAt: 1,
+          // Walked just now: a stale snapshot would trigger the tab's activation
+          // top-up, a sync these navigation cases do not script.
+          lastFullWalkAt: Date.now(),
           lastDeltaAt: null,
           watermark: null,
           itemCount: groups.length,

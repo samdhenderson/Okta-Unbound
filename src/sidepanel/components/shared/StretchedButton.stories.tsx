@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import StretchedButton from './StretchedButton';
 import IconButton from './IconButton';
 import Checkbox from './Checkbox';
@@ -33,6 +33,10 @@ const meta = {
         'Makes the overlay one choice in a set: `role="radio"` with this as `aria-checked`. Omit for a card that navigates.',
     },
     className: { description: 'Extra classes merged after the base positioning classes.' },
+    onIntent: {
+      description:
+        'Called once when a pointer rests on the card, or focus lands on it, for the intent dwell; leaving first cancels it. For prefetching what `onClick` opens.',
+    },
   },
   args: {
     label: 'View group details',
@@ -160,5 +164,28 @@ export const AsAChoice: Story = {
     await expect(second).not.toBeChecked();
     await userEvent.click(second);
     await expect(args.onClick).toHaveBeenCalledTimes(1);
+  },
+};
+
+/**
+ * Reading intent: a pointer resting on the card — or focus landing on it — calls
+ * `onIntent` once after a short dwell, so what the click opens can already be
+ * loading. A pointer that only passes over the card asks for nothing.
+ */
+export const ReadingIntent: Story = {
+  ...Default,
+  args: { onIntent: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const card = canvas.getByRole('button', { name: 'View group details' });
+
+    // Passing over: in and straight out again, inside the dwell.
+    await userEvent.hover(card);
+    await userEvent.unhover(card);
+    await expect(args.onIntent).not.toHaveBeenCalled();
+
+    // Resting: the dwell elapses and intent is read, once.
+    await userEvent.hover(card);
+    await waitFor(() => expect(args.onIntent).toHaveBeenCalledTimes(1));
   },
 };

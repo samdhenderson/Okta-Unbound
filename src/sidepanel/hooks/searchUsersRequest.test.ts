@@ -1,10 +1,11 @@
 /**
  * Tests for the multi-strategy scheduler-routed user search.
  *
- * Pins the 1–3 request fallback: `q=` first, then a SCIM `search=` expression
+ * Pins the strategy preference: `q=` first, then a SCIM `search=` expression
  * (not the bare query, which Okta rejects as a malformed filter), then an email
- * `filter=` only when the query looks like an email and nothing matched. Every
- * request runs at `interactive` priority.
+ * `filter=` only when the query looks like an email and nothing matched. The
+ * first two are issued concurrently — a `q=` miss is answered in one round-trip
+ * window — while `q=` rows still win. Every request runs at `interactive` priority.
  *
  * Also pins `truncated`: one page is fetched, so whether Okta held rows back is
  * read off the **winning** response's `Link` header and never inferred from the
@@ -36,17 +37,85 @@ function user(id: string) {
 }
 
 describe('searchUsersRequest', () => {
-  it('uses the q= result and stops when strategy 1 returns matches', async () => {
+  it('uses the q= result, and goes no further than search=, when strategy 1 returns matches', async () => {
     const makeApiRequest = vi.fn().mockResolvedValue(ok([user('u1')]));
 
     const result = await searchUsersRequest(makeApiRequest, 'ada');
 
     expect(result).toEqual({ success: true, data: [user('u1')], truncated: false });
-    expect(makeApiRequest).toHaveBeenCalledTimes(1);
-    expect(makeApiRequest).toHaveBeenCalledWith('/api/v1/users?q=ada&limit=20', {
+    // q= and search= are issued together; the email filter is never reached.
+    expect(makeApiRequest).toHaveBeenCalledTimes(2);
+    expect(makeApiRequest).toHaveBeenNthCalledWith(1, '/api/v1/users?q=ada&limit=20', {
       method: 'GET',
       priority: 'interactive',
       reason: 'Search users',
+    });
+  });
+
+  describe('concurrent q= and search=', () => {
+    /** A promise the test settles by hand, to observe what is in flight when. */
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((res) => {
+        resolve = res;
+      });
+      return { promise, resolve };
+    }
+
+    it('answers a q= miss with both requests in flight at once', async () => {
+      const q = deferred<RequestResult>();
+      const search = deferred<RequestResult>();
+      const makeApiRequest = vi
+        .fn()
+        .mockReturnValueOnce(q.promise)
+        .mockReturnValueOnce(search.promise);
+
+      const pending = searchUsersRequest(makeApiRequest, 'ada');
+
+      // Neither response has arrived, and both requests are already issued.
+      expect(makeApiRequest).toHaveBeenCalledTimes(2);
+      expect(makeApiRequest.mock.calls[0][0]).toContain('?q=ada');
+      expect(makeApiRequest.mock.calls[1][0]).toContain('?search=');
+
+      // search= answering first does not settle the result: q= is preferred.
+      search.resolve(ok([user('u2')]));
+      q.resolve(ok([]));
+
+      expect(await pending).toEqual({ success: true, data: [user('u2')], truncated: false });
+      expect(makeApiRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it('prefers the q= rows when both strategies return rows', async () => {
+      const makeApiRequest = vi
+        .fn()
+        .mockResolvedValueOnce(ok([user('u1')])) // q=
+        .mockResolvedValueOnce(okWithNext([user('u2')])); // search=
+
+      const result = await searchUsersRequest(makeApiRequest, 'ada');
+
+      expect(result).toEqual({ success: true, data: [user('u1')], truncated: false });
+    });
+
+    it('does not fail a q= hit because the unneeded search= rejected', async () => {
+      const makeApiRequest = vi
+        .fn()
+        .mockResolvedValueOnce(ok([user('u1')])) // q=
+        .mockRejectedValueOnce(new Error('search down')); // search=
+
+      const result = await searchUsersRequest(makeApiRequest, 'ada');
+
+      expect(result).toEqual({ success: true, data: [user('u1')], truncated: false });
+    });
+
+    it('reports the search= failure when q= missed and search= rejected', async () => {
+      const makeApiRequest = vi
+        .fn()
+        .mockResolvedValueOnce(ok([])) // q=
+        .mockRejectedValueOnce(new Error('search down')); // search=
+
+      const result = await searchUsersRequest(makeApiRequest, 'ada');
+
+      expect(result).toEqual({ success: false, truncated: false, error: 'search down' });
     });
   });
 

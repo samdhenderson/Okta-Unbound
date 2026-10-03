@@ -17,9 +17,9 @@
  * pop. One `PageHeader` stays mounted throughout and swaps its contents.
  *
  * `App` applies the same treatment one level up, so the tab must stay inert while
- * hidden: `isActive` gates the live-search debounce — the one hook here that can
- * issue an Okta request without a click — and extends scroll preservation to cover
- * the tab-level hide as well as the push/pop one.
+ * hidden: `isActive` gates the two things here that can reach Okta without a click —
+ * the live-search debounce and the activation top-up of a stale snapshot — and
+ * extends scroll preservation to cover the tab-level hide as well as the push/pop one.
  *
  * {@link GroupDetailView} owns its own mutations (the page-level "Export members"
  * action and per-member add/remove); neither is shell state.
@@ -57,6 +57,7 @@ import GroupsListPanel from './groups/GroupsListPanel';
 import GroupDetailView, { type GroupDetailTab } from './groups/detail/GroupDetailView';
 import { downloadCSV, getDateForFilename } from '../../shared/utils/csvUtils';
 import { buildGroupsListCsv } from './groups/groupsListCsv';
+import { DRIFT_CHECK_INTERVAL_MS } from '../../shared/snapshot/syncMeta';
 
 interface GroupsTabProps {
   /** Chrome tab id of the connected Okta tab; API/search actions are disabled when null. */
@@ -206,6 +207,32 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   // only the forced re-walk lives here. Gated on `isActive` like every other fetch:
   // a hidden tab must not own the refresh.
   useRefreshSubject('the groups list', reloadGroups, isActive);
+
+  // Activation top-up. The background syncs on an Okta page load and on its alarm,
+  // but a panel left open across an idle stretch comes back to a list older than the
+  // drift interval. Once per activation, a complete snapshot that old asks for the
+  // cheapest honest sync — unforced, so `nextSyncMode` picks delta, drift check or
+  // nothing. Never while hidden, and never a first load: a list never loaded stays
+  // behind "Load All Groups". Silent: the user did not ask for it, so a failure
+  // raises no banner and clears none. `lastFullWalkAt` does not move on a delta, so this
+  // tab's own last top-up also counts as fresh — one top-up per interval, at most.
+  const { complete: snapshotComplete, lastFullWalkAt } = loader;
+  const toppedUpRef = useRef(false);
+  const lastTopUpAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!isActive) {
+      toppedUpRef.current = false;
+      return;
+    }
+    if (toppedUpRef.current || loading || targetTabId === null || !oktaOrigin) return;
+    if (!snapshotComplete || lastFullWalkAt === null) return;
+    const freshAt = Math.max(lastFullWalkAt, lastTopUpAtRef.current ?? 0);
+    const now = Date.now();
+    if (now - freshAt < DRIFT_CHECK_INTERVAL_MS) return;
+    toppedUpRef.current = true;
+    lastTopUpAtRef.current = now;
+    void loadAllGroups(false, { silent: true });
+  }, [isActive, loading, targetTabId, oktaOrigin, snapshotComplete, lastFullWalkAt, loadAllGroups]);
 
   // Re-resolve the pushed group against the live list so a refresh while drilled in
   // updates the detail view instead of stranding it on the snapshot that was pushed.

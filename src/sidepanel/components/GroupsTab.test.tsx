@@ -29,6 +29,7 @@ import { useCurrentRefreshSubject } from '../hooks/useRefreshSubject';
 import { ProgressProvider } from '../contexts/ProgressContext';
 import { syncSnapshot } from '../../background/snapshotBridge';
 import { selectionStore } from '../selection/selectionStore';
+import { DRIFT_CHECK_INTERVAL_MS } from '../../shared/snapshot/syncMeta';
 
 // GroupsTab reaches ProgressContext through `useOktaApi`, so every render wraps
 // it in the same `ProgressProvider` `main.tsx` gives the app.
@@ -285,12 +286,19 @@ function summaryToRaw(summary: Record<string, any>): Record<string, any> {
   return raw;
 }
 
-/** Write rows straight into the snapshot store the panel reads from. */
+/**
+ * Write rows straight into the snapshot store the panel reads from.
+ *
+ * `walkedAt` defaults to a second ago — fresh, since a snapshot older than the
+ * drift interval triggers the tab's activation top-up (a sync only the cases that
+ * pin it script), yet strictly in the past, so a real walk's mark lands after it.
+ */
 function seedSnapshot(
   collection: string,
   rows: Record<string, any>[],
   origin = ORIGIN,
   complete = true,
+  walkedAt: number = Date.now() - 1_000,
 ) {
   const table = new Map<string, any>();
   for (const entity of rows) {
@@ -306,7 +314,7 @@ function seedSnapshot(
           origin,
           collection,
           complete,
-          lastFullWalkAt: complete ? 1 : null,
+          lastFullWalkAt: complete ? walkedAt : null,
           lastDeltaAt: null,
           watermark: null,
           itemCount: rows.length,
@@ -1002,6 +1010,156 @@ describe('loadAllGroups', () => {
   });
 });
 
+describe('activation top-up', () => {
+  /** The `syncSnapshot` requests the panel sent to the background. */
+  function syncRequests() {
+    return runtimeSendMessage.mock.calls
+      .map((c) => c[0])
+      .filter((m: any) => m?.action === 'syncSnapshot');
+  }
+
+  /** Seed one complete group snapshot whose last full walk was `ageMs` ago. */
+  function seedWalkedAgo(ageMs: number) {
+    seedSnapshot('groups', [summaryToRaw(cachedGroup())], ORIGIN, true, Date.now() - ageMs);
+  }
+
+  const STALE = DRIFT_CHECK_INTERVAL_MS + 60_000;
+  const FRESH = 60_000;
+
+  beforeEach(() => {
+    routeSiblingCollections();
+    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+      success: true,
+      headers: {},
+      data: [rawGroup()],
+    }));
+  });
+
+  it('asks for one unforced sync when the active tab opens on a stale snapshot', async () => {
+    seedWalkedAgo(STALE);
+    const { rerender } = render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
+    await waitFor(() => expect(syncRequests()).toHaveLength(1));
+    expect(syncRequests()[0]).toMatchObject({ origin: ORIGIN, tabId: 1, force: false });
+
+    // Further renders inside the same activation do not ask again.
+    rerender(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
+    await act(async () => {});
+    expect(syncRequests()).toHaveLength(1);
+  });
+
+  it('does not sync when the snapshot is inside the drift interval', async () => {
+    seedWalkedAgo(FRESH);
+    render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
+    await act(async () => {});
+    expect(screen.getByText('1 Cached')).toBeInTheDocument();
+    expect(syncRequests()).toHaveLength(0);
+  });
+
+  it('never syncs while hidden, and tops up once the tab is shown', async () => {
+    seedWalkedAgo(STALE);
+    const { rerender } = render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive={false} />);
+    await act(async () => {});
+    expect(screen.getByText('1 Cached')).toBeInTheDocument();
+    expect(syncRequests()).toHaveLength(0);
+
+    rerender(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
+    await waitFor(() => expect(syncRequests()).toHaveLength(1));
+  });
+
+  it('counts its own recent top-up as fresh on the next activation', async () => {
+    seedWalkedAgo(STALE);
+    const { rerender } = render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
+    await waitFor(() => expect(syncRequests()).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText('Load All Groups')).not.toBeInTheDocument());
+
+    rerender(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive={false} />);
+    rerender(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
+    await act(async () => {});
+    expect(syncRequests()).toHaveLength(1);
+  });
+
+  it('does not treat a never-loaded org as a top-up', async () => {
+    render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
+    await act(async () => {});
+    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(syncRequests()).toHaveLength(0);
+  });
+
+  describe('a failing sync', () => {
+    /**
+     * Fail every `syncSnapshot`, the forced ones with `Refresh failed` and the
+     * unforced ones with `Top-up failed`, so a banner names which sync raised it.
+     */
+    function failSyncs() {
+      const base = runtimeSendMessage.getMockImplementation();
+      runtimeSendMessage.mockImplementation(async (msg: any) => {
+        if (msg?.action === 'syncSnapshot') {
+          return { success: false, error: msg.force ? 'Refresh failed' : 'Top-up failed' };
+        }
+        return base?.(msg);
+      });
+    }
+
+    function renderWithRefresh() {
+      return render(
+        <>
+          <GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />
+          <RefreshHarness />
+        </>,
+      );
+    }
+
+    it('fails a background top-up quietly, with no banner', async () => {
+      failSyncs();
+      seedWalkedAgo(STALE);
+      renderWithRefresh();
+      await waitFor(() => expect(syncRequests()).toHaveLength(1));
+      await waitFor(() => expect(screen.queryByText('Load All Groups')).not.toBeInTheDocument());
+      await act(async () => {});
+
+      expect(screen.queryByText('Top-up failed')).not.toBeInTheDocument();
+      // The list it already had stays on screen.
+      expect(screen.getByText('1 Cached')).toBeInTheDocument();
+    });
+
+    it('still banners a failed Refresh, which the user asked for', async () => {
+      const uev = userEvent.setup();
+      failSyncs();
+      seedWalkedAgo(FRESH);
+      renderWithRefresh();
+      await act(async () => {});
+
+      await uev.click(screen.getByRole('button', { name: /Refresh/ }));
+      expect(await screen.findByText('Refresh failed')).toBeInTheDocument();
+    });
+
+    it('leaves a banner the user is reading untouched', async () => {
+      const uev = userEvent.setup();
+      failSyncs();
+      seedWalkedAgo(FRESH);
+      renderWithRefresh();
+      await act(async () => {});
+      await uev.click(screen.getByRole('button', { name: /Refresh/ }));
+      expect(await screen.findByText('Refresh failed')).toBeInTheDocument();
+
+      // The snapshot ages past the interval and the background says so: the
+      // re-read lands a stale walk mark, and the top-up runs — and fails.
+      seedWalkedAgo(STALE);
+      await act(async () => {
+        for (const listener of runtimeListeners) {
+          listener({ action: 'snapshotUpdated', origin: ORIGIN, collection: 'groups' });
+        }
+      });
+      await waitFor(() => expect(syncRequests()).toHaveLength(2));
+      expect(syncRequests()[1]).toMatchObject({ force: false });
+      await act(async () => {});
+
+      expect(screen.getByText('Refresh failed')).toBeInTheDocument();
+      expect(screen.queryByText('Top-up failed')).not.toBeInTheDocument();
+    });
+  });
+});
+
 describe('mount snapshot rehydrate', () => {
   // The list is seeded from the background-owned snapshot. Three cases that
   // pinned the deleted `chrome.storage.local` path were removed; what each
@@ -1410,13 +1568,15 @@ describe('selection', () => {
     expect(screen.getByText(/· 1 selected/)).toBeInTheDocument();
 
     // Refresh replaces `groups` wholesale; the selection is never pruned.
+    const seededWalkAt = idbTables.get('syncMeta')!.get(`${ORIGIN}::groups`).lastFullWalkAt;
     await uev.click(screen.getByRole('button', { name: /Refresh/ }));
 
-    // The reload's durable trace is the snapshot's walk
-    // mark, not a `chrome.storage.local` write. Seeded at 1, so a real walk
-    // moves it forward.
+    // The reload's durable trace is the snapshot's walk mark, not a
+    // `chrome.storage.local` write, so a real walk moves it past the seeded one.
     await waitFor(() =>
-      expect(idbTables.get('syncMeta')!.get(`${ORIGIN}::groups`).lastFullWalkAt).toBeGreaterThan(1),
+      expect(idbTables.get('syncMeta')!.get(`${ORIGIN}::groups`).lastFullWalkAt).toBeGreaterThan(
+        seededWalkAt,
+      ),
     );
     expect(screen.getByText(/· 1 selected/)).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Select AppOne' })).toBeChecked();

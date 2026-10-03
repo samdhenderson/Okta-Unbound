@@ -183,6 +183,15 @@ rule — pass `checked`: the overlay takes `role="radio"` with `aria-checked`, t
 `role="radiogroup"`, and the card paints the choice with `ListRow`'s `selected`. Label each overlay
 with its own subject (`Keep Engineering - US`), for the reason above.
 
+When the card **opens something worth loading early**, pass `onIntent`: a pointer resting on the
+card, or focus landing on it, calls it once after `INTENT_DWELL_MS` (a JS timer constant in
+`hooks/useIntentPrefetch.ts`, not a motion token); leaving or blurring first cancels it, and it fires
+at most once per hover. It is for **prefetch only** — a read whose result lands in the cache the
+click would read anyway, never anything visible or undoable. The caller owns the gates: omit the
+prop on a hidden tab, and bound the cost (`GroupListItem` offers it only for a group whose stated
+member count fits one page, so a hover buys one request at most). A disabled overlay reads no
+intent.
+
 `IconButton` is also the **gesture-handle** primitive. `onPointerDown` starts a gesture without
 waiting for a click, `onKeyDown` lets the handle own a keyboard conversation while it holds focus,
 and `buttonRef` lets it take focus back after the list around it re-renders. Together they are what

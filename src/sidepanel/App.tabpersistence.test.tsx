@@ -127,7 +127,9 @@ function seedGroupsCache(groups: Record<string, any>[]) {
           origin: ORIGIN,
           collection: 'groups',
           complete: true,
-          lastFullWalkAt: 1,
+          // Walked just now: a stale snapshot would add the Groups tab's activation
+          // top-up to the reads this suite counts.
+          lastFullWalkAt: Date.now(),
           lastDeltaAt: null,
           watermark: null,
           itemCount: groups.length,
