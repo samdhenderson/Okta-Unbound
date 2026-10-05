@@ -168,6 +168,19 @@ staggered item hidden through its delay.
 One `drop-in` keyframe serves both; the distance is `--drop-from`, which
 `.menu-cascade` sets to `-6px`. It fills `backwards`, like Home's primitives.
 
+**Go to's tiles** (`panelTop/LaunchpadGoTo`) add three motions on top of the cascade:
+
+| Motion    | How                                           | Duration / easing                | Licence                                   |
+| --------- | --------------------------------------------- | -------------------------------- | ----------------------------------------- |
+| Draw      | `goto-draw` on each glyph stroke, `--i` delay | `--dur-tell` / `--ease-standard` | arrival — the menu the reader just opened |
+| Glide     | `.goto-highlight` `transform` transition      | `--dur-move` / `--ease-affirm`   | response — follows the pointer or focus   |
+| Edge glow | `--glow-x`/`--glow-y` on each tile            | none; it tracks the pointer      | response — exists only while pointing     |
+
+The draw needs `pathLength="1"` on every stroke, which `LaunchpadGoTo` sets on its
+own glyphs rather than on the shared `Icon`. Its delay is zeroed in both
+reduced-motion blocks, like `.menu-cascade`'s. The highlight's first placement does
+not slide: the transition switches on (`data-placed`) only after it has landed.
+
 ### The first-run intro
 
 The panel top's half of the first-run show

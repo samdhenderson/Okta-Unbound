@@ -159,6 +159,14 @@ has an Admin Console link; Pin/Unpin; Sign in to Okta only when signed out), **J
 back** (working-set recents), and panel commands (the guide, replay the welcome).
 Its open state, together with Home, gates the `OrgEntityIndexProvider`'s `enabled`.
 
+**Go to** is a grid of 60px square tiles with no visible eyebrow (the group keeps
+"Go to" as its accessible name). Its rows are **balanced, not filled**:
+`balancedRows` (`panelTop/goToLayout.ts`) takes the fewest rows the measured width
+allows and spreads the sections evenly over them, so rows differ by at most one
+tile and a shorter row is centred — 4 + 4, 5 + 4 or 4 + 3 + 3, never 5 + 1. Adding a
+section is still one `TAB_DEFS` entry; the grid needs no change. Arrow keys stay
+linear in reading order, like the rest of the menu.
+
 ## The first-run intro
 
 On the first open the panel top plays its intro before anything else: the sections

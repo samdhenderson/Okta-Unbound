@@ -3,6 +3,10 @@
  * @description The launchpad before anything is typed: the Okta offer, **Go
  * to**, the entity actions, **Jump back** and the **Panel** commands.
  *
+ * Go to is a grid of section tiles ({@link module:sidepanel/components/panelTop/LaunchpadGoTo})
+ * and carries no visible eyebrow: the tiles say what they are, and the group
+ * keeps "Go to" as its accessible name.
+ *
  * Every item is a `menuitem` with `tabIndex={-1}` — the menu moves focus
  * between them — and drops in on the `.menu-cascade` stagger, indexed in
  * reading order so the cascade runs top to bottom.
@@ -10,6 +14,7 @@
 import React, { useId } from 'react';
 import { Button, Eyebrow } from '../shared';
 import { useOktaIntent } from '../../contexts/OktaIntentContext';
+import LaunchpadGoTo from './LaunchpadGoTo';
 import { LaunchpadEntityRow } from './LaunchpadRow';
 import type {
   LaunchpadEntity,
@@ -26,7 +31,7 @@ export interface LaunchpadLaunchViewProps {
   offer?: LaunchpadOffer | null;
   /** Sections for **Go to**. */
   sections: ReadonlyArray<LaunchpadSection>;
-  /** The section on screen, drawn `secondary`. */
+  /** The section on screen; Go to's highlight rests on it. */
   currentSection: TabType;
   /** Go to a section. */
   onSelectSection: (id: TabType) => void;
@@ -90,9 +95,20 @@ const ActionItem: React.FC<{ i: number; action: LaunchpadVerb; onClick: () => vo
   );
 };
 
-/** A labelled group of menu items. */
-const MenuGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => {
+/** A labelled group of menu items. `hideLabel` names it for assistive tech only. */
+const MenuGroup: React.FC<{ label: string; hideLabel?: boolean; children: React.ReactNode }> = ({
+  label,
+  hideLabel = false,
+  children,
+}) => {
   const id = useId();
+  if (hideLabel) {
+    return (
+      <div role="group" aria-label={label} className="flex flex-col">
+        {children}
+      </div>
+    );
+  }
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-1.5">
       <Eyebrow as="div" id={id} className="truncate">
@@ -144,23 +160,12 @@ const LaunchpadLaunchView: React.FC<LaunchpadLaunchViewProps> = ({
         </div>
       )}
 
-      <MenuGroup label="Go to">
-        <div className="-ml-1.5 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1">
-          {sections.map((section, i) => (
-            <Cascade key={section.id} i={i} className="flex min-w-0">
-              <Button
-                variant={section.id === currentSection ? 'secondary' : 'ghost'}
-                size="sm"
-                icon={section.icon}
-                role="menuitem"
-                tabIndex={-1}
-                onClick={pick(() => onSelectSection(section.id))}
-              >
-                {section.label}
-              </Button>
-            </Cascade>
-          ))}
-        </div>
+      <MenuGroup label="Go to" hideLabel>
+        <LaunchpadGoTo
+          sections={sections}
+          currentSection={currentSection}
+          onSelect={(id) => pick(() => onSelectSection(id))()}
+        />
       </MenuGroup>
 
       {actions.length > 0 && (

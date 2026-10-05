@@ -446,6 +446,18 @@
     }
   }
 
+  /* A glyph tracing its own outline; needs `pathLength="1"` on every stroke. */
+  @keyframes goto-draw {
+    from {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
+    }
+  }
+
   @keyframes drop-in {
     from {
       opacity: 0;
@@ -905,6 +917,132 @@
   }
 
   /*
+   * The launchpad's Go to tiles (`panelTop/LaunchpadGoTo`). `--goto-tile` and
+   * `--goto-gap` come from `goToLayout.ts`. The grid stacks explicit rows whose
+   * lengths `balancedRows` chose; each row centres its tiles, so a shorter row
+   * sits in the middle. The block is as wide as its widest row and starts at the
+   * menu's left edge, in line with the groups below. Unmeasured, there is one
+   * row and it wraps.
+   */
+  .goto-grid {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--goto-gap);
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .goto-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--goto-gap);
+  }
+
+  .goto-tile {
+    position: relative;
+    display: flex;
+    flex: 0 0 var(--goto-tile);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    aspect-ratio: 1;
+    border: 1px solid var(--color-neutral-200);
+    border-radius: var(--radius-md);
+    color: var(--color-neutral-700);
+    font-family: var(--font-heading);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    transition:
+      color var(--dur-quick) var(--ease-standard),
+      border-color var(--dur-instant) var(--ease-standard);
+  }
+
+  .goto-tile:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .goto-tile[data-lit] {
+    color: var(--color-neutral-900);
+  }
+
+  .goto-tile[data-current] {
+    color: var(--color-primary-text);
+    border-color: var(--color-primary-highlight);
+  }
+
+  .goto-tile > svg {
+    transition: transform var(--dur-move) var(--ease-affirm);
+  }
+
+  .goto-tile[data-lit] > svg {
+    transform: translateY(-2px);
+  }
+
+  /* Each glyph draws its own outline in, on the menu's cascade. Path length is 1. */
+  .goto-tile > svg > * {
+    animation: goto-draw var(--dur-tell) var(--ease-standard) backwards;
+    animation-delay: calc(var(--stagger-menu-lead) + var(--i, 0) * var(--stagger-menu));
+  }
+
+  /*
+   * The edge glow: a ring one border wide, cut out of a radial wash centred on
+   * the pointer (`--glow-x`/`--glow-y`, written by `useGoToGrid`). Off the grid
+   * the centre is parked far outside every tile.
+   */
+  .goto-tile::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: radial-gradient(
+      100px circle at var(--glow-x, -999px) var(--glow-y, -999px),
+      color-mix(in oklch, var(--color-primary) 60%, transparent),
+      transparent 70%
+    );
+    mask:
+      linear-gradient(currentColor 0 0) content-box,
+      linear-gradient(currentColor 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* The one highlight: it rests under the current tile and slides to the lit one. */
+  .goto-highlight {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--goto-tile);
+    height: var(--goto-tile);
+    border-radius: var(--radius-md);
+    background: var(--color-neutral-50);
+    pointer-events: none;
+  }
+
+  .goto-highlight[data-placed] {
+    transition:
+      transform var(--dur-move) var(--ease-affirm),
+      background-color var(--dur-instant) var(--ease-standard);
+  }
+
+  .goto-highlight[data-current='true'] {
+    background: var(--color-primary-light);
+  }
+
+  .goto-current-mark {
+    position: absolute;
+    bottom: 0.25rem;
+    width: 0.875rem;
+    height: 2px;
+    border-radius: 9999px;
+    background: var(--color-primary);
+  }
+
+  /*
    * A label that opens sideways — the active verb's name, the selected pin's.
    * The horizontal sibling of `.disclose`: it transitions `max-width` so the row
    * re-flows smoothly instead of jumping (rule 4). `--unfurl-max` is the widest
@@ -1282,7 +1420,8 @@
 
   .word-rise,
   .assemble,
-  .menu-cascade {
+  .menu-cascade,
+  .goto-tile > svg > * {
     animation-delay: 0ms !important;
   }
 
@@ -1313,7 +1452,8 @@
 
 [data-motion='off'] .word-rise,
 [data-motion='off'] .assemble,
-[data-motion='off'] .menu-cascade {
+[data-motion='off'] .menu-cascade,
+[data-motion='off'] .goto-tile > svg > * {
   animation-delay: 0ms !important;
 }
 

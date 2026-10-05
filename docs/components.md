@@ -217,7 +217,10 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
   swap.
 - **Menu rows:** `panelTop/Launchpad`'s rows are not exceptions. `ListRow` and `Button` take
   `tabIndex={-1}`, and `Button` `role="menuitem"`, for a `role="menu"` that owns the arrow keys at
-  the menu rather than the row, so its rows are `ListRow`s (`panelTop/LaunchpadRow`). In search mode
+  the menu rather than the row, so its rows are `ListRow`s (`panelTop/LaunchpadRow`). **Go to's
+  tiles** are the one raw `<button>` there (`panelTop/LaunchpadGoTo`, `§3 exception`): a tile
+  stacks a glyph over its label, and `Button` is a centred row CTA. It has one caller, so it lives
+  beside it; a second caller promotes it to `shared/`. In search mode
   the caret stays in the field and a highlight moves instead, because activating a row navigates
   and closes, and nothing there cares where the caret was.
 - **Combobox rows:** `explorer/PathCombobox`'s suggestions are `<li role="option">` inside a
