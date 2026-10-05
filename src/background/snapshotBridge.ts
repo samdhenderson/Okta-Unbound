@@ -6,8 +6,9 @@
  * Adapts {@link PageRequest} onto `scheduleRequest` at `low` priority so a walk
  * cannot starve a user-typed search, holds one sync per origin so a second caller
  * joins rather than duplicates, and broadcasts `snapshotUpdated` per page so the
- * panel paints mid-walk. The background cannot fetch Okta itself — every request
- * exits through the content script in a live Okta tab, hence the required `tabId`.
+ * panel paints mid-walk, and once per collection as each one settles. The
+ * background cannot fetch Okta itself — every request exits through the content
+ * script in a live Okta tab, hence the required `tabId`.
  */
 
 import type { ApiScheduler } from '../shared/scheduler/apiScheduler';
@@ -159,17 +160,19 @@ export async function syncSnapshot(
     request: createSchedulerPageRequest(scheduler, tabId),
     onPage: (collection, loaded) =>
       broadcast({ action: 'snapshotUpdated', origin, collection, loaded, complete: false }),
+    // Per collection, as each settles: a reader of groups repaints with the
+    // swept rows and the finished verdict when groups finish, not when the
+    // app-group fan-out does.
+    onCollectionSettled: (outcome) =>
+      broadcast({
+        action: 'snapshotUpdated',
+        origin,
+        collection: outcome.collection,
+        loaded: outcome.written,
+        complete: outcome.complete,
+      }),
   })
     .then((outcomes) => {
-      for (const outcome of outcomes) {
-        broadcast({
-          action: 'snapshotUpdated',
-          origin,
-          collection: outcome.collection,
-          loaded: outcome.written,
-          complete: outcome.complete,
-        });
-      }
       // Collections and counts only — never a group name or a response body.
       log.debug('Snapshot sync settled', {
         outcomes: outcomes.map((o) => ({

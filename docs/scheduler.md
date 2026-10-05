@@ -105,7 +105,8 @@ maxConcurrentPerBucket < maxConcurrent` enforced at construction, and
 `SHARD_CONCURRENCY` (`shared/snapshot/snapshotSync.ts`) tracking the per-bucket
 number. The fan-out fills those seats as a **rolling pool** (`runBatch` at
 concurrency 4, passed explicitly — its default is 5), never lockstep batches: a
-slow shard holds one seat, not the three beside it. The cap keys on `bucketOf(endpoint)` **unconditionally**, unlike the
+slow shard holds one seat, not the three beside it. A ranged walk's id-ranges
+(`shared/snapshot/rangedWalk.ts`) take the same four seats. The cap keys on `bucketOf(endpoint)` **unconditionally**, unlike the
 gate: the gate's question is budget, which an unobserved family cannot answer,
 and the cap's is seats. A bucket at its cap returns `'gated'`, so `drainQueue`
 tries the next request rather than ending the pass. An observed bucket is

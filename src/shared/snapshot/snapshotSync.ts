@@ -41,6 +41,13 @@ import {
   type SyncMode,
 } from './syncMeta';
 import { SHARD_KEY_SEPARATOR, type SnapshotCollection, type SyncMeta } from './types';
+import {
+  RangeOrderError,
+  rangesFromIds,
+  walkRanges,
+  type IdRange,
+  type RangeOrder,
+} from './rangedWalk';
 // Imported last: `APP_GROUPS_SPEC.identify`'s fingerprint hashes its transformed
 // source, which names imports by position.
 import { runBatch } from '../scheduler/runBatch';
@@ -88,6 +95,31 @@ export type CollectionSettled = (collection: SnapshotCollection) => Promise<void
  */
 export type ShardProvider = (origin: string, settled: CollectionSettled) => Promise<Shard[]>;
 
+/** What a {@link RangedPlanner} is handed. */
+export interface RangedPlanContext {
+  /** Org origin the rows are scoped to. */
+  origin: string;
+  /** Page transport, for a planner that lists the collection cheaply first. */
+  request: PageRequest;
+  /**
+   * Store rows read while planning under this walk's mark, so a cold collection
+   * paints before its ranges land. Never needed for correctness — the ranges
+   * re-read every row.
+   */
+  write: (rows: unknown[]) => Promise<void>;
+}
+
+/** Where a ranged walk's cuts fall, and what each range requests. */
+export interface RangedPlan {
+  /** The listing's path and fixed parameters, without `limit` or `after`. */
+  baseUrl: string;
+  order: RangeOrder;
+  ranges: IdRange[];
+}
+
+/** Decide a ranged walk's cuts for one org. */
+export type RangedPlanner = (context: RangedPlanContext) => Promise<RangedPlan>;
+
 /** What a collection needs in order to be walked. */
 export interface CollectionSpec<T = unknown> {
   /** Which snapshot collection the rows land in. */
@@ -129,6 +161,13 @@ export interface CollectionSpec<T = unknown> {
    * *group's* id) composes the shard key into the id instead.
    */
   identify?: (row: unknown, shard: Shard | null) => { id: string; lastUpdated?: string } | null;
+  /**
+   * Present on a collection whose full walk is cut into id-ranges and walked in
+   * parallel ({@link runRangedWalk}) rather than as one `Link`-header chain.
+   * Only the full walk changes; the delta and drift check still use
+   * {@link firstUrl}.
+   */
+  ranged?: RangedPlanner;
   /**
    * How long this collection may be served before a check is owed. Defaults to
    * `DRIFT_CHECK_INTERVAL_MS`; an expensive fan-out sets a longer leash.
@@ -210,6 +249,11 @@ export interface FullWalkOptions {
    * stands.
    */
   settled?: CollectionSettled;
+  /**
+   * Told each collection's outcome as soon as that collection settles, rather
+   * than once every collection has. Read by {@link syncOrg} only.
+   */
+  onCollectionSettled?: (outcome: WalkOutcome) => void;
 }
 
 /**
@@ -427,7 +471,7 @@ async function runDelta<T>(
     await orgSnapshotStore.patchMeta(collection, origin, { deltaSupported: supported });
     if (!supported) {
       log.debug('Delta filter not honoured; falling back to a full walk', { collection });
-      return { ...(await runFullWalk(spec, options)), mode: 'full' };
+      return { ...(await walkInFull(spec, options)), mode: 'full' };
     }
   }
 
@@ -666,6 +710,129 @@ export async function runShardedWalk<T>(
 }
 
 /**
+ * Walk a **ranged** collection: the listing cut into id-ranges, each its own
+ * `after=` chain, {@link SHARD_CONCURRENCY} at a time — for a listing whose cost
+ * is per row on Okta's side, where one chain is the whole wall-clock. See
+ * {@link module:shared/snapshot/rangedWalk}. The rules are {@link runFullWalk}'s:
+ *
+ * - **One mark for the whole walk**, planning included, so one sweep at the end
+ *   reconciles every row however many ranges read it.
+ * - **The sweep runs only if every range finished.** A walk that lost a range is
+ *   missing rows, not looking at deletions.
+ * - **No resume point.** The cuts are re-planned from a fresh listing each walk,
+ *   so an interrupted walk restarts rather than resuming into stale cuts.
+ *
+ * A `sorted` listing that turns out not to be ordered by id is walked again as
+ * a single chain by {@link runFullWalk}, and nothing is swept on the ranged pass.
+ *
+ * @param spec - The collection; must carry {@link CollectionSpec.ranged}.
+ * @returns What the walk wrote, swept, and whether it finished. Never throws.
+ */
+export async function runRangedWalk<T>(
+  spec: CollectionSpec<T>,
+  options: FullWalkOptions,
+): Promise<WalkOutcome> {
+  const { origin, request, now, onPage } = options;
+  const { collection } = spec;
+  const planner = spec.ranged;
+  // Not reachable through `walkInFull`, which routes on this field.
+  if (!planner) return runFullWalk(spec, options);
+
+  const previous = await orgSnapshotStore.getMeta(collection, origin);
+  const mark = now;
+  await orgSnapshotStore.patchMeta(collection, origin, {
+    walkStartedAt: mark,
+    // A cursor left by an earlier single-chain walk must not be resumed into.
+    cursor: null,
+    complete: false,
+  });
+
+  let watermark = previous.watermark;
+  // Distinct ids, not a running row count: ranges may overlap at their edges,
+  // and a planner's cold paint writes rows the ranges then write again.
+  const seen = new Set<string>();
+
+  // Writes are chained for the same reason as the full walk's: two meta writes
+  // in flight can lose a watermark, and the sweep must wait for the last page.
+  let drained: Promise<void> = Promise.resolve();
+  const write = (rows: unknown[]): Promise<void> => {
+    const identified: Array<{ id: string; entity: unknown; lastUpdated?: string }> = [];
+    for (const row of rows) {
+      const meta = identify(row);
+      if (meta) identified.push({ id: meta.id, entity: row, lastUpdated: meta.lastUpdated });
+    }
+    watermark = advanceWatermark(
+      watermark,
+      identified.map((item) => item.lastUpdated),
+    );
+    const at = watermark;
+    const landed = drained.then(async () => {
+      await orgSnapshotStore.writePage(collection, origin, identified, mark, { watermark: at });
+      for (const item of identified) seen.add(item.id);
+      // After the write, so a reader woken by the broadcast finds the rows.
+      onPage?.(collection, seen.size);
+    });
+    drained = landed;
+    return landed;
+  };
+
+  try {
+    const plan = await planner({ origin, request, write });
+    await walkRanges<T>({
+      request: (url) => request(url, `Org inventory sync: ${spec.context}`),
+      baseUrl: plan.baseUrl,
+      schema: spec.schema,
+      context: spec.context,
+      order: plan.order,
+      ranges: plan.ranges,
+      concurrency: SHARD_CONCURRENCY,
+      onRows: write,
+    });
+    await drained;
+  } catch (error) {
+    await drained.catch(() => undefined);
+    if (error instanceof RangeOrderError) {
+      // The cuts assumed an order this org does not keep, so the coverage they
+      // promised is void. Walk it the slow way; that walk alone may sweep.
+      log.warn('Listing is not ordered by id; walking it as one chain', {
+        code: 'snapshot_range_order',
+        collection,
+      });
+      return runFullWalk(spec, options);
+    }
+    const message = error instanceof Error ? error.message : 'Walk failed';
+    const status = error instanceof PaginatedFetchError ? error.status : undefined;
+    // Identifiers and outcomes only — never a response body or an entity name.
+    log.error('Ranged walk did not complete', { code: 'snapshot_walk_failed', collection, status });
+    await orgSnapshotStore.patchMeta(collection, origin, { watermark });
+    return { collection, complete: false, written: seen.size, swept: 0, error: message, status };
+  }
+
+  const { swept, itemCount } = await orgSnapshotStore.sweepStale(collection, origin, mark);
+
+  await orgSnapshotStore.patchMeta(collection, origin, {
+    complete: true,
+    lastFullWalkAt: now,
+    cursor: null,
+    walkStartedAt: null,
+    watermark,
+    itemCount,
+    parseVersion: spec.parseVersion,
+  });
+
+  log.debug('Ranged walk complete', { collection, written: seen.size, swept, itemCount });
+  return { collection, complete: true, written: seen.size, swept };
+}
+
+/**
+ * A full walk by whichever shape the collection declares: ranged when it has a
+ * {@link CollectionSpec.ranged} planner, one chain otherwise.
+ */
+function walkInFull<T>(spec: CollectionSpec<T>, options: FullWalkOptions): Promise<WalkOutcome> {
+  return spec.ranged ? runRangedWalk(spec, options) : runFullWalk(spec, options);
+}
+
+/**
  * Sync one collection by the cheapest mode that keeps the snapshot honest.
  *
  * The ladder is {@link nextSyncMode}'s, plus two escalations this function
@@ -709,7 +876,7 @@ export async function syncCollection<T>(
     return { ...(await runShardedWalk(spec, options)), mode: 'full' };
   }
 
-  if (mode === 'full') return { ...(await runFullWalk(spec, options)), mode: 'full' };
+  if (mode === 'full') return { ...(await walkInFull(spec, options)), mode: 'full' };
   if (mode === 'none')
     return { collection: spec.collection, complete: true, written: 0, swept: 0, mode };
 
@@ -717,7 +884,7 @@ export async function syncCollection<T>(
     const verdict = await runDriftCheck(spec, options);
     if (verdict !== 'in-sync') {
       log.debug('Drift check escalating to a full walk', { collection: spec.collection, verdict });
-      return { ...(await runFullWalk(spec, options)), mode: 'full' };
+      return { ...(await walkInFull(spec, options)), mode: 'full' };
     }
     // Counts agree, so nothing was deleted — but an edit moves no count, so the
     // delta still has to run.
@@ -728,21 +895,87 @@ export async function syncCollection<T>(
 }
 
 /**
- * The groups collection. `expand=stats` gives the exact member count and
- * `expand=app` the source app for `APP_GROUP` rows, saving one
- * `/api/v1/apps/{id}` request per source app. Both are named in
- * `preserveParams` because Okta is not guaranteed to echo `expand=app` into its
- * `rel="next"` link, and re-appending one it did send is a no-op.
+ * Page size of the groups planning listing. Measured against a real org: 1,000
+ * groups with no `expand` come back in one ~0.4s page, and Okta honours it.
+ */
+const GROUP_LIST_PAGE_SIZE = 1000;
+
+/**
+ * The most rows one range's first page asks for. Below it, a walk uses one range
+ * per seat; above it, more ranges than seats, so a large org pages in rounds
+ * rather than in pages too slow to land progressively.
+ */
+const MAX_RANGE_ROWS = 500;
+
+/**
+ * Page size once a range has read past the rows it was cut for, and of every
+ * page of a range with no stored ids behind it. Small because the cost is per
+ * row: whatever a page returns beyond its range's end is paid for and discarded.
+ */
+const RANGE_PAGE_SIZE = 30;
+
+/** How many ranges to cut `count` known rows into. */
+function rangeCount(count: number): number {
+  return Math.max(SHARD_CONCURRENCY, Math.ceil(count / MAX_RANGE_ROWS));
+}
+
+/**
+ * Plan a groups walk: list the org's groups with no `expand`, which costs
+ * nothing per row, and cut the ordered ids into ranges for the `expand=stats`
+ * walk. Groups are not ordered by id, so every cut is a real id from this
+ * listing. A cold collection is written from the listing as well, so the rows
+ * paint at once and their member counts land with the ranges — absent until
+ * then, never zero.
+ */
+async function planGroupRanges({ origin, request, write }: RangedPlanContext): Promise<RangedPlan> {
+  const cold = (await orgSnapshotStore.countCollection('groups', origin)) === 0;
+  const ids: string[] = [];
+  const painted: Array<Promise<void>> = [];
+  await fetchAllPages(
+    (url) => request(url, 'Org inventory sync: GET /api/v1/groups (list)'),
+    `/api/v1/groups?limit=${GROUP_LIST_PAGE_SIZE}`,
+    {
+      schema: oktaGroupListItemSchema,
+      context: 'GET /api/v1/groups (list)',
+      onPage: (rows) => {
+        for (const row of rows) {
+          const meta = identify(row);
+          if (meta) ids.push(meta.id);
+        }
+        // A warm collection keeps its stored counts on screen until the ranges
+        // replace them; a stats-less row would blank them for the whole walk.
+        if (cold) painted.push(write(rows));
+      },
+    },
+  );
+  await Promise.all(painted);
+  return {
+    baseUrl: '/api/v1/groups?expand=stats',
+    order: 'listed',
+    ranges: rangesFromIds(ids, rangeCount(ids.length), RANGE_PAGE_SIZE),
+  };
+}
+
+/**
+ * The groups collection. `expand=stats` gives the exact member count, and costs
+ * about 11ms a group on Okta's side whatever the page size, so the full walk is
+ * ranged ({@link planGroupRanges}). The delta and drift check use
+ * {@link CollectionSpec.firstUrl}. `expand` is named in `preserveParams` because
+ * Okta is not guaranteed to echo it into its `rel="next"` link.
+ *
+ * No `expand=app`: the source app's name is read from `source` and from the
+ * stored app inventory, and nothing reads the embed.
  */
 export const GROUPS_SPEC: CollectionSpec = {
   collection: 'groups',
-  firstUrl: `/api/v1/groups?limit=${OKTA_PAGE_SIZE}&expand=stats&expand=app`,
+  firstUrl: `/api/v1/groups?limit=${OKTA_PAGE_SIZE}&expand=stats`,
   schema: oktaGroupListItemSchema,
-  // 1 is the first knowable version: rows written before parse versioning record
-  // none at all, so those orgs take one upgrade walk and nothing after.
-  parseVersion: 1,
+  // 2: the walk stopped asking for `expand=app`. Rows written before parse
+  // versioning record none at all, so those orgs take one upgrade walk too.
+  parseVersion: 2,
   preserveParams: ['expand'],
   context: 'GET /api/v1/groups',
+  ranged: planGroupRanges,
 };
 
 /**
@@ -758,10 +991,34 @@ export const RULES_SPEC: CollectionSpec = {
 };
 
 /**
+ * Plan an apps walk. The apps listing is ordered by id, so the cuts may be made
+ * up: from the stored inventory when there is one — exact, so each range is one
+ * page — and otherwise one range from the start that splits itself across idle
+ * seats as soon as its first page shows what the ids look like.
+ */
+async function planAppRanges({ origin }: RangedPlanContext): Promise<RangedPlan> {
+  const stored = [...(await orgSnapshotStore.getIds('apps', origin))].sort();
+  const ranges: IdRange[] =
+    stored.length > 0
+      ? rangesFromIds(stored, rangeCount(stored.length), RANGE_PAGE_SIZE)
+      : [
+          {
+            after: null,
+            last: null,
+            until: null,
+            limit: RANGE_PAGE_SIZE,
+            continueLimit: RANGE_PAGE_SIZE,
+          },
+        ];
+  return { baseUrl: '/api/v1/apps', order: 'sorted', ranges };
+}
+
+/**
  * The org's application inventory. Stored here rather than on the
  * session-scoped `entityCache` because the Overview joins apps against groups
  * and rules, and a join is only cheap when both sides are local and equally
- * fresh.
+ * fresh. The listing costs about 19ms an app on Okta's side with no `expand`
+ * at all, so its full walk is ranged ({@link planAppRanges}).
  */
 export const APPS_SPEC: CollectionSpec = {
   collection: 'apps',
@@ -769,6 +1026,7 @@ export const APPS_SPEC: CollectionSpec = {
   schema: oktaAppListItemSchema,
   parseVersion: 1,
   context: 'GET /api/v1/apps',
+  ranged: planAppRanges,
 };
 
 /** How long app-group assignments may be served before the fan-out re-runs. */
@@ -904,8 +1162,12 @@ export async function syncOrg(
   derivedSpecs: ReadonlyArray<CollectionSpec> = [APP_GROUPS_SPEC],
 ): Promise<WalkOutcome[]> {
   const runs = new Map<SnapshotCollection, Promise<WalkOutcome>>();
+  const report = (outcome: WalkOutcome): WalkOutcome => {
+    options.onCollectionSettled?.(outcome);
+    return outcome;
+  };
   const independent = specs.map((spec) => {
-    const run = syncCollection(spec, options);
+    const run = syncCollection(spec, options).then(report);
     runs.set(spec.collection, run);
     return run;
   });
@@ -916,6 +1178,8 @@ export async function syncOrg(
       () => undefined,
       () => undefined,
     );
-  const derived = derivedSpecs.map((spec) => syncCollection(spec, { ...options, settled }));
+  const derived = derivedSpecs.map((spec) =>
+    syncCollection(spec, { ...options, settled }).then(report),
+  );
   return [...(await Promise.all(independent)), ...(await Promise.all(derived))];
 }

@@ -114,6 +114,7 @@ import {
   GROUPS_SPEC,
   RULES_SPEC,
   runFullWalk,
+  runRangedWalk,
   runShardedWalk,
   syncCollection,
   syncOrg,
@@ -122,6 +123,22 @@ import {
 } from './snapshotSync';
 
 const ORIGIN = 'https://example.okta.com';
+
+/**
+ * Single-chain copies of the shipped groups and apps specs. Those specs are
+ * ranged now (see the `a ranged walk` suites below), but the rules these suites
+ * pin — the chain walk, resume, sweep, the delta, the drift check, the ladder,
+ * the parse version, `syncOrg`'s ordering — still govern every chain-walked
+ * collection and the ranged walk's own fallback. The groups copy keeps its old
+ * two-`expand` URL because the `preserveParams` case needs a repeated parameter.
+ */
+const CHAIN_GROUPS: CollectionSpec = {
+  ...GROUPS_SPEC,
+  firstUrl: '/api/v1/groups?limit=200&expand=stats&expand=app',
+  ranged: undefined,
+};
+const CHAIN_APPS: CollectionSpec = { ...APPS_SPEC, ranged: undefined };
+const CHAIN_SPECS = [CHAIN_GROUPS, RULES_SPEC, CHAIN_APPS];
 const NOW = 1_800_000_000_000;
 
 /** One Okta group row, as `/api/v1/groups?expand=stats` returns it. */
@@ -177,7 +194,7 @@ describe('a completed full walk', () => {
   it('accumulates every page into the snapshot and marks the collection complete', async () => {
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng'), group('00g2', 'Sales')],
         headers: linkTo(page2),
@@ -189,7 +206,7 @@ describe('a completed full walk', () => {
       },
     });
 
-    const outcome = await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+    const outcome = await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW });
 
     expect(outcome).toMatchObject({ collection: 'groups', complete: true, written: 3, swept: 0 });
     await expect(storedGroupNames()).resolves.toEqual(['Eng', 'Sales', 'Support']);
@@ -207,7 +224,7 @@ describe('a completed full walk', () => {
   it('announces each page as it lands rather than once at the end', async () => {
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(page2),
@@ -220,7 +237,7 @@ describe('a completed full walk', () => {
     });
     const onPage = vi.fn();
 
-    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW, onPage });
+    await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW, onPage });
 
     // This is the whole point of streaming: the first row is announced after the
     // first page, not after the last.
@@ -233,7 +250,7 @@ describe('a completed full walk', () => {
   it('announces a page only once its rows are readable from the store', async () => {
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(page2),
@@ -250,7 +267,7 @@ describe('a completed full walk', () => {
       storedAtAnnounce.push(tables.get('groups')?.size ?? 0);
     });
 
-    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW, onPage });
+    await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW, onPage });
 
     // A broadcast that outruns its write sends the panel to re-read a store that
     // does not have the page yet, and it paints one page behind.
@@ -260,7 +277,7 @@ describe('a completed full walk', () => {
   it('writes each page and its resume point in one transaction, and reconciles in one pass', async () => {
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(page2),
@@ -272,7 +289,7 @@ describe('a completed full walk', () => {
       },
     });
 
-    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+    await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW });
 
     // Two pages: one transaction each, carrying the rows and the cursor together,
     // plus one cursor pass that sweeps and counts. The only standalone meta
@@ -290,7 +307,7 @@ describe('a completed full walk', () => {
   it('advances the watermark to the newest lastUpdated it saw, whatever the page order', async () => {
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng', '2026-08-24T11:00:00.000Z')],
         headers: linkTo(page2),
@@ -302,7 +319,7 @@ describe('a completed full walk', () => {
       },
     });
 
-    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+    await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW });
 
     expect((await orgSnapshotStore.getMeta('groups', ORIGIN)).watermark).toBe(
       '2026-08-24T11:00:00.000Z',
@@ -315,7 +332,7 @@ describe('a completed full walk', () => {
     // nothing was dropped, losing the source-app embed after the first page.
     const echoed = '/api/v1/groups?limit=200&after=cur1&expand=stats';
     const { request, urls } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(echoed),
@@ -323,7 +340,7 @@ describe('a completed full walk', () => {
       [`${echoed}&expand=app`]: { success: true, data: [group('00g2', 'Sales')], headers: {} },
     });
 
-    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+    await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW });
 
     expect(urls[1]).toBe(`${echoed}&expand=app`);
     // And it did not duplicate the one Okta did echo.
@@ -332,14 +349,14 @@ describe('a completed full walk', () => {
 
   it('drops a row with no usable id instead of failing the walk', async () => {
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng'), { profile: { name: 'No id' } }],
         headers: {},
       },
     });
 
-    const outcome = await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+    const outcome = await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW });
 
     expect(outcome.complete).toBe(true);
     await expect(storedGroupNames()).resolves.toEqual(['Eng']);
@@ -349,21 +366,21 @@ describe('a completed full walk', () => {
 describe('reconciliation', () => {
   it('sweeps a group that Okta no longer returns', async () => {
     const first = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng'), group('00g2', 'Sales')],
         headers: {},
       },
     });
-    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request: first.request, now: NOW });
+    await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request: first.request, now: NOW });
     await expect(storedGroupNames()).resolves.toEqual(['Eng', 'Sales']);
 
     // Sales was deleted in Okta. No `lastUpdated` can express that, so only a
     // completed walk can conclude it.
     const second = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
+      [CHAIN_GROUPS.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
     });
-    const outcome = await runFullWalk(GROUPS_SPEC, {
+    const outcome = await runFullWalk(CHAIN_GROUPS, {
       origin: ORIGIN,
       request: second.request,
       now: NOW + 60_000,
@@ -376,14 +393,14 @@ describe('reconciliation', () => {
 
   it('keeps a row the walk re-returned unchanged', async () => {
     const pages = {
-      [GROUPS_SPEC.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
+      [CHAIN_GROUPS.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
     };
-    await runFullWalk(GROUPS_SPEC, {
+    await runFullWalk(CHAIN_GROUPS, {
       origin: ORIGIN,
       request: scriptedRequest(pages).request,
       now: NOW,
     });
-    const outcome = await runFullWalk(GROUPS_SPEC, {
+    const outcome = await runFullWalk(CHAIN_GROUPS, {
       origin: ORIGIN,
       request: scriptedRequest(pages).request,
       now: NOW + 60_000,
@@ -398,7 +415,7 @@ describe('a walk that did not finish', () => {
   it('keeps the rows it got, sweeps nothing, and does not present as complete', async () => {
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(page2),
@@ -406,7 +423,7 @@ describe('a walk that did not finish', () => {
       [`${page2}&expand=stats&expand=app`]: { success: false, error: 'rate limited' },
     });
 
-    const outcome = await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+    const outcome = await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW });
 
     expect(outcome).toMatchObject({ complete: false, swept: 0 });
     expect(outcome.error).toBe('rate limited');
@@ -428,14 +445,14 @@ describe('a walk that did not finish', () => {
     // and the message string cannot carry that.
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request: forbidden } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(page2),
       },
       [`${page2}&expand=stats&expand=app`]: { success: false, error: 'Forbidden', status: 403 },
     });
-    const forbiddenOutcome = await runFullWalk(GROUPS_SPEC, {
+    const forbiddenOutcome = await runFullWalk(CHAIN_GROUPS, {
       origin: ORIGIN,
       request: forbidden,
       now: NOW,
@@ -443,7 +460,7 @@ describe('a walk that did not finish', () => {
     expect(forbiddenOutcome.status).toBe(403);
 
     const { request: rateLimited } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(page2),
@@ -454,7 +471,7 @@ describe('a walk that did not finish', () => {
         status: 429,
       },
     });
-    const rateLimitedOutcome = await runFullWalk(GROUPS_SPEC, {
+    const rateLimitedOutcome = await runFullWalk(CHAIN_GROUPS, {
       origin: ORIGIN,
       request: rateLimited,
       now: NOW,
@@ -476,14 +493,14 @@ describe('a walk that did not finish', () => {
 
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const failing = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(page2),
       },
       [`${page2}&expand=stats&expand=app`]: { success: false, error: 'worker suspended' },
     });
-    await runFullWalk(GROUPS_SPEC, { origin: ORIGIN, request: failing.request, now: NOW });
+    await runFullWalk(CHAIN_GROUPS, { origin: ORIGIN, request: failing.request, now: NOW });
 
     // The retry starts at the cursor, not at the collection's first URL.
     const resumed = scriptedRequest({
@@ -493,7 +510,7 @@ describe('a walk that did not finish', () => {
         headers: {},
       },
     });
-    const outcome = await runFullWalk(GROUPS_SPEC, {
+    const outcome = await runFullWalk(CHAIN_GROUPS, {
       origin: ORIGIN,
       request: resumed.request,
       now: NOW + 60_000,
@@ -518,7 +535,7 @@ describe('syncOrg', () => {
 
     const request: PageRequest = async (url) => {
       inFlight.push(url);
-      if (url === GROUPS_SPEC.firstUrl) {
+      if (url === CHAIN_GROUPS.firstUrl) {
         // Hold the groups walk open. If the two walks were sequential, the rules
         // request could never be issued while this one is still pending.
         await groupsHeld;
@@ -531,7 +548,7 @@ describe('syncOrg', () => {
       };
     };
 
-    const running = syncOrg({ origin: ORIGIN, request, now: NOW });
+    const running = syncOrg({ origin: ORIGIN, request, now: NOW }, CHAIN_SPECS);
     await vi.waitFor(() => expect(inFlight).toContain(RULES_SPEC.firstUrl));
     releaseGroups();
 
@@ -552,7 +569,7 @@ describe('syncOrg', () => {
     const order: string[] = [];
     const request: PageRequest = async (url) => {
       order.push(url);
-      if (url === APPS_SPEC.firstUrl) {
+      if (url === CHAIN_APPS.firstUrl) {
         return {
           success: true,
           data: [{ id: '0oaA', label: 'Payroll', features: ['GROUP_PUSH'] }],
@@ -565,11 +582,11 @@ describe('syncOrg', () => {
       return { success: true, data: [], headers: {} };
     };
 
-    const outcomes = await syncOrg({ origin: ORIGIN, request, now: NOW });
+    const outcomes = await syncOrg({ origin: ORIGIN, request, now: NOW }, CHAIN_SPECS);
 
     // The fan-out was derived from the inventory this same pass had just written.
     expect(order.indexOf('/api/v1/apps/0oaA/groups?limit=200')).toBeGreaterThan(
-      order.indexOf(APPS_SPEC.firstUrl),
+      order.indexOf(CHAIN_APPS.firstUrl),
     );
     expect(outcomes.find((o) => o.collection === 'appGroups')).toMatchObject({
       complete: true,
@@ -588,11 +605,11 @@ describe('syncOrg', () => {
     });
     const request: PageRequest = async (url) => {
       urls.push(url);
-      if (url === GROUPS_SPEC.firstUrl) {
+      if (url === CHAIN_GROUPS.firstUrl) {
         await groupsHeld;
         return { success: true, data: [group('00g1', 'Eng')], headers: {} };
       }
-      if (url === APPS_SPEC.firstUrl) {
+      if (url === CHAIN_APPS.firstUrl) {
         return {
           success: true,
           data: [{ id: '0oaA', label: 'Payroll', features: ['GROUP_PUSH'] }],
@@ -605,7 +622,7 @@ describe('syncOrg', () => {
       return { success: true, data: [], headers: {} };
     };
 
-    const running = syncOrg({ origin: ORIGIN, request, now: NOW });
+    const running = syncOrg({ origin: ORIGIN, request, now: NOW }, CHAIN_SPECS);
     // The apps answered with a push-enabled app, so the shard set is known; a
     // groups walk still in flight has nothing to add to it.
     await vi.waitFor(() => expect(urls).toContain('/api/v1/apps/0oaA/groups?limit=200'));
@@ -634,11 +651,11 @@ describe('syncOrg', () => {
     };
     const request: PageRequest = async (url) => {
       urls.push(url);
-      if (url === GROUPS_SPEC.firstUrl) {
+      if (url === CHAIN_GROUPS.firstUrl) {
         await groupsHeld;
         return { success: true, data: [appGroup], headers: {} };
       }
-      if (url === APPS_SPEC.firstUrl) {
+      if (url === CHAIN_APPS.firstUrl) {
         // No app reports the push feature, so the app set comes from the groups.
         return { success: true, data: [{ id: '0oaS', label: 'Source' }], headers: {} };
       }
@@ -648,9 +665,9 @@ describe('syncOrg', () => {
       return { success: true, data: [], headers: {} };
     };
 
-    const running = syncOrg({ origin: ORIGIN, request, now: NOW });
+    const running = syncOrg({ origin: ORIGIN, request, now: NOW }, CHAIN_SPECS);
     await vi.waitFor(() => expect(urls).toContain(RULES_SPEC.firstUrl));
-    await vi.waitFor(() => expect(urls).toContain(APPS_SPEC.firstUrl));
+    await vi.waitFor(() => expect(urls).toContain(CHAIN_APPS.firstUrl));
     // Let everything not blocked on groups run to quiescence.
     for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     expect(urls.some((url) => url.startsWith('/api/v1/apps/0oaS/groups'))).toBe(false);
@@ -670,11 +687,11 @@ describe('syncOrg', () => {
     // pushes groups" from that would satisfy the collection for its whole refresh
     // interval on the strength of a request that failed.
     const request: PageRequest = async (url) => {
-      if (url === APPS_SPEC.firstUrl) return { success: false, error: 'apps unavailable' };
+      if (url === CHAIN_APPS.firstUrl) return { success: false, error: 'apps unavailable' };
       return { success: true, data: [], headers: {} };
     };
 
-    const outcomes = await syncOrg({ origin: ORIGIN, request, now: NOW });
+    const outcomes = await syncOrg({ origin: ORIGIN, request, now: NOW }, CHAIN_SPECS);
 
     expect(outcomes.find((o) => o.collection === 'appGroups')).toMatchObject({ complete: false });
     const meta = await orgSnapshotStore.getMeta('appGroups', ORIGIN);
@@ -682,9 +699,35 @@ describe('syncOrg', () => {
     expect(meta.lastFullWalkAt).toBeNull();
   });
 
+  it('reports each collection as it settles, not once the slowest has', async () => {
+    let releaseApps = (): void => undefined;
+    const appsHeld = new Promise<void>((resolve) => (releaseApps = resolve));
+    const request: PageRequest = async (url) => {
+      if (url === CHAIN_APPS.firstUrl) await appsHeld;
+      return { success: true, data: [], headers: {} };
+    };
+    const settled: string[] = [];
+    const running = syncOrg(
+      {
+        origin: ORIGIN,
+        request,
+        now: NOW,
+        onCollectionSettled: (outcome) => settled.push(outcome.collection),
+      },
+      CHAIN_SPECS,
+    );
+
+    await vi.waitFor(() => expect(settled).toEqual(expect.arrayContaining(['groups', 'rules'])));
+    expect(settled).not.toContain('apps');
+
+    releaseApps();
+    await running;
+    expect([...settled].sort()).toEqual(['appGroups', 'apps', 'groups', 'rules']);
+  });
+
   it('lands the collections that succeeded when one of them fails', async () => {
     const request: PageRequest = async (url) => {
-      if (url === GROUPS_SPEC.firstUrl) return { success: false, error: 'groups unavailable' };
+      if (url === CHAIN_GROUPS.firstUrl) return { success: false, error: 'groups unavailable' };
       return {
         success: true,
         data: [{ id: '0pr1', name: 'By dept', status: 'ACTIVE' }],
@@ -692,7 +735,7 @@ describe('syncOrg', () => {
       };
     };
 
-    const outcomes = await syncOrg({ origin: ORIGIN, request, now: NOW });
+    const outcomes = await syncOrg({ origin: ORIGIN, request, now: NOW }, CHAIN_SPECS);
 
     expect(outcomes[0]).toMatchObject({ collection: 'groups', complete: false });
     expect(outcomes[1]).toMatchObject({ collection: 'rules', complete: true });
@@ -716,7 +759,7 @@ const PROBE_URL = `/api/v1/groups?${new URLSearchParams({
 
 /** The delta listing: the canonical first page, filtered by watermark. */
 function deltaUrlFor(watermark: string): string {
-  return `${GROUPS_SPEC.firstUrl}&search=${encodeURIComponent(`lastUpdated gt "${watermark}"`)}`;
+  return `${CHAIN_GROUPS.firstUrl}&search=${encodeURIComponent(`lastUpdated gt "${watermark}"`)}`;
 }
 
 const WATERMARK = '2026-08-20T09:00:00.000Z';
@@ -748,7 +791,7 @@ async function seedSyncedCollection(
     cursor: null,
     walkStartedAt: null,
     deltaSupported: true,
-    parseVersion: GROUPS_SPEC.parseVersion,
+    parseVersion: CHAIN_GROUPS.parseVersion,
     ...meta,
   });
 }
@@ -759,13 +802,17 @@ describe('delta sync', () => {
     const { request, urls } = scriptedRequest({
       // The org answered 200 and returned everything — i.e. it ignored `search`.
       [PROBE_URL]: { success: true, data: [], headers: { 'x-total-count': '1' } },
-      [GROUPS_SPEC.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
+      [CHAIN_GROUPS.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     expect(outcome.mode).toBe('full');
-    expect(urls).toContain(GROUPS_SPEC.firstUrl);
+    expect(urls).toContain(CHAIN_GROUPS.firstUrl);
     // Recorded, so the org is never asked to prove it twice.
     const meta = await orgSnapshotStore.getMeta('groups', ORIGIN);
     expect(meta.deltaSupported).toBe(false);
@@ -776,10 +823,14 @@ describe('delta sync', () => {
     const { request } = scriptedRequest({
       // No `x-total-count` at all: the org did not say whether it filtered.
       [PROBE_URL]: { success: true, data: [], headers: {} },
-      [GROUPS_SPEC.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
+      [CHAIN_GROUPS.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     expect(outcome.mode).toBe('full');
     await expect(
@@ -800,7 +851,11 @@ describe('delta sync', () => {
       },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     expect(outcome).toMatchObject({ mode: 'delta', complete: true, written: 2, swept: 0 });
     // 'Eng' was never returned by the delta — and a filtered listing is no
@@ -821,7 +876,11 @@ describe('delta sync', () => {
       [deltaUrlFor(WATERMARK)]: { success: false, error: 'delta unavailable' },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     expect(outcome).toMatchObject({ mode: 'delta', complete: true, error: 'delta unavailable' });
     // Still whole as of the last full walk — just no fresher than it was.
@@ -841,10 +900,10 @@ describe('drift check', () => {
     const { request, urls } = scriptedRequest({
       // Okta says one; the snapshot holds two. Something was deleted.
       [COUNT_URL]: { success: true, data: [], headers: { 'x-total-count': '1' } },
-      [GROUPS_SPEC.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
+      [CHAIN_GROUPS.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: LATER });
+    const outcome = await syncCollection(CHAIN_GROUPS, { origin: ORIGIN, request, now: LATER });
 
     expect(outcome.mode).toBe('full');
     expect(outcome.swept).toBe(1);
@@ -856,10 +915,10 @@ describe('drift check', () => {
     await seedSyncedCollection([group('00g1', 'Eng')]);
     const { request } = scriptedRequest({
       [COUNT_URL]: { success: true, data: [], headers: {} },
-      [GROUPS_SPEC.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
+      [CHAIN_GROUPS.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: LATER });
+    const outcome = await syncCollection(CHAIN_GROUPS, { origin: ORIGIN, request, now: LATER });
 
     // An absent header is not agreement: treating it as agreement would let a
     // diverged snapshot escape a full walk indefinitely.
@@ -877,7 +936,7 @@ describe('drift check', () => {
       },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: LATER });
+    const outcome = await syncCollection(CHAIN_GROUPS, { origin: ORIGIN, request, now: LATER });
 
     expect(outcome.mode).toBe('delta');
     await expect(storedGroupNames()).resolves.toEqual(['Engineering']);
@@ -891,7 +950,11 @@ describe('the freshness ladder', () => {
     await seedSyncedCollection([], { watermark: null, itemCount: 0 });
     const { request, urls } = scriptedRequest({});
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     expect(outcome).toMatchObject({ mode: 'none', complete: true, written: 0 });
     expect(urls).toEqual([]);
@@ -900,14 +963,14 @@ describe('the freshness ladder', () => {
   it('walks in full when forced, however fresh the snapshot is', async () => {
     await seedSyncedCollection([group('00g1', 'Eng')]);
     const { request, urls } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng'), group('00g2', 'Sales')],
         headers: {},
       },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, {
+    const outcome = await syncCollection(CHAIN_GROUPS, {
       origin: ORIGIN,
       request,
       now: NOW + 1000,
@@ -916,7 +979,7 @@ describe('the freshness ladder', () => {
 
     // Refresh means Refresh: no probe, no count check, no delta.
     expect(outcome.mode).toBe('full');
-    expect(urls).toEqual([GROUPS_SPEC.firstUrl]);
+    expect(urls).toEqual([CHAIN_GROUPS.firstUrl]);
     await expect(storedGroupNames()).resolves.toEqual(['Eng', 'Sales']);
   });
 
@@ -936,7 +999,11 @@ describe('the freshness ladder', () => {
       },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     // A delta over a half-built snapshot would leave the unwalked pages missing
     // forever while every later check reported agreement.
@@ -954,7 +1021,11 @@ describe('the parse version', () => {
       [deltaUrlFor(WATERMARK)]: { success: true, data: [], headers: {} },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     // The cheap rung, and the full listing never requested.
     expect(outcome.mode).toBe('delta');
@@ -968,20 +1039,24 @@ describe('the parse version', () => {
     // with it is that the walk that wrote it asked Okta a different question.
     await seedSyncedCollection([group('00g1', 'Eng')], { parseVersion: 0 });
     const { request, urls } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng'), group('00g2', 'Sales')],
         headers: {},
       },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     // A mismatch outranks every cheap rung: no count probe, no delta listing,
     // just the full walk. A delta only rewrites rows Okta reports as changed, so
     // it could never repair a row that is merely old-shaped.
     expect(outcome.mode).toBe('full');
-    expect(urls).toEqual([GROUPS_SPEC.firstUrl]);
+    expect(urls).toEqual([CHAIN_GROUPS.firstUrl]);
     await expect(storedGroupNames()).resolves.toEqual(['Eng', 'Sales']);
   });
 
@@ -993,10 +1068,14 @@ describe('the parse version', () => {
     expect(stored.parseVersion ?? null).toBeNull();
 
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
+      [CHAIN_GROUPS.firstUrl]: { success: true, data: [group('00g1', 'Eng')], headers: {} },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     expect(outcome.mode).toBe('full');
   });
@@ -1004,21 +1083,21 @@ describe('the parse version', () => {
   it('records the new version once the upgrade walk completes, and stops re-walking', async () => {
     await seedSyncedCollection([group('00g1', 'Eng')], { parseVersion: 0 });
     const pages = {
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: {},
       },
     };
 
-    await syncCollection(GROUPS_SPEC, {
+    await syncCollection(CHAIN_GROUPS, {
       origin: ORIGIN,
       request: scriptedRequest(pages).request,
       now: NOW + 1000,
     });
 
     expect((await orgSnapshotStore.getMeta('groups', ORIGIN)).parseVersion).toBe(
-      GROUPS_SPEC.parseVersion,
+      CHAIN_GROUPS.parseVersion,
     );
 
     // The upgrade is once, not every attempt — that distinction is the whole
@@ -1026,14 +1105,14 @@ describe('the parse version', () => {
     const second = scriptedRequest({
       [deltaUrlFor(WATERMARK)]: { success: true, data: [], headers: {} },
     });
-    const outcome = await syncCollection(GROUPS_SPEC, {
+    const outcome = await syncCollection(CHAIN_GROUPS, {
       origin: ORIGIN,
       request: second.request,
       now: NOW + 2000,
     });
 
     expect(outcome.mode).toBe('delta');
-    expect(second.urls).not.toContain(GROUPS_SPEC.firstUrl);
+    expect(second.urls).not.toContain(CHAIN_GROUPS.firstUrl);
   });
 
   it('leaves the old version in place when the upgrade walk is interrupted', async () => {
@@ -1042,7 +1121,7 @@ describe('the parse version', () => {
     await seedSyncedCollection([group('00g1', 'Eng')], { parseVersion: 0 });
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request } = scriptedRequest({
-      [GROUPS_SPEC.firstUrl]: {
+      [CHAIN_GROUPS.firstUrl]: {
         success: true,
         data: [group('00g1', 'Eng')],
         headers: linkTo(page2),
@@ -1050,7 +1129,11 @@ describe('the parse version', () => {
       [`${page2}&expand=stats&expand=app`]: { success: false, error: 'rate limited' },
     });
 
-    const outcome = await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    const outcome = await syncCollection(CHAIN_GROUPS, {
+      origin: ORIGIN,
+      request,
+      now: NOW + 1000,
+    });
 
     expect(outcome.complete).toBe(false);
     expect((await orgSnapshotStore.getMeta('groups', ORIGIN)).parseVersion).toBe(0);
@@ -1063,11 +1146,11 @@ describe('the parse version', () => {
     let duringWalk: string[] = [];
     const request: PageRequest = async (url) => {
       duringWalk = await storedGroupNames();
-      if (url !== GROUPS_SPEC.firstUrl) throw new Error(`unscripted URL: ${url}`);
+      if (url !== CHAIN_GROUPS.firstUrl) throw new Error(`unscripted URL: ${url}`);
       return { success: true, data: [group('00g1', 'Engineering')], headers: {} };
     };
 
-    await syncCollection(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    await syncCollection(CHAIN_GROUPS, { origin: ORIGIN, request, now: NOW + 1000 });
 
     expect(duringWalk).toEqual(['Eng']);
     await expect(storedGroupNames()).resolves.toEqual(['Engineering']);
@@ -1075,7 +1158,7 @@ describe('the parse version', () => {
 });
 
 // Sharded walks: N listings that together are the collection. Modelled on a
-// minimal spec rather than on `APP_GROUPS_SPEC`, so these pin the engine and
+// minimal spec rather than on `APP_CHAIN_GROUPS`, so these pin the engine and
 // stay true whatever shards a real collection chooses.
 
 /** One assignment row, shaped like `/api/v1/apps/{id}/groups` returns it. */
@@ -1387,5 +1470,213 @@ describe('the parse version, on a fan-out', () => {
     // neither the new version nor the sweep.
     expect(outcome.complete).toBe(false);
     expect((await orgSnapshotStore.getMeta('apps', ORIGIN)).parseVersion).toBe(0);
+  });
+});
+
+/**
+ * A fake Okta org for the ranged walks: groups listed in an opaque stable order
+ * (with or without `expand=stats`), apps sorted by id. Honours `limit` and an
+ * exclusive `after=` the way the real endpoints were measured to.
+ */
+function fakeOrg(options: {
+  groups?: Array<ReturnType<typeof group>>;
+  apps?: Array<{ id: string; label: string }>;
+  failOn?: string;
+  /** Hold every `expand=stats` request until released. */
+  holdStats?: Promise<void>;
+}): { request: PageRequest; urls: string[] } {
+  const urls: string[] = [];
+  const request: PageRequest = async (url) => {
+    urls.push(url);
+    if (options.failOn && url.includes(options.failOn)) {
+      return { success: false, error: 'Forbidden', status: 403 };
+    }
+    const parsed = new URL(url, ORIGIN);
+    const params = parsed.searchParams;
+    const isApps = parsed.pathname === '/api/v1/apps';
+    const withStats = params.getAll('expand').includes('stats');
+    if (withStats && options.holdStats) await options.holdStats;
+    const all: Array<{ id: string }> = isApps
+      ? [...(options.apps ?? [])]
+      : (options.groups ?? []).map((g) =>
+          withStats
+            ? g
+            : (Object.fromEntries(Object.entries(g).filter(([key]) => key !== '_embedded')) as {
+                id: string;
+              }),
+        );
+    const limit = Number(params.get('limit'));
+    const after = params.get('after');
+    let start = 0;
+    if (after !== null) {
+      start = isApps
+        ? all.findIndex((row) => row.id > after)
+        : all.findIndex((row) => row.id === after) + 1;
+      if (start === -1) start = all.length;
+    }
+    const page = all.slice(start, start + limit);
+    const more = start + limit < all.length && page.length > 0;
+    const next = `${parsed.pathname}?limit=${limit}&after=${page[page.length - 1]?.id}`;
+    return { success: true, status: 200, data: page, headers: more ? linkTo(next) : {} };
+  };
+  return { request, urls };
+}
+
+/** Okta-shaped app ids, sorted, 20 characters. */
+const appIdOf = (n: number): string => `0oa${String(n).padStart(5, '0')}${'x'.repeat(12)}`;
+
+/** Member counts currently stored, by group id. `null` for an unread count. */
+async function storedCounts(): Promise<Record<string, number | null>> {
+  const rows = await orgSnapshotStore.getCollection<{
+    id: string;
+    _embedded?: { stats?: { usersCount?: number } };
+  }>('groups', ORIGIN);
+  return Object.fromEntries(rows.map((r) => [r.id, r._embedded?.stats?.usersCount ?? null]));
+}
+
+describe('a ranged groups walk', () => {
+  const groups = Array.from({ length: 9 }, (_, n) => group(`00gR${n}FAKE`, `G${n}`));
+
+  it('lists without stats, then reads every count through parallel id-ranges', async () => {
+    const { request, urls } = fakeOrg({ groups });
+    const outcome = await runRangedWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+
+    expect(outcome).toMatchObject({ complete: true, written: 9 });
+    expect(urls[0]).toBe('/api/v1/groups?limit=1000');
+    const ranged = urls.filter((url) => url.includes('expand=stats'));
+    expect(ranged.length).toBeGreaterThan(1);
+    expect(ranged.filter((url) => url.includes('after=')).length).toBe(ranged.length - 1);
+    expect(Object.values(await storedCounts())).toEqual(Array(9).fill(3));
+    const meta = await orgSnapshotStore.getMeta('groups', ORIGIN);
+    expect(meta).toMatchObject({ complete: true, parseVersion: GROUPS_SPEC.parseVersion });
+  });
+
+  it('paints a cold collection from the listing, counts absent, before the ranges land', async () => {
+    let release = (): void => undefined;
+    const holdStats = new Promise<void>((resolve) => (release = resolve));
+    const { request } = fakeOrg({ groups, holdStats });
+    const running = runRangedWalk(GROUPS_SPEC, { origin: ORIGIN, request, now: NOW });
+
+    await vi.waitFor(async () => expect(Object.keys(await storedCounts())).toHaveLength(9));
+    expect(Object.values(await storedCounts())).toEqual(Array(9).fill(null));
+
+    release();
+    await running;
+    expect(Object.values(await storedCounts())).toEqual(Array(9).fill(3));
+  });
+
+  it('keeps stored counts on screen during a refresh rather than blanking them', async () => {
+    await runRangedWalk(GROUPS_SPEC, {
+      origin: ORIGIN,
+      request: fakeOrg({ groups }).request,
+      now: NOW,
+    });
+    let release = (): void => undefined;
+    const holdStats = new Promise<void>((resolve) => (release = resolve));
+    const running = runRangedWalk(GROUPS_SPEC, {
+      origin: ORIGIN,
+      request: fakeOrg({ groups, holdStats }).request,
+      now: NOW + 1000,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(Object.values(await storedCounts())).toEqual(Array(9).fill(3));
+    release();
+    await running;
+  });
+
+  it('sweeps a group Okta no longer returns, once every range finished', async () => {
+    await runRangedWalk(GROUPS_SPEC, {
+      origin: ORIGIN,
+      request: fakeOrg({ groups }).request,
+      now: NOW,
+    });
+    const outcome = await runRangedWalk(GROUPS_SPEC, {
+      origin: ORIGIN,
+      request: fakeOrg({ groups: groups.slice(1) }).request,
+      now: NOW + 1000,
+    });
+    expect(outcome.swept).toBe(1);
+    expect(Object.keys(await storedCounts())).not.toContain(groups[0].id);
+  });
+
+  it('sweeps nothing and stays incomplete when one range fails', async () => {
+    await runRangedWalk(GROUPS_SPEC, {
+      origin: ORIGIN,
+      request: fakeOrg({ groups }).request,
+      now: NOW,
+    });
+    const outcome = await runRangedWalk(GROUPS_SPEC, {
+      origin: ORIGIN,
+      request: fakeOrg({ groups: groups.slice(1), failOn: `after=${groups[4].id}` }).request,
+      now: NOW + 1000,
+    });
+    expect(outcome).toMatchObject({ complete: false, swept: 0, status: 403 });
+    expect(Object.keys(await storedCounts())).toContain(groups[0].id);
+    expect((await orgSnapshotStore.getMeta('groups', ORIGIN)).complete).toBe(false);
+  });
+
+  it('is what a full sync of the shipped groups spec runs', async () => {
+    const { request, urls } = fakeOrg({ groups });
+    const outcome = await syncCollection(GROUPS_SPEC, {
+      origin: ORIGIN,
+      request,
+      now: NOW,
+      force: true,
+    });
+    expect(outcome).toMatchObject({ complete: true, mode: 'full' });
+    expect(urls[0]).toBe('/api/v1/groups?limit=1000');
+  });
+});
+
+describe('a ranged apps walk', () => {
+  const apps = Array.from({ length: 70 }, (_, n) => ({ id: appIdOf(n * 3), label: `App ${n}` }));
+
+  it('reads a cold inventory with no stored ids, splitting it across seats', async () => {
+    const { request, urls } = fakeOrg({ apps });
+    const outcome = await runRangedWalk(APPS_SPEC, { origin: ORIGIN, request, now: NOW });
+    expect(outcome).toMatchObject({ complete: true, written: 70 });
+    expect(urls.length).toBeGreaterThan(2);
+    expect(urls[0]).toBe('/api/v1/apps?limit=30');
+  });
+
+  it('cuts a warm walk at the stored ids, one page per range', async () => {
+    await runRangedWalk(APPS_SPEC, {
+      origin: ORIGIN,
+      request: fakeOrg({ apps }).request,
+      now: NOW,
+    });
+    const { request, urls } = fakeOrg({ apps });
+    const outcome = await runRangedWalk(APPS_SPEC, { origin: ORIGIN, request, now: NOW + 1000 });
+    expect(outcome).toMatchObject({ complete: true, written: 70 });
+    expect(urls).toHaveLength(4);
+    const cursors = urls.map((url) => new URL(url, ORIGIN).searchParams.get('after'));
+    expect(
+      cursors.filter((after) => after !== null).every((after) => apps.some((a) => a.id === after)),
+    ).toBe(true);
+  });
+
+  it('walks as one chain when the org does not order apps by id', async () => {
+    const shuffled = [apps[40], ...apps.slice(0, 40), ...apps.slice(41)];
+    const urls: string[] = [];
+    // Sorted lookups for `after`, but a page order that breaks the claim.
+    const request: PageRequest = async (url) => {
+      urls.push(url);
+      const params = new URL(url, ORIGIN).searchParams;
+      if (params.get('after') === null && params.get('limit') === '30') {
+        return {
+          success: true,
+          status: 200,
+          data: shuffled.slice(0, 30),
+          headers: linkTo('/api/v1/apps?limit=30&after=x'),
+        };
+      }
+      if (url === APPS_SPEC.firstUrl)
+        return { success: true, status: 200, data: apps, headers: {} };
+      return { success: true, status: 200, data: [], headers: {} };
+    };
+    const outcome = await runRangedWalk(APPS_SPEC, { origin: ORIGIN, request, now: NOW });
+    expect(outcome).toMatchObject({ complete: true, written: 70 });
+    expect(urls).toContain(APPS_SPEC.firstUrl);
   });
 });

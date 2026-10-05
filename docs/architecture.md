@@ -75,6 +75,20 @@ Okta tab settles ─► snapshotScheduler ─► snapshotSync ─► ApiSchedule
   settles — and waits for groups only when no app reports the push feature and
   it must fall back to `APP_GROUP` sources. Shards run as a rolling pool of
   four; each shard's rows and its place in `completedShards` commit together.
+- **A listing whose cost is per row is walked as id-ranges**
+  (`shared/snapshot/rangedWalk.ts`, `CollectionSpec.ranged`). A `Link`-header
+  walk is a chain that cannot overlap itself, and `expand=stats` (~11ms a group)
+  and the apps listing (~19ms an app) are paid on Okta's side, so one chain is
+  the whole wall-clock. The listing is cut at ids and each range runs its own
+  `after=` chain, four at a time. **Coverage never depends on the cuts:** a
+  range pages until it sees its own last id, the next range's first, or the end,
+  and overlap is harmless because rows are keyed by id. Groups are listed first
+  with no `expand` (one ~0.4s request for 1,000), which supplies real cut ids and,
+  on a cold collection, paints the rows with counts absent. Apps are ordered by
+  id, so their cuts come from the stored inventory, or are made up (id-shaped,
+  which Okta requires) and split across idle seats when nothing is stored. Every
+  page is checked against that ordering, and a breach re-walks the listing as one
+  chain. Only the full walk is ranged; the delta and drift check are unchanged.
 - **Three sync modes** (`shared/snapshot/syncMeta.ts`): a full walk, a delta via
   `search=lastUpdated gt`, and a one-request drift check comparing
   `x-total-count` against the stored count. **A delta is always paired with the

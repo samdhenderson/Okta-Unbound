@@ -132,8 +132,8 @@ describe('fingerprintSpec', () => {
  */
 const SPEC_FINGERPRINTS: Record<SnapshotCollection, SpecFingerprint> = {
   groups: {
-    parseVersion: 1,
-    firstUrl: '/api/v1/groups?limit=200&expand=stats&expand=app',
+    parseVersion: 2,
+    firstUrl: '/api/v1/groups?limit=200&expand=stats',
     preserveParams: ['expand'],
     shardProvider: null,
     identifyHash: null,

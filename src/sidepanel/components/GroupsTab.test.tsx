@@ -213,6 +213,18 @@ function routeSearch(respond: (msg: any) => any) {
 }
 
 /**
+ * The groups walk's one planning listing (no `expand`, so it costs nothing per
+ * row). One per walk, so it is what a test counts to say "one walk".
+ */
+const GROUPS_LIST_RE = /^\/api\/v1\/groups\?limit=1000$/;
+/**
+ * Every request of the groups walk: the planning listing and the `expand=stats`
+ * id-ranges it cuts. A route answers them all with one canned page; each range
+ * stops on seeing its own last id in it, so the rows land once per range.
+ */
+const GROUPS_WALK_RE = /^\/api\/v1\/groups\?(limit=1000|expand=stats&limit=\d+(&after=[^&]+)?)$/;
+
+/**
  * The rules and apps listings the snapshot walks alongside groups.
  *
  * `syncOrg` walks all three collections in one pass, so a test that exercises a
@@ -225,7 +237,11 @@ function routeSiblingCollections(rules: any[] = [], apps: any[] = []) {
     headers: {},
     data: rules,
   }));
-  route(/^\/api\/v1\/apps\?limit=200$/, () => ({ success: true, headers: {}, data: apps }));
+  route(/^\/api\/v1\/apps\?limit=\d+(&after=[^&]+)?$/, () => ({
+    success: true,
+    headers: {},
+    data: apps,
+  }));
 }
 
 function rawGroup(over: Record<string, any> = {}) {
@@ -804,7 +820,7 @@ describe('loadAllGroups', () => {
     // The app is in the org's inventory, which is where its label now comes from:
     // the walk stores every app, so naming one costs no request of its own.
     routeSiblingCollections([], [{ id: 'app123', label: 'Slack', features: ['GROUP_PUSH'] }]);
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: true,
       headers: {},
       data: [
@@ -872,7 +888,7 @@ describe('loadAllGroups', () => {
   it('reads sourceAppId from group.source in preference to the _links.apps href', async () => {
     const uev = userEvent.setup();
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: true,
       headers: {},
       data: [
@@ -912,12 +928,11 @@ describe('loadAllGroups', () => {
   });
 
   // The snapshot keeps the pages it got — those rows are real — and refuses to
-  // call the collection complete, so the list is captioned as a prefix rather
-  // than presented as the org.
-  it('keeps the pages it got when a later page fails, and captions the list as partial', async () => {
+  // call the collection complete, so the next sync walks it again in full.
+  it('keeps the pages it got when a later page fails, and does not mark the list complete', async () => {
     const uev = userEvent.setup();
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: true,
       headers: { link: '<https://x.okta.com/api/v1/groups?after=g1&limit=200>; rel="next"' },
       data: [rawGroup({ id: 'g1', profile: { name: 'Page One' } })],
@@ -930,14 +945,12 @@ describe('loadAllGroups', () => {
     await waitFor(() => expect(renderedGroupNames()).toEqual(['Page One']));
     // The row survived, and the snapshot knows it cannot vouch for the whole org.
     expect(idbTables.get('syncMeta')!.get(`${ORIGIN}::groups`).complete).toBe(false);
-    // Which the UI says out loud, rather than letting one page read as the org.
-    expect(screen.getByText(/did not finish/)).toBeInTheDocument();
   });
 
   it('on getAllGroups failure: banners the message, stops loading, writes no cache', async () => {
     const uev = userEvent.setup();
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: false,
       error: 'Failed to fetch groups',
     }));
@@ -960,7 +973,7 @@ describe('loadAllGroups', () => {
   it('on a failed push-mapping walk: no banner, groups still render, snapshot still written', async () => {
     const uev = userEvent.setup();
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: true,
       headers: {},
       data: [
@@ -997,7 +1010,7 @@ describe('loadAllGroups', () => {
       data: [rawGroup({ id: 'gLive', profile: { name: 'Live Result' } })],
     }));
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: true,
       headers: {},
       data: [rawGroup({ id: 'g1', profile: { name: 'Engineering' } })],
@@ -1038,7 +1051,7 @@ describe('activation top-up', () => {
 
   beforeEach(() => {
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: true,
       headers: {},
       data: [rawGroup()],
@@ -1559,7 +1572,7 @@ describe('selection', () => {
   it('survives a reload of the group list', async () => {
     const uev = userEvent.setup();
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: true,
       headers: {},
       data: [
@@ -1976,7 +1989,7 @@ describe('page header', () => {
     const uev = userEvent.setup();
     const pending = deferred<any>();
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => pending.promise);
+    route(GROUPS_WALK_RE, () => pending.promise);
 
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
     await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
@@ -2010,7 +2023,7 @@ describe('deep-link from the Rules tab', () => {
     // Live mode, nothing loaded. A deep-link for g1 must trigger a cached load
     // itself rather than sit inert waiting for a manual "Load All Groups".
     routeSiblingCollections();
-    route(/^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/, () => ({
+    route(GROUPS_WALK_RE, () => ({
       success: true,
       headers: {},
       data: [
@@ -2031,11 +2044,30 @@ describe('deep-link from the Rules tab', () => {
     // The list loaded itself (no manual click) and the target appears...
     await waitFor(() => expect(renderedGroupNames()).toContain('Engineering'));
     // Exactly one walk, not one per render — the deep-link must not re-ask.
-    expect(
-      walkCalls.filter((e) => /^\/api\/v1\/groups\?limit=200&expand=stats&expand=app$/.test(e)),
-    ).toHaveLength(1);
+    expect(walkCalls.filter((e) => GROUPS_LIST_RE.test(e))).toHaveLength(1);
     // ...auto-expanded because it is the highlighted deep-link target.
     await waitFor(() => expect(screen.getByText('Group ID')).toBeInTheDocument());
     expect(screen.getAllByText('Group ID')).toHaveLength(1);
+  });
+});
+
+describe('a refresh', () => {
+  it('keeps the stored groups on screen while the org walks', async () => {
+    const uev = userEvent.setup();
+    const pending = deferred<any>();
+    routeSiblingCollections();
+    route(GROUPS_WALK_RE, () => pending.promise);
+    await renderCached([cachedGroup({ id: 'g1', name: 'Engineering' })]);
+
+    await uev.click(screen.getByRole('button', { name: 'Refresh the groups list' }));
+    await waitFor(() => expect(walkCalls.some((e) => GROUPS_LIST_RE.test(e))).toBe(true));
+
+    // The refresh is in flight, and the rows it will replace are still the list.
+    expect(renderedGroupNames()).toEqual(['Engineering']);
+    expect(screen.queryByText('Loading groups from Okta...')).not.toBeInTheDocument();
+
+    await act(async () => {
+      pending.resolve({ success: true, headers: {}, data: [rawGroup({ id: 'g1' })] });
+    });
   });
 });

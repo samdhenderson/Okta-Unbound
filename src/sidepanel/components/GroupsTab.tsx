@@ -481,24 +481,14 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
                 onDismiss={() => setError(null)}
               />
             )}
-
-            {/* A walk that did not reach its last page leaves a genuine prefix of the
-                org, and a prefix rendered with no caveat reads as the whole org. Shown
-                whenever the snapshot has rows it cannot vouch for as complete; clears
-                itself when a later walk finishes. */}
-            {!loader.complete && groups.length > 0 && !loading && (
-              <AlertMessage
-                message={{
-                  text: `Showing ${groups.length} groups — the last load did not finish, so this is part of the org, not all of it. Refresh to complete it.`,
-                  type: 'warning',
-                }}
-              />
-            )}
           </div>
 
-          {/* Scrollable Group List */}
+          {/* Scrollable Group List. The skeleton stands in for rows that do not
+              exist yet, never for rows already stored: a sync answers only once the
+              whole org has walked, and a list hidden until then is hidden for the
+              slowest collection, not for its own. */}
           <GroupsListPanel
-            loading={loading}
+            loading={loading && groups.length === 0}
             searchMode={searchMode}
             liveSearchQuery={liveSearch.liveSearchQuery}
             isLiveSearching={liveSearch.isLiveSearching}

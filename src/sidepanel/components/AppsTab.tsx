@@ -283,8 +283,10 @@ const AppsTab: React.FC<AppsTabProps> = ({
             )}
           </div>
 
+          {/* The skeleton stands in for rows that do not exist yet, never for stored
+              ones — the sync it waits on answers only once the whole org has walked. */}
           <AppsListPanel
-            loading={isLoading}
+            loading={isLoading && apps.length === 0}
             apps={filteredApps}
             totalCount={apps.length}
             hasApps={apps.length > 0}

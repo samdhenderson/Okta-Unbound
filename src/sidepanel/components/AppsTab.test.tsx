@@ -162,6 +162,23 @@ describe('AppsTab', () => {
     expect(syncCalls()).toHaveLength(1);
   });
 
+  it('keeps stored apps on screen while a sync is in flight', async () => {
+    seedApps(SAMPLE_APPS);
+    const gate = deferred<{ success: boolean }>();
+    sendMessage.mockImplementation(async (msg: { action?: string }) =>
+      msg?.action === 'syncSnapshot' ? gate.promise : undefined,
+    );
+
+    render(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} />);
+
+    expect(await screen.findByText('Salesforce')).toBeInTheDocument();
+    await waitFor(() => expect(syncCalls()).toHaveLength(1));
+    // The sync answers only once the whole org has walked; the rows it already
+    // has do not wait on that.
+    expect(screen.queryByText('Loading applications from Okta...')).not.toBeInTheDocument();
+    gate.resolve({ success: true });
+  });
+
   it('filters the list by the search query', async () => {
     const user = userEvent.setup();
     render(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} />);
