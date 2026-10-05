@@ -5,14 +5,15 @@
  * The show runs one question from greeting to answer, on the page of the demo
  * org's new hire, Priya Achterberg: the greeting names her page, its three
  * cards land, the Access card lands in Ask with her already in it and the
- * app blank open on its list, GitHub Enterprise is chosen from the recents and the
- * run is priced, and the answer says no and ends on the clause she fails in the
+ * app blank open on its list while the cards step aside, GitHub Enterprise is
+ * chosen from the recents and the question answers itself (its quote walks
+ * nothing sized by the org, ADR-0013), and the answer says no and ends on the clause she fails in the
  * rule that fills GitHub - Engineering. Priya's department is mistyped in the
  * demo org (`demo/users.ts`), so the failing clause is what the demo's own rule
  * derives, not a caption.
  *
- * Four scenes, in the order a reader meets the tab: the concierge on a group
- * page, the search field under it, Ask (titled Sentence and Answer, because a
+ * Four scenes, in the order a reader meets the tab: the search field at the
+ * top, the concierge on a group page under it, Ask (titled Sentence and Answer, because a
  * scene called Ask would be a second landmark named like the card), and the
  * pins (titled Pins, for the same reason). Every frame is a real leaf
  * component under the frame rule (`docs/guide.md`): nothing here, or anything
@@ -55,7 +56,7 @@ import JumpBar from '../../sidepanel/components/home/JumpBar';
 import JumpResultRow from '../../sidepanel/components/home/JumpResultRow';
 import PinnedCard from '../../sidepanel/components/home/pinned/PinnedCard';
 import type { IconType } from '../../sidepanel/components/shared/Icon';
-import { conciergeCards, type ConciergeCard } from '../../sidepanel/ask/concierge';
+import type { ConciergeCard } from '../../sidepanel/ask/concierge';
 import { ASK_VERBS, type WarmRead } from '../../sidepanel/ask/registry';
 import { VERB_ORDER } from '../../sidepanel/ask/grammar';
 import { INITIAL_ASK_STATE, type AskState } from '../../sidepanel/ask/reducer';
@@ -65,9 +66,7 @@ import { accessPaths } from '../../sidepanel/ask/accessPaths';
 import type { EntityRef, SlotMap, SlotValue } from '../../sidepanel/ask/slots';
 import type { Suggestion } from '../../sidepanel/ask/suggest';
 import type { UseHomeAsk } from '../../sidepanel/hooks/useHomeAsk';
-import type { HomePinned, PinFilter } from '../../sidepanel/hooks/useHomePinned';
-import type { EntityFactsRead } from '../../sidepanel/hooks/useEntityFacts';
-import type { EntityFacts } from '../../sidepanel/entityFacts/entityFacts';
+import type { HomePinned } from '../../sidepanel/hooks/useHomePinned';
 import type { JumpResult, UseJumpResolverResult } from '../../sidepanel/hooks/useJumpResolver';
 import { costSentence } from '../../sidepanel/selection/verbs/costSentence';
 import {
@@ -249,10 +248,6 @@ const ACCESS_READS: WarmRead[] = [
   { kind: 'group-rules' },
 ];
 
-/** The Access quote before Run, for the beat that states it. */
-const accessQuote = quoteFor('access', accessSlots);
-const accessWalks = (accessQuote.walks ?? []).reduce((sum, walk) => sum + walk.count, 0);
-
 /**
  * The card's state and verbs as `useHomeAsk` would hand them over. Every verb
  * goes to a `noop`: a frame is read, not run.
@@ -262,6 +257,7 @@ function askOf(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseHom
     state: { ...INITIAL_ASK_STATE, ...state },
     verbs: VERB_ORDER,
     ready: false,
+    runOffered: false,
     cost: costSentence({ requests: 0, writes: 0 }),
     chips: [],
     history: [],
@@ -277,6 +273,7 @@ function askOf(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseHom
     run: noop,
     ask: noop,
     tap: noop,
+    acts: 0,
     ...rest,
   };
 }
@@ -289,12 +286,24 @@ function showAsk(beat: number): UseHomeAsk {
   const provenance = { u1: 'page' as const, tgt: 'reader' as const };
   if (beat === 2) {
     return askOf(
-      { verb: 'access', slots: { u1: priya }, provenance: { u1: 'page' }, activeSlot: 'tgt' },
+      // The card landed it, so the reader opened the app blank: its list is down.
+      {
+        verb: 'access',
+        slots: { u1: priya },
+        provenance: { u1: 'page' },
+        activeSlot: 'tgt',
+        pickerFocus: true,
+      },
       { suggestions: appSuggestions, cost: costSentence(quoteFor('access', { u1: priya })) },
     );
   }
   const base = { verb: 'access' as const, slots: accessSlots, provenance };
-  if (beat === 3) return askOf(base, { ready: true, cost: costSentence(accessQuote) });
+  if (beat === 3) {
+    return askOf(
+      { ...base, run: { status: 'running', progress: { step: 'rules', done: 1, total: null } } },
+      { ready: true },
+    );
+  }
   return askOf(
     { ...base, run: { status: 'done', answer: accessAnswer }, runId: 1 },
     {
@@ -466,7 +475,7 @@ const SHOW: ShowSpec = {
       hold: 3,
     },
     {
-      caption: `${githubApp.name} chosen, Ask states what Run will spend before you press it: ${phrase(accessWalks, 'walk', 'walks')} and ${phrase(accessQuote.requests, 'request', 'requests')}.`,
+      caption: `${githubApp.name} chosen, Ask answers at once: nothing it reads grows with the org, so there is no Run to press.`,
       hold: 3,
     },
     {
@@ -475,13 +484,13 @@ const SHOW: ShowSpec = {
   ],
   render: (beat) => (
     <div className="flex flex-col gap-(--sp-rung)">
-      <Greeting page={priya} cards={beat >= 1} />
       <JumpBar
         jump={idleJump('', noop)}
         onSelect={noop}
         canReach={() => true}
         oktaOrigin={DEMO_ORIGIN}
       />
+      <Greeting page={priya} cards={beat === 1} />
       {beat >= 2 ? (
         <Assemble>
           <AskCard ask={showAsk(beat)} searchers={{}} isActive />
@@ -591,98 +600,29 @@ const PINS: WorkingSetRef[] = [
   { ...groupRef(fakeId('00g', GROUP.security)), lastSeenAt: Date.now() - 50 * HOUR },
 ];
 
-/** When each pin was read: a minute ago. */
-const READ_AT = Date.now() - 60 * 1000;
-
-/** What one read of a pin establishes, from the demo org. */
-function factsOf(pin: WorkingSetRef): EntityFacts {
-  if (pin.kind === 'group') {
-    const group = present(groupsById.get(pin.id), `group ${pin.id}`);
-    return {
-      kind: 'group',
-      name: pin.name,
-      type: group.type,
-      memberCount: group._embedded?.stats?.usersCount ?? null,
-      membershipChanged: group.lastMembershipUpdated ?? null,
-    };
-  }
-  if (pin.kind === 'user') {
-    const user = present(currentUserById(pin.id), `user ${pin.id}`);
-    return {
-      kind: 'user',
-      name: pin.name,
-      status: user.status,
-      department: user.profile.department ?? null,
-      lastSignIn: user.lastLogin ? { kind: 'at', at: user.lastLogin } : { kind: 'never' },
-      textAttributes: Object.fromEntries(
-        Object.entries(user.profile).filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string',
-        ),
-      ),
-    };
-  }
-  throw new Error(`The demo pins hold no ${pin.kind}`);
-}
-
 const keyOf = (pin: Pick<WorkingSetRef, 'kind' | 'id'>) => `${pin.kind}:${pin.id}`;
 
 /**
  * Pinned, held in this frame's state the way `useHomePinned` holds it: the
- * filter, the selected pin, and an Unpin that offers Undo. Each pin's read is
- * the demo org's, already back.
+ * pins, and an Unpin that offers Undo.
  */
 function usePinnedFrame(): HomePinned {
   const [pins, setPins] = useState(PINS);
-  const [chosen, setFilter] = useState<PinFilter>('all');
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [released, setReleased] = useState<{ pin: WorkingSetRef; at: number } | null>(null);
-
-  const kinds = [...new Set(pins.map((pin) => pin.kind))];
-  const filter: PinFilter = chosen !== 'all' && !kinds.includes(chosen) ? 'all' : chosen;
-  const shown = filter === 'all' ? pins : pins.filter((pin) => pin.kind === filter);
-  const selected = shown.find((pin) => keyOf(pin) === selectedKey) ?? shown[0] ?? null;
-
-  const detail: EntityFactsRead = {
-    lookup: selected ? { kind: 'found', facts: factsOf(selected) } : null,
-    isLoading: false,
-    failed: false,
-    readAt: selected ? READ_AT : null,
-    refresh: noop,
-  };
-  const asks =
-    selected && selected.kind !== 'rule'
-      ? conciergeCards({ kind: selected.kind, id: selected.id, name: selected.name }).flatMap(
-          (card) => (card.kind === 'ask' ? [card.ask] : []),
-        )
-      : [];
 
   return {
     total: pins.length,
-    kinds,
-    filter,
-    setFilter: (next) => {
-      setFilter(next);
-      setSelectedKey(null);
-    },
-    shown,
-    selected,
-    select: (pin) => setSelectedKey(keyOf(pin)),
-    detail,
-    readable: true,
-    asks,
+    pins,
     unpin: {
       released: released?.pin ?? null,
       unpin: (pin) => {
         const at = pins.findIndex((p) => keyOf(p) === keyOf(pin));
-        const after = shown[shown.indexOf(pin) + 1] ?? shown[shown.indexOf(pin) - 1];
-        setSelectedKey(after ? keyOf(after) : null);
         setPins(pins.filter((p) => keyOf(p) !== keyOf(pin)));
         setReleased({ pin, at });
       },
       undo: () => {
         if (!released) return;
         setPins((all) => [...all.slice(0, released.at), released.pin, ...all.slice(released.at)]);
-        setSelectedKey(keyOf(released.pin));
         setReleased(null);
       },
       dismiss: () => setReleased(null),
@@ -695,7 +635,7 @@ const PinnedFrame: React.FC = () => {
   return (
     <Marker n={1} align="top">
       <HotTarget n={1}>
-        <PinnedCard pinned={pinned} onAsk={noop} canOpen={() => true} onOpen={noop} />
+        <PinnedCard pinned={pinned} canOpen={() => true} onOpen={noop} />
       </HotTarget>
     </Marker>
   );
@@ -711,8 +651,35 @@ const HomeChapter: React.FC = () => (
   <ChapterPage id="home" show={SHOW}>
     <HotScope>
       <Scene
+        title="Search"
+        intro="The top of Home is one field for the whole org. It searches names and emails as you type, and resolves a pasted Okta id exactly."
+        legend={[
+          {
+            text: (
+              <HotText n={1}>
+                Type three characters and your org is searched; type fewer and nothing is sent.
+                Paste an id instead, press Enter, and only that entity is resolved.
+              </HotText>
+            ),
+          },
+          {
+            text: (
+              <HotText n={2}>
+                One search, three kinds of answer: the group, the rule that fills it, the person.
+                Each row wears its kind on the left and names the tab it opens on the right.
+              </HotText>
+            ),
+          },
+        ]}
+      >
+        <SearchFrame />
+      </Scene>
+    </HotScope>
+
+    <HotScope>
+      <Scene
         title="Concierge"
-        intro="The top of Home knows where you are. Open a user, a group or an app in the Okta admin console and the panel greets you, names it, and offers three questions about it. Rest on a number to light the sentence beside it."
+        intro="Under the search field, Home knows where you are. Open a user, a group or an app in the Okta admin console and the panel greets you, names it, and offers three questions about it. Rest on a number to light the sentence beside it."
         legend={[
           {
             text: (
@@ -740,33 +707,6 @@ const HomeChapter: React.FC = () => (
 
     <HotScope>
       <Scene
-        title="Search"
-        intro="Under the greeting is one field for the whole org. It searches names and emails as you type, and resolves a pasted Okta id exactly."
-        legend={[
-          {
-            text: (
-              <HotText n={1}>
-                Type three characters and your org is searched; type fewer and nothing is sent.
-                Paste an id instead, press Enter, and only that entity is resolved.
-              </HotText>
-            ),
-          },
-          {
-            text: (
-              <HotText n={2}>
-                One search, three kinds of answer: the group, the rule that fills it, the person.
-                Each row wears its kind on the left and names the tab it opens on the right.
-              </HotText>
-            ),
-          },
-        ]}
-      >
-        <SearchFrame />
-      </Scene>
-    </HotScope>
-
-    <HotScope>
-      <Scene
         title="Sentence and Answer"
         intro="Ask is a sentence with blanks. Pick one of five verbs (Compare, Access, Compose, Build, Find) and fill its blanks; each takes one kind of thing. Type a name into a blank and pick from the list it drops; an attribute blank opens a picker under the sentence instead. Here the concierge's first card has landed and run: what is inside Engineering - All."
         legend={[
@@ -781,7 +721,7 @@ const HomeChapter: React.FC = () => (
             ),
           },
         ]}
-        outro="Before Run, the line under the sentence states what it will spend; while the roster and the rules are still in memory, running it again costs nothing. Run reads through the same queue as everything else in the panel, so a long walk shows in the activity bar with its own Cancel. An answer that could not read everything it needs says what it is missing instead of answering."
+        outro="A question answers as soon as its last blank is filled, unless answering could grow with the org: a group's whole roster of unknown size, or a search across every user. Then Run waits beside a line stating what it will spend; while the roster and the rules are still in memory, it costs nothing. Every run reads through the same queue as everything else in the panel, so a long walk shows in the activity bar with its own Cancel. An answer that could not read everything it needs says what it is missing instead of answering."
       >
         <AskFrame />
       </Scene>
@@ -790,14 +730,13 @@ const HomeChapter: React.FC = () => (
     <HotScope>
       <Scene
         title="Pins"
-        intro="Pin a group or a user from the corner of its header, or a group from the concierge's Pin card, and it stays on Home until you unpin it. Until you pin something, this card is not there."
+        intro="Pin a group or a user from the corner of its header, or a group from the concierge's Pin card, and it stays on Home until you unpin it. Until you pin something, this list is not there."
         legend={[
           {
             text: (
               <HotText n={1}>
-                Pins sit on a rail; with more than one kind pinned, the filter above it narrows the
-                rail. The selected pin is read once and described below it, with the time of the
-                read and the questions it can start. Unpin offers Undo.
+                Each pin is one row: its kind, its name, and Unpin at the end. Tap the row to open
+                it on its own page, where its facts and questions live. Unpin offers Undo.
               </HotText>
             ),
           },

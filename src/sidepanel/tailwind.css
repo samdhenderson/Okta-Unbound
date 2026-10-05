@@ -798,8 +798,14 @@
    * untouched. Steps 24ms per child, capped at the 8th — children beyond that
    * animate together with no added delay.
    */
+  /*
+    Filled backwards, not both: a band ends at its resting values anyway, and a
+    forwards fill would keep every band a stacking context after it has arrived,
+    trapping an overlay inside one band under the bands after it (Home's Ask
+    picker under Pinned). The same paint-order fix as push-in and pop-in.
+  */
   .rise-in-stagger > * {
-    animation: var(--animate-rise-in);
+    animation: rise-in var(--dur-move) var(--ease-entrance) backwards;
   }
 
   .rise-in-stagger > *:nth-child(1) {
@@ -851,7 +857,7 @@
   }
 
   .rise-in-stagger[data-stagger-reveal='on'] > *[data-revealed] {
-    animation: var(--animate-rise-in);
+    animation: rise-in var(--dur-move) var(--ease-entrance) backwards;
     animation-delay: var(--reveal-delay, 0ms);
   }
 

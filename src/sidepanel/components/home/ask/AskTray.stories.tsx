@@ -15,6 +15,7 @@ function fakeAsk(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseH
     state: { ...INITIAL_ASK_STATE, ...state },
     verbs: ['compare'],
     ready: false,
+    runOffered: false,
     cost: 'Takes no requests.',
     chips: [],
     history: [],
@@ -30,6 +31,7 @@ function fakeAsk(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseH
     run: fn(),
     ask: fn(),
     tap: fn(),
+    acts: 0,
     ...rest,
   };
 }

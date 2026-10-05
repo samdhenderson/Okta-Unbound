@@ -14,8 +14,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'One user, group or app hole in an Ask sentence, as its own type-ahead. The matches hang ' +
-          'off the field; with nothing typed it suggests what the reader has been near — the open ' +
+          'One user, group or app hole in an Ask sentence, as its own type-ahead, in its kind’s ' +
+          'colour. Opened, the field becomes the top of a panel of matches that grows out of it; with nothing typed it suggests what the reader has been near — the open ' +
           'page, pins, recents — and never fills the slot itself: the reader picks, or types to ' +
           'search with the same type-ahead the jump bar uses.',
       },
@@ -24,7 +24,7 @@ const meta = {
   // Room under the field for the list it hangs.
   decorators: [
     (Story) => (
-      <div className="min-h-64">
+      <div className="relative min-h-64">
         <Story />
       </div>
     ),
@@ -49,6 +49,25 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** An app slot, open: the field and its panel in the app colour. */
+export const AppSlot: Story = {
+  args: {
+    kind: 'app',
+    placeholder: 'an app',
+    suggestions: [
+      {
+        ref: { kind: 'app', id: '0oaFAKE0000000000001', name: 'Salesforce' },
+        source: 'recent',
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('option', { name: /Salesforce/ }),
+    ).toBeInTheDocument();
+  },
+};
 
 /** Open: pins and recents offered as options, picked with the pointer. */
 export const Suggestions: Story = {

@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/components/home/pinned/PinnedCard
- * @description Home's Pinned section: the pins as a rail, the selected one
- * described below it, and Undo after an unpin.
+ * @description Home's Pinned section: one compact row per pin, which opens it,
+ * with Unpin at the row's end and Undo after an unpin.
  *
  * The section does not exist until something is pinned — an empty card would
  * only explain a feature, and the concierge and every detail header already
@@ -13,63 +13,102 @@
 import React, { useEffect, useRef } from 'react';
 import Button from '../../shared/Button';
 import Eyebrow from '../../shared/Eyebrow';
-import type { AskPrefill } from '../../../ask/then';
+import Icon from '../../shared/Icon';
+import IconButton from '../../shared/IconButton';
+import ListRow from '../../shared/ListRow';
+import StretchedButton from '../../shared/StretchedButton';
+import { KIND_ICON } from '../jumpDestinations';
 import type { HomePinned } from '../../../hooks/useHomePinned';
 import type { WorkingSetKind, WorkingSetRef } from '../../../../shared/storage/workingSetStore';
-import PinDetailCard from './PinDetailCard';
-import PinRail from './PinRail';
+
+/** What each kind is called, singular. */
+const KIND_NOUN: Readonly<Record<WorkingSetKind, string>> = {
+  group: 'group',
+  user: 'user',
+  app: 'app',
+  rule: 'rule',
+};
+
+const keyOf = (pin: Pick<WorkingSetRef, 'kind' | 'id'>) => `${pin.kind}:${pin.id}`;
 
 /** Props for {@link PinnedCard}. */
 export interface PinnedCardProps {
-  /** The card's state. */
+  /** The section's state. */
   pinned: HomePinned;
-  /** Ask a question a pin started. */
-  onAsk: (ask: AskPrefill) => void;
   /** Whether this build can open a kind in the panel. */
   canOpen: (kind: WorkingSetKind) => boolean;
   /** Open a pin in the panel. */
   onOpen: (pin: WorkingSetRef) => void;
 }
 
+/** Props for {@link PinRow}. */
+interface PinRowProps {
+  pin: WorkingSetRef;
+  /** Open it; omitted when this build cannot open its kind. */
+  onOpen?: () => void;
+  onUnpin: () => void;
+}
+
+/** One pin: its kind, its name, and Unpin. The row opens it when it can. */
+const PinRow: React.FC<PinRowProps> = ({ pin, onOpen, onUnpin }) => {
+  return (
+    <ListRow density="compact" className="relative">
+      {onOpen && <StretchedButton label={`Open ${pin.name}`} onClick={onOpen} />}
+      <div className="flex min-w-0 items-center gap-2">
+        <Icon type={KIND_ICON[pin.kind]} size="sm" className="shrink-0 text-neutral-500" />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-900">
+          {pin.name}
+        </span>
+        <span className="shrink-0 text-xs text-neutral-600">{KIND_NOUN[pin.kind]}</span>
+        <IconButton
+          label={`Unpin ${pin.name}`}
+          variant="ghost"
+          size="sm"
+          className="relative z-10 shrink-0"
+          onClick={onUnpin}
+        >
+          <Icon type="close" size="sm" />
+        </IconButton>
+      </div>
+    </ListRow>
+  );
+};
+
 /**
  * Render the section; nothing when there is no pin and no Undo on offer.
  *
  * @param props - See {@link PinnedCardProps}.
  */
-const PinnedCard: React.FC<PinnedCardProps> = ({ pinned, onAsk, canOpen, onOpen }) => {
-  const { selected, unpin, total } = pinned;
+const PinnedCard: React.FC<PinnedCardProps> = ({ pinned, canOpen, onOpen }) => {
+  const { pins, unpin, total } = pinned;
   const sectionRef = useRef<HTMLElement>(null);
   const undoRef = useRef<HTMLDivElement>(null);
-  const hadUndo = useRef(false);
+  const offeredFor = useRef<WorkingSetRef | null>(null);
 
   // After Unpin, focus goes to Undo — never left on the next pin's Unpin, where a
-  // second press would release that one too. After Undo (or its lapse) removes
-  // the button, focus returns to the selected pin on the rail.
+  // second press would release that one too. After Undo removes the button, focus
+  // returns to the restored row; after the offer lapses, to the section.
   useEffect(() => {
-    const offered = unpin.released !== null;
+    const released = unpin.released;
     const active = document.activeElement;
     const lost = active === document.body || active === null;
     const inside = lost || (active !== null && sectionRef.current?.contains(active) === true);
-    if (offered && !hadUndo.current && inside) {
+    const was = offeredFor.current;
+    if (released && !was && inside) {
       undoRef.current?.querySelector<HTMLElement>('button')?.focus();
-    } else if (!offered && hadUndo.current && lost) {
-      const pressed = sectionRef.current?.querySelector<HTMLElement>(
-        '[aria-label="Pins"] [aria-pressed="true"]',
+    } else if (!released && was && lost) {
+      const row = sectionRef.current?.querySelector<HTMLElement>(
+        `[data-pin-key="${keyOf(was)}"] button`,
       );
-      (pressed ?? sectionRef.current)?.focus();
+      (row ?? sectionRef.current)?.focus();
     }
-    hadUndo.current = offered;
+    offeredFor.current = released;
   }, [unpin.released]);
 
   if (total === 0 && !unpin.released) return null;
 
   return (
-    <section
-      ref={sectionRef}
-      tabIndex={-1}
-      aria-label="Pinned"
-      className="space-y-3 rounded-md border border-neutral-200 bg-white p-(--sp-card)"
-    >
+    <section ref={sectionRef} tabIndex={-1} aria-label="Pinned" className="space-y-2">
       <div className="flex items-baseline gap-2">
         <Eyebrow as="h3">Pinned</Eyebrow>
         {total > 0 && (
@@ -83,26 +122,17 @@ const PinnedCard: React.FC<PinnedCardProps> = ({ pinned, onAsk, canOpen, onOpen 
       </div>
 
       {total > 0 && (
-        <PinRail
-          kinds={pinned.kinds}
-          filter={pinned.filter}
-          onFilter={pinned.setFilter}
-          pins={pinned.shown}
-          selected={selected}
-          onSelect={pinned.select}
-        />
-      )}
-
-      {selected && (
-        <PinDetailCard
-          pin={selected}
-          detail={pinned.detail}
-          readable={pinned.readable}
-          asks={pinned.asks}
-          onAsk={onAsk}
-          onOpen={canOpen(selected.kind) ? () => onOpen(selected) : undefined}
-          onUnpin={() => unpin.unpin(selected)}
-        />
+        <ul aria-label="Pins" className="space-y-1">
+          {pins.map((pin) => (
+            <li key={keyOf(pin)} data-pin-key={keyOf(pin)}>
+              <PinRow
+                pin={pin}
+                onOpen={canOpen(pin.kind) ? () => onOpen(pin) : undefined}
+                onUnpin={() => unpin.unpin(pin)}
+              />
+            </li>
+          ))}
+        </ul>
       )}
 
       {/* Mounted empty so the announcement lands when an unpin fills it. */}

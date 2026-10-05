@@ -5,8 +5,9 @@
  *
  * The pills are a radio group: one verb is chosen at a time. Only the chosen
  * pill shows its label, which unfurls; the rest are icons with the label as
- * their accessible name. Run's title quotes what running will spend
- * (ADR-0007) — the same sentence the card prints under it — and Run is disabled until every required slot is filled.
+ * their accessible name. Run is there only while it is on offer — a complete
+ * sentence whose quote waits for the reader (ADR-0013) — and its title quotes
+ * what running will spend (ADR-0007), the same sentence the card prints under it.
  */
 import React from 'react';
 import { VERB_ICON } from './verbIcons';
@@ -52,8 +53,8 @@ export interface VerbStripProps {
   active: VerbId;
   /** Choose a verb. */
   onPick: (verb: VerbId) => void;
-  /** Whether the sentence can run. */
-  ready: boolean;
+  /** Whether Run is on offer; it is omitted otherwise. */
+  runOffered: boolean;
   /** Whether a run is in flight. */
   running: boolean;
   /** What a run will spend, in words. */
@@ -71,7 +72,7 @@ const VerbStrip: React.FC<VerbStripProps> = ({
   verbs,
   active,
   onPick,
-  ready,
+  runOffered,
   running,
   cost,
   onRun,
@@ -114,17 +115,18 @@ const VerbStrip: React.FC<VerbStripProps> = ({
         );
       })}
     </div>
-    <Button
-      variant="primary"
-      size="sm"
-      icon="chevron-right"
-      iconPosition="right"
-      title={`${VERB_LABEL[active]} · ${cost}`}
-      disabled={!ready || running}
-      onClick={onRun}
-    >
-      Run
-    </Button>
+    {runOffered && (
+      <Button
+        variant="primary"
+        size="sm"
+        icon="chevron-right"
+        iconPosition="right"
+        title={`${VERB_LABEL[active]} · ${cost}`}
+        onClick={onRun}
+      >
+        Run
+      </Button>
+    )}
   </div>
 );
 

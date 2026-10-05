@@ -10,10 +10,13 @@
  * no, stated only once the app's groups are walked whole (so every way in is
  * known); a walk short of that withholds the answer with its reason.
  *
- * A 404 for a user who is in one of the app's groups is withheld: Okta assigns
- * the app to every member of such a group, so the two reads disagree, and
- * neither is picked over the other. That also makes every path a "no" lists a
- * group the user is not in.
+ * A 404 for a user who is in one of the app's groups contradicts itself: Okta
+ * assigns the app to every member of such a group. Neither read is picked over
+ * the other; a third settles it — the user's own app list, which carries the
+ * scope Okta reports for each assignment. Listed, it is a yes with that scope
+ * (a user-level assignment reads as one, whatever group they also hold);
+ * absent from a complete list, or a list that did not finish, it is withheld.
+ * That also makes every path a "no" lists a group the user is not in.
  *
  * For each way in the engine reports how that group gets members: an
  * app-sourced group is fed by its app, never a rule; otherwise every rule that
@@ -31,6 +34,7 @@ import type { EntityRef } from '../slots';
 import {
   readAppGrantingGroups,
   readAppUser,
+  readUserApps,
   readUserGroups,
   type AppUserRead,
   type GrantingGroup,
@@ -112,16 +116,38 @@ export const runAccess: AskEngine = async ({ api, oktaOrigin, onProgress }, slot
   if (!who?.ok) return { kind: 'failed', reason: outcome.cancelled ? 'stopped' : 'request-failed' };
 
   // Okta assigns an app to every member of a group the app is assigned to, so
-  // a 404 for a user in one of those groups contradicts itself. Withheld rather
-  // than picked — and it is what makes every path below one the user is
-  // genuinely not in.
+  // a 404 for a user in one of those groups contradicts itself. The user's own
+  // app list settles it — and it is what makes every path below one the user
+  // is genuinely not in.
   const memberOf = new Set(who.groups.map((group) => group.id));
   const held = groups.find(({ ref }) => memberOf.has(ref.id));
   if (held) {
+    const listed = await readUserApps(api, user.id);
+    const row = listed.apps.find((entry) => entry.id === app.id);
+    if (row) {
+      const { grant, alsoVia } = waysIn(
+        { kind: 'assigned', scope: row.scope, grantGroupId: row.grantGroupId },
+        groups.map(({ ref }) => ref),
+        who.groups.map((group): EntityRef => ({
+          kind: 'group',
+          id: group.id,
+          name: group.profile.name,
+        })),
+      );
+      const via = grant.scope === 'GROUP' && grant.via ? [grant.via] : [];
+      const answer: AccessAnswer = {
+        ...base,
+        completeness: 'complete',
+        outcome: { kind: 'yes', grant, alsoVia },
+        established: [user, app, ...via, ...(alsoVia ?? [])],
+      };
+      return { kind: 'answer', answer };
+    }
     // Identifiers only.
     log.warn('No assignment reported for a user in a granting group', {
       appId: app.id,
       groupId: held.ref.id,
+      appListComplete: listed.complete,
     });
     const answer: AccessAnswer = {
       ...base,
@@ -148,11 +174,7 @@ export const runAccess: AskEngine = async ({ api, oktaOrigin, onProgress }, slot
 type YesLeg = 'app-groups' | 'user-groups';
 const YES_LEGS: YesLeg[] = ['app-groups', 'user-groups'];
 
-/**
- * How an assigned user reaches the app: the grant Okta reports, and every other
- * granting group they hold. The group named by a `GROUP` scope is resolved
- * against the app's groups first (they carry names), then the user's.
- */
+/** How an assigned user reaches the app: the two reads {@link waysIn} needs, as one operation. */
 async function readWaysIn(
   api: AskApi,
   user: EntityRef,
@@ -171,8 +193,19 @@ async function readWaysIn(
     { message: (p) => `Checking app access (${p.completed}/${p.total})` },
   );
   const appGroups = (granting as GrantingGroup[] | null)?.map(({ ref }) => ref) ?? null;
-  const userGroups = held as EntityRef[] | null;
+  return waysIn(assignment, appGroups, held as EntityRef[] | null);
+}
 
+/**
+ * The grant an assignment reports, and every other granting group the user
+ * holds. The group named by a `GROUP` scope is resolved against the app's
+ * groups first (they carry names), then the user's.
+ */
+function waysIn(
+  assignment: Extract<AppUserRead, { kind: 'assigned' }>,
+  appGroups: EntityRef[] | null,
+  userGroups: EntityRef[] | null,
+): { grant: Grant; alsoVia: EntityRef[] | null } {
   const named = [...(appGroups ?? []), ...(userGroups ?? [])].find(
     (group) => group.id === assignment.grantGroupId,
   );

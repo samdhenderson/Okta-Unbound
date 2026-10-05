@@ -9,6 +9,9 @@
  * - **Filling auto-advances** to the next empty required slot.
  * - **Each slot remembers who filled it.** The open page may replace a value the
  *   page put there; it never replaces one the reader chose.
+ * - **A sentence the reader completes is armed.** `armed` asks the panel to
+ *   run it now if its quote allows (`ask/autoRun`); the page completing a
+ *   sentence never arms it, so a page change never spends.
  * - **A run is identified by `runId`.** Progress, answers and failures from an
  *   earlier run are dropped, so a slow answer cannot overwrite a newer question.
  */
@@ -90,6 +93,11 @@ export interface AskState {
   run: AskRun;
   /** Identity of the latest run; anything tagged with another is stale. */
   runId: number;
+  /**
+   * The reader has just completed the sentence, and it has not run since. The
+   * panel either runs it or disarms it, at once.
+   */
+  armed: boolean;
 }
 
 /** Everything that changes {@link AskState}. */
@@ -101,6 +109,8 @@ export type AskAction =
   /** Land a concierge card or a Then chip. `source` says who its values count as. */
   | { type: 'apply'; prefill: AskPrefill; source: SlotProvenance }
   | { type: 'run' }
+  /** The armed sentence waits for Run: its quote is not one to spend unasked. */
+  | { type: 'disarm' }
   | { type: 'progress'; runId: number; progress: AskProgress }
   | { type: 'settle'; runId: number; answer: AskAnswer }
   | { type: 'fail'; runId: number; reason: AskFailure }
@@ -128,6 +138,7 @@ export const INITIAL_ASK_STATE: AskState = {
   pickerFocus: false,
   run: { status: 'idle' },
   runId: 0,
+  armed: false,
 };
 
 /** The verb a page opens on, when the current verb has no slot for its entity. */
@@ -170,6 +181,7 @@ export function askReducer(state: AskState, action: AskAction): AskState {
         pickerFocus: true,
         run: { status: 'idle' },
         runId: running ? state.runId + 1 : state.runId,
+        armed: isReady(action.verb, state.slots),
       };
     }
     case 'fill': {
@@ -184,6 +196,7 @@ export function askReducer(state: AskState, action: AskAction): AskState {
         scope: state.activeSlot === action.slot ? null : state.scope,
         pickerFocus: true,
         run: retireAnswer(state.run),
+        armed: isReady(state.verb, slots),
       };
     }
     case 'clear': {
@@ -197,6 +210,7 @@ export function askReducer(state: AskState, action: AskAction): AskState {
         activeSlot: action.slot,
         pickerFocus: true,
         run: retireAnswer(state.run),
+        armed: false,
       };
     }
     case 'focusSlot':
@@ -231,6 +245,7 @@ export function askReducer(state: AskState, action: AskAction): AskState {
         scope: scope ?? null,
         pickerFocus: action.source === 'reader',
         run: { status: 'idle' },
+        armed: action.source === 'reader' && isReady(verb, next),
       };
     }
     case 'run':
@@ -241,7 +256,10 @@ export function askReducer(state: AskState, action: AskAction): AskState {
         scope: null,
         run: { status: 'running', progress: null },
         runId: state.runId + 1,
+        armed: false,
       };
+    case 'disarm':
+      return state.armed ? { ...state, armed: false } : state;
     case 'progress':
       if (!running || action.runId !== state.runId) return state;
       return { ...state, run: { status: 'running', progress: action.progress } };
@@ -275,7 +293,13 @@ export function askReducer(state: AskState, action: AskAction): AskState {
       if (!slot || state.provenance[slot] === 'reader') {
         return verb === state.verb
           ? state
-          : { ...state, verb, activeSlot: nextEmptySlot(verb, state.slots), pickerFocus: false };
+          : {
+              ...state,
+              verb,
+              activeSlot: nextEmptySlot(verb, state.slots),
+              pickerFocus: false,
+              armed: false,
+            };
       }
       const slots = withSlot(state.slots, slot, action.page);
       return {
@@ -286,6 +310,7 @@ export function askReducer(state: AskState, action: AskAction): AskState {
         activeSlot: nextEmptySlot(verb, slots),
         scope: verb === state.verb ? state.scope : null,
         pickerFocus: false,
+        armed: false,
       };
     }
   }

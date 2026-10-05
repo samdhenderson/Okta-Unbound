@@ -160,6 +160,21 @@ export const PinAnnounced: Story = {
   },
 };
 
+/** After the reader acts on the page: the greeting and line stay, the cards step aside. */
+export const CardsWithheld: Story = {
+  args: { showCards: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText(
+        'You’re on Engineering, a group of 1,284 members. What would you like to know?',
+        SPOKEN,
+      ),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByRole('list', { name: 'Suggested questions' })).toBeNull();
+  },
+};
+
 /** No Okta tab: the orb dims, the line says where questions come from, and no card shows. */
 export const NoOktaTab: Story = {
   args: { concierge: conciergeFor(null), connected: false },

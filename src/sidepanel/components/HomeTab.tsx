@@ -4,13 +4,15 @@
  * page they are on, and the org around it.
  *
  * Four bands, top to bottom:
- * - **Concierge** — a greeting, where the reader is, and three questions about
- *   it; for a new reader, the invitation to the guide
- *   ({@link module:sidepanel/hooks/useConcierge}).
  * - **Search** — the jump bar over the org
- *   ({@link module:sidepanel/hooks/useJumpResolver}).
+ *   ({@link module:sidepanel/hooks/useJumpResolver}). First, because it takes
+ *   focus when Home opens.
+ * - **Concierge** — a greeting, where the reader is, and three questions about
+ *   it until the reader acts on the page; for a new reader, the invitation to
+ *   the guide ({@link module:sidepanel/hooks/useConcierge},
+ *   {@link module:sidepanel/hooks/useConciergeEngagement}).
  * - **Ask** — the sentence composer ({@link module:sidepanel/hooks/useHomeAsk}).
- * - **Pinned** — the reader's pins, the selected one read and described
+ * - **Pinned** — the reader's pins as compact rows that open them
  *   ({@link module:sidepanel/hooks/useHomePinned}).
  *
  * This component composes and does not fetch: it owns the wiring (which
@@ -28,6 +30,7 @@ import AskCard from './home/ask/AskCard';
 import ConciergeGreeting from './home/concierge/ConciergeGreeting';
 import type { ConciergeCard } from '../ask/concierge';
 import { useConcierge } from '../hooks/useConcierge';
+import { useConciergeEngagement } from '../hooks/useConciergeEngagement';
 import type { FirstRun } from '../hooks/useFirstRun';
 import { useHomeAsk } from '../hooks/useHomeAsk';
 import { useHomePinned } from '../hooks/useHomePinned';
@@ -155,17 +158,12 @@ const HomeTab: React.FC<HomeTabProps> = ({
     [workingSet.pinned, workingSet.recent],
   );
   const ask = useHomeAsk({ isActive, targetTabId, oktaOrigin, page, remembered });
-  const pinned = useHomePinned({
-    api,
-    oktaOrigin,
-    workingSet,
-    enabled: isActive && connected,
-  });
+  const pinned = useHomePinned({ workingSet });
 
-  // A pin's question lands in the Ask sentence, which may be scrolled out of view.
+  // A card's question lands in the Ask sentence, which may be scrolled out of view.
   const askRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
-  const askFromPin = (prefill: AskPrefill) => {
+  const askAndReveal = (prefill: AskPrefill) => {
     ask.ask(prefill);
     askRef.current?.scrollIntoView?.({
       behavior: reducedMotion ? 'auto' : 'smooth',
@@ -181,8 +179,11 @@ const HomeTab: React.FC<HomeTabProps> = ({
     isActive,
     isPinned: workingSet.isPinned,
   });
+  // The cards step aside once the reader acts on this page, and return on the next.
+  const engagement = useConciergeEngagement(page ? `${page.kind}:${page.id}` : null, ask.acts);
   const chooseCard = (card: ConciergeCard) => {
-    if (card.kind === 'ask') askFromPin(card.ask);
+    engagement.engage();
+    if (card.kind === 'ask') askAndReveal(card.ask);
     else workingSet.togglePin(card.entity);
   };
 
@@ -205,6 +206,14 @@ const HomeTab: React.FC<HomeTabProps> = ({
         data-testid="home-card-stack"
         className="w-full max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung) rise-in-stagger"
       >
+        <JumpBar
+          jump={jump}
+          onSelect={handleSelect}
+          canReach={(kind) => nav.canNavigateTo(navigationTarget(kind))}
+          oktaOrigin={oktaOrigin}
+          autoFocus={autoFocus}
+        />
+
         {(firstRun.greeting === 'played' || (firstRun.greeting === 'play' && !greetingHeld)) && (
           <ConciergeGreeting
             concierge={concierge}
@@ -215,16 +224,9 @@ const HomeTab: React.FC<HomeTabProps> = ({
             onOpenGuide={firstRun.openGuide}
             onDismissInvite={firstRun.dismissInvite}
             onChoose={chooseCard}
+            showCards={engagement.shown}
           />
         )}
-
-        <JumpBar
-          jump={jump}
-          onSelect={handleSelect}
-          canReach={(kind) => nav.canNavigateTo(navigationTarget(kind))}
-          oktaOrigin={oktaOrigin}
-          autoFocus={autoFocus}
-        />
 
         <div ref={askRef}>
           <AskCard ask={ask} searchers={askSearchers} isActive={isActive} />
@@ -232,7 +234,6 @@ const HomeTab: React.FC<HomeTabProps> = ({
 
         <PinnedCard
           pinned={pinned}
-          onAsk={askFromPin}
           canOpen={(kind) => nav.canNavigateTo(kind)}
           onOpen={handleOpenEntry}
         />

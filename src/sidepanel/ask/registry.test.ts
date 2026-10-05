@@ -64,6 +64,8 @@ describe('cost', () => {
         { kind: 'app-group-assignment', count: 1 },
         { kind: 'user-membership', count: 1 },
         { kind: 'group-rule', count: 1 },
+        // The user's app list, read when the assignment and their groups disagree.
+        { kind: 'app-assignment', count: 1 },
       ],
       writes: 0,
     });

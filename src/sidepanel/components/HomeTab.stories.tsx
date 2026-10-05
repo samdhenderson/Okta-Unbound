@@ -150,7 +150,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The side panel’s first tab: the concierge, Search, Ask and Pinned. Home has no ' +
+          'The side panel’s first tab: Search, the concierge, Ask and Pinned. Home has no ' +
           '`PageHeader` — one could only say "Home".\n\n' +
           'Most stories below are about cost, which is the part a screenshot cannot show: ' +
           'each asserts the number of Okta requests its interaction spends. An id ' +
@@ -306,12 +306,12 @@ export const Inactive: Story = {
   },
 };
 
-/** The transport {@link WithAPin} answers its pin read through. */
+/** The transport {@link WithAPin} would answer a pin read through; it should see none. */
 let pinTransport = fn();
 
 /**
- * A pin: the Pinned card selects it and reads it once — the group itself, with
- * its exact member count — and states when that read happened.
+ * A pin: the Pinned list names it in one row that opens it, and spends nothing
+ * on it — the pin's facts live on its own page, not on Home.
  */
 export const WithAPin: Story = {
   beforeEach: async () => {
@@ -352,15 +352,13 @@ export const WithAPin: Story = {
   },
   play: async ({ canvasElement }) => {
     const pinned = within(await within(canvasElement).findByRole('region', { name: 'Pinned' }));
-    await expect(
-      pinned.getByRole('button', { name: /Engineering/, pressed: true }),
-    ).toBeInTheDocument();
-    await expect(await pinned.findByText('1,284')).toBeInTheDocument();
-    await expect(pinned.getByText(/^Read at /)).toBeInTheDocument();
+    await expect(pinned.getByRole('button', { name: 'Open Engineering' })).toBeInTheDocument();
+    await expect(pinned.getByRole('button', { name: 'Unpin Engineering' })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
     const pinReads = pinTransport.mock.calls.filter(([endpoint]) =>
       String(endpoint).startsWith(`/api/v1/groups/${ENG_ID}`),
     );
-    await expect(pinReads).toHaveLength(1);
+    await expect(pinReads).toHaveLength(0);
   },
 };
 
@@ -437,10 +435,26 @@ export const ConciergeOnAGroup: Story = {
     ).toBeInTheDocument();
     await userEvent.click(welcome.getByRole('button', { name: 'Pin Engineering' }));
     const pinned = within(await canvas.findByRole('region', { name: 'Pinned' }));
-    await expect(
-      pinned.getByRole('button', { name: /Engineering/, pressed: true }),
-    ).toBeInTheDocument();
+    await expect(pinned.getByRole('button', { name: 'Open Engineering' })).toBeInTheDocument();
     await expect(welcome.queryByRole('button', { name: 'Pin Engineering' })).toBeNull();
+  },
+};
+
+/**
+ * The concierge's cards are an opening offer: once the reader works the Ask card
+ * on this page, they step aside and the greeting stands alone above it.
+ */
+export const ConciergeStepsAside: Story = {
+  args: { tabEntity: { kind: 'group', id: ENG_ID, label: 'Engineering' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const welcome = within(await canvas.findByRole('region', { name: 'Welcome' }));
+    await welcome.findByRole('list', { name: 'Suggested questions' });
+    const ask = within(canvas.getByRole('region', { name: 'Ask' }));
+    await userEvent.click(ask.getByRole('radio', { name: 'Compare' }));
+    await waitFor(() =>
+      expect(welcome.queryByRole('list', { name: 'Suggested questions' })).toBeNull(),
+    );
   },
 };
 

@@ -1,7 +1,8 @@
 /**
  * @module sidepanel/components/home/ask/SlotPill
  * @description One hole in an Ask sentence: empty and dashed, or filled with a
- * kind-tinted monogram and the value's name.
+ * monogram and the value's name — border and monogram in the kind's colour
+ * ({@link module:sidepanel/components/home/ask/kindTone}).
  *
  * The pill is a positioned span carrying a {@link StretchedButton}, so the
  * value stays plain text and the control is a real button. Pressing it opens
@@ -11,14 +12,7 @@ import React, { useId } from 'react';
 import StretchedButton from '../../shared/StretchedButton';
 import type { SlotKind, SlotValue } from '../../../ask/slots';
 import { slotText } from '../../../ask/copy';
-
-/** Monogram tints, per kind (the handoff's palette, in tokens). */
-const KIND_TINT: Readonly<Record<SlotKind, string>> = {
-  user: 'bg-success-light text-success-text rounded-full',
-  group: 'bg-neutral-100 text-neutral-700 rounded-sm',
-  app: 'bg-warning-light text-warning-text rounded-sm',
-  attrPredicate: 'bg-primary-light text-primary-text rounded-sm',
-};
+import { KIND_TONE } from './kindTone';
 
 /** What a screen reader hears the kind as. */
 const KIND_NOUN: Readonly<Record<SlotKind, string>> = {
@@ -64,13 +58,12 @@ const SlotPill: React.FC<SlotPillProps> = ({
   const text = value ? slotText(value) : placeholder;
   const label = value ? `Change ${KIND_NOUN[kind]}` : `Choose ${KIND_NOUN[kind]}`;
 
+  const tone = KIND_TONE[kind];
   const chrome = value
-    ? active
-      ? 'border border-primary bg-white'
-      : 'border border-neutral-200 bg-white hover:border-neutral-300'
+    ? `border bg-white ${active ? tone.open : `${tone.rest} ${tone.hover}`}`
     : active
-      ? 'border border-dashed border-primary bg-primary-light text-primary-text'
-      : 'border border-dashed border-neutral-300 text-neutral-500 hover:border-neutral-500';
+      ? `border border-dashed ${tone.open} bg-white ${tone.text}`
+      : `border border-dashed ${tone.rest} text-neutral-500 ${tone.hover}`;
 
   return (
     <span
@@ -89,7 +82,7 @@ const SlotPill: React.FC<SlotPillProps> = ({
         <span
           key={text}
           aria-hidden="true"
-          className={`inline-flex items-center justify-center w-5 h-5 shrink-0 text-xs font-semibold animate-pop ${KIND_TINT[kind]}`}
+          className={`inline-flex items-center justify-center w-5 h-5 shrink-0 text-xs font-semibold animate-pop ${tone.mark}`}
         >
           {text.charAt(0).toUpperCase()}
         </span>

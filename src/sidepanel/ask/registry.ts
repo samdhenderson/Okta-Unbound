@@ -3,12 +3,14 @@
  * @description The five Ask verbs: each one's sentence, when it may run, and what
  * running it will spend.
  *
- * A verb's cost is quoted **before** the reader presses Run, in the house shape
+ * A verb's cost is quoted for the sentence as built, in the house shape
  * ({@link VerbCost}, ADR-0007): `requests` is exact arithmetic, and a walk whose
  * length is Okta's data rather than this app's arithmetic is **named**, never
  * guessed. The one place a walk becomes arithmetic is a group's roster when its
  * member count is already in memory (`expand=stats`): then it is exactly
- * `ceil(count / 200)` pages, and the quote says so.
+ * `ceil(count / 200)` pages, and the quote says so. The quote also decides
+ * whether a complete sentence runs itself or waits for Run (`ask/autoRun`,
+ * ADR-0013).
  *
  * `cost` is synchronous, so what it knows arrives as {@link CostFacts} — facts
  * already in memory. A read the facts say is warm costs nothing and is not
@@ -123,7 +125,15 @@ const access: AskVerb = {
     // groups — never a cached list, which may be stale by exactly the
     // membership in question.
     const assess = slots.u1 && slots.tgt;
-    if (assess) entries.push(['user-membership', 1], rulesWalk(facts));
+    if (slots.u1 && slots.tgt) {
+      const userId = slots.u1.id;
+      entries.push(
+        ['user-membership', 1],
+        rulesWalk(facts),
+        // The user's app list, read when the assignment and their groups disagree.
+        ['app-assignment', facts.isWarm({ kind: 'user-apps', userId }) ? 0 : 1],
+      );
+    }
     return { requests: assess ? 2 : 0, walks: walksOf(entries), writes: 0 };
   },
 };

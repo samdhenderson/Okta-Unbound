@@ -4,8 +4,9 @@
  * What is pinned here is the wiring, not the rules (those are the reducer's and
  * the engines' suites): a run reaches its engine once and settles, a run with no
  * Okta tab fails as `not-connected` without calling anything, a settled question
- * is remembered, the page fills its slot only while Home is on screen, and a
- * follow-up landing on a verb with no engine is never offered.
+ * is remembered, the page fills its slot only while Home is on screen, a
+ * follow-up landing on a verb with no engine is never offered, and a cheap
+ * question the reader completes runs without Run while a costly one waits.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -14,6 +15,9 @@ import type { CompareAnswer } from '../ask/answers';
 import type { EntityRef } from '../ask/slots';
 
 const engine = vi.fn();
+const runsItself = vi.fn(() => true);
+vi.mock('../ask/autoRun', () => ({ runsItself: () => runsItself() }));
+
 vi.mock('../ask/engines', () => ({
   ASK_ENGINES: { compare: (...args: unknown[]) => engine(...args) },
   RUNNABLE_VERBS: ['compare'],
@@ -73,6 +77,7 @@ function render(options: { targetTabId?: number | null; isActive?: boolean } = {
 beforeEach(() => {
   engine.mockReset();
   record.mockClear();
+  runsItself.mockReturnValue(true);
 });
 
 describe('useHomeAsk', () => {
@@ -133,5 +138,63 @@ describe('useHomeAsk', () => {
     const { result } = render();
     act(() => result.current.fill('u1', joe));
     expect(result.current.cost).toBe('Takes 1 user group-list walk and 1 app-assignment walk.');
+  });
+
+  it('runs a question the reader completes when its quote allows, without Run', async () => {
+    engine.mockResolvedValue({ kind: 'answer', answer });
+    const { result } = render();
+    act(() => {
+      result.current.fill('u1', joe);
+      result.current.fill('u2', jon);
+    });
+
+    await waitFor(() => expect(result.current.state.run.status).toBe('done'));
+    expect(engine).toHaveBeenCalledTimes(1);
+    expect(result.current.runOffered).toBe(false);
+  });
+
+  it('offers Run, and does not run, when the quote waits for the reader', () => {
+    runsItself.mockReturnValue(false);
+    const { result } = render();
+    act(() => {
+      result.current.fill('u1', joe);
+      result.current.fill('u2', jon);
+    });
+
+    expect(result.current.state.run.status).toBe('idle');
+    expect(result.current.runOffered).toBe(true);
+    expect(result.current.cost).toBe('Takes 2 user group-list walks and 2 app-assignment walks.');
+    expect(engine).not.toHaveBeenCalled();
+  });
+
+  it('lands a complete question without running it when the quote waits', () => {
+    runsItself.mockReturnValue(false);
+    const { result } = render();
+    act(() =>
+      result.current.ask({ verb: 'compare', slots: { u1: joe, u2: jon }, activeSlot: null }),
+    );
+
+    expect(result.current.state.slots).toEqual({ u1: joe, u2: jon });
+    expect(result.current.state.run.status).toBe('idle');
+    expect(engine).not.toHaveBeenCalled();
+  });
+
+  it('never runs a question the page completed', () => {
+    const { result, rerender } = render();
+    act(() => result.current.fill('u2', jon));
+    rerender({ page: joe, isActive: true });
+
+    expect(result.current.state.slots).toEqual({ u1: joe, u2: jon });
+    expect(result.current.state.run.status).toBe('idle');
+    expect(result.current.runOffered).toBe(true);
+    expect(engine).not.toHaveBeenCalled();
+  });
+
+  it('counts the reader’s acts and not the page’s', () => {
+    const { result, rerender } = render();
+    rerender({ page: joe, isActive: true });
+    expect(result.current.acts).toBe(0);
+    act(() => result.current.focusSlot('u2'));
+    expect(result.current.acts).toBe(1);
   });
 });

@@ -25,6 +25,8 @@ export interface PaletteRowBodyProps {
   trailing?: React.ReactNode;
   /** Whether this row is the one the reader is on or pointed at. Tints it. */
   isCurrent?: boolean;
+  /** The current row's glyph colour. Defaults to primary, matching `paletteRowClassName`. */
+  currentIconClass?: string;
   /** Render the label in a monospace face — for a row whose label is a path. */
   mono?: boolean;
 }
@@ -40,13 +42,14 @@ const PaletteRowBody: React.FC<PaletteRowBodyProps> = ({
   secondary,
   trailing,
   isCurrent = false,
+  currentIconClass = 'text-primary-text',
   mono = false,
 }) => (
   <>
     <Icon
       type={icon}
       size="sm"
-      className={`shrink-0 ${isCurrent ? 'text-primary-text' : 'text-neutral-500'}`}
+      className={`shrink-0 ${isCurrent ? currentIconClass : 'text-neutral-500'}`}
     />
     <span className="flex-1 min-w-0">
       <span className={`block truncate ${mono ? 'font-mono' : ''}`}>{label}</span>

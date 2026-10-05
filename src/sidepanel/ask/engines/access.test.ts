@@ -3,10 +3,11 @@
  *
  * The claims pinned here: "yes" names the grant Okta reports for the one
  * app-user record, and any granting group the user also holds; a 404 is "no"
- * only after the app's group walk finished, and is withheld when the user is in
- * a granting group; a failed read is withheld with its reason; each way in reports how the group
+ * only after the app's group walk finished; a 404 for a user in a granting group
+ * is settled by the user's own app list, and withheld when that list does not
+ * list the app; a failed read is withheld with its reason; each way in reports how the group
  * is fed — an app-sourced group never by a rule — with the clauses the user
- * fails; and a cold "no" spends exactly the requests the quote names.
+ * fails; and the quote names exactly the requests the fullest run spends.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeFakeCore, sequentialRunOperation } from '@/test/factories/coreApi';
@@ -16,6 +17,7 @@ import { createProfileOperations } from '@/sidepanel/hooks/useOktaApi/profileOpe
 import { createQualificationSubjectOperations } from '@/sidepanel/hooks/useOktaApi/qualificationSubject';
 import type { CoreApi } from '@/sidepanel/hooks/useOktaApi/core';
 import type { AccessAnswer } from '../answers';
+import type { UserAppsResult } from '@/sidepanel/hooks/useOktaApi/userOperations';
 import { ASK_VERBS } from '../registry';
 import { costSentence } from '../../selection/verbs/costSentence';
 import { runAccess } from './access';
@@ -59,6 +61,8 @@ interface Org {
   appUser: unknown | 404 | 'fail';
   appGroups: unknown[] | 'fail';
   userGroups?: unknown[];
+  /** The user's app list, as `getUserApps` reports it. */
+  userApps?: UserAppsResult;
 }
 
 const FAILED = { success: false, error: 'boom', status: 500 };
@@ -77,6 +81,7 @@ function apiFor(org: Org) {
     if (url.startsWith(`/api/v1/users/${joe.id}/groups`)) return ok(org.userGroups ?? [ALL]);
     if (url.startsWith(`/api/v1/users/${joe.id}`)) return ok(USER);
     if (url.startsWith('/api/v1/groups/rules')) return ok([RULE]);
+    if (url.startsWith('/api/v1/apps?filter=user.id')) return ok([]);
     throw new Error(`unexpected ${url}`);
   });
   const core = makeFakeCore({
@@ -86,7 +91,11 @@ function apiFor(org: Org) {
   const api = {
     makeApiRequest: core.makeApiRequest,
     runOperation: core.runOperation,
-    getUserApps: vi.fn(),
+    // One page in a cold org, so it counts as one request in the spend check.
+    getUserApps: vi.fn(async () => {
+      await makeApiRequest(`/api/v1/apps?filter=user.id+eq+"${joe.id}"`);
+      return org.userApps ?? { apps: [], complete: true };
+    }),
     loadQualificationSubject: createQualificationSubjectOperations(
       core,
       createProfileOperations(core).getUserRaw,
@@ -170,11 +179,69 @@ describe('runAccess', () => {
     expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'assignment-unread' });
   });
 
-  it('withholds, rather than picks, when Okta reports no assignment but the user holds a granting group', async () => {
+  it('settles a 404 for a user in a granting group with their app list: a user-level assignment is a yes', async () => {
     const { api } = apiFor({
       appUser: 404,
       appGroups: [grantingRow(SALES)],
       userGroups: [ALL, SALES],
+      userApps: {
+        apps: [
+          { id: salesforce.id, label: salesforce.name, scope: 'USER', isProfileSource: false },
+        ],
+        complete: true,
+      },
+    });
+    const answer = await ask(api);
+    expect(answer.outcome).toEqual({
+      kind: 'yes',
+      grant: { scope: 'USER' },
+      alsoVia: [ref(SALES)],
+    });
+    expect(answer.completeness).toBe('complete');
+  });
+
+  it('settles it as a group grant when the app list names the group', async () => {
+    const { api } = apiFor({
+      appUser: 404,
+      appGroups: [grantingRow(SALES)],
+      userGroups: [ALL, SALES],
+      userApps: {
+        apps: [
+          {
+            id: salesforce.id,
+            label: salesforce.name,
+            scope: 'GROUP',
+            grantGroupId: SALES.id,
+            isProfileSource: false,
+          },
+        ],
+        complete: true,
+      },
+    });
+    const answer = await ask(api);
+    expect(answer.outcome).toEqual({
+      kind: 'yes',
+      grant: { scope: 'GROUP', via: ref(SALES) },
+      alsoVia: [],
+    });
+  });
+
+  it('withholds, rather than picks, when the user’s app list does not list the app either', async () => {
+    const { api } = apiFor({
+      appUser: 404,
+      appGroups: [grantingRow(SALES)],
+      userGroups: [ALL, SALES],
+    });
+    const answer = await ask(api);
+    expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'assignment-contradicts-groups' });
+  });
+
+  it('withholds when the user’s app list did not finish without listing the app', async () => {
+    const { api } = apiFor({
+      appUser: 404,
+      appGroups: [grantingRow(SALES)],
+      userGroups: [ALL, SALES],
+      userApps: { apps: [], complete: false },
     });
     const answer = await ask(api);
     expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'assignment-contradicts-groups' });
@@ -213,16 +280,28 @@ describe('runAccess', () => {
     ]);
   });
 
-  it('spends exactly the requests its cold quote names', async () => {
-    const { api, makeApiRequest } = apiFor({ appUser: 404, appGroups: [grantingRow(SALES)] });
-    await ask(api);
+  it('quotes exactly the requests its fullest run spends, and a plain "no" one walk fewer', async () => {
     const quote = ASK_VERBS.access.cost(
       { u1: joe, tgt: salesforce },
       { isWarm: () => false, memberCount: () => null },
     );
     // Every walk here is one page, so the quote's requests plus one per walk is the total.
-    const walks = (quote.walks ?? []).reduce((sum, walk) => sum + walk.count, 0);
-    expect(makeApiRequest).toHaveBeenCalledTimes(quote.requests + walks);
+    const total = quote.requests + (quote.walks ?? []).reduce((sum, walk) => sum + walk.count, 0);
     expect(costSentence(quote)).toContain('2 requests');
+
+    // The contradiction reads everything the quote names, the app list included.
+    const contradiction = apiFor({
+      appUser: 404,
+      appGroups: [grantingRow(SALES)],
+      userGroups: [ALL, SALES],
+    });
+    await ask(contradiction.api);
+    expect(contradiction.makeApiRequest).toHaveBeenCalledTimes(total);
+
+    resetEntityCache();
+    // A plain "no" never needs the app list.
+    const no = apiFor({ appUser: 404, appGroups: [grantingRow(SALES)] });
+    await ask(no.api);
+    expect(no.makeApiRequest).toHaveBeenCalledTimes(total - 1);
   });
 });

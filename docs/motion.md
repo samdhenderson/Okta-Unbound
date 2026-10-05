@@ -156,6 +156,7 @@ staggered item hidden through its delay.
 | Caret     | `animate-caret`                           | `2 × --dur-tell`, stepped, looping | the typing caret                                                |
 | Scan      | `animate-scan` + `.motion-exempt`         | `2 × --dur-tell`, looping          | a running question's progress track — live state, so exempt     |
 | Orb       | `animate-orb-breathe`, `animate-orb-halo` | `--dur-presence`, looping          | the concierge orb, and nowhere else (ADR-0012)                  |
+| Grow from | `useGrowFrom(panel, opener, open)`        | `--dur-move` / `--ease-entrance`   | an Ask slot's matches growing out of its field — opening only   |
 
 ### The launchpad's primitive
 
@@ -214,9 +215,12 @@ Two related, non-`animate-*` primitives in `@layer components`:
   child so a `0fr` row can clip to zero height. `CollapsibleSection` is the reference
   consumer — its body stays mounted and `inert` while collapsed rather than
   unmounting, so collapsing never resets state.
-- **`.rise-in-stagger`** — a wrapper applying `animate-rise-in` to each direct child.
+- **`.rise-in-stagger`** — a wrapper applying the rise-in keyframes to each direct child.
   A wrapper class rather than a per-row index prop, so the memoised, hand-comparator
   row components stay untouched. `Skeleton`'s repeated placeholder blocks use it.
+  It fills **`backwards`**, unlike `animate-rise-in`: a child that stayed a stacking
+  context after arriving would trap any overlay it holds under the children after
+  it — Home's Ask picker painted under Pinned until this changed.
 
   Pair it with [`useStaggerReveal`](../src/sidepanel/hooks/useStaggerReveal.ts) on any
   real list: the bare CSS delays only the first eight children, so a tall viewport

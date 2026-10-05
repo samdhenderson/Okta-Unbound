@@ -91,15 +91,21 @@ There is no backend and no telemetry, so these are task-shaped, not dashboards.
 already have detail rungs is not a tab. Home holds what a detail rung structurally
 cannot: questions that cross entities, asked from wherever the reader is.
 
+- **Search.** The jump bar over the org snapshot, first on the page because it takes
+  focus when Home opens.
 - **Concierge.** A greeting, the page the live Okta tab is on, and three questions
-  about it. Each card says what running it will spend, or what the reader still
+  about it, until the reader acts on that page; they return on the next. Each card says what running it will spend, or what the reader still
   chooses. It doubles as the first-run welcome (ADR-0012, `docs/guide.md`).
-- **Search.** The jump bar over the org snapshot.
 - **Ask.** A sentence composer: five verbs (Compare, Access, Compose, Find, Build),
   typed slots, and an answer that hands off deeper into the extension. Only the page
   entity, or a value the reader tapped, fills a slot — a counterpart is never
-  guessed. Every answer is complete or says what it withheld and why.
-- **Pinned.** The reader's pins as a rail, the selected one read once and described.
+  guessed. A question the reader completes answers at once, unless answering would
+  walk something sized by the org (a group roster, a user search) or exceed five
+  requests; then Run waits beside its quote
+  ([ADR-0013](adr/0013-an-ask-that-walks-nothing-org-sized-runs-itself.md)). Every
+  answer is complete or says what it withheld and why.
+- **Pinned.** The reader's pins as compact rows: tap one to open it, or unpin it with
+  Undo. Home reads nothing for a pin; its facts live on its own page.
 
 Home no longer carries org-wide reports. They live in Export, which resolves every
 count through `export/countResolution.ts`. `I-012` (tiered snapshot depth) is the

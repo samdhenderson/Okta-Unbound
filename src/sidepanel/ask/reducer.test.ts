@@ -1,9 +1,10 @@
 /**
  * Unit tests for the Ask card's state.
  *
- * Four rules carry the subject: slots are shared across verbs; filling
- * auto-advances; the open page never overwrites a value the reader chose; and an
- * answer from an earlier run cannot land on a newer question.
+ * Five rules carry the subject: slots are shared across verbs; filling
+ * auto-advances; the open page never overwrites a value the reader chose; an
+ * answer from an earlier run cannot land on a newer question; and only the
+ * reader completing a sentence arms it to run.
  */
 import { describe, it, expect } from 'vitest';
 import { askReducer, INITIAL_ASK_STATE, type AskAction, type AskState } from './reducer';
@@ -246,6 +247,55 @@ describe('askReducer', () => {
       const state = reduce([{ type: 'unscope' }], scoped);
       expect(state.scope).toBeNull();
       expect(state.activeSlot).toBe('pred');
+    });
+  });
+
+  describe('armed', () => {
+    it('arms when the reader’s fill completes the sentence, and not before', () => {
+      const half = reduce([{ type: 'fill', slot: 'u1', value: joe }]);
+      expect(half.armed).toBe(false);
+      expect(reduce([{ type: 'fill', slot: 'u2', value: jon }], half).armed).toBe(true);
+    });
+
+    it('arms when the reader switches to a verb the slots already complete', () => {
+      const state = reduce([
+        { type: 'pickVerb', verb: 'compose' },
+        { type: 'fill', slot: 'grp', value: engineering },
+        { type: 'disarm' },
+        { type: 'pickVerb', verb: 'compare' },
+        { type: 'fill', slot: 'u1', value: joe },
+        { type: 'fill', slot: 'u2', value: jon },
+        { type: 'disarm' },
+        { type: 'pickVerb', verb: 'compose' },
+      ]);
+      expect(state.armed).toBe(true);
+    });
+
+    it('never arms when the page completes the sentence', () => {
+      const state = reduce([
+        { type: 'pickVerb', verb: 'compose' },
+        { type: 'pageChanged', page: engineering },
+      ]);
+      expect(state.slots).toEqual({ grp: engineering });
+      expect(state.armed).toBe(false);
+    });
+
+    it('arms a complete question the reader lands, and not a page-sourced one', () => {
+      const complete = prefill('compare', { u1: joe, u2: jon });
+      expect(reduce([{ type: 'apply', prefill: complete, source: 'reader' }]).armed).toBe(true);
+      expect(reduce([{ type: 'apply', prefill: complete, source: 'page' }]).armed).toBe(false);
+      const open = prefill('compare', { u1: joe });
+      expect(reduce([{ type: 'apply', prefill: open, source: 'reader' }]).armed).toBe(false);
+    });
+
+    it('is spent by a run, dropped by disarm, and dropped when a slot is cleared', () => {
+      const armed = reduce([
+        { type: 'fill', slot: 'u1', value: joe },
+        { type: 'fill', slot: 'u2', value: jon },
+      ]);
+      expect(reduce([{ type: 'run' }], armed).armed).toBe(false);
+      expect(reduce([{ type: 'disarm' }], armed).armed).toBe(false);
+      expect(reduce([{ type: 'clear', slot: 'u2' }], armed).armed).toBe(false);
     });
   });
 });

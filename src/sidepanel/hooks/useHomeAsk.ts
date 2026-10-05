@@ -14,12 +14,15 @@
  * - **A run started is a run finished or dropped**: a slow answer tagged with an
  *   older `runId` is discarded by the reducer, never shown under a newer
  *   question.
+ * - **A cheap question answers itself.** A sentence the reader completes runs
+ *   at once unless its quote could grow with the org (`ask/autoRun`,
+ *   ADR-0013); one that could waits for Run, with its quote beside it.
  * - **Only runnable verbs surface**: a follow-up chip or a remembered question
  *   that lands on a verb this build has no engine for is omitted.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useOktaApi } from './useOktaApi';
-import { askReducer, INITIAL_ASK_STATE, type AskState } from '../ask/reducer';
+import { askReducer, INITIAL_ASK_STATE, type AskAction, type AskState } from '../ask/reducer';
 import { ASK_VERBS } from '../ask/registry';
 import { ASK_ENGINES, isRunnable, RUNNABLE_VERBS } from '../ask/engines';
 import { cacheCostFacts } from '../ask/engines/reads';
@@ -30,6 +33,7 @@ import { suggestionsFor, type Suggestion, type SuggestionSources } from '../ask/
 import { askHistoryStore, type AskHistoryEntry } from '../ask/historyStore';
 import { SLOT_KIND, isEntityRef, type EntityRef, type SlotId, type SlotValue } from '../ask/slots';
 import { costSentence } from '../selection/verbs/costSentence';
+import { runsItself } from '../ask/autoRun';
 import { useAskAttributes } from './useAskAttributes';
 import { useAskScope, type ScopedChoices } from './useAskScope';
 import type { AttributeList } from '../ask/attributes';
@@ -56,6 +60,11 @@ export interface UseHomeAsk {
   verbs: readonly VerbId[];
   /** Whether the current sentence can run. */
   ready: boolean;
+  /**
+   * Whether Run is on offer: the sentence is complete, nothing is showing for
+   * it, and it is not about to run itself.
+   */
+  runOffered: boolean;
   /** What running the sentence will spend, in words (ADR-0007). */
   cost: string;
   /** Follow-ups to a settled answer. */
@@ -69,7 +78,10 @@ export interface UseHomeAsk {
   clear: (slot: SlotId) => void;
   focusSlot: (slot: SlotId | null) => void;
   run: () => void;
-  /** Land a question (a chip, a card, a history row), running it when it is complete. */
+  /**
+   * Land a question (a chip, a card, a history row). A complete one runs at once
+   * when its quote allows, like a sentence the reader completed by hand.
+   */
   ask: (prefill: AskPrefill) => void;
   /** The org's attributes, read once a predicate slot opens. */
   attributes: AttributeList;
@@ -81,6 +93,11 @@ export interface UseHomeAsk {
   unscope: () => void;
   /** Tap a value inside the shown answer, or untap it with `null`; the chips follow it. */
   tap: (value: SlotValue | null) => void;
+  /**
+   * How many acts the reader has taken on the card. Only its change is
+   * meaningful: the concierge steps aside once it moves.
+   */
+  acts: number;
 }
 
 /** Ask's own slice of the client: the scheduler-routed reads its engines make. */
@@ -131,6 +148,17 @@ export function useHomeAsk({
   const [state, dispatch] = useReducer(askReducer, INITIAL_ASK_STATE);
   const api = useAskApi(targetTabId, oktaOrigin);
   const [history, setHistory] = useState<AskHistoryEntry[]>([]);
+  // Counted where the reader's verbs enter, not in the reducer: the page fills
+  // slots too, and a page change is not the reader acting.
+  const [acts, setActs] = useState(0);
+  const reader = useCallback(
+    <A extends unknown[]>(action: (...args: A) => AskAction) =>
+      (...args: A) => {
+        setActs((n) => n + 1);
+        dispatch(action(...args));
+      },
+    [],
+  );
 
   // Keyed on the page's fields, not the object: a re-detection of the same page
   // is not a change.
@@ -189,10 +217,19 @@ export function useHomeAsk({
     });
   }, [currentRun.status, runId, verb, slots, targetTabId, api, oktaOrigin]);
 
-  const cost = useMemo(
-    () => costSentence(ASK_VERBS[verb].cost(slots, cacheCostFacts(oktaOrigin))),
+  const quote = useMemo(
+    () => ASK_VERBS[verb].cost(slots, cacheCostFacts(oktaOrigin)),
     [verb, slots, oktaOrigin],
   );
+  const cost = useMemo(() => costSentence(quote), [quote]);
+  // Without an Okta tab a run can only fail, so it waits for the reader's Run.
+  const autoRuns = targetTabId !== null && runsItself(quote);
+
+  // An armed sentence is settled the moment it is seen: run, or wait for Run.
+  const { armed } = state;
+  useEffect(() => {
+    if (armed) dispatch(autoRuns ? { type: 'run' } : { type: 'disarm' });
+  }, [armed, autoRuns]);
 
   const chips = useMemo(
     () =>
@@ -242,14 +279,32 @@ export function useHomeAsk({
   }, [activeSlot, slots, page, remembered]);
 
   const ask = useCallback((prefill: AskPrefill) => {
+    setActs((n) => n + 1);
+    // A complete prefill arms itself; the gate above decides whether it runs.
     dispatch({ type: 'apply', prefill, source: 'reader' });
-    if (isReady(prefill.verb, prefill.slots)) dispatch({ type: 'run' });
   }, []);
+
+  const verbs = useMemo(
+    () => ({
+      unscope: reader(() => ({ type: 'unscope' })),
+      pickVerb: reader((next: VerbId) => ({ type: 'pickVerb', verb: next })),
+      fill: reader((slot: SlotId, value: SlotValue) => ({ type: 'fill', slot, value })),
+      clear: reader((slot: SlotId) => ({ type: 'clear', slot })),
+      focusSlot: reader((slot: SlotId | null) => ({ type: 'focusSlot', slot })),
+      run: reader(() => ({ type: 'run' })),
+      tap: reader((value: SlotValue | null) => ({ type: 'tap', value })),
+    }),
+    [reader],
+  );
 
   return {
     state,
     verbs: RUNNABLE_VERBS,
     ready: isReady(verb, slots),
+    runOffered:
+      isReady(verb, slots) &&
+      (currentRun.status === 'idle' || currentRun.status === 'failed') &&
+      !(armed && autoRuns),
     cost,
     chips,
     history: runnableHistory,
@@ -257,16 +312,8 @@ export function useHomeAsk({
     attributes,
     retryAttributes,
     scoped,
-    unscope: useCallback(() => dispatch({ type: 'unscope' }), []),
-    pickVerb: useCallback((next: VerbId) => dispatch({ type: 'pickVerb', verb: next }), []),
-    fill: useCallback(
-      (slot: SlotId, value: SlotValue) => dispatch({ type: 'fill', slot, value }),
-      [],
-    ),
-    clear: useCallback((slot: SlotId) => dispatch({ type: 'clear', slot }), []),
-    focusSlot: useCallback((slot: SlotId | null) => dispatch({ type: 'focusSlot', slot }), []),
-    run: useCallback(() => dispatch({ type: 'run' }), []),
+    ...verbs,
     ask,
-    tap: useCallback((value: SlotValue | null) => dispatch({ type: 'tap', value }), []),
+    acts,
   };
 }

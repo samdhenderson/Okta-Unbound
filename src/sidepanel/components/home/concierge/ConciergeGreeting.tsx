@@ -12,7 +12,10 @@
  * Every other open shows the same words at once. A screen reader hears each
  * line whole, once.
  *
- * Answering the invitation, or pinning from a card, removes the button that
+ * The cards are an opening offer: Home withholds them (`showCards`) once the
+ * reader has acted on the page, and offers them again on the next page.
+ *
+ * Answering the invitation, or choosing a card, removes the button that
  * was pressed; focus then moves to the greeting rather than falling to the
  * page. A pin is also announced, once its card has gone — focus says where
  * the reader is, not what changed.
@@ -45,6 +48,11 @@ export interface ConciergeGreetingProps {
   onDismissInvite: () => void;
   /** Choose a card. */
   onChoose: (card: ConciergeCard) => void;
+  /**
+   * Show the suggested questions. Home withholds them once the reader has acted
+   * on the page, since every one is then a tap away in Ask. Defaults to `true`.
+   */
+  showCards?: boolean;
 }
 
 /**
@@ -73,6 +81,7 @@ const ConciergeGreeting: React.FC<ConciergeGreetingProps> = ({
   onOpenGuide,
   onDismissInvite,
   onChoose,
+  showCards = true,
 }) => {
   const { greeting, line, settled, cards } = concierge;
   const [skipped, setSkipped] = useState(false);
@@ -169,7 +178,7 @@ const ConciergeGreeting: React.FC<ConciergeGreetingProps> = ({
         <GuideInvite onOpenGuide={removing(onOpenGuide)} onDismiss={removing(onDismissInvite)} />
       )}
 
-      {!typing && cards.length > 0 && (
+      {!typing && showCards && cards.length > 0 && (
         <ul aria-label="Suggested questions" className="space-y-2">
           {cards.map(({ key, card, text, how }, i) => (
             <li
@@ -181,14 +190,11 @@ const ConciergeGreeting: React.FC<ConciergeGreetingProps> = ({
                 text={text}
                 how={how}
                 icon={iconOf(card)}
-                onChoose={
-                  card.kind === 'pin'
-                    ? removing(() => {
-                        setPinned({ key, name: card.entity.name });
-                        onChoose(card);
-                      })
-                    : () => onChoose(card)
-                }
+                // Choosing any card withholds them all, so each press removes its own button.
+                onChoose={removing(() => {
+                  if (card.kind === 'pin') setPinned({ key, name: card.entity.name });
+                  onChoose(card);
+                })}
               />
             </li>
           ))}

@@ -29,8 +29,8 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * The show, played through: the still is Priya's page with its three cards,
- * and Access answered under them, ending on the clause she fails in the rule
+ * The show, played through: the still is Priya's page, its cards stepped
+ * aside once Access was chosen, and Access answered under it, ending on the clause she fails in the rule
  * that fills GitHub - Engineering, with the follow-ups. The headless runner
  * loads no motion scale, so the still is up at once; the play is the gate for
  * the pose.
@@ -46,7 +46,8 @@ export const Show: Story = {
     await expect(stage.getByTestId('guide-caption')).toHaveTextContent(
       'No. GitHub Enterprise is assigned to GitHub - Engineering, and Priya Achterberg fails one clause of the rule that fills it: user.department == "Engineering".',
     );
-    await expect(stage.getByRole('list', { name: 'Suggested questions' })).toBeVisible();
+    await expect(stage.queryByRole('list', { name: 'Suggested questions' })).toBeNull();
+    await expect(stage.getByRole('region', { name: 'Welcome' })).toBeVisible();
     const ask = stage.getByRole('region', { name: 'Ask' });
     await expect(ask).toHaveTextContent('No. Priya Achterberg isn’t assigned GitHub Enterprise.');
     await expect(ask).toHaveTextContent('Priya Achterberg fails one clause:');
@@ -72,19 +73,21 @@ export const AnswerValueTapped: Story = {
   },
 };
 
-/** Pins select, unpin with an Undo, and come back where they were. */
+/** Pins unpin with an Undo, and come back where they were. */
 export const PinsHandled: Story = {
   play: async ({ canvasElement }) => {
     const pinned = within(scene(canvasElement, 'Pins'));
-    await userEvent.click(pinned.getByRole('button', { name: 'Amara Okonkwo' }));
-    await expect(pinned.getByRole('heading', { name: 'Amara Okonkwo' })).toBeVisible();
-    await userEvent.click(pinned.getByRole('button', { name: 'Unpin' }));
+    const rowsOf = () =>
+      within(pinned.getByRole('list', { name: 'Pins' })).getAllByRole('listitem');
+    await expect(rowsOf()).toHaveLength(3);
+    await userEvent.click(pinned.getByRole('button', { name: 'Unpin Amara Okonkwo' }));
     await expect(pinned.getByText('Unpinned Amara Okonkwo.')).toBeVisible();
+    await expect(rowsOf()).toHaveLength(2);
     await userEvent.click(pinned.getByRole('button', { name: 'Undo' }));
-    await expect(pinned.getByRole('button', { name: 'Amara Okonkwo' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const rows = rowsOf();
+    await expect(rows).toHaveLength(3);
+    await expect(rows[1]).toHaveTextContent('Amara Okonkwo');
+    await expect(pinned.getByRole('button', { name: 'Open Amara Okonkwo' })).toHaveFocus();
   },
 };
 

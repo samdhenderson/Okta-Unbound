@@ -11,8 +11,9 @@ const meta = {
       description: {
         component:
           'The Ask verbs as a radio group, with Run at the end of the row. Only the chosen verb ' +
-          'shows its label. Run’s title quotes what running will spend (ADR-0007); it is disabled ' +
-          'until every required slot is filled. Only verbs with an engine are offered.',
+          'shows its label. Run is there only while it is on offer — a complete sentence whose ' +
+          'quote waits for the reader (ADR-0013) — and its title quotes what running will spend ' +
+          '(ADR-0007). Only verbs with an engine are offered.',
       },
     },
   },
@@ -20,7 +21,7 @@ const meta = {
     verbs: ['compare', 'access'],
     active: 'compare',
     onPick: fn(),
-    ready: false,
+    runOffered: false,
     running: false,
     cost: 'Takes 2 user group-list walks and 2 app-assignment walks.',
     onRun: fn(),
@@ -30,7 +31,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The sentence is incomplete, so Run is disabled. */
+/** Run is not on offer, so it is omitted rather than shown disabled. */
 export const NotReady: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
@@ -38,15 +39,15 @@ export const NotReady: Story = {
       'aria-checked',
       'true',
     );
-    await expect(canvas.getByRole('button', { name: /Run/ })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: /Run/ })).toBeNull();
     await userEvent.click(canvas.getByRole('radio', { name: 'Access' }));
     await expect(args.onPick).toHaveBeenCalledWith('access');
   },
 };
 
-/** Every required slot is filled. */
+/** A complete sentence whose quote waits for the reader. */
 export const Ready: Story = {
-  args: { ready: true },
+  args: { runOffered: true },
   play: async ({ args, canvasElement }) => {
     const run = within(canvasElement).getByRole('button', { name: /Run/ });
     await expect(run).toHaveAttribute('title', `Compare · ${args.cost}`);
@@ -55,9 +56,9 @@ export const Ready: Story = {
   },
 };
 
-/** A run is in flight: the verbs and Run are locked. */
+/** A run is in flight: the verbs are locked and Run is gone. */
 export const Running: Story = {
-  args: { ready: true, running: true },
+  args: { running: true },
 };
 
 /** The verbs are one Tab stop; the arrow keys move the choice. */

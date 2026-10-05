@@ -6,10 +6,10 @@
  * band under it holds the attribute and narrower pickers, the run and the answer.
  *
  * Composes and does not decide: the sentence's rules live in `sidepanel/ask/`
- * and its wiring in {@link module:sidepanel/hooks/useHomeAsk}. Once the
- * sentence can run, the card shows what running will cost before Run is
- * pressed (ADR-0007), and a scan line
- * across its top edge while a run reads.
+ * and its wiring in {@link module:sidepanel/hooks/useHomeAsk}. A complete
+ * sentence whose quote is cheap answers itself (ADR-0013); one that waits for
+ * Run shows what running will cost beside it (ADR-0007). A scan line crosses
+ * the card's top edge while a run reads.
  */
 import React, { useId } from 'react';
 import VerbStrip from './VerbStrip';
@@ -50,7 +50,7 @@ const AskCard: React.FC<AskCardProps> = ({ ask, searchers, isActive }) => {
           verbs={ask.verbs}
           active={state.verb}
           onPick={ask.pickVerb}
-          ready={ask.ready}
+          runOffered={ask.runOffered}
           running={running}
           cost={ask.cost}
           onRun={ask.run}
@@ -78,8 +78,8 @@ const AskCard: React.FC<AskCardProps> = ({ ask, searchers, isActive }) => {
             onFocusSlot: ask.focusSlot,
           }}
         />
-        {/* The quote of what Run will do — shown once there is a run to quote. */}
-        {ask.ready && <p className="text-xs text-neutral-600">{ask.cost}</p>}
+        {/* The quote of what Run will do — shown while Run is on offer. */}
+        {ask.runOffered && <p className="text-xs text-neutral-600">{ask.cost}</p>}
       </div>
       <AskTray ask={ask} pickerId={pickerId} />
     </section>

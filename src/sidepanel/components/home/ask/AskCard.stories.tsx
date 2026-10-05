@@ -14,6 +14,7 @@ function fakeAsk(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseH
     state: { ...INITIAL_ASK_STATE, ...state },
     verbs: ['compare'],
     ready: false,
+    runOffered: false,
     cost: 'Takes no requests.',
     chips: [],
     history: [],
@@ -29,6 +30,7 @@ function fakeAsk(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseH
     run: fn(),
     ask: fn(),
     tap: fn(),
+    acts: 0,
     ...rest,
   };
 }
@@ -41,10 +43,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'Home’s Ask card: pick a verb, complete the sentence, run it. The cost of running is ' +
-          'printed under the sentence before Run is pressed (ADR-0007), and a scan line crosses ' +
-          'the top edge while a run reads. The open page fills its own slot; every counterpart ' +
-          'is left for the reader.',
+          'Home’s Ask card: pick a verb and complete the sentence. A cheap question answers ' +
+          'itself (ADR-0013); one whose quote could grow with the org waits for Run, its cost ' +
+          'printed under the sentence (ADR-0007). A scan line crosses the top edge while a run ' +
+          'reads. The open page fills its own slot; every counterpart is left for the reader.',
       },
     },
   },
@@ -64,11 +66,34 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The page’s user filled; the reader picks who to compare with, in the slot itself. */
+/**
+ * The page filled its user and made the counterpart current, but the reader has
+ * not opened it: the slot waits, shut, with nothing hanging over the card.
+ */
+export const PageOpenedSlotWaits: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole('combobox', { name: 'Search users: someone else' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.queryByRole('option', { name: /Jon Ruiz/ })).toBeNull();
+  },
+};
+
+/** The reader opened the counterpart: they pick who to compare with, in the slot itself. */
 export const ChoosingCounterpart: Story = {
+  args: {
+    ask: fakeAsk(
+      { slots: { u1: joe }, activeSlot: 'u2', provenance: { u1: 'page' }, pickerFocus: true },
+      {
+        suggestions: [{ ref: jon, source: 'recent' }],
+        cost: 'Takes 1 user group-list walk and 1 app-assignment walk.',
+      },
+    ),
+  },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: /Run/ })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: /Run/ })).toBeNull();
     await expect(
       canvas.getByRole('combobox', { name: 'Search users: someone else' }),
     ).toHaveAttribute('aria-expanded', 'true');
@@ -77,13 +102,26 @@ export const ChoosingCounterpart: Story = {
   },
 };
 
-/** Ready to run. */
-export const Ready: Story = {
+/** A complete question whose quote walks a group roster of unknown size: it waits for Run. */
+export const WaitsForRun: Story = {
   args: {
     ask: fakeAsk(
-      { slots: { u1: joe, u2: jon }, activeSlot: null },
-      { ready: true, cost: 'Takes 2 user group-list walks and 2 app-assignment walks.' },
+      { verb: 'compose', slots: { grp: salesNa }, activeSlot: null },
+      {
+        verbs: ['compose'],
+        ready: true,
+        runOffered: true,
+        cost: 'Takes 1 membership walk and 1 group-rule walk.',
+      },
     ),
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText('Takes 1 membership walk and 1 group-rule walk.'),
+    ).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: /Run/ }));
+    await expect(args.ask.run).toHaveBeenCalledTimes(1);
   },
 };
 
