@@ -38,7 +38,8 @@ const groupSource = vi.hoisted(() => ({
   rulesStatus: 'idle' as const,
   breakdown: null as unknown,
   memberStatus: 'idle' as const,
-  error: null as string | null,
+  rulesError: null as string | null,
+  memberError: null as string | null,
 }));
 
 vi.mock('../../../hooks/useGroupSource', () => ({

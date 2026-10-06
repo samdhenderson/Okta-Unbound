@@ -118,8 +118,16 @@ export interface UseGroupSourceReturn {
    * the analysis settles.
    */
   provisionalRoster: ProvisionalRoster | null;
-  /** Error message for whichever step failed. */
-  error: string | null;
+  /**
+   * Error message of the feeding-rules load, set and cleared only by that load
+   * (`open`, `refreshRules`, `close`). A member-analysis failure never touches it.
+   */
+  rulesError: string | null;
+  /**
+   * Error message of the gated member analysis, set and cleared only by that load
+   * (`open`, `analyzeMembers`, `close`). A rules failure never touches it.
+   */
+  memberError: string | null;
   /** Open the insight for a group and load its feeding rules. */
   open: (group: GroupSummary) => void;
   /**
@@ -170,7 +178,8 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
   const [memberSourceIndex, setMemberSourceIndex] = useState<MemberSourceIndex | null>(null);
   const [memberStatus, setMemberStatus] = useState<SourceStatus>('idle');
   const [provisionalRoster, setProvisionalRoster] = useState<ProvisionalRoster | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [rulesError, setRulesError] = useState<string | null>(null);
+  const [memberError, setMemberError] = useState<string | null>(null);
 
   // Guards a stale async load (reopened for a different group) from writing state.
   const runIdRef = useRef(0);
@@ -201,19 +210,21 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
       setBreakdown(null);
       setMemberSourceIndex(null);
       setMemberStatus('idle');
-      setError(null);
+      setRulesError(null);
+      setMemberError(null);
       setRulesStatus('loading');
 
       getGroupRulesForGroup(nextGroup.id)
         .then((rules) => {
           if (runId !== runIdRef.current) return;
           setFeedingRules(rules);
+          setRulesError(null);
           setRulesStatus('done');
         })
         .catch((err) => {
           if (runId !== runIdRef.current) return;
           log.error('Failed to load feeding rules:', err);
-          setError(err instanceof Error ? err.message : 'Failed to load feeding rules');
+          setRulesError(err instanceof Error ? err.message : 'Failed to load feeding rules');
           setRulesStatus('error');
         });
     },
@@ -223,11 +234,6 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
   /**
    * Reload just the feeding rules for the open group. See
    * {@link UseGroupSourceReturn.refreshRules} for why this is not `open`.
-   *
-   * Deliberately does not clear `error` on entry: that field is shared with the
-   * member analysis, and blanking it here would erase a member failure the
-   * reader is still looking at. A rules failure sets it, and every section reads
-   * it behind its own status.
    */
   const refreshRules = useCallback(() => {
     if (!group) return;
@@ -244,12 +250,13 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
       .then((rules) => {
         if (runId !== runIdRef.current) return;
         setFeedingRules(rules);
+        setRulesError(null);
         setRulesStatus('done');
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
         log.error('Failed to refresh feeding rules:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load feeding rules');
+        setRulesError(err instanceof Error ? err.message : 'Failed to load feeding rules');
         setRulesStatus('error');
       });
   }, [group, feedingRules.length, getGroupRulesForGroup]);
@@ -259,7 +266,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     const runId = runIdRef.current;
     const membersKey = cacheKeys.groupMembers(group.id);
     setMemberStatus('loading');
-    setError(null);
+    setMemberError(null);
 
     // Watch the partial entry rather than this call's own `onPage`: a walk another
     // surface already started is joined, not restarted, and its pages must paint
@@ -335,7 +342,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
         if (runId !== runIdRef.current) return;
         log.error('Failed to analyze members:', err);
         stopStream();
-        setError(err instanceof Error ? err.message : 'Failed to analyze members');
+        setMemberError(err instanceof Error ? err.message : 'Failed to analyze members');
         setMemberStatus('error');
       });
   }, [group, getAllGroupMembers, getGroupRulesForGroup, stopStream]);
@@ -381,7 +388,8 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     setRulesStatus('idle');
     setBreakdown(null);
     setMemberStatus('idle');
-    setError(null);
+    setRulesError(null);
+    setMemberError(null);
     lastRulesRef.current = null;
   }, [stopStream]);
 
@@ -393,7 +401,8 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     memberStatus,
     memberSourceIndex,
     provisionalRoster,
-    error,
+    rulesError,
+    memberError,
     open,
     refreshRules,
     analyzeMembers,

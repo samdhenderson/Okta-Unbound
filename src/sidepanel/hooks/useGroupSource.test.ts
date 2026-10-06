@@ -113,7 +113,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('done'));
     expect(result.current.feedingRules).toEqual([ruleA]);
-    expect(result.current.error).toBeNull();
+    expect(result.current.rulesError).toBeNull();
   });
 
   it('drops the rules of a run superseded by reopening for another group', async () => {
@@ -159,7 +159,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
     });
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
-    expect(result.current.error).toBe('Okta said no');
+    expect(result.current.rulesError).toBe('Okta said no');
   });
 
   it('falls back to a generic message when the rejection is not an Error', async () => {
@@ -171,7 +171,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
     });
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
-    expect(result.current.error).toBe('Failed to load feeding rules');
+    expect(result.current.rulesError).toBe('Failed to load feeding rules');
   });
 
   it('swallows a rules failure that belongs to a superseded run', async () => {
@@ -195,7 +195,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
     });
 
     // The abandoned run must not paint an error over the run in progress.
-    expect(result.current.error).toBeNull();
+    expect(result.current.rulesError).toBeNull();
     expect(result.current.rulesStatus).toBe('loading');
 
     await act(async () => {
@@ -203,7 +203,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
       await second.promise;
     });
     await waitFor(() => expect(result.current.rulesStatus).toBe('done'));
-    expect(result.current.error).toBeNull();
+    expect(result.current.rulesError).toBeNull();
   });
 });
 
@@ -252,8 +252,28 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
     });
 
     await waitFor(() => expect(result.current.memberStatus).toBe('error'));
-    expect(result.current.error).toBe('Member walk failed');
+    expect(result.current.memberError).toBe('Member walk failed');
     expect(result.current.breakdown).toBeNull();
+  });
+
+  it('keeps a rules failure that is still true when a member failure lands after it', async () => {
+    api.getGroupRulesForGroup.mockRejectedValueOnce(new Error('Rules read failed'));
+    api.getGroupRulesForGroup.mockResolvedValue([ruleA]);
+    api.getAllGroupMembers.mockRejectedValue(new Error('Member walk failed'));
+
+    const { result } = renderHook(() => useGroupSource(1));
+    await act(async () => {
+      result.current.open(groupA);
+    });
+    await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
+
+    await act(async () => {
+      result.current.analyzeMembers();
+    });
+    await waitFor(() => expect(result.current.memberStatus).toBe('error'));
+
+    expect(result.current.rulesError).toBe('Rules read failed');
+    expect(result.current.memberError).toBe('Member walk failed');
   });
 
   it('falls back to a generic message when the rejection is not an Error', async () => {
@@ -265,7 +285,7 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
     });
 
     await waitFor(() => expect(result.current.memberStatus).toBe('error'));
-    expect(result.current.error).toBe('Failed to analyze members');
+    expect(result.current.memberError).toBe('Failed to analyze members');
   });
 
   it('does nothing when no group is open', async () => {
@@ -297,7 +317,7 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
       await members.promise.catch(() => {});
     });
 
-    expect(result.current.error).toBeNull();
+    expect(result.current.memberError).toBeNull();
     expect(result.current.memberStatus).toBe('idle');
   });
 });
@@ -485,7 +505,7 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
     });
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
-    expect(result.current.error).toBe('Okta said no');
+    expect(result.current.rulesError).toBe('Okta said no');
     expect(result.current.breakdown).toEqual(breakdownBefore);
     expect(result.current.memberStatus).toBe('done');
   });
@@ -499,7 +519,7 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
     });
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
-    expect(result.current.error).toBe('Failed to load feeding rules');
+    expect(result.current.rulesError).toBe('Failed to load feeding rules');
   });
 
   it('swallows a refresh failure that lands after close', async () => {
@@ -519,7 +539,7 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
       await late.promise.catch(() => {});
     });
 
-    expect(result.current.error).toBeNull();
+    expect(result.current.rulesError).toBeNull();
     expect(result.current.rulesStatus).toBe('idle');
   });
 });

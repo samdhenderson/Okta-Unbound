@@ -25,12 +25,42 @@
  * exactly what that pane's filters selected, and a strip cannot read state held
  * inside the pane below it.
  *
- * The rung mounts exactly one `useOktaApi` client and hands it to every hook
- * that writes — the members section's remove, the bulk cleanup, the cohort
- * verb. A second client would be a second `wrapOperation` island, and the
- * ActivityBar's one cancel control could then target the wrong operation. One
- * client takes one `onResult`, so operation messages are fanned out through
+ * The rung's own `useOktaApi` client is the one this view mounts itself. It is
+ * handed to every hook that writes through a tracked operation — the members
+ * section's remove, the bulk cleanup, the cohort verb. A second client for such
+ * a write would be a second `wrapOperation` island, and the ActivityBar's one
+ * cancel control could then target the wrong operation. One client takes one
+ * `onResult`, so operation messages are fanned out through
  * {@link sidepanel/hooks/useOperationResultBus.useOperationResultBus}.
+ *
+ * That invariant governs those operation paths only. It does **not** mean the
+ * rung runs on one client. Four hooks mounted here each call `useOktaApi`
+ * themselves, and none of them runs a `runOperation` task, so none is an
+ * operation island the ActivityBar could mis-target:
+ *
+ * - `useGroupSource` — the feeding-rules read and the member walk, both
+ *   cache-backed plain reads. It passes no `onResult`; its outcome is its own
+ *   `rulesStatus`/`memberStatus`/`rulesError`/`memberError`.
+ * - `useGroupRuleReferences` — one org-wide rules listing through
+ *   `ensureGroupRulesLoaded`, read-only, reported through its own `status`.
+ * - `useGroupAccessGrants` — the app-assignment and admin-role reads through
+ *   `makeApiRequest`, read-only, each axis with its own status.
+ * - `useAddGroupMember` — a single `PUT` through `makeApiRequest`, not a
+ *   `runOperation` task; a failure reaches the caller's own `onResult`, not the
+ *   operation result bus.
+ *
+ * None of those four files states why it holds its own client; the exemption is
+ * a lifecycle one, and moving them onto the rung's client is `D-154b`.
+ *
+ * Four more hooks reached from this view also mount a client of their own, each
+ * read in its own file. One is an operation path, so the invariant above does not
+ * hold for it: `useMemberMfaScan` runs `scanGroupMfa` as a `runOperation` on its
+ * own client and drives the activity bar itself — a second operation island beside
+ * the rung's. The other three are reads: `useGroupNameResolver` (`getGroupById`,
+ * with its own `oktaOrigin`), `useGroupComparison` (holds none itself; it delegates
+ * to `useGroupLiveSearch`, which mounts one and states no reason for it) and
+ * `useDebouncedUserSearch` (`makeApiRequest`, reached here through
+ * `useAddGroupMember`'s search).
  *
  * There is one `useAddGroupMember` instance, held here; it routes its `onAdded`
  * through `membersSection.onMemberAdded`, so the cache-write and `resummarize`
@@ -501,7 +531,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                   members={membersSection.members}
                   provisional={source.provisionalRoster}
                   status={source.memberStatus}
-                  error={source.error}
+                  error={source.memberError}
                   onAnalyze={source.analyzeMembers}
                   canAnalyze={targetTabId !== null}
                   breakdown={source.breakdown}
@@ -546,7 +576,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                 <GroupRulesSection
                   assigningRules={source.feedingRules}
                   assigningStatus={source.rulesStatus}
-                  assigningError={source.error}
+                  assigningError={source.rulesError}
                   referencingRules={references.rules}
                   referencingStatus={references.status}
                   referencingError={references.error}
@@ -564,7 +594,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                   memberCount={group.memberCount}
                   members={membersSection.members}
                   memberStatus={source.memberStatus}
-                  error={source.error}
+                  error={source.memberError}
                   onAnalyzeMembers={source.analyzeMembers}
                   canAnalyze={targetTabId !== null}
                   feedingRules={source.feedingRules}
