@@ -10,7 +10,9 @@ import { createSchedulerPageRequest, syncSnapshot } from './snapshotBridge';
 import { ensureRateLimitThreshold } from './rateLimitThreshold';
 import { syncOrg } from '../shared/snapshot/snapshotSync';
 
-vi.mock('./rateLimitThreshold', () => ({ ensureRateLimitThreshold: vi.fn() }));
+vi.mock('./rateLimitThreshold', () => ({
+  ensureRateLimitThreshold: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('../shared/snapshot/snapshotSync', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../shared/snapshot/snapshotSync')>()),
   syncOrg: vi.fn().mockResolvedValue([]),
@@ -92,7 +94,7 @@ describe('syncSnapshot arms the org threshold probe', () => {
   const ORIGIN = 'https://example.okta.com';
 
   beforeEach(() => {
-    vi.mocked(ensureRateLimitThreshold).mockClear();
+    vi.mocked(ensureRateLimitThreshold).mockClear().mockResolvedValue(undefined);
     vi.mocked(syncOrg).mockClear().mockResolvedValue([]);
     (chrome.tabs.get as ReturnType<typeof vi.fn>) = vi
       .fn()
@@ -105,6 +107,26 @@ describe('syncSnapshot arms the org threshold probe', () => {
     await syncSnapshot(scheduler, ORIGIN, TAB_ID, Date.now(), true);
 
     expect(ensureRateLimitThreshold).toHaveBeenCalledWith(scheduler, TAB_ID);
+  });
+
+  it('does not start the walk until the probe has answered, so a cold org never dispatches on the default', async () => {
+    let answer!: () => void;
+    vi.mocked(ensureRateLimitThreshold).mockReturnValue(
+      new Promise<void>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const scheduler = schedulerReturning({ success: true, data: [], headers: {} });
+
+    const run = syncSnapshot(scheduler, ORIGIN, TAB_ID, Date.now(), true);
+    // Let the origin check and the probe call happen; the probe is still open.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(ensureRateLimitThreshold).toHaveBeenCalledTimes(1);
+    expect(syncOrg).not.toHaveBeenCalled();
+
+    answer();
+    await run;
+    expect(syncOrg).toHaveBeenCalledTimes(1);
   });
 
   it('does not arm it for a tab that has navigated off the org', async () => {

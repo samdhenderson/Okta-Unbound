@@ -73,6 +73,20 @@ describe('RateLimitDetector', () => {
       expect(d.getMostRestrictive()).toEqual(info);
     });
 
+    it('stores the path without its query, so a query-bearing request keeps no `?`', () => {
+      const d = new RateLimitDetector();
+      const info = d.parseHeaders(
+        headers('100', '90', String(NOW_SECONDS + 60)),
+        '/api/v1/groups?search=profile.name+eq+%22Secret%22&limit=200',
+      );
+
+      expect(info?.endpoint).toBe('/api/v1/groups');
+      // Both the retained observation and the one relayed to the panel.
+      expect(d.getMostRestrictive()?.endpoint).toBe('/api/v1/groups');
+      expect(JSON.stringify(d.getState())).not.toContain('?');
+      expect(d.getForEndpoint('/api/v1/groups')?.bucket).toBe('/api/v1/groups');
+    });
+
     it('returns null when the limit header is absent', () => {
       const d = new RateLimitDetector();
       expect(d.parseHeaders(headers(undefined, '90', String(NOW_SECONDS + 60)), '/x')).toBeNull();

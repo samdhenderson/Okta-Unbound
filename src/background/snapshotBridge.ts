@@ -149,9 +149,20 @@ export async function syncSnapshot(
   // Learn this org's cooldown threshold before the largest fan-out the extension
   // issues. Armed here rather than at the message router because two of the three
   // trigger routes (the tab-settle debounce and the alarm) never send a message.
-  // Fire-and-forget: a sync must not be failed by an optional refinement of the
-  // backoff policy.
-  ensureRateLimitThreshold(scheduler, tabId);
+  // A sync must not be failed by an optional refinement of the backoff policy,
+  // and is not (the helper never rejects). Awaited, unlike the interactive
+  // `scheduleApiRequest` path, which stays fire-and-forget: a
+  // snapshot is a background walk with no user waiting, and its first fan-out is
+  // the widest burst a cold org sees, so it must not dispatch on the default
+  // threshold. It costs one low-priority probe per org per session (a 403 is
+  // memoised) and the helper never rejects. The probe's dispatch is time-limited,
+  // but its wait in the queue is not: behind a saturated queue the walk starts late.
+  await ensureRateLimitThreshold(scheduler, tabId);
+
+  // Re-checked once more: the probe awaited above is another window in which a
+  // second caller may have registered a run for this origin.
+  const racedAfterProbe = inFlight.get(origin);
+  if (racedAfterProbe && (racedAfterProbe.force || !force)) return racedAfterProbe.run;
 
   const run = syncOrg({
     origin,

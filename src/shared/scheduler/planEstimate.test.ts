@@ -5,7 +5,6 @@ import {
   openingWalkEstimate,
   refinedWalkEstimate,
   fanOutEstimate,
-  atLeastFanOutEstimate,
 } from './planEstimate';
 import { OKTA_PAGE_SIZE } from '../utils/oktaPagination';
 
@@ -87,15 +86,5 @@ describe('fan-out estimates', () => {
   it('is unknown for a nonsense item count', () => {
     expect(fanOutEstimate(Number.NaN)).toEqual({ kind: 'unknown' });
     expect(fanOutEstimate(-3)).toEqual({ kind: 'unknown' });
-  });
-
-  it('becomes a floor when each item paginates', () => {
-    // Same arithmetic, different claim: a fan-out over a paginating worker knows
-    // its minimum exactly and its total not at all.
-    expect(atLeastFanOutEstimate(40)).toEqual({ kind: 'atLeast', requests: 40 });
-  });
-
-  it('stays unknown when the item count is unusable', () => {
-    expect(atLeastFanOutEstimate(Number.NaN)).toEqual({ kind: 'unknown' });
   });
 });

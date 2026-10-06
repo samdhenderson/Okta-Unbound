@@ -257,7 +257,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
       // Once per org per browser session. Not awaited: this request must not
       // wait on, or be failed by, an optional refinement of the backoff policy.
-      ensureRateLimitThreshold(globalScheduler, request.tabId);
+      void ensureRateLimitThreshold(globalScheduler, request.tabId);
 
       globalScheduler
         .scheduleRequest(

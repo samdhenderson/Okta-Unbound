@@ -110,18 +110,23 @@ export class RateLimitDetector {
    * comparison (`D-086`); declining leaves the last readable answer standing.
    *
    * @param headers - Lower-cased response headers from the content script.
-   * @param endpoint - The Okta path the response came from; bucketed with
-   * {@link bucketOf} before storage.
+   * @param endpoint - The Okta path the response came from, with or without a
+   * query. Bucketed with {@link bucketOf}; the stored {@link RateLimitInfo.endpoint}
+   * is the path alone, never the query.
    * @returns The recorded observation, or `null` when the headers are missing or
    * unreadable.
    */
   parseHeaders(headers: Record<string, string>, endpoint: string): RateLimitInfo | null {
+    // The query never leaves this method: a request scheduled with `logQuery:
+    // false` is logged by path alone, and the observation is kept in memory and
+    // relayed to the panel in scheduler state, so it must hold no more (I-060).
+    const path = endpoint.split('?')[0];
     const limit = headers['x-rate-limit-limit'];
     const remaining = headers['x-rate-limit-remaining'];
     const reset = headers['x-rate-limit-reset'];
 
     if (!limit || !remaining || !reset) {
-      log.debug('Missing rate limit headers for', endpoint.split('?')[0]);
+      log.debug('Missing rate limit headers for', path);
       return null;
     }
 
@@ -136,7 +141,7 @@ export class RateLimitDetector {
       // a reset can never expire, and a reset without a budget cannot be judged
       // against a threshold. Field names only — never the header values.
       log.warn('Unreadable rate limit headers; leaving the bucket unobserved:', {
-        endpoint: endpoint.split('?')[0],
+        endpoint: path,
         fields: (Object.keys(parsed) as Array<keyof typeof parsed>).filter(
           (field) => parsed[field] === null,
         ),
@@ -144,12 +149,12 @@ export class RateLimitDetector {
       return null;
     }
 
-    const bucket = bucketOf(endpoint);
+    const bucket = bucketOf(path);
     const info: RateLimitInfo = {
       limit: parsed.limit,
       remaining: parsed.remaining,
       reset: parsed.reset,
-      endpoint,
+      endpoint: path,
       bucket,
       timestamp: Date.now(),
     };

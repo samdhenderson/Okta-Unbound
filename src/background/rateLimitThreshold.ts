@@ -33,8 +33,12 @@ function storageKey(origin: string): string {
  */
 type MemoisedThreshold = { minRemaining: number | null };
 
-/** Origins whose probe is in flight, so a burst against a cold org issues one probe. */
-const inFlight = new Set<string>();
+/**
+ * Probes in flight per origin, so a burst against a cold org issues one probe and
+ * a second caller (a snapshot sync arriving behind an interactive request) can
+ * await the same answer rather than start work on the default.
+ */
+const inFlight = new Map<string, Promise<void>>();
 
 /**
  * Resolve the Okta origin a tab is on, parsed and validated by `oktaOriginOf` so a
@@ -122,12 +126,15 @@ async function probe(scheduler: ApiScheduler, origin: string, tabId: number): Pr
  * Make sure the scheduler is using this org's threshold, probing for it once.
  *
  * Safe to call on every inbound request: a memoised org re-applies its stored
- * value, and an in-flight probe is joined rather than duplicated. Never awaited
- * and never allowed to reject — a request must not be failed by an optional
- * refinement of the backoff policy.
+ * value, and an in-flight probe is joined rather than duplicated. The returned
+ * promise **never rejects** and settles once the org's answer (or its absence) is
+ * applied. An interactive request must not wait on it, so `scheduleApiRequest`
+ * discards it — a request must not be failed or delayed by an optional refinement
+ * of the backoff policy. The background snapshot walk, with no user waiting,
+ * awaits it so its first fan-out never dispatches on the default threshold.
  */
-export function ensureRateLimitThreshold(scheduler: ApiScheduler, tabId: number): void {
-  void (async () => {
+export function ensureRateLimitThreshold(scheduler: ApiScheduler, tabId: number): Promise<void> {
+  return (async () => {
     const origin = await originOfTab(tabId);
     if (origin === null) return;
 
@@ -139,14 +146,14 @@ export function ensureRateLimitThreshold(scheduler: ApiScheduler, tabId: number)
       return;
     }
 
-    if (inFlight.has(origin)) return;
-    inFlight.add(origin);
-    try {
-      await probe(scheduler, origin, tabId);
-    } finally {
+    const running = inFlight.get(origin);
+    if (running) return running;
+    const run = probe(scheduler, origin, tabId).finally(() => {
       inFlight.delete(origin);
-    }
-  })();
+    });
+    inFlight.set(origin, run);
+    return run;
+  })().catch(() => undefined);
 }
 
 /**

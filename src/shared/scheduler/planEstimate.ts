@@ -83,13 +83,3 @@ export function fanOutEstimate(itemCount: number, requestsPerItem = 1): PlanEsti
   if (!Number.isFinite(itemCount) || itemCount < 0) return { kind: 'unknown' };
   return { kind: 'exact', requests: Math.floor(itemCount) * Math.max(1, requestsPerItem) };
 }
-
-/**
- * A floor for a fan-out whose items cost *at least* `requestsPerItem` each —
- * one whose per-item worker paginates, say. Unlike {@link fanOutEstimate}, it
- * knows its minimum exactly and its total not at all.
- */
-export function atLeastFanOutEstimate(itemCount: number, requestsPerItem = 1): PlanEstimate {
-  const exact = fanOutEstimate(itemCount, requestsPerItem);
-  return exact.kind === 'exact' ? { kind: 'atLeast', requests: exact.requests } : exact;
-}

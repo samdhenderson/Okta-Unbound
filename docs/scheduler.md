@@ -108,6 +108,17 @@ zod boundary, a value outside 10–100, or a transport failure all leave
 `DEFAULT_CONFIG.minRemainingThreshold` (10) where it was; an out-of-band value
 is **refused, never clamped**.
 
+The probe is **awaited by `syncSnapshot` and by nothing else**. The background
+walk has no user waiting and issues the widest fan-out a cold org sees, so it
+starts only once the org's answer (or its memoised absence) is applied — a CIAM
+org's 60% default would otherwise be spent at the 10% default. `scheduleApiRequest`
+discards the promise: an interactive request is never delayed or failed by the
+probe. The 403 from a non-Super-Admin is memoised for the session, so the probe
+costs one request per org per browser session, and a second caller joins the
+probe in flight rather than starting its own. The wait itself is not
+time-limited: the probe is a `low`-priority request, so behind a saturated queue
+the walk starts only once the probe has had its turn.
+
 `maxConcurrentPerBucket: 4`, `maxConcurrent: 10`, with `0 <
 maxConcurrentPerBucket < maxConcurrent` enforced at construction, and
 `SHARD_CONCURRENCY` (`shared/snapshot/snapshotSync.ts`) tracking the per-bucket
@@ -235,8 +246,6 @@ requests are (`spent / active / queued / planned`) as shares of that operation's
 own total, not of a budget; its `label` is required. **A displayed denominator
 may still grow mid-walk, and the bar does not say so:** `budgetLabel` renders
 `12 / 50`, or the spent count alone when nothing has been estimated, so a floor
-and a fact read identically. Two leftovers to clear rather than revive — the
+and a fact read identically. One leftover to clear rather than revive — the
 `approximate` flag on `PlanSummary`/`PlanLegSummary`
-(`shared/scheduler/plan.ts`) and `atLeastFanOutEstimate`
-(`shared/scheduler/planEstimate.ts`), neither of which has a reader outside its
-own tests.
+(`shared/scheduler/plan.ts`), which has no reader outside its own tests.

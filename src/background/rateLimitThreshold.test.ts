@@ -49,6 +49,44 @@ beforeEach(() => {
 });
 
 describe('ensureRateLimitThreshold', () => {
+  it('resolves only once the answer is applied, so an awaiting walk never runs on the default', async () => {
+    scheduleRequest.mockResolvedValue({ success: true, data: { warningThreshold: 60 } });
+
+    // No `settle()`: the promise itself is the signal.
+    await ensureRateLimitThreshold(scheduler(), TAB_ID);
+
+    expect(setMinRemainingThreshold).toHaveBeenCalledWith(45);
+  });
+
+  it('lets a second caller await the in-flight probe rather than return early', async () => {
+    let answer!: (value: unknown) => void;
+    scheduleRequest.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    void ensureRateLimitThreshold(scheduler(), TAB_ID);
+    await settle();
+    let joinedSettled = false;
+    const joined = ensureRateLimitThreshold(scheduler(), TAB_ID).then(() => {
+      joinedSettled = true;
+    });
+    await settle();
+    expect(joinedSettled).toBe(false);
+
+    answer({ success: true, data: { warningThreshold: 60 } });
+    await joined;
+    expect(scheduleRequest).toHaveBeenCalledTimes(1);
+    expect(setMinRemainingThreshold).toHaveBeenCalledWith(45);
+  });
+
+  it('memoises a 403 once per session even when awaited', async () => {
+    scheduleRequest.mockResolvedValue({ success: false, status: 403, error: 'Forbidden' });
+
+    await ensureRateLimitThreshold(scheduler(), TAB_ID);
+    await ensureRateLimitThreshold(scheduler(), TAB_ID);
+
+    expect(scheduleRequest).toHaveBeenCalledTimes(1);
+    expect(setMinRemainingThreshold).not.toHaveBeenCalled();
+  });
+
   it('reads the org setting and applies the implied cooldown trigger', async () => {
     scheduleRequest.mockResolvedValue({ success: true, data: { warningThreshold: 90 } });
 
@@ -162,11 +200,10 @@ describe('ensureRateLimitThreshold', () => {
   it('never rejects, so an inbound request is never failed by it', async () => {
     scheduleRequest.mockRejectedValue(new Error('boom'));
 
-    // Returns void synchronously, so the message handler cannot be failed by it.
-    // The rejected probe inside is swallowed rather than orphaned; an unhandled
-    // rejection surfacing after `settle()` would fail the run.
-    expect(ensureRateLimitThreshold(scheduler(), TAB_ID)).toBeUndefined();
-    await settle();
+    // The returned promise resolves even though the probe threw, so neither the
+    // message handler (which discards it) nor the snapshot walk (which awaits it)
+    // can be failed by it.
+    await expect(ensureRateLimitThreshold(scheduler(), TAB_ID)).resolves.toBeUndefined();
 
     // It still recorded the failure, so it will not re-probe this session.
     expect(setMinRemainingThreshold).not.toHaveBeenCalled();
