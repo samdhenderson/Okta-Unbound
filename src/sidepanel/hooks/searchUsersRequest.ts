@@ -144,14 +144,12 @@ export async function searchUsersRequest(
 
     // Strategy 3: exact email filter, only if nothing matched and it looks like one.
     if (users.length === 0 && trimmedQuery.includes('@')) {
-      response = await makeApiRequest(
-        `/api/v1/users?filter=profile.email eq "${trimmedQuery}"&limit=${PAGE_SIZE}`,
-        {
-          method: 'GET',
-          priority: 'interactive',
-          reason: 'Search users',
-        },
-      );
+      const filterParam = encodeURIComponent(`profile.email eq ${scimString(trimmedQuery)}`);
+      response = await makeApiRequest(`/api/v1/users?filter=${filterParam}&limit=${PAGE_SIZE}`, {
+        method: 'GET',
+        priority: 'interactive',
+        reason: 'Search users',
+      });
       if (response.success && response.data) {
         users = response.data;
         winningHeaders = response.headers;

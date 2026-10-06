@@ -200,12 +200,28 @@ describe('searchUsersRequest', () => {
     expect(makeApiRequest).toHaveBeenCalledTimes(3);
     expect(makeApiRequest).toHaveBeenNthCalledWith(
       3,
-      '/api/v1/users?filter=profile.email eq "ada@x.com"&limit=20',
+      `/api/v1/users?filter=${encodeURIComponent('profile.email eq "ada@x.com"')}&limit=20`,
       {
         method: 'GET',
         priority: 'interactive',
         reason: 'Search users',
       },
+    );
+  });
+
+  it('quote-escapes and URL-encodes a hostile email query in the filter fallback', async () => {
+    const makeApiRequest = vi
+      .fn()
+      .mockResolvedValueOnce(ok([])) // q=
+      .mockResolvedValueOnce(ok([])) // search=
+      .mockResolvedValueOnce(ok([])); // filter=
+
+    await searchUsersRequest(makeApiRequest, 'a"b&c@x.com');
+
+    expect(makeApiRequest).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/users?filter=profile.email%20eq%20%22a%5C%22b%26c%40x.com%22&limit=20',
+      { method: 'GET', priority: 'interactive', reason: 'Search users' },
     );
   });
 

@@ -6,7 +6,7 @@
 import type { CoreApi } from './core';
 import type { OktaFactor, MemberMfaResult, OktaUser } from '../../../shared/types';
 import { summarizeFactors } from '../../../shared/utils/mfaUtils';
-import { fetchAllPages, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
+import { fetchAllPages, OKTA_PAGE_SIZE, PaginatedFetchError } from '@/shared/utils/oktaPagination';
 import {
   oktaAppListItemSchema,
   extractAppAssignmentScope,
@@ -103,7 +103,11 @@ export function createUserOperations(coreApi: CoreApi) {
       }
       return null;
     } catch (error) {
-      log.error(`Failed to get last login for user ${userId}:`, error);
+      // Can throw: makeApiRequest rejects (transport/scheduler error); `new Date` never throws. Identifier and message only; never the error object.
+      log.error('Failed to get last login', {
+        userId,
+        message: error instanceof Error ? error.message : 'unknown',
+      });
       return null;
     }
   };
@@ -161,7 +165,13 @@ export function createUserOperations(coreApi: CoreApi) {
         },
       );
     } catch (error) {
-      log.error(`Failed to list apps for user ${userId}:`, error);
+      // Can throw: PaginatedFetchError (its message is Okta's errorSummary, so only its status is logged) or a makeApiRequest rejection.
+      log.error(
+        'Failed to list apps',
+        error instanceof PaginatedFetchError
+          ? { userId, status: error.status }
+          : { userId, message: error instanceof Error ? error.message : 'unknown' },
+      );
       return { apps, complete: false };
     }
 
@@ -226,7 +236,11 @@ export function createUserOperations(coreApi: CoreApi) {
             userDetailsMap.set(userId, parsed.data);
           }
         } catch (error) {
-          log.error(`Failed to fetch user ${userId}:`, error);
+          // Can throw: makeApiRequest rejects; safeParse does not throw. Identifier and message only; never the error object.
+          log.error('Failed to fetch user', {
+            userId,
+            message: error instanceof Error ? error.message : 'unknown',
+          });
         } finally {
           processed += 1;
           if (processed % reportInterval === 0 || processed === total) {
@@ -292,7 +306,11 @@ export function createUserOperations(coreApi: CoreApi) {
           }));
           resultMap.set(userId, summarizeFactors(userId, factors));
         } catch (error) {
-          log.error(`Failed to fetch factors for user ${userId}:`, error);
+          // Can throw: makeApiRequest rejects; parseOktaList/summarizeFactors are non-throwing on bad rows. Identifier and message only; never the error object.
+          log.error('Failed to fetch factors', {
+            userId,
+            message: error instanceof Error ? error.message : 'unknown',
+          });
           resultMap.set(userId, summarizeFactors(userId, []));
         }
       },
@@ -326,7 +344,11 @@ export function createUserOperations(coreApi: CoreApi) {
       }
       return 0;
     } catch (error) {
-      log.error(`Failed to get group memberships for user ${userId}:`, error);
+      // Can throw: makeApiRequest rejects; parseInt does not throw. Identifier and message only; never the error object.
+      log.error('Failed to get group memberships', {
+        userId,
+        message: error instanceof Error ? error.message : 'unknown',
+      });
       return 0;
     }
   };
@@ -371,7 +393,10 @@ export function createUserOperations(coreApi: CoreApi) {
       }
       return [];
     } catch (error) {
-      log.error('searchUsers error:', error);
+      // Can throw: makeApiRequest rejects; the row mapping is optional-chained. Identifier and message only; never the error object.
+      log.error('searchUsers error', {
+        message: error instanceof Error ? error.message : 'unknown',
+      });
       return [];
     }
   };
@@ -410,7 +435,10 @@ export function createUserOperations(coreApi: CoreApi) {
       }
       return null;
     } catch (error) {
-      log.error('getUserById error:', error);
+      // Can throw: makeApiRequest rejects; the row mapping is optional-chained. Identifier and message only; never the error object.
+      log.error('getUserById error', {
+        message: error instanceof Error ? error.message : 'unknown',
+      });
       return null;
     }
   };

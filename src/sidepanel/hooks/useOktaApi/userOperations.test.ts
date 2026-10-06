@@ -41,6 +41,55 @@ const validUser = (id: string) => ({
   },
 });
 
+describe('catch-block logging', () => {
+  it('logs an id and a message string, never the error object or its stack', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const body = 'FAKE-BODY {"errorSummary":"secret"}';
+    const core = makeCore({ makeApiRequest: vi.fn().mockRejectedValue(new Error(body)) });
+    const ops = createUserOperations(core);
+
+    await ops.getUserLastLogin('00uFAKE1');
+    await ops.getUserApps('00uFAKE1');
+    await ops.batchGetUserDetails(['00uFAKE1']);
+    await ops.scanGroupMfa(['00uFAKE1']);
+    await ops.getUserGroupMemberships('00uFAKE1');
+    await ops.searchUsers('ada');
+    await ops.getUserById('00uFAKE1');
+
+    const calls = spy.mock.calls;
+    spy.mockRestore();
+    expect(calls).toHaveLength(7);
+    for (const args of calls) {
+      expect(args.some((a) => a instanceof Error)).toBe(false);
+      expect(JSON.stringify(args)).not.toContain('stack');
+      expect(args[args.length - 1]).toMatchObject({ message: body });
+    }
+  });
+});
+
+describe('getUserApps paginated failure logging', () => {
+  it('logs the status, never the Okta errorSummary carried by the paginated failure', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const core = makeCore({
+      makeApiRequest: vi.fn().mockResolvedValue({
+        success: false,
+        status: 403,
+        error: 'FAKE errorSummary user@example.com',
+      }),
+    });
+
+    const result = await createUserOperations(core).getUserApps('00uFAKE1');
+
+    const calls = spy.mock.calls;
+    spy.mockRestore();
+    expect(result.complete).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(calls)).not.toContain('errorSummary');
+    expect(JSON.stringify(calls)).not.toContain('user@example.com');
+    expect(calls[0][calls[0].length - 1]).toEqual({ userId: '00uFAKE1', status: 403 });
+  });
+});
+
 describe('getUserLastLogin', () => {
   it('returns a Date when lastLogin is present', async () => {
     const core = makeCore({
