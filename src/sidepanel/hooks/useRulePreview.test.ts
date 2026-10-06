@@ -326,15 +326,12 @@ describe('useRulePreview', () => {
     expect(result.sampleUsers.get(uid(9))?.id).toBe(uid(9));
   });
 
-  it('withholds what the pending facts gate, under the repo’s real facts', async () => {
+  it('states the status scope and withholds what the pending removal fact gates, under the repo’s real facts', async () => {
     install();
     const result = await runToDone(render());
     expect(result.stepDown.matches).toEqual({ state: 'known', n: 2 });
-    expect(result.stepDown.wouldBe).toEqual({
-      state: 'withheld',
-      reason: 'status-scope-unverified',
-    });
-    expect(result.changed.total).toEqual({ state: 'withheld', reason: 'status-scope-unverified' });
+    expect(result.stepDown.wouldBe.state).toBe('known');
+    expect(result.changed.total).toEqual({ state: 'withheld', reason: 'removal-unverified' });
   });
 
   it('drops the result when the text changes, and does not bring it back on revert', async () => {

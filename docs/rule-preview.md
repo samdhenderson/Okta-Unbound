@@ -87,8 +87,9 @@ The hook's header is the spec for what is read, held and measured; in short:
 whole rosters of every group the condition references by id; the candidate path adds the groups a
 complete name search found. `useBuilderPreview` folds the two paths into one view (a run in flight,
 then a finished preview for the current text, then a held group scope, then the offer), rendered
-by `RulePreviewBody` as one `PreviewOutcome`. While `defaultStatusScope` is pending, every row
-below **matches** withholds as `status-scope-unverified`.
+by `RulePreviewBody` as one `PreviewOutcome`. `defaultStatusScope` is recorded (every status
+but DEPROVISIONED, from Okta's support article, not a live check); were it pending, every row
+below **matches** would withhold as `status-scope-unverified`.
 
 - **"Would leave" is withheld** until `conditionEditRemovesNonMatching` is verified, Okta credits
   the membership to this rule, and no other active rule on the group matches them.

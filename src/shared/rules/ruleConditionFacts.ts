@@ -11,11 +11,13 @@
  * absence. Every copy variant lives here, so recording a verified answer is a
  * one-value change and no sentence moves.
  *
- * **Every fact is pending.** Only a live-org check by Sam may move one to
- * `verified`. To record one, run its `howToVerify` steps in a test org and set
- * `state` to `{ status: 'verified', value, verifiedOn: 'YYYY-MM-DD' }`. A
- * claim from the design handoff or a support article is context in `question`,
- * not a verification.
+ * **Only a live-org check by Sam moves a fact to `verified`.** To record one,
+ * run its `howToVerify` steps in a test org and set `state` to
+ * `{ status: 'verified', value, verifiedOn: 'YYYY-MM-DD' }`. A claim from the
+ * design handoff or a support article is context in `question`, not a
+ * verification. One exception stands: `defaultStatusScope` was recorded on
+ * Sam's instruction from Okta's support article, with no live check; its
+ * `question` says so.
  */
 
 import type { UserStatus } from '../types';
@@ -122,15 +124,27 @@ export const RULE_CONDITION_FACTS: RuleConditionFacts = {
   },
   defaultStatusScope: {
     question:
-      'Which user statuses does a rule with no status clause add? The design handoff claims ACTIVE only; the okta-api skill cites an Okta article saying rules skip only DEPROVISIONED and deleted users. The two disagree, and neither is a live check.',
+      'Which user statuses does a rule with no status clause add? Recorded on Sam’s instruction (2026-10-06) from Okta’s support article "Group Rule Restrictions", not from a live check: it says rules do not run against Deactivated (DEPROVISIONED) or Deleted users and do run against Locked Out, Staged, Suspended, Password Reset (RECOVERY) and Pending User Action (PROVISIONED). It does not name ACTIVE or PASSWORD_EXPIRED; both are included here as every status but DEPROVISIONED. The design handoff claimed ACTIVE only.',
     gates:
-      'The preview step-down row "not in status scope" and the "would be members" total. Both are withheld; the preview stops at "match".',
+      'The preview step-down row "not in status scope" and the "would be members" total, and the Applies to line.',
     howToVerify: [
       'Create one user per status, all with profile.department "FakeDeptStatus" and user@example.com-style logins: STAGED (POST /api/v1/users?activate=false), PROVISIONED (POST /api/v1/users?activate=true, no credentials), ACTIVE (with a password), SUSPENDED (activate, then POST …/lifecycle/suspend), RECOVERY (POST …/lifecycle/reset_password?sendEmail=false), PASSWORD_EXPIRED (POST …/lifecycle/expire_password), DEPROVISIONED (POST …/lifecycle/deactivate). LOCKED_OUT needs failed sign-ins up to the org lockout policy; record it as not checked if it cannot be produced.',
       'Create group "FAKE Status Scope" (00gFAKE…) and a rule `user.department == "FakeDeptStatus"` targeting it; activate.',
       'Wait, then GET /api/v1/groups/00gFAKE…/users?limit=200 and record the status of every member. The value is exactly the set of statuses that appear.',
     ],
-    state: PENDING,
+    state: {
+      status: 'verified',
+      value: [
+        'ACTIVE',
+        'STAGED',
+        'PROVISIONED',
+        'RECOVERY',
+        'LOCKED_OUT',
+        'PASSWORD_EXPIRED',
+        'SUSPENDED',
+      ],
+      verifiedOn: '2026-10-06',
+    },
   },
   getInternalPropertyStatus: {
     question:

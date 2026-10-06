@@ -3,7 +3,7 @@
 The rule builder is the Rules-tab rung where an admin writes a group-rule condition, as text or as
 expression blocks, and its name and target groups. It lints Okta's quirks while they type, previews who
 the condition catches, and saves through deactivate → update → reactivate. **Status: shipped,
-behind thirteen facts that wait on a live-org check** ([below](#facts-pending-live-verification)): a
+behind twelve facts that wait on a live-org check** ([below](#facts-pending-live-verification)): a
 pending fact keeps the feature it gates withheld, and the builder says so.
 
 Code: the rung is `src/sidepanel/components/rules/builder/` (entered through `RuleBuilderRung`);
@@ -233,9 +233,12 @@ guide) branches on the fact's state, so recording one moves no sentence.
 - [ ] `conditionEditRemovesNonMatching`: after a condition PUT and reactivation, does Okta remove
       people the rule added who no longer match? Check at reactivation, at their next profile
       update, and never. This gates the "would leave" tile and the undo's membership line.
-- [ ] `defaultStatusScope`: which user statuses does a rule with no status clause add? The design
-      handoff says ACTIVE only. An Okta support article says every status except DEPROVISIONED.
-      This gates the step-down's status row, the "would be members" total and **Applies to**.
+- [x] `defaultStatusScope`: which user statuses does a rule with no status clause add? Recorded
+      2026-10-06 on Sam's instruction from Okta's support article "Group Rule Restrictions", **not a
+      live check**: every status except DEPROVISIONED (the article names Locked Out, Staged,
+      Suspended, Password Reset and Pending User Action as reached, and Deactivated and Deleted as
+      not; ACTIVE and PASSWORD_EXPIRED are not named). This opens the step-down's status row, the
+      "would be members" total and **Applies to**.
 - [ ] `getInternalPropertyStatus`: does Okta accept `user.getInternalProperty("status")`, and which
       strings does it return? Also record whether Okta accepts `user.status`. This gates the
       status-scope picker and evaluator support (the evaluator does not support the call today).
