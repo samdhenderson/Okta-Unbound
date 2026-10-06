@@ -6,9 +6,18 @@
  * spinner, badge, and full-width layout. For icon-only affordances use
  * `IconButton`; for filter toggles use `FilterPill`. A button that shows and
  * hides a region passes `expanded` + `controls`.
+ *
+ * Two ways to stand a button down. `disabled` is the native attribute: dimmed,
+ * click-proof, and **out of the tab order** — use it only when nothing needs to be
+ * said. `unavailableReason` is for a control that keeps its place and must say why:
+ * it renders `aria-disabled` (still focusable), wires the sentence as the accessible
+ * description, and suppresses the click in the handler, because `aria-disabled` does
+ * not stop one the way the native attribute does. Same contract as
+ * `FilterPill.unavailableReason`.
  */
-import React from 'react';
+import React, { useId } from 'react';
 import Icon, { type IconType } from '../shared/Icon';
+import LoadingSpinner from './LoadingSpinner';
 
 /**
  * Visual treatments: `secondary` is the default; `danger`/`success` carry semantic
@@ -38,7 +47,19 @@ interface ButtonProps {
   icon?: IconType;
   /** Which side of the label the icon sits on. Defaults to `left`. */
   iconPosition?: 'left' | 'right';
+  /**
+   * Natively disables the button: dimmed, click-proof, and skipped by Tab. Only for
+   * a button that needs no explanation; when there is a reason to state, use
+   * {@link ButtonProps.unavailableReason}.
+   */
   disabled?: boolean;
+  /**
+   * Why this button cannot be used, as one plain sentence. Present means the button
+   * stands down: dimmed, `aria-disabled`, click suppressed — but still focusable,
+   * with this sentence as its accessible description. Absent means the button is
+   * operable. Opt-in; `disabled` is unchanged.
+   */
+  unavailableReason?: string;
   /** When true, shows a spinner and disables the button (also disabled when `disabled`). */
   loading?: boolean;
   onClick?: () => void;
@@ -79,35 +100,35 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary: `
     bg-primary hover:bg-primary-dark
     text-white font-semibold
-    disabled:bg-primary-highlight disabled:text-neutral-400
+    disabled:bg-primary-highlight aria-disabled:bg-primary-highlight disabled:text-neutral-400 aria-disabled:text-neutral-400
   `,
   secondary: `
     bg-white hover:bg-neutral-50
     text-neutral-900 font-medium
     border border-neutral-200 hover:border-neutral-500
-    disabled:bg-neutral-50 disabled:text-neutral-400 disabled:border-neutral-200
+    disabled:bg-neutral-50 aria-disabled:bg-neutral-50 disabled:text-neutral-400 aria-disabled:text-neutral-400 disabled:border-neutral-200 aria-disabled:border-neutral-200
   `,
   danger: `
     bg-danger hover:bg-danger-text
     text-white font-semibold
-    disabled:bg-danger-light disabled:text-neutral-400
+    disabled:bg-danger-light aria-disabled:bg-danger-light disabled:text-neutral-400 aria-disabled:text-neutral-400
   `,
   success: `
     bg-success hover:bg-success-text
     text-white font-semibold
-    disabled:bg-success-light disabled:text-neutral-400
+    disabled:bg-success-light aria-disabled:bg-success-light disabled:text-neutral-400 aria-disabled:text-neutral-400
   `,
   ghost: `
     bg-transparent hover:bg-neutral-50
     text-neutral-700 font-medium
-    disabled:text-neutral-400
+    disabled:text-neutral-400 aria-disabled:text-neutral-400
   `,
   link: `
     bg-transparent
     text-primary-text hover:text-primary-dark hover:underline underline-offset-2
     font-medium
     transition-colors duration-(--dur-instant)
-    disabled:text-neutral-400 disabled:no-underline
+    disabled:text-neutral-400 aria-disabled:text-neutral-400 disabled:no-underline aria-disabled:no-underline
   `,
 };
 
@@ -137,6 +158,7 @@ const Button: React.FC<ButtonProps> = ({
   icon,
   iconPosition = 'left',
   disabled = false,
+  unavailableReason,
   loading = false,
   onClick,
   type = 'button',
@@ -150,13 +172,15 @@ const Button: React.FC<ButtonProps> = ({
   role,
   tabIndex,
 }) => {
+  const reasonId = useId();
+  const unavailable = unavailableReason !== undefined;
   // A `link` takes no horizontal padding, no press scale, and justifies from its start edge.
   const isLink = variant === 'link';
 
   const baseClasses = `
     inline-flex items-center gap-2
-    ${isLink ? 'justify-start rounded-sm' : 'justify-center rounded-md press active:brightness-90'}
-    disabled:cursor-not-allowed
+    ${isLink ? 'justify-start rounded-sm' : `justify-center rounded-md ${unavailable ? '' : 'press active:brightness-90'}`}
+    disabled:cursor-not-allowed aria-disabled:cursor-not-allowed
     focus:outline-2 focus:outline-offset-2 focus:outline-primary
     ${variantClasses[variant]}
     ${isLink ? '' : sizePaddingX[size]}
@@ -167,51 +191,52 @@ const Button: React.FC<ButtonProps> = ({
     .replace(/\s+/g, ' ');
 
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled || loading}
-      className={`${baseClasses} ${className}`}
-      title={title}
-      aria-label={ariaLabel}
-      aria-expanded={expanded}
-      aria-controls={controls}
-      role={role}
-      tabIndex={tabIndex}
-      style={{ fontFamily: 'var(--font-heading)' }}
-    >
-      {loading && (
-        <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-          <circle
-            className="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-          />
-          <path
-            className="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-          />
-        </svg>
-      )}
-      {!loading && icon && iconPosition === 'left' && <Icon type={icon} size={iconSize(size)} />}
-      {/*
+    <>
+      <button
+        // `aria-disabled` blocks neither a click nor a form submit, so a stood-down
+        // button is never a submit button and its handler is withheld here.
+        type={unavailable ? 'button' : type}
+        onClick={unavailable ? undefined : onClick}
+        disabled={disabled || loading}
+        aria-disabled={unavailable || undefined}
+        aria-describedby={unavailable ? reasonId : undefined}
+        className={`${baseClasses} ${className}`}
+        title={title}
+        aria-label={ariaLabel}
+        aria-expanded={expanded}
+        aria-controls={controls}
+        role={role}
+        tabIndex={tabIndex}
+        style={{ fontFamily: 'var(--font-heading)' }}
+      >
+        {loading && (
+          // Decorative here: the button's own name must stay its label, and the
+          // spinner's `role="status"` / "Loading" name would otherwise fold into it.
+          <span aria-hidden="true" className="inline-flex shrink-0">
+            <LoadingSpinner size={size === 'lg' ? 'md' : 'sm'} tone="current" />
+          </span>
+        )}
+        {!loading && icon && iconPosition === 'left' && <Icon type={icon} size={iconSize(size)} />}
+        {/*
         `display: contents` keeps a lone string as one flex item while letting real
         element children join the button's own flex row. A plain `<span>` opened a
         nested inline context, and Tailwind's preflight `display: block` on `<svg>`
         then pushed a caller-passed `<Icon>` onto its own line.
       */}
-      <span className="contents">{children}</span>
-      {!loading && icon && iconPosition === 'right' && <Icon type={icon} size={iconSize(size)} />}
-      {badge && (
-        <span className="ml-1 px-2 py-0.5 rounded-full text-xs font-bold bg-danger text-white">
-          {badge}
+        <span className="contents">{children}</span>
+        {!loading && icon && iconPosition === 'right' && <Icon type={icon} size={iconSize(size)} />}
+        {badge && (
+          <span className="ml-1 px-2 py-0.5 rounded-full text-xs font-bold bg-danger text-white">
+            {badge}
+          </span>
+        )}
+      </button>
+      {unavailable && (
+        <span id={reasonId} className="sr-only">
+          {unavailableReason}
         </span>
       )}
-    </button>
+    </>
   );
 };
 

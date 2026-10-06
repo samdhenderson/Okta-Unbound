@@ -186,7 +186,7 @@ export const AllSearchedPoliciesSelected: Story = {
     const canvas = within(canvasElement);
     const selectAll = canvas.getByRole('button', { name: 'Select all' });
 
-    await expect(selectAll).toBeDisabled();
+    await expect(selectAll).toHaveAttribute('aria-disabled', 'true');
     await expect(selectAll).toHaveAccessibleDescription(
       'All 3 policies matching the current search are already selected',
     );

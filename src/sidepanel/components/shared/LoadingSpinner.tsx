@@ -17,9 +17,19 @@ import React from 'react';
  */
 export type SpinnerSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
+/**
+ * Ring colour: `primary` (default) is the brand arc over a neutral track, for a
+ * spinner standing on the page; `current` takes the surrounding text colour, for a
+ * spinner inside a filled control (a loading `Button`) where the text colour is the
+ * one guaranteed to contrast with the fill.
+ */
+export type SpinnerTone = 'primary' | 'current';
+
 interface LoadingSpinnerProps {
   /** Spinner size (see {@link SpinnerSize}). Defaults to `xl` (32px). */
   size?: SpinnerSize;
+  /** Ring colour (see {@link SpinnerTone}). Defaults to `primary`. */
+  tone?: SpinnerTone;
   /** Optional caption rendered below the spinner. */
   message?: string;
   /** Center the spinner (and message) within a padded flex block. */
@@ -40,6 +50,12 @@ const sizeClasses: Record<SpinnerSize, string> = {
   '2xl': 'h-12 w-12 border-4',
 };
 
+/** {@link SpinnerTone} → track and arc colour classes. */
+const toneClasses: Record<SpinnerTone, string> = {
+  primary: 'border-neutral-200 border-t-primary',
+  current: 'border-current/25 border-t-current',
+};
+
 /**
  * A standardized loading spinner.
  *
@@ -51,6 +67,7 @@ const sizeClasses: Record<SpinnerSize, string> = {
  */
 const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   size = 'xl',
+  tone = 'primary',
   message,
   centered = false,
   className = '',
@@ -59,7 +76,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
     <div
       // motion-exempt: the spin encodes live loading state, not a decorative
       // entrance/exit — it must keep animating under prefers-reduced-motion.
-      className={`motion-exempt inline-block animate-spin rounded-full border-neutral-200 border-t-primary ${sizeClasses[size]} ${className}`}
+      className={`motion-exempt inline-block animate-spin rounded-full ${toneClasses[tone]} ${sizeClasses[size]} ${className}`}
       role="status"
       aria-label="Loading"
     />

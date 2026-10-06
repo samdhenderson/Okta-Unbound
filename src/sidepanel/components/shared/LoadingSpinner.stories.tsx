@@ -20,6 +20,10 @@ const meta = {
   },
   argTypes: {
     size: { description: 'Spinner size. Defaults to `xl` (32px).' },
+    tone: {
+      description:
+        'Ring colour. `primary` (default) is the brand arc; `current` takes the surrounding text colour, for a spinner inside a filled control.',
+    },
     message: { description: 'Optional caption rendered below the spinner.' },
     centered: { description: 'Center the spinner (and message) within a padded flex block.' },
     className: { description: 'Extra classes merged onto the spinner element.' },
@@ -55,6 +59,22 @@ export const ExtraLarge: Story = {
 /** 48px — the full-view / tab-level busy state. */
 export const TwoExtraLarge: Story = {
   args: { size: '2xl' },
+};
+
+/**
+ * `tone="current"` draws the ring in the surrounding text colour — here white on a
+ * primary fill, as inside a loading `Button`. The default `primary` arc would vanish
+ * against that fill.
+ */
+export const CurrentTone: Story = {
+  args: { size: 'sm', tone: 'current' },
+  decorators: [
+    (Story) => (
+      <div className="bg-primary text-white p-3 rounded-md">
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 /** With a message below. */

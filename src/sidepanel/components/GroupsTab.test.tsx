@@ -1726,7 +1726,10 @@ describe('Export list CSV', () => {
     expect(blobs[0].text).not.toContain('"OktaOne"');
 
     await uev.click(section('Group Type').getByRole('button', { name: 'Built-in' }));
-    expect(screen.getByRole('button', { name: 'Export list' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Export list' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });
 

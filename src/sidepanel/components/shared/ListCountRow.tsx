@@ -24,7 +24,9 @@
  *   `Select all` does not move under the pointer that just ticked a row.
  * - **`Select all` is disabled at its boundary, never omitted.** It is
  *   furniture, not a verb: a control that vanished when everything was taken
- *   would hand its position to whatever came next. Passing `selection` at all
+ *   would hand its position to whatever came next. Disabled here means
+ *   `aria-disabled` via `Button`'s `unavailableReason`, so it stays in the tab
+ *   order and its title is announced as the reason. Passing `selection` at all
  *   costs the row its full height immediately, so nothing grows on the first
  *   tick.
  * - **The boundary is stated, never inferred from two counts.** The rung passes
@@ -185,7 +187,10 @@ const ListCountRow: React.FC<ListCountRowProps> = ({
           variant="link"
           size="xs"
           onClick={selection.onSelectAll}
-          disabled={selection.boundary !== 'available'}
+          // Not `disabled`: the reason must be reachable by Tab, not only by pointer.
+          {...(selection.boundary !== 'available'
+            ? { unavailableReason: selection.selectAllTitle }
+            : {})}
           title={selection.selectAllTitle}
         >
           Select all

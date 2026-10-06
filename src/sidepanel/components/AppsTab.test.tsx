@@ -357,17 +357,19 @@ describe("AppsTab's selection controls", () => {
     // Non-vacuity: it is live before the selection, so the disabled state below
     // is the boundary and not the control's resting state.
     expect(selectAll()).toBeEnabled();
+    expect(selectAll()).not.toHaveAttribute('aria-disabled');
     expect(screen.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
 
     await user.click(selectAll());
     expect(checkbox('Salesforce')).toBeChecked();
     expect(checkbox('Workday HR')).toBeChecked();
-    await waitFor(() => expect(selectAll()).toBeDisabled());
+    await waitFor(() => expect(selectAll()).toHaveAttribute('aria-disabled', 'true'));
 
     await user.click(screen.getByRole('button', { name: 'Deselect all' }));
     expect(checkbox('Salesforce')).not.toBeChecked();
     expect(checkbox('Workday HR')).not.toBeChecked();
     expect(selectAll()).toBeEnabled();
+    expect(selectAll()).not.toHaveAttribute('aria-disabled');
   });
 
   it('states the counts once, above the rows', async () => {

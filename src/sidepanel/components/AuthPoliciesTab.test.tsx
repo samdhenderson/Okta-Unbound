@@ -339,17 +339,19 @@ describe("AuthPoliciesTab's selection controls", () => {
     // Non-vacuity: live before the selection, so the disabled state below is the
     // boundary rather than the control's resting state.
     expect(selectAll()).toBeEnabled();
+    expect(selectAll()).not.toHaveAttribute('aria-disabled');
     expect(screen.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
 
     await user.click(selectAll());
     expect(checkbox('Any two factors')).toBeChecked();
     expect(checkbox('Default Policy')).toBeChecked();
-    await waitFor(() => expect(selectAll()).toBeDisabled());
+    await waitFor(() => expect(selectAll()).toHaveAttribute('aria-disabled', 'true'));
 
     await user.click(screen.getByRole('button', { name: 'Deselect all' }));
     expect(checkbox('Any two factors')).not.toBeChecked();
     expect(checkbox('Default Policy')).not.toBeChecked();
     expect(selectAll()).toBeEnabled();
+    expect(selectAll()).not.toHaveAttribute('aria-disabled');
   });
 
   it('states the counts once, above the rows', async () => {

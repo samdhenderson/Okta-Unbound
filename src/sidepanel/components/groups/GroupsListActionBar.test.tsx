@@ -149,7 +149,7 @@ describe('a disabled control says why', () => {
     render(bar(0, 0));
 
     const exportList = screen.getByRole('button', { name: 'Export list' });
-    expect(exportList).toBeDisabled();
+    expect(exportList).toHaveAttribute('aria-disabled', 'true');
     expect(exportList).toHaveAccessibleDescription(
       'No groups match the current filter, so there is nothing to export',
     );

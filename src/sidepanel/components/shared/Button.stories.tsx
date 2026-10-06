@@ -104,6 +104,63 @@ export const Loading: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Add group' }));
     await expect(args.onClick).not.toHaveBeenCalled();
+    // The spinner is decorative: it neither renames the button nor adds a live region.
+    await expect(canvas.queryByRole('status')).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * `unavailableReason` stands the button down as `aria-disabled` rather than natively
+ * `disabled`: Tab still lands on it, the sentence is its accessible description, and
+ * the click is suppressed. For a control that must say why it is unavailable.
+ */
+export const UnavailableWithReason: Story = {
+  args: {
+    variant: 'primary',
+    unavailableReason: 'No groups match the current filter, so there is nothing to export',
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Add group' });
+
+    // Reachable by Tab, which a native `disabled` button is not.
+    await userEvent.tab();
+    await expect(button).toHaveFocus();
+
+    // And it says why, to assistive tech.
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    await expect(button).toHaveAccessibleDescription(
+      'No groups match the current filter, so there is nothing to export',
+    );
+
+    // Focusable, not operable: neither a click nor the keyboard fires the handler.
+    await userEvent.click(button);
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onClick).not.toHaveBeenCalled();
+  },
+};
+
+/** A stood-down submit button submits nothing: `aria-disabled` alone would not stop the form. */
+export const UnavailableSubmit: Story = {
+  args: { variant: 'primary', type: 'submit', unavailableReason: 'Nothing to save yet' },
+  render: (args) => {
+    const onSubmit = args.onClick;
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit?.();
+        }}
+      >
+        <Button {...args} onClick={undefined} />
+      </form>
+    );
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Add group' });
+    await userEvent.click(button);
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onClick).not.toHaveBeenCalled();
   },
 };
 

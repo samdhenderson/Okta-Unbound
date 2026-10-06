@@ -51,6 +51,12 @@ export interface ActionDescriptor {
   variant?: ButtonVariant;
   onClick: () => void;
   disabled?: boolean;
+  /**
+   * Why the verb is unavailable, as one sentence. Stands the button down as
+   * `aria-disabled` — focusable, announced, click suppressed — instead of the
+   * natively `disabled` form a keyboard user cannot reach. See `Button`.
+   */
+  unavailableReason?: string;
   loading?: boolean;
   /** Native tooltip. Use it for the *why*, never to restate the label. */
   title?: string;
@@ -191,6 +197,9 @@ const Action: React.FC<{
       {...(compact || !action.icon ? {} : { icon: action.icon })}
       onClick={action.onClick}
       disabled={action.disabled ?? false}
+      {...(action.unavailableReason !== undefined
+        ? { unavailableReason: action.unavailableReason }
+        : {})}
       loading={action.loading ?? false}
       {...(action.title ? { title: action.title } : {})}
     >

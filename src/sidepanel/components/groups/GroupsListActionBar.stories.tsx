@@ -164,13 +164,19 @@ export const ExportListIsTheRungsPrimary: Story = {
  */
 export const NoFilteredGroups: Story = {
   args: { filteredCount: 0 },
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
 
     const exportList = canvas.getByRole('button', { name: 'Export list' });
-    await expect(exportList).toBeDisabled();
+    await expect(exportList).toHaveAttribute('aria-disabled', 'true');
     await expect(exportList).toHaveAccessibleDescription(
       'No groups match the current filter, so there is nothing to export',
     );
+
+    // Reachable by Tab, and the click does not fire.
+    await userEvent.tab();
+    await expect(exportList).toHaveFocus();
+    await userEvent.click(exportList);
+    await expect(args.onExportGroupsList).not.toHaveBeenCalled();
   },
 };

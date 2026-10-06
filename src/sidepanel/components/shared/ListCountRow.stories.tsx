@@ -141,7 +141,7 @@ export const SomeSelected: Story = {
 };
 
 /**
- * Everything ticked. `Select all` is **disabled, not omitted**: a control that
+ * Everything ticked. `Select all` is **unavailable, not omitted**: a control that
  * vanished at its boundary would hand position two to whatever came next. Its
  * description says which boundary it is sitting on.
  */
@@ -160,10 +160,18 @@ export const AllSelected: Story = {
     await expect(labels(canvasElement)).toEqual(['Deselect all', 'Select all']);
 
     const selectAll = canvas.getByRole('button', { name: 'Select all' });
-    await expect(selectAll).toBeDisabled();
+    await expect(selectAll).toHaveAttribute('aria-disabled', 'true');
     await expect(selectAll).toHaveAccessibleDescription(
       'All 42 groups matching the current filters are already selected',
     );
+
+    // Reachable by Tab (Deselect all is first, Select all second), and a click
+    // does not fire the handler.
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(selectAll).toHaveFocus();
+    await userEvent.click(selectAll);
+    await expect(selection.onSelectAll).not.toHaveBeenCalled();
     await expect(canvas.getByRole('button', { name: 'Deselect all' })).toBeEnabled();
   },
 };
@@ -189,7 +197,7 @@ export const NoneSelectable: Story = {
   play: async ({ canvasElement }) => {
     const selectAll = within(canvasElement).getByRole('button', { name: 'Select all' });
 
-    await expect(selectAll).toBeDisabled();
+    await expect(selectAll).toHaveAttribute('aria-disabled', 'true');
     await expect(selectAll).toHaveAccessibleDescription('No groups match the current filters');
   },
 };

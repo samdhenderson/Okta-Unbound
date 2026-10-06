@@ -83,8 +83,8 @@ interface GroupsListActionBarProps {
  * Selection-scoped verbs are **omitted** below their threshold rather than
  * shipped disabled. *Export list* is the one deliberate exception: it acts on
  * the filter, so at zero rows it is a wired verb with an empty result, and it
- * carries the reason in its `title`, which is the button's accessible
- * description.
+ * carries the reason as `unavailableReason`: `aria-disabled`, so Tab still lands
+ * on it and the reason is announced.
  *
  * @example
  * ```tsx
@@ -119,7 +119,9 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
       icon: 'download',
       variant: 'primary',
       onClick: onExportGroupsList,
-      disabled: filteredCount === 0,
+      ...(filteredCount === 0
+        ? { unavailableReason: 'No groups match the current filter, so there is nothing to export' }
+        : {}),
       title:
         filteredCount === 0
           ? 'No groups match the current filter, so there is nothing to export'
