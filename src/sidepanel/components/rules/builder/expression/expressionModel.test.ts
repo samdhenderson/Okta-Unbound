@@ -19,7 +19,7 @@ describe('unsetNoteOf', () => {
     ['user.isContractor != true', 'matches-unset'],
     ['user.isContractor != false', 'matches-unset'],
     ['user.isContractor == false', 'misses-unset'],
-    ['!user.isContractor', 'unset-unverified'],
+    ['!user.isContractor', 'errors-unset'],
     ['user.isContractor == true', undefined],
     ['user.isContractor', undefined],
     ['user.department != "Sales"', undefined],

@@ -119,9 +119,13 @@ export type RuleExprValue = ExprValue;
  * - `operand-type` — allow-listed grammar, but an operand's runtime type is
  *   outside what the operator or function accepts (`user.department > 5`,
  *   `String.startsWith(user.employeeNumber, "4")`, an object-valued attribute).
- * - `negation-operand-type` — `!` applied to an operand that resolved to something
- *   other than a boolean (`!user.department`, `!user.costCenter` on a user with no
- *   value). Okta does not document what `!` does with one, so no verdict is given.
+ * - `negation-operand-type` — `!` applied to a string, number or list
+ *   (`!user.department`). SpEL converts or throws and Okta does not say which, so
+ *   no verdict is given.
+ * - `negated-null` — `!` applied to a user's missing value (`!user.costCenter` on a
+ *   user with none). SpEL's `!` throws on `null`; Okta reports nothing and does not
+ *   match the user (ADR-0004 §4). This is a **verdict**, not a decline: it is the
+ *   clause-level reason, and the rule as a whole resolves `no-match`.
  * - `field-not-fetched` —`user.<attribute>` names a **top-level** Okta user field
  *   ({@link USER_TOP_LEVEL_FIELDS}) that this response did not carry: a fact about
  *   our request, never about the org, so it declines. An attribute absent from the
@@ -151,6 +155,7 @@ export type RuleUnevaluableReason =
   | 'unsupported-node'
   | 'operand-type'
   | 'negation-operand-type'
+  | 'negated-null'
   | 'field-not-fetched'
   | 'not-a-boolean'
   | 'index-out-of-range'
@@ -229,6 +234,14 @@ interface GrammarWalkOptions {
  */
 const UNRESOLVED: unique symbol = Symbol('unresolved');
 type Unresolved = typeof UNRESOLVED;
+
+/**
+ * Thrown by the walk where SpEL's own evaluation throws (`!` over `null`), and
+ * caught where the walk ends or where an unresolved sibling makes the outcome
+ * unknowable. Not `false` and not `UNRESOLVED`: a throw ends the whole
+ * expression, so a later `|| true` cannot rescue it (ADR-0004 §4).
+ */
+const THROWN: unique symbol = Symbol('thrown');
 
 /** Result of evaluating a node: a concrete value, or {@link UNRESOLVED}. */
 type EvalResult = ExprValue | Unresolved;
@@ -1088,6 +1101,19 @@ function resolveMember(node: jsep.MemberExpression, options: EvaluationWalkOptio
   return null;
 }
 
+/**
+ * Run a walk that may throw ({@link THROWN}); when `tolerate`, a throw becomes
+ * {@link UNRESOLVED} — the walk may never have reached it.
+ */
+function tolerateThrow(walk: () => EvalResult, tolerate: boolean): EvalResult {
+  try {
+    return walk();
+  } catch (thrown) {
+    if (tolerate && thrown === THROWN) return UNRESOLVED;
+    throw thrown;
+  }
+}
+
 /** Three-valued conjunction: `false` wins over unresolved, unresolved wins over `true`. */
 function evaluateAnd(left: EvalResult, right: EvalResult): EvalResult {
   const a = truthiness(left);
@@ -1143,10 +1169,18 @@ function evaluateRelational(
 function evaluateBinary(node: jsep.BinaryExpression, options: EvaluationWalkOptions): EvalResult {
   const { operator } = node;
   const left = evaluateNode(node.left, options);
+  const isAnd = AND_OPERATORS.has(operator);
+  if (isAnd || OR_OPERATORS.has(operator)) {
+    // SpEL reads left to right and stops once the left side decides, so a right
+    // side that would throw is never reached then.
+    const decided = truthiness(left);
+    if (decided === !isAnd) return decided;
+    // An unresolved left may or may not have stopped the walk, so a right side
+    // that throws leaves the answer unknown.
+    const right = tolerateThrow(() => evaluateNode(node.right, options), isUnresolved(decided));
+    return isAnd ? evaluateAnd(left, right) : evaluateOr(left, right);
+  }
   const right = evaluateNode(node.right, options);
-
-  if (AND_OPERATORS.has(operator)) return evaluateAnd(left, right);
-  if (OR_OPERATORS.has(operator)) return evaluateOr(left, right);
 
   // Comparison operators cannot answer anything about an unresolved operand.
   if (isUnresolved(left) || isUnresolved(right)) return UNRESOLVED;
@@ -1287,8 +1321,9 @@ function evaluateConditional(
   if (!isUnresolved(test)) {
     return evaluateNode(test ? node.consequent : node.alternate, options);
   }
-  const consequent = evaluateNode(node.consequent, options);
-  const alternate = evaluateNode(node.alternate, options);
+  // The test is unknown, so a branch the walk may never have taken cannot throw it.
+  const consequent = tolerateThrow(() => evaluateNode(node.consequent, options), true);
+  const alternate = tolerateThrow(() => evaluateNode(node.alternate, options), true);
   if (isUnresolved(consequent) || isUnresolved(alternate)) return UNRESOLVED;
   return isSameValue(consequent, alternate) ? consequent : UNRESOLVED;
 }
@@ -1396,12 +1431,13 @@ function evaluateNode(node: jsep.Expression, options: EvaluationWalkOptions): Ev
       return giveUp('unsupported-operator', options);
     }
     if (!NEGATION_OPERATORS.has(node.operator)) return giveUp('unsupported-node', options);
-    // `!` negates a boolean and nothing else. SpEL converts any other operand
-    // (null, a string, a number, a list) to Boolean or throws, and what Okta
-    // then reports is undocumented, so the answer is withheld (D-188). An
-    // operand that already failed to resolve keeps the reason it was given.
+    // `!` negates a boolean. SpEL's `!` throws on `null` and Okta reports nothing,
+    // so the user is not matched (ADR-0004 §4); it converts or throws on a string,
+    // number or list and Okta does not say which, so those are withheld (D-188).
+    // An operand that already failed to resolve keeps the reason it was given.
     const argument = evaluateNode(node.argument, options);
     if (isUnresolved(argument)) return UNRESOLVED;
+    if (argument === null) throw THROWN;
     if (typeof argument !== 'boolean') return giveUp('negation-operand-type', options);
     return !argument;
   }
@@ -1418,10 +1454,14 @@ function evaluateNode(node: jsep.Expression, options: EvaluationWalkOptions): Ev
  * {@link canEvaluateAst} gate can parse once and share the tree. Read-only: the
  * node may come from {@link parseCache}.
  */
-function evaluateAst(ast: jsep.Expression, options: EvaluationWalkOptions): EvalResult {
+function evaluateAst(
+  ast: jsep.Expression,
+  options: EvaluationWalkOptions,
+): EvalResult | typeof THROWN {
   try {
     return evaluateNode(ast, options);
-  } catch {
+  } catch (thrown) {
+    if (thrown === THROWN) return THROWN;
     // Defensive: a pathologically nested expression can exhaust the stack.
     return giveUpLogged('walk-failed', options);
   }
@@ -1484,6 +1524,8 @@ export function tryEvaluateRuleExpression(
   // understand, whatever it reduced to. Collapsing the two gates would turn
   // those into `no-match`, which membership attribution reads as a manual add.
   const result = evaluateAst(ast, { user, groups });
+  // A throw is Okta evaluating to an error: it reports nothing and does not match.
+  if (result === THROWN) return 'no-match';
   if (typeof result !== 'boolean') return 'unevaluable';
   return result ? 'match' : 'no-match';
 }
@@ -1710,6 +1752,7 @@ export function evaluateRuleNode(
       reasonCode ??= reason;
     },
   });
+  if (result === THROWN) return { resolved: false, reasonCode: 'negated-null' };
   return isUnresolved(result)
     ? { resolved: false, reasonCode: reasonCode ?? 'operand-type' }
     : { resolved: true, value: result };
@@ -1751,6 +1794,8 @@ export function evaluateParsedRule(
 
   const evaluation = evaluateRuleNode(ast, options);
   if (!evaluation.resolved) {
+    // Only a throw yields this code, and a throw is a verdict (ADR-0004 §4).
+    if (evaluation.reasonCode === 'negated-null') return { outcome: 'no-match' };
     return { outcome: 'unevaluable', reasonCode: evaluation.reasonCode };
   }
   if (typeof evaluation.value !== 'boolean') {

@@ -213,10 +213,12 @@ describe('RuleBuilderView — visual mode', () => {
     expect(screen.getByText('Also matches users where this is not set.')).toBeInTheDocument();
   });
 
-  it('names the unverified result of a negated boolean attribute on unset users', () => {
+  it('says Okta cannot evaluate a negated boolean attribute on unset users, so does not match them', () => {
     render(<Harness source={'!user.isContractor'} />);
     expect(
-      screen.getByText('Okta’s result for users where this is not set is not verified.'),
+      screen.getByText(
+        'Okta can’t evaluate this for users where this is not set, so it does not match them.',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText('Also matches users where this is not set.')).toBeNull();
   });

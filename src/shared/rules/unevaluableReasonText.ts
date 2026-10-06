@@ -34,7 +34,9 @@ export const UNEVALUABLE_REASON_TEXT: Record<RuleUnevaluableReason, string> = {
   'unsupported-node': 'Uses a form of expression this panel cannot evaluate.',
   'operand-type': "A value's type does not fit the comparison, so no verdict was reached.",
   'negation-operand-type':
-    'Negates a value that is not true or false; Okta does not document what ! does with one, so no verdict is given.',
+    'Negates text, a number or a list; Okta does not document what ! does with one, so no verdict is given.',
+  'negated-null':
+    'Negates a value this user does not have. Okta cannot evaluate that, reports nothing, and does not match the user.',
   'field-not-fetched':
     'Reads an Okta account field this panel did not load for this user, so the check was not run.',
   'not-a-boolean': 'Does not resolve to true or false on its own.',

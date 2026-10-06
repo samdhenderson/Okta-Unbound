@@ -129,6 +129,30 @@ value_ (`String.len(null)` → `0`?), which is the guess 0001 §3 exists to stop
 predicate/value split is the line: a predicate asks a question `null` can answer, a
 value-returner asks for data `null` does not have.
 
+### 4. `!` over `null` throws, and Okta matches no one on a throw
+
+SpEL's `!` converts its operand to a Boolean and throws on `null`
+([`OperatorNot`][spel-not]); it does not read `null` as false. Sam observed on a live
+org (2026-10-06) that Okta reports nothing for such a rule and does not match the
+user. So `!user.x` for a user with no `x` is an evaluation error, and an error is a
+verdict: **no match**, not `unevaluable`.
+
+A throw is not `false`, so it does not compose like one. The walk reads `&&` and `||`
+left to right and stops once the left side decides, as SpEL does: `!user.x || true`
+throws and matches no one, while `true || !user.x` matches. An unresolved left side
+meeting a right side that throws stays `unevaluable`, because the walk may never have
+reached the right. The clause that throws carries the reason code `negated-null`.
+
+Only `null` is decided. A string, number or list under `!` still withholds as
+`negation-operand-type`: SpEL converts some strings and throws on others, and nothing
+says which Okta does. The `||`/`&&` short-circuit order is SpEL's; no Okta page says it
+differs.
+
+**Consequence for the builder:** reordering rows in an `||` or `&&` group can change a
+verdict when a row negates a value a user may not have. The sentence lens's
+move-keeps-the-verdict property holds for every corpus rule, and none of them negates a
+missing value inside a connective.
+
 ## Consequences
 
 **Rules that previously said nothing now say something, in both directions.** Under §3,
@@ -158,3 +182,4 @@ corrections belong to those records, not this one.
 
 [blank-vs-null]: https://support.okta.com/help/s/article/blank-and-null-attributes-values?language=en_US
 [okta-el]: https://developer.okta.com/docs/reference/okta-expression-language/
+[spel-not]: https://github.com/spring-projects/spring-framework/blob/main/spring-expression/src/main/java/org/springframework/expression/spel/ast/OperatorNot.java

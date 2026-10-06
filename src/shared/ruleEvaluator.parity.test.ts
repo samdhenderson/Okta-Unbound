@@ -238,6 +238,11 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
     expression: '!user.department',
     expected: 'unevaluable',
   },
+  {
+    name: '! over a missing value throws in Okta, which does not match the user (ADR-0004 §4)',
+    expression: '!user.costCenter',
+    expected: 'no-match',
+  },
 
   // --- Okta word-form operators --------------------------------------------
   {

@@ -437,10 +437,53 @@ describe('supported subset', () => {
     expect(tryEvaluateRuleExpression('user.department > 5', user)).toBe('unevaluable');
   });
 
-  describe('negation answers only over a boolean (D-188)', () => {
+  describe('negation over a missing value throws, and a non-boolean is withheld (D-188, ADR-0004 §4)', () => {
     it.each([
       ['an absent attribute (null)', '!user.costCenter'],
       ['a present null attribute', '!user.notes'],
+    ])(
+      'does not match the user for ! over %s, and names the clause negated-null',
+      (_n, expression) => {
+        expect(tryEvaluateRuleExpressionDetailed(expression, user)).toEqual({
+          outcome: 'no-match',
+        });
+        const parsed = parseRuleExpression(expression);
+        if (!parsed.ok) throw new Error('fixture does not parse');
+        expect(evaluateRuleNode(parsed.ast, { user })).toEqual({
+          resolved: false,
+          reasonCode: 'negated-null',
+        });
+      },
+    );
+
+    it.each([
+      [
+        'a throw on the left is not rescued by a true right side',
+        '!user.costCenter || true',
+        'no-match',
+      ],
+      ['a throw on the left ends an &&', '!user.costCenter && true', 'no-match'],
+      ['a true left side stops an || before the throw', 'true || !user.costCenter', 'match'],
+      ['a false left side stops an && before the throw', 'false && !user.costCenter', 'no-match'],
+      ['a throw on the right of a reached ||', 'false || !user.costCenter', 'no-match'],
+      ['a throw inside a negated group', '!(!user.costCenter)', 'no-match'],
+      ['a throw in a ternary test', '!user.costCenter ? true : true', 'no-match'],
+      ['a throw in a ternary branch that is taken', 'true ? !user.costCenter : true', 'no-match'],
+      ['a throw in a branch that is not taken', 'true ? true : !user.costCenter', 'match'],
+    ])('%s', (_n, expression, expected) => {
+      expect(tryEvaluateRuleExpression(expression, user)).toBe(expected);
+    });
+
+    it('leaves the answer unknown when an unresolved left side meets a right side that throws', () => {
+      expect(tryEvaluateRuleExpression('user.department > 5 && !user.costCenter', user)).toBe(
+        'unevaluable',
+      );
+      expect(tryEvaluateRuleExpression('user.department > 5 || !user.costCenter', user)).toBe(
+        'unevaluable',
+      );
+    });
+
+    it.each([
       ['a string', '!user.department'],
       ['a number', '!user.employeeNumber'],
       ['a list', '!user.roles'],

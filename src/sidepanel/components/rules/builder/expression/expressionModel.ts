@@ -41,15 +41,14 @@ export function isMembershipCall(call: CallNode): boolean {
 /**
  * The unset-attribute note a block carries: a comparison of an attribute with a
  * boolean literal (`!=` either way matches an unset attribute; `== false`
- * misses it), or a negated bare attribute, whose result on an unset value Okta
- * has not been observed to give.
+ * misses it), or a negated bare attribute, which Okta cannot evaluate on an
+ * unset value and so does not match.
  *
  * @param node - A block's node.
  * @returns The note's code, or `undefined` when its reading needs none.
  */
 export function unsetNoteOf(node: TreeNode): UnsetNoteCode | undefined {
-  if (node.kind === 'not')
-    return node.operand.kind === 'attribute' ? 'unset-unverified' : undefined;
+  if (node.kind === 'not') return node.operand.kind === 'attribute' ? 'errors-unset' : undefined;
   if (node.kind !== 'compare') return undefined;
   const pair =
     node.left.kind === 'attribute' && node.right.kind === 'literal'

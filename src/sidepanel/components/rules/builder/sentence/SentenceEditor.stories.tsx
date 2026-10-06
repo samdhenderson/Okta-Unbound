@@ -392,7 +392,9 @@ export const NoneOfOneAttribute: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      canvas.getByText('Okta’s result for users where this is not set is not verified.'),
+      canvas.getByText(
+        'Okta can’t evaluate this for users where this is not set, so it does not match them.',
+      ),
     ).toBeInTheDocument();
   },
 };

@@ -293,16 +293,17 @@ export function slotKindLabel(kind: SlotKind, expected: CatalogValueType): strin
 /**
  * What a comparison with a boolean says about a user with no value for the
  * attribute: an absent attribute is `null` (ADR-0004), and `==`/`!=` are
- * null-safe. What `!` does with `null` in Okta is not established (DEBT D-188),
- * so that block names the absence instead of an answer.
+ * null-safe. `!` over `null` throws in SpEL and Okta reports nothing, so the
+ * user is not matched (ADR-0004 §4).
  */
-export type UnsetNoteCode = 'matches-unset' | 'misses-unset' | 'unset-unverified';
+export type UnsetNoteCode = 'matches-unset' | 'misses-unset' | 'errors-unset';
 
 /** Unset-attribute note → the line under the block. */
 export const UNSET_NOTE: Record<UnsetNoteCode, string> = {
   'matches-unset': 'Also matches users where this is not set.',
   'misses-unset': 'Does not match users where this is not set.',
-  'unset-unverified': 'Okta’s result for users where this is not set is not verified.',
+  'errors-unset':
+    'Okta can’t evaluate this for users where this is not set, so it does not match them.',
 };
 
 /** Move direction → the word a part's move control ends in (**Move Part 2 earlier**). */
