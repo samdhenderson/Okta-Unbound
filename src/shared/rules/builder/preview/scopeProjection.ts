@@ -22,6 +22,7 @@ import type jsep from 'jsep';
 import { USER_TOP_LEVEL_FIELDS } from '../../../ruleEvaluator';
 import type { OktaUser } from '../../../types';
 import { attributeNameOf, childExpressions } from '../../clauseShape';
+import { userTypeIdOf } from './stepDown';
 
 /**
  * The profile fields a projected member always keeps: the four `OktaUser`
@@ -109,5 +110,13 @@ export function heldMember(user: OktaUser, kept: ReadonlySet<string> | null): Ok
     kept === null
       ? { ...user.profile }
       : Object.fromEntries(Object.entries(user.profile).filter(([name]) => kept.has(name)));
-  return { ...top, id: user.id, status: user.status, profile } as OktaUser;
+  // The type's id is one short string, kept in both modes for the custom-type count.
+  const typeId = userTypeIdOf(user);
+  return {
+    ...top,
+    id: user.id,
+    status: user.status,
+    ...(typeId !== undefined && { type: { id: typeId } }),
+    profile,
+  } as OktaUser;
 }

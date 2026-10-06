@@ -19,9 +19,9 @@
  * the evaluator calls those users `unevaluable`, which the step-down withholds
  * on.
  *
- * `userTypeId` is left absent: the validated user (`oktaUserSchema`) does not
- * carry `type`, so the step-down's custom-type row withholds as
- * `user-type-not-read` rather than guessing.
+ * Each row carries the user's `type.id` when the read kept one
+ * (`userTypeIdOf`); a user without it leaves the step-down's custom-type row
+ * withheld as `member-user-type-not-read` rather than guessing.
  *
  * Pure: no I/O, no logging. Users are tenant PII.
  */
@@ -36,7 +36,7 @@ import {
   childExpressions,
   GROUP_MATCH_BY_FUNCTION,
 } from '../../clauseShape';
-import type { PreviewRow } from './stepDown';
+import { userTypeIdOf, type PreviewRow } from './stepDown';
 
 /**
  * The rosters of groups a condition references: group id → the ids of **every**
@@ -69,6 +69,25 @@ export function referencedGroupIds(ast: jsep.Expression): readonly string[] | nu
     stack.push(...childExpressions(node));
   }
   return [...ids];
+}
+
+/**
+ * The group ids a scoped walk must read the rosters of for this condition: the
+ * literal ids it names, other than the scope group (whose roster is the walk
+ * itself) and any group whose whole roster is already `held`. Empty when the
+ * condition's group functions cannot be answered from id rosters at all
+ * ({@link referencedGroupIds} is `null`), because no roster would be used.
+ *
+ * @param ast - The parsed condition.
+ * @param scopeGroupId - The group the walk is scoped to.
+ * @param held - The whole rosters already in hand.
+ */
+export function rosterIdsToRead(
+  ast: jsep.Expression,
+  scopeGroupId: string,
+  held: GroupRosters,
+): readonly string[] {
+  return (referencedGroupIds(ast) ?? []).filter((id) => id !== scopeGroupId && !held.has(id));
 }
 
 /**
@@ -106,8 +125,12 @@ export function evaluatePopulation(
   groupRosters?: GroupRosters,
 ): PreviewRow[] {
   const groupsOf = groupListFor(ast, groupRosters);
-  return users.map((user) => ({
-    user,
-    result: evaluateParsedRule(ast, groupsOf ? { user, groups: groupsOf(user.id) } : { user }),
-  }));
+  return users.map((user) => {
+    const userTypeId = userTypeIdOf(user);
+    return {
+      user,
+      result: evaluateParsedRule(ast, groupsOf ? { user, groups: groupsOf(user.id) } : { user }),
+      ...(userTypeId !== undefined && { userTypeId }),
+    };
+  });
 }

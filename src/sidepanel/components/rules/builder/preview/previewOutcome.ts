@@ -28,6 +28,7 @@ import {
   type StepDown,
   type StepDownWithheldReason,
   type UnevaluableTally,
+  type UserTypeWithheldReason,
 } from '../../../../../shared/rules/builder/preview/stepDown';
 import {
   CHANGED_SAMPLE_SIZE,
@@ -49,6 +50,7 @@ export type PreviewOrigin = RulePreviewSource | 'group-scope';
 /** Why a step-down count is not stated. A code; the sentence is copy. */
 export type CountWithheldReason =
   | StepDownWithheldReason
+  | UserTypeWithheldReason
   | 'exclusions-not-read'
   /** A group name matched more groups than the preview reads, so none of their members was read. */
   | 'group-names-over-cap';
@@ -56,6 +58,7 @@ export type CountWithheldReason =
 /** Why a per-group tile is not stated. */
 export type TileWithheldReason =
   | GainLoseWithheldReason
+  | UserTypeWithheldReason
   | 'exclusions-not-read'
   | 'group-names-over-cap'
   /** A group-scoped preview holds no roster for this target group. */
@@ -256,6 +259,8 @@ export interface ScopeOutcomeInput {
   readonly rule: FormattedRule | null;
   /** The facts the step-down rests on. */
   readonly facts: RuleConditionFacts;
+  /** The org's default user type id, or `null`/absent when it was not read. */
+  readonly defaultUserTypeId?: string | null;
 }
 
 /**
@@ -276,6 +281,7 @@ export function outcomeFromScope({
   rosters,
   rule,
   facts,
+  defaultUserTypeId = null,
 }: ScopeOutcomeInput): PreviewOutcome {
   const candidatesComplete = held.stop === 'finished';
   const excludedGroups = rule?.excludedGroupIds ?? [];
@@ -296,7 +302,7 @@ export function outcomeFromScope({
     complete: candidatesComplete && exclusionsComplete,
     statusScope: facts.defaultStatusScope.state,
     excludedUserIds,
-    defaultUserTypeId: null,
+    defaultUserTypeId,
   });
   const steps = shownStepDown(raw, coverage);
   const sample: MembershipChange[] = [];

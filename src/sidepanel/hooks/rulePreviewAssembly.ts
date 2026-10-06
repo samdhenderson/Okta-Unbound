@@ -28,6 +28,7 @@ import {
   type GainLose,
   type PreviewRow,
   type StepDown,
+  userTypeIdOf,
 } from '../../shared/rules/builder/preview/stepDown';
 import {
   changedSample,
@@ -292,6 +293,12 @@ function contextOf(
   return { members, names };
 }
 
+/** A row's `userTypeId` entry when the user's type was read, else nothing. */
+const typeIdOf = (user: OktaUser) => {
+  const userTypeId = userTypeIdOf(user);
+  return userTypeId === undefined ? {} : { userTypeId };
+};
+
 /** Turn the reads into the preview. Pure apart from its inputs. */
 export function assemble(
   plan: PreviewPlan,
@@ -299,6 +306,7 @@ export function assemble(
   reads: RulePreviewReads,
   rule: FormattedRule | null,
   facts: RuleConditionFacts,
+  defaultUserTypeId: string | null = null,
 ): RulePreviewResult {
   const { users: candidates, complete } = candidatesOf(plan, reads);
   const groupNamesOverCap = (plan.reads.groupNameSearches ?? []).some(
@@ -316,6 +324,7 @@ export function assemble(
         ? { user, groups: groupContextFor(user.id, context.members, context.names) }
         : { user },
     ),
+    ...typeIdOf(user),
   }));
 
   // Exclusions: the rule's users, plus every member of its excluded groups.
@@ -333,8 +342,8 @@ export function assemble(
     complete: complete && exclusionsComplete,
     statusScope,
     excludedUserIds,
-    // Not read anywhere in this panel: the custom-type row is withheld.
-    defaultUserTypeId: null,
+    // The org's default user type, or `null` when it was not read (the row withholds).
+    defaultUserTypeId,
   });
 
   const editedRuleId = rule?.id ?? null;

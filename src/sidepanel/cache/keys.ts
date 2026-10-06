@@ -83,6 +83,17 @@ export const cacheKeys = {
   userSchema: (oktaOrigin?: string | null): EntityKey => ['userSchema', oktaOrigin ?? 'unknown'],
 
   /**
+   * The id of the org's default user type — the one type `GET /api/v1/meta/types/user`
+   * flags `default: true`. Org-wide, so scoped by origin. Held at {@link TTL_LONG}: the
+   * default type is set at org creation and does not change. The rule preview's
+   * custom-type count reads it.
+   */
+  defaultUserTypeId: (oktaOrigin?: string | null): EntityKey => [
+    'defaultUserTypeId',
+    oktaOrigin ?? 'unknown',
+  ],
+
+  /**
    * The ids of every group assigned to one application. Separate from
    * {@link cacheKeys.appAssignmentCounts} because the payloads differ, though both
    * come from a walk of `/api/v1/apps/{id}/groups`. Held at {@link TTL_LONG}: it

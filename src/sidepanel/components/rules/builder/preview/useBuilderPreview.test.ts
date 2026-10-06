@@ -75,6 +75,7 @@ vi.mock('../../../../hooks/useGroupScopedPreview', () => ({
     cancel: scope.cancel,
     clear: scope.clear,
     rosters: new Map(),
+    quoteFor: () => SCOPE_QUOTE,
     evaluate: (ast: jsep.Expression) => {
       if (scope.state.phase !== 'held') return null;
       const { held } = scope.state;

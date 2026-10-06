@@ -25,10 +25,11 @@
  * arithmetic is the pure preview core (`shared/rules/builder/preview`), joined
  * up in `rulePreviewAssembly`.
  *
- * **Withheld, by design, today:** the user-type info row (`customType`) — user
- * search rows are validated with `oktaUserSchema`, which does not keep `type`,
- * and the org's default user type is not read anywhere in this panel, so the
- * count is withheld as `user-type-not-read` rather than guessed.
+ * **The user-type info row (`customType`)** counts matches whose `type.id`
+ * (kept by `oktaUserSchema`) is not the org's default user type, which the caller
+ * reads once (`useDefaultUserTypeId`) and passes as `defaultUserTypeId`. Absent,
+ * or a match whose type was not kept, the count is withheld as `member-user-type-not-read`
+ * rather than guessed.
  *
  * Gated on `isActive` (tabs stay mounted): a run in flight stops at its next
  * page when the tab is hidden or the hook unmounts. Logs counts and outcome codes only:
@@ -120,6 +121,8 @@ export interface UseRulePreviewOptions {
   oktaOrigin?: string | null;
   /** The Okta behaviours the arithmetic rests on; a test or story varies one. */
   facts?: RuleConditionFacts;
+  /** The org's default user type id, or `null`/absent when it was not read. */
+  defaultUserTypeId?: string | null;
 }
 
 /** What {@link useRulePreview} returns. */
@@ -158,6 +161,7 @@ export function useRulePreview({
   targetTabId,
   oktaOrigin,
   facts = RULE_CONDITION_FACTS,
+  defaultUserTypeId = null,
 }: UseRulePreviewOptions): RulePreview {
   const { makeApiRequest, runOperation, getUserProfileSchema } = useOktaApi({
     targetTabId,
@@ -306,7 +310,7 @@ export function useRulePreview({
           setRunState(null);
           return;
         }
-        const result = assemble(current, tree, reads, edited, verdicts);
+        const result = assemble(current, tree, reads, edited, verdicts, defaultUserTypeId);
         log.info('Rule preview finished', {
           code: 'preview_done',
           source: result.source,
@@ -330,6 +334,7 @@ export function useRulePreview({
     retrySchema,
     transport,
     oktaOrigin,
+    defaultUserTypeId,
     plan,
     ast,
     rule,

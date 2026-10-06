@@ -11,6 +11,12 @@
  * whose last walk did not finish answers nothing: a miss in a partial walk is
  * not an absence.
  *
+ * **Once the reader has asked** (`usePreviewAppsRead`), a group's
+ * {@link GroupImpact.assignedApps} is every app assigned to it, read from
+ * `GET /api/v1/groups/{id}/apps`; {@link withAssignedApps} folds that in. Until
+ * then the Group Push list above is the free answer, and it is never presented as
+ * the whole list.
+ *
  * Pure: no I/O, no logging, no copy.
  */
 import type { GroupRuleStatus, OktaGroupRule } from '../../../../../shared/types';
@@ -43,6 +49,12 @@ export type ImpactList<T> =
 export interface GroupImpact {
   readonly groupId: string;
   readonly pushApps: ImpactList<ImpactApp>;
+  /**
+   * Every app assigned the group, once `GET /api/v1/groups/{id}/apps` has been read
+   * for it. Absent means not read, never "none": an empty array is a read that
+   * found no assignment.
+   */
+  readonly assignedApps?: readonly ImpactApp[];
   readonly otherRules: ImpactList<ImpactRule>;
 }
 
@@ -120,4 +132,25 @@ export function buildImpact(
 
   const { appGroupsWalkedAt: apps, rulesWalkedAt: rules } = snapshot;
   return { groups, snapshotAt: apps === null || rules === null ? null : Math.min(apps, rules) };
+}
+
+/**
+ * Fold the apps read per group into the impact. A group with no entry in `read`
+ * is left as it was (its Group Push list stays the answer for it).
+ *
+ * @param impact - The snapshot-built impact.
+ * @param read - Group id → every app assigned that group, for groups whose read finished.
+ */
+export function withAssignedApps(
+  impact: PreviewImpact,
+  read: ReadonlyMap<string, readonly ImpactApp[]>,
+): PreviewImpact {
+  if (read.size === 0) return impact;
+  return {
+    ...impact,
+    groups: impact.groups.map((group) => {
+      const apps = read.get(group.groupId);
+      return apps === undefined ? group : { ...group, assignedApps: apps };
+    }),
+  };
 }

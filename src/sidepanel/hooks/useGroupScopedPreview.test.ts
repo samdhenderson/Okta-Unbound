@@ -269,6 +269,72 @@ describe('useGroupScopedPreview', () => {
     expect(other.rows.every((row) => row.result.outcome === 'unevaluable')).toBe(true);
   });
 
+  it('decides a roster member of another named group as a match in a mixed group-or-attribute condition (I-064)', async () => {
+    const { request } = groupOf(4);
+    // OTHER_ID's roster is member 1 alone (Sales: the attribute side says no).
+    const serve = vi.fn(async (url: string) => {
+      if (url.startsWith(`/api/v1/groups/${OTHER_ID}/users`)) {
+        return { success: true, data: [rawUser(1)], headers: {} } as RequestResult;
+      }
+      return request(url);
+    });
+    const { result, runOperation } = setup(serve);
+    const mixed = ast(`isMemberOfGroup("${OTHER_ID}") OR user.department == "Engineering"`);
+    await act(() => result.current.pick(SALES));
+    await act(() => result.current.walk(mixed));
+
+    // One operation names the roster read beside the scope walk.
+    expect(runOperation).toHaveBeenCalledTimes(1);
+    expect(runOperation.mock.calls[0][1]).toHaveLength(2);
+    expect(
+      serve.mock.calls.filter(([url]) => url.startsWith(`/api/v1/groups/${OTHER_ID}/users`)),
+    ).toHaveLength(1);
+    const evaluation = result.current.evaluate(mixed);
+    if (evaluation?.kind !== 'rows') throw new Error('not rows');
+    expect(evaluation.rows.map((row) => row.result.outcome)).toEqual([
+      'match',
+      'match',
+      'match',
+      'no-match',
+    ]);
+    // Only a whole roster is kept, and it answers for its group.
+    expect(result.current.rosters.get(OTHER_ID)?.size).toBe(1);
+    // The quote names the extra read, and a held roster is not read twice.
+    expect(result.current.quoteFor(mixed).walks).toEqual([{ count: 1, kind: 'membership' }]);
+    expect(result.current.quoteFor(ast(`isMemberOfGroup("${GROUP_ID}")`)).walks).toEqual([
+      { count: 1, kind: 'membership' },
+    ]);
+  });
+
+  it('holds no roster for another group whose read failed, and leaves its clauses unevaluable (I-064)', async () => {
+    const { request } = groupOf(4);
+    const serve = vi.fn(async (url: string) => {
+      if (url.startsWith(`/api/v1/groups/${OTHER_ID}/users`)) {
+        return { success: false, error: 'boom' } as unknown as RequestResult;
+      }
+      return request(url);
+    });
+    const { result } = setup(serve);
+    const mixed = ast(`isMemberOfGroup("${OTHER_ID}") OR user.department == "Engineering"`);
+    await act(() => result.current.pick(SALES));
+    await act(() => result.current.walk(mixed));
+
+    expect(result.current.state.phase).toBe('held');
+    expect(result.current.rosters.has(OTHER_ID)).toBe(false);
+    const evaluation = result.current.evaluate(mixed);
+    if (evaluation?.kind !== 'rows') throw new Error('not rows');
+    expect(evaluation.rows.some((row) => row.result.outcome === 'unevaluable')).toBe(true);
+  });
+
+  it('quotes one membership walk more for each other literal group id not yet held (I-064)', async () => {
+    const { request } = groupOf(4);
+    const { result } = setup(request);
+    await act(() => result.current.pick(SALES));
+    const mixed = ast(`isMemberOfGroup("${OTHER_ID}") OR user.department == "Engineering"`);
+    expect(result.current.quoteFor(mixed).walks).toEqual([{ count: 2, kind: 'membership' }]);
+    expect(result.current.quoteFor(ENG).walks).toEqual([{ count: 1, kind: 'membership' }]);
+  });
+
   it('projects a large group to what the condition reads, and asks for a re-read on an edit that reads more', async () => {
     const { request } = groupOf(3, FULL_PROFILE_CEILING + 1);
     const { result } = setup(request);

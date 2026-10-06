@@ -35,6 +35,15 @@
  * A group above that cap is refused before its walk, and a walk that passes its
  * mode's ceiling (the group grew since its count was read) stops as `capped`.
  *
+ * **Other groups the condition names.** A condition may name literal group ids
+ * other than the scope group (`isMemberOfGroup("00g…") OR user.department == …`).
+ * Those clauses can only be decided from that group's whole roster, so the same
+ * `runOperation` also reads `GET /api/v1/groups/{id}/users` for each such group
+ * not already held (ids only, nothing else kept; {@link MAX_SCOPED_MEMBERS} is its
+ * ceiling, and a roster that does not finish is dropped, never held partial).
+ * {@link UseGroupScopedPreviewResult.quoteFor} names those extra walks in the
+ * quote before the walk is pressed.
+ *
  * **Reuse.** One walk per group per builder session: re-picking a group whose
  * walk finished reads nothing. Every finished walk is a whole roster, so each
  * answers membership clauses about its group (`rosters`), and the scope group's
@@ -58,6 +67,7 @@ import { oktaIdKind } from '../../shared/utils/oktaId';
 import { OperationCancelledError } from '../../shared/scheduler/cancellation';
 import {
   evaluatePopulation,
+  rosterIdsToRead,
   type GroupRosters,
 } from '../../shared/rules/builder/preview/evaluatePopulation';
 import {
@@ -78,12 +88,18 @@ export const FULL_PROFILE_CEILING = 10_000;
 /** The most members held at all, projected. See the module note for the measurement. */
 export const MAX_SCOPED_MEMBERS = 100_000;
 
-/** What a walk spends: one walk of the group's members, named (ADR-0007). */
-export const GROUP_SCOPE_QUOTE: VerbCost = {
-  requests: 0,
-  walks: [{ count: 1, kind: 'membership' }],
-  writes: 0,
-};
+/** What a walk of the scope group alone spends: one walk of its members, named (ADR-0007). */
+export const GROUP_SCOPE_QUOTE: VerbCost = groupScopeQuote(0);
+
+/**
+ * What a walk spends: one membership walk of the scope group, plus one of each
+ * other literal group the condition names whose roster is not yet held.
+ *
+ * @param extraRosters - How many other groups' rosters the walk also reads.
+ */
+export function groupScopeQuote(extraRosters: number): VerbCost {
+  return { requests: 0, walks: [{ count: 1 + extraRosters, kind: 'membership' }], writes: 0 };
+}
 
 /** The operation label, reused as every request's `reason`. */
 const OPERATION = 'Read a group’s members for the rule preview';
@@ -184,12 +200,21 @@ export interface UseGroupScopedPreviewResult {
   clear: () => void;
   /** Decide the held members against a condition, or `null` while none are held. */
   evaluate: (ast: jsep.Expression) => ScopeEvaluation | null;
-  /** Every finished walk's roster, by group id. Whole rosters only. */
+  /** Every whole roster in hand, by group id: finished walks and other named groups. */
   rosters: GroupRosters;
+  /**
+   * What a walk for this condition spends: the scope group's walk plus a roster
+   * read for each other literal group it names that is not held. The scope group
+   * is the picked or held one; with none, the scope group alone is quoted.
+   */
+  quoteFor: (ast: jsep.Expression) => VerbCost;
 }
 
 /** `_embedded.stats.usersCount`, which only `expand=stats` carries. */
 const statsSchema = z.object({ stats: z.object({ usersCount: z.number().int().nonnegative() }) });
+
+/** A roster row: the id is all that is kept of a member of another group. */
+const rosterRowSchema = z.object({ id: z.string() });
 
 /** Thrown inside the walk to stop it on purpose; never escapes the hook. */
 class StopWalk extends Error {
@@ -206,6 +231,8 @@ interface Store {
   readonly origin: string | null;
   readonly view: View;
   readonly held: ReadonlyMap<string, HeldScope>;
+  /** Whole rosters of other groups a condition named: group id → member ids. Ids only. */
+  readonly extras: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** An empty store for an org: nothing picked, nothing held. */
@@ -213,6 +240,7 @@ const freshStore = (origin: string | null): Store => ({
   origin,
   view: { phase: 'unpicked' },
   held: new Map(),
+  extras: new Map(),
 });
 
 const modeFor = (memberCount: number | null): ScopeMode =>
@@ -228,10 +256,7 @@ export function useGroupScopedPreview({
   isActive,
   oktaOrigin,
 }: UseGroupScopedPreviewOptions): UseGroupScopedPreviewResult {
-  const empty = useMemo<Store>(
-    () => ({ origin: oktaOrigin, view: { phase: 'unpicked' }, held: new Map() }),
-    [oktaOrigin],
-  );
+  const empty = useMemo<Store>(() => freshStore(oktaOrigin), [oktaOrigin]);
   const [stored, setStore] = useState<Store>(empty);
   // Another org's members never answer for this one: masked from the first render.
   const store = stored.origin === oktaOrigin ? stored : empty;
@@ -248,7 +273,7 @@ export function useGroupScopedPreview({
     () => () => {
       cancel();
       epochRef.current += 1;
-      setStore({ origin: oktaOrigin, view: { phase: 'unpicked' }, held: new Map() });
+      setStore(freshStore(oktaOrigin));
     },
     [oktaOrigin, cancel],
   );
@@ -327,6 +352,21 @@ export function useGroupScopedPreview({
     return null;
   }, [store]);
 
+  const rosters = useMemo((): GroupRosters => {
+    const whole = new Map<string, ReadonlySet<string>>(store.extras);
+    for (const [id, held] of store.held) {
+      if (held.stop === 'finished') whole.set(id, new Set(held.users.map((user) => user.id)));
+    }
+    return whole;
+  }, [store.held, store.extras]);
+
+  /** The other groups' rosters a walk of `scopeGroupId` for `ast` must read: valid group ids only. */
+  const rosterIdsFor = useCallback(
+    (ast: jsep.Expression, scopeGroupId: string): readonly string[] =>
+      rosterIdsToRead(ast, scopeGroupId, rosters).filter((id) => oktaIdKind(id) === 'group'),
+    [rosters],
+  );
+
   const walk = useCallback(
     async (ast: jsep.Expression) => {
       if (!isActive || walkingRef.current || target === null) return;
@@ -348,9 +388,49 @@ export function useGroupScopedPreview({
           view: { phase: 'walking', group, memberCount, read },
         }));
 
+      // Other groups the condition names, whose whole rosters it needs.
+      const extraIds = rosterIdsFor(ast, group.id);
+      const readExtras = new Map<string, ReadonlySet<string>>();
+      const readRoster = async (groupId: string, planId?: string) => {
+        const ids = new Set<string>();
+        let raw = 0;
+        let complete = false;
+        try {
+          await fetchAllPages(
+            async (url) => {
+              if (!live()) throw new StopWalk('cancelled');
+              api.checkCancelled();
+              // Reached only when Okta named another page: there is more to read.
+              if (ids.size >= MAX_SCOPED_MEMBERS) throw new StopWalk('capped');
+              const response = await api.makeApiRequest(url, { reason: OPERATION, planId });
+              if (response.success && Array.isArray(response.data)) raw += response.data.length;
+              return response;
+            },
+            `/api/v1/groups/${encodeURIComponent(groupId)}/users?limit=${OKTA_PAGE_SIZE}`,
+            {
+              schema: rosterRowSchema,
+              context: 'GET /api/v1/groups/{id}/users',
+              accumulate: false,
+              onPage: (rows) => {
+                for (const row of rows as { id: string }[]) ids.add(row.id);
+              },
+            },
+          );
+          // Whole only if every row validated; a dropped row would be a missing member.
+          complete = raw === ids.size;
+        } catch {
+          // A roster that did not finish is not held; its clauses stay unevaluable.
+        }
+        if (complete) readExtras.set(groupId, ids);
+      };
+
       progress(0);
       try {
-        await api.runOperation(OPERATION, ['walk'], async (_leg, _index, planId) => {
+        await api.runOperation(OPERATION, ['walk', ...extraIds], async (leg, index, planId) => {
+          if (index > 0) {
+            await readRoster(leg, planId);
+            return;
+          }
           try {
             await fetchAllPages(
               async (url) => {
@@ -396,6 +476,8 @@ export function useGroupScopedPreview({
       log.info('Group scope walk ended', { code: stop, mode, read: users.length });
       const held: HeldScope = { group, memberCount, mode, kept, users, stop };
       commit(epoch, (prev) => {
+        const nextExtras = new Map(prev.extras);
+        for (const [id, roster] of readExtras) nextExtras.set(id, roster);
         const next = new Map(prev.held);
         // A stopped walk never displaces a finished one of the same group.
         if (stop === 'finished' || prev.held.get(group.id)?.stop !== 'finished') {
@@ -407,11 +489,12 @@ export function useGroupScopedPreview({
         return {
           ...prev,
           held: next,
+          extras: nextExtras,
           view: onScreen ? { phase: 'held', groupId: group.id } : prev.view,
         };
       });
     },
-    [api, isActive, target, commit],
+    [api, isActive, target, commit, rosterIdsFor],
   );
 
   const clear = useCallback(() => {
@@ -431,14 +514,6 @@ export function useGroupScopedPreview({
       : { phase: 'unpicked' };
   }, [store.view, current]);
 
-  const rosters = useMemo((): GroupRosters => {
-    const whole = new Map<string, ReadonlySet<string>>();
-    for (const [id, held] of store.held) {
-      if (held.stop === 'finished') whole.set(id, new Set(held.users.map((user) => user.id)));
-    }
-    return whole;
-  }, [store.held]);
-
   const evaluate = useCallback(
     (ast: jsep.Expression): ScopeEvaluation | null => {
       if (!current) return null;
@@ -449,5 +524,11 @@ export function useGroupScopedPreview({
     [current, rosters],
   );
 
-  return { state, pick, walk, cancel, clear, evaluate, rosters };
+  const quoteFor = useCallback(
+    (ast: jsep.Expression): VerbCost =>
+      groupScopeQuote(target === null ? 0 : rosterIdsFor(ast, target.group.id).length),
+    [target, rosterIdsFor],
+  );
+
+  return { state, pick, walk, cancel, clear, evaluate, rosters, quoteFor };
 }

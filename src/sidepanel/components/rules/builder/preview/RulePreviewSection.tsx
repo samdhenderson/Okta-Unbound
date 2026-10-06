@@ -9,11 +9,14 @@
  * {@link usePinnedUserCheck} holds the user open in the Okta tab. The render is
  * {@link RulePreviewBody}'s, which the stories exercise state by state.
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
+import { useOktaApi } from '../../../../hooks/useOktaApi';
 import { DetailSection, type GroupNameResolver } from '../../../shared';
 import type { FormattedRule, UserInfo } from '../../../../../shared/types';
 import { useBuilderPreview } from './useBuilderPreview';
 import { usePreviewImpact } from './usePreviewImpact';
+import { withAssignedApps } from './impactModel';
+import { usePreviewAppsRead } from './usePreviewAppsRead';
 import { usePinnedUserCheck } from './usePinnedUserCheck';
 import { SECTION_DESCRIPTION } from './previewCopy';
 import RulePreviewBody from './RulePreviewBody';
@@ -76,7 +79,26 @@ const RulePreviewSection: React.FC<RulePreviewSectionProps> = ({
   useEffect(() => onPopulationChange?.(population), [population, onPopulationChange]);
   // Unmounted (no preview host any more): the lints lose the population with it.
   useEffect(() => () => onPopulationChange?.(null), [onPopulationChange]);
-  const impact = usePreviewImpact(rule?.groupIds ?? [], rule?.id ?? null);
+  const targetGroupIds = rule?.groupIds ?? [];
+  const snapshotImpact = usePreviewImpact(targetGroupIds, rule?.id ?? null);
+  const { makeApiRequest, runOperation, checkCancelled } = useOktaApi({
+    targetTabId,
+    oktaOrigin: oktaOrigin ?? null,
+  });
+  const appsApi = useMemo(
+    () => (targetTabId === null ? null : { makeApiRequest, runOperation, checkCancelled }),
+    [targetTabId, makeApiRequest, runOperation, checkCancelled],
+  );
+  const appsRead = usePreviewAppsRead({
+    api: appsApi,
+    targetGroupIds,
+    isActive,
+    oktaOrigin: oktaOrigin ?? null,
+  });
+  const impact = useMemo(
+    () => withAssignedApps(snapshotImpact, appsRead.read),
+    [snapshotImpact, appsRead.read],
+  );
   const pinned = usePinnedUserCheck({ pageUser, targetTabId, source, rule });
 
   return (
@@ -84,6 +106,8 @@ const RulePreviewSection: React.FC<RulePreviewSectionProps> = ({
       <RulePreviewBody
         view={preview.view}
         impact={impact}
+        appsRead={appsRead.view}
+        onReadApps={() => void appsRead.start()}
         pinned={pinned.view}
         onRun={preview.run}
         searchGroups={searchGroups}

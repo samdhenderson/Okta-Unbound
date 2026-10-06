@@ -163,14 +163,19 @@ describe('stepDown', () => {
     expect(result.matches).toEqual({ state: 'known', n: 1 });
   });
 
-  it('withholds the custom-type info when a type was not read', () => {
+  it('names the default user type when it was not read, even if a match type is also missing', () => {
+    // Retargeted from the single `user-type-not-read` code (I-058): one code per absence.
+    // Row 1 carries no type either, so both reads are missing: the default is reported.
     expect(stepDown(input({ rows: [row(1, MATCH)], defaultUserTypeId: null })).customType).toEqual({
       state: 'withheld',
-      reason: 'user-type-not-read',
+      reason: 'default-user-type-not-read',
     });
+  });
+
+  it('names a matching user whose type was not read when the default type was', () => {
     expect(
       stepDown(input({ rows: [row(1, MATCH), row(2, MATCH, 'ACTIVE', null)] })).customType,
-    ).toEqual({ state: 'withheld', reason: 'user-type-not-read' });
+    ).toEqual({ state: 'withheld', reason: 'member-user-type-not-read' });
   });
 
   it('never subtracts custom-type users', () => {

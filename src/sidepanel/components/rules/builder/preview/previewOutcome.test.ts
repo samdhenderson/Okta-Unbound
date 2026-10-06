@@ -138,6 +138,29 @@ describe('outcomeFromScope', () => {
     expect(outcome.stepDown.wouldBe).toEqual({ state: 'known', n: 1 });
   });
 
+  it('states the custom-type count only when the default type and every match type were read (I-058)', () => {
+    const typed = (row: PreviewRow, id: string): PreviewRow => ({ ...row, userTypeId: id });
+    const typedRows = [
+      typed(match(1), 'otyFAKEDEFAULT'),
+      typed(match(2, 'SUSPENDED'), 'otyFAKECUSTOM'),
+      miss(3),
+    ];
+    expect(
+      scope({ rows: typedRows, held: held(typedRows), defaultUserTypeId: 'otyFAKEDEFAULT' })
+        .stepDown.customType,
+    ).toEqual({ state: 'known', n: 1 });
+    // The default type was not read: withheld, not zero.
+    expect(
+      scope({ rows: typedRows, held: held(typedRows), defaultUserTypeId: null }).stepDown
+        .customType,
+    ).toEqual({ state: 'withheld', reason: 'default-user-type-not-read' });
+    // A match whose type was not kept: withheld, naming the member read.
+    expect(scope({ defaultUserTypeId: 'otyFAKEDEFAULT' }).stepDown.customType).toMatchObject({
+      state: 'withheld',
+      reason: 'member-user-type-not-read',
+    });
+  });
+
   it('withholds joiners for a target whose roster it holds no copy of, and never predicts leavers', () => {
     const outcome = scope();
     expect(outcome.targets).toEqual([

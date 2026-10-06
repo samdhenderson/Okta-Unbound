@@ -35,7 +35,8 @@ export const COUNT_WITHHELD_TEXT: Record<CountWithheldReason, string> = {
     'Not stated: some users could not be evaluated, so who falls below this line is not known.',
   'status-scope-unverified':
     'Not stated: which user statuses Okta rules reach has not been verified.',
-  'user-type-not-read': 'Not stated: this preview does not read user types.',
+  'default-user-type-not-read': 'Not stated: the org’s default user type was not read.',
+  'member-user-type-not-read': 'Not stated: a matching user’s type was not read.',
   'exclusions-not-read': 'Not stated: the members of the rule’s excluded groups were not read.',
   'group-names-over-cap': `Not stated: a group name in this condition matches more than ${MAX_GROUPS_PER_NAME_SEARCH} groups, so their members were not read.`,
 };
@@ -127,6 +128,17 @@ export const NO_TARGETS_TEXT = 'No target groups are set, so no one joins or lea
 export const IMPACT_NONE_TEXT = {
   pushApps: 'None of the snapshot’s Group Push apps is assigned this group.',
   otherRules: 'No other rule assigns into this group.',
+  assignedApps: 'No app is assigned this group.',
+} as const;
+
+/** The impact block's full app list: its row labels, offer labels, and progress line. */
+export const ASSIGNED_APPS_TEXT = {
+  label: 'Apps assigned this group',
+  /** The row label for a group whose full list was not read: the snapshot's Group Push apps. */
+  pushLabel: 'Group Push apps assigned this group',
+  offer: 'Read every assigned app',
+  retry: 'Retry reading assigned apps',
+  running: 'Reading the apps assigned to the target groups.',
 } as const;
 
 /** The pinned user is being read. */

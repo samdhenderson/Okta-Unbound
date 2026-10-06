@@ -31,6 +31,21 @@ const member = {
   },
 } satisfies OktaUser;
 
+describe('heldMember type (I-058)', () => {
+  const typed = { ...member, type: { id: 'otyFAKE0000000000001' } } as OktaUser;
+
+  it('keeps type.id in both modes, so the custom-type count can read it', () => {
+    expect(heldMember(typed, null)).toMatchObject({ type: { id: 'otyFAKE0000000000001' } });
+    expect(heldMember(typed, projectionFor(new Set(['department'])))).toMatchObject({
+      type: { id: 'otyFAKE0000000000001' },
+    });
+  });
+
+  it('adds no type to a member that has none', () => {
+    expect(heldMember(member, null)).not.toHaveProperty('type');
+  });
+});
+
 describe('conditionReads', () => {
   it('collects every attribute, dotted or computed, under any function or connective', () => {
     const reads = conditionReads(

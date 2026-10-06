@@ -37,6 +37,7 @@ import {
   type ScopeGroup,
 } from '../../../../hooks/useGroupScopedPreview';
 import { useOktaApi } from '../../../../hooks/useOktaApi';
+import { useDefaultUserTypeId } from './useDefaultUserTypeId';
 import { useDebouncedValue } from '../../../../hooks/useDebouncedValue';
 import type { RulePreviewReadProgress } from '../../../../hooks/useOktaApi/rulePreviewReads';
 import type { VerbCost } from '../../../../selection/verbs/types';
@@ -92,6 +93,11 @@ export type BuilderPreviewView =
       readonly stale: boolean;
       /** Beside a scope's outcome, what **Preview** would spend, when it is on offer. */
       readonly previewQuote: VerbCost | null;
+      /**
+       * What re-reading the scope spends for the text on screen: the group's walk and
+       * a roster read for each other group the text names. Absent beside a search's outcome.
+       */
+      readonly scopeQuote?: VerbCost;
     };
 
 /** What {@link useBuilderPreview} returns. */
@@ -150,10 +156,24 @@ export function useBuilderPreview({
   oktaOrigin,
   facts = RULE_CONDITION_FACTS,
 }: UseBuilderPreviewOptions): BuilderPreview {
-  const preview = useRulePreview({ source, rule, isActive, targetTabId, oktaOrigin, facts });
   const { makeApiRequest, runOperation, checkCancelled } = useOktaApi({
     targetTabId,
     oktaOrigin: oktaOrigin ?? null,
+  });
+  // The org's default user type, read once and cached: the custom-type count needs it.
+  const defaultUserTypeId = useDefaultUserTypeId({
+    makeApiRequest: targetTabId === null ? null : makeApiRequest,
+    isActive,
+    oktaOrigin: oktaOrigin ?? null,
+  });
+  const preview = useRulePreview({
+    source,
+    rule,
+    isActive,
+    targetTabId,
+    oktaOrigin,
+    facts,
+    defaultUserTypeId,
   });
   const api = useMemo<GroupScopeApi>(
     () => ({ makeApiRequest, runOperation, checkCancelled }),
@@ -162,7 +182,12 @@ export function useBuilderPreview({
   const scope = useGroupScopedPreview({ api, isActive, oktaOrigin: oktaOrigin ?? null });
 
   const settled = useDebouncedValue(source, RESCAN_DEBOUNCE_MS);
-  const { evaluate, rosters, state: scopeState } = scope;
+  const { evaluate, rosters, state: scopeState, quoteFor } = scope;
+  // What a walk spends depends on the text: other groups it names are read too.
+  const scopeQuote = useMemo(() => {
+    const parsed = parseRuleSource(source);
+    return parsed.ok ? quoteFor(parsed.ast) : null;
+  }, [source, quoteFor]);
   const scopeAnswer = useMemo(() => {
     const parsed = parseRuleSource(settled);
     if (!parsed.ok) return null;
@@ -171,9 +196,9 @@ export function useBuilderPreview({
     const { rows, held } = evaluation;
     return {
       kind: 'outcome' as const,
-      outcome: outcomeFromScope({ rows, held, rosters, rule, facts }),
+      outcome: outcomeFromScope({ rows, held, rosters, rule, facts, defaultUserTypeId }),
     };
-  }, [settled, evaluate, rosters, rule, facts]);
+  }, [settled, evaluate, rosters, rule, facts, defaultUserTypeId]);
 
   const view = useMemo((): BuilderPreviewView => {
     const state = preview.state;
@@ -203,7 +228,7 @@ export function useBuilderPreview({
           kind: 'stale-attributes',
           group: scopeAnswer.held.group,
           missing: scopeAnswer.missing,
-          quote: scopeState.quote,
+          quote: scopeQuote ?? scopeState.quote,
         };
       }
       return {
@@ -212,6 +237,7 @@ export function useBuilderPreview({
         expression: settled,
         stale: settled !== source,
         previewQuote: preview.quote,
+        ...(scopeQuote && { scopeQuote }),
       };
     }
     switch (state.status) {
@@ -221,14 +247,19 @@ export function useBuilderPreview({
         return {
           kind: 'needs-scope',
           reason: state.reason,
-          scope: scopeState.phase === 'held' ? { phase: 'unpicked' } : scopeState,
+          scope:
+            scopeState.phase === 'held'
+              ? { phase: 'unpicked' }
+              : scopeState.phase === 'sized' && scopeQuote
+                ? { ...scopeState, quote: scopeQuote }
+                : scopeState,
         };
       case 'armed':
         return { kind: 'armed', quote: state.quote };
       case 'idle':
         return { kind: 'idle' };
     }
-  }, [preview.state, preview.quote, scopeState, scopeAnswer, source, settled]);
+  }, [preview.state, preview.quote, scopeState, scopeAnswer, scopeQuote, source, settled]);
 
   const { walk, pick, clear, cancel: cancelScope } = scope;
   const { run, cancel: cancelPreview } = preview;

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import PreviewImpact from './PreviewImpact';
 import { NavigationProvider } from '../../../../contexts/NavigationContext';
-import { FAKE_GROUP, fakeGroupName, fakeImpact } from './previewFixtures';
+import { FAKE_GROUP, FAKE_OTHER_GROUP, fakeGroupName, fakeImpact } from './previewFixtures';
 
 const navigationHandlers = { rule: fn(), group: fn(), user: fn(), app: fn(), policy: fn() };
 
@@ -72,6 +72,89 @@ export const Empty: Story = {
         },
       ],
       snapshotAt: fakeImpact.snapshotAt,
+    },
+  },
+};
+
+/** Beyond the snapshot's Group Push apps, the reader can read every assigned app. */
+export const OffersAllApps: Story = {
+  args: {
+    appsRead: {
+      kind: 'offer',
+      quote: { requests: 0, walks: [{ count: 1, kind: 'app-assignment' }], writes: 0 },
+      retry: false,
+    },
+    onReadApps: fn(),
+  },
+};
+
+/** The read is running. */
+export const ReadingAllApps: Story = {
+  args: { appsRead: { kind: 'running' }, onReadApps: fn() },
+};
+
+/** Every assigned app, once read: the Group Push list gives way to the whole list. */
+export const AllAppsRead: Story = {
+  args: {
+    appsRead: { kind: 'done' },
+    impact: {
+      ...fakeImpact,
+      groups: fakeImpact.groups.map((group) => ({
+        ...group,
+        assignedApps: [
+          { id: '0oaFAKE0000000000001', name: 'Slack' },
+          { id: '0oaFAKE0000000000002', name: 'GitHub Enterprise' },
+          { id: '0oaFAKE0000000000003', name: 'Fake Wiki' },
+        ],
+      })),
+    },
+  },
+};
+
+/** A read left a target group's apps unread: the offer says it is a retry. */
+export const OffersRetry: Story = {
+  args: {
+    appsRead: {
+      kind: 'offer',
+      quote: { requests: 0, walks: [{ count: 1, kind: 'app-assignment' }], writes: 0 },
+      retry: true,
+    },
+    onReadApps: fn(),
+  },
+};
+
+/**
+ * One target group's apps were read and another's were not: the read group lists
+ * "Apps assigned this group", the unread one keeps its Group Push row, and the
+ * scope sentence still says what that row covers.
+ */
+export const OneGroupReadOneUnread: Story = {
+  args: {
+    appsRead: {
+      kind: 'offer',
+      quote: { requests: 0, walks: [{ count: 1, kind: 'app-assignment' }], writes: 0 },
+      retry: false,
+    },
+    onReadApps: fn(),
+    impact: {
+      ...fakeImpact,
+      groups: [
+        {
+          ...fakeImpact.groups[0],
+          assignedApps: [
+            { id: '0oaFAKE0000000000001', name: 'Slack' },
+            { id: '0oaFAKE0000000000003', name: 'Fake Wiki' },
+          ],
+        },
+        {
+          groupId: FAKE_OTHER_GROUP,
+          pushApps: {
+            state: 'known',
+            items: [{ id: '0oaFAKE0000000000002', name: 'GitHub Enterprise' }],
+          },
+          otherRules: { state: 'known', items: [] },
+        },
+      ],
     },
   },
 };

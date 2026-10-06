@@ -250,6 +250,37 @@ describe('useRulePreview', () => {
     expect(requested).toEqual([]);
   });
 
+  it('counts matches whose type is not the org default once the default type is passed, and withholds when it is not (I-058)', async () => {
+    const typed = (n: number, department: string, typeId: string) => ({
+      ...user(n, department),
+      type: { id: typeId },
+    });
+    install({
+      search: [
+        [
+          typed(1, 'Engineering', 'otyFAKEDEFAULT'),
+          typed(2, 'Engineering', 'otyFAKECUSTOM'),
+          typed(3, 'Sales', 'otyFAKECUSTOM'),
+        ],
+      ],
+    });
+    const result = await runToDone(
+      render({ facts: VERIFIED, defaultUserTypeId: 'otyFAKEDEFAULT' }),
+    );
+    // User 3 does not match, so only user 2 is a matching custom-type user.
+    expect(result.stepDown.customType).toEqual({ state: 'known', n: 1 });
+
+    install();
+    const withheld = await runToDone(
+      render({ facts: VERIFIED, defaultUserTypeId: 'otyFAKEDEFAULT' }),
+    );
+    // These rows carry no type: withheld, not zero.
+    expect(withheld.stepDown.customType).toEqual({
+      state: 'withheld',
+      reason: 'member-user-type-not-read',
+    });
+  });
+
   it('runs: the search is encoded once and carries every status, rows decided by the evaluator', async () => {
     const { requested } = install();
     const hook = render({ facts: VERIFIED });
@@ -273,7 +304,10 @@ describe('useRulePreview', () => {
       userIds: [uid(1), uid(2)],
     });
     // Okta's default user type is not read: the info row is withheld, not guessed.
-    expect(result.stepDown.customType).toEqual({ state: 'withheld', reason: 'user-type-not-read' });
+    expect(result.stepDown.customType).toEqual({
+      state: 'withheld',
+      reason: 'default-user-type-not-read',
+    });
 
     const [target] = result.targets;
     expect(target.groupId).toBe(TARGET);

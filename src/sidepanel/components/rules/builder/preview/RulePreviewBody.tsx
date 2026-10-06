@@ -18,6 +18,7 @@ import { GROUP_SCOPE_QUOTE, type ScopeGroup } from '../../../../hooks/useGroupSc
 import type { BuilderPreviewView } from './useBuilderPreview';
 import type { PreviewImpact as PreviewImpactModel } from './impactModel';
 import type { PinnedUserView } from './usePinnedUserCheck';
+import type { AppsReadView } from './usePreviewAppsRead';
 import {
   FAILURE_TEXT,
   IDLE_TEXT,
@@ -58,10 +59,16 @@ export interface RulePreviewBodyProps {
   onCheckPinned: () => void;
   /** Names group ids throughout. */
   resolveGroupName?: GroupNameResolver;
+  /** The impact block's full app list: its offer, progress or completion. */
+  appsRead?: AppsReadView;
+  /** Read every assigned app. */
+  onReadApps?: () => void;
 }
 
 /** The state-dependent half: offers, progress, failure, or the outcome. */
-const PreviewState: React.FC<Omit<RulePreviewBodyProps, 'impact' | 'pinned' | 'onCheckPinned'>> = ({
+const PreviewState: React.FC<
+  Omit<RulePreviewBodyProps, 'impact' | 'pinned' | 'onCheckPinned' | 'appsRead' | 'onReadApps'>
+> = ({
   view,
   onRun,
   searchGroups,
@@ -156,7 +163,7 @@ const PreviewState: React.FC<Omit<RulePreviewBodyProps, 'impact' | 'pinned' | 'o
           {scope && (
             <PreviewScopeNote
               scope={scope}
-              quote={GROUP_SCOPE_QUOTE}
+              quote={view.scopeQuote ?? GROUP_SCOPE_QUOTE}
               onWalk={onWalkScope}
               onClear={onClearScope}
             />
@@ -179,6 +186,8 @@ const RulePreviewBody: React.FC<RulePreviewBodyProps> = ({
   impact,
   pinned,
   onCheckPinned,
+  appsRead,
+  onReadApps,
   ...state
 }) => (
   <div className="space-y-(--sp-card)">
@@ -186,7 +195,12 @@ const RulePreviewBody: React.FC<RulePreviewBodyProps> = ({
     {impact.groups.length > 0 && (
       <div className="space-y-1">
         <Eyebrow as="h3">What rides on the target groups</Eyebrow>
-        <PreviewImpact impact={impact} resolveGroupName={state.resolveGroupName} />
+        <PreviewImpact
+          impact={impact}
+          resolveGroupName={state.resolveGroupName}
+          appsRead={appsRead}
+          onReadApps={onReadApps}
+        />
       </div>
     )}
     {pinned && (

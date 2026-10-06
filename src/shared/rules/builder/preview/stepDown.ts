@@ -50,14 +50,34 @@ export type StepDownWithheldReason =
   /** At least one candidate was unevaluable; every row below matches is poisoned. */
   | 'unevaluable-rows'
   /** Which statuses Okta rules reach (`defaultStatusScope`) is not verified. */
-  | 'status-scope-unverified'
-  /** A user's type, or the org's default type, was not read. */
-  | 'user-type-not-read';
+  | 'status-scope-unverified';
+
+/**
+ * Why the custom-type info count is withheld. Two codes, one missing read each,
+ * so the sentence can name the one absence. The default type is checked first.
+ */
+export type UserTypeWithheldReason =
+  /** The org's default user type id was not read. */
+  | 'default-user-type-not-read'
+  /** A matching user's `type.id` was not kept by the read that produced the row. */
+  | 'member-user-type-not-read';
 
 /** A count that is known, or withheld with its reason. Never a bare number. */
 export type PreviewCount<R extends string = StepDownWithheldReason> =
   | { readonly state: 'known'; readonly n: number }
   | { readonly state: 'withheld'; readonly reason: R };
+
+/**
+ * A user's `type.id`, when the read that produced it kept one (`oktaUserSchema`
+ * keeps `type.id`; `OktaUser` does not name it, so it is narrowed here).
+ * `undefined` when the user carries none.
+ */
+export function userTypeIdOf(user: OktaUser): string | undefined {
+  const type: unknown = (user as { type?: unknown }).type;
+  if (typeof type !== 'object' || type === null) return undefined;
+  const id: unknown = (type as { id?: unknown }).id;
+  return typeof id === 'string' ? id : undefined;
+}
 
 /** One evaluated candidate. */
 export interface PreviewRow {
@@ -114,7 +134,7 @@ export interface StepDown {
   /** Who the rule would place. */
   readonly wouldBe: WouldBeMembers;
   /** Info: matches whose user type is not the org default. Not subtracted. */
-  readonly customType: PreviewCount;
+  readonly customType: PreviewCount<StepDownWithheldReason | UserTypeWithheldReason>;
 }
 
 const withheld = <R extends string>(reason: R) => ({ state: 'withheld', reason }) as const;
@@ -147,11 +167,11 @@ function tallyReasons(rows: readonly PreviewRow[]): UnevaluableTally[] {
 function customTypeCount(
   matches: readonly PreviewRow[],
   defaultTypeId: string | null,
-): PreviewCount {
-  if (defaultTypeId === null) return withheld('user-type-not-read');
+): PreviewCount<UserTypeWithheldReason> {
+  if (defaultTypeId === null) return withheld('default-user-type-not-read');
   let n = 0;
   for (const row of matches) {
-    if (row.userTypeId === undefined) return withheld('user-type-not-read');
+    if (row.userTypeId === undefined) return withheld('member-user-type-not-read');
     if (row.userTypeId !== defaultTypeId) n += 1;
   }
   return known(n);

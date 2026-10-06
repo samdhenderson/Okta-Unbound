@@ -118,6 +118,13 @@ export const oktaUserSchema = z.object({
         .optional(),
     })
     .optional(),
+  /**
+   * The user's type, reduced to its id. Additive and optional: absent when Okta
+   * sends none, and a malformed value is caught to `undefined` rather than
+   * dropping the member, so no other parse of a user changes behaviour. The rule
+   * preview's custom-type count reads it.
+   */
+  type: z.object({ id: z.string() }).optional().catch(undefined),
   profile: oktaProfileSchema,
 });
 

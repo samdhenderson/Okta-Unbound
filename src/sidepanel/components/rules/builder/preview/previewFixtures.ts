@@ -18,7 +18,7 @@ import { PINNED_USER_QUOTE } from './usePinnedUserCheck';
 /** The target group. */
 export const FAKE_GROUP = '00gFAKE0000000000001';
 /** A second group the condition does not name. */
-const FAKE_OTHER_GROUP = '00gFAKE0000000000002';
+export const FAKE_OTHER_GROUP = '00gFAKE0000000000002';
 
 /** Names for the fake group ids. */
 export const fakeGroupName = (id: string): string | undefined =>
@@ -104,7 +104,7 @@ export const outcomeScopePending: PreviewOutcome = {
     notInStatusScope: pending,
     excluded: pending,
     wouldBe: pending,
-    customType: { state: 'withheld', reason: 'user-type-not-read' },
+    customType: { state: 'withheld', reason: 'default-user-type-not-read' },
   },
   targets: [{ groupId: FAKE_GROUP, wouldBe: pending, gain: pending, lose: pending }],
   changed: { sample: [], total: pending },
@@ -129,7 +129,7 @@ const verifiedSteps: StepDownShown = {
   notInStatusScope: { state: 'known', n: 14 },
   excluded: { state: 'known', n: 2 },
   wouldBe: { state: 'known', n: 296 },
-  customType: { state: 'withheld', reason: 'user-type-not-read' },
+  customType: { state: 'withheld', reason: 'default-user-type-not-read' },
 };
 
 const verifiedTarget: TargetTiles = {

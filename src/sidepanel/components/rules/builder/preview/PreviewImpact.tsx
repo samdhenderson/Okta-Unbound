@@ -2,7 +2,10 @@
  * @module sidepanel/components/rules/builder/preview/PreviewImpact
  * @description What rides on each target group, one hop out and stated as one
  * hop: the Group Push apps the snapshot holds as assigned the group, and the
- * other rules that also assign into it, with the snapshot's age.
+ * other rules that also assign into it, with the snapshot's age. The reader can
+ * ask, with the quote beside the button, for every app assigned each target
+ * group (`usePreviewAppsRead`); once read, that list replaces the Group Push one
+ * for the group.
  */
 import React from 'react';
 import { Badge, EntityLink, type GroupNameResolver } from '../../../shared';
@@ -10,7 +13,10 @@ import { getRelativeTime } from '../../../../../shared/utils/dateFormat';
 import { ruleStatusBadge } from '../../../../../shared/ruleUtils';
 import type { GroupRuleStatus } from '../../../../../shared/types';
 import type { ImpactList, PreviewImpact as PreviewImpactModel } from './impactModel';
+import type { AppsReadView } from './usePreviewAppsRead';
+import PreviewOffer from './PreviewOffer';
 import {
+  ASSIGNED_APPS_TEXT,
   IMPACT_NONE_TEXT,
   IMPACT_WITHHELD_TEXT,
   ONE_HOP_TEXT,
@@ -24,6 +30,10 @@ export interface PreviewImpactProps {
   impact: PreviewImpactModel;
   /** Names the group ids. */
   resolveGroupName?: GroupNameResolver;
+  /** The full app list's offer, progress or completion; absent offers nothing. */
+  appsRead?: AppsReadView;
+  /** Spend the offer's quote: read every assigned app. */
+  onReadApps?: () => void;
 }
 
 /** A non-active rule's status, in the rule list's own words. */
@@ -71,7 +81,12 @@ function ImpactRow<T extends { readonly id: string }>({
  *
  * @param props - See {@link PreviewImpactProps}.
  */
-const PreviewImpact: React.FC<PreviewImpactProps> = ({ impact, resolveGroupName }) => {
+const PreviewImpact: React.FC<PreviewImpactProps> = ({
+  impact,
+  resolveGroupName,
+  appsRead,
+  onReadApps,
+}) => {
   if (impact.groups.length === 0) return null;
   const age =
     impact.snapshotAt === null ? null : getRelativeTime(new Date(impact.snapshotAt).toISOString());
@@ -82,12 +97,21 @@ const PreviewImpact: React.FC<PreviewImpactProps> = ({ impact, resolveGroupName 
         {impact.groups.map((group) => (
           <li key={group.groupId} className="space-y-1.5 rounded-md bg-canvas p-(--sp-row-x)">
             <EntityLink type="group" id={group.groupId} name={resolveGroupName?.(group.groupId)} />
-            <ImpactRow
-              label="Group Push apps assigned this group"
-              list={group.pushApps}
-              none={IMPACT_NONE_TEXT.pushApps}
-              render={(app) => <EntityLink type="app" id={app.id} name={app.name} />}
-            />
+            {group.assignedApps ? (
+              <ImpactRow
+                label={ASSIGNED_APPS_TEXT.label}
+                list={{ state: 'known', items: group.assignedApps }}
+                none={IMPACT_NONE_TEXT.assignedApps}
+                render={(app) => <EntityLink type="app" id={app.id} name={app.name} />}
+              />
+            ) : (
+              <ImpactRow
+                label={ASSIGNED_APPS_TEXT.pushLabel}
+                list={group.pushApps}
+                none={IMPACT_NONE_TEXT.pushApps}
+                render={(app) => <EntityLink type="app" id={app.id} name={app.name} />}
+              />
+            )}
             <ImpactRow
               label="Other rules assigning into it"
               list={group.otherRules}
@@ -102,8 +126,21 @@ const PreviewImpact: React.FC<PreviewImpactProps> = ({ impact, resolveGroupName 
           </li>
         ))}
       </ul>
+      {appsRead?.kind === 'offer' && onReadApps && (
+        <PreviewOffer
+          label={appsRead.retry ? ASSIGNED_APPS_TEXT.retry : ASSIGNED_APPS_TEXT.offer}
+          quote={appsRead.quote}
+          onClick={onReadApps}
+        />
+      )}
+      {appsRead?.kind === 'running' && (
+        <p role="status" className="text-xs text-neutral-700">
+          {ASSIGNED_APPS_TEXT.running}
+        </p>
+      )}
       <p className="text-xs text-neutral-600">
-        {PUSH_APPS_SCOPE_TEXT} {snapshotAgeText(age)}
+        {impact.groups.some((group) => !group.assignedApps) && `${PUSH_APPS_SCOPE_TEXT} `}
+        {snapshotAgeText(age)}
       </p>
     </div>
   );

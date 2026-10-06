@@ -37,6 +37,25 @@ describe('oktaUserSchema / parseOkta', () => {
     expect((user.profile as Record<string, unknown>).customBadgeId).toBe('X-4412');
   });
 
+  it('keeps type.id, and nothing else of type (I-058)', () => {
+    const user = parseOkta(
+      oktaUserSchema,
+      { ...validUser, type: { id: 'otyFAKE0000000000001', extra: 'dropped' } },
+      'test',
+    );
+    expect(user.type).toEqual({ id: 'otyFAKE0000000000001' });
+  });
+
+  it('leaves type absent when Okta sends none, and drops a malformed type without dropping the user', () => {
+    expect(parseOkta(oktaUserSchema, validUser, 'test')).not.toHaveProperty(
+      'type',
+      expect.anything(),
+    );
+    const malformed = parseOkta(oktaUserSchema, { ...validUser, type: { id: 7 } }, 'test');
+    expect(malformed.type).toBeUndefined();
+    expect(malformed.id).toBe(validUser.id);
+  });
+
   it('rejects an unknown status value', () => {
     const bad = { ...validUser, status: 'NOT_A_STATUS' };
     expect(() => parseOkta(oktaUserSchema, bad, 'test')).toThrow(/validation failed/);

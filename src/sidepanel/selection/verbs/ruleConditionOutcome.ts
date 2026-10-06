@@ -117,7 +117,6 @@ export const WITHHELD_REASON: Record<GainLoseWithheldReason, string> = {
   'population-incomplete': 'the preview did not read every candidate user',
   'unevaluable-rows': 'some users could not be evaluated against this condition here',
   'status-scope-unverified': 'which user statuses Okta rules reach has not been verified',
-  'user-type-not-read': 'user types were not read',
   'members-incomplete': 'the group’s members were not read in full',
   'removal-unverified':
     'what Okta does with existing members after a condition change has not been verified',

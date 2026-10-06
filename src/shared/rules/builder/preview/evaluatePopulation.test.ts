@@ -6,7 +6,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseRuleExpression } from '../../../ruleEvaluator';
 import type { OktaUser } from '../../../types';
-import { evaluatePopulation, referencedGroupIds, type GroupRosters } from './evaluatePopulation';
+import {
+  evaluatePopulation,
+  referencedGroupIds,
+  rosterIdsToRead,
+  type GroupRosters,
+} from './evaluatePopulation';
 
 const G1 = '00gFAKE0000000000001';
 const G2 = '00gFAKE0000000000002';
@@ -41,6 +46,13 @@ describe('evaluatePopulation', () => {
     expect(rows.map((row) => row.result.outcome)).toEqual(['match', 'no-match', 'no-match']);
     expect(rows[0].user).toBe(users[0]);
     expect(rows[0].userTypeId).toBeUndefined();
+  });
+
+  it("carries each user's type.id on the row when the read kept one, and nothing when it did not (I-058)", () => {
+    const typed = { ...user(1, 'Eng'), type: { id: 'otyFAKE0000000000001' } } as OktaUser;
+    const rows = evaluatePopulation(ast('user.department == "Eng"'), [typed, user(2, 'Eng')]);
+    expect(rows[0].userTypeId).toBe('otyFAKE0000000000001');
+    expect(rows[1]).not.toHaveProperty('userTypeId');
   });
 
   it('answers id group functions from complete rosters of every referenced group', () => {
@@ -90,5 +102,25 @@ describe('referencedGroupIds', () => {
   it('refuses a name-based function or a computed argument', () => {
     expect(referencedGroupIds(ast('isMemberOfGroupNameStartsWith("Fake")'))).toBeNull();
     expect(referencedGroupIds(ast('isMemberOfGroup(user.department)'))).toBeNull();
+  });
+});
+
+describe('rosterIdsToRead', () => {
+  const both = ast(`isMemberOfGroup("${G1}") or isMemberOfAnyGroup("${G2}")`);
+
+  it('names the literal groups other than the scope group', () => {
+    expect([...rosterIdsToRead(both, G1, new Map())]).toEqual([G2]);
+  });
+
+  it('skips a group whose whole roster is already held', () => {
+    expect(
+      rosterIdsToRead(both, '00gFAKE0000000000009', new Map([[G2, new Set<string>()]])),
+    ).toEqual([G1]);
+  });
+
+  it('names none when a group function cannot be answered from id rosters', () => {
+    expect(rosterIdsToRead(ast('isMemberOfGroupNameStartsWith("Fake")'), G1, new Map())).toEqual(
+      [],
+    );
   });
 });
