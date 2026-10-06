@@ -16,7 +16,8 @@
  * filter state survive the round trip.
  */
 import React, { useCallback, useState } from 'react';
-import AlertMessage, { type AlertMessageData } from '../shared/AlertMessage';
+import { type AlertMessageData } from '../shared/AlertMessage';
+import RulesAlerts from './RulesAlerts';
 import RulesMetaRow from './RulesMetaRow';
 import RulesStatsGrid from './RulesStatsGrid';
 import RulesFilterPanel, { countActiveRuleFilters } from './RulesFilterPanel';
@@ -194,13 +195,12 @@ const RulesListRung: React.FC<RulesListRungProps> = ({
 
       <RulesMetaRow apiCost={apiCost} />
 
-      {error && (
-        <AlertMessage message={{ text: error, type: 'danger' }} onDismiss={onDismissError} />
-      )}
-
-      {/* The activate/deactivate just performed was audited without an actor.
-          Informational only — the rule change already happened. */}
-      {actorNotice && <AlertMessage message={actorNotice} onDismiss={onDismissActorNotice} />}
+      <RulesAlerts
+        error={error}
+        onDismissError={onDismissError}
+        actorNotice={actorNotice}
+        onDismissActorNotice={onDismissActorNotice}
+      />
 
       <RulesListPanel
         isLoading={isLoading}
