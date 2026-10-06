@@ -173,6 +173,7 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
           resultGroups={menu.search.groups}
           searchStatus={menu.search.status}
           searchError={menu.search.error}
+          sourceNotes={menu.search.sourceNotes}
           minChars={menu.search.minChars}
           highlightIndex={highlightFor(flatCount)}
           onMoveHighlight={moveHighlight}

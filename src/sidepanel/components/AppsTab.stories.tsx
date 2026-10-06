@@ -7,6 +7,7 @@ import {
   resetSyncSnapshotResponder,
 } from '../../../.storybook/mocks/chrome';
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
+import { PARSE_VERSIONS } from '../../shared/snapshot/parseVersions';
 import type { OktaAppListItem } from '../../shared/schemas/okta';
 
 /** The org these stories render against; the snapshot is scoped by origin. */
@@ -30,6 +31,7 @@ async function seedInventory(apps: OktaAppListItem[]): Promise<void> {
   await orgSnapshotStore.patchMeta('apps', ORIGIN, {
     complete: true,
     lastFullWalkAt: Date.now(),
+    parseVersion: PARSE_VERSIONS.apps,
     itemCount: apps.length,
   });
 }

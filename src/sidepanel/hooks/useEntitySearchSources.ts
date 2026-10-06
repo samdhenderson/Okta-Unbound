@@ -18,10 +18,10 @@
  * memo and turns one search per settle into one per render. `fetchers` needs no such
  * guarantee — it is only reached from `submit`, an event handler.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useEntityNavigation } from '../contexts/NavigationContext';
 import { navigationTarget } from '../components/home/jumpDestinations';
-import { fetchPolicyList } from './usePoliciesData';
+import { fetchPolicyList, PolicyReadForbiddenError } from './usePoliciesData';
 import { filterPolicies } from '../components/policies/policyFilters';
 import type { JumpKind, JumpResult } from './useJumpResolver';
 import { ruleSearchSecondary, type OrgEntityIndex } from './useOrgEntityIndex';
@@ -104,13 +104,47 @@ export interface UseEntitySearchSourcesOptions {
   oktaOrigin?: string | null;
 }
 
+/**
+ * A source that contributed no rows because Okta refused it or the read did not
+ * complete. Typed — `outcome` is the evidence, so no surface reads a sentence to
+ * decide anything. A source that answered (even with nothing) has no note.
+ */
+export interface SearchSourceNote {
+  /** Which source this is about. */
+  readonly source: 'policy';
+  /** `forbidden`: the signed-in role may not read it. `failed`: the read did not complete. */
+  readonly outcome: 'forbidden' | 'failed';
+}
+
 /** What {@link useEntitySearchSources} returns. */
 export interface EntitySearchSources {
   /** Name searchers, keyed by kind. Ready to hand to `useJumpResolver`. */
   searchers: Partial<Record<JumpKind, (query: string) => Promise<JumpResult[]>>>;
   /** By-id fetchers, keyed by kind, for a snapshot miss. */
   fetchers: Partial<Record<OktaIdKind, (id: string) => Promise<JumpResult | null>>>;
+  /**
+   * One note per source whose latest read was refused or failed; empty when every
+   * source that has run answered. Updated as a side effect of a search settling.
+   */
+  sourceNotes: ReadonlyArray<QueriedSourceNote>;
 }
+
+/**
+ * A {@link SearchSourceNote} tagged with the query whose search produced it, so a
+ * surface shows it only beside that query's answer and never beside a later one.
+ */
+export interface QueriedSourceNote extends SearchSourceNote {
+  /** The query the source was searched for. */
+  readonly query: string;
+}
+
+/** The latest policy read, as a three-valued fact rather than a message, and its query. */
+interface PolicyRead {
+  readonly outcome: 'listed' | 'forbidden' | 'failed';
+  readonly query: string;
+}
+
+const NO_NOTES: ReadonlyArray<QueriedSourceNote> = [];
 
 /**
  * Most policy rows one search returns. Matches the live `q=` searches' cap, applied by
@@ -144,6 +178,7 @@ export function useEntitySearchSources({
   const { searchGroups, searchUsers, searchApps, listPolicies } = api;
   const { getGroupById, getUserById, getAppById, getRawGroupRule } = api;
   const { searchByName, isAuthoritative } = index;
+  const [policyRead, setPolicyRead] = useState<PolicyRead | null>(null);
 
   const searchers = useMemo(() => {
     const built: Partial<Record<JumpKind, (query: string) => Promise<JumpResult[]>>> = {};
@@ -198,11 +233,20 @@ export function useEntitySearchSources({
         // `/api/v1/policies` takes no `q=`, so searching a policy name means holding
         // the list. Read through the Policies tab's cache key so the walk is paid
         // once a session; the shared fetcher coalesces two surfaces asking at once.
-        // A refusal or a failure means this source contributes nothing; the
-        // palette has its own no-results state and no room to explain a 403.
-        // `fetchPolicyList` throws rather than caching either, so the Policies
-        // tab still gets to name which one happened.
-        const policies = await fetchPolicyList(listPolicies, oktaOrigin).catch(() => []);
+        // A refusal or a failure means this source contributes no rows, and no
+        // fake row stands in for it: the outcome is recorded as a typed fact for
+        // the surface to name beneath its results. `fetchPolicyList` throws rather
+        // than caching either, so the Policies tab still gets to name it too.
+        let policies: Awaited<ReturnType<typeof fetchPolicyList>> = [];
+        try {
+          policies = await fetchPolicyList(listPolicies, oktaOrigin);
+          setPolicyRead({ outcome: 'listed', query });
+        } catch (err) {
+          setPolicyRead({
+            outcome: err instanceof PolicyReadForbiddenError ? 'forbidden' : 'failed',
+            query,
+          });
+        }
         return filterPolicies(policies, query)
           .slice(0, POLICY_RESULT_LIMIT)
           .map((policy) => ({
@@ -226,6 +270,14 @@ export function useEntitySearchSources({
     searchByName,
     isAuthoritative,
   ]);
+
+  const sourceNotes = useMemo<ReadonlyArray<QueriedSourceNote>>(
+    () =>
+      policyRead === null || policyRead.outcome === 'listed'
+        ? NO_NOTES
+        : [{ source: 'policy', outcome: policyRead.outcome, query: policyRead.query }],
+    [policyRead],
+  );
 
   // Needs no memoization — only ever reached from `submit`, an event handler.
   const fetchers: Partial<Record<OktaIdKind, (id: string) => Promise<JumpResult | null>>> = {
@@ -284,5 +336,5 @@ export function useEntitySearchSources({
     },
   };
 
-  return { searchers, fetchers };
+  return { searchers, fetchers, sourceNotes };
 }

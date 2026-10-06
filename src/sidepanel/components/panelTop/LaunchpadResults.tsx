@@ -10,6 +10,7 @@
 import React, { useId } from 'react';
 import { AlertMessage, Button, Eyebrow, LoadingSpinner } from '../shared';
 import { LaunchpadCommandRow, LaunchpadEntityRow } from './LaunchpadRow';
+import type { SearchSourceNote } from '../../hooks/useEntitySearchSources';
 import type {
   LaunchpadEntity,
   LaunchpadEntityKey,
@@ -31,6 +32,11 @@ export interface LaunchpadResultsProps {
   status: LaunchpadSearchStatus;
   /** The failure to show when `status` is `error`. */
   error?: string | null;
+  /**
+   * Sources that were refused or failed, each named in one quiet line under the
+   * results. Omitted or empty, no line shows; a source that answered has no note.
+   */
+  sourceNotes?: ReadonlyArray<SearchSourceNote>;
   /** Shortest name query the org search acts on. */
   minChars: number;
   /** Open an entity row. */
@@ -100,6 +106,29 @@ const ResultGroup: React.FC<{
           );
         })}
       </div>
+    </div>
+  );
+};
+
+/** The source's name as the line leads with it, by source. */
+const SOURCE_LABEL: Record<SearchSourceNote['source'], string> = { policy: 'Policies' };
+
+/** What the source's outcome says, by outcome. */
+const OUTCOME_TEXT: Record<SearchSourceNote['outcome'], string> = {
+  forbidden: 'not readable with your role',
+  failed: 'could not be read',
+};
+
+/** One quiet line per source that contributed no rows, beneath the results. */
+const SourceNotes: React.FC<{ notes: ReadonlyArray<SearchSourceNote> }> = ({ notes }) => {
+  if (notes.length === 0) return null;
+  return (
+    <div role="group" aria-label="Sources not searched" className="flex flex-col gap-1">
+      {notes.map((note) => (
+        <div key={note.source} className="px-1.5 text-xs text-neutral-600">
+          {SOURCE_LABEL[note.source]}: {OUTCOME_TEXT[note.outcome]}
+        </div>
+      ))}
     </div>
   );
 };
@@ -180,6 +209,7 @@ const LaunchpadResults: React.FC<LaunchpadResultsProps> = (props) => {
         <ResultGroup key={group.id} group={group} offset={offsets[i]} props={props} />
       ))}
       <StatusLine props={props} />
+      <SourceNotes notes={props.sourceNotes ?? []} />
       <div className="px-1.5 text-xs text-neutral-600">
         ↑ ↓ to move · Enter to open · Esc to close
       </div>

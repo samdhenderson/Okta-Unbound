@@ -11,7 +11,9 @@ import {
   setSyncSnapshotResponder,
 } from '../../../.storybook/mocks/chrome';
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
+import { PARSE_VERSIONS } from '../../shared/snapshot/parseVersions';
 import { WORKING_SET_STORAGE_KEY } from '../../shared/storage/workingSetStore';
+import type { EntitySearchApi } from '../hooks/useEntitySearchSources';
 import type { RawOktaGroup } from './groups/groupSummary';
 import type { OktaAppListItem } from '../../shared/schemas/okta';
 import type { OktaGroupRule } from '../../shared/types';
@@ -57,7 +59,13 @@ const sampleApps = [
 async function seedSnapshot({
   complete = true,
   walkedAt = Date.now(),
-}: { complete?: boolean; walkedAt?: number } = {}): Promise<void> {
+  apps = {},
+}: {
+  complete?: boolean;
+  walkedAt?: number;
+  /** `complete: false` leaves the apps walk unfinished, so an app id is a miss to ask Okta about. */
+  apps?: { complete?: boolean };
+} = {}): Promise<void> {
   await orgSnapshotStore.clearOrigin(ORIGIN);
   await orgSnapshotStore.upsertMany(
     'groups',
@@ -74,6 +82,7 @@ async function seedSnapshot({
   await orgSnapshotStore.patchMeta('groups', ORIGIN, {
     complete,
     lastFullWalkAt: complete ? walkedAt : null,
+    ...(complete ? { parseVersion: PARSE_VERSIONS.groups } : {}),
     itemCount: sampleGroups.length,
   });
   await orgSnapshotStore.upsertMany(
@@ -85,19 +94,22 @@ async function seedSnapshot({
   await orgSnapshotStore.patchMeta('rules', ORIGIN, {
     complete,
     lastFullWalkAt: complete ? walkedAt : null,
+    ...(complete ? { parseVersion: PARSE_VERSIONS.rules } : {}),
     itemCount: sampleRules.length,
   });
-  // Apps are seeded complete even in the incomplete case: that story is about
-  // one interrupted collection, and leaving a second one unwalked would muddy
-  // what the story is showing.
+  // Apps are seeded complete unless a story says otherwise: the incomplete-groups
+  // story is about one interrupted collection, and leaving a second one unwalked
+  // would muddy what it is showing.
+  const appsComplete = apps.complete ?? true;
   await orgSnapshotStore.patchMeta('apps', ORIGIN, {
-    complete: true,
-    lastFullWalkAt: Date.now(),
+    complete: appsComplete,
+    lastFullWalkAt: appsComplete ? Date.now() : null,
+    ...(appsComplete ? { parseVersion: PARSE_VERSIONS.apps } : {}),
     itemCount: sampleApps.length,
   });
 }
 
-/** The four operations Home can reach for, as spies the stories assert against. */
+/** The five operations Home can reach for, as spies the stories assert against. */
 function makeOps() {
   return {
     searchGroups: fn(async (query: string) =>
@@ -126,6 +138,11 @@ function makeOps() {
       login: 'ada@example.com',
       email: 'ada@example.com',
     })).mockName('getUserById'),
+    getAppById: fn(
+      async (_id: string): Promise<Awaited<ReturnType<EntitySearchApi['getAppById']>>> => ({
+        kind: 'missing',
+      }),
+    ).mockName('getAppById'),
   };
 }
 
@@ -269,6 +286,43 @@ export const IncompleteSnapshotFallsThroughToOkta: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.type(field(canvasElement), '00gFAKE0000000000009{Enter}');
     await waitFor(() => expect(ops.getGroupById).toHaveBeenCalledTimes(1));
+  },
+};
+
+const APP_ID = '0oaFAKE0000000000009';
+
+/** An app id against an unfinished apps walk, and a session that ended: Home says so, after one read. */
+export const AppIdSessionExpired: Story = {
+  beforeEach: async () => {
+    await seedSnapshot({ apps: { complete: false } });
+    ops.getAppById.mockResolvedValue({ kind: 'session-expired' });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), `${APP_ID}{Enter}`);
+
+    await expect(
+      await canvas.findByText('Your Okta session has expired. Sign in again on the Okta tab.'),
+    ).toBeInTheDocument();
+    await expect(ops.getAppById).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** The same lookup when Okta did not answer it: Home says the lookup did not complete, never "no such app". */
+export const AppIdLookupFailed: Story = {
+  beforeEach: async () => {
+    await seedSnapshot({ apps: { complete: false } });
+    ops.getAppById.mockResolvedValue({ kind: 'failed', status: 500 });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), `${APP_ID}{Enter}`);
+
+    await expect(
+      await canvas.findByText('Could not look that app up. Try again.'),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByText('Nothing matched')).not.toBeInTheDocument();
+    await expect(ops.getAppById).toHaveBeenCalledTimes(1);
   },
 };
 

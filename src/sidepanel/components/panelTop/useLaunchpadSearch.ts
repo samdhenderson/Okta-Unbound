@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOktaApi } from '../../hooks/useOktaApi';
-import { useEntitySearchSources } from '../../hooks/useEntitySearchSources';
+import { useEntitySearchSources, type SearchSourceNote } from '../../hooks/useEntitySearchSources';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import {
   JUMP_SEARCH_DEBOUNCE_MS,
@@ -40,6 +40,9 @@ const LAUNCHPAD_KINDS = ['group', 'app', 'rule', 'policy', 'user'] as const;
 /** One empty row list, so the grouping memo is not invalidated by a fresh `[]`. */
 const NO_ROWS: ReadonlyArray<JumpResult> = [];
 
+/** One empty note list, so the result keeps its identity between renders. */
+const NO_SOURCE_NOTES: ReadonlyArray<SearchSourceNote> = [];
+
 /** Options for {@link useLaunchpadSearch}. */
 export interface UseLaunchpadSearchOptions {
   /** Whether the menu is open. Gates every request this hook can cause. */
@@ -64,6 +67,8 @@ export interface UseLaunchpadSearchResult {
   status: LaunchpadSearchStatus;
   /** The failure to show when `status` is `error`. */
   error: string | null;
+  /** Sources that were refused or failed, named once the search settles; else empty. */
+  sourceNotes: ReadonlyArray<SearchSourceNote>;
   /** Shortest name query the org search acts on. */
   minChars: number;
   /** Resolve an Okta id in the box — Enter with nothing highlighted. */
@@ -91,7 +96,7 @@ export function useLaunchpadSearch({
   // callbacks' identities, and this surface has nowhere to render either.
   const api = useOktaApi({ targetTabId, oktaOrigin: oktaOrigin ?? undefined });
   const index = useOrgEntityIndex();
-  const { searchers, fetchers } = useEntitySearchSources({
+  const { searchers, fetchers, sourceNotes } = useEntitySearchSources({
     api,
     index,
     kinds: LAUNCHPAD_KINDS,
@@ -143,6 +148,18 @@ export function useLaunchpadSearch({
     [trimmed, rows, recents, commands],
   );
 
+  // Only a settled answer can be missing a source, and only a note from that
+  // answer's own query belongs beside it: an earlier search's refusal, or one that
+  // landed after a newer query settled, describes rows that are not on screen.
+  const settledNeedle = status === 'settled' ? (settled?.needle ?? null) : null;
+  const settledNotes = useMemo(
+    () =>
+      settledNeedle === null
+        ? NO_SOURCE_NOTES
+        : sourceNotes.filter((note) => note.query === settledNeedle),
+    [settledNeedle, sourceNotes],
+  );
+
   const submitId = useCallback(() => {
     if (isIdQuery) submit();
   }, [isIdQuery, submit]);
@@ -158,6 +175,7 @@ export function useLaunchpadSearch({
     groups,
     status,
     error: status === 'error' ? jump.error : null,
+    sourceNotes: settledNotes,
     minChars: JUMP_SEARCH_MIN_CHARS,
     submitId,
     openEntity,

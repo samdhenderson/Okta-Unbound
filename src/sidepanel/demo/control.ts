@@ -13,6 +13,7 @@
  * `scenes.stories.tsx`.
  */
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
+import { PARSE_VERSIONS } from '../../shared/snapshot/parseVersions';
 import { SHARD_KEY_SEPARATOR } from '../../shared/snapshot/types';
 import { DEMO_ORIGIN } from './org';
 import { DEMO_GROUP_COUNT, currentGroups, demoAppGroups, demoApps, demoRules } from './snapshot';
@@ -89,6 +90,7 @@ export async function seedDemoSnapshot(): Promise<void> {
     await orgSnapshotStore.patchMeta(collection, DEMO_ORIGIN, {
       complete: true,
       lastFullWalkAt: now,
+      parseVersion: PARSE_VERSIONS[collection],
       itemCount:
         collection === 'groups'
           ? DEMO_GROUP_COUNT

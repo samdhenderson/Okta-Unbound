@@ -225,6 +225,39 @@ describe('Launchpad search mode', () => {
     expect(screen.getByText('Searching the org')).toBeInTheDocument();
   });
 
+  it('names a refused source beneath the results', () => {
+    renderLaunchpad({
+      searching: true,
+      query: 'eng',
+      searchStatus: 'settled',
+      resultGroups,
+      sourceNotes: [{ source: 'policy', outcome: 'forbidden' }],
+    });
+    expect(screen.getByText('Policies: not readable with your role')).toBeInTheDocument();
+  });
+
+  it('says nothing about a source that answered', () => {
+    renderLaunchpad({
+      searching: true,
+      query: 'eng',
+      searchStatus: 'settled',
+      resultGroups,
+      sourceNotes: [],
+    });
+    expect(screen.queryByText(/^Policies:/)).not.toBeInTheDocument();
+  });
+
+  it('names a failed source with its own line', () => {
+    renderLaunchpad({
+      searching: true,
+      query: 'eng',
+      searchStatus: 'settled',
+      resultGroups,
+      sourceNotes: [{ source: 'policy', outcome: 'failed' }],
+    });
+    expect(screen.getByText('Policies: could not be read')).toBeInTheDocument();
+  });
+
   it('asks for more characters below the search floor', () => {
     renderLaunchpad({ searching: true, query: 'en', searchStatus: 'below-floor' });
     expect(screen.getByText('Type 3 characters to search the org.')).toBeInTheDocument();

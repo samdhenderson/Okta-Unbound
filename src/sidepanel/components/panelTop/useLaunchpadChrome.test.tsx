@@ -37,6 +37,7 @@ vi.mock('./useLaunchpadSearch', () => ({
     groups: [],
     status: 'idle',
     error: null,
+    sourceNotes: [],
     minChars: 2,
     submitId: () => {},
     openEntity: () => {},

@@ -51,6 +51,8 @@ import {
 // Imported last: `APP_GROUPS_SPEC.identify`'s fingerprint hashes its transformed
 // source, which names imports by position.
 import { runBatch } from '../scheduler/runBatch';
+// After `runBatch`, for the same reason: it must not shift an import's position.
+import { PARSE_VERSIONS } from './parseVersions';
 
 const log = createLogger('SnapshotSync');
 
@@ -970,9 +972,8 @@ export const GROUPS_SPEC: CollectionSpec = {
   collection: 'groups',
   firstUrl: `/api/v1/groups?limit=${OKTA_PAGE_SIZE}&expand=stats`,
   schema: oktaGroupListItemSchema,
-  // 2: the walk stopped asking for `expand=app`. Rows written before parse
-  // versioning record none at all, so those orgs take one upgrade walk too.
-  parseVersion: 2,
+  // History of the value lives with it, in `parseVersions.ts`.
+  parseVersion: PARSE_VERSIONS.groups,
   preserveParams: ['expand'],
   context: 'GET /api/v1/groups',
   ranged: planGroupRanges,
@@ -986,7 +987,7 @@ export const RULES_SPEC: CollectionSpec = {
   collection: 'rules',
   firstUrl: `/api/v1/groups/rules?limit=${OKTA_PAGE_SIZE}`,
   schema: oktaGroupRuleSchema,
-  parseVersion: 1,
+  parseVersion: PARSE_VERSIONS.rules,
   context: 'GET /api/v1/groups/rules',
 };
 
@@ -1024,7 +1025,7 @@ export const APPS_SPEC: CollectionSpec = {
   collection: 'apps',
   firstUrl: `/api/v1/apps?limit=${OKTA_PAGE_SIZE}`,
   schema: oktaAppListItemSchema,
-  parseVersion: 1,
+  parseVersion: PARSE_VERSIONS.apps,
   context: 'GET /api/v1/apps',
   ranged: planAppRanges,
 };
@@ -1119,7 +1120,7 @@ export const APP_GROUPS_SPEC: CollectionSpec = {
   // `countUrl` derives a path from it.
   firstUrl: `/api/v1/apps/{appId}/groups?limit=${OKTA_PAGE_SIZE}`,
   schema: oktaAppGroupAssignmentSchema,
-  parseVersion: 1,
+  parseVersion: PARSE_VERSIONS.appGroups,
   context: 'GET /api/v1/apps/{appId}/groups',
   shards: pushEnabledAppShards,
   identify: (row, shard) => {

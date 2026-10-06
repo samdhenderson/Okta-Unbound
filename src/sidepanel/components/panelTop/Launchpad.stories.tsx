@@ -182,6 +182,28 @@ export const SearchWithResults: Story = {
   },
 };
 
+/** A policy read the role may not make: results stand, and one line names the gap. */
+export const PolicyReadRefused: Story = {
+  args: {
+    searching: true,
+    query: 'eng',
+    resultGroups: RESULT_GROUPS,
+    searchStatus: 'settled',
+    sourceNotes: [{ source: 'policy', outcome: 'forbidden' }],
+  },
+};
+
+/** A policy read that did not complete: the same line, saying so. */
+export const PolicyReadFailed: Story = {
+  args: {
+    searching: true,
+    query: 'eng',
+    resultGroups: RESULT_GROUPS,
+    searchStatus: 'settled',
+    sourceNotes: [{ source: 'policy', outcome: 'failed' }],
+  },
+};
+
 /** Search settled on nothing: the absence is named, and Okta's own search offered. */
 export const Empty: Story = {
   args: {

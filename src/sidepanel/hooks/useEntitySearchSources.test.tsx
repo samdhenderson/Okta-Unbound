@@ -14,7 +14,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { useEntitySearchSources, type EntitySearchApi } from './useEntitySearchSources';
 import { NavigationProvider, type EntityType } from '../contexts/NavigationContext';
 import { resetEntityCache } from '../cache/entityCache';
@@ -163,6 +163,57 @@ describe('useEntitySearchSources', () => {
       expect(api.listPolicies).toHaveBeenCalledTimes(1);
       expect(first.map((row) => row.name)).toEqual(['Any two factors']);
       expect(second.map((row) => row.name)).toEqual(['Default Policy']);
+    });
+
+    it('reports a refused policy read as a forbidden note, and no rows', async () => {
+      api.listPolicies.mockResolvedValueOnce({ outcome: 'forbidden' });
+      const { result } = renderSources({});
+      expect(result.current.sourceNotes).toEqual([]);
+
+      const rows = await act(() => result.current.searchers.policy!('two'));
+
+      expect(rows).toEqual([]);
+      expect(result.current.sourceNotes).toEqual([
+        { source: 'policy', outcome: 'forbidden', query: 'two' },
+      ]);
+    });
+
+    it('reports a failed policy read as a failed note', async () => {
+      api.listPolicies.mockResolvedValueOnce({ outcome: 'failed', message: 'boom' });
+      const { result } = renderSources({});
+
+      await act(() => result.current.searchers.policy!('two'));
+
+      expect(result.current.sourceNotes).toEqual([
+        { source: 'policy', outcome: 'failed', query: 'two' },
+      ]);
+    });
+
+    it('tags a note with the query it was searched for, and a later read replaces it', async () => {
+      api.listPolicies
+        .mockResolvedValueOnce({ outcome: 'forbidden' })
+        .mockResolvedValueOnce({ outcome: 'failed', message: 'boom' });
+      const { result } = renderSources({});
+
+      await act(() => result.current.searchers.policy!('two'));
+      expect(result.current.sourceNotes).toEqual([
+        { source: 'policy', outcome: 'forbidden', query: 'two' },
+      ]);
+
+      // The surface shows a note only beside its own query's answer, so a refusal
+      // from an earlier search can never stand beside a later one.
+      await act(() => result.current.searchers.policy!('three'));
+      expect(result.current.sourceNotes).toEqual([
+        { source: 'policy', outcome: 'failed', query: 'three' },
+      ]);
+    });
+
+    it('leaves no note when the policy read succeeds', async () => {
+      const { result } = renderSources({});
+
+      await act(() => result.current.searchers.policy!('two'));
+
+      expect(result.current.sourceNotes).toEqual([]);
     });
   });
 
