@@ -40,7 +40,7 @@ const origin = (action: string): SendResponse =>
 /** Obviously-fake policy id (Okta's `rst` prefix). */
 const POLICY_ID = 'rstFAKE0123456789abc';
 
-const policyData = { policyId: POLICY_ID, policyName: 'Contractor MFA', policyStatus: 'ACTIVE' };
+const policyData = { policyId: POLICY_ID, policyName: 'Contractor MFA' };
 
 describe('useOktaPageContext policy detection', () => {
   beforeEach(() => {

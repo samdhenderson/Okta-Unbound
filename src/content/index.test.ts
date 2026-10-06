@@ -923,7 +923,7 @@ describe('getPolicyInfo', () => {
     await response;
   });
 
-  it('detects a policy page: page name wins, the API supplies the status', async () => {
+  it('detects a named policy page from the DOM alone and issues no request', async () => {
     setPageUrl(`/admin/authn/policies/${POLICY_ID}`);
     document.body.innerHTML = '<span data-se="policy-name"> Contractor MFA </span>';
     routeFetch([
@@ -935,9 +935,9 @@ describe('getPolicyInfo', () => {
 
     await expect(send({ action: 'getPolicyInfo' }).response).resolves.toEqual({
       success: true,
-      data: { policyId: POLICY_ID, policyName: 'Contractor MFA', policyStatus: 'ACTIVE' },
+      data: { policyId: POLICY_ID, policyName: 'Contractor MFA' },
     });
-    expect(fetchedEndpoints()).toEqual([`/api/v1/policies/${POLICY_ID}`]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('falls back to the API name when the page has none (00p-prefixed id)', async () => {
@@ -951,11 +951,7 @@ describe('getPolicyInfo', () => {
 
     await expect(send({ action: 'getPolicyInfo' }).response).resolves.toEqual({
       success: true,
-      data: {
-        policyId: POLICY_ID_00P,
-        policyName: 'Any Two Factor',
-        policyStatus: 'INACTIVE',
-      },
+      data: { policyId: POLICY_ID_00P, policyName: 'Any Two Factor' },
     });
   });
 
@@ -979,26 +975,24 @@ describe('getPolicyInfo', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('degrades to the DOM name (no status) when the enrichment request fails', async () => {
+  it('keeps policyName null when the enrichment request fails', async () => {
     setPageUrl(`/admin/authn/policies/${POLICY_ID}`);
-    document.body.innerHTML = '<span data-se="policy-name">Contractor MFA</span>';
     routeFetch([[`/api/v1/policies/${POLICY_ID}`, () => res({}, { status: 403 })]]);
 
     await expect(send({ action: 'getPolicyInfo' }).response).resolves.toEqual({
       success: true,
-      data: { policyId: POLICY_ID, policyName: 'Contractor MFA', policyStatus: undefined },
+      data: { policyId: POLICY_ID, policyName: null },
     });
   });
 
-  it('degrades when the enrichment payload fails the zod schema', async () => {
+  it('keeps policyName null when the enrichment payload fails the zod schema', async () => {
     setPageUrl(`/admin/authn/policies/${POLICY_ID}`);
-    document.body.innerHTML = '<span data-se="policy-name">Contractor MFA</span>';
     // `id` is required by oktaPolicyListItemSchema → parseOkta throws → swallowed.
     routeFetch([[`/api/v1/policies/${POLICY_ID}`, () => res({ nope: true, status: 'ACTIVE' })]]);
 
     await expect(send({ action: 'getPolicyInfo' }).response).resolves.toEqual({
       success: true,
-      data: { policyId: POLICY_ID, policyName: 'Contractor MFA', policyStatus: undefined },
+      data: { policyId: POLICY_ID, policyName: null },
     });
   });
 
@@ -1008,7 +1002,7 @@ describe('getPolicyInfo', () => {
 
     await expect(send({ action: 'getPolicyInfo' }).response).resolves.toEqual({
       success: true,
-      data: { policyId: POLICY_ID, policyName: null, policyStatus: undefined },
+      data: { policyId: POLICY_ID, policyName: null },
     });
   });
 });

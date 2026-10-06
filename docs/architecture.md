@@ -150,8 +150,9 @@ reinvent it.
 
 ## State
 
-Pure React — hooks + four contexts (`SchedulerContext`, `ProgressContext`,
-`NavigationContext`, `OrgEntityIndexContext`). No Redux/Zustand/React Query. See
+Pure React — hooks + six contexts (`SchedulerContext`, `ProgressContext`,
+`NavigationContext`, `OrgEntityIndexContext`, `OktaIntentContext`,
+`PanelAddressContext`). No Redux/Zustand/React Query. See
 [state-management.md](./state-management.md) for the hook-vs-context-vs-local
 decision and how the god components were decomposed.
 

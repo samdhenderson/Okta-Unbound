@@ -45,8 +45,6 @@ export interface OktaPageContext extends PageDetection {
   isLoading: boolean;
   refetch: () => Promise<void>;
   oktaOrigin: string | null;
-  /** See {@link OktaTabContext.resyncPending}. */
-  resyncPending: boolean;
 }
 
 /** No entity detected — the base every positive detection overrides one field of. */
@@ -61,18 +59,16 @@ const ADMIN: PageDetection = { pageType: 'admin', ...NO_ENTITY };
  * tab is on by probing the content script for all four in parallel. Falls back to
  * `admin` when none match **and the probe succeeded**.
  *
- * @param enabled - When `false`, live re-detection on navigation is suspended and
- *   a resync is deferred until re-enabled while the panel is visible. Defaults to
- *   `true`, which is what `App` uses; nothing in the panel passes `false`. It is
- *   not gated on any tab — the panel top renders above every one of them — and the
- *   single engine also carries connection health, so freezing it would freeze the
- *   health readout with it.
+ * It takes no `enabled`: the panel top renders above every tab and the single
+ * engine also carries connection health, so freezing it would freeze the health
+ * readout with it. It is always on (and still idle while the panel is hidden).
+ *
  * @returns The detected `pageType` with the corresponding `groupInfo` /
  *   `userInfo` / `appInfo` / `policyInfo` (the others `null`), plus shared
  *   connection state. `pageType` is only meaningful while
  *   `connectionStatus === 'connected'`.
  */
-export function useOktaPageContext(enabled = true): OktaPageContext {
+export function useOktaPageContext(): OktaPageContext {
   const loadEntity = useCallback(
     async ({ sendToTab }: EntityLoadContext): Promise<PageDetection> => {
       const [groupResponse, userResponse, appResponse, policyResponse] = await Promise.all([
@@ -107,7 +103,6 @@ export function useOktaPageContext(enabled = true): OktaPageContext {
     // carrying no entity" and must not stand in for a dead content script.
     commsFailedData: UNKNOWN,
     loadEntity,
-    enabled,
   });
 
   return { ...data, ...rest };

@@ -28,7 +28,6 @@ function pageContext(over: Partial<OktaPageContext> = {}): OktaPageContext {
     isLoading: false,
     refetch: async () => {},
     oktaOrigin: 'https://example.okta.com',
-    resyncPending: false,
     ...over,
   };
 }

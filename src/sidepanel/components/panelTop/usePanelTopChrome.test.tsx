@@ -62,7 +62,6 @@ function makePage(overrides: Partial<OktaPageContext> = {}): OktaPageContext {
     isLoading: false,
     refetch: vi.fn(async () => {}),
     oktaOrigin: 'https://example.okta.com',
-    resyncPending: false,
     ...overrides,
   };
 }

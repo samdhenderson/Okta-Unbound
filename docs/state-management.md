@@ -6,9 +6,13 @@
 - **Custom hook** (`src/sidepanel/hooks/`) — reusable logic, data fetching, or any
   cluster of related state + effects. This is the default home for logic.
 - **Context** (`src/sidepanel/contexts/`) — genuinely global, cross-tree state.
-  There are exactly four: `SchedulerContext`, `ProgressContext`,
-  `NavigationContext` (cross-entity jumps) and `OrgEntityIndexContext`
-  (the panel's single mount of the org snapshot index). Add a fifth only when
+  There are exactly six: `SchedulerContext`, `ProgressContext`,
+  `NavigationContext` (cross-entity jumps), `OrgEntityIndexContext`
+  (the panel's single mount of the org snapshot index), `OktaIntentContext`
+  (whether the reader is pointing at an action that opens an Okta tab) and
+  `PanelAddressContext` (the active tab's address, published for the panel top).
+  `scripts/check-cited-paths.mjs` fails when this list and
+  `src/sidepanel/contexts/*Context.tsx` disagree. Add a seventh only when
   state is needed by distant, unrelated parts of the tree — or, as with the
   index, when a _cost_ must be paid once for parts of the tree that cannot share
   a parent below the shell — Home and the launchpad's search are siblings, and a copy of
@@ -198,9 +202,12 @@ dependency array, so work is deferred rather than dropped; it nests, as when
 `useUserDetailPanes` passes `pane === 'apps'` / `pane === 'profile'` down so
 opening a user pays for the default pane only.
 
-The dual-axis gate is a live capability with tests, but **no production call site
-passes `enabled: false` any more**: nothing in the panel suspends the context
-engine, so it runs unconditionally and `enabled` stays fixed at its default.
+The dual-axis gate is live, with one production caller: `useUsersTabState` passes
+the Users tab's `isActive` to `useUserContext(isActive)`, which hands it to
+`useOktaTabContext`'s `enabled`. `useOktaPageContext` — the panel top's single
+always-on engine, which also carries connection health — takes no `enabled` at
+all, so nothing suspends it. A navigation observed while the gate is shut is owed
+(an internal ref, not a returned flag) and applied on the next show.
 
 ## One skeleton per pane
 
@@ -212,6 +219,14 @@ settle set is an explicit opt-in list named beside where the statuses are read, 
 the predicate is `status === 'loading'` (`status !== 'done'` is banned). A fact
 already in hand is not a query and never joins the set, and a secondary read inside
 an already-resolved tile is that tile's layout problem, not the pane's.
+
+The one exception is the group Overview pane (`GroupOverviewPane`), which fills
+tile by tile and holds no pane-level skeleton. It is a set of independent verdict
+tiles, each fed by a different hook (`useGroupSource`, `useGroupRuleReferences`,
+`useGroupAccessGrants`) on its own timeline, and the member-source tile can be
+idle by design, so there is no single settle set whose release would be honest.
+Each tile gates only on its own status being `done`. The user-facing statement is
+in [ux-guidelines.md](./ux-guidelines.md).
 
 ## Effects & subscriptions
 

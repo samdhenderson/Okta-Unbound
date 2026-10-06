@@ -222,12 +222,11 @@ async function handleGetAppInfo(): Promise<MessageResponse<AppInfo>> {
 }
 
 /**
- * Resolve the current page's authentication/access policy ID, name and status.
+ * Resolve the current page's authentication/access policy ID and name.
  *
- * Unlike {@link handleGetAppInfo}, this fetches on every policy page rather than
- * only when the DOM is empty, because it also wants `policyStatus`, which no
- * selector can scrape. No consumer reads `policyStatus` today (D-070); making the
- * read conditional is a behavior change that belongs to its own item.
+ * Mirrors {@link handleGetAppInfo}: the page heading is read first and
+ * `GET /api/v1/policies/{id}` is issued only when the page yields no name, so a
+ * request whose answer the DOM already holds is never spent (D-099).
  *
  * Read-only and identity-only: nothing here scrapes policy settings or rules out
  * of the page markup.
@@ -252,40 +251,36 @@ async function handleGetPolicyInfo(): Promise<MessageResponse<PolicyInfo>> {
     }
 
     let policyName = extractPolicyNameFromPage();
-    let policyStatus: string | undefined;
     log.debug('Extracted policyName from page', { found: Boolean(policyName) });
 
-    // `policyId` already matched the alphanumeric shape guard in
-    // extractPolicyIdFromUrl; it is encoded anyway, like every id segment (D-167).
-    log.debug('Fetching policy details from API');
-    try {
-      const response = await handleMakeApiRequest(
-        `/api/v1/policies/${encodeURIComponent(policyId)}`,
-        'GET',
-      );
-      if (response.success && response.data) {
-        const policy = parseOkta(
-          oktaPolicyListItemSchema,
-          response.data,
-          'GET /api/v1/policies/{id}',
+    if (!policyName) {
+      // `policyId` already matched the alphanumeric shape guard in
+      // extractPolicyIdFromUrl; it is encoded anyway, like every id segment (D-167).
+      log.debug('Fetching policy details from API');
+      try {
+        const response = await handleMakeApiRequest(
+          `/api/v1/policies/${encodeURIComponent(policyId)}`,
+          'GET',
         );
-        policyName = policyName || policy.name || null;
-        policyStatus = policy.status;
-        log.debug('Fetched policy details from API', {
-          hasName: Boolean(policyName),
-          hasStatus: Boolean(policyStatus),
-        });
+        if (response.success && response.data) {
+          const policy = parseOkta(
+            oktaPolicyListItemSchema,
+            response.data,
+            'GET /api/v1/policies/{id}',
+          );
+          policyName = policy.name || null;
+          log.debug('Fetched policy details from API', { hasName: Boolean(policyName) });
+        }
+      } catch (e) {
+        log.warn('Failed to fetch policy details from API', e);
       }
-    } catch (e) {
-      log.warn('Failed to fetch policy details from API', e);
     }
 
-    const result: PolicyInfo = { policyId, policyName, policyStatus };
+    const result: PolicyInfo = { policyId, policyName };
 
     log.debug('getPolicyInfo result', {
       policyId: result.policyId,
       hasName: Boolean(result.policyName),
-      hasStatus: Boolean(result.policyStatus),
     });
     return {
       success: true,

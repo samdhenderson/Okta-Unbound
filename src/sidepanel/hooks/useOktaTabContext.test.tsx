@@ -426,15 +426,14 @@ describe('useOktaTabContext reload recovery', () => {
 });
 
 /**
- * The panel top's feed. It renders above every tab, so the
- * detection is ungated by tab, and `App` passes no `enabled` at all — no caller
- * disables the feed. `enabled` remains the engine's own dual-axis gate, fixed
- * here on its own terms.
+ * The engine's dual-axis `enabled` gate, exercised through its one live caller:
+ * `useUsersTabState` passes the Users tab's `isActive` to `useUserContext`.
+ * (`useOktaPageContext`, the panel top's feed, takes no `enabled` — it is always on.)
  */
-describe('useOktaPageContext enablement', () => {
-  const groupResponder = (action: string): SendResponse =>
-    action === 'getGroupInfo'
-      ? { success: true, data: { groupId: '00g1', groupName: 'Engineering' } }
+describe('useUserContext enablement', () => {
+  const userResponder = (action: string): SendResponse =>
+    action === 'getUserInfo'
+      ? { success: true, data: { userId: '00u1', userName: 'Ada' } }
       : origin(action);
 
   beforeEach(() => {
@@ -454,30 +453,29 @@ describe('useOktaPageContext enablement', () => {
     onUpdated(42, { url }, { url } as chrome.tabs.Tab);
   }
 
-  it('re-detects on navigation while enabled, whatever tab is on screen', async () => {
-    // The bar must not go stale because the reader is looking at Groups rather
-    // than at Home.
-    mockOktaTab(groupResponder);
-    const { result } = renderHook(() => useOktaPageContext(true));
+  it('re-detects on navigation while enabled', async () => {
+    // An active Users tab must not go stale when the browser moves to another entity.
+    mockOktaTab(userResponder);
+    const { result } = renderHook(() => useUserContext(true));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     const before = sendCount();
-    navigateTo('https://acme.okta.com/admin/groups/00gOTHER');
+    navigateTo('https://acme.okta.com/admin/users/00uOTHER');
     await waitFor(() => expect(sendCount()).toBeGreaterThan(before));
   });
 
   it('stays inert once disabled', async () => {
     // The engine's own contract: once disabled, a navigation must not move it.
-    mockOktaTab(groupResponder);
+    mockOktaTab(userResponder);
     const { result, rerender } = renderHook(
-      ({ enabled }: { enabled: boolean }) => useOktaPageContext(enabled),
+      ({ enabled }: { enabled: boolean }) => useUserContext(enabled),
       { initialProps: { enabled: true } },
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     rerender({ enabled: false });
     const before = sendCount();
-    navigateTo('https://acme.okta.com/admin/groups/00gOTHER');
+    navigateTo('https://acme.okta.com/admin/users/00uOTHER');
     await afterDebounce();
     expect(sendCount()).toBe(before);
   });
@@ -485,13 +483,13 @@ describe('useOktaPageContext enablement', () => {
   it('stays inert while the panel is hidden, even though it is always enabled', async () => {
     // Always-enabled must not mean always-probing: a side panel nobody is looking
     // at costs nothing.
-    mockOktaTab(groupResponder);
-    const { result } = renderHook(() => useOktaPageContext(true));
+    mockOktaTab(userResponder);
+    const { result } = renderHook(() => useUserContext(true));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     const before = sendCount();
     setVisibility('hidden');
-    navigateTo('https://acme.okta.com/admin/groups/00gHIDDEN');
+    navigateTo('https://acme.okta.com/admin/users/00uHIDDEN');
     await afterDebounce();
     expect(sendCount()).toBe(before);
 

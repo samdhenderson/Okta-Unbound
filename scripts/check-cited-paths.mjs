@@ -43,7 +43,7 @@
  *     commands (`npm run knip`) or illustrative snippets as broken paths.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 /** Root-level files in scope: the two pointer files plus the live nightly ledgers. */
@@ -489,6 +489,46 @@ if (archiveCandidates.length > 0) {
     '\nSee CLAUDE.md\'s "Nightly maintenance system" and SESSION.md step 7 for when to move\n' +
       'these into `## Archive` — only once the closing PR is actually merged to `main`.\n',
   );
+}
+
+// --- D-119: the docs' context inventory must match `src/sidepanel/contexts/`. ---
+// Both docs list the panel's React contexts by name, and the list went stale
+// twice (four named, six on disk). Each non-test `*Context.tsx` basename must
+// appear in backticks in both docs, and a backticked PascalCase `*Context` in
+// either doc must have a file. Hook names (`useUserContext`) start lowercase
+// and are not matched.
+const CONTEXT_INVENTORY_DOCS = ['docs/state-management.md', 'docs/architecture.md'];
+const contextsDir = resolve(repoRoot, 'src/sidepanel/contexts');
+const contextNames = existsSync(contextsDir)
+  ? readdirSync(contextsDir)
+      .filter((f) => /Context\.tsx$/.test(f) && !/\.test\.tsx$/.test(f))
+      .map((f) => f.replace(/\.tsx$/, ''))
+      .sort()
+  : [];
+const contextInventoryProblems = [];
+for (const doc of CONTEXT_INVENTORY_DOCS) {
+  if (!existsSync(resolve(repoRoot, doc))) continue;
+  const text = readFileSync(resolve(repoRoot, doc), 'utf8');
+  const named = new Set([...text.matchAll(/`([A-Z]\w*Context)`/g)].map((m) => m[1]));
+  for (const name of contextNames) {
+    if (!named.has(name)) {
+      contextInventoryProblems.push(`${doc} does not name \`${name}\` (src/sidepanel/contexts/)`);
+    }
+  }
+  for (const name of named) {
+    if (!contextNames.includes(name)) {
+      contextInventoryProblems.push(
+        `${doc} names \`${name}\`, which has no file in src/sidepanel/contexts/`,
+      );
+    }
+  }
+}
+if (contextInventoryProblems.length > 0) {
+  failed = true;
+  console.error("The docs' context inventory does not match the code:\n");
+  for (const problem of contextInventoryProblems) console.error(`  ${problem}`);
+  console.error('\nList every src/sidepanel/contexts/*Context.tsx in both docs, and drop any name');
+  console.error('that has no file.\n');
 }
 
 if (failed) process.exit(1);

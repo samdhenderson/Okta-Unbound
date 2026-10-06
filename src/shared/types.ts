@@ -256,7 +256,7 @@ export interface AppInfo {
  * Minimal authentication/access-policy identity extracted from the current Okta page.
  *
  * Detection is read-only and identity-only: the id comes from the URL and the name
- * from the page heading (optionally corrected by a single validated
+ * from the page heading (or, only when the page has none, a single validated
  * `GET /api/v1/policies/{id}` read). Policy *settings* are never scraped out of the
  * page markup.
  */
@@ -264,8 +264,6 @@ export interface PolicyInfo {
   policyId: string;
   /** Display name; `null` when neither the DOM nor the API supplied one. */
   policyName: string | null;
-  /** Lifecycle status (e.g. `ACTIVE`), present only when API enrichment succeeded. */
-  policyStatus?: string;
 }
 
 /** A user plus every group they belong to, for membership tracing. */

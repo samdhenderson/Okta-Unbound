@@ -145,6 +145,19 @@ None of this fabricates a value the pane doesn't have: a tile with no answer sti
 renders nothing rather than a zero or a dash. This governs when the pane appears,
 not what a tile is allowed to claim once it has.
 
+**Exception: the group Overview pane fills tile by tile.** `GroupOverviewPane` is
+the one pane that does not hold a pane-level skeleton. Its tiles are independent
+verdicts, each derived from its own read (the member-source analysis, the
+feeding-rule load, the app-assignment read, the roles read, the referencing-rule
+read) and each a self-contained drill-in button that is complete the moment it
+appears. Those reads resolve on unrelated timelines, and one of them can be idle
+by design (an over-cap group, or no Okta tab connected) with no work running at
+all, so a single pane skeleton would have to wait on the slowest read or, for the
+idle tile, never release. Each tile therefore renders nothing until its own read
+resolves, then appears whole. A tile is never shown half-filled, and none shows a
+placeholder, a zero or a dash in the meantime. Every other pane follows the rule
+above.
+
 ## Motion & reduced motion
 
 Full token scale, primitives, and rationale live in `docs/motion.md`.
