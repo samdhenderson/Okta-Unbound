@@ -110,7 +110,12 @@ export function useHoleCandidates({
 }: UseHoleCandidatesOptions): UseHoleCandidatesResult {
   const index = useOrgEntityIndex();
   const api = useOktaApi({ targetTabId, oktaOrigin });
-  const { searchers } = useEntitySearchSources({ api, index, kinds: HOLE_JUMP_KINDS });
+  const { searchers } = useEntitySearchSources({
+    api,
+    index,
+    kinds: HOLE_JUMP_KINDS,
+    oktaOrigin,
+  });
 
   /**
    * The last search's rows, tagged with the hole they answer. Kept as one piece

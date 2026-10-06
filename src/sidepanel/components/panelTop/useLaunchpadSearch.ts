@@ -91,7 +91,12 @@ export function useLaunchpadSearch({
   // callbacks' identities, and this surface has nowhere to render either.
   const api = useOktaApi({ targetTabId, oktaOrigin: oktaOrigin ?? undefined });
   const index = useOrgEntityIndex();
-  const { searchers, fetchers } = useEntitySearchSources({ api, index, kinds: LAUNCHPAD_KINDS });
+  const { searchers, fetchers } = useEntitySearchSources({
+    api,
+    index,
+    kinds: LAUNCHPAD_KINDS,
+    oktaOrigin,
+  });
   const jump = useJumpResolver({ index, searchers, fetchers, enabled });
   const { setQuery, clear, submit, isIdQuery, mode, results } = jump;
 
