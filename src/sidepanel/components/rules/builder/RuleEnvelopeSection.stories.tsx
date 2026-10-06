@@ -20,15 +20,6 @@ const excluded = (count: number) =>
 
 const noReport: AdminTargetReport = new Map();
 
-/** The repo's facts, with the status scope as it stood before it was recorded. */
-const SCOPE_PENDING = {
-  ...RULE_CONDITION_FACTS,
-  defaultStatusScope: {
-    ...RULE_CONDITION_FACTS.defaultStatusScope,
-    state: { status: 'pending' },
-  },
-} as const;
-
 /**
  * The builder's envelope: name, who the rule applies to, the groups it assigns to,
  * and who it excludes.
@@ -44,8 +35,7 @@ const meta = {
         component:
           'The `DetailSection` above **Condition** in the rule builder. **Name** is the shared ' +
           '`Input` whose hint is the live `n/50` count; its lint findings are the field’s error. ' +
-          '**Applies to** states the status scope from the `defaultStatusScope` fact, and ' +
-          'withholds it while that is pending. **Assign to** holds the targets as removable chips ' +
+          '**Assign to** holds the targets as removable chips ' +
           'with an `n/100` counter and adds through the group picker; beneath them sit the ' +
           'admin-group preflight’s findings for added targets (a group with admin roles blocks, ' +
           'with **Remove target**; a refused read is stated as not checked) and each removed ' +
@@ -108,25 +98,8 @@ export const ExistingRule: Story = {
     );
     await expect(canvas.getByText('25/50')).toBeInTheDocument();
     await expect(canvas.getByText('1/100')).toBeInTheDocument();
-    await expect(
-      canvas.getByText(
-        'Users whose status is ACTIVE, STAGED, PROVISIONED, RECOVERY, LOCKED_OUT, PASSWORD_EXPIRED, SUSPENDED — Okta’s default for a rule.',
-      ),
-    ).toBeInTheDocument();
+    await expect(canvas.queryByText('Applies to')).not.toBeInTheDocument();
     await expect(canvas.getByText('No one is excluded.')).toBeInTheDocument();
-  },
-};
-
-/** Before the status scope is recorded: Applies to says it is not stated, and why. */
-export const StatusScopeNotStated: Story = {
-  args: { facts: SCOPE_PENDING },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      canvas.getByText(
-        'Not stated: which user statuses a group rule reaches has not been verified.',
-      ),
-    ).toBeInTheDocument();
   },
 };
 
@@ -210,15 +183,12 @@ export const ExclusionsNearLimit: Story = {
 
 /** Exclusions that were not read: stated as not loaded, never as no one. */
 export const ExclusionsNotLoaded: Story = {
-  args: { excludedUserIds: null, facts: SCOPE_PENDING },
+  args: { excludedUserIds: null },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Both absences share one withheld line that names each and why.
-    await expect(
-      canvas.getByText(/^Not stated: which user statuses the rule reaches/),
-    ).toBeVisible();
-    await expect(canvas.queryByText('Except')).not.toBeInTheDocument();
-    await expect(canvas.queryByText('Applies to')).not.toBeInTheDocument();
+    await expect(canvas.getByText('Except')).toBeVisible();
+    await expect(canvas.getByText(/^Not loaded:/)).toBeVisible();
+    await expect(canvas.queryByText('No one is excluded.')).not.toBeInTheDocument();
   },
 };
 

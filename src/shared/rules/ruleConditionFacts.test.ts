@@ -16,7 +16,6 @@ import {
   internalPropertyNote,
   nonMatchingConsequence,
   statusScopeLine,
-  appliesToLine,
   undocumentedFunctionNote,
   type FactState,
   type RuleConditionFacts,
@@ -122,17 +121,6 @@ describe('statusScopeLine', () => {
     );
     expect(statusScopeLine(withFact('defaultStatusScope', verified(['ACTIVE', 'SUSPENDED'])))).toBe(
       'Okta rules add only users whose status is ACTIVE, SUSPENDED.',
-    );
-  });
-});
-
-describe('appliesToLine', () => {
-  it('withholds the status scope while pending, and names the statuses once verified', () => {
-    expect(appliesToLine(withFact('defaultStatusScope', pending))).toBe(
-      'Not stated: which user statuses a group rule reaches has not been verified.',
-    );
-    expect(appliesToLine(withFact('defaultStatusScope', verified(['ACTIVE'])))).toBe(
-      'Users whose status is ACTIVE — Okta’s default for a rule.',
     );
   });
 });

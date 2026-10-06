@@ -125,8 +125,7 @@ export const RULE_CONDITION_FACTS: RuleConditionFacts = {
   defaultStatusScope: {
     question:
       'Which user statuses does a rule with no status clause add? Recorded on Sam’s instruction (2026-10-06) from Okta’s support article "Group Rule Restrictions", not from a live check: it says rules do not run against Deactivated (DEPROVISIONED) or Deleted users and do run against Locked Out, Staged, Suspended, Password Reset (RECOVERY) and Pending User Action (PROVISIONED). It does not name ACTIVE or PASSWORD_EXPIRED; both are included here as every status but DEPROVISIONED. The design handoff claimed ACTIVE only.',
-    gates:
-      'The preview step-down row "not in status scope" and the "would be members" total, and the Applies to line.',
+    gates: 'The preview step-down row "not in status scope" and the "would be members" total.',
     howToVerify: [
       'Create one user per status, all with profile.department "FakeDeptStatus" and user@example.com-style logins: STAGED (POST /api/v1/users?activate=false), PROVISIONED (POST /api/v1/users?activate=true, no credentials), ACTIVE (with a password), SUSPENDED (activate, then POST …/lifecycle/suspend), RECOVERY (POST …/lifecycle/reset_password?sendEmail=false), PASSWORD_EXPIRED (POST …/lifecycle/expire_password), DEPROVISIONED (POST …/lifecycle/deactivate). LOCKED_OUT needs failed sign-ins up to the org lockout policy; record it as not checked if it cannot be produced.',
       'Create group "FAKE Status Scope" (00gFAKE…) and a rule `user.department == "FakeDeptStatus"` targeting it; activate.',
@@ -396,22 +395,6 @@ export function statusScopeLine(facts: RuleConditionFacts = RULE_CONDITION_FACTS
     return 'Would be members: not predicted. Which user statuses Okta rules reach has not been verified.';
   }
   return `Okta rules add only users whose status is ${state.value.join(', ')}.`;
-}
-
-/**
- * The builder's **Applies to** line: which users a rule with no status clause
- * reaches. The sibling of {@link statusScopeLine}, worded for the rule rather
- * than the preview's step-down.
- *
- * @param facts - Defaults to {@link RULE_CONDITION_FACTS}.
- * @returns The statuses once verified, else the named absence.
- */
-export function appliesToLine(facts: RuleConditionFacts = RULE_CONDITION_FACTS): string {
-  const { state } = facts.defaultStatusScope;
-  if (state.status === 'pending') {
-    return 'Not stated: which user statuses a group rule reaches has not been verified.';
-  }
-  return `Users whose status is ${state.value.join(', ')} — Okta’s default for a rule.`;
 }
 
 /**

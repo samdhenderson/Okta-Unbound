@@ -114,13 +114,6 @@ export const DISCONNECTED_NOTICE =
   'No Okta tab is connected. You can edit and copy this condition, but it cannot be saved, and groups and the preview cannot be read. Open an Okta admin tab to connect.';
 
 /**
- * The envelope's one line when neither **Applies to** nor **Except** can be stated:
- * what is not stated, and why for each. Shown in place of two separate disclaimers.
- */
-export const ENVELOPE_UNSTATED_TEXT =
-  'Not stated: which user statuses the rule reaches has not been verified, and this view did not read the rule’s excluded users.';
-
-/**
  * The note for a parse outcome: `null` when the text parses or is empty.
  *
  * @param parse - `parseRuleSource`'s outcome for `source`.

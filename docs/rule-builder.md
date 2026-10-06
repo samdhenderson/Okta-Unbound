@@ -171,9 +171,8 @@ Nothing else writes a condition.
 - **Order.** Envelope, then **Condition**, then **Who this catches**, with nothing between the last
   two: the lint list belongs to the condition and renders inside it.
 - **The envelope is one white card.** Regions are `Eyebrow`s, the name is an `Input` whose hint is
-  the live `n/50` count, and findings and excluded users are flat rows, not cards. When **Applies to**
-  and **Except** are both unknown (the status-scope fact pending and the exclusions unread) they
-  collapse into one withheld line (`ENVELOPE_UNSTATED_TEXT`) that names each absence and why.
+  the live `n/50` count, and findings and excluded users are flat rows, not cards. There is no **Applies to** line; the status
+  scope is stated in the preview's step-down.
 - **Group pickers search through `useRuleGroupSearch`.** Every `RuleTargetPicker` gets its search
   from this hook: the builder's targets, membership blocks and preview scope, and the detail page's
   target editor. Once the org snapshot's groups walk has finished for the connected org
@@ -184,8 +183,7 @@ Nothing else writes a condition.
   (`GroupSearch.minQuery`), so the minimum reaches every picker through the props that already pass
   the searcher down.
 - **The envelope is edited in the rung** (`RuleEnvelopeSection`, above Condition). **Name** is an
-  `Input` with a live `n/50` counter. **Applies to** states the status scope from
-  `defaultStatusScope` (`appliesToLine`), withheld while pending. **Assign to** holds the targets
+  `Input` with a live `n/50` counter. **Assign to** holds the targets
   as removable chips with an `n/100` counter, and adds through `RuleTargetPicker`. **Except** counts
   the rule's excluded users and lists them on **Review**, read-only, warning from 90 of Okta's 100.
   Staged values live in the draft's `envelope` (`useRuleEnvelope`); a field edited back to where it
@@ -238,7 +236,7 @@ guide) branches on the fact's state, so recording one moves no sentence.
       live check**: every status except DEPROVISIONED (the article names Locked Out, Staged,
       Suspended, Password Reset and Pending User Action as reached, and Deactivated and Deleted as
       not; ACTIVE and PASSWORD_EXPIRED are not named). This opens the step-down's status row, the
-      "would be members" total and **Applies to**.
+      "would be members" total.
 - [ ] `getInternalPropertyStatus`: does Okta accept `user.getInternalProperty("status")`, and which
       strings does it return? Also record whether Okta accepts `user.status`. This gates the
       status-scope picker and evaluator support (the evaluator does not support the call today).

@@ -343,9 +343,6 @@ const NewRuleFrame: React.FC = () => {
   );
 };
 
-/** Whether the status scope a rule reaches has been checked against a live org. */
-const scopeVerified = FACTS.defaultStatusScope.state.status === 'verified';
-
 /** The scene that opens the builder on a new rule. */
 export const NewRuleScene: React.FC = () => (
   <Scene
@@ -356,11 +353,7 @@ export const NewRuleScene: React.FC = () => (
         text: 'Create is on the strip only while the draft could be created: a name, at least one target group, and a condition that parses. Until then the Condition section says what is missing, once. Copy expression is always there, and copies the text exactly as written.',
       },
       {
-        text: `Name counts to Okta's 50 characters. Assign to holds the targets as chips, counts to 100, and searches the org's groups to add one. ${
-          scopeVerified
-            ? 'Applies to states which user statuses the rule reaches.'
-            : 'Applies to does not name the user statuses a rule reaches: that has not been checked against a live org, and it says so.'
-        }`,
+        text: `Name counts to Okta's 50 characters. Assign to holds the targets as chips, counts to 100, and searches the org's groups to add one.`,
       },
       {
         text: 'The condition, as text. It completes profile attributes after user. and functions on a bare word. Text that does not parse is flagged on the field, with its line and character.',
