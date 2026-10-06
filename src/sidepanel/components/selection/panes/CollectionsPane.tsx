@@ -42,6 +42,13 @@ export interface CollectionsPaneProps {
   oktaOrigin?: string;
   /** The Okta tab a name lookup exits through. */
   targetTabId?: number | null;
+  /**
+   * Whether this pane is the one on screen. The pane stays mounted while
+   * hidden, so the one thing in it that spends requests — a collection's
+   * load — is gated on this rather than on the pane merely existing.
+   * Defaults to `true`.
+   */
+  isActive?: boolean;
   /** Tick a loaded collection's rows. Additive — see below. */
   addMany: (refs: Omit<SelectionRef, 'pickedAt'>[]) => AddOutcome;
   /** Forget one collection. */
@@ -62,6 +69,7 @@ const CollectionsPane: React.FC<CollectionsPaneProps> = ({
   query,
   oktaOrigin,
   targetTabId = null,
+  isActive = true,
   addMany,
   onDelete,
   onRename,
@@ -99,6 +107,8 @@ const CollectionsPane: React.FC<CollectionsPaneProps> = ({
   };
 
   const handleLoad = (collection: Collection) => {
+    // A hidden pane spends nothing: no plan is read and no lookup is started.
+    if (!isActive) return;
     const plan = loader.plan(collection);
     // Every policy in the collection arrives in one list read, so it counts once
     // however many there are. Users, groups and apps each cost a call of their own.

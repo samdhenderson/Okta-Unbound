@@ -31,6 +31,15 @@
  * machine serves all three panes, so a run is measured, confirmed, executed and
  * reported the same way whichever pane started it.
  *
+ * ## Panes stay mounted
+ *
+ * All four panes are always rendered; the inactive ones carry the `hidden`
+ * attribute. Their local state — a pending collection load, a refusal, an armed
+ * clear confirm — therefore survives a switch of pane. Each pane is fed by state
+ * this container lifts (the basket, the collections, the query), and anything in a
+ * pane that spends requests is gated on that pane's own active state
+ * (`isActive && pane === key`), not on the tab's alone.
+ *
  * ## One query, two panes
  *
  * The strip's sub-row search filters the roster and the saved collections
@@ -187,7 +196,7 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
         />
 
         <div className="mt-(--sp-rung)">
-          {pane === 'selection' && (
+          <div hidden={pane !== 'selection'}>
             <SelectionPane
               basket={basket}
               counts={counts}
@@ -197,17 +206,17 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
               converters={converters}
               onRunConverter={run.start}
             />
-          )}
+          </div>
 
-          {pane === 'actions' && (
+          <div hidden={pane !== 'actions'}>
             <ActionsPane verbs={writes} basket={basket} counts={counts} onRun={run.start} />
-          )}
+          </div>
 
-          {pane === 'reports' && (
+          <div hidden={pane !== 'reports'}>
             <ReportsPane verbs={reads} basket={basket} counts={counts} onRun={run.start} />
-          )}
+          </div>
 
-          {pane === 'collections' && (
+          <div hidden={pane !== 'collections'}>
             <CollectionsPane
               collections={collections}
               isReading={isReading}
@@ -217,8 +226,9 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
               addMany={addMany}
               onDelete={removeCollection}
               onRename={rename}
+              isActive={isActive && pane === 'collections'}
             />
-          )}
+          </div>
         </div>
       </div>
 

@@ -197,6 +197,13 @@ that lifts, because the loads are gated on it (see [state-management.md](./state
 and a pane's tab shows **no count** until a walk has returned, tested by a `hasLoaded` flag rather
 than `items.length` ("Unknown is not zero", below). The panel composes and does not fetch.
 
+**A pane may instead render conditionally when everything it shows is fed by state its container
+lifts.** `GroupDetailView`'s group panes are the case: the container owns the data, so unmounting a
+pane discards nothing it needs. A pane that holds local state worth keeping — a pending confirm, a
+refusal it is showing — stays mounted and `hidden`, as `SelectionTab`'s four panes do, and anything in
+it that fetches, polls or listens is gated on the pane's own active state (`isActive && pane ===
+key`), not on the tab's alone.
+
 **One question, one load, three short sections: use the stack.** The threshold is real in both
 directions — `RuleDetailView` is a `DetailSection` stack because a rule has one condition and three
 facts about it, all already on the `FormattedRule` the list was rendering. Splitting four short

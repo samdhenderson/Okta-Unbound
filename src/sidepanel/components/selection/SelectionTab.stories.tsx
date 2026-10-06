@@ -210,7 +210,8 @@ export const FilterMatchingNothingSaysSo: Story = {
 
 /**
  * The pane strip: four seats, always all four, and a count badged only where
- * there is something to badge. Switching panes swaps the body and nothing else.
+ * there is something to badge. Switching panes hides one body and shows another
+ * and nothing else; every pane stays mounted.
  */
 export const PaneStrip: Story = {
   beforeEach: () => {
@@ -234,7 +235,8 @@ export const PaneStrip: Story = {
     // land; that the strip swaps one pane for another is this story's.
     await userEvent.click(strip.getByRole('tab', { name: /^Actions/ }));
     await expect(canvas.getByRole('tabpanel', { name: 'Actions' })).toBeInTheDocument();
-    await expect(canvas.queryByText('1 user selected')).not.toBeInTheDocument();
+    // The roster stays mounted but hidden, so it keeps its local state.
+    await expect(canvas.getByText('1 user selected')).not.toBeVisible();
 
     await userEvent.click(strip.getByRole('tab', { name: /^Reports/ }));
     await expect(canvas.getByRole('tabpanel', { name: 'Reports' })).toBeInTheDocument();
