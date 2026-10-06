@@ -277,3 +277,188 @@ describe('logPasswordChangeAction', () => {
     expect(JSON.stringify(await onlyEntry())).not.toMatch(/password['"]?\s*:/i);
   });
 });
+
+describe('getUndoHistory read-back validation', () => {
+  /** A stored entry envelope around a metadata payload, as `logAction` writes it. */
+  const stored = (id: string, metadata: Record<string, unknown>, extra = {}) => ({
+    id,
+    type: metadata.type,
+    timestamp: 1_700_000_000_000,
+    description: 'Something happened',
+    metadata,
+    status: 'completed',
+    ...extra,
+  });
+
+  const target = { groupIds: ['00gFAKE1', '00gFAKE2'], name: 'Engineering' };
+  const definition = { ...target, expression: 'user.department == "Eng"' };
+  const membership = {
+    userId: '00uFAKE1',
+    userEmail: 'ada@example.com',
+    userName: 'Ada',
+    groupId: '00gFAKE1',
+    groupName: 'Engineering',
+  };
+  const bulkUsers = [{ userId: '00uFAKE1', userEmail: 'ada@example.com', userName: 'Ada' }];
+  const retired = { id: '0prFAKE2', name: 'Dup', expression: 'true', groupIds: ['00gFAKE1'] };
+
+  /** One realistic entry per recorded type, including both CONSOLIDATE_RULE shapes. */
+  const realistic: Record<string, unknown>[] = [
+    { type: 'REMOVE_USER_FROM_GROUP', ...membership },
+    { type: 'ADD_USER_TO_GROUP', ...membership },
+    {
+      type: 'BULK_REMOVE_USERS_FROM_GROUP',
+      users: bulkUsers,
+      groupId: '00gFAKE1',
+      groupName: 'Engineering',
+      operationType: 'multi_status',
+      targetStatus: 'SUSPENDED,DEPROVISIONED',
+    },
+    {
+      type: 'BULK_REMOVE_USERS_FROM_GROUP',
+      users: bulkUsers,
+      groupId: '00gFAKE1',
+      groupName: 'Engineering',
+      operationType: 'inactive',
+    },
+    {
+      type: 'BULK_REMOVE_USERS_FROM_GROUP',
+      users: bulkUsers,
+      groupId: '00gFAKE1',
+      groupName: 'Engineering',
+      operationType: 'selection',
+    },
+    {
+      type: 'BULK_ADD_USERS_TO_GROUP',
+      users: bulkUsers,
+      groupId: '00gFAKE1',
+      groupName: 'Engineering',
+    },
+    { type: 'ACTIVATE_RULE', ruleId: '0prFAKE1', ruleName: 'Eng rule' },
+    { type: 'DEACTIVATE_RULE', ruleId: '0prFAKE1', ruleName: 'Eng rule' },
+    {
+      type: 'CONSOLIDATE_RULE',
+      keptRuleId: '0prFAKE1',
+      before: target,
+      after: target,
+      retiredRules: [retired],
+    },
+    {
+      type: 'CONSOLIDATE_RULE',
+      createdRuleId: '0prFAKE3',
+      createdRuleName: 'Merged',
+      createdGroupIds: ['00gFAKE1'],
+      retiredRules: [retired],
+    },
+    { type: 'UPDATE_RULE_TARGETS', ruleId: '0prFAKE1', before: target, after: target },
+    {
+      type: 'UPDATE_RULE_CONDITION',
+      ruleId: '0prFAKE1',
+      ruleName: 'Eng rule',
+      before: definition,
+      after: definition,
+      undoOfActionId: 'action_1_abc',
+    },
+    {
+      type: 'UPDATE_USER_PROFILE',
+      userId: '00uFAKE1',
+      userLogin: 'ada@example.com',
+      userName: 'Ada',
+      changes: [
+        {
+          name: 'department',
+          label: 'Department',
+          beforeDisplay: 'Support',
+          beforeRaw: 'Support',
+          afterDisplay: 'Engineering',
+          restorable: true,
+        },
+        {
+          name: 'bio',
+          label: 'Bio',
+          afterDisplay: 'x',
+          restorable: false,
+          omitted: 'too-large',
+        },
+      ],
+    },
+    {
+      type: 'BULK_UPDATE_USER_PROFILE',
+      attributeName: 'department',
+      attributeLabel: 'Department',
+      afterDisplay: 'Engineering',
+      users: [
+        { userId: '00uFAKE1', beforeRaw: null, restorable: true },
+        { userId: '00uFAKE2', restorable: false, omitted: 'too-large' },
+      ],
+      unconfirmedUserIds: ['00uFAKE3'],
+    },
+    {
+      type: 'CHANGE_USER_PASSWORD',
+      userId: '00uFAKE1',
+      userLogin: 'ada@example.com',
+      userName: 'Ada',
+      mode: 'set-and-expire',
+      expired: false,
+    },
+  ];
+
+  it.each(realistic.map((metadata, index) => [`${metadata.type} #${index}`, metadata] as const))(
+    'loads a realistic stored %s entry unchanged',
+    async (_label, metadata) => {
+      const entry = stored('action_1_aaa', metadata, { undoneByActionId: 'action_2_bbb' });
+      store.undoHistory = { actions: [entry], maxSize: 50 };
+
+      const history = await getUndoHistory();
+
+      expect(history.actions).toEqual([entry]);
+    },
+  );
+
+  it('drops a malformed entry among valid ones and keeps the rest', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const good1 = stored('action_1_aaa', realistic[0]);
+    const good2 = stored('action_2_bbb', realistic[5]);
+    const wrongShape = stored('action_3_ccc', {
+      type: 'BULK_ADD_USERS_TO_GROUP',
+      users: 'not-an-array',
+      groupId: '00gFAKE1',
+      groupName: 'SECRET-GROUP-NAME',
+    });
+    const typeMismatch = { ...stored('action_4_ddd', realistic[5]), type: 'ADD_USER_TO_GROUP' };
+    store.undoHistory = {
+      actions: [good1, wrongShape, typeMismatch, 'garbage', null, good2],
+      maxSize: 50,
+    };
+
+    const history = await getUndoHistory();
+
+    expect(history.actions).toEqual([good1, good2]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('SECRET-GROUP-NAME');
+    expect(warn.mock.calls[0]).toContainEqual({ dropped: 4, total: 6 });
+    warn.mockRestore();
+  });
+
+  it('does not warn when every entry is valid', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    store.undoHistory = { actions: [stored('action_1_aaa', realistic[0])], maxSize: 50 };
+
+    await getUndoHistory();
+
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('falls back to the default cap when the stored maxSize is not a number', async () => {
+    store.undoHistory = { actions: [], maxSize: 'lots' };
+
+    expect((await getUndoHistory()).maxSize).toBe(50);
+  });
+
+  it('returns an empty history when the stored value has no actions array', async () => {
+    store.undoHistory = { actions: 'nope' };
+
+    expect(await getUndoHistory()).toEqual({ actions: [], maxSize: 50 });
+  });
+});

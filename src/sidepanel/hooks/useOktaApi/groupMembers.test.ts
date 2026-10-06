@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createGroupMemberOperations } from './groupMembers';
+import { logAction } from '../../../shared/undoManager';
 import type { CoreApi } from './core';
 import type { RequestResult } from '@/shared/scheduler/types';
 import type { OktaUser } from './types';
@@ -192,6 +193,20 @@ describe('membership-change reporting', () => {
     await removeUserFromGroup('00gFAKE1', 'Sales', user, true);
 
     expect(onMembershipChanged).toHaveBeenCalledWith('00gFAKE1');
+  });
+
+  it('suppresses the add entry under skipUndoLog yet still reports the group (D-183)', async () => {
+    const onMembershipChanged = vi.fn();
+    const core = makeCore({ makeApiRequest: vi.fn().mockResolvedValue({ success: true }) });
+    const { addUserToGroup } = createGroupMemberOperations(core, onMembershipChanged);
+    vi.mocked(logAction).mockClear();
+
+    await addUserToGroup('00gFAKE1', 'Sales', user, true);
+    expect(logAction).not.toHaveBeenCalled();
+    expect(onMembershipChanged).toHaveBeenCalledWith('00gFAKE1');
+
+    await addUserToGroup('00gFAKE1', 'Sales', user);
+    expect(logAction).toHaveBeenCalledTimes(1);
   });
 
   it('reports nothing when the write failed', async () => {

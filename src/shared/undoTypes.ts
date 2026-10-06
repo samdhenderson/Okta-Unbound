@@ -6,7 +6,16 @@
  * {@link UndoActionMetadata} union (keyed on `type`) carrying per-action detail,
  * and the {@link UndoHistory} container. Consumed by
  * `shared/undoManager`.
+ *
+ * Also owns {@link parseUndoAction}, the zod gate every stored entry passes on
+ * read-back. `chrome.storage.local` is plaintext, long-lived and editable from
+ * devtools, and an entry can predate the current shape, so the metadata an undo
+ * writes back to Okta is validated rather than cast. The schemas are checked
+ * against the unions below at compile time, so adding a type here without a
+ * schema is a type error.
  */
+
+import { z } from 'zod';
 
 /** The set of mutating operations tracked in the action history. */
 export type ActionType =
@@ -94,8 +103,12 @@ export interface BulkRemoveUsersMetadata {
   users: BulkUserInfo[];
   groupId: string;
   groupName: string;
-  /** What drove the removal, used to phrase the action description. */
-  operationType: 'deprovisioned' | 'inactive' | 'custom_status' | 'multi_status';
+  /**
+   * What drove the removal, used to phrase the action description. The first four
+   * assert a status filter drove it; `'selection'` means the reader ticked the
+   * users by hand and ran the selection verb, so no status filter is implied.
+   */
+  operationType: 'deprovisioned' | 'inactive' | 'custom_status' | 'multi_status' | 'selection';
   /** Status filter used, for custom/multi-status removals. */
   targetStatus?: string;
 }
@@ -264,8 +277,10 @@ export interface UpdateRuleConditionMetadata {
 /**
  * Why a captured attribute cannot be restored.
  *
- * - `too-large` — the previous value exceeded {@link MAX_CAPTURED_VALUE_CHARS}.
- * - `too-many` — the edit changed more than {@link MAX_CAPTURED_ATTRIBUTES}
+ * - `too-large` — the previous value exceeded `MAX_CAPTURED_VALUE_CHARS`
+ *   (`shared/undoManager`).
+ * - `too-many` — the edit changed more than `MAX_CAPTURED_ATTRIBUTES`
+ *   (`shared/undoManager`)
  *   attributes, and this one fell outside the cap.
  */
 export type CaptureOmission = 'too-large' | 'too-many';
@@ -447,4 +462,186 @@ export interface BulkUpdateUserProfileMetadata {
 export interface UndoHistory {
   actions: UndoAction[];
   maxSize: number;
+}
+
+const retiredRuleSnapshotSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  expression: z.string(),
+  groupIds: z.array(z.string()),
+});
+
+const ruleTargetsStateSchema = z.object({ groupIds: z.array(z.string()), name: z.string() });
+
+const ruleDefinitionStateSchema = ruleTargetsStateSchema.extend({ expression: z.string() });
+
+const captureOmissionSchema = z.enum(['too-large', 'too-many']);
+
+const passwordChangeModeSchema = z.enum(['email-reset', 'set', 'set-and-expire', 'temp']);
+
+const capturedAttributeSchema = z.object({
+  name: z.string(),
+  label: z.string(),
+  beforeDisplay: z.string().optional(),
+  beforeRaw: z.unknown().optional(),
+  afterDisplay: z.string(),
+  restorable: z.boolean(),
+  omitted: captureOmissionSchema.optional(),
+});
+
+const bulkProfileUserCaptureSchema = z.object({
+  userId: z.string(),
+  beforeRaw: z.unknown().optional(),
+  restorable: z.boolean(),
+  omitted: captureOmissionSchema.optional(),
+});
+
+const bulkUserInfoSchema = z.object({
+  userId: z.string(),
+  userEmail: z.string(),
+  userName: z.string(),
+});
+
+const singleUserMembership = {
+  userId: z.string(),
+  userEmail: z.string(),
+  userName: z.string(),
+  groupId: z.string(),
+  groupName: z.string(),
+};
+
+/**
+ * One metadata schema per {@link ActionType}. Typed as a mapped record so a new
+ * member of the union without a schema, or a schema that parses to a shape the
+ * union does not allow, fails `tsc`. Fields the types make optional stay
+ * optional, so entries written before they existed still load.
+ */
+const metadataSchemas: {
+  [K in ActionType]: z.ZodType<Extract<UndoActionMetadata, { type: K }>, z.ZodTypeDef, unknown>;
+} = {
+  REMOVE_USER_FROM_GROUP: z.object({
+    type: z.literal('REMOVE_USER_FROM_GROUP'),
+    ...singleUserMembership,
+  }),
+  ADD_USER_TO_GROUP: z.object({ type: z.literal('ADD_USER_TO_GROUP'), ...singleUserMembership }),
+  BULK_REMOVE_USERS_FROM_GROUP: z.object({
+    type: z.literal('BULK_REMOVE_USERS_FROM_GROUP'),
+    users: z.array(bulkUserInfoSchema),
+    groupId: z.string(),
+    groupName: z.string(),
+    operationType: z.enum([
+      'deprovisioned',
+      'inactive',
+      'custom_status',
+      'multi_status',
+      'selection',
+    ]),
+    targetStatus: z.string().optional(),
+  }),
+  BULK_ADD_USERS_TO_GROUP: z.object({
+    type: z.literal('BULK_ADD_USERS_TO_GROUP'),
+    users: z.array(bulkUserInfoSchema),
+    groupId: z.string(),
+    groupName: z.string(),
+  }),
+  ACTIVATE_RULE: z.object({
+    type: z.literal('ACTIVATE_RULE'),
+    ruleId: z.string(),
+    ruleName: z.string(),
+  }),
+  DEACTIVATE_RULE: z.object({
+    type: z.literal('DEACTIVATE_RULE'),
+    ruleId: z.string(),
+    ruleName: z.string(),
+  }),
+  CONSOLIDATE_RULE: z.union([
+    z.object({
+      type: z.literal('CONSOLIDATE_RULE'),
+      keptRuleId: z.string(),
+      before: ruleTargetsStateSchema,
+      after: ruleTargetsStateSchema,
+      retiredRules: z.array(retiredRuleSnapshotSchema),
+      unretiredRules: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
+    }),
+    z.object({
+      type: z.literal('CONSOLIDATE_RULE'),
+      createdRuleId: z.string(),
+      createdRuleName: z.string(),
+      createdGroupIds: z.array(z.string()),
+      retiredRules: z.array(retiredRuleSnapshotSchema),
+    }),
+  ]),
+  UPDATE_RULE_TARGETS: z.object({
+    type: z.literal('UPDATE_RULE_TARGETS'),
+    ruleId: z.string(),
+    before: ruleTargetsStateSchema,
+    after: ruleTargetsStateSchema,
+    undoOfActionId: z.string().optional(),
+  }),
+  UPDATE_RULE_CONDITION: z.object({
+    type: z.literal('UPDATE_RULE_CONDITION'),
+    ruleId: z.string(),
+    ruleName: z.string(),
+    before: ruleDefinitionStateSchema,
+    after: ruleDefinitionStateSchema,
+    undoOfActionId: z.string().optional(),
+  }),
+  UPDATE_USER_PROFILE: z.object({
+    type: z.literal('UPDATE_USER_PROFILE'),
+    userId: z.string(),
+    userLogin: z.string(),
+    userName: z.string(),
+    changes: z.array(capturedAttributeSchema),
+    undoOfActionId: z.string().optional(),
+  }),
+  BULK_UPDATE_USER_PROFILE: z.object({
+    type: z.literal('BULK_UPDATE_USER_PROFILE'),
+    attributeName: z.string(),
+    attributeLabel: z.string(),
+    afterDisplay: z.string().optional(),
+    users: z.array(bulkProfileUserCaptureSchema),
+    unconfirmedUserIds: z.array(z.string()),
+    undoOfActionId: z.string().optional(),
+  }),
+  CHANGE_USER_PASSWORD: z.object({
+    type: z.literal('CHANGE_USER_PASSWORD'),
+    userId: z.string(),
+    userLogin: z.string(),
+    userName: z.string(),
+    mode: passwordChangeModeSchema,
+    expired: z.boolean().optional(),
+  }),
+};
+
+/** An entry's envelope, validated before its `metadata` is looked at. */
+const undoActionEnvelopeSchema = z.object({
+  id: z.string(),
+  type: z.enum(Object.keys(metadataSchemas) as [ActionType, ...ActionType[]]),
+  timestamp: z.number().finite(),
+  description: z.string(),
+  metadata: z.unknown(),
+  status: z.enum(['completed', 'undone', 'failed', 'partial']),
+  undoneByActionId: z.string().optional(),
+});
+
+/**
+ * Validate one raw entry read back from storage.
+ *
+ * The envelope is checked first, then `metadata` against the schema selected by
+ * the entry's `type`. Because every metadata schema pins its own `type` literal,
+ * an entry whose envelope and metadata disagree fails too.
+ *
+ * @param raw - One element of the stored `actions` array.
+ * @returns The entry as an {@link UndoAction}, or `null` when it does not match
+ * its type's shape. Never throws, and never reports which field failed: values
+ * here are tenant PII.
+ */
+export function parseUndoAction(raw: unknown): UndoAction | null {
+  const envelope = undoActionEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) return null;
+
+  const metadata = metadataSchemas[envelope.data.type].safeParse(envelope.data.metadata);
+  if (!metadata.success) return null;
+
+  return { ...envelope.data, metadata: metadata.data };
 }

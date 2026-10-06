@@ -9,7 +9,7 @@
  * calls the moment it goes fully idle — the same moment the MV3 worker may
  * suspend, so an open batch is never lost to suspension. Entries live in
  * `chrome.storage.local` under `apiRequestLog`, newest-first, capped at
- * {@link MAX_REQUEST_LOG_SIZE}; one batch occupies one slot regardless of size.
+ * 50 entries; one batch occupies one slot regardless of size.
  *
  * Endpoint strings are redacted with `shared/utils/redact` before reaching
  * storage, because an admin-typed query string can carry PII. Redaction is

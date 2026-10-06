@@ -18,11 +18,32 @@
  * nothing about a membership is not Okta saying "manual", and folding the two
  * together would quietly under-count every exclusion list in the run.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { getUndoHistory } from '../../../../shared/undoManager';
 import verbs, { addUsersToGroups, removeUsersFromGroups } from './membership';
 import type { VerbContext } from '../types';
 import type { OktaUser } from '../../../../shared/types';
 import type { SelectionBasket, SelectionRef } from '../../selectionStore';
+
+/**
+ * An in-memory `chrome.storage.local`, so the runs below write a real history
+ * the D-183 tests can read back.
+ */
+const storage = chrome.storage.local as unknown as {
+  get: ReturnType<typeof vi.fn>;
+  set: ReturnType<typeof vi.fn>;
+};
+let store: Record<string, unknown> = {};
+
+beforeEach(() => {
+  store = {};
+  storage.get.mockImplementation(async (keys: string[]) =>
+    Object.fromEntries(keys.filter((key) => key in store).map((key) => [key, store[key]])),
+  );
+  storage.set.mockImplementation(async (items: Record<string, unknown>) => {
+    Object.assign(store, items);
+  });
+});
 
 /** Both preflights, proved present once — a write verb without one is a contract break. */
 const measureAdd = addUsersToGroups.preflight;
@@ -352,5 +373,80 @@ describe('remove-users-from-groups', () => {
     await expect(removeUsersFromGroups.run(context)).rejects.toThrow(
       'remove-users-from-groups was run without its preflight',
     );
+  });
+});
+
+/**
+ * D-183: the history gets one bulk entry per group, not one per membership. The
+ * real `undoManager` runs here against the in-memory `chrome.storage.local` set
+ * up at the top of the file; the mocked membership primitives write nothing
+ * themselves, so every entry counted below was written by the verb.
+ */
+describe('undo history from a selection run (D-183)', () => {
+  it('lands M entries for an N×M add run, not N×M', async () => {
+    const userIds = ['00u1', '00u2', '00u3'];
+    const basket = basketOf(userIds, ['00g1', '00g2']);
+    const context = contextOf(basket, resolving(userIds));
+    const preflight = await measureAdd(context);
+
+    await addUsersToGroups.run(context, preflight);
+
+    expect(context.api.addUserToGroup).toHaveBeenCalledTimes(6);
+    for (const call of vi.mocked(context.api.addUserToGroup).mock.calls) {
+      expect(call[3]).toBe(true);
+    }
+    const { actions } = await getUndoHistory();
+    expect(actions).toHaveLength(2);
+    for (const action of actions) {
+      expect(action.type).toBe('BULK_ADD_USERS_TO_GROUP');
+      expect(action.metadata).toMatchObject({ users: expect.any(Array) });
+    }
+    expect(actions.map((action) => action.description).sort()).toEqual([
+      'Added 3 users to Group 0',
+      'Added 3 users to Group 1',
+    ]);
+  });
+
+  it('records only the adds Okta confirmed', async () => {
+    const userIds = ['00u1', '00u2'];
+    const basket = basketOf(userIds, ['00g1']);
+    const addUserToGroup = vi.fn(async (_g: string, _n: string, user: { id: string }) =>
+      user.id === '00u2' ? { success: false, error: 'no' } : { success: true },
+    );
+    const context = contextOf(basket, { ...resolving(userIds), addUserToGroup });
+    const preflight = await measureAdd(context);
+
+    await addUsersToGroups.run(context, preflight);
+
+    const { actions } = await getUndoHistory();
+    expect(actions).toHaveLength(1);
+    expect(actions[0].description).toBe('Added 1 user to Group 0');
+  });
+
+  it('lands M entries for an N×M remove run, worded as a selection, not a status filter', async () => {
+    const userIds = ['00u1', '00u2', '00u3'];
+    const basket = basketOf(userIds, ['00g1', '00g2']);
+    const members = userIds.map((id) => member(id, []));
+    const context = contextOf(basket, holding({ '00g1': members, '00g2': members }));
+    const preflight = await measureRemove(context);
+
+    await removeUsersFromGroups.run(context, preflight);
+
+    expect(context.api.removeUserFromGroup).toHaveBeenCalledTimes(6);
+    for (const call of vi.mocked(context.api.removeUserFromGroup).mock.calls) {
+      expect(call[3]).toBe(true);
+    }
+    const { actions } = await getUndoHistory();
+    expect(actions).toHaveLength(2);
+    for (const action of actions) {
+      expect(action.metadata).toMatchObject({
+        type: 'BULK_REMOVE_USERS_FROM_GROUP',
+        operationType: 'selection',
+      });
+    }
+    expect(actions.map((action) => action.description).sort()).toEqual([
+      'Removed 3 selected users from Group 0',
+      'Removed 3 selected users from Group 1',
+    ]);
   });
 });

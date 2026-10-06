@@ -49,10 +49,19 @@
  * putting everyone back is a new run with its own cost and confirmation, not a
  * restore. The preflight lines say so before the reader agrees, and no outcome
  * here implies otherwise.
+ *
+ * Both still write the history: **one bulk entry per group**, listing the users
+ * Okta confirmed, rather than one entry per membership. An N×M run would
+ * otherwise land N×M entries against the history's 50-entry cap and evict every
+ * unrelated action a reader might still want to undo. Each verb passes
+ * `skipUndoLog` to the membership primitive, which keeps the cache invalidation
+ * a hand-rolled write would lose.
  */
 import { pluralize, type NounForms } from '@/shared/utils/plural';
 import { userDisplayName } from '@/shared/utils/userDisplay';
 import { readEmbeddedGroupRules } from '@/shared/membership/memberRuleAttribution';
+import { logBulkAddAction, logBulkRemoveAction } from '@/shared/undoManager';
+import type { BulkUserInfo } from '@/shared/undoTypes';
 import type { OktaUser } from '@/shared/types';
 import type { CellValue } from '../../../export/types';
 import type { SelectionBasket, SelectionKind, SelectionRef } from '../../selectionStore';
@@ -62,6 +71,15 @@ import type { BasketVerb, VerbContext, VerbCost, VerbOutcome, VerbPreflight } fr
 const MEMBERSHIP: NounForms = { one: 'membership', other: 'memberships' };
 const PERSON: NounForms = { one: 'person', other: 'people' };
 const USER: NounForms = { one: 'user', other: 'users' };
+
+/** The minimal per-user record a bulk history entry keeps. */
+function bulkUserInfo(user: OktaUser): BulkUserInfo {
+  return {
+    userId: user.id,
+    userEmail: user.profile.email,
+    userName: `${user.profile.firstName} ${user.profile.lastName}`,
+  };
+}
 
 /** The ticked entries of one partition, in pick order. */
 function pickedOfKind(basket: SelectionBasket, kind: SelectionKind): SelectionRef[] {
@@ -201,13 +219,20 @@ export const addUsersToGroups: BasketVerb = {
 
     const rows: CellValue[][] = [];
     let added = 0;
+    const addedByGroup = new Map<string, { name: string; users: BulkUserInfo[] }>();
 
     await context.api.runOperation(
       'Add users to groups',
       pairs,
       async ({ group, entry }) => {
-        const result = await context.api.addUserToGroup(group.id, group.name, entry.user);
-        if (result.success) added += 1;
+        // `skipUndoLog`: the history gets one entry per group below, not one per pair.
+        const result = await context.api.addUserToGroup(group.id, group.name, entry.user, true);
+        if (result.success) {
+          added += 1;
+          const bucket = addedByGroup.get(group.id) ?? { name: group.name, users: [] };
+          bucket.users.push(bulkUserInfo(entry.user));
+          addedByGroup.set(group.id, bucket);
+        }
         rows.push([
           group.name,
           group.id,
@@ -224,6 +249,12 @@ export const addUsersToGroups: BasketVerb = {
         plan: { endpoint: '/api/v1/groups', method: 'PUT' },
       },
     );
+
+    // Only what Okta confirmed, so a cancelled or partly failed run still records
+    // the memberships that did land.
+    for (const [groupId, { name, users }] of addedByGroup) {
+      await logBulkAddAction(groupId, name, users);
+    }
 
     const failed = pairs.length - added;
 
@@ -472,19 +503,29 @@ export const removeUsersFromGroups: BasketVerb = {
 
     const rows: CellValue[][] = [];
     let removed = 0;
+    const removedByGroup = new Map<string, { name: string; users: BulkUserInfo[] }>();
 
     await context.api.runOperation(
       'Remove users from groups',
       removals,
       async (removal, _index, planId) => {
+        // `skipUndoLog`: the history gets one entry per group below, not one per member.
         const result = await context.api.removeUserFromGroup(
           removal.groupId,
           removal.groupName,
           removal.user,
-          false,
+          true,
           planId,
         );
-        if (result.success) removed += 1;
+        if (result.success) {
+          removed += 1;
+          const bucket = removedByGroup.get(removal.groupId) ?? {
+            name: removal.groupName,
+            users: [],
+          };
+          bucket.users.push(bulkUserInfo(removal.user));
+          removedByGroup.set(removal.groupId, bucket);
+        }
         rows.push([
           removal.groupName,
           removal.groupId,
@@ -505,6 +546,12 @@ export const removeUsersFromGroups: BasketVerb = {
         plan: { endpoint: '/api/v1/groups', method: 'DELETE' },
       },
     );
+
+    // Only what Okta confirmed, so a cancelled or partly failed run still records
+    // the memberships that did go.
+    for (const [groupId, { name, users }] of removedByGroup) {
+      await logBulkRemoveAction(groupId, name, users, 'selection');
+    }
 
     const failed = removals.length - removed;
     const ruleFed = removals.filter((removal) => removal.source.kind === 'rule-fed').length;

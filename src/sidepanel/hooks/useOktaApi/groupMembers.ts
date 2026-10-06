@@ -157,7 +157,7 @@ export function createGroupMemberOperations(
    * @param groupId - Group whose members to load.
    * @returns All members across all pages. Each row carries Okta's own rule
    * attribution under `_embedded['group-rules']` — see
-   * {@link module:shared/membership/memberRuleAttribution}.
+   * `shared/membership/memberRuleAttribution`.
    * @remarks Emits per-page `onResult` progress. Throws on the first failed page.
    *
    * Requests `expand=group-rules`, the private parameter the Okta admin console
@@ -292,6 +292,9 @@ export function createGroupMemberOperations(
    * @param groupId - Target group id.
    * @param groupName - Human-readable name for undo/result messages.
    * @param user - The user to add (id + profile fields).
+   * @param skipUndoLog - When `true`, suppresses the per-user undo entry; bulk
+   * callers set this and log one aggregate entry per group at the end, as
+   * {@link removeUserFromGroup} does. `onMembershipChanged` still fires.
    * @returns `{ success, error? }` distilled from the underlying request.
    */
   const addUserToGroup = async (
@@ -301,6 +304,7 @@ export function createGroupMemberOperations(
       id: string;
       profile: { login: string; firstName: string; lastName: string; email: string };
     },
+    skipUndoLog = false,
   ): Promise<{ success: boolean; error?: string }> => {
     const result = await coreApi.makeApiRequest(
       `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(user.id)}`,
@@ -312,14 +316,19 @@ export function createGroupMemberOperations(
 
     if (result.success) {
       onMembershipChanged?.(groupId);
-      await logAction(`Added ${user.profile.firstName} ${user.profile.lastName} to ${groupName}`, {
-        type: 'ADD_USER_TO_GROUP',
-        userId: user.id,
-        userEmail: user.profile.email,
-        userName: `${user.profile.firstName} ${user.profile.lastName}`,
-        groupId,
-        groupName,
-      });
+      if (!skipUndoLog) {
+        await logAction(
+          `Added ${user.profile.firstName} ${user.profile.lastName} to ${groupName}`,
+          {
+            type: 'ADD_USER_TO_GROUP',
+            userId: user.id,
+            userEmail: user.profile.email,
+            userName: `${user.profile.firstName} ${user.profile.lastName}`,
+            groupId,
+            groupName,
+          },
+        );
+      }
       coreApi.callbacks.onResult?.({
         message: `Added ${user.profile.login} to ${groupName}`,
         type: 'success',

@@ -14,10 +14,12 @@
  */
 
 import { createLogger } from './utils/logger';
+import { parseUndoAction } from './undoTypes';
 import type {
   UndoAction,
   UndoActionMetadata,
   UndoHistory,
+  BulkAddUsersMetadata,
   BulkProfileUserCapture,
   BulkRemoveUsersMetadata,
   BulkUpdateUserProfileMetadata,
@@ -66,7 +68,7 @@ export const MAX_CAPTURED_BULK_VALUE_CHARS = 256;
  *
  * Derived, not chosen by feel. `chrome.storage.local` is a shared quota this
  * extension does not raise (there is no `unlimitedStorage` permission), and the
- * history holds up to {@link MAX_UNDO_SIZE} entries, every one of which could be
+ * history holds up to 50 entries, every one of which could be
  * a full bulk run. At worst a captured user costs an id plus a value bounded by
  * {@link MAX_CAPTURED_BULK_VALUE_CHARS} plus JSON overhead — about 360 bytes —
  * so 50 entries x 100 users is roughly 1.8 MB, a share of the quota this feature
@@ -84,14 +86,36 @@ const DESCRIPTION_NAME_LIMIT = 3;
 
 /**
  * The current action history, or an empty one when nothing is stored.
+ *
+ * Every stored entry is validated with {@link parseUndoAction}; one that fails is
+ * dropped whole and the valid ones are kept.
+ *
+ * @remarks A drop logs one counts-only warning (`{ dropped, total }`), never the
+ * entry or a field value: entries carry user emails, names and profile values.
  */
 export async function getUndoHistory(): Promise<UndoHistory> {
   try {
     const result = await chrome.storage.local.get([UNDO_STORAGE_KEY]);
-    const history = result[UNDO_STORAGE_KEY] as UndoHistory | undefined;
+    const stored: unknown = result[UNDO_STORAGE_KEY];
 
-    if (history && Array.isArray(history.actions)) {
-      return history;
+    if (typeof stored === 'object' && stored !== null && 'actions' in stored) {
+      const { actions, maxSize } = stored as { actions: unknown; maxSize?: unknown };
+      if (Array.isArray(actions)) {
+        const valid = actions.flatMap((raw): UndoAction[] => {
+          const action = parseUndoAction(raw);
+          return action ? [action] : [];
+        });
+        if (valid.length < actions.length) {
+          log.warn('Dropped malformed undo entries on read', {
+            dropped: actions.length - valid.length,
+            total: actions.length,
+          });
+        }
+        return {
+          actions: valid,
+          maxSize: typeof maxSize === 'number' && maxSize > 0 ? maxSize : MAX_UNDO_SIZE,
+        };
+      }
     }
 
     return { actions: [], maxSize: MAX_UNDO_SIZE };
@@ -169,11 +193,14 @@ export async function logBulkRemoveAction(
   groupId: string,
   groupName: string,
   users: BulkUserInfo[],
-  operationType: 'deprovisioned' | 'inactive' | 'custom_status' | 'multi_status',
+  operationType: BulkRemoveUsersMetadata['operationType'],
   targetStatus?: string,
 ): Promise<UndoAction> {
   let description: string;
-  if (operationType === 'deprovisioned') {
+  if (operationType === 'selection') {
+    // No status filter drove this: the reader ticked these users by hand.
+    description = `Removed ${users.length} selected user${users.length !== 1 ? 's' : ''} from ${groupName}`;
+  } else if (operationType === 'deprovisioned') {
     description = `Removed ${users.length} deprovisioned user${users.length !== 1 ? 's' : ''} from ${groupName}`;
   } else if (operationType === 'inactive') {
     description = `Removed ${users.length} inactive user${users.length !== 1 ? 's' : ''} from ${groupName}`;
@@ -194,6 +221,33 @@ export async function logBulkRemoveAction(
   };
 
   return logAction(description, metadata);
+}
+
+/**
+ * Log a bulk user-add action: one entry for one group, however many users the
+ * run added to it.
+ *
+ * @param groupId - The group users were added to.
+ * @param groupName - The group's display name (used in the description).
+ * @param users - The users Okta confirmed added.
+ * @returns The stored {@link UndoAction}.
+ */
+export async function logBulkAddAction(
+  groupId: string,
+  groupName: string,
+  users: BulkUserInfo[],
+): Promise<UndoAction> {
+  const metadata: BulkAddUsersMetadata = {
+    type: 'BULK_ADD_USERS_TO_GROUP',
+    users,
+    groupId,
+    groupName,
+  };
+
+  return logAction(
+    `Added ${users.length} user${users.length !== 1 ? 's' : ''} to ${groupName}`,
+    metadata,
+  );
 }
 
 /**
