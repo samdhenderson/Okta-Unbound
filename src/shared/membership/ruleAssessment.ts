@@ -18,6 +18,7 @@
 
 import {
   explainRuleExpression,
+  leavesOf,
   type ClauseGroupReference,
   type ClauseGroupRequirement,
   type ClauseTreeNode,
@@ -158,9 +159,9 @@ export function assessRule(
  * failed inside a sibling `OR` the outcome never needed is never collected.
  */
 export function collectFailingLeaves(node: ClauseTreeNode): readonly LeafClauseNode[] {
-  if (node.node === 'leaf') return node.status === 'fail' ? [node] : [];
-  if (node.verdict !== 'fail') return [];
-  return node.children.flatMap(collectFailingLeaves);
+  return leavesOf(node, (connective) => connective.verdict === 'fail').filter(
+    (leaf) => leaf.status === 'fail',
+  );
 }
 
 /**

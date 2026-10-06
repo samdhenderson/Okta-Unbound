@@ -396,6 +396,7 @@ describe('supported subset', () => {
       department: 'Engineering',
       employeeNumber: 42,
       active: true,
+      blank: '',
       roles: ['admin', 'dev'],
       // A negative numeric attribute, for the unary-minus relational tests.
       floor: -1,
@@ -433,7 +434,88 @@ describe('supported subset', () => {
     expect(tryEvaluateRuleExpression('user.employeeNumber < 100', user)).toBe('match');
     expect(tryEvaluateRuleExpression('user.employeeNumber <= 42', user)).toBe('match');
     expect(tryEvaluateRuleExpression('user.employeeNumber >= 43', user)).toBe('no-match');
-    expect(tryEvaluateRuleExpression('user.department > "A"', user)).toBe('unevaluable');
+    expect(tryEvaluateRuleExpression('user.department > 5', user)).toBe('unevaluable');
+  });
+
+  describe('negation answers only over a boolean (D-188)', () => {
+    it.each([
+      ['an absent attribute (null)', '!user.costCenter'],
+      ['a present null attribute', '!user.notes'],
+      ['a string', '!user.department'],
+      ['a number', '!user.employeeNumber'],
+      ['a list', '!user.roles'],
+    ])('withholds ! over %s with negation-operand-type', (_name, expression) => {
+      expect(tryEvaluateRuleExpressionDetailed(expression, user)).toEqual({
+        outcome: 'unevaluable',
+        reasonCode: 'negation-operand-type',
+      });
+    });
+
+    it('still answers over a boolean attribute and over a comparison', () => {
+      expect(tryEvaluateRuleExpression('!user.active', user)).toBe('no-match');
+      expect(tryEvaluateRuleExpression('!(user.department == "Sales")', user)).toBe('match');
+      expect(tryEvaluateRuleExpression('!(user.employeeNumber > 100)', user)).toBe('match');
+    });
+
+    it('keeps the reason an unresolved operand already carries', () => {
+      expect(tryEvaluateRuleExpressionDetailed('!(user.department > 5)', user)).toEqual({
+        outcome: 'unevaluable',
+        reasonCode: 'operand-type',
+      });
+    });
+  });
+
+  describe('ordering two strings', () => {
+    // Okta's "Blank versus null attribute values" article states the blank rule and
+    // SpEL orders `Comparable`s; JS `<` on strings is UTF-16 code-unit order.
+    it.each([
+      ['user.department > "A"', 'match'],
+      ['user.department > "Z"', 'no-match'],
+      ['user.department < "Z"', 'match'],
+      ['user.department < "A"', 'no-match'],
+      ['user.department >= "Engineering"', 'match'],
+      ['user.department >= "Engineerings"', 'no-match'],
+      ['user.department <= "Engineering"', 'match'],
+      ['user.department <= "Engineerin"', 'no-match'],
+    ] as const)('answers %s as %s', (expression, expected) => {
+      expect(tryEvaluateRuleExpression(expression, user)).toBe(expected);
+    });
+
+    it('orders uppercase before lowercase, by code unit rather than by locale', () => {
+      expect(tryEvaluateRuleExpression('user.department < "a"', user)).toBe('match');
+      expect(tryEvaluateRuleExpression('user.department > "a"', user)).toBe('no-match');
+    });
+
+    it('sorts a blank string below every populated value', () => {
+      expect(tryEvaluateRuleExpression('user.blank < "A"', user)).toBe('match');
+      expect(tryEvaluateRuleExpression('user.blank < " "', user)).toBe('match');
+      expect(tryEvaluateRuleExpression('user.blank >= " "', user)).toBe('no-match');
+      expect(tryEvaluateRuleExpression('user.department > ""', user)).toBe('match');
+    });
+
+    it("answers Okta's recommended blank guard", () => {
+      expect(
+        tryEvaluateRuleExpression('user.department != " " and user.department > " "', user),
+      ).toBe('match');
+      expect(tryEvaluateRuleExpression('user.blank != " " and user.blank > " "', user)).toBe(
+        'no-match',
+      );
+    });
+
+    it.each([
+      ['a null operand', 'user.costCenter > "A"'],
+      ['a null literal', 'user.department > null'],
+      ['a string against a number', 'user.department > 5'],
+      ['a number against a string', 'user.employeeNumber > "A"'],
+      ['a boolean against a boolean', 'user.active > false'],
+      ['a boolean against a string', 'user.active > "A"'],
+      ['a list against a string', 'user.roles > "A"'],
+    ])('still declines %s with operand-type', (_name, expression) => {
+      expect(tryEvaluateRuleExpressionDetailed(expression, user)).toEqual({
+        outcome: 'unevaluable',
+        reasonCode: 'operand-type',
+      });
+    });
   });
 
   it('supports inequality and boolean attributes', () => {
@@ -939,7 +1021,7 @@ describe('tryEvaluateRuleExpressionDetailed', () => {
     'String.substring(user.email, 0, 3) == "ada"',
     'String.startsWith(user.firstName)',
     'user.department + "x" == "Engineeringx"',
-    'user.department > "A"',
+    'user.department > 5',
     'user.department',
     '"Engineering"',
     'this.foo == 1',
@@ -982,7 +1064,7 @@ describe('tryEvaluateRuleExpressionDetailed', () => {
     // (`user["department"]`) is modelled, and that case now resolves rather
     // than being rejected: see "computed member access" below.
     { expression: 'user[foo] == "Engineering"', reasonCode: 'unsupported-node' },
-    { expression: 'user.department > "A"', reasonCode: 'operand-type' },
+    { expression: 'user.department > 5', reasonCode: 'operand-type' },
     { expression: 'String.startsWith(user.employeeNumber, "4")', reasonCode: 'operand-type' },
     { expression: 'user.department', reasonCode: 'not-a-boolean' },
     { expression: '"Engineering"', reasonCode: 'not-a-boolean' },
@@ -1179,8 +1261,8 @@ describe('conditional expressions', () => {
 
   describe('the chosen branch carries the answer', () => {
     // `>` is allow-listed, so the grammar gate passes, but it gives up unless
-    // both operands are numbers — that branch resolves to nothing.
-    const expression = 'user.userType == "EMPLOYEE" ? user.department > "A" : false';
+    // both operands are numbers or both strings — that branch resolves to nothing.
+    const expression = 'user.userType == "EMPLOYEE" ? user.department > 5 : false';
 
     it('is unevaluable when the chosen branch does not resolve', () => {
       expect(tryEvaluateRuleExpression(expression, user)).toBe('unevaluable');

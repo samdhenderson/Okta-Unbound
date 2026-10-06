@@ -320,8 +320,8 @@ describe('clauses the grammar gate rejects', () => {
   });
 
   it('reports an operand-type mismatch as not-evaluated', () => {
-    // Grammatical and fully allow-listed; `>` simply refuses non-numbers.
-    const { tree } = explainRuleExpression('user.department > "A"', user);
+    // Grammatical and fully allow-listed; `>` refuses a string against a number.
+    const { tree } = explainRuleExpression('user.department > 5', user);
 
     expect(leafAt(tree, 0).status).toBe('not-evaluated');
     expect(leafAt(tree, 0).reasonCode).toBe('operand-type');
@@ -636,7 +636,7 @@ describe('an unresolvable clause is never a failure', () => {
     'Arrays.contains(user.department, "Eng")',
     'user.roles == "admin,dev"',
     'String.startsWith(user.headcount, "4")',
-    'user.department > "A"',
+    'user.department > 5',
     'user.department',
     '"Engineering"',
     'String.toUpperCase(user.department)',
@@ -779,11 +779,8 @@ describe('conditional expressions are a single clause', () => {
       'user.isContractor ? user.department == "Sales" : false',
       user,
     );
-    // `>` is allow-listed but gives up unless both operands are numbers.
-    const withheld = explainRuleExpression(
-      'user.isContractor ? user.department > "A" : false',
-      user,
-    );
+    // `>` is allow-listed but gives up unless both operands are numbers or both strings.
+    const withheld = explainRuleExpression('user.isContractor ? user.department > 5 : false', user);
 
     expect(leafOf(pass.tree).status).toBe('pass');
     expect(leafOf(fail.tree).status).toBe('fail');

@@ -261,11 +261,11 @@ describe('explainRuleExpression — leaf predicates', () => {
   });
 
   it('describes a clause the evaluator could not resolve, because the rule still asks it', () => {
-    const { tree } = explainRuleExpression('user.department > "A"', user);
+    const { tree } = explainRuleExpression('user.department > 5', user);
     const leaf = tree as LeafClauseNode;
 
     expect(leaf.status).toBe('not-evaluated');
-    expect(leaf.predicate).toMatchObject({ form: 'compare', operator: 'gt', operand: 'A' });
+    expect(leaf.predicate).toMatchObject({ form: 'compare', operator: 'gt', operand: 5 });
   });
 
   it('describes every leaf under a connective, not just the root', () => {

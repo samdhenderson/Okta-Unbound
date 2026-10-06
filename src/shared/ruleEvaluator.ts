@@ -117,9 +117,12 @@ export type RuleExprValue = ExprValue;
  *   `Compound`, a list written in square brackets (`[1, 2]` — Okta writes
  *   lists in braces), a list literal nested in a list literal, …).
  * - `operand-type` — allow-listed grammar, but an operand's runtime type is
- *   outside what the operator or function accepts (`user.department > "A"`,
+ *   outside what the operator or function accepts (`user.department > 5`,
  *   `String.startsWith(user.employeeNumber, "4")`, an object-valued attribute).
- * - `field-not-fetched` — `user.<attribute>` names a **top-level** Okta user field
+ * - `negation-operand-type` — `!` applied to an operand that resolved to something
+ *   other than a boolean (`!user.department`, `!user.costCenter` on a user with no
+ *   value). Okta does not document what `!` does with one, so no verdict is given.
+ * - `field-not-fetched` —`user.<attribute>` names a **top-level** Okta user field
  *   ({@link USER_TOP_LEVEL_FIELDS}) that this response did not carry: a fact about
  *   our request, never about the org, so it declines. An attribute absent from the
  *   *profile* is a different fact — it is `null`, the only way Okta reports "no
@@ -147,6 +150,7 @@ export type RuleUnevaluableReason =
   | 'fn-arity'
   | 'unsupported-node'
   | 'operand-type'
+  | 'negation-operand-type'
   | 'field-not-fetched'
   | 'not-a-boolean'
   | 'index-out-of-range'
@@ -242,7 +246,7 @@ function isUnresolved(result: EvalResult): result is Unresolved {
 const EQUALITY_OPERATORS = new Set(['==', '===', 'eq']);
 /** Inequality operators, including Okta's `ne` word form. */
 const INEQUALITY_OPERATORS = new Set(['!=', '!==', 'ne']);
-/** Numeric ordering operators. Only applied when both operands are numbers. */
+/** Ordering operators. Only applied when both operands are numbers or both are strings. */
 const RELATIONAL_OPERATORS = new Set(['<', '>', '<=', '>=']);
 /** Boolean conjunction, including Okta's word forms. */
 const AND_OPERATORS = new Set(['&&', 'and', 'AND']);
@@ -1102,16 +1106,26 @@ function evaluateOr(left: EvalResult, right: EvalResult): EvalResult {
   return false;
 }
 
-/** Numeric ordering. Unresolvable unless both operands really are numbers. */
+/**
+ * Ordering. Two numbers compare numerically; two strings compare by UTF-16
+ * code-unit order (JS `<` on strings), which sorts `""` below every populated
+ * value and uppercase before lowercase. Anything else — `null`, a boolean, a
+ * list, or a string against a number — is unresolvable rather than coerced.
+ *
+ * Okta's "Blank versus null attribute values" article states the blank rule
+ * ("a blank string will always evaluate as 'less than' any other populated string
+ * value") and its recommended guard is itself a string `>`; SpEL orders
+ * `Comparable`s, which strings are.
+ */
 function evaluateRelational(
   operator: string,
   left: EvalResult,
   right: EvalResult,
   options: EvaluationWalkOptions,
 ): EvalResult {
-  if (typeof left !== 'number' || typeof right !== 'number') {
-    return giveUp('operand-type', options);
-  }
+  const bothNumbers = typeof left === 'number' && typeof right === 'number';
+  const bothStrings = typeof left === 'string' && typeof right === 'string';
+  if (!bothNumbers && !bothStrings) return giveUp('operand-type', options);
   switch (operator) {
     case '<':
       return left < right;
@@ -1382,8 +1396,14 @@ function evaluateNode(node: jsep.Expression, options: EvaluationWalkOptions): Ev
       return giveUp('unsupported-operator', options);
     }
     if (!NEGATION_OPERATORS.has(node.operator)) return giveUp('unsupported-node', options);
-    const argument = truthiness(evaluateNode(node.argument, options));
-    return isUnresolved(argument) ? UNRESOLVED : !argument;
+    // `!` negates a boolean and nothing else. SpEL converts any other operand
+    // (null, a string, a number, a list) to Boolean or throws, and what Okta
+    // then reports is undocumented, so the answer is withheld (D-188). An
+    // operand that already failed to resolve keeps the reason it was given.
+    const argument = evaluateNode(node.argument, options);
+    if (isUnresolved(argument)) return UNRESOLVED;
+    if (typeof argument !== 'boolean') return giveUp('negation-operand-type', options);
+    return !argument;
   }
   // Identifier, Compound, a square-bracket ArrayExpression, ThisExpression,
   // SequenceExpression — none are meaningful group-rule conditions.

@@ -21,6 +21,7 @@
 import type { FormattedRule, GroupMembership, OktaUser } from '../../../shared/types';
 import {
   explainRuleExpression,
+  leavesOf,
   type ClauseTreeNode,
 } from '../../../shared/rules/explainExpression';
 import { isExcludedProfileField } from '../../../shared/utils/profileFields';
@@ -58,13 +59,11 @@ function attributeNameOf(path: string): string | undefined {
 
 /** Add every attribute read under one clause-tree node to `into`. */
 function collectReads(node: ClauseTreeNode, into: Set<string>): void {
-  if (node.node === 'connective') {
-    for (const child of node.children) collectReads(child, into);
-    return;
-  }
-  for (const read of node.reads) {
-    const name = attributeNameOf(read.path);
-    if (name !== undefined) into.add(name);
+  for (const leaf of leavesOf(node)) {
+    for (const read of leaf.reads) {
+      const name = attributeNameOf(read.path);
+      if (name !== undefined) into.add(name);
+    }
   }
 }
 

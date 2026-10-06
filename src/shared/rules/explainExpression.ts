@@ -254,6 +254,29 @@ export interface ConnectiveNode {
 export type ClauseTreeNode = ConnectiveNode | LeafClauseNode;
 
 /**
+ * Every leaf clause under `node`, in source order (depth-first, left to right).
+ * A leaf passed as the root is itself the one result.
+ *
+ * The one walker for {@link ClauseTreeNode}: callers keep their own leaf filter
+ * and pass `descend` only when a whole subtree should be skipped.
+ *
+ * @param node - The subtree to walk.
+ * @param descend - Gates whether a connective's children are visited **at all**:
+ *   when it returns `false` the connective contributes nothing, and no leaf
+ *   beneath it is visited. Not a filter applied after the walk. Omitted, every
+ *   connective is descended into.
+ * @returns The leaves reached, in source order.
+ */
+export function leavesOf(
+  node: ClauseTreeNode,
+  descend?: (connective: ConnectiveNode) => boolean,
+): readonly LeafClauseNode[] {
+  if (node.node === 'leaf') return [node];
+  if (descend !== undefined && !descend(node)) return [];
+  return node.children.flatMap((child) => leavesOf(child, descend));
+}
+
+/**
  * How deeply {@link RuleExplanation.tree} nests connectives before it stops. Past
  * this depth the whole sub-expression becomes one leaf whose status is that
  * sub-expression evaluated whole — structure is lost, never a verdict — and the

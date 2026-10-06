@@ -33,6 +33,8 @@ export const UNEVALUABLE_REASON_TEXT: Record<RuleUnevaluableReason, string> = {
   'fn-arity': 'Calls a function with an unexpected number of arguments.',
   'unsupported-node': 'Uses a form of expression this panel cannot evaluate.',
   'operand-type': "A value's type does not fit the comparison, so no verdict was reached.",
+  'negation-operand-type':
+    'Negates a value that is not true or false; Okta does not document what ! does with one, so no verdict is given.',
   'field-not-fetched':
     'Reads an Okta account field this panel did not load for this user, so the check was not run.',
   'not-a-boolean': 'Does not resolve to true or false on its own.',

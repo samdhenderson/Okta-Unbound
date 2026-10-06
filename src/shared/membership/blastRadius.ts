@@ -48,6 +48,7 @@ import {
 } from '../ruleEvaluator';
 import {
   explainRuleExpression,
+  leavesOf,
   userAttributeNamesRead,
   type ClauseGroupReference,
   type ClauseGroupRequirement,
@@ -416,8 +417,7 @@ function referenceNames(reference: ClauseGroupReference, group: AffectedGroup): 
  * "this rule wants the group" from "this rule excludes it".
  */
 function membershipLeavesUnder(node: ClauseTreeNode): readonly LeafClauseNode[] {
-  if (node.node === 'leaf') return node.groupReferences?.length ? [node] : [];
-  return node.children.flatMap(membershipLeavesUnder);
+  return leavesOf(node).filter((leaf) => leaf.groupReferences?.length);
 }
 
 /**

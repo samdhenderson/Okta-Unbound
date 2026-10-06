@@ -89,11 +89,11 @@ function paddedExpression(totalLength: number): string {
 /**
  * A sub-expression that PASSES the gate but resolves to UNRESOLVED at evaluation
  * time: `>` is allow-listed, but `evaluateRelational` gives up unless both
- * operands are numbers. This is the only way to observe three-valued propagation
+ * operands are numbers or both strings. This is the only way to observe three-valued propagation
  * through the gated API — a group-membership call would be rejected by the gate
  * before the Kleene logic ever runs.
  */
-const UNRESOLVED_CLAUSE = 'user.department > "A"';
+const UNRESOLVED_CLAUSE = 'user.department > 5';
 
 interface OutcomeCase {
   name: string;
@@ -234,9 +234,9 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
     expected: 'match',
   },
   {
-    name: '! coerces a non-boolean attribute to a boolean outcome',
+    name: '! over a non-boolean attribute is unevaluable (D-188)',
     expression: '!user.department',
-    expected: 'no-match',
+    expected: 'unevaluable',
   },
 
   // --- Okta word-form operators --------------------------------------------

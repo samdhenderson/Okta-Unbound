@@ -336,7 +336,7 @@ describe('a rule whose verdict the draft does not move contributes no group effe
       id: '0prFAKEre',
       name: 'Threshold feeder',
       groupIds: [FINANCE.id],
-      conditionExpression: 'user.department > "A"',
+      conditionExpression: 'user.department > 5',
       userAttributes: ['department'],
     });
 
@@ -381,7 +381,7 @@ describe('a rule whose verdict the draft does not move contributes no group effe
       id: '0prFAKEreach',
       name: 'Reachable feeder',
       groupIds: [FINANCE.id],
-      conditionExpression: 'user.department > "A" && isMemberOfGroupNameRegex("(?=Fin).*")',
+      conditionExpression: 'user.department > 5 && isMemberOfGroupNameRegex("(?=Fin).*")',
       userAttributes: ['department'],
     });
 
@@ -785,7 +785,7 @@ describe('report order is total and deterministic', () => {
       id: '0prFAKEunread',
       name: 'Threshold feeder',
       groupIds: [NEW_HIRES.id],
-      conditionExpression: 'user.department > "A"',
+      conditionExpression: 'user.department > 5',
     });
 
     const report = analyze({
