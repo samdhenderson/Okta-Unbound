@@ -4,6 +4,10 @@
  * rule, the profile attributes its condition reads, and the condition itself
  * explained clause by clause against the user.
  *
+ * With a user, the ledger's per-clause evidence lines state what the rule reads
+ * (and omit reads the evaluator could not resolve); the "Reads" strip renders
+ * only when there is no user and so no ledger.
+ *
  * It carries **no caption**: the row's verdict badge already says how much the
  * attribution is worth, and repeating that once per rule stacks hedges.
  *
@@ -122,7 +126,9 @@ const MembershipRuleEvidence: React.FC<RuleEvidenceProps> = ({
   resolveGroupName,
 }) => {
   const expression = conditionExpressionOf(rule);
-  const attributes = conditionAttributes(expression);
+  // With a user, the ledger's `path → value` evidence lines are the one statement
+  // of what the rule reads; the strip is the fallback for the no-user path only.
+  const attributes = user ? [] : conditionAttributes(expression);
 
   return (
     <div className="rounded-md border border-neutral-200 bg-canvas p-(--sp-card)">

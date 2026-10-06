@@ -63,7 +63,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The evidence card behind one membership: a link to the rule, the profile attributes its condition **reads**, and the condition itself. The `Reads` chips come from walking the parsed AST, so an unparseable condition yields no chips rather than an empty `Reads` row.\n\n' +
+          "The evidence card behind one membership: a link to the rule and the condition itself. Without a user, `Reads` chips name the profile attributes it reads (from walking the parsed AST, so an unparseable condition yields no chips rather than an empty row); with one, the ledger's evidence lines state that instead.\n\n" +
           'With a `user`, the condition is rendered by `ClauseLedger` — the tree the tenant wrote, with the profile value that drove each clause. Without one there is nothing to evaluate against, so the raw condition is shown instead.',
       },
     },
@@ -103,9 +103,11 @@ export const Default: Story = {};
 export const EvaluatedAgainstUser: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // The attribute is named twice — as the chip above the ledger, and as the subject
-    // of the clause phrase inside it — so this asserts the pair.
-    await expect(canvas.getAllByText('department')).toHaveLength(2);
+    // The attribute is named in the clause phrase, and its evidence line carries the
+    // full path and value — the ledger is the one statement of what the rule reads.
+    await expect(canvas.getAllByText('department')).toHaveLength(1);
+    await expect(canvas.getByText('user.department')).toBeInTheDocument();
+    await expect(canvas.queryByText('Reads')).toBeNull();
     // …and the checklist states the outcome in words, never in colour alone.
     await expect(canvas.getByText('Pass')).toBeInTheDocument();
   },
@@ -121,6 +123,9 @@ export const WithoutUser: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('user.department == "Engineering"')).toBeInTheDocument();
     await expect(canvas.queryByText('Pass')).toBeNull();
+    // No ledger, so the "Reads" strip is the only statement of what the rule reads.
+    await expect(canvas.getByText('Reads')).toBeInTheDocument();
+    await expect(canvas.getByText('department')).toBeInTheDocument();
   },
 };
 
@@ -146,9 +151,10 @@ export const AttributeTheUserLacks: Story = {
   args: { rule: missingAttribute },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Named in both places the ledger names an attribute, so the rule reading it
-    // survives the attribute being absent from the user.
-    await expect(canvas.getAllByText('costCenter')).toHaveLength(2);
+    // The ledger names it in the clause phrase and on its evidence line, so the rule
+    // reading it survives the attribute being absent from the user.
+    await expect(canvas.getByText('costCenter')).toBeInTheDocument();
+    await expect(canvas.getByText('user.costCenter')).toBeInTheDocument();
   },
 };
 

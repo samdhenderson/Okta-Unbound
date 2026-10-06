@@ -73,12 +73,13 @@ const clauseSentences = (): string[] =>
     (bold.parentElement?.textContent ?? '').replace(/\s+/g, ' ').trim(),
   );
 
-/** The "Reads" chip row of the rule evidence, which names attributes verbatim. */
-const readsSection = (): HTMLElement => {
-  const section = screen.getByText('Reads').parentElement;
-  if (!section) throw new Error('no Reads section rendered');
-  return section;
-};
+/**
+ * The `path → value` evidence lines the ledger prints under each clause. With a
+ * user they are the single statement of what the rule reads.
+ */
+const evidencePaths = (): string[] =>
+  // Found by what they read as — a bare `user.<attribute>` path — never by markup.
+  screen.queryAllByText(/^user\.[\w.]+$/).map((node) => node.textContent ?? '');
 
 /** One row's subtree, via the row-identity attribute `ListRow` carries. */
 const rowFor = (groupId: string): HTMLElement => {
@@ -100,8 +101,18 @@ describe('GroupMembershipsList', () => {
     render(<GroupMembershipsList {...base} user={user} />);
     await openRow('Engineering');
 
-    expect(screen.getByText('Reads')).toBeInTheDocument();
-    expect(within(readsSection()).getByText('department')).toBeInTheDocument();
+    expect(evidencePaths()).toEqual(['user.department']);
+    // The evidence lines are the one statement of reads: no second strip.
+    expect(screen.queryByText('Reads')).not.toBeInTheDocument();
+  });
+
+  it('keeps the "Reads" strip when there is no user to evaluate against', async () => {
+    render(<GroupMembershipsList {...base} />);
+    await openRow('Engineering');
+
+    const strip = screen.getByText('Reads').parentElement as HTMLElement;
+    expect(within(strip).getByText('department')).toBeInTheDocument();
+    expect(evidencePaths()).toEqual([]);
   });
 
   it('reads an attribute named inside a string literal as text, not as an attribute', async () => {
@@ -125,8 +136,7 @@ describe('GroupMembershipsList', () => {
     await openRow('Engineering');
 
     // One attribute is read; the other is a value the rule compares against.
-    expect(within(readsSection()).getByText('department')).toBeInTheDocument();
-    expect(within(readsSection()).queryByText('title')).not.toBeInTheDocument();
+    expect(evidencePaths()).toEqual(['user.department']);
     expect(clauseSentences()).toContain('department equals "user.title"');
   });
 

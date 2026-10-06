@@ -14,6 +14,7 @@
  */
 import React from 'react';
 import StableWidth from './StableWidth';
+import FilterPill from './FilterPill';
 import { ClauseTreeNodeView } from './ClauseLedgerBranch';
 import RawExpressionWell from './RawExpressionWell';
 import { useClauseLedger } from './useClauseLedger';
@@ -87,29 +88,6 @@ const LedgerSummary: React.FC<{ summary: RuleExplanationSummary }> = ({ summary 
 };
 
 /**
- * The raw-expression view toggle. Copies `FilterToggle`'s shape rather than
- * reusing it, because `FilterToggle` hardcodes a funnel glyph and a filter-count
- * badge (a §3 exception, `docs/components.md`).
- */
-const RawToggleButton: React.FC<{ pressed: boolean; onToggle: () => void }> = ({
-  pressed,
-  onToggle,
-}) => (
-  <button
-    type="button"
-    onClick={onToggle}
-    aria-pressed={pressed}
-    className={`press shrink-0 rounded-md border px-4 py-2 text-sm font-medium ${
-      pressed
-        ? 'border-primary bg-primary-light text-primary-text'
-        : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400'
-    }`}
-  >
-    Raw expression
-  </button>
-);
-
-/**
  * Explains one rule condition against one user as a tree: the counts sentence
  * and whole-rule verdict, a raw/tree view toggle, and either the nested
  * `&&`/`||` structure or the raw EL text.
@@ -139,7 +117,9 @@ const ClauseLedger: React.FC<ClauseLedgerProps> = ({
       <LedgerSummary summary={explanation.summary} />
 
       <div className="flex justify-end">
-        <RawToggleButton pressed={showRaw} onToggle={toggleRaw} />
+        <FilterPill active={showRaw} onClick={toggleRaw}>
+          Raw expression
+        </FilterPill>
       </div>
 
       {showRaw ? (
