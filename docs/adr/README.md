@@ -6,23 +6,27 @@ Seventy-four records were deleted on 2026-09-09 and the rules that were still
 live were folded into the specs in `docs/` as plain house rules. Numbering
 restarts at **0001**, and the shelf is deliberately near-empty.
 
-| Record                                                               | Decision                                                                                                                                |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| [0001](0001-rule-assessment-certainty.md)                            | Rule assessment: the certainty ladder, and which expression functions the evaluator refuses                                             |
-| [0002](0002-linear-time-tenant-regex.md)                             | Evaluate tenant-authored group-name regexes with a linear-time matcher, never `RegExp`                                                  |
-| [0003](0003-stringswitch-matched-cases.md)                           | Support `String.stringSwitch` — Okta's own docs pin its match, order, and default behaviour                                             |
-| [0004](0004-absent-attribute-is-null.md)                             | An absent profile attribute is `null`, because that is the only way Okta reports "no value"                                             |
-| [0005](0005-session-chrome.md)                                       | `ContextBar` carries session chrome — refresh and selection — and that list is closed at two (amended: now the panel top)               |
-| [0006](0006-saved-collections.md)                                    | A saved collection stores ids; a display name is stored only for users, and only on request                                             |
-| [0007](0007-verb-cost-in-two-quotes.md)                              | A basket verb quotes its cost twice — preflight, then run — and names a walk rather than guessing it                                    |
-| [0008](0008-a-verb-scoped-to-a-filter.md)                            | A strip may host a verb scoped to a pane's filter, run over an ad-hoc basket that is not the basket                                     |
-| [0009](0009-a-write-with-no-prior-state.md)                          | A password change is recorded and refused an undo, because Okta returns no previous value to restore                                    |
-| [0010](0010-a-subject-on-a-subjectless-rung.md)                      | A rule or group rung may hold one fetched subject — loaded whole, owned by the rung that asked, answered with its own verdict           |
-| [0011](0011-user-guide-is-a-chrome-free-page-of-leaf-components.md)  | The user guide is a chrome-free page of real leaf components fed static fixtures, not demo tabs against a facade seam                   |
-| [0012](0012-the-concierge-greeting-is-the-one-decorative-motion.md)  | The concierge's first-run greeting is the one place decorative motion is allowed — once, skippable, off under reduced motion            |
-| [0014](0014-rule-condition-edited-as-text-patches.md)                | Proposed: a rule condition is edited as patches to its text, parsed by the evaluator's parser, and saved only as a named, undoable verb |
-| [0015](0015-rule-preview-population.md)                              | Proposed: a rule preview counts an evaluator-decided population, from a candidate search or the in-memory members of a chosen group     |
-| [0016](0016-the-sentence-lens-is-the-cross-surface-editing-model.md) | Proposed: the expression editor is a lens over the tree on every surface; surfaces decide what is offered, dialects how it is printed   |
+| Record                                                               | Decision                                                                                                                                        |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [0001](0001-rule-assessment-certainty.md)                            | Rule assessment: the certainty ladder, and which expression functions the evaluator refuses                                                     |
+| [0002](0002-linear-time-tenant-regex.md)                             | Evaluate tenant-authored group-name regexes with a linear-time matcher, never `RegExp`                                                          |
+| [0003](0003-stringswitch-matched-cases.md)                           | Support `String.stringSwitch` — Okta's own docs pin its match, order, and default behaviour                                                     |
+| [0004](0004-absent-attribute-is-null.md)                             | An absent profile attribute is `null`, because that is the only way Okta reports "no value"                                                     |
+| [0005](0005-session-chrome.md)                                       | `ContextBar` carries session chrome — refresh and selection — and that list is closed at two (amended: now the panel top)                       |
+| [0006](0006-saved-collections.md)                                    | A saved collection stores ids; a display name is stored only for users, and only on request                                                     |
+| [0007](0007-verb-cost-in-two-quotes.md)                              | A basket verb quotes its cost twice — preflight, then run — and names a walk rather than guessing it                                            |
+| [0008](0008-a-verb-scoped-to-a-filter.md)                            | A strip may host a verb scoped to a pane's filter, run over an ad-hoc basket that is not the basket                                             |
+| [0009](0009-a-write-with-no-prior-state.md)                          | A password change is recorded and refused an undo, because Okta returns no previous value to restore                                            |
+| [0010](0010-a-subject-on-a-subjectless-rung.md)                      | A rule or group rung may hold one fetched subject — loaded whole, owned by the rung that asked, answered with its own verdict                   |
+| [0011](0011-user-guide-is-a-chrome-free-page-of-leaf-components.md)  | The user guide is a chrome-free page of real leaf components fed static fixtures, not demo tabs against a facade seam                           |
+| [0012](0012-the-concierge-greeting-is-the-one-decorative-motion.md)  | The concierge's first-run greeting is the one place decorative motion is allowed — once, skippable, off under reduced motion                    |
+| [0014](0014-rule-condition-edited-as-text-patches.md)                | Proposed: a rule condition is edited as patches to its text, parsed by the evaluator's parser, and saved only as a named, undoable verb         |
+| [0015](0015-rule-preview-population.md)                              | Proposed: a rule preview counts an evaluator-decided population, from a candidate search or the in-memory members of a chosen group             |
+| [0016](0016-the-sentence-lens-is-the-cross-surface-editing-model.md) | Proposed: the expression editor is a lens over the tree on every surface; surfaces decide what is offered, dialects how it is printed           |
+| [0017](0017-walked-app-groups-live-in-their-own-collection.md)       | Proposed: a walked app-group list is stored in its own snapshot collection, outside every sweep, and expires by age                             |
+| [0018](0018-the-request-log-counts-what-it-did-not-send.md)          | Proposed: the request log counts requests it refused to send in an additive `notSentCount`; `outcome` keeps its three values                    |
+| [0019](0019-the-group-rungs-hooks-take-its-client.md)                | Proposed: the group rung's four private API clients become one narrowed `api` parameter each, landed one hook at a time                         |
+| [0020](0020-the-rules-pane-runs-every-rule-against-the-user.md)      | Proposed: a Rules pane on the user rung evaluates every rule against that user locally and ranks would add, would not add, cannot be determined |
 
 ## What went wrong the first time
 
