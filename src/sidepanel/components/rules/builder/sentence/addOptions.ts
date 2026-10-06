@@ -18,7 +18,7 @@ import {
 import type { MembershipBy, OperatorId } from '../../../../../shared/rules/builder/sentence/types';
 import type { GroupHit } from '../../RuleTargetPicker';
 import { choiceMatches, choicePath, type AttributeChoice } from './attributeChoices';
-import { ADD_TEXT, NAME_KIND_WORDS, TEST_LABEL } from './sentenceLabels';
+import { ADD_TEXT, NAME_KIND_WORDS, TEST_LABEL, type AddTab } from './sentenceLabels';
 
 /** The org's group search, as the picker sees it. */
 export type GroupSearchState =
@@ -37,6 +37,8 @@ export interface AddHandlers {
   onGroupName: (by: MembershipBy, name: string) => void;
   /** Start a row with a test and no subject yet. */
   onTest: (operator: OperatorId) => void;
+  /** Choose a kind of membership; the picker then collects its group or name. */
+  onMode: (by: MembershipBy) => void;
   /** Start a `none of` group around a row with no subject yet. */
   onNoneOf: () => void;
 }
@@ -49,6 +51,10 @@ export interface AddInput {
   readonly offer: OfferContext;
   /** The group search's answer for the query; absent when there is no search. */
   readonly groups?: GroupSearchState;
+  /** The category tab showing; with a typed query every tab's matches show at once. */
+  readonly tab: AddTab;
+  /** The membership kind being filled in, or `null`. */
+  readonly mode: MembershipBy | null;
   readonly handlers: AddHandlers;
 }
 
@@ -61,6 +67,9 @@ const TESTS: readonly (keyof typeof TEST_LABEL)[] = [
   'includes',
   'isEmpty',
 ];
+
+/** The membership kinds the Groups tab lists, in order. */
+const KIND_ORDER: readonly MembershipBy[] = ['ids', 'nameStartsWith', 'nameContains', 'name'];
 
 /** The name tests offered while typing, in order. */
 const NAME_KINDS: readonly MembershipBy[] = ['nameStartsWith', 'nameContains', 'name'];
@@ -100,6 +109,8 @@ export function addSections({
   choices,
   offer,
   groups,
+  tab,
+  mode,
   handlers,
 }: AddInput): PopoverSection[] {
   const typed = query.trim();
@@ -108,8 +119,9 @@ export function addSections({
   const memberships = offeredMemberships(offer);
   const sources: readonly string[] = SURFACES[offer.surface].sources;
 
-  return [
+  const tabbed: readonly (PopoverSection & { readonly tab: AddTab })[] = [
     {
+      tab: 'attributes',
       id: 'attributes',
       title: ADD_TEXT.attributes,
       options: choices
@@ -123,11 +135,25 @@ export function addSections({
         })),
     },
     {
+      tab: 'groups',
+      id: 'membership-kinds',
+      title: ADD_TEXT.membershipKinds,
+      options: KIND_ORDER.filter((by) => memberships.includes(by) && !typed).map((by) => ({
+        id: `kind-${by}`,
+        label: ADD_TEXT.kind(by),
+        // The org's groups need the connected tab's search; the name tests do not.
+        disabledReason: by === 'ids' && !groups ? ADD_TEXT.groupPickReason : undefined,
+        onSelect: () => handlers.onMode(by),
+      })),
+    },
+    {
+      tab: 'groups',
       id: 'groups',
       title: ADD_TEXT.groups,
       options: memberships.includes('ids') ? groupOptions(groups, handlers.onGroup) : [],
     },
     {
+      tab: 'groups',
       id: 'group-name',
       title: ADD_TEXT.groupName,
       options: typed
@@ -139,6 +165,7 @@ export function addSections({
         : [],
     },
     {
+      tab: 'tests',
       id: 'tests',
       title: ADD_TEXT.tests,
       options: TESTS.filter((op) => operatorOffered(op, offer) && match(TEST_LABEL[op])).map(
@@ -146,31 +173,61 @@ export function addSections({
       ),
     },
     {
+      tab: 'structure',
       id: 'structure',
       title: ADD_TEXT.structure,
       options: match(ADD_TEXT.noneOf, 'group')
         ? [{ id: 'none-of', label: ADD_TEXT.noneOf, onSelect: handlers.onNoneOf }]
         : [],
     },
-    {
-      id: 'not-offered',
-      title: ADD_TEXT.notOffered,
-      options: [
-        { id: 'time', label: ADD_TEXT.timeFunctions, reason: ADD_TEXT.timeReason, shown: true },
+    ...(
+      [
         {
+          tab: 'tests',
+          id: 'time',
+          label: ADD_TEXT.timeFunctions,
+          reason: ADD_TEXT.timeReason,
+          shown: true,
+        },
+        {
+          tab: 'attributes',
           id: 'appuser',
           label: ADD_TEXT.appUser,
           reason: ADD_TEXT.appUserReason,
           shown: !sources.includes('appuser'),
         },
-      ]
-        .filter((option) => option.shown && match(option.label))
-        .map(({ id, label, reason }) => ({
-          id,
-          label,
-          disabledReason: reason,
-          onSelect: () => undefined,
-        })),
-    },
+      ] as const
+    ).map(({ tab: at, id, label, reason, shown }) => ({
+      tab: at,
+      id: `not-offered-${id}`,
+      title: ADD_TEXT.notOffered,
+      options:
+        shown && match(label)
+          ? [{ id, label, disabledReason: reason, onSelect: () => undefined }]
+          : [],
+    })),
   ];
+
+  // A chosen membership kind collects its group or name alone.
+  if (mode === 'ids') return tabbed.filter((section) => section.id === 'groups');
+  if (mode) {
+    return [
+      {
+        id: 'group-name',
+        title: ADD_TEXT.groupName,
+        options: typed
+          ? [
+              {
+                id: `name-${mode}`,
+                label: ADD_TEXT.nameWith(NAME_KIND_WORDS[mode] ?? '', typed),
+                onSelect: () => handlers.onGroupName(mode, typed),
+              },
+            ]
+          : [],
+      },
+    ];
+  }
+
+  // A typed query reads every tab at once; browsing reads the one showing.
+  return tabbed.filter((section) => typed || section.tab === tab);
 }

@@ -43,7 +43,8 @@ const meta = {
     activeKey: { description: 'Key of the currently selected tab.' },
     onChange: { description: 'Invoked with the newly selected tab key.' },
     variant: {
-      description: '`underline` (default, and today the only treatment) for section navigation.',
+      description:
+        '`underline` (default) for section navigation; `icons` for a compact glyph-over-label strip inside a panel.',
     },
     ariaLabel: { description: 'Accessible label for the tablist (e.g. “User profile sections”).' },
     className: { description: 'Extra classes merged onto the tablist container.' },
@@ -117,6 +118,28 @@ export const UnderlineCompactPanel: Story = {
       initial="groups"
       variant="underline"
       width={330}
+    />
+  ),
+};
+
+/** The `icons` variant: a glyph over a small label, for choosing a category inside a panel. */
+export const Icons: Story = {
+  render: () => (
+    <ControlledTabs
+      tabs={[
+        {
+          key: 'attributes',
+          label: 'Attributes',
+          icon: 'user-list',
+          tooltip: 'Conditions on a user attribute',
+        },
+        { key: 'groups', label: 'Groups', icon: 'users', tooltip: 'Group membership' },
+        { key: 'tests', label: 'Tests', icon: 'filter', tooltip: 'Start from a test' },
+        { key: 'structure', label: 'Structure', icon: 'list', tooltip: 'Nest conditions' },
+      ]}
+      initial="attributes"
+      variant="icons"
+      width={300}
     />
   ),
 };

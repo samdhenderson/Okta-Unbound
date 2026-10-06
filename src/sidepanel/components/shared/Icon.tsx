@@ -22,6 +22,7 @@ const RING_KEYS = stillMarkKeys('ring');
 export const ICON_TYPES = [
   'users',
   'user',
+  'user-list',
   'check',
   'alert',
   'bolt',
@@ -125,6 +126,16 @@ const Icon: React.FC<IconProps> = ({ type, className = '', size = 'md', label })
           strokeLinejoin="round"
           strokeWidth={2}
           d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+        />
+      </svg>
+    ),
+    'user-list': (
+      <svg className={baseClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M11 7a3 3 0 11-6 0 3 3 0 016 0zM2 20v-1.5a5.5 5.5 0 0111 0V20M16 8h6M16 13h6M16 18h6"
         />
       </svg>
     ),

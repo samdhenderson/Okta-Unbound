@@ -72,6 +72,8 @@ export interface PopoverProps {
   emptyText?: string;
   /** Free-form content above the search and list — a step's argument field. */
   header?: React.ReactNode;
+  /** Content between the search field and the list, e.g. a category tab strip. */
+  subheader?: React.ReactNode;
   /** Free-form content below the list. */
   footer?: React.ReactNode;
   /** Focus this on open instead of the search field or the listbox — a `header` field that comes first. */
@@ -111,6 +113,7 @@ const Popover: React.FC<PopoverProps> = ({
   sections,
   emptyText,
   header,
+  subheader,
   footer,
   initialFocusRef,
   id,
@@ -234,6 +237,7 @@ const Popover: React.FC<PopoverProps> = ({
           combobox={{ expanded: flat.length > 0, listboxId, activeOptionId: activeId }}
         />
       )}
+      {subheader}
       <div
         ref={listboxRef}
         id={listboxId}

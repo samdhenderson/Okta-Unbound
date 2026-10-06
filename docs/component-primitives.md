@@ -57,9 +57,10 @@ _id_, not the group, because two groups in one condition can share a display nam
 ## `Tabs`
 
 The accessible tab-bar primitive (`role="tablist"/"tab"`, roving `tabindex`, arrow-key nav) with
-one variant, `underline` (section nav, the default). Top-level navigation is the launchpad's Go to
-grid, not a tab strip. There is no second: picking one of N views is what `underline` is for, and a pill-in-a-tray look for the same
-job only invites strips that match neither neighbour. **Never hand-roll a `role="tablist"`** — the
+two variants: `underline` (section nav, the default) and `icons` (a glyph over a small label with a
+`TabItem.tooltip` chip, for choosing a category inside a panel — the "+ Add condition" picker). Top-level
+navigation is the launchpad's Go to grid, not a tab strip. Use `icons` only inside a panel that has no room
+for labels beside glyphs; picking one of N views on a page is `underline`. `icons` ignores `count`. **Never hand-roll a `role="tablist"`** — the
 ARIA attributes are the part that gets copied and the keyboard handling is the part that gets left
 behind.
 

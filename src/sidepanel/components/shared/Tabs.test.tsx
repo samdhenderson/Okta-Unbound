@@ -134,4 +134,23 @@ describe('Tabs', () => {
     expect(visual).toHaveFocus();
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('icons variant keeps the tablist semantics and moves selection with the arrow keys', async () => {
+    const onChange = vi.fn();
+    const tabs: TabItem[] = [
+      { key: 'a', label: 'Attributes', icon: 'user-list', tooltip: 'On an attribute' },
+      { key: 'g', label: 'Groups', icon: 'users', tooltip: 'Membership' },
+    ];
+    render(
+      <Tabs tabs={tabs} activeKey="a" onChange={onChange} variant="icons" ariaLabel="Kinds" />,
+    );
+    expect(screen.getByRole('tablist', { name: 'Kinds' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Attributes' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    screen.getByRole('tab', { name: 'Attributes' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenCalledWith('g');
+  });
 });

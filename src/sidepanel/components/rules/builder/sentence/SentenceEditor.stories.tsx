@@ -262,12 +262,39 @@ export const AddConditionAttribute: Story = {
   },
 };
 
+/** The Groups tab lists the kinds of membership; choosing one collects its name. */
+export const AddConditionGroups: Story = {
+  args: { initial: 'user.department == "Sales"' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: '+ Add condition' }));
+    await userEvent.click(canvas.getByRole('tab', { name: 'Groups' }));
+    await expect(canvas.getByRole('tab', { name: 'Groups' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(
+      canvas.getByRole('option', { name: /A group whose name starts with/ }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('option', { name: /A group whose name starts with/ }));
+    await userEvent.type(
+      canvas.getByRole('combobox', { name: 'Search attributes, groups or tests' }),
+      'Eng',
+    );
+    await userEvent.click(await canvas.findByRole('option', { name: /name starts with “Eng”/ }));
+    await expect(sourceOf(canvas)).toBe(
+      'user.department == "Sales" && isMemberOfGroupNameStartsWith("Eng")',
+    );
+  },
+};
+
 /** Picking a test starts a pending row with its subject picker open. */
 export const AddConditionTest: Story = {
   args: { initial: 'user.department == "Sales"' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: '+ Add condition' }));
+    await userEvent.click(canvas.getByRole('tab', { name: 'Tests' }));
     await userEvent.click(await canvas.findByRole('option', { name: /^Text contains/ }));
     const picker = await canvas.findByRole('dialog', { name: 'Choose what to test' });
     await expect(canvas.getByText('Choose what to test to finish this condition.')).toBeVisible();

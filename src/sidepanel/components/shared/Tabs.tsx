@@ -16,6 +16,7 @@
 import React, { useId, useRef } from 'react';
 import Icon, { type IconType } from './Icon';
 import StableWidth from './StableWidth';
+import Tooltip, { type TooltipTriggerProps } from './Tooltip';
 
 /** A single tab descriptor. */
 export interface TabItem {
@@ -41,6 +42,11 @@ export interface TabItem {
    */
   icon?: IconType;
   /**
+   * What the `icons` variant's hover and focus chip says: a few words naming what
+   * the tab holds. Ignored by `underline`, whose visible label already does.
+   */
+  tooltip?: string;
+  /**
    * Why this tab cannot be selected right now. The tab stays focusable and reads
    * `aria-disabled`, with the reason as its accessible description and tooltip;
    * clicking it, or arrowing onto it, leaves the selection where it was.
@@ -55,7 +61,7 @@ export interface TabItem {
 export type TabCountDisplay = 'always' | 'nonzero';
 
 /** Visual treatment for the tab strip. */
-export type TabsVariant = 'underline';
+export type TabsVariant = 'underline' | 'icons';
 
 /** Props for {@link Tabs}. */
 interface TabsProps {
@@ -65,7 +71,10 @@ interface TabsProps {
   activeKey: string;
   /** Invoked with the newly selected tab key. */
   onChange: (key: string) => void;
-  /** `underline` (default, and today the only treatment) for section navigation. */
+  /**
+   * `underline` (default) for section navigation; `icons` for a compact strip of
+   * glyphs with a small label beneath each, for choosing a category inside a panel.
+   */
   variant?: TabsVariant;
   /** Accessible label for the tablist (e.g. "User profile sections"). */
   ariaLabel?: string;
@@ -82,6 +91,7 @@ const HEADING_FONT = { fontFamily: 'var(--font-heading)' };
 const listClassesByVariant: Record<TabsVariant, string> = {
   underline:
     'flex items-center gap-1 border-b border-neutral-200 overflow-x-auto overflow-y-hidden',
+  icons: 'flex items-stretch gap-1',
 };
 
 /** Shared by every variant's tab buttons. */
@@ -177,13 +187,22 @@ const Tabs: React.FC<TabsProps> = ({
       {tabs.map((tab, index) => {
         const active = tab.key === activeKey;
 
-        const tabClasses = `${TAB_BASE} ${RING_FOCUS} gap-1.5 whitespace-nowrap px-3 py-2.5 font-semibold border-b-2 transition-colors duration-(--dur-instant) ${
-          active
-            ? 'text-primary border-primary'
-            : tab.unavailableReason
-              ? 'cursor-not-allowed text-neutral-500 border-transparent'
-              : 'text-neutral-600 border-transparent hover:text-neutral-900'
-        }`;
+        const tabClasses =
+          variant === 'icons'
+            ? `${TAB_BASE} ${RING_FOCUS} min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-md px-1 py-1.5 font-semibold transition-colors duration-(--dur-instant) ${
+                active
+                  ? 'bg-primary-light text-primary-text'
+                  : tab.unavailableReason
+                    ? 'cursor-not-allowed text-neutral-500'
+                    : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+              }`
+            : `${TAB_BASE} ${RING_FOCUS} gap-1.5 whitespace-nowrap px-3 py-2.5 font-semibold border-b-2 transition-colors duration-(--dur-instant) ${
+                active
+                  ? 'text-primary border-primary'
+                  : tab.unavailableReason
+                    ? 'cursor-not-allowed text-neutral-500 border-transparent'
+                    : 'text-neutral-600 border-transparent hover:text-neutral-900'
+              }`;
 
         const badgeClasses = active
           ? 'bg-primary-light text-primary-text'
@@ -209,7 +228,7 @@ const Tabs: React.FC<TabsProps> = ({
 
         const reasonId = tab.unavailableReason ? `${baseId}-${tab.key}-why` : undefined;
 
-        return (
+        const renderButton = (trigger?: TooltipTriggerProps) => (
           <button
             key={tab.key}
             ref={(el) => {
@@ -220,8 +239,16 @@ const Tabs: React.FC<TabsProps> = ({
             aria-selected={active}
             tabIndex={index === anchorIndex ? 0 : -1}
             aria-disabled={tab.unavailableReason ? true : undefined}
-            aria-describedby={reasonId}
+            aria-describedby={
+              [reasonId, trigger?.['aria-describedby']].filter(Boolean).join(' ') || undefined
+            }
             title={tab.unavailableReason}
+            {...(trigger && {
+              onPointerEnter: trigger.onPointerEnter,
+              onPointerLeave: trigger.onPointerLeave,
+              onFocus: trigger.onFocus,
+              onBlur: trigger.onBlur,
+            })}
             onClick={() => {
               if (!tab.unavailableReason) onChange(tab.key);
             }}
@@ -232,11 +259,13 @@ const Tabs: React.FC<TabsProps> = ({
             {/* Decorative: the label is right beside it. */}
             {tab.icon && (
               <span aria-hidden="true" className="flex shrink-0 items-center">
-                <Icon type={tab.icon} size="sm" />
+                <Icon type={tab.icon} size={variant === 'icons' ? 'md' : 'sm'} />
               </span>
             )}
-            <span>{tab.label}</span>
-            {badge}
+            <span className={variant === 'icons' ? 'max-w-full truncate' : undefined}>
+              {tab.label}
+            </span>
+            {variant === 'underline' && badge}
             {reasonId && (
               // Hidden: out of the tab's name, still its description.
               <span id={reasonId} hidden>
@@ -245,6 +274,15 @@ const Tabs: React.FC<TabsProps> = ({
             )}
           </button>
         );
+
+        if (variant === 'icons' && tab.tooltip) {
+          return (
+            <Tooltip key={tab.key} label={tab.tooltip}>
+              {(trigger) => renderButton(trigger)}
+            </Tooltip>
+          );
+        }
+        return renderButton();
       })}
     </div>
   );

@@ -224,6 +224,7 @@ export const PendingDiscard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: '+ Add condition' }));
+    await userEvent.click(canvas.getByRole('tab', { name: 'Structure' }));
     await userEvent.click(await canvas.findByRole('option', { name: /^Group: none of/ }));
     await canvas.findByRole('dialog', { name: 'Choose what to test' });
     await userEvent.keyboard('{Escape}');

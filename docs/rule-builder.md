@@ -60,8 +60,10 @@ assert-or-withhold rule.
   selected. Rows are keyed by position, so a value field keeps its caret while its span moves.
   Focus follows an edit to the moved, new or neighbouring row, and to **+ Add condition** when the
   only row goes; **Back to edit** lands on the first row (`useConditionMode.focus`).
-  **+ Add condition** offers groups to add only with the org's group search wired, which is the
-  scheduler-routed `searchGroups` of a connected tab.
+  **+ Add condition** is a search over four icon tabs — Attributes, Groups, Tests, Structure
+  (`ADD_TABS`); a typed query reads every tab at once and the strip steps aside. The Groups tab
+  lists groups to add only with the org's group search wired, which is the scheduler-routed
+  `searchGroups` of a connected tab; without it the tab says so rather than going empty.
 - **Draft undo is the editor's, in both modes.** `useDraftHistory` holds condition-text snapshots
   per draft key in memory, at most `DRAFT_HISTORY_LIMIT`, owned by `RuleBuilderRung` so each key
   keeps its own across remounts. A discrete edit (visual intent, lint fix, accepted suggestion,

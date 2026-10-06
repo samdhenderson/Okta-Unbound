@@ -163,10 +163,45 @@ export const ADD_TEXT = {
   timeReason: 'Visual doesn’t know their arguments yet. Write them in Text.',
   appUser: 'App user attributes (appuser.*)',
   appUserReason: 'Only in profile mappings.',
+  membershipKinds: 'Member of',
+  kind: (by: MembershipBy) =>
+    by === 'ids'
+      ? 'A group chosen from the org…'
+      : `A group whose name ${NAME_KIND_WORDS[by] ?? ''}…`,
+  kindPrompt: (by: MembershipBy) =>
+    by === 'ids'
+      ? 'Type a group’s name to search the org’s groups.'
+      : `Type the text a group’s name ${NAME_KIND_WORDS[by] ?? ''}.`,
+  kindSearch: (by: MembershipBy) =>
+    by === 'ids' ? 'Search groups' : `Group name ${NAME_KIND_WORDS[by] ?? ''}…`,
+  kindBack: '‹ All group options',
+  groupPickReason: 'Connect to an Okta tab to search groups.',
+  tabsLabel: 'Kinds of condition',
   nothing: (query: string) => `Nothing matches “${query}”.`,
   searching: 'Searching groups…',
   searchFailed: 'Group search did not answer. Try again, or add the group in Text.',
 } as const;
+
+/** The picker's category tabs, in order. */
+export const ADD_TABS = [
+  {
+    key: 'attributes',
+    icon: 'user-list',
+    label: 'Attributes',
+    tooltip: 'Conditions on a user attribute',
+  },
+  { key: 'groups', icon: 'users', label: 'Groups', tooltip: 'Group membership' },
+  {
+    key: 'tests',
+    icon: 'filter',
+    label: 'Tests',
+    tooltip: 'Start from a test, then pick the attribute',
+  },
+  { key: 'structure', icon: 'list', label: 'Structure', tooltip: 'Nest conditions' },
+] as const;
+
+/** A key of {@link ADD_TABS}. */
+export type AddTab = (typeof ADD_TABS)[number]['key'];
 
 /** The "Group name" options' words, by membership kind. */
 export const NAME_KIND_WORDS: Partial<Record<MembershipBy, string>> = {

@@ -251,6 +251,7 @@ describe('SentenceEditor — the add picker', () => {
     const user = userEvent.setup();
     render(<Harness initial='user.title == "VP"' />);
     await user.click(screen.getByRole('button', { name: '+ Add condition' }));
+    await user.click(screen.getByRole('tab', { name: 'Tests' }));
     const time = screen.getByRole('option', { name: /^Time functions/ });
     expect(time).toHaveAttribute('aria-disabled', 'true');
     expect(time).toHaveAccessibleDescription(/Write them in Text/);
@@ -262,6 +263,7 @@ describe('SentenceEditor — the add picker', () => {
     const user = userEvent.setup();
     render(<Harness initial="user.level > 3" />);
     await user.click(screen.getByRole('button', { name: '+ Add condition' }));
+    await user.click(screen.getByRole('tab', { name: 'Tests' }));
     await user.click(screen.getByRole('option', { name: 'Text starts with…' }));
     expect(screen.getByText('Choose what to test to finish this condition.')).toBeInTheDocument();
     expect(source()).toBe('user.level > 3');
@@ -450,7 +452,27 @@ describe('SentenceEditor — group membership', () => {
     expect(screen.queryByRole('button', { name: '+ Group' })).toBeNull();
     expect(screen.getByText('00gFAKE0000000000001')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '+ Add condition' }));
-    expect(screen.queryByText('Groups')).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Groups' }));
+    const pick = screen.getByRole('option', { name: /A group chosen from the org/ });
+    expect(pick).toHaveAttribute('aria-disabled', 'true');
+    expect(pick).toHaveAccessibleDescription(/Connect to an Okta tab/);
+  });
+
+  it('adds a membership by choosing its kind on the Groups tab, then typing the name', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial='user.title == "VP"' />);
+    await user.click(screen.getByRole('button', { name: '+ Add condition' }));
+    await user.click(screen.getByRole('tab', { name: 'Groups' }));
+    await user.click(screen.getByRole('option', { name: 'A group whose name contains…' }));
+    expect(screen.getByText('Type the text a group’s name contains.')).toBeInTheDocument();
+    await user.type(
+      screen.getByRole('combobox', { name: 'Search attributes, groups or tests' }),
+      'Eng',
+    );
+    await user.click(
+      screen.getByRole('option', { name: 'Member of a group whose name contains “Eng”' }),
+    );
+    expect(source()).toBe('user.title == "VP" && isMemberOfGroupNameContains("Eng")');
   });
 
   it('switches one group to isMemberOfAnyGroup on a second, and back to isMemberOfGroup on removing it', async () => {
