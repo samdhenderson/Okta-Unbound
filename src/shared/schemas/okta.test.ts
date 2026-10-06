@@ -369,6 +369,35 @@ describe('parseOktaList', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  /*
+   * A never-activated member (fake ids). Okta documents `activated` and
+   * `statusChanged` as nullable and sends `null` on a STAGED or PROVISIONED user;
+   * both were `z.string().optional()`, so every such member was dropped from the
+   * roster — a group the header counted at 130 listed 30.
+   */
+  it('keeps a never-activated member whose activated and statusChanged are null', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const stagedMember = {
+      ...validListUser,
+      id: '00uFAKEuser000000008',
+      status: 'STAGED',
+      activated: null,
+      statusChanged: null,
+    };
+
+    const users = parseOktaList(
+      oktaUserListItemSchema,
+      [validListUser, stagedMember],
+      'GET /api/v1/groups/{groupId}/users',
+    );
+
+    expect(users).toHaveLength(2);
+    expect(users[1].id).toBe('00uFAKEuser000000008');
+    expect(users[1].activated).toBeUndefined();
+    expect(users[1].statusChanged).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('returns [] and warns (no values) when data is not an array', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 

@@ -87,8 +87,10 @@ export const oktaUserSchema = z.object({
   id: z.string(),
   status: userStatusSchema,
   created: z.string().optional(),
-  activated: z.string().optional(),
-  statusChanged: z.string().optional(),
+  // Nullable per Okta: `null` on a never-activated (STAGED/PROVISIONED) user.
+  // `.optional()` here dropped every such member from a group's roster.
+  activated: optionalProfileText,
+  statusChanged: optionalProfileText,
   lastLogin: z.string().nullish(),
   lastUpdated: z.string().optional(),
   passwordChanged: z.string().nullish(),
