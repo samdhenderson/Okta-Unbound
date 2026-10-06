@@ -93,7 +93,11 @@ const PolicyCard: React.FC<PolicyCardProps> = memo(
             inert={!isExpanded || undefined}
           >
             <div>
-              <div className="space-y-3 border-t border-neutral-100 bg-neutral-50 px-4 pb-4 pt-3">
+              {/*
+                Side and bottom padding follow `--sp-card`. Spacing exception: `pt-3` and `space-y-3`
+                stay fixed, so the body sits tight under its divider and the stack stays dense.
+              */}
+              <div className="space-y-3 border-t border-neutral-100 bg-neutral-50 px-(--sp-card) pb-(--sp-card) pt-3">
                 <Eyebrow as="div">Rules</Eyebrow>
                 <PolicyRulesList rules={rules} isLoading={isLoading} error={error} />
                 {/*

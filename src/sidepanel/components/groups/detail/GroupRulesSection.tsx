@@ -69,6 +69,8 @@ const RuleConditionLine: React.FC<{
   if (!expression) return null;
 
   return (
+    // Spacing exception: `py-1.5` is a fixed inset for a one-line inline callout, not a
+    // ListRow. `--sp-row-y` (8-12px) would grow the callout past the row it annotates.
     <div className="mt-1 flex items-baseline gap-(--sp-inline) rounded-md border border-neutral-200 bg-neutral-50 px-(--sp-inline) py-1.5">
       <span className="shrink-0 text-xs font-medium text-neutral-500">When</span>
       <RuleExpressionText

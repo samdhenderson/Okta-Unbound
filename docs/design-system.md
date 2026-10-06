@@ -130,18 +130,31 @@ drift it exists to stop.
 
 ## Spacing
 
-**Consume a role, never a raw step.** Six semantic roles resolve against the
+**Consume a role, never a raw step.** Seven semantic roles resolve against the
 panel's measured width, so the same class gets tighter at 360px and roomier at 720px
 without a prop, a setting, or a second code path:
 
-| Token                       | Role                        | Consume as            |
-| --------------------------- | --------------------------- | --------------------- |
-| `--sp-gutter`               | Panel horizontal padding    | `px-(--sp-gutter)`    |
-| `--sp-rung`                 | Gap between stacked cards   | `space-y-(--sp-rung)` |
-| `--sp-card`                 | Inside a `DetailSection`    | `p-(--sp-card)`       |
-| `--sp-row-y` / `--sp-row-x` | `ListRow` padding           | `py-(--sp-row-y)`     |
-| `--sp-inline`               | Between chips, pills, icons | `gap-(--sp-inline)`   |
-| `--sp-field`                | Between form controls       | `gap-(--sp-field)`    |
+| Token                       | Role                        | Consume as               |
+| --------------------------- | --------------------------- | ------------------------ |
+| `--sp-gutter`               | Panel horizontal padding    | `px-(--sp-gutter)`       |
+| `--sp-rung`                 | Gap between stacked cards   | `space-y-(--sp-rung)`    |
+| `--sp-card`                 | Inside a `DetailSection`    | `p-(--sp-card)`          |
+| `--sp-row-y` / `--sp-row-x` | `ListRow` padding           | `py-(--sp-row-y)`        |
+| `--sp-inline`               | Between chips, pills, icons | `gap-(--sp-inline)`      |
+| `--sp-field`                | Between form controls       | `gap-(--sp-field)`       |
+| `--sp-toolbar`              | Inside a toolbar cluster    | `space-y-(--sp-toolbar)` |
+
+`--sp-toolbar` is defined in `tailwind.css` and sits strictly between `--sp-rung` and
+`--sp-inline` at every density (12px default and comfortable, 8px compact). It
+spaces the stacked pieces of a tab's toolbar cluster: in `AppsTab` the action bar
+(search and filter toggle), the disclosed filter panel and the alert; in `GroupsTab`
+the filter panel and the alert; in `AuthPoliciesTab` the action bar and its
+last-updated line. It also separates `ListCountRow` from the list below it and spaces two stacks inside
+`Launchpad`. Selection furniture is not part of the
+cluster — it sits in the list panel's count row. The Rules list (`RulesListRung`)
+is deliberately not converted: its action bar must stay a direct child of the rung
+so `sticky` and the `.dock-sentinel` timeline keep working, the same reason
+`GroupsTab` keeps its own action bar outside the wrapper.
 
 `--sp-gutter` covers both axes — a tab root is `px-(--sp-gutter) py-(--sp-gutter)`.
 There is no separate vertical role; `gutter` and `card` resolve to the same value at

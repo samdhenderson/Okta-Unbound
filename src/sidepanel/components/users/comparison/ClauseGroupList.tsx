@@ -149,6 +149,9 @@ const GroupEntry: React.FC<{
   const blocking = requirement === 'non-member' && reference.satisfied;
 
   return (
+    // Spacing exception: `px-2 py-1` is a fixed dense inset for a nested clause line inside a
+    // comparison card. `--sp-row-x`/`--sp-row-y` are ListRow padding (10-16px / 8-12px) and
+    // would swell every nested line.
     <li
       className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 ${
         blocking ? 'border border-danger-light bg-danger-light' : 'bg-neutral-50'
