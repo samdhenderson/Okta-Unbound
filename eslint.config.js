@@ -46,6 +46,7 @@ export default [
         clearInterval: 'readonly',
         global: 'readonly',
         URL: 'readonly',
+        URLSearchParams: 'readonly',
         __dirname: 'readonly',
         document: 'readonly',
         Blob: 'readonly',
@@ -98,6 +99,10 @@ export default [
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off', // Using TypeScript for type checking
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      // The base rule reads a TypeScript overload signature as a redeclaration; the
+      // TypeScript-aware rule knows overloads and still catches a real one.
+      'no-redeclare': 'off',
+      '@typescript-eslint/no-redeclare': 'error',
       // No-`any` policy (`docs/development.md`): the message/API-layer burndown is done and
       // the §7 god components are decomposed, so every production `any` is now either
       // gone or an intentional, reason-annotated `eslint-disable`. Flipped warn→error.

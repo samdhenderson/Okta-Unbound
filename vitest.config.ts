@@ -72,6 +72,16 @@ export default defineConfig({
         // storybookTest reuses main.ts's viteFinal (so the useOktaApi mock alias
         // + crx-strip apply); vitest.setup.ts applies the preview decorators.
         plugins: [storybookTest({ configDir: path.join(dirname, '.storybook') })],
+        // D-178: pre-bundle the addon-vitest setup files so the browser runner never
+        // discovers them lazily and re-optimises mid-load. (`setup-file-with-project-
+        // annotations` cannot be listed: it imports a `virtual:` module esbuild cannot
+        // resolve, and the addon already skips it here.)
+        optimizeDeps: {
+          include: [
+            '@storybook/addon-vitest/internal/setup-file',
+            '@storybook/addon-vitest/internal/setup-file.browser.4',
+          ],
+        },
         test: {
           name: 'storybook',
           // The browser runner occasionally throws "Failed to fetch dynamically

@@ -342,9 +342,7 @@ export function executeRuleEdit(
   api: RuleEditApi,
   input: RuleEditInput & { activate?: false },
 ): Promise<RuleEditResult<RuleStatusOutcome>>;
-// eslint-disable-next-line no-redeclare -- a TypeScript overload, which the base rule misreads
 export function executeRuleEdit(api: RuleEditApi, input: RuleEditInput): Promise<RuleEditResult>;
-// eslint-disable-next-line no-redeclare -- the overloads' implementation
 export async function executeRuleEdit(
   api: RuleEditApi,
   input: RuleEditInput,

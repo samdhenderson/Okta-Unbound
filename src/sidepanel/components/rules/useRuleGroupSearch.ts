@@ -132,9 +132,7 @@ export interface UseRuleGroupSearchOptions {
 export function useRuleGroupSearch(
   options: UseRuleGroupSearchOptions & { searchGroups: (query: string) => Promise<GroupHit[]> },
 ): GroupSearch;
-// eslint-disable-next-line no-redeclare -- a TypeScript overload, which the base rule misreads
 export function useRuleGroupSearch(options: UseRuleGroupSearchOptions): GroupSearch | undefined;
-// eslint-disable-next-line no-redeclare -- the overloads' implementation
 export function useRuleGroupSearch({
   searchGroups,
   oktaOrigin,

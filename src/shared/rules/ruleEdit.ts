@@ -351,9 +351,7 @@ function expressionBlock(expression: string): ExpressionBlock | null {
 export function planRuleEdit(
   input: PlanRuleEditInput & { next: RuleEditNext & { expression?: undefined } },
 ): RuleEditPlan<EnvelopeBlock>;
-// eslint-disable-next-line no-redeclare -- a TypeScript overload, which the base rule misreads
 export function planRuleEdit(input: PlanRuleEditInput): RuleEditPlan;
-// eslint-disable-next-line no-redeclare -- the overloads' implementation
 export function planRuleEdit({
   raw,
   next,
