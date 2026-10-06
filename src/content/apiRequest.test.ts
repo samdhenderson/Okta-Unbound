@@ -82,6 +82,21 @@ describe('handleMakeApiRequest failure statuses', () => {
     });
   });
 
+  it('logs a fixed string when fetch throws, never the error or its message (D-187)', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    fetchMock.mockRejectedValue(new TypeError('Group "Secret Name" is invalid'));
+
+    await handleMakeApiRequest('/api/v1/apps/0oaFAKE1');
+
+    expect(spy).toHaveBeenCalled();
+    for (const call of spy.mock.calls) {
+      for (const arg of call) {
+        expect(arg).not.toBeInstanceOf(Error);
+        expect(String(arg)).not.toContain('Secret Name');
+      }
+    }
+  });
+
   it('uses the sentinel when the same-origin guard rejects the endpoint', async () => {
     const result = await handleMakeApiRequest('//evil.example.com/api/v1/apps');
 

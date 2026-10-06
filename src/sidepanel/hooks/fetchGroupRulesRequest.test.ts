@@ -21,6 +21,12 @@ vi.mock('../../shared/snapshot/orgSnapshotStore', () => ({
   },
 }));
 
+// D-106: no caught error or Okta-derived message may reach the logger.
+const { logError } = vi.hoisted(() => ({ logError: vi.fn() }));
+vi.mock('../../shared/utils/logger', () => ({
+  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: logError }),
+}));
+
 /** The org the snapshot is scoped by; passed as `origin` on every call. */
 const ORIGIN = 'https://x.okta.com';
 
@@ -234,6 +240,21 @@ describe('fetchGroupRulesRequest', () => {
     const result = await fetchGroupRulesRequest(makeApiRequest);
 
     expect(result).toEqual({ success: false, error: 'scheduler down' });
+  });
+
+  it('logs a fixed string on failure, never the caught message or error (D-106)', async () => {
+    logError.mockClear();
+    const makeApiRequest = vi.fn().mockRejectedValue(new Error('Group "Secret Name" is invalid'));
+
+    await fetchGroupRulesRequest(makeApiRequest);
+
+    expect(logError).toHaveBeenCalledWith('fetchGroupRules failed');
+    for (const call of logError.mock.calls) {
+      for (const arg of call) {
+        expect(arg).not.toBeInstanceOf(Error);
+        expect(String(arg)).not.toContain('Secret Name');
+      }
+    }
   });
 
   // D-050: the page is validated at the response boundary. A row that fails

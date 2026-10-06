@@ -113,8 +113,9 @@ export function createProfileOperations(coreApi: CoreApi) {
       }
 
       return parsed.data;
-    } catch (error) {
-      log.error('getUserProfileSchema error:', error);
+    } catch {
+      // Throws: the request path through the scheduler; its message can be Okta's errorSummary and a zod parse. Fixed string only (D-187).
+      log.error('getUserProfileSchema error');
       return null;
     }
   };

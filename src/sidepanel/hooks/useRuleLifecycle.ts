@@ -157,8 +157,9 @@ export function useRuleLifecycle({
               durationMs: Date.now() - startTime,
             },
           };
-          auditStore.logOperation(auditEntry).catch((err) => {
-            log.error('Failed to log audit entry:', err);
+          auditStore.logOperation(auditEntry).catch(() => {
+            // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+            log.error('Failed to log audit entry');
           });
 
           // Reload rules to get updated status
@@ -186,14 +187,16 @@ export function useRuleLifecycle({
               errorMessages: [response.error || 'Unknown error'],
             },
           };
-          auditStore.logOperation(auditEntry).catch((err) => {
-            log.error('Failed to log audit entry:', err);
+          auditStore.logOperation(auditEntry).catch(() => {
+            // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+            log.error('Failed to log audit entry');
           });
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
         onError(message || cfg.failMessage);
-        log.error(cfg.errorLog, err);
+        // Throws: the rule write's scheduler path; its message can be Okta's errorSummary (the onError line above still shows it). Fixed string only (D-187).
+        log.error(cfg.errorLog);
 
         // Log error to audit trail
         const rule = rules.find((r) => r.id === ruleId);
@@ -217,8 +220,9 @@ export function useRuleLifecycle({
             errorMessages: [message || 'Unknown error'],
           },
         };
-        auditStore.logOperation(auditEntry).catch((e) => {
-          log.error('Failed to log audit entry:', e);
+        auditStore.logOperation(auditEntry).catch(() => {
+          // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+          log.error('Failed to log audit entry');
         });
       }
     },

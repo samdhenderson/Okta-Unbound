@@ -59,8 +59,9 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
       }
 
       return 0;
-    } catch (error) {
-      log.error(`Failed to get member count for group ${groupId}:`, error);
+    } catch {
+      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only (D-187).
+      log.error(`Failed to get member count for group ${groupId}`);
       return 0;
     }
   };
@@ -91,8 +92,9 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
   const ensureGroupRulesLoaded = async (): Promise<FormattedRule[] | null> => {
     try {
       return (await loadRules()).rules;
-    } catch (error) {
-      log.error('Failed to load the org-wide group rules:', error);
+    } catch {
+      // Throws: loadRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only (D-187).
+      log.error('Failed to load the org-wide group rules');
       return null;
     }
   };
@@ -116,8 +118,9 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
       // On the formatted shape the target ids have been lifted out of
       // `actions.assignUserToGroups` onto `groupIds`.
       return rules.filter((rule) => rule.groupIds.includes(groupId));
-    } catch (error) {
-      log.error(`Failed to get rules for group ${groupId}:`, error);
+    } catch {
+      // Throws: loadRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only (D-187).
+      log.error(`Failed to get rules for group ${groupId}`);
       return [];
     }
   };
@@ -150,8 +153,9 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
         }));
       }
       return [];
-    } catch (error) {
-      log.error('searchGroups error:', error);
+    } catch {
+      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only (D-187).
+      log.error('searchGroups error');
       return [];
     }
   };
@@ -183,8 +187,9 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
         };
       }
       return null;
-    } catch (error) {
-      log.error('getGroupById error:', error);
+    } catch {
+      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only (D-187).
+      log.error('getGroupById error');
       return null;
     }
   };

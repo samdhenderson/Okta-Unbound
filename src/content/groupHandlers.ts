@@ -53,8 +53,9 @@ export async function handleGetGroupInfo(): Promise<MessageResponse<GroupInfo>> 
           groupName = group.profile.name;
           log.debug('Fetched groupName from API', { found: Boolean(groupName) });
         }
-      } catch (e) {
-        log.warn('Failed to fetch group name from API', e);
+      } catch {
+        // Throws: handleMakeApiRequest and parseOkta; its message can echo Okta field values. Fixed string only (D-187).
+        log.warn('Failed to fetch group name from API');
       }
     }
 
@@ -72,7 +73,8 @@ export async function handleGetGroupInfo(): Promise<MessageResponse<GroupInfo>> 
       data: result,
     };
   } catch (error) {
-    log.error('getGroupInfo error', error);
+    // Throws: page extraction, plus the group read already caught above; no Okta text reaches here. Fixed string only (D-187).
+    log.error('getGroupInfo error');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error',

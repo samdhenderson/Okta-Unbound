@@ -69,8 +69,9 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (response.success) {
         setState(response.state);
       }
-    } catch (error) {
-      log.error('Failed to fetch scheduler state:', error);
+    } catch {
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      log.error('Failed to fetch scheduler state');
     }
   }, []);
 
@@ -83,8 +84,9 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (response.success) {
         setMetrics(response.metrics);
       }
-    } catch (error) {
-      log.error('Failed to fetch scheduler metrics:', error);
+    } catch {
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      log.error('Failed to fetch scheduler metrics');
     }
   }, []);
 
@@ -120,8 +122,9 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
     try {
       await chrome.runtime.sendMessage({ action: 'pauseScheduler' });
       await refreshState();
-    } catch (error) {
-      log.error('Failed to pause scheduler:', error);
+    } catch {
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      log.error('Failed to pause scheduler');
     }
   }, [refreshState]);
 
@@ -129,8 +132,9 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
     try {
       await chrome.runtime.sendMessage({ action: 'resumeScheduler' });
       await refreshState();
-    } catch (error) {
-      log.error('Failed to resume scheduler:', error);
+    } catch {
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      log.error('Failed to resume scheduler');
     }
   }, [refreshState]);
 
@@ -138,8 +142,9 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
     try {
       await chrome.runtime.sendMessage({ action: 'clearSchedulerQueue' });
       await refreshState();
-    } catch (error) {
-      log.error('Failed to clear queue:', error);
+    } catch {
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      log.error('Failed to clear queue');
     }
   }, [refreshState]);
 
@@ -152,8 +157,9 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
           planId,
         });
         await refreshState();
-      } catch (error) {
-        log.error('Failed to cancel operation:', error);
+      } catch {
+        // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+        log.error('Failed to cancel operation');
       }
     },
     [refreshState],

@@ -97,8 +97,9 @@ export function useMemberMfaScan({
       setScanStatus('complete');
       // Cache the scan so navigating away and back restores it without rescanning.
       setEntry(cacheKeys.mfaScan(groupId), result);
-    } catch (err) {
-      log.error('MFA scan failed:', err);
+    } catch {
+      // Throws: scanGroupMfa's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
+      log.error('MFA scan failed');
       setScanStatus('error');
     }
   }, [groupId, members, scanGroupMfa]);

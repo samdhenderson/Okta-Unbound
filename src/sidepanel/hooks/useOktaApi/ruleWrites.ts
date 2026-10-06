@@ -123,8 +123,9 @@ export function createRuleWriteOperations(
     try {
       const origin = await resolveRulesOrigin(oktaOrigin, coreApi.targetTabId);
       await noteRuleWrite({ origin, tabId: coreApi.targetTabId });
-    } catch (err) {
-      log.error('Failed to invalidate the org rules after a write', err);
+    } catch {
+      // Throws: resolveRulesOrigin and the IndexedDB mark in noteRuleWrite; no Okta text. Fixed string only (D-187).
+      log.error('Failed to invalidate the org rules after a write');
     }
   };
 
@@ -148,8 +149,9 @@ export function createRuleWriteOperations(
         response.data,
         'GET /api/v1/groups/rules/{id}',
       ) as unknown as OktaGroupRule;
-    } catch (err) {
-      log.error('Rule response failed validation', err);
+    } catch {
+      // Throws: parseOkta; its message can echo Okta field values. Fixed string only (D-187).
+      log.error('Rule response failed validation');
       return null;
     }
   };
@@ -179,8 +181,9 @@ export function createRuleWriteOperations(
         'POST /api/v1/groups/rules',
       ) as unknown as OktaGroupRule;
       return { success: true, rule };
-    } catch (err) {
-      log.error('Created-rule response failed validation', err);
+    } catch {
+      // Throws: parseOkta; its message can echo Okta field values. Fixed string only (D-187).
+      log.error('Created-rule response failed validation');
       return {
         success: false,
         error: 'Created rule response was not in the expected shape',

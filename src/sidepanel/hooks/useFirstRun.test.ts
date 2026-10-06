@@ -82,7 +82,11 @@ describe('useFirstRun', () => {
     await act(async () => result.current.browseGuide());
 
     expect(openGuide).toHaveBeenCalledWith('welcome');
-    expect(logError).toHaveBeenCalledWith('Failed to open the guide', refused);
+    // D-187: a fixed string only; the rejection never reaches the logger.
+    expect(logError).toHaveBeenCalledWith('Failed to open the guide');
+    for (const call of logError.mock.calls) {
+      for (const arg of call) expect(arg).not.toBeInstanceOf(Error);
+    }
     expect(result.current.invite).toBe('open');
     expect(set()).not.toHaveBeenCalledWith({ [WELCOME_SEEN_STORAGE_KEY]: true });
   });

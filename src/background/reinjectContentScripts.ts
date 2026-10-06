@@ -43,8 +43,9 @@ export async function reinjectContentScripts(): Promise<void> {
     let tabs: chrome.tabs.Tab[];
     try {
       tabs = await chrome.tabs.query({ url: matches });
-    } catch (error) {
-      log.warn('Tab query for content script re-injection failed', error);
+    } catch {
+      // Throws: chrome.tabs.query failures only. Fixed string only (D-187).
+      log.warn('Tab query for content script re-injection failed');
       continue;
     }
 

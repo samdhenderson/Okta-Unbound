@@ -56,17 +56,14 @@ describe('useUserMemberships cache-hit loading lifecycle', () => {
 });
 
 describe('useUserMemberships load failure logging (D-051)', () => {
-  it('logs a narrowed message, never the raw caught error object', async () => {
+  it('logs a fixed string, never the caught message or error object', async () => {
     const { result } = renderHook(() => useUserMemberships({ targetTabId: 1 }));
 
     await act(async () => {
       await result.current.loadMemberships(user);
     });
 
-    expect(logError).toHaveBeenCalledWith(
-      'Membership loading error:',
-      'boundary validation failed',
-    );
+    expect(logError).toHaveBeenCalledWith('Membership loading failed');
     // Never the raw Error instance, and never anything by reference — only a string.
     for (const call of logError.mock.calls) {
       for (const arg of call) {

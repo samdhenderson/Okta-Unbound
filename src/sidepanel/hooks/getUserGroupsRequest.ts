@@ -94,7 +94,8 @@ export async function getUserGroupsRequest(
 
     return { success: true, data: memberships, count: memberships.length };
   } catch (error) {
-    log.error('getUserGroups error', error);
+    // Throws: the paginated group read; its message can be Okta's errorSummary (the failure result still carries it for the UI). Fixed string only (D-187).
+    log.error('getUserGroups error');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to fetch user groups',

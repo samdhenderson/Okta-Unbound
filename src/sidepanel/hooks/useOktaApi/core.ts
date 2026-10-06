@@ -332,8 +332,9 @@ export function createCoreApi(
         cacheCurrentUser(targetTabId, actor);
       }
       return actor;
-    } catch (error) {
-      log.error('Failed to get current user', error);
+    } catch {
+      // Throws: the current-user request and its zod parse; the message can be Okta's errorSummary. Fixed string only (D-187).
+      log.error('Failed to get current user');
       return { kind: 'unavailable', reason: 'threw' };
     }
   };

@@ -267,11 +267,10 @@ export function useUserMemberships({
       log.debug('Snapshot cold - reading the org rules through the shared source');
       try {
         return (await loadOrgRules(makeApiRequest, oktaOriginRef.current)).rules;
-      } catch (error) {
-        log.warn(
-          'Could not fetch rules for analysis:',
-          error instanceof Error ? error.message : 'unknown',
-        );
+      } catch {
+        // The try can throw the org-rules read's errors, which may carry Okta's
+        // errorSummary (D-106): log a fixed string, never the caught message.
+        log.warn('Could not fetch rules for analysis');
         return null;
       }
     });
@@ -408,7 +407,9 @@ export function useUserMemberships({
         // Back to "not read". Blanking to `[]` here is what let a failed load be
         // rendered — and reasoned from — as "this user is in no groups".
         setMemberships(undefined);
-        log.error('Membership loading error:', message);
+        // `message` may be Okta's errorSummary and stays UI-only; the log gets a
+        // fixed string (D-106).
+        log.error('Membership loading failed');
       } finally {
         reportLoading(false);
       }

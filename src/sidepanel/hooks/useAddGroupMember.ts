@@ -131,7 +131,8 @@ export function useAddGroupMember({
         setSearchResults([]);
         await onAdded(user);
       } catch (err: unknown) {
-        log.error('Failed to add member:', err);
+        // Throws: addUserToGroup's scheduler path; its message can be Okta's errorSummary (the UI line below still shows it). Fixed string only (D-187).
+        log.error('Failed to add member');
         const message = err instanceof Error ? err.message : 'Failed to add member.';
         onResult({ text: message, type: 'danger' });
       } finally {

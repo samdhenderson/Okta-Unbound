@@ -447,8 +447,9 @@ export async function executeRuleMerge(
       ...(errors.length > 0 ? { errorMessages: errors } : {}),
     },
   };
-  auditStore.logOperation(auditEntry).catch((err) => {
-    log.error('Failed to log audit entry:', err);
+  auditStore.logOperation(auditEntry).catch(() => {
+    // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+    log.error('Failed to log audit entry');
   });
 
   return {

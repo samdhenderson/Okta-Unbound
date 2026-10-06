@@ -437,8 +437,10 @@ async function logExportAudit(
         durationMs: Date.now() - startTime,
       },
     };
-    auditStore.logOperation(entry).catch((err) => log.error('Failed to log export audit:', err));
-  } catch (err) {
-    log.error('Failed to build export audit entry:', err);
+    // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+    auditStore.logOperation(entry).catch(() => log.error('Failed to log export audit'));
+  } catch {
+    // Throws: building the audit entry from local export state; no Okta call. Fixed string only (D-187).
+    log.error('Failed to build export audit entry');
   }
 }

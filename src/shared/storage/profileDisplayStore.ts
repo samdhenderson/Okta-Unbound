@@ -133,8 +133,9 @@ class ProfileDisplayStore {
       const db = await this.getDB();
       const record = await db.get(CONFIGS_STORE, oktaOrigin);
       return record?.config ?? null;
-    } catch (error) {
-      log.error('Failed to read profile display config:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to read profile display config');
       return null;
     }
   }
@@ -156,8 +157,9 @@ class ProfileDisplayStore {
         updatedAt: new Date(),
         version: 1,
       });
-    } catch (error) {
-      log.error('Failed to save profile display config:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to save profile display config');
     }
   }
 
@@ -170,8 +172,9 @@ class ProfileDisplayStore {
     try {
       const db = await this.getDB();
       await db.delete(CONFIGS_STORE, oktaOrigin);
-    } catch (error) {
-      log.error('Failed to clear profile display config:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to clear profile display config');
     }
   }
 }

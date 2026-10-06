@@ -181,7 +181,9 @@ export function useRulesData({
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to fetch rules';
         onError(message);
-        log.error('Rules load failed', message);
+        // `message` may be Okta's errorSummary and stays UI-only; the log gets a
+        // fixed string (D-106).
+        log.error('Rules load failed');
         completeProgress();
       } finally {
         setIsLoading(false);
@@ -213,7 +215,8 @@ export function useRulesData({
       .then((read) => {
         if (!cancelled) adopt(read, startedAt);
       })
-      .catch((err) => log.error('Rules repaint from the snapshot failed', err));
+      // Throws: loadOrgRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only (D-187).
+      .catch(() => log.error('Rules repaint from the snapshot failed'));
     return () => {
       cancelled = true;
     };

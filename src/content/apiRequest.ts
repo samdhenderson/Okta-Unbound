@@ -218,7 +218,8 @@ export async function handleMakeApiRequest(
       status: response.status,
     };
   } catch (error) {
-    log.error('makeApiRequest error', error);
+    // Throws: a fetch rejection or a body read/parse failure; the message can echo the response, so none of it is logged. Fixed string only (D-187).
+    log.error('makeApiRequest error');
     // The fetch never produced a response (offline, DNS, reset, CORS refusal),
     // so there is no HTTP status to report — stated explicitly, not omitted.
     return failure(error instanceof Error ? error.message : 'Unknown error', NO_HTTP_STATUS);

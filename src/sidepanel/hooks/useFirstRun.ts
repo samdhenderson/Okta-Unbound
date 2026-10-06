@@ -34,8 +34,9 @@ const log = createLogger('FirstRun');
 
 /** Open the welcome chapter; a tab that will not open is logged, never unhandled. */
 function openWelcome(): void {
-  openGuideTab('welcome').catch((error: unknown) => {
-    log.error('Failed to open the guide', error);
+  openGuideTab('welcome').catch(() => {
+    // Throws: chrome.tabs.create via openGuideTab; no Okta text. Fixed string only (D-187).
+    log.error('Failed to open the guide');
   });
 }
 

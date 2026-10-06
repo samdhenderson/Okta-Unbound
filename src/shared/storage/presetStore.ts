@@ -99,8 +99,9 @@ class PresetStore {
       const db = await this.getDB();
       const presets = await db.getAllFromIndex(PRESETS_STORE, 'entityId', entityId);
       return presets.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    } catch (error) {
-      log.error('Failed to list presets:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to list presets');
       return [];
     }
   }
@@ -124,8 +125,9 @@ class PresetStore {
       };
       await db.put(PRESETS_STORE, preset);
       return preset;
-    } catch (error) {
-      log.error('Failed to save preset:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to save preset');
       return null;
     }
   }
@@ -139,8 +141,9 @@ class PresetStore {
     try {
       const db = await this.getDB();
       await db.delete(PRESETS_STORE, id);
-    } catch (error) {
-      log.error('Failed to delete preset:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to delete preset');
     }
   }
 
@@ -154,8 +157,9 @@ class PresetStore {
     try {
       const db = await this.getDB();
       return (await db.get(LAST_USED_STORE, entityId)) ?? null;
-    } catch (error) {
-      log.error('Failed to read last-used selection:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to read last-used selection');
       return null;
     }
   }
@@ -174,8 +178,9 @@ class PresetStore {
         enabledColumnIds,
         updatedAt: new Date(),
       });
-    } catch (error) {
-      log.error('Failed to save last-used selection:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to save last-used selection');
     }
   }
 }

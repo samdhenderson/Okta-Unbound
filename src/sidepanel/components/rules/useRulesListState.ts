@@ -121,8 +121,9 @@ export function useRulesListState({
           if (savedState.activeFilter) setActiveFilter(savedState.activeFilter);
           if (savedState.sortMode) setSortMode(savedState.sortMode);
         }
-      } catch (err) {
-        log.error('Failed to load persisted state:', err);
+      } catch {
+        // Throws: a TabStateManager read (chrome.storage.local); no Okta text. Fixed string only (D-187).
+        log.error('Failed to load persisted state');
       } finally {
         setRestoreAttempted(true);
       }
@@ -141,6 +142,7 @@ export function useRulesListState({
   // Persist rules + UI state whenever they change.
   useEffect(() => {
     if (rules.length > 0) {
+      // Throws: a TabStateManager write (chrome.storage.local); no Okta text. Fixed string only (D-187).
       saveRulesTabState({
         cachedRules: rules,
         cachedStats: stats,
@@ -148,7 +150,7 @@ export function useRulesListState({
         searchQuery,
         activeFilter,
         sortMode,
-      }).catch((err) => log.error('Failed to persist state:', err));
+      }).catch(() => log.error('Failed to persist state'));
     }
   }, [rules, stats, lastFetchTime, searchQuery, activeFilter, sortMode]);
 

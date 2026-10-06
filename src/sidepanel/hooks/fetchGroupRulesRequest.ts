@@ -177,7 +177,9 @@ export async function fetchGroupRulesRequest(
   } catch (error) {
     // A narrowed message, never the caught object (D-051): the walk is now on
     // every rules read's path, and `logger.error` emits in production.
-    log.error('fetchGroupRules error', error instanceof Error ? error.message : 'unknown');
+    // The try can throw the org walk's errors, which may carry Okta's
+    // errorSummary (D-106): log a fixed string; the message stays UI-only.
+    log.error('fetchGroupRules failed');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to fetch rules',

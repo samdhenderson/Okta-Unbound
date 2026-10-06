@@ -192,7 +192,8 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
                 member.status,
               ]);
             } catch (err) {
-              log.error(`Failed to fetch members for group ${group.id}:`, err);
+              // Throws: onFetchMembers, a paginated read; its message can be Okta's errorSummary. Fixed string only (D-187).
+              log.error(`Failed to fetch members for group ${group.id}`);
               groupRows = [
                 [
                   group.id,
@@ -220,7 +221,8 @@ const GroupExportModal: React.FC<GroupExportModalProps> = ({
       setExportProgress(null);
       onClose();
     } catch (err) {
-      log.error('Export failed:', err);
+      // Throws: member fetches, CSV building and the download; the message can be Okta's errorSummary (the UI line below still shows it). Fixed string only (D-187).
+      log.error('Export failed');
       setExportError(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
       setIsExporting(false);

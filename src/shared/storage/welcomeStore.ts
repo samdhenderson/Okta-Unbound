@@ -21,8 +21,9 @@ export async function readWelcomeSeen(): Promise<boolean> {
   try {
     const stored = await chrome.storage.local.get(WELCOME_SEEN_STORAGE_KEY);
     return stored[WELCOME_SEEN_STORAGE_KEY] === true;
-  } catch (error) {
-    log.error('Failed to read welcome flag', error);
+  } catch {
+    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    log.error('Failed to read welcome flag');
     return false;
   }
 }
@@ -31,8 +32,9 @@ export async function readWelcomeSeen(): Promise<boolean> {
 export async function markWelcomeSeen(): Promise<void> {
   try {
     await chrome.storage.local.set({ [WELCOME_SEEN_STORAGE_KEY]: true });
-  } catch (error) {
-    log.error('Failed to write welcome flag', error);
+  } catch {
+    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    log.error('Failed to write welcome flag');
   }
 }
 
@@ -40,7 +42,8 @@ export async function markWelcomeSeen(): Promise<void> {
 export async function resetWelcomeSeen(): Promise<void> {
   try {
     await chrome.storage.local.remove(WELCOME_SEEN_STORAGE_KEY);
-  } catch (error) {
-    log.error('Failed to clear welcome flag', error);
+  } catch {
+    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    log.error('Failed to clear welcome flag');
   }
 }

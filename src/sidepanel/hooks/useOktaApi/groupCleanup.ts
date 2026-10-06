@@ -250,8 +250,9 @@ export function createGroupCleanupOperations(
             errorMessages: errorMessages.length > 0 ? errorMessages : undefined,
           },
         };
-        auditStore.logOperation(auditEntry).catch((err) => {
-          log.error('Failed to log audit entry:', err);
+        auditStore.logOperation(auditEntry).catch(() => {
+          // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+          log.error('Failed to log audit entry');
         });
       }
     }

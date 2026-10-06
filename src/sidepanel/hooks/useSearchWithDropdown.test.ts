@@ -42,7 +42,8 @@ function deferred<T>() {
 
 /**
  * Search failures are reported through `log.error`, i.e. `console.error`, as
- * `('[useSearchWithDropdown]', 'Search error:', err)`. Collected rather than
+ * `('[useSearchWithDropdown]', 'Search error')` — a fixed string, never the caught
+ * error (D-187). Collected rather than
  * merely silenced so a test can assert the failure path actually ran.
  */
 const searchErrors: unknown[][] = [];
@@ -50,7 +51,7 @@ const searchErrors: unknown[][] = [];
 beforeEach(() => {
   searchErrors.length = 0;
   vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-    if (args[1] === 'Search error:') searchErrors.push(args);
+    if (args[1] === 'Search error') searchErrors.push(args);
   });
 });
 
@@ -116,6 +117,9 @@ describe('useSearchWithDropdown search results', () => {
     });
 
     await waitFor(() => expect(searchErrors).toHaveLength(1));
+    // D-187: nothing but the fixed string reaches the logger — no error object.
+    expect(searchErrors[0]).toHaveLength(2);
+    expect(searchErrors[0].some((arg) => arg instanceof Error)).toBe(false);
     await waitFor(() => expect(result.current.showDropdown).toBe(false));
     expect(result.current.results).toEqual([]);
     expect(result.current.isSearching).toBe(false);

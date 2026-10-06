@@ -58,8 +58,9 @@ export class TabStateManager {
         ttl: ttl ? `${ttl / 1000}s` : 'forever',
         expiresAt: metadata.expiresAt ? new Date(metadata.expiresAt).toISOString() : 'never',
       });
-    } catch (error) {
-      log.error(`Failed to save state for tab: ${tabName}`, error);
+    } catch {
+      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      log.error(`Failed to save state for tab: ${tabName}`);
     }
   }
 
@@ -104,8 +105,9 @@ export class TabStateManager {
       });
 
       return state as unknown as T;
-    } catch (error) {
-      log.error(`Failed to load state for tab: ${tabName}`, error);
+    } catch {
+      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      log.error(`Failed to load state for tab: ${tabName}`);
       return null;
     }
   }
@@ -119,8 +121,9 @@ export class TabStateManager {
     try {
       await chrome.storage.local.remove([storageKey]);
       log.debug(`Cleared state for tab: ${tabName}`);
-    } catch (error) {
-      log.error(`Failed to clear state for tab: ${tabName}`, error);
+    } catch {
+      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      log.error(`Failed to clear state for tab: ${tabName}`);
     }
   }
 
@@ -136,8 +139,9 @@ export class TabStateManager {
         await chrome.storage.local.remove(tabStateKeys);
         log.debug(`Cleared ${tabStateKeys.length} tab states`);
       }
-    } catch (error) {
-      log.error('Failed to clear all tab states', error);
+    } catch {
+      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      log.error('Failed to clear all tab states');
     }
   }
 
@@ -193,8 +197,9 @@ export class TabStateManager {
         await chrome.storage.local.remove(keysToRemove);
         log.debug(`Cleaned up ${keysToRemove.length} expired states`);
       }
-    } catch (error) {
-      log.error('Failed to cleanup expired states', error);
+    } catch {
+      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      log.error('Failed to cleanup expired states');
     }
   }
 
@@ -213,8 +218,9 @@ export class TabStateManager {
       }
 
       return Date.now() - stored._metadata.lastUpdated;
-    } catch (error) {
-      log.error(`Failed to get state age for tab: ${tabName}`, error);
+    } catch {
+      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      log.error(`Failed to get state age for tab: ${tabName}`);
       return null;
     }
   }
@@ -257,8 +263,9 @@ export class TabStateManager {
         totalBytes,
         states,
       };
-    } catch (error) {
-      log.error('Failed to get storage info', error);
+    } catch {
+      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      log.error('Failed to get storage info');
       return { totalStates: 0, totalBytes: 0, states: [] };
     }
   }

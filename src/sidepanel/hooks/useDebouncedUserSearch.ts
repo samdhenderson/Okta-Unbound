@@ -138,7 +138,8 @@ export function useDebouncedUserSearch({
         const error = err as Error;
         onError(error.message || 'Failed to communicate with Okta tab');
         setSearchResults([]);
-        log.error('Search error:', err);
+        // Throws: a chrome.tabs.sendMessage round trip; the message can be Okta's errorSummary (the onError line above still shows it). Fixed string only (D-187).
+        log.error('Search error');
       } finally {
         setIsSearching(false);
       }

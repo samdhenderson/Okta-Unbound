@@ -22,6 +22,12 @@ vi.mock('./fetchGroupRulesRequest', async (importOriginal) => ({
   loadOrgRules: vi.fn(),
 }));
 
+// D-106: no caught error or Okta-derived message may reach the logger.
+const { logError } = vi.hoisted(() => ({ logError: vi.fn() }));
+vi.mock('../../shared/utils/logger', () => ({
+  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: logError }),
+}));
+
 const snapshotState = vi.hoisted(() => ({
   current: null as unknown as UseOrgSnapshotResult<unknown>,
 }));
@@ -203,6 +209,27 @@ describe('useRulesData loads', () => {
     expect(result.current.rules).toEqual(orgRules);
     // Not known, never a made-up zero.
     expect(result.current.apiCost).toBeNull();
+  });
+
+  it('logs a fixed string on a failed read, never the caught message or error (D-106)', async () => {
+    logError.mockClear();
+    loadRulesFromSource.mockRejectedValue(new Error('Group "Secret Name" is invalid'));
+    const { result } = renderHook(
+      () => useRulesData({ targetTabId: 1, onError: vi.fn(), oktaOrigin: ORIGIN }),
+      { wrapper },
+    );
+
+    await act(async () => {
+      await result.current.loadRules();
+    });
+
+    expect(logError).toHaveBeenCalledWith('Rules load failed');
+    for (const call of logError.mock.calls) {
+      for (const arg of call) {
+        expect(arg).not.toBeInstanceOf(Error);
+        expect(String(arg)).not.toContain('Secret Name');
+      }
+    }
   });
 
   it('asks nothing without a connected tab', async () => {

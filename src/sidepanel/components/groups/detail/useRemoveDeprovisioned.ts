@@ -92,8 +92,9 @@ export function useRemoveDeprovisioned(
     // the result channel, so this branch is for the ones that never got that
     // far (a dead port, a thrown cancellation).
     void removeDeprovisioned(groupId)
-      .catch((err: unknown) => {
-        log.error('Bulk deprovisioned-member removal failed:', err);
+      .catch(() => {
+        // Throws: removeDeprovisioned's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
+        log.error('Bulk deprovisioned-member removal failed');
         setError((current) => current ?? 'Removal failed. See the activity log for detail.');
       })
       .finally(() => {

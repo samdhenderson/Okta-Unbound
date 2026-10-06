@@ -94,7 +94,8 @@ export function useRuleImpact(captureRuleImpact: CaptureRuleImpact): UseRuleImpa
         })
         .catch((err) => {
           if (runId !== runIdRef.current) return;
-          log.error('Failed to capture rule impact:', err);
+          // Throws: captureRuleImpact's scheduler path; its message can be Okta's errorSummary (the UI line below still shows it). Fixed string only (D-187).
+          log.error('Failed to capture rule impact');
           setError(err instanceof Error ? err.message : 'Failed to analyze rule impact');
           setStatus('error');
           setProgress(null);

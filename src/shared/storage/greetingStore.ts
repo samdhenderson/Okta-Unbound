@@ -21,8 +21,9 @@ export async function readGreetingPlayed(): Promise<boolean> {
   try {
     const stored = await chrome.storage.local.get(GREETING_PLAYED_STORAGE_KEY);
     return stored[GREETING_PLAYED_STORAGE_KEY] === true;
-  } catch (error) {
-    log.error('Failed to read greeting flag', error);
+  } catch {
+    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    log.error('Failed to read greeting flag');
     return false;
   }
 }
@@ -31,8 +32,9 @@ export async function readGreetingPlayed(): Promise<boolean> {
 export async function markGreetingPlayed(): Promise<void> {
   try {
     await chrome.storage.local.set({ [GREETING_PLAYED_STORAGE_KEY]: true });
-  } catch (error) {
-    log.error('Failed to write greeting flag', error);
+  } catch {
+    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    log.error('Failed to write greeting flag');
   }
 }
 
@@ -40,7 +42,8 @@ export async function markGreetingPlayed(): Promise<void> {
 export async function resetGreetingPlayed(): Promise<void> {
   try {
     await chrome.storage.local.remove(GREETING_PLAYED_STORAGE_KEY);
-  } catch (error) {
-    log.error('Failed to clear greeting flag', error);
+  } catch {
+    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    log.error('Failed to clear greeting flag');
   }
 }

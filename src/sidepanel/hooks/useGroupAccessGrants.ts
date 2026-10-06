@@ -182,7 +182,8 @@ export function useGroupAccessGrants(
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
-        log.error('Failed to load group app assignments:', err);
+        // Throws: the paginated app-assignments read; its message can be Okta's errorSummary (the error state below still shows it). Fixed string only (D-187).
+        log.error('Failed to load group app assignments');
         setAppsError(err instanceof Error ? err.message : 'Failed to load app assignments');
         setAppsStatus('error');
       });
@@ -193,13 +194,12 @@ export function useGroupAccessGrants(
         setRoles(items);
         setRolesStatus('available');
       })
-      .catch((err) => {
+      .catch(() => {
         if (runId !== runIdRef.current) return;
         // A 403 here is expected for a non-super-admin session, so this logs at
         // debug and degrades to hidden. Identifier only — never the response body.
         log.debug('Group admin-roles read unavailable (degrading to hidden)', {
           groupId,
-          message: err instanceof Error ? err.message : String(err),
         });
         setRoles([]);
         setRolesStatus('unavailable');

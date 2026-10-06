@@ -58,8 +58,9 @@ export async function handleGetUserInfo(): Promise<MessageResponse<UserInfo>> {
           userStatus,
         });
       }
-    } catch (e) {
-      log.warn('Failed to fetch user details from API', e);
+    } catch {
+      // Throws: handleMakeApiRequest and parseOkta; its message can echo Okta field values. Fixed string only (D-187).
+      log.warn('Failed to fetch user details from API');
     }
 
     if (!userName) {
@@ -85,7 +86,8 @@ export async function handleGetUserInfo(): Promise<MessageResponse<UserInfo>> {
       data: result,
     };
   } catch (error) {
-    log.error('getUserInfo error', error);
+    // Throws: page extraction, plus the user read already caught above; no Okta text reaches here. Fixed string only (D-187).
+    log.error('getUserInfo error');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error',

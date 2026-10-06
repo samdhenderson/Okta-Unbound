@@ -116,7 +116,8 @@ export function useGroupRuleReferences(
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
-        log.error('Failed to load referencing rules:', err);
+        // Throws: the org-rules read; its message can be Okta's errorSummary (the error state below still shows it). Fixed string only (D-187).
+        log.error('Failed to load referencing rules');
         setError(err instanceof Error ? err.message : 'Failed to load referencing rules');
         setStatus('error');
       });

@@ -157,7 +157,8 @@ export function useGroupMembersSection(
         setRemoveStatus('idle');
       })
       .catch((err: unknown) => {
-        log.error('Failed to remove member:', err);
+        // Throws: removeUserFromGroup's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
+        log.error('Failed to remove member');
         setRemoveStatus('error');
         setRemoveError(err instanceof Error ? err.message : 'Failed to remove member.');
       });

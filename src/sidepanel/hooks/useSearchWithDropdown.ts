@@ -122,8 +122,9 @@ export function useSearchWithDropdown<T>({
           setResults(searchResults);
           setShowDropdown(searchResults.length > 0);
         }
-      } catch (error) {
-        log.error('Search error:', error);
+      } catch {
+        // Throws: the caller's searchFn; for the user and group searches that is a scheduler path whose message can be Okta's errorSummary. Fixed string only (D-187).
+        log.error('Search error');
         if (isMounted.current) {
           setResults([]);
           setShowDropdown(false);

@@ -105,7 +105,7 @@ describe('captureRuleImpact boundary validation', () => {
 });
 
 describe('captureRuleImpact group-meta fetch failure logging (D-051)', () => {
-  it('falls back to the rule-supplied name and logs a narrowed message, never the raw error', async () => {
+  it('falls back to the rule-supplied name and logs a fixed string with the group id, never the caught message or error', async () => {
     const makeApiRequest = vi.fn(async (endpoint: string): Promise<RequestResult> => {
       if (endpoint.startsWith('/api/v1/groups/rules')) {
         return { success: true, data: [], headers: {} };
@@ -130,10 +130,9 @@ describe('captureRuleImpact group-meta fetch failure logging (D-051)', () => {
     // rule-supplied fallback name is used instead.
     expect(summary.targetGroups[0].groupName).toBe('Fallback Group Name');
 
-    expect(logWarn).toHaveBeenCalledWith(
-      'Failed to fetch group meta for impact preview',
-      expect.objectContaining({ groupId: '00gFAKE1', message: 'boundary validation failed' }),
-    );
+    expect(logWarn).toHaveBeenCalledWith('Failed to fetch group meta for impact preview', {
+      groupId: '00gFAKE1',
+    });
     // Never the raw Error instance, and never anything by reference — only strings.
     for (const call of logWarn.mock.calls) {
       for (const arg of call) {

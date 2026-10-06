@@ -660,9 +660,10 @@ export class ApiScheduler {
         executionTime: `${executionTime}ms`,
       });
     } catch (error) {
+      // Throws: the content-script round trip, whose message can be Okta's
+      // errorSummary. Identifiers and the attempt only (D-187).
       log.error('Request failed:', {
         id: request.id,
-        error: error instanceof Error ? error.message : 'Unknown error',
         attempt: request.retryCount + 1,
       });
 
@@ -670,7 +671,10 @@ export class ApiScheduler {
         await this.retryRequest(request, error);
       } else {
         this.metrics.failedRequests++;
-        this.lastError = error instanceof Error ? error.message : 'Unknown error';
+        // No HTTP status exists here (the request threw before a result), so a
+        // fixed string, never the message: `lastError` is broadcast in
+        // `SchedulerState` (same rule as the `HTTP ${status}` branch above).
+        this.lastError = 'Request failed';
         this.activeRequests.delete(request.id);
         request.reject(error instanceof Error ? error : new Error('Request failed'));
         this.recordSettledRequest(request, false);
@@ -1257,8 +1261,9 @@ export class ApiScheduler {
     this.dirtyListeners.forEach((listener) => {
       try {
         listener();
-      } catch (error) {
-        log.error('Error in state listener:', error);
+      } catch {
+        // Throws: a state listener's own throw (app code). Fixed string only (D-187).
+        log.error('Error in state listener');
       }
     });
     if (this.stateListeners.size === 0) return;
@@ -1266,8 +1271,9 @@ export class ApiScheduler {
     this.stateListeners.forEach((listener) => {
       try {
         listener(state);
-      } catch (error) {
-        log.error('Error in state listener:', error);
+      } catch {
+        // Throws: a state listener's own throw (app code). Fixed string only (D-187).
+        log.error('Error in state listener');
       }
     });
   }

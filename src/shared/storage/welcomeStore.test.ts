@@ -82,3 +82,25 @@ describe('resetWelcomeSeen', () => {
     await expect(resetWelcomeSeen()).resolves.toBeUndefined();
   });
 });
+
+describe('failure logging (D-187)', () => {
+  it('logs a fixed string, never the caught error or its message', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('Group "Secret Name" is invalid');
+    storageGet().mockRejectedValue(failure);
+    storageSet().mockRejectedValue(failure);
+    storageRemove().mockRejectedValue(failure);
+
+    await readWelcomeSeen();
+    await markWelcomeSeen();
+    await resetWelcomeSeen();
+
+    expect(spy).toHaveBeenCalledTimes(3);
+    for (const call of spy.mock.calls) {
+      for (const arg of call) {
+        expect(arg).not.toBeInstanceOf(Error);
+        expect(String(arg)).not.toContain('Secret Name');
+      }
+    }
+  });
+});

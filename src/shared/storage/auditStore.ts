@@ -144,8 +144,9 @@ class AuditStore {
 
       await db.add(STORE_NAME, entryToStore);
       log.debug('Logged operation:', entry.action, entry.id);
-    } catch (error) {
-      log.error('Failed to log operation:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to log operation');
     }
   }
 
@@ -206,8 +207,9 @@ class AuditStore {
       }
 
       return results;
-    } catch (error) {
-      log.error('Failed to get history:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to get history');
       return [];
     }
   }
@@ -254,7 +256,8 @@ class AuditStore {
       const csvContent = header + rows.join('\n');
       return new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     } catch (error) {
-      log.error('Failed to export audit log:', error);
+      // Throws: building a CSV Blob over stored audit rows; no Okta call. Fixed string only (D-187).
+      log.error('Failed to export audit log');
       throw error;
     }
   }
@@ -282,8 +285,9 @@ class AuditStore {
       await tx.done;
 
       log.debug(`Cleared ${deleted} old log entries`);
-    } catch (error) {
-      log.error('Failed to clear old logs:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to clear old logs');
     }
   }
 
@@ -330,8 +334,9 @@ class AuditStore {
         totalApiRequests,
         lastWeekOperations,
       };
-    } catch (error) {
-      log.error('Failed to get stats:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to get stats');
       return {
         totalOperations: 0,
         operationsByType: {},
@@ -356,8 +361,9 @@ class AuditStore {
       const db = await this.getDB();
       const settings = await db.get(SETTINGS_STORE, 'default');
       return settings || { enabled: true, retentionDays: 90 };
-    } catch (error) {
-      log.error('Failed to get settings:', error);
+    } catch {
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to get settings');
       return { enabled: true, retentionDays: 90 };
     }
   }
@@ -375,7 +381,8 @@ class AuditStore {
       this.settingsCache = { ...settings };
       log.debug('Updated settings:', settings);
     } catch (error) {
-      log.error('Failed to update settings:', error);
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to update settings');
       throw error;
     }
   }
@@ -387,7 +394,8 @@ class AuditStore {
       await db.clear(STORE_NAME);
       log.info('Cleared all audit logs');
     } catch (error) {
-      log.error('Failed to clear all logs:', error);
+      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      log.error('Failed to clear all logs');
       throw error;
     }
   }
@@ -403,8 +411,9 @@ class AuditStore {
         };
       }
       return { used: 0, quota: 0 };
-    } catch (error) {
-      log.error('Failed to get storage usage:', error);
+    } catch {
+      // Throws: navigator.storage.estimate failures only. Fixed string only (D-187).
+      log.error('Failed to get storage usage');
       return { used: 0, quota: 0 };
     }
   }

@@ -150,9 +150,10 @@ export function createRuleImpactOperations(
           type: response.data.type as GroupType | undefined,
         };
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'unknown';
-      log.warn('Failed to fetch group meta for impact preview', { groupId, message });
+    } catch {
+      // The try can throw whatever the request path raises, including Okta's
+      // errorSummary (D-106): log a fixed string, never the caught message.
+      log.warn('Failed to fetch group meta for impact preview', { groupId });
     }
     return { name: fallbackName };
   };
