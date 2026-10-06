@@ -8,7 +8,7 @@
  * rung writes nothing, so no assertion here touches a request.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RulesTab from './RulesTab';
@@ -106,6 +106,13 @@ function renderTab() {
 /** The builder's editor — the one textbox on the rung. */
 const editor = () => screen.getByRole('textbox', { name: 'Condition expression' });
 
+/**
+ * Wait for the builder rung to arrive. It is loaded on first use, so the first open
+ * in a file pays a cold dynamic `import()` that outlasts Testing Library's 1s default.
+ */
+const builderReady = () =>
+  screen.findByRole('textbox', { name: 'Condition expression' }, { timeout: 10_000 });
+
 /** Go back one rung, from the builder to the rule, through the address bar. */
 async function backToRule(): Promise<void> {
   await userEvent.click(
@@ -114,6 +121,11 @@ async function backToRule(): Promise<void> {
     }),
   );
 }
+
+// The builder rung is loaded on first use. Warm its module graph here, where a static
+// import used to pay for it at collection, so no case's own budget carries the cold
+// transform.
+beforeAll(() => import('./rules/RuleBuilderRung'), 30_000);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -127,20 +139,37 @@ beforeEach(() => {
   } as Awaited<ReturnType<typeof loadOrgRules>>);
 });
 
-describe('RulesTab condition builder', () => {
+// A case drives the whole builder rung (parse, lint, preview) through user events, which
+// runs past Vitest's 5s default on a loaded machine; the budget is for that, not a wait.
+describe('RulesTab condition builder', { timeout: 20_000 }, () => {
   it('opens on the rule’s live condition from the rule rung', async () => {
     renderTab();
     await userEvent.click(await screen.findByRole('button', { name: 'open r1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Draft condition' }));
+    await builderReady();
 
     expect(editor()).toHaveValue(CONDITION);
     expect(editor()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('moves focus into the builder when it arrives after the push that opened it', async () => {
+    // The rung is loaded on first use, so the view stack's focus move finds nothing
+    // to focus; the rung takes focus itself on arrival rather than leaving it on body.
+    renderTab();
+    await userEvent.click(await screen.findByRole('button', { name: 'open r1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draft condition' }));
+    await builderReady();
+
+    const rung = editor().closest<HTMLElement>('[tabindex="-1"]');
+    expect(rung).not.toBeNull();
+    expect(rung).toContainElement(document.activeElement as HTMLElement);
   });
 
   it('keeps a typed draft across popping the builder, and resumes it', async () => {
     renderTab();
     await userEvent.click(await screen.findByRole('button', { name: 'open r1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Draft condition' }));
+    await builderReady();
     await userEvent.type(editor(), ' AND user.title=="Lead"');
 
     await backToRule();
@@ -158,6 +187,7 @@ describe('RulesTab condition builder', () => {
     renderTab();
     await userEvent.click(await screen.findByRole('button', { name: 'open r1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Draft condition' }));
+    await builderReady();
     await userEvent.type(editor(), ' AND');
     await backToRule();
 
@@ -172,6 +202,7 @@ describe('RulesTab condition builder', () => {
     renderTab();
     await userEvent.click(await screen.findByRole('button', { name: 'open r1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Draft condition' }));
+    await builderReady();
     await userEvent.type(editor(), 'x');
     await userEvent.type(editor(), '{Backspace}');
     await backToRule();
@@ -184,6 +215,7 @@ describe('RulesTab condition builder', () => {
     renderTab();
     await userEvent.click(await screen.findByRole('button', { name: 'open r1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Draft condition' }));
+    await builderReady();
     await userEvent.type(editor(), ' &&');
 
     expect(editor()).toHaveAttribute('aria-invalid', 'true');
@@ -198,6 +230,7 @@ describe('RulesTab condition builder', () => {
     const more = screen.queryByRole('button', { name: 'More' });
     if (more) await userEvent.click(more);
     await userEvent.click(screen.getByRole('button', { name: 'New rule' }));
+    await builderReady();
 
     expect(editor()).toHaveValue('');
     expect(screen.getByRole('heading', { level: 1, name: 'New rule' })).toBeInTheDocument();

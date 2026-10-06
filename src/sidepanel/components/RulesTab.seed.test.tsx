@@ -8,7 +8,7 @@
  * host binds (`hooks/ruleEditRun`), whose own suite covers the create sequence.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RulesTab from './RulesTab';
@@ -109,8 +109,20 @@ function renderTab(ruleSeed: RuleBuilderSeed | null, onRuleSeedOpened = vi.fn())
 }
 
 const editor = () => screen.getByRole('textbox', { name: 'Condition expression' });
+
+/**
+ * Wait for the builder rung to arrive. It is loaded on first use, so the first open
+ * in a file pays a cold dynamic `import()` that outlasts Testing Library's 1s default.
+ */
+const builderReady = () =>
+  screen.findByRole('textbox', { name: 'Condition expression' }, { timeout: 10_000 });
 const nameField = () => screen.getByRole('textbox', { name: /^Name/ });
 const strip = () => screen.getByTestId('rule-builder-action-bar');
+
+// The builder rung is loaded on first use. Warm its module graph here, where a static
+// import used to pay for it at collection, so no case's own budget carries the cold
+// transform.
+beforeAll(() => import('./rules/RuleBuilderRung'), 30_000);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -142,7 +154,9 @@ beforeEach(() => {
   });
 });
 
-describe('RulesTab — a seeded new rule', () => {
+// A case drives the whole builder rung (parse, lint, preview) through user events, which
+// runs past Vitest's 5s default on a loaded machine; the budget is for that, not a wait.
+describe('RulesTab — a seeded new rule', { timeout: 20_000 }, () => {
   it('opens the builder with the seeded group as the one target, and the name and condition trimmed', async () => {
     const onRuleSeedOpened = vi.fn();
     renderTab(
@@ -151,6 +165,7 @@ describe('RulesTab — a seeded new rule', () => {
     );
 
     expect(await screen.findByRole('heading', { level: 1, name: 'New rule' })).toBeInTheDocument();
+    await builderReady();
     expect(editor()).toHaveValue(EXPRESSION);
     expect(nameField()).toHaveValue('Sales intake');
     expect(await screen.findByRole('button', { name: 'Remove Sales Team' })).toBeInTheDocument();
@@ -160,6 +175,7 @@ describe('RulesTab — a seeded new rule', () => {
 
   it('fills nothing the seed did not carry: a group alone leaves the name and condition empty', async () => {
     renderTab({ groupId: GROUP });
+    await builderReady();
 
     expect(await screen.findByRole('button', { name: 'Remove Sales Team' })).toBeInTheDocument();
     expect(nameField()).toHaveValue('');
@@ -171,6 +187,7 @@ describe('RulesTab — a seeded new rule', () => {
     const seed = { groupId: GROUP };
     const onRuleSeedOpened = vi.fn();
     const { rerenderWith } = renderTab(seed, onRuleSeedOpened);
+    await builderReady();
     await screen.findByRole('button', { name: 'Remove Sales Team' });
 
     rerenderWith(seed);
@@ -182,6 +199,7 @@ describe('RulesTab — a seeded new rule', () => {
 
   it('creates the seeded rule through the confirm, targeting the seeded group', async () => {
     renderTab({ groupId: GROUP, expression: EXPRESSION, name: 'Sales intake' });
+    await builderReady();
     await screen.findByRole('button', { name: 'Remove Sales Team' });
 
     await userEvent.click(within(strip()).getByRole('button', { name: 'Create' }));

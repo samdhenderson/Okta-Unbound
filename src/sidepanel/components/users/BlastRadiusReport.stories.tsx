@@ -171,6 +171,11 @@ export const Default: Story = {
     // The withheld row names its reason rather than reading as "no change".
     await expect(canvas.getByText(/credits this membership to a direct add/i)).toBeInTheDocument();
 
+    // The scope of a prediction is stated once, flat, wherever one is shown.
+    await expect(
+      canvas.getByText('Worked out from the rule’s conditions; Okta applies rules after you save.'),
+    ).toBeInTheDocument();
+
     // Second-order effects are still named rather than resolved — now on the row
     // of the group that pulls them in, rather than in a flat footnote.
     await expect(
@@ -198,9 +203,38 @@ export const RulesView: Story = {
     // The unchanged rules are carried, not dropped: how much was examined is a fact.
     await expect(canvas.getByText('And 2 rules are unaffected by this edit.')).toBeInTheDocument();
 
+    // The Rules view predicts transitions, so it states the same scope.
+    await expect(canvas.getByText(/Okta applies rules after you save/)).toBeInTheDocument();
+
     // Switching back leaves the groups view intact.
     await userEvent.click(canvas.getByRole('button', { name: 'Groups 3' }));
     await expect(canvas.getByText('Sales-All')).toBeInTheDocument();
+  },
+};
+
+/** Only withheld effects: nothing is asserted, so the prediction scope line is absent. */
+export const NothingPredicted: Story = {
+  args: { report: { ...COMPUTED, groups: [GROUPS[2]], rules: [] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Contractors')).toBeInTheDocument();
+    await expect(canvas.queryByText(/Okta applies rules after you save/)).toBeNull();
+  },
+};
+
+/**
+ * Rules move but no membership is predicted: the Groups view asserts nothing, so it
+ * carries no scope line, and the Rules view, which does predict, carries it.
+ */
+export const RulesMoveGroupsDoNot: Story = {
+  args: { report: { ...COMPUTED, groups: [GROUPS[2]] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Contractors')).toBeInTheDocument();
+    await expect(canvas.queryByText(/Okta applies rules after you save/)).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: /^Rules/ }));
+    await expect(canvas.getByText(/Okta applies rules after you save/)).toBeInTheDocument();
   },
 };
 

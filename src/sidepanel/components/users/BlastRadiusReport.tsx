@@ -192,6 +192,17 @@ const BlastRadiusReport: React.FC<BlastRadiusReportProps> = ({
     [report.groups],
   );
 
+  // A prediction is an effect the engine asserted: an added or removed group in the
+  // Groups view, a rule that starts or stops matching in the Rules view. Judged per view,
+  // so the line never sits over a view that predicts nothing. From the types, never copy.
+  const showsPrediction =
+    view === 'groups'
+      ? report.groups.some((effect) => effect.kind !== 'not-predicted')
+      : report.rules.some(
+          (effect) =>
+            effect.transition === 'starts-matching' || effect.transition === 'stops-matching',
+        );
+
   const { starts, stops, undetermined, unaffectedCount, outOfReachCount } = useMemo(() => {
     const affected = report.rules.filter((effect) => AFFECTED_TRANSITIONS.has(effect.transition));
     return {
@@ -252,6 +263,12 @@ const BlastRadiusReport: React.FC<BlastRadiusReportProps> = ({
           Rules {ruleCount}
         </FilterPill>
       </div>
+
+      {showsPrediction && (
+        <p className="text-xs text-neutral-500">
+          Worked out from the rule&rsquo;s conditions; Okta applies rules after you save.
+        </p>
+      )}
 
       {view === 'groups' ? (
         <div className="flex flex-col gap-(--sp-rung)">

@@ -31,6 +31,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/**
+ * Move focus to the first tabbable element inside `node`, or to `node` itself when it
+ * holds none — what a push does to its view. Exported for a view that mounts after its
+ * push already ran (a lazily loaded rung), so it can take focus on arrival instead.
+ *
+ * @param node - The pushed view's root.
+ */
+export function focusIntoView(node: HTMLElement): void {
+  const first = node.querySelector<HTMLElement>(FOCUSABLE);
+  (first ?? node).focus?.();
+}
+
 /** One rung of the breadcrumb trail returned by {@link useViewStack}. */
 export interface ViewStackCrumb {
   /** Stable React key for the crumb. */
@@ -174,8 +186,7 @@ export function useViewStack<TEntry>({
       if (!manageFocus) return;
       const node = viewRef?.current;
       if (!node) return;
-      const first = node.querySelector<HTMLElement>(FOCUSABLE);
-      (first ?? node).focus?.();
+      focusIntoView(node);
       return;
     }
 

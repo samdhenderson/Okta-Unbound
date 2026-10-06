@@ -10,8 +10,12 @@
  *
  * Owns the drafts' undo history (`useDraftHistory`): the view remounts per draft key,
  * and this rung does not, so each key keeps its own history across a switch.
+ *
+ * Loaded lazily (`RulesTabRungs`), so its first mount lands after the push that
+ * opened it, and the view stack's focus move has already found nothing to focus.
+ * The rung takes focus itself on that first mount when it is the one on screen.
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import RuleBuilderView from './builder/RuleBuilderView';
 import { useDraftHistory } from './builder/useDraftHistory';
 import type { RuleDrafts } from './builder/useRuleDrafts';
@@ -19,7 +23,7 @@ import type { RuleBuilderSaveHost } from './builder/useRuleConditionRun';
 import type { RuleBuilderEntry } from './useRulesTabNav';
 import type { FormattedRule, UserInfo } from '../../../shared/types';
 import type { useOktaApi } from '../../hooks/useOktaApi';
-import type { ViewStackTransition } from '../../hooks/useViewStack';
+import { focusIntoView, type ViewStackTransition } from '../../hooks/useViewStack';
 import type { GroupNameResolver } from '../shared';
 
 /** Props for {@link RuleBuilderRung}. */
@@ -90,6 +94,12 @@ const RuleBuilderRung: React.FC<RuleBuilderRungProps> = ({
     () => ({ api, targetTabId: tabId, oktaOrigin, onWriteSettled, onActivateRule, onOpenRule }),
     [api, tabId, oktaOrigin, onWriteSettled, onActivateRule, onOpenRule],
   );
+
+  // Mount-only: later pushes reach an already mounted rung, which the view stack focuses.
+  useEffect(() => {
+    if (onScreen && viewRef.current) focusIntoView(viewRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!entry || (entry.ruleId !== null && !rule)) return null;
   return (

@@ -12,11 +12,10 @@
  * rung changes, and the impact preview (`useRuleImpact`) that gates deactivation
  * (Feature B).
  */
-import React, { useCallback, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useState } from 'react';
 import RuleImpactModal from '../RuleImpactModal';
 import RuleDetailView from './RuleDetailView';
 import RuleDuplicatesView from './RuleDuplicatesView';
-import RuleBuilderRung from './RuleBuilderRung';
 import { ruleDraftKey, type RuleDrafts } from './builder/useRuleDrafts';
 import type { RuleBuilderEntry } from './useRulesTabNav';
 import type { FormattedRule, UserInfo } from '../../../shared/types';
@@ -27,6 +26,13 @@ import { useRuleImpact } from '../../hooks/useRuleImpact';
 import type { RuleImpactInput } from '../../hooks/useOktaApi/ruleImpact';
 import type { ViewStackTransition } from '../../hooks/useViewStack';
 import type { GroupNameResolver } from '../shared';
+
+/**
+ * The builder carries the parser, the linter, the suggester and the preview engine, a
+ * module graph the list never uses. It is fetched the first time a builder entry
+ * reaches the stack, so opening the Rules tab does not pay for it.
+ */
+const RuleBuilderRung = lazy(() => import('./RuleBuilderRung'));
 
 /** Props for {@link RulesTabRungs}. */
 interface RulesTabRungsProps {
@@ -127,6 +133,11 @@ const RulesTabRungs: React.FC<RulesTabRungsProps> = ({
 
   const impact = useRuleImpact(api.captureRuleImpact);
 
+  // Latched: once the builder has been needed it stays mounted, because the rung owns
+  // the drafts' undo history and must outlive its entry the way it did before it was lazy.
+  const [builderNeeded, setBuilderNeeded] = useState(false);
+  if (builderEntry && !builderNeeded) setBuilderNeeded(true);
+
   // Collapse the strip's tier and disarm any confirm whenever the rung changes. Adjusted
   // during render rather than in an effect, so React re-renders immediately instead of
   // committing a frame with the previous rule's tier open over the new one's verbs.
@@ -209,25 +220,29 @@ const RulesTabRungs: React.FC<RulesTabRungsProps> = ({
         </div>
       )}
 
-      <RuleBuilderRung
-        entry={builderEntry}
-        onScreen={onBuilder}
-        rule={builderRule}
-        drafts={drafts}
-        transition={transition}
-        viewRef={viewRef}
-        rules={rules}
-        api={api}
-        onActivateRule={handleActivateRule}
-        onOpenRule={onOpenRule}
-        onWriteSettled={onWriteSettled}
-        targetTabId={targetTabId}
-        oktaOrigin={oktaOrigin}
-        pageUser={pageUser}
-        resolveGroupName={resolveGroupName}
-        requestGroupNames={requestGroupNames}
-        isActive={isActive}
-      />
+      {builderNeeded && (
+        <Suspense fallback={null}>
+          <RuleBuilderRung
+            entry={builderEntry}
+            onScreen={onBuilder}
+            rule={builderRule}
+            drafts={drafts}
+            transition={transition}
+            viewRef={viewRef}
+            rules={rules}
+            api={api}
+            onActivateRule={handleActivateRule}
+            onOpenRule={onOpenRule}
+            onWriteSettled={onWriteSettled}
+            targetTabId={targetTabId}
+            oktaOrigin={oktaOrigin}
+            pageUser={pageUser}
+            resolveGroupName={resolveGroupName}
+            requestGroupNames={requestGroupNames}
+            isActive={isActive}
+          />
+        </Suspense>
+      )}
 
       {openRule && (
         <div

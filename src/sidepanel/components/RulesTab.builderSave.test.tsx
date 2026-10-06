@@ -10,7 +10,7 @@
  * pause/save/resume sequence.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RulesTab from './RulesTab';
@@ -147,7 +147,19 @@ function renderTab(facts?: RuleConditionFacts) {
 }
 
 const editor = () => screen.getByRole('textbox', { name: 'Condition expression' });
+
+/**
+ * Wait for the builder rung to arrive. It is loaded on first use, so the first open
+ * in a file pays a cold dynamic `import()` that outlasts Testing Library's 1s default.
+ */
+const builderReady = () =>
+  screen.findByRole('textbox', { name: 'Condition expression' }, { timeout: 10_000 });
 const strip = () => screen.getByTestId('rule-builder-action-bar');
+
+// The builder rung is loaded on first use. Warm its module graph here, where a static
+// import used to pay for it at collection, so no case's own budget carries the cold
+// transform.
+beforeAll(() => import('./rules/RuleBuilderRung'), 30_000);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -176,12 +188,15 @@ beforeEach(() => {
   });
 });
 
-describe('RulesTab condition builder — saving', () => {
+// A case drives the whole builder rung (parse, lint, preview) through user events, which
+// runs past Vitest's 5s default on a loaded machine; the budget is for that, not a wait.
+describe('RulesTab condition builder — saving', { timeout: 20_000 }, () => {
   it('omits Save while Okta accepting a condition change is unverified, and says why once', async () => {
     renderTab();
     await userEvent.click(await screen.findByRole('button', { name: 'open r1' }));
     // The entry promises a draft, not a save.
     await userEvent.click(screen.getByRole('button', { name: 'Draft condition' }));
+    await builderReady();
     await userEvent.type(editor(), ' AND user.title=="Lead"');
 
     expect(within(strip()).queryByRole('button', { name: 'Save' })).toBeNull();
@@ -193,6 +208,7 @@ describe('RulesTab condition builder — saving', () => {
     renderTab(VERIFIED);
     await userEvent.click(await screen.findByRole('button', { name: 'open r1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Edit condition' }));
+    await builderReady();
 
     // Nothing typed yet: the text is what Okta holds, so there is nothing to save.
     expect(within(strip()).queryByRole('button', { name: 'Save' })).toBeNull();
@@ -231,6 +247,7 @@ describe('RulesTab condition builder — saving', () => {
     renderTab(VERIFIED);
     await user.click(await screen.findByRole('button', { name: 'open r1' }));
     await user.click(screen.getByRole('button', { name: 'Edit condition' }));
+    await builderReady();
     await user.type(editor(), ' &&');
 
     expect(within(strip()).queryByRole('button', { name: 'Save' })).toBeNull();
