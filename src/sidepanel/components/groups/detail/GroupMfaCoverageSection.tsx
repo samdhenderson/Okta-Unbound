@@ -43,6 +43,7 @@ import {
 } from '../../members/memberAnalytics';
 import { mfaScanNeedsConfirm } from '../../../hooks/useMemberMfaScan';
 import type { OktaUser, MemberMfaResult, MfaScanStatus } from '../../../../shared/types';
+import { pluralNoun } from '../../../../shared/utils/plural';
 
 /**
  * Badge treatment per signal. `unprotected` is the only `warning`, because it is
@@ -274,7 +275,7 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
                       variant="neutral"
                       title="Distinct active factor types held by at least one scanned member."
                     >
-                      {factorTypes.length} type{factorTypes.length === 1 ? '' : 's'} in use
+                      {factorTypes.length} {pluralNoun(factorTypes.length, 'type')} in use
                     </Badge>
                   </li>
                 </ul>

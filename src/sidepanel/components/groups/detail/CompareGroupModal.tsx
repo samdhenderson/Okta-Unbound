@@ -13,6 +13,7 @@
 import React from 'react';
 import { AlertMessage, Button, Modal, SearchDropdown } from '../../shared';
 import type { GroupSummary } from '../../../../shared/types';
+import { pluralNoun } from '../../../../shared/utils/plural';
 
 /** Props for {@link CompareGroupModal}. */
 export interface CompareGroupModalProps {
@@ -51,7 +52,7 @@ const groupRow = (hit: GroupSummary): React.ReactNode => (
     <span className="text-xs text-neutral-600">
       {hit.type}
       {hit.memberCount !== null &&
-        ` · ${hit.memberCount.toLocaleString()} member${hit.memberCount === 1 ? '' : 's'}`}
+        ` · ${hit.memberCount.toLocaleString()} ${pluralNoun(hit.memberCount, 'member')}`}
     </span>
   </span>
 );

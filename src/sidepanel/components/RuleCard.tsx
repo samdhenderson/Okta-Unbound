@@ -39,6 +39,7 @@ import { ruleStatusBadge } from '../../shared/ruleUtils';
 import { Badge, Checkbox, ListRow, StretchedButton } from './shared';
 import { REVEAL_ON_HOVER } from './shared/revealOnHover';
 import Icon from './shared/Icon';
+import { pluralNoun } from '../../shared/utils/plural';
 
 /**
  * Upper bound on the arrival-flash hold, in milliseconds. Mirrors `--dur-tell`, the
@@ -195,7 +196,7 @@ const RuleCard: React.FC<RuleCardProps> = memo(
             )}
             {hasConflicts && (
               <Badge variant="warning">
-                {rule.conflicts!.length} Conflict{rule.conflicts!.length > 1 ? 's' : ''}
+                {rule.conflicts!.length} {pluralNoun(rule.conflicts!.length, 'Conflict')}
               </Badge>
             )}
           </div>

@@ -39,6 +39,7 @@
 import React from 'react';
 import { ActionBar, type ActionDescriptor } from '../shared';
 import { newRuleEntry } from './builder/ruleBuilderSave';
+import { pluralNoun } from '../../../shared/utils/plural';
 
 /** Which inline analysis panel (if any) is open below the bar. */
 export type RulesPanel = 'none' | 'currentGroup' | 'stats';
@@ -175,7 +176,7 @@ const RulesListActionBar: React.FC<RulesListActionBarProps> = ({
             variant: 'secondary',
             priority: 'flex',
             onClick: onViewDuplicates,
-            title: `${duplicateSetCount} set${duplicateSetCount === 1 ? '' : 's'} of rules share a condition`,
+            title: `${duplicateSetCount} ${pluralNoun(duplicateSetCount, 'set')} of rules share a condition`,
           } satisfies ActionDescriptor,
         ]
       : []),

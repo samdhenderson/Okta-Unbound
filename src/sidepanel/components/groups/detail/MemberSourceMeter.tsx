@@ -15,6 +15,7 @@
 import React from 'react';
 import type { MemberSourceBreakdown } from '../../../../shared/membership/groupSource';
 import { toMemberSourceSegments } from '../memberSourceBuckets';
+import { pluralNoun } from '../../../../shared/utils/plural';
 
 /** Props for {@link MemberSourceMeter}. */
 interface MemberSourceMeterProps {
@@ -70,8 +71,8 @@ const MemberSourceMeter: React.FC<MemberSourceMeterProps> = ({ breakdown, maxRul
               </span>
               {segment.aggregatedRuleCount !== undefined && (
                 <span className="shrink-0 text-xs text-neutral-500" title={segment.description}>
-                  +{segment.aggregatedRuleCount} more rule
-                  {segment.aggregatedRuleCount === 1 ? '' : 's'}
+                  +{segment.aggregatedRuleCount} more{' '}
+                  {pluralNoun(segment.aggregatedRuleCount, 'rule')}
                 </span>
               )}
             </span>

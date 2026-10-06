@@ -53,6 +53,7 @@ import { clock, estimateEta } from '../../sidepanel/hooks/activityEta';
 import { useCountUp } from '../../sidepanel/hooks/useCountUp';
 import { DEMO_COMPARISON_PAIR, demoUsersById } from '../../sidepanel/demo/users';
 import { DEMO_HERO_GROUP_ID, currentGroupsById } from '../../sidepanel/demo/snapshot';
+import { pluralNoun } from '../../shared/utils/plural';
 
 /** The person every entry is about: the demo org's hero engineer. */
 const amara = demoUsersById.get(DEMO_COMPARISON_PAIR.left)!;
@@ -79,9 +80,9 @@ function ageOf(action: UndoAction): string {
   const days = Math.floor(hours / 24);
 
   if (seconds < 60) return 'just now';
-  if (minutes < 60) return `${minutes} minute${minutes !== 1 ? 's' : ''} ago`;
-  if (hours < 24) return `${hours} hour${hours !== 1 ? 's' : ''} ago`;
-  return `${days} day${days !== 1 ? 's' : ''} ago`;
+  if (minutes < 60) return `${minutes} ${pluralNoun(minutes, 'minute')} ago`;
+  if (hours < 24) return `${hours} ${pluralNoun(hours, 'hour')} ago`;
+  return `${days} ${pluralNoun(days, 'day')} ago`;
 }
 
 const entry = (

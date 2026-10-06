@@ -32,6 +32,7 @@ import React from 'react';
 import { AlertMessage, Badge, Button, Modal } from './shared';
 import type { CaptureOmission, CapturedAttribute, UndoAction } from '../../shared/undoTypes';
 import { RuleConditionConfirmBody, RuleTargetsConfirmBody } from './RuleUndoConfirmBody';
+import { pluralNoun } from '../../shared/utils/plural';
 
 /** Why a captured attribute has no prior value to put back, in the admin's words. */
 const OMISSION_REASON: Record<CaptureOmission, string> = {
@@ -107,7 +108,7 @@ const ConfirmBody: React.FC<{ changes: CapturedAttribute[] }> = ({ changes }) =>
     <div className="space-y-(--sp-card)">
       <p className="text-sm text-pretty text-neutral-700">
         {restorable.length === changes.length
-          ? `The previous value of ${restorable.length} attribute${restorable.length === 1 ? '' : 's'} will be written back to Okta.`
+          ? `The previous value of ${restorable.length} ${pluralNoun(restorable.length, 'attribute')} will be written back to Okta.`
           : `${restorable.length} of ${changes.length} attributes can be restored.`}
       </p>
 

@@ -27,6 +27,7 @@
  */
 import React from 'react';
 import Icon, { type IconType } from '../../shared/Icon';
+import { pluralize } from '../../../../shared/utils/plural';
 import type { SourceStatus } from '../../../hooks/useGroupSource';
 import type { RolesReadStatus } from '../../../hooks/useGroupAccessGrants';
 import type { MemberSourceBreakdown } from '../../../../shared/membership/groupSource';
@@ -62,11 +63,6 @@ interface GroupOverviewPaneProps {
   referencingStatus: SourceStatus;
   /** Switches the Group Detail view's active tab — the same setter its `Tabs` uses. */
   onNavigate: (tab: OverviewTarget) => void;
-}
-
-/** Pluralizes a count-noun pair the way every tile's copy needs it. */
-function plural(count: number, noun: string): string {
-  return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 /** Props for the private {@link VerdictTile}. */
@@ -144,10 +140,10 @@ const MembershipSourceTile: React.FC<{
   const headline =
     breakdown.ruleBased === 0
       ? 'All members were added by hand'
-      : `${plural(ruleCount, 'rule')} account for ${pct}% of members`;
+      : `${pluralize(ruleCount, 'rule')} account for ${pct}% of members`;
   const detail =
     breakdown.direct > 0
-      ? `${plural(breakdown.direct, 'member')} added by hand`
+      ? `${pluralize(breakdown.direct, 'member')} added by hand`
       : breakdown.ruleBased > 0
         ? 'No members were added by hand'
         : undefined;
@@ -182,8 +178,8 @@ const AccessGrantsTile: React.FC<{
     <VerdictTile
       label="What it grants"
       icon="shield"
-      headline={`Grants access to ${plural(appsCount, 'app')}`}
-      detail={rolesStatus === 'available' ? `${plural(rolesCount, 'admin role')}` : undefined}
+      headline={`Grants access to ${pluralize(appsCount, 'app')}`}
+      detail={rolesStatus === 'available' ? `${pluralize(rolesCount, 'admin role')}` : undefined}
       onClick={onClick}
     />
   );
@@ -208,10 +204,10 @@ const RuleRelationshipsTile: React.FC<{
     <VerdictTile
       label="Why, and who reads it"
       icon="bolt"
-      headline={`${plural(feedingRulesCount, 'rule')} assign into this group`}
+      headline={`${pluralize(feedingRulesCount, 'rule')} assign into this group`}
       detail={
         referencingStatus === 'done'
-          ? `${plural(referencingRulesCount, 'rule')} reference it`
+          ? `${pluralize(referencingRulesCount, 'rule')} reference it`
           : undefined
       }
       onClick={onClick}
@@ -235,7 +231,7 @@ const AppPushTile: React.FC<{ group: GroupSummary; onClick: () => void }> = ({
     <VerdictTile
       label="App push"
       icon="refresh"
-      headline={`Pushed to ${plural(mappings.length, 'app')}`}
+      headline={`Pushed to ${pluralize(mappings.length, 'app')}`}
       detail="Membership syncs out to each target group's app."
       onClick={onClick}
     />

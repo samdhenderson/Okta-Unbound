@@ -27,6 +27,7 @@ import Eyebrow from './shared/Eyebrow';
 import type { RuleImpactSummary, TargetGroupImpact } from '../../shared/membership/ruleImpact';
 import type { RuleImpactMode, RuleImpactStatus, RuleImpactProgress } from '../hooks/useRuleImpact';
 import { userDisplayName } from '../../shared/utils/userDisplay';
+import { pluralNoun } from '../../shared/utils/plural';
 
 /** How many solely-held members to list per group before collapsing to a count. */
 const MAX_LISTED = 50;
@@ -71,7 +72,7 @@ const TargetGroupRow: React.FC<{
     <>
       <p className="text-sm font-medium text-neutral-900 truncate">{group.groupName}</p>
       <p className="text-xs text-neutral-500">
-        {group.memberCount.toLocaleString()} member{group.memberCount === 1 ? '' : 's'}
+        {group.memberCount.toLocaleString()} {pluralNoun(group.memberCount, 'member')}
       </p>
     </>
   );
@@ -98,7 +99,7 @@ const TargetGroupRow: React.FC<{
               <Icon type="chevron-right" size="xs" className="text-neutral-400 shrink-0" />
             </span>
             <p className="text-xs text-neutral-500">
-              {group.memberCount.toLocaleString()} member{group.memberCount === 1 ? '' : 's'}
+              {group.memberCount.toLocaleString()} {pluralNoun(group.memberCount, 'member')}
             </p>
           </button>
         ) : (
@@ -252,9 +253,7 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
                 value={totalHeldSolely}
                 color={totalHeldSolely > 0 ? 'warning' : 'success'}
                 icon={totalHeldSolely > 0 ? 'alert' : 'check'}
-                subtitle={`across ${summary.targetGroups.length} target group${
-                  summary.targetGroups.length === 1 ? '' : 's'
-                }`}
+                subtitle={`across ${summary.targetGroups.length} ${pluralNoun(summary.targetGroups.length, 'target group')}`}
               />
               <StatCard
                 title="Current members"

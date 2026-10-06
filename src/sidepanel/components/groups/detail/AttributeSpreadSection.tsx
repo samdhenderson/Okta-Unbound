@@ -26,6 +26,7 @@ import {
 } from '../../../../shared/rules/groupAttributeIndex';
 import type { SourceStatus } from '../../../hooks/useGroupSource';
 import type { OktaUser } from '../../../../shared/types';
+import { pluralNoun } from '../../../../shared/utils/plural';
 
 /** Props for {@link AttributeSpreadSection}. */
 export interface AttributeSpreadSectionProps {
@@ -135,7 +136,7 @@ const AttributeSpreadSection: React.FC<AttributeSpreadSectionProps> = ({
             ? 'Analysis failed.'
             : ranked.length === 0
               ? 'No attribute here has a meaningful spread.'
-              : `${ranked.length.toLocaleString()} attribute${ranked.length === 1 ? '' : 's'} · ${
+              : `${ranked.length.toLocaleString()} ${pluralNoun(ranked.length, 'attribute')} · ${
                   flagged.length === 0 ? 'nothing flagged' : `${flagged.length} flagged`
                 }`;
 
@@ -170,7 +171,7 @@ const AttributeSpreadSection: React.FC<AttributeSpreadSectionProps> = ({
           Not analyzed yet. Reads{' '}
           {memberCount === null
             ? 'every member'
-            : `all ${memberCount.toLocaleString()} member${memberCount === 1 ? '' : 's'}`}{' '}
+            : `all ${memberCount.toLocaleString()} ${pluralNoun(memberCount, 'member')}`}{' '}
           once to compute every profile attribute&apos;s blank rate and value spread.
         </p>
       ) : memberStatus === 'loading' ? (

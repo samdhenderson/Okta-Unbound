@@ -20,6 +20,7 @@ import { Button, Modal, ScrollableList } from '../../shared';
 import RuleLinkRow from './RuleLinkRow';
 import { toRuleAttributionRows, type RuleAttributionRow } from '../memberSourceBuckets';
 import type { MemberSourceBreakdown } from '../../../../shared/membership/groupSource';
+import { pluralNoun } from '../../../../shared/utils/plural';
 
 /** Props for {@link IndeterminateNote}. */
 interface IndeterminateNoteProps {
@@ -33,7 +34,7 @@ interface IndeterminateNoteProps {
  */
 export const IndeterminateNote: React.FC<IndeterminateNoteProps> = ({ count }) => (
   <p className="text-xs text-neutral-600">
-    {count.toLocaleString()} member{count === 1 ? '' : 's'} could not be checked against a feeding
+    {count.toLocaleString()} {pluralNoun(count, 'member')} could not be checked against a feeding
     rule&apos;s condition here — that is a limit of the client-side evaluator, not a failed match.
     Open one of them in the Users tab to see the rule explained clause by clause.
   </p>
@@ -74,7 +75,7 @@ const RuleAttributionRows: React.FC<RuleAttributionRowsProps> = ({ rows, onNavig
                 </span>
               )}
               <span className="text-xs font-semibold text-neutral-600">
-                {row.count.toLocaleString()} member{row.count === 1 ? '' : 's'}
+                {row.count.toLocaleString()} {pluralNoun(row.count, 'member')}
               </span>
             </span>
           }
@@ -135,7 +136,7 @@ export const RuleAttributionList: React.FC<RuleAttributionListProps> = ({
               onClick={() => setRevealOpen(true)}
               title={`Show all ${rows.length.toLocaleString()} rules feeding this group`}
             >
-              +{hidden.toLocaleString()} more rule{hidden === 1 ? '' : 's'}
+              +{hidden.toLocaleString()} more {pluralNoun(hidden, 'rule')}
             </Button>
           )}
         </div>
@@ -154,7 +155,7 @@ export const RuleAttributionList: React.FC<RuleAttributionListProps> = ({
       >
         <div className="space-y-(--sp-rung)">
           <p className="text-sm text-neutral-600">
-            All {rows.length.toLocaleString()} rule{rows.length === 1 ? '' : 's'} that account for
+            All {rows.length.toLocaleString()} {pluralNoun(rows.length, 'rule')} that account for
             members of this group.
           </p>
           <ScrollableList maxHeight="50vh" fillAvailable={false}>

@@ -49,6 +49,7 @@ import type { MemberRuleAttribution } from '../../../../shared/membership/member
 import type { ProvisionalRoster, SourceStatus } from '../../../hooks/useGroupSource';
 import type { MemberWriteStatus } from './useGroupMembersSection';
 import { userDisplayName } from '../../../../shared/utils/userDisplay';
+import { pluralNoun } from '../../../../shared/utils/plural';
 
 /** One-line explanation for why a group type's membership can't be edited here. */
 const READ_ONLY_REASON: Partial<Record<GroupSummary['type'], string>> = {
@@ -228,7 +229,7 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
           Not loaded yet. Reads{' '}
           {memberCount === null
             ? 'every member'
-            : `all ${memberCount.toLocaleString()} member${memberCount === 1 ? '' : 's'}`}{' '}
+            : `all ${memberCount.toLocaleString()} ${pluralNoun(memberCount, 'member')}`}{' '}
           once, then classifies each against the rules that assign into this group — one read for
           both.
         </p>

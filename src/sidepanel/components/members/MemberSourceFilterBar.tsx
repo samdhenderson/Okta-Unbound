@@ -19,6 +19,7 @@
 import React from 'react';
 import FilterPill from '../shared/FilterPill';
 import type { MemberSourceBucket } from '../groups/memberSourceBuckets';
+import { pluralNoun } from '../../../shared/utils/plural';
 
 /** Props for {@link MemberSourceFilterBar}. */
 export interface MemberSourceFilterBarProps {
@@ -95,7 +96,7 @@ const MemberSourceFilterBar: React.FC<MemberSourceFilterBarProps> = ({
       {/* The aggregated tail always states what it hid. */}
       {aggregated > 0 && (
         <p className="text-xs text-neutral-600">
-          &ldquo;Other rules&rdquo; folds in +{aggregated} more rule{aggregated === 1 ? '' : 's'}.
+          &ldquo;Other rules&rdquo; folds in +{aggregated} more {pluralNoun(aggregated, 'rule')}.
         </p>
       )}
     </div>

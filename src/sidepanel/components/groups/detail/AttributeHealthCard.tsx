@@ -37,6 +37,7 @@ import {
   type AttributeSummary,
 } from '../../members/memberAnalytics';
 import type { AttributeRuleRef } from '../../../../shared/rules/groupAttributeIndex';
+import { pluralNoun } from '../../../../shared/utils/plural';
 
 /**
  * Badge treatment per signal. `drift` is the only `warning`, because it is the
@@ -134,7 +135,7 @@ const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({
         <>
           <AttributeSpreadBar rows={summary.rows} />
           <p className="text-xs text-neutral-600">
-            {summary.distinct.toLocaleString()} value{summary.distinct === 1 ? '' : 's'} ·{' '}
+            {summary.distinct.toLocaleString()} {pluralNoun(summary.distinct, 'value')} ·{' '}
             {Math.round(summary.fillRate)}% populated
           </p>
         </>
@@ -230,7 +231,7 @@ const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({
       {rules.length > 0 && (
         <div>
           <h3 className="text-xs font-medium text-neutral-600">
-            Depended on by {rules.length} rule{rules.length === 1 ? '' : 's'}
+            Depended on by {rules.length} {pluralNoun(rules.length, 'rule')}
           </h3>
           <ul className="mt-1.5 space-y-1.5">
             {rules.map((rule) => (

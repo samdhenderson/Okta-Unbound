@@ -21,6 +21,7 @@ import {
   toMemberSourceSegments,
   type MemberSourceBucket,
 } from './memberSourceBuckets';
+import { pluralNoun } from '../../../shared/utils/plural';
 
 /**
  * How many rules the compact row meter names before the tail aggregates into
@@ -116,9 +117,6 @@ export interface GroupRowModel {
   source: MemberSourceState;
 }
 
-/** `''` for 1, `'s'` otherwise (an unread count takes the plural noun). */
-const plural = (n: number | null): string => (n === 1 ? '' : 's');
-
 /**
  * The badge for an Okta group type.
  *
@@ -152,10 +150,8 @@ export function groupRowFacts(group: GroupSummary): GroupRowFact[] {
   if (group.ruleCount > 0) {
     facts.push({
       key: 'fedBy',
-      label: `Fed by ${group.ruleCount} rule${plural(group.ruleCount)}`,
-      title: `${group.ruleCount} group rule${plural(group.ruleCount)} assign${
-        group.ruleCount === 1 ? 's' : ''
-      } users into this group`,
+      label: `Fed by ${group.ruleCount} ${pluralNoun(group.ruleCount, 'rule')}`,
+      title: `${group.ruleCount} ${pluralNoun(group.ruleCount, 'group rule')} ${pluralNoun(group.ruleCount, { one: 'assigns', other: 'assign' })} users into this group`,
     });
   }
 
@@ -163,9 +159,9 @@ export function groupRowFacts(group: GroupSummary): GroupRowFact[] {
   if (usedIn !== undefined && usedIn > 0) {
     facts.push({
       key: 'usedIn',
-      label: `Used in ${usedIn} rule${plural(usedIn)}`,
+      label: `Used in ${usedIn} ${pluralNoun(usedIn, 'rule')}`,
       title:
-        `This group's id appears in the condition of ${usedIn} rule${plural(usedIn)} — ` +
+        `This group's id appears in the condition of ${usedIn} ${pluralNoun(usedIn, 'rule')} — ` +
         'those rules test membership here, they do not assign it. ' +
         'Rules that reference the group by name are not counted.',
     });
@@ -175,7 +171,7 @@ export function groupRowFacts(group: GroupSummary): GroupRowFact[] {
   if (apps.length > 0) {
     facts.push({
       key: 'push',
-      label: `Pushed to ${apps.length} app${plural(apps.length)}`,
+      label: `Pushed to ${apps.length} ${pluralNoun(apps.length, 'app')}`,
       title: `Pushed to: ${apps.join(', ')}`,
     });
   }
@@ -253,7 +249,7 @@ export function summarizeGroupRow(
     sourceApp: group.type === 'APP_GROUP' ? (group.sourceAppName ?? null) : null,
     identity: groupIdentityLine(group),
     memberCount: group.memberCount,
-    memberNoun: `member${plural(group.memberCount)}`,
+    memberNoun: pluralNoun(group.memberCount ?? 0, 'member'),
     facts: groupRowFacts(group),
     source: describeMemberSource(group.memberCount, breakdown),
   };

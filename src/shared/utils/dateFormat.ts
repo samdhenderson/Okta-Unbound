@@ -4,6 +4,8 @@
  * locale (`toLocaleDateString(undefined, …)`), so output varies by user locale.
  */
 
+import { pluralNoun } from './plural';
+
 /** Accepted date inputs: a `Date`, an epoch-ms number, an ISO/parseable string, or nullish. */
 export type DateInput = Date | number | string | null | undefined;
 
@@ -72,8 +74,8 @@ export function formatTime(date: DateInput): string {
  * one divides down to a floor, so each can produce a count of exactly one (7–13
  * days is one week; 30–59 days is one month).
  */
-function plural(count: number, unit: string): string {
-  return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+function agoLabel(count: number, unit: string): string {
+  return `${count} ${pluralNoun(count, unit)} ago`;
 }
 
 /**
@@ -97,10 +99,10 @@ export function getRelativeTime(dateString: string | null | undefined): string |
 
     if (diffDays === 0) return 'today';
     if (diffDays === 1) return 'yesterday';
-    if (diffDays < 7) return plural(diffDays, 'day');
-    if (diffDays < 30) return plural(Math.floor(diffDays / 7), 'week');
-    if (diffDays < 365) return plural(Math.floor(diffDays / 30), 'month');
-    return plural(Math.floor(diffDays / 365), 'year');
+    if (diffDays < 7) return agoLabel(diffDays, 'day');
+    if (diffDays < 30) return agoLabel(Math.floor(diffDays / 7), 'week');
+    if (diffDays < 365) return agoLabel(Math.floor(diffDays / 30), 'month');
+    return agoLabel(Math.floor(diffDays / 365), 'year');
   } catch {
     return null;
   }

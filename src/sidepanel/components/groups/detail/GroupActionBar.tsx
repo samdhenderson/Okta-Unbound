@@ -66,6 +66,7 @@ import {
 } from '../../shared';
 import type { GroupSummary } from '../../../../shared/types';
 import { MAX_CAPTURED_COHORT } from '../../../../shared/undoManager';
+import { pluralNoun } from '../../../../shared/utils/plural';
 
 /** Props for {@link GroupActionBar}. */
 export interface GroupActionBarProps {
@@ -250,13 +251,12 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
       ? [
           {
             id: 'set-profile-attribute',
-            label: `Set attribute on ${filteredMemberCount.toLocaleString()} member${filteredMemberCount === 1 ? '' : 's'}`,
+            label: `Set attribute on ${filteredMemberCount.toLocaleString()} ${pluralNoun(filteredMemberCount, 'member')}`,
             icon: 'pencil',
             priority: 'tier',
             onClick: onSetProfileAttribute,
             title:
-              `Set one profile attribute on the ${filteredMemberCount.toLocaleString()} member` +
-              `${filteredMemberCount === 1 ? '' : 's'} matching the Members tab’s current ` +
+              `Set one profile attribute on the ${filteredMemberCount.toLocaleString()} ${pluralNoun(filteredMemberCount, 'member')} matching the Members tab’s current ` +
               'search and filters — not the selected users',
           } satisfies ActionDescriptor,
         ]
@@ -348,9 +348,9 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
         }
       >
         <p className="text-sm text-neutral-600">
-          This will remove <strong>{deprovisionedCount}</strong> deprovisioned member
-          {deprovisionedCount === 1 ? '' : 's'} from <strong>{group.name}</strong>. This action
-          cannot be undone.
+          This will remove <strong>{deprovisionedCount}</strong> deprovisioned{' '}
+          {pluralNoun(deprovisionedCount ?? 0, 'member')} from <strong>{group.name}</strong>. This
+          action cannot be undone.
         </p>
         {removeError && (
           <AlertMessage message={{ text: removeError, type: 'danger' }} className="mt-3" />

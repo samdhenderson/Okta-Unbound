@@ -13,15 +13,16 @@ import type { DuplicateSet, KeptReason, MergeBlock } from '../../../shared/rules
 import type { MergeRefusal, RuleMergePlan } from '../../../shared/rules/ruleMerge';
 import { MAX_RULE_NAME_LENGTH, MAX_RULE_TARGETS } from '../../../shared/rules/ruleTargets';
 import { retireConsequence } from '../../../shared/rules/ruleTargetFacts';
+import { pluralNoun } from '../../../shared/utils/plural';
 
 /** Look a group's display name up; `undefined` when this view has none. */
 export type GroupNameLookup = (groupId: string) => string | undefined;
 
 /** `1 rule`, `2 rules`. */
-export const ruleCount = (n: number): string => `${n} rule${n === 1 ? '' : 's'}`;
+export const ruleCount = (n: number): string => `${n} ${pluralNoun(n, 'rule')}`;
 
 /** `1 group`, `2 groups`. */
-export const groupCount = (n: number): string => `${n} group${n === 1 ? '' : 's'}`;
+export const groupCount = (n: number): string => `${n} ${pluralNoun(n, 'group')}`;
 
 /** Names joined for a sentence: `A`, `A and B`, `A, B and C`. */
 export function joinNames(names: readonly string[]): string {
@@ -57,7 +58,7 @@ export const retryFollowUpLabel = (names: readonly string[]): string =>
 export function duplicatesMeta(sets: readonly DuplicateSet[]): string {
   const rules = new Set(sets.flatMap((set) => set.rules.map((rule) => rule.id))).size;
   const mergeable = sets.filter((set) => set.kind === 'mergeable').length;
-  return `${sets.length} set${sets.length === 1 ? '' : 's'} · ${ruleCount(rules)} · ${mergeable} mergeable`;
+  return `${sets.length} ${pluralNoun(sets.length, 'set')} · ${ruleCount(rules)} · ${mergeable} mergeable`;
 }
 
 /**

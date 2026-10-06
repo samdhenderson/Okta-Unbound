@@ -72,6 +72,7 @@ import { demoUsersById } from '../../../sidepanel/demo/users';
 import { demoFactorsFor } from '../../../sidepanel/demo/factors';
 import { demoGroupMembers } from '../../../sidepanel/demo/memberships';
 import { DEMO_HERO_GROUP_ID, currentGroupsById, demoRules } from '../../../sidepanel/demo/snapshot';
+import { pluralNoun } from '../../../shared/utils/plural';
 
 /** The group every scene reads: the demo org's Engineering group. */
 const groupName = currentGroupsById().get(DEMO_HERO_GROUP_ID)?.profile?.name ?? 'Engineering';
@@ -445,7 +446,7 @@ export const MfaCoverageScene: React.FC = () => (
                         variant="neutral"
                         title="Distinct active factor types held by at least one scanned member."
                       >
-                        {factorTypes.length} type{factorTypes.length === 1 ? '' : 's'} in use
+                        {factorTypes.length} {pluralNoun(factorTypes.length, 'type')} in use
                       </Badge>
                     </li>
                   </ul>

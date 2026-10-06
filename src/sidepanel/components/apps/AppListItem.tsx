@@ -41,6 +41,7 @@ import type { AppAssignmentCounts } from '../../hooks/useOktaApi/appOperations';
 import type { OktaAppListItem } from '../../../shared/schemas/okta';
 import { formatDate, formatDateShort } from '../../../shared/utils/dateFormat';
 import { appDisplayLabel, appStatusVariant, type AppStatusVariant } from './appFilters';
+import { pluralNoun } from '../../../shared/utils/plural';
 
 /** Badge token classes per status variant. */
 const STATUS_BADGE: Record<AppStatusVariant, string> = {
@@ -102,10 +103,10 @@ const AssignmentCounts: React.FC<{
   return (
     <div className="flex flex-wrap gap-(--sp-inline) text-xs">
       <span className="px-2 py-0.5 rounded-md font-medium bg-primary-light text-primary-text border border-primary-highlight">
-        {data.users.toLocaleString()} user{data.users === 1 ? '' : 's'}
+        {data.users.toLocaleString()} {pluralNoun(data.users, 'user')}
       </span>
       <span className="px-2 py-0.5 rounded-md font-medium bg-primary-light text-primary-text border border-primary-highlight">
-        {data.groups.toLocaleString()} group{data.groups === 1 ? '' : 's'}
+        {data.groups.toLocaleString()} {pluralNoun(data.groups, 'group')}
       </span>
     </div>
   );

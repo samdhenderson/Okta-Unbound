@@ -24,6 +24,7 @@
 import type { MemberSourceBreakdown } from '../../../shared/membership/groupSource';
 import type { MembershipAttribution } from '../../../shared/types';
 import { INDIGO_RAMP, CHART_OTHER_COLOR } from '../../theme/chartPalette';
+import { pluralNoun } from '../../../shared/utils/plural';
 
 /**
  * Identity of one display bucket in the member-source meter.
@@ -285,7 +286,7 @@ export function toMemberSourceSegments(
       key: 'otherRules',
       label: 'Other rules',
       description:
-        `${dropped.length} further rule${dropped.length === 1 ? '' : 's'}, aggregated — ` +
+        `${dropped.length} further ${pluralNoun(dropped.length, 'rule')}, aggregated — ` +
         'each accounts for fewer members than the rules listed above.',
       count: otherCount,
       barClass: '',

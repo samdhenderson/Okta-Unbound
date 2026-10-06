@@ -28,6 +28,7 @@ import type { BlastRadiusReport as BlastRadiusReportData } from '../../../shared
 import type { OktaUser } from '../../../shared/types';
 import type { RuleGroupContext } from '../../../shared/ruleEvaluator';
 import type { DraftChange } from './profileDraft';
+import { pluralNoun } from '../../../shared/utils/plural';
 
 /** Props for {@link ProfileSaveModal}. */
 export interface ProfileSaveModalProps {
@@ -162,7 +163,7 @@ const ProfileSaveModal: React.FC<ProfileSaveModalProps> = ({
         <AlertMessage
           message={{
             type: 'warning',
-            text: `${count} attribute${count === 1 ? '' : 's'} on ${userName} will be overwritten in Okta. This is a live write.`,
+            text: `${count} ${pluralNoun(count, 'attribute')} on ${userName} will be overwritten in Okta. This is a live write.`,
           }}
         />
 

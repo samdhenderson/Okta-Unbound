@@ -11,6 +11,7 @@
 import React, { useState } from 'react';
 import ActivityBarView from './ActivityBarView';
 import { useActivityBar } from '../hooks/useActivityBar';
+import { pluralNoun } from '../../shared/utils/plural';
 
 /**
  * Renders the fixed bottom activity bar and gates cancellation behind a confirm.
@@ -25,7 +26,7 @@ const ActivityBar: React.FC = () => {
     setConfirming(true);
     const pending = view.queueLength;
     const detail =
-      pending > 0 ? ` and clear ${pending} pending request${pending === 1 ? '' : 's'}` : '';
+      pending > 0 ? ` and clear ${pending} pending ${pluralNoun(pending, 'request')}` : '';
     if (window.confirm(`Cancel the current operation${detail}?`)) {
       cancel();
     }
