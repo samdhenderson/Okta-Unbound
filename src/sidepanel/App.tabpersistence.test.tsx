@@ -203,7 +203,16 @@ async function openTab(uev: ReturnType<typeof userEvent.setup>, label: string) {
  * pays a dynamic `import()`, which can exceed Testing Library's 1s default
  * whenever the module graph is cold.
  */
-const TAB_MOUNT_TIMEOUT = 5000;
+const TAB_MOUNT_TIMEOUT = 10_000;
+
+/**
+ * The budget for a whole case. A case can cross two cold first activations
+ * (Groups, then Rules) on top of its own interactions, so it must outlast more
+ * than one `TAB_MOUNT_TIMEOUT` — Vitest's 5s default is shorter than a single
+ * one. Since the Rules chunk took on the rule builder's module graph, a case
+ * that crosses it cold runs past 5s even with the file run alone.
+ */
+const CASE_TIMEOUT = 30_000;
 
 /** A group row, once the Groups tab's lazy chunk has mounted and its cache read has landed. */
 const groupRow = (name: string) =>
@@ -280,7 +289,7 @@ async function retargetTo({ id, origin }: { id: number; origin?: string }) {
   await new Promise((resolve) => setTimeout(resolve, 250));
 }
 
-describe('App tab lifetime', () => {
+describe('App tab lifetime', { timeout: CASE_TIMEOUT }, () => {
   it('drops what retired features left in storage on boot', async () => {
     // Both keys carried entity *names*, and `chrome.storage` is plaintext.
     // Leaving either behind would keep those names readable on disk for features

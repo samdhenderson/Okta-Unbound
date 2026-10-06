@@ -293,7 +293,7 @@ export function slotKindLabel(kind: SlotKind, expected: CatalogValueType): strin
 /**
  * What a comparison with a boolean says about a user with no value for the
  * attribute: an absent attribute is `null` (ADR-0004), and `==`/`!=` are
- * null-safe. What `!` does with `null` in Okta is not established (DEBT D-183),
+ * null-safe. What `!` does with `null` in Okta is not established (DEBT D-188),
  * so that block names the absence instead of an answer.
  */
 export type UnsetNoteCode = 'matches-unset' | 'misses-unset' | 'unset-unverified';
