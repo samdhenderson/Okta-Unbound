@@ -97,7 +97,7 @@ export const Default: Story = {
     await userEvent.click(active);
     await expect(args.onToggleStatus).toHaveBeenCalledWith(statusRows[0]);
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Name' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Name/ }));
     await expect(args.onToggleSort).toHaveBeenCalledWith('name');
   },
 };

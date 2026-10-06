@@ -26,11 +26,14 @@ describe('SortPill', () => {
         onToggle={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Name' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Name, sorted ascending' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
-  it('shows the caret only when active and rotates it for descending', () => {
-    const { container, rerender } = render(
+  it('names the sort direction only when active', () => {
+    const { rerender } = render(
       <SortPill
         field="name"
         label="Name"
@@ -39,10 +42,9 @@ describe('SortPill', () => {
         onToggle={vi.fn()}
       />,
     );
-    // Inactive: no caret.
-    expect(container.querySelector('svg')).toBeNull();
+    // Inactive: the name is the bare label.
+    expect(screen.getByRole('button', { name: 'Name' })).toBeInTheDocument();
 
-    // Active ascending: caret present, not rotated.
     rerender(
       <SortPill
         field="name"
@@ -52,15 +54,12 @@ describe('SortPill', () => {
         onToggle={vi.fn()}
       />,
     );
-    const ascCaret = container.querySelector('svg');
-    expect(ascCaret).not.toBeNull();
-    expect(ascCaret?.getAttribute('class')).not.toContain('rotate-180');
+    expect(screen.getByRole('button', { name: 'Name, sorted ascending' })).toBeInTheDocument();
 
-    // Active descending: caret rotated.
     rerender(
       <SortPill field="name" label="Name" activeField="name" descending onToggle={vi.fn()} />,
     );
-    expect(container.querySelector('svg')?.getAttribute('class')).toContain('rotate-180');
+    expect(screen.getByRole('button', { name: 'Name, sorted descending' })).toBeInTheDocument();
   });
 
   it('fires onToggle with its field when clicked', async () => {

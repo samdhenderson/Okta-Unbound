@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import Icon, { type IconType } from './Icon';
+import Icon, { ICON_TYPES } from './Icon';
 
 /**
  * Inline SVG icon registry — maps icon names to Tailwind-sized, currentColor-stroked SVGs.
@@ -128,47 +128,9 @@ export const WithCustomColor: Story = {
 /** Icon grid showing all available types. */
 export const AllIcons: Story = {
   render: () => {
-    const iconTypes: IconType[] = [
-      'users',
-      'user',
-      'check',
-      'alert',
-      'bolt',
-      'chart',
-      'app',
-      'building',
-      'home',
-      'lock',
-      'refresh',
-      'download',
-      'upload',
-      'settings',
-      'trash',
-      'pencil',
-      'grip',
-      'more',
-      'eye',
-      'eye-off',
-      'plus',
-      'minus',
-      'search',
-      'link',
-      'list',
-      'hand',
-      'key',
-      'sparkles',
-      'pause',
-      'shield',
-      'clipboard',
-      'clipboard-check',
-      'chevron-left',
-      'chevron-down',
-      'chevron-right',
-    ];
-
     return (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16 }}>
-        {iconTypes.map((type) => (
+        {ICON_TYPES.map((type) => (
           <div
             key={type}
             style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}

@@ -5,6 +5,10 @@
  *
  * Filter panels reuse this instead of hand-rolling a raw `<button>` + inline caret
  * per sort field. Generic over the caller's sort-field union so it stays type-safe.
+ *
+ * An active pill states its direction in its accessible name (`Name, sorted
+ * descending`) through an `sr-only` span; the caret itself stays `aria-hidden`.
+ * `aria-sort` is not valid on a pressed button, so the name carries the fact.
  */
 import FilterPill from './FilterPill';
 
@@ -42,6 +46,11 @@ function SortPill<T extends string>({
     <FilterPill active={active} onClick={() => onToggle(field)}>
       <span className="flex items-center gap-1">
         {label}
+        {active && (
+          <span className="sr-only">
+            {descending ? ', sorted descending' : ', sorted ascending'}
+          </span>
+        )}
         {active && (
           <svg
             className={`w-3 h-3 transition-transform duration-(--dur-instant) ${descending ? 'rotate-180' : ''}`}

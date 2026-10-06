@@ -14,54 +14,60 @@ import { MARK_VIEWBOX, stillMarkKeys } from './unboundGeometry';
 const RING_KEYS = stillMarkKeys('ring');
 
 /**
- * The set of icon names this registry can render. Add a name here and a matching
- * entry in the `icons` map inside {@link Icon} to introduce a new glyph.
+ * Every icon name this registry can render — the single list the `Icon` catalog
+ * story maps over, so a new glyph cannot be missing from it. Add a name here and a
+ * matching entry in the `icons` map inside {@link Icon}; the map is typed
+ * `Record<IconType, …>`, so the compiler rejects a name with no glyph.
  */
-export type IconType =
-  | 'users'
-  | 'user'
-  | 'check'
-  | 'alert'
-  | 'bolt'
-  | 'chart'
-  | 'app'
-  | 'building'
-  | 'home'
-  | 'lock'
-  | 'refresh'
-  | 'download'
-  | 'upload'
-  | 'settings'
-  | 'trash'
-  | 'pencil'
-  | 'grip'
-  | 'more'
-  | 'eye'
-  | 'eye-off'
-  | 'plus'
-  | 'minus'
-  | 'search'
-  | 'link'
-  | 'external-link'
-  | 'handoff'
-  | 'pin'
-  | 'list'
-  | 'hand'
-  | 'key'
-  | 'sparkles'
-  | 'filter'
-  | 'pause'
-  | 'shield'
-  | 'clipboard'
-  | 'clipboard-check'
-  | 'chevron-left'
-  | 'chevron-right'
-  | 'chevron-down'
-  | 'close'
-  | 'clock'
-  | 'terminal'
-  | 'book'
-  | 'okta-ring';
+export const ICON_TYPES = [
+  'users',
+  'user',
+  'check',
+  'alert',
+  'bolt',
+  'chart',
+  'app',
+  'building',
+  'home',
+  'lock',
+  'refresh',
+  'download',
+  'upload',
+  'settings',
+  'trash',
+  'pencil',
+  'grip',
+  'more',
+  'eye',
+  'eye-off',
+  'plus',
+  'minus',
+  'search',
+  'link',
+  'external-link',
+  'handoff',
+  'pin',
+  'list',
+  'hand',
+  'key',
+  'sparkles',
+  'filter',
+  'pause',
+  'shield',
+  'clipboard',
+  'clipboard-check',
+  'chevron-left',
+  'chevron-right',
+  'chevron-down',
+  'close',
+  'clock',
+  'terminal',
+  'book',
+  'okta-ring',
+] as const;
+
+/** A name from {@link ICON_TYPES}. */
+export type IconType = (typeof ICON_TYPES)[number];
 
 /** Props for {@link Icon}. */
 interface IconProps {

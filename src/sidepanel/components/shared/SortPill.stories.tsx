@@ -47,11 +47,21 @@ export const Inactive: Story = {
 /** Active, ascending — the caret points up. */
 export const ActiveAscending: Story = {
   args: { activeField: 'name', descending: false },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('button', { name: 'Name, sorted ascending' }),
+    ).toBeVisible();
+  },
 };
 
 /** Active, descending — the caret points down. */
 export const ActiveDescending: Story = {
   args: { activeField: 'name', descending: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('button', { name: 'Name, sorted descending' }),
+    ).toBeVisible();
+  },
 };
 
 type SortField = 'name' | 'status' | 'factors';
@@ -111,8 +121,10 @@ export const Interactive: Story = {
       'false',
     );
     await expect(canvas.getByTestId('direction')).toHaveTextContent('ascending');
+    await expect(canvas.getByRole('button', { name: 'Status, sorted ascending' })).toBeVisible();
 
     await userEvent.click(status);
     await expect(canvas.getByTestId('direction')).toHaveTextContent('descending');
+    await expect(canvas.getByRole('button', { name: 'Status, sorted descending' })).toBeVisible();
   },
 };

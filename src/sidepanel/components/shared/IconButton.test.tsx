@@ -85,4 +85,20 @@ describe('IconButton', () => {
     expect(btn).not.toHaveAttribute('aria-expanded');
     expect(btn).not.toHaveAttribute('aria-controls');
   });
+
+  it('forwards focus and blur to its handlers', async () => {
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    render(
+      <IconButton label="Groups" onFocus={onFocus} onBlur={onBlur}>
+        {icon}
+      </IconButton>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Groups' })).toHaveFocus();
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onBlur).not.toHaveBeenCalled();
+    await userEvent.tab();
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
 });

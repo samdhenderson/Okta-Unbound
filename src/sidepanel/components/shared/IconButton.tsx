@@ -53,6 +53,14 @@ interface IconButtonProps {
   /** Pointer-leave handler, paired with {@link IconButtonProps.onPointerEnter}. */
   onPointerLeave?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   /**
+   * Focus handler. With {@link IconButtonProps.onBlur}, `onPointerEnter` and
+   * `onPointerLeave` this lets the button take the props a `Tooltip` supplies to its
+   * trigger (pass `title=""` so the native tooltip does not double the chip).
+   */
+  onFocus?: (e: React.FocusEvent<HTMLButtonElement>) => void;
+  /** Blur handler, paired with {@link IconButtonProps.onFocus}. */
+  onBlur?: (e: React.FocusEvent<HTMLButtonElement>) => void;
+  /**
    * Pointer-down handler, for a button that starts a gesture rather than firing
    * on click — a drag handle. A click still fires `onClick` as usual.
    */
@@ -106,6 +114,8 @@ const IconButton: React.FC<IconButtonProps> = ({
   onPointerLeave,
   onPointerDown,
   onKeyDown,
+  onFocus,
+  onBlur,
   describedBy,
   buttonRef,
   className = '',
@@ -123,6 +133,8 @@ const IconButton: React.FC<IconButtonProps> = ({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      onBlur={onBlur}
       disabled={disabled}
       aria-label={label}
       aria-pressed={active}

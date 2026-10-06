@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import Icon from './Icon';
+import IconButton from './IconButton';
 import Tooltip from './Tooltip';
 
 /** Hover- and focus-triggered label chip for a control that does not name itself. */
@@ -44,14 +45,18 @@ export const Default: Story = {
   render: (args) => (
     <Tooltip {...args}>
       {(trigger) => (
-        <button
-          type="button"
-          aria-label={args.label}
-          className="rounded-md p-2.5 text-neutral-600 transition-colors duration-(--dur-instant) hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-primary"
-          {...trigger}
+        <IconButton
+          label={args.label}
+          title=""
+          variant="subtle"
+          describedBy={trigger['aria-describedby']}
+          onPointerEnter={trigger.onPointerEnter}
+          onPointerLeave={trigger.onPointerLeave}
+          onFocus={trigger.onFocus}
+          onBlur={trigger.onBlur}
         >
           <Icon type="users" size="sm" />
-        </button>
+        </IconButton>
       )}
     </Tooltip>
   ),
@@ -132,14 +137,18 @@ export const InARow: Story = {
       ).map(([label, icon]) => (
         <Tooltip key={label} label={label}>
           {(trigger) => (
-            <button
-              type="button"
-              aria-label={label}
-              className="rounded-md p-2.5 text-neutral-600 transition-colors duration-(--dur-instant) hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-primary"
-              {...trigger}
+            <IconButton
+              label={label}
+              title=""
+              variant="subtle"
+              describedBy={trigger['aria-describedby']}
+              onPointerEnter={trigger.onPointerEnter}
+              onPointerLeave={trigger.onPointerLeave}
+              onFocus={trigger.onFocus}
+              onBlur={trigger.onBlur}
             >
               <Icon type={icon} size="sm" />
-            </button>
+            </IconButton>
           )}
         </Tooltip>
       ))}
