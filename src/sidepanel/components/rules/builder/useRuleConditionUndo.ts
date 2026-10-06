@@ -10,9 +10,9 @@
  * (the explanation is the dialog); a failure shows in it as `danger`; a finished undo
  * closes it, reloads the rules and states the outcome once. Logs nothing.
  */
-import { useCallback, useState } from 'react';
 import type { UndoAction } from '../../../../shared/undoTypes';
-import { useUndoAction, type UndoOutcome } from '../../../hooks/useUndoAction';
+import { useUndoAction } from '../../../hooks/useUndoAction';
+import { useUndoConfirm, type SettledUndoOutcome } from '../../../hooks/useUndoConfirm';
 import type { AlertMessageData } from '../../shared';
 import type { AuditLogUndoModalProps } from '../../AuditLogUndoModal';
 
@@ -37,7 +37,7 @@ export interface RuleConditionUndo {
 }
 
 /** The sentence a settled, non-refused undo leaves behind. */
-function noticeOf(outcome: Exclude<UndoOutcome, { kind: 'drifted' | 'failed' }>): AlertMessageData {
+function noticeOf(outcome: SettledUndoOutcome): AlertMessageData {
   switch (outcome.kind) {
     case 'undone':
       if (outcome.ruleStatus === 'paused') {
@@ -70,54 +70,12 @@ export function useRuleConditionUndo({
   onUndone,
 }: UseRuleConditionUndoOptions): RuleConditionUndo {
   const { undo, undoingActionId } = useUndoAction({ targetTabId });
-  const [pending, setPending] = useState<UndoAction | null>(null);
-  const [drifted, setDrifted] = useState<readonly string[] | undefined>(undefined);
-  const [error, setError] = useState<string | undefined>(undefined);
-  const [notice, setNotice] = useState<AlertMessageData | null>(null);
-
-  const open = useCallback((entry: UndoAction) => {
-    setNotice(null);
-    setDrifted(undefined);
-    setError(undefined);
-    setPending(entry);
-  }, []);
-
-  const close = useCallback(() => {
-    setPending(null);
-    setDrifted(undefined);
-    setError(undefined);
-  }, []);
-
-  const confirm = useCallback(async () => {
-    if (!pending) return;
-    const outcome = await undo(pending);
-    if (outcome.kind === 'drifted') {
-      setError(undefined);
-      setDrifted(outcome.attributeNames);
-      return;
-    }
-    if (outcome.kind === 'failed') {
-      setError(outcome.error);
-      return;
-    }
-    close();
-    setNotice(noticeOf(outcome));
-    if (outcome.kind === 'undone') onUndone();
-  }, [pending, undo, close, onUndone]);
-
-  const dismissNotice = useCallback(() => setNotice(null), []);
-
-  return {
-    open,
-    modal: {
-      action: pending,
-      onClose: close,
-      onConfirm: () => void confirm(),
-      isUndoing: undoingActionId !== null && undoingActionId === pending?.id,
-      drifted,
-      error,
+  return useUndoConfirm({
+    undo,
+    undoingActionId,
+    toNotice: noticeOf,
+    onSettled: (outcome) => {
+      if (outcome.kind === 'undone') onUndone();
     },
-    notice,
-    dismissNotice,
-  };
+  });
 }

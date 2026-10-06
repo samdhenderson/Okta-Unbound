@@ -7,14 +7,13 @@
  * In flow rather than an overlay, as `SearchDropdown` renders its results, so a
  * host with its own scroller never clips it. The field owns focus and points at
  * the active row with `aria-activedescendant`, so rows are never focusable and
- * carry no interactive children; the row chrome is the palette row's
- * (`paletteRowClassName` + `PaletteRowBody`), as the API Explorer's path field
- * uses for the same pattern. A polite status line says how many rows are offered.
+ * carry no interactive children; each row is a shared `ListRow` (`as="li"`,
+ * `role="option"`) with the palette's `PaletteRowBody` for its interior. A polite status line says how many rows are offered.
  */
 import React, { useEffect } from 'react';
 import type { IconType } from '../../shared/Icon';
+import ListRow from '../../shared/ListRow';
 import PaletteRowBody from '../../palette/PaletteRowBody';
-import { paletteRowClassName } from '../../palette/paletteRowStyles';
 import type { Suggestion, SuggestionKind } from '../../../../shared/rules/builder/suggest';
 import { pluralize } from '../../../../shared/utils/plural';
 
@@ -69,17 +68,19 @@ const SuggestionList: React.FC<SuggestionListProps> = ({
         role="listbox"
         aria-label="Suggestions"
         hidden={!expanded}
-        className="mt-1 max-h-60 overflow-y-auto scrollable-list rounded-md border border-neutral-200 bg-white p-1 shadow-sm"
+        className="mt-1 max-h-60 overflow-y-auto scrollable-list rounded-md border border-neutral-200 bg-white p-1 shadow-sm space-y-1"
       >
         {items.map((item, index) => {
           const isCurrent = index === activeIndex;
           return (
-            <li
+            <ListRow
               key={item.id}
-              id={optionId(index)}
+              as="li"
               role="option"
-              aria-selected={isCurrent}
-              className={paletteRowClassName(isCurrent)}
+              id={optionId(index)}
+              ariaSelected={isCurrent}
+              density="compact"
+              state={isCurrent ? 'selected' : 'default'}
               // Pointer-down rather than click: the click lands after the blur that
               // would already have closed the list. Default prevented so focus and
               // the caret stay in the field.
@@ -88,15 +89,17 @@ const SuggestionList: React.FC<SuggestionListProps> = ({
                 accept(index);
               }}
             >
-              <PaletteRowBody
-                icon={KIND_ICON[item.kind]}
-                label={item.label}
-                mono={item.kind === 'attribute'}
-                secondary={item.kind === 'attribute' ? item.title : item.detail}
-                trailing={item.kind === 'attribute' ? item.detail : undefined}
-                isCurrent={isCurrent}
-              />
-            </li>
+              <div className="flex items-center gap-(--sp-inline) text-sm">
+                <PaletteRowBody
+                  icon={KIND_ICON[item.kind]}
+                  label={item.label}
+                  mono={item.kind === 'attribute'}
+                  secondary={item.kind === 'attribute' ? item.title : item.detail}
+                  trailing={item.kind === 'attribute' ? item.detail : undefined}
+                  isCurrent={isCurrent}
+                />
+              </div>
+            </ListRow>
           );
         })}
       </ul>

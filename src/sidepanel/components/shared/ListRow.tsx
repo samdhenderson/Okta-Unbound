@@ -200,6 +200,24 @@ export interface ListRowProps {
   /** Selected state for a row whose {@link ListRowProps.role} takes one. */
   ariaChecked?: boolean;
   /**
+   * `aria-selected` for a `role="option"` row in a listbox. Pair it with
+   * {@link ListRowProps.id}, which the field's `aria-activedescendant` names.
+   */
+  ariaSelected?: boolean;
+  /**
+   * The row's `id`, for an option the owning field points at with
+   * `aria-activedescendant`.
+   */
+  id?: string;
+  /**
+   * Pointer-down handler that receives the event, so it can call
+   * `preventDefault()` and keep focus in the field that owns the listbox — the
+   * click lands after the blur that would already have closed the list. It is
+   * the mouse event, not a pointer event, because only `mousedown`'s default
+   * action moves focus. Does not make the row interactive.
+   */
+  onMouseDown?: React.MouseEventHandler<HTMLElement>;
+  /**
    * Toggle state for an `as="button"` row the reader can press and press again
    * to undo. Pair it with {@link ListRowProps.state} for the paint.
    */
@@ -239,6 +257,9 @@ const ListRow: React.FC<ListRowProps> = ({
   role,
   tabIndex,
   ariaChecked,
+  ariaSelected,
+  id,
+  onMouseDown,
   ariaPressed,
   title,
   describedBy,
@@ -293,6 +314,9 @@ const ListRow: React.FC<ListRowProps> = ({
     role,
     tabIndex,
     'aria-checked': ariaChecked,
+    'aria-selected': ariaSelected,
+    id,
+    onMouseDown,
     'aria-pressed': ariaPressed,
     'aria-describedby': describedBy,
     'data-testid': testId,

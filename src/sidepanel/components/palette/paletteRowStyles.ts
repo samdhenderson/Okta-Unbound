@@ -4,7 +4,7 @@
  * component file so both consumers can import it without tripping Fast Refresh's
  * one-kind-of-export rule.
  *
- * Its one consumer is the API Explorer's path field (`PathCombobox`), whose
+ * Its consumers are the API Explorer's path field (`PathCombobox`) and the Ask slot field, whose
  * suggestions are `<li role="option">` inside a listbox. The element is the
  * caller's; the appearance is here, beside the row interior in `PaletteRowBody`.
  */

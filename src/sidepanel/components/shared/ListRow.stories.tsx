@@ -267,3 +267,50 @@ export const Tones: Story = {
     await expect(canvas.getByText('Contractors')).toBeInTheDocument();
   },
 };
+
+/**
+ * Rows as the options of a listbox: `as="li"` with `role="option"`, the active one
+ * `aria-selected` and addressed by `id` (what a field's `aria-activedescendant`
+ * names). `onMouseDown` cancels the default so a pointer press leaves focus in the
+ * field that owns the list.
+ */
+export const AsListboxOptions: Story = {
+  args: { onMouseDown: fn() },
+  render: (args) => (
+    <ul role="listbox" aria-label="Suggestions" className="space-y-1">
+      <ListRow
+        as="li"
+        role="option"
+        density="compact"
+        id="suggestion-0"
+        state="selected"
+        ariaSelected
+        onMouseDown={args.onMouseDown}
+      >
+        user.department
+      </ListRow>
+      <ListRow
+        as="li"
+        role="option"
+        density="compact"
+        id="suggestion-1"
+        ariaSelected={false}
+        onMouseDown={args.onMouseDown}
+      >
+        user.title
+      </ListRow>
+    </ul>
+  ),
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const options = canvas.getAllByRole('option');
+    await expect(options).toHaveLength(2);
+    await expect(canvas.getByRole('option', { selected: true })).toHaveAttribute(
+      'id',
+      'suggestion-0',
+    );
+    await expect(options[1]).toHaveAttribute('aria-selected', 'false');
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: options[1] });
+    await expect(args.onMouseDown).toHaveBeenCalledTimes(1);
+  },
+};

@@ -18,6 +18,7 @@ import { clearUndoHistory, getUndoHistory } from '../../shared/undoManager';
 import type { RequestLogEntry } from '../../shared/requestLogTypes';
 import { clearRequestLog, getRequestLog } from '../../shared/requestLog';
 import { useUndoAction } from '../hooks/useUndoAction';
+import { useUndoConfirm, type SettledUndoOutcome } from '../hooks/useUndoConfirm';
 import AuditLogRow from './AuditLogRow';
 import AuditLogUndoModal from './AuditLogUndoModal';
 import RequestLogRow from './RequestLogRow';
@@ -43,8 +44,41 @@ export interface AuditLogViewerProps {
   isActive?: boolean;
 }
 
-/** Feedback about an undo that has already resolved, shown above the list. */
-type Notice = AlertMessageData | null;
+/**
+ * The sentence a settled undo leaves above the list.
+ *
+ * The unit comes from the outcome, not from this sentence: a single-user undo
+ * restores attributes on one person, a bulk undo restores one attribute on many
+ * people, and "Restored 12 attributes" over twelve people is simply wrong
+ * (`docs/claims.md`).
+ */
+function noticeOf(outcome: SettledUndoOutcome): AlertMessageData {
+  if (outcome.kind !== 'undone') {
+    return {
+      type: 'info',
+      text:
+        outcome.kind === 'already-undone'
+          ? 'This action has already been undone. Nothing was written.'
+          : outcome.reason,
+    };
+  }
+  const noun = `${outcome.unit}${outcome.restored === 1 ? '' : 's'}`;
+  // A rule-target undo that saved the groups but did not end with the rule
+  // running as it was found says so: the groups are back, the rule is not.
+  const ruleNote =
+    outcome.ruleStatus === 'paused'
+      ? ' Resuming the rule was rejected, so it is paused and adds no one until it is resumed.'
+      : outcome.ruleStatus === 'unknown'
+        ? ' Resuming the rule was not confirmed. Reload the rule to check whether it is active.'
+        : '';
+  return {
+    type: outcome.ruleStatus === undefined ? 'success' : 'warning',
+    text:
+      outcome.skipped > 0
+        ? `Restored ${outcome.restored} ${noun}; ${outcome.skipped} had no captured previous value and were left unchanged.${ruleNote}`
+        : `Restored ${outcome.restored} ${noun}.${ruleNote}`,
+  };
+}
 
 /**
  * The recorded action history: an expandable list, a confirm-gated Clear
@@ -57,11 +91,7 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
   const [requestEntries, setRequestEntries] = useState<RequestLogEntry[]>([]);
   const [verbose, setVerbose] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [pendingUndo, setPendingUndo] = useState<UndoAction | null>(null);
-  const [drifted, setDrifted] = useState<readonly string[] | undefined>(undefined);
-  const [undoError, setUndoError] = useState<string | undefined>(undefined);
   const [isClearOpen, setIsClearOpen] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
 
   const { undo, undoingActionId, undoability } = useUndoAction({ targetTabId });
 
@@ -70,6 +100,18 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
     setActions(history.actions);
     setRequestEntries(requestLog.entries);
   }, []);
+
+  const {
+    open: openUndo,
+    modal: undoModal,
+    notice,
+    dismissNotice,
+  } = useUndoConfirm({
+    undo,
+    undoingActionId,
+    toNotice: noticeOf,
+    onSettled: () => void refresh(),
+  });
 
   // One effect for both the read and the subscription: a tab that is not listening
   // must re-read when it becomes active. Both storage keys are watched regardless of
@@ -98,77 +140,14 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
     return items.sort((a, b) => b.timestamp - a.timestamp);
   }, [actions, requestEntries, verbose]);
 
-  const openUndo = useCallback((action: UndoAction) => {
-    setNotice(null);
-    setDrifted(undefined);
-    setUndoError(undefined);
-    setPendingUndo(action);
-  }, []);
-
-  const closeUndo = useCallback(() => {
-    setPendingUndo(null);
-    setDrifted(undefined);
-    setUndoError(undefined);
-  }, []);
-
-  const confirmUndo = useCallback(async () => {
-    if (!pendingUndo) return;
-    const outcome = await undo(pendingUndo);
-
-    // A refusal is not an error the admin caused, so only `failed` is `danger`.
-    // Drift keeps the dialog open, because the explanation *is* the dialog.
-    if (outcome.kind === 'drifted') {
-      setUndoError(undefined);
-      setDrifted(outcome.attributeNames);
-      return;
-    }
-    if (outcome.kind === 'failed') {
-      setUndoError(outcome.error);
-      return;
-    }
-
-    closeUndo();
-    if (outcome.kind === 'undone') {
-      // The unit comes from the outcome, not from this sentence: a single-user
-      // undo restores attributes on one person, a bulk undo restores one
-      // attribute on many people, and "Restored 12 attributes" over twelve
-      // people is simply wrong (`docs/claims.md`).
-      const noun = `${outcome.unit}${outcome.restored === 1 ? '' : 's'}`;
-      // A rule-target undo that saved the groups but did not end with the rule
-      // running as it was found says so: the groups are back, the rule is not.
-      const ruleNote =
-        outcome.ruleStatus === 'paused'
-          ? ' Resuming the rule was rejected, so it is paused and adds no one until it is resumed.'
-          : outcome.ruleStatus === 'unknown'
-            ? ' Resuming the rule was not confirmed. Reload the rule to check whether it is active.'
-            : '';
-      setNotice({
-        type: outcome.ruleStatus === undefined ? 'success' : 'warning',
-        text:
-          outcome.skipped > 0
-            ? `Restored ${outcome.restored} ${noun}; ${outcome.skipped} had no captured previous value and were left unchanged.${ruleNote}`
-            : `Restored ${outcome.restored} ${noun}.${ruleNote}`,
-      });
-    } else {
-      setNotice({
-        type: 'info',
-        text:
-          outcome.kind === 'already-undone'
-            ? 'This action has already been undone. Nothing was written.'
-            : outcome.reason,
-      });
-    }
-    refresh();
-  }, [closeUndo, pendingUndo, refresh, undo]);
-
   const confirmClear = useCallback(async () => {
     await Promise.all([clearUndoHistory(), clearRequestLog()]);
     setActions([]);
     setRequestEntries([]);
     setExpandedId(null);
-    setNotice(null);
+    dismissNotice();
     setIsClearOpen(false);
-  }, []);
+  }, [dismissNotice]);
 
   const historyCountLabel =
     verbose && requestEntries.length > 0
@@ -177,7 +156,7 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
 
   return (
     <div className="space-y-(--sp-rung)">
-      {notice && <AlertMessage message={notice} onDismiss={() => setNotice(null)} />}
+      {notice && <AlertMessage message={notice} onDismiss={dismissNotice} />}
 
       <Checkbox
         checked={verbose}
@@ -234,14 +213,7 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
         </>
       )}
 
-      <AuditLogUndoModal
-        action={pendingUndo}
-        onClose={closeUndo}
-        onConfirm={confirmUndo}
-        isUndoing={undoingActionId !== null && undoingActionId === pendingUndo?.id}
-        drifted={drifted}
-        error={undoError}
-      />
+      <AuditLogUndoModal {...undoModal} />
 
       <Modal
         isOpen={isClearOpen}
