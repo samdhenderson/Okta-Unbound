@@ -37,8 +37,8 @@ offered, the rest left out counted by reason), then the move's `VerbRunner` conf
 which computes the `ActionDescriptor[]`, owns whatever local state a tier needs, and
 hands both to the shared strip. `UserActionBar` is the reference shape: entity plus
 one callback per verb in, descriptors and tier contents out, and no disclosure
-button of its own. `GroupActionBar`, `RuleActionBar`, `GroupsListActionBar` and
-`RulesListActionBar` follow it.
+button of its own. `GroupActionBar`, `RuleActionBar`, `RuleBuilderActionBar`,
+`GroupsListActionBar` and `RulesListActionBar` follow it.
 
 This holds at one action exactly as it holds at five. A one-action page is the one
 most likely to grow a second verb, and the wrapper is where that verb goes — an

@@ -19,7 +19,8 @@
  *
  * Carries the shared `.press` class plus `active:brightness-90` for a third,
  * darker background step beyond hover, and a focus ring matching
- * `Button`/`IconButton`.
+ * `Button`/`IconButton`. Active and inactive both carry a 1px border, so a pill
+ * keeps one height (30px, an `sm` `Input`'s) whichever state it is in.
  */
 import React, { useId } from 'react';
 
@@ -73,7 +74,7 @@ const FilterPill: React.FC<FilterPillProps> = ({
         aria-disabled={unavailable || undefined}
         aria-describedby={unavailable ? reasonId : undefined}
         className={`px-2.5 py-1.5 rounded-md text-xs font-medium press active:brightness-90 focus:outline-2 focus:outline-offset-2 focus:outline-primary disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${
-          active ? 'bg-primary text-white' : inactiveClassName
+          active ? 'bg-primary text-white border border-primary' : inactiveClassName
         }`}
       >
         {children}

@@ -194,6 +194,13 @@ export interface FetchAllPagesOptions<T> {
   context?: string;
   /** Error message thrown for a failed page whose response carries no `error`. */
   errorMessage?: string;
+  /**
+   * `false` keeps no page once {@link onPage} has seen it, and the walk returns
+   * `[]`. For a caller that reduces each page as it lands (the rule builder's
+   * group-scoped preview), so a long walk never holds every validated row at
+   * once. Defaults to `true`.
+   */
+  accumulate?: boolean;
 }
 
 /**
@@ -219,9 +226,11 @@ export async function fetchAllPages<T = unknown>(
 ): Promise<T[]> {
   const { onPage, onBeforePage, onCursor, schema, maxPages, errorMessage, preserveParams } =
     options;
+  const accumulate = options.accumulate ?? true;
   const paramSource = options.paramSource ?? firstUrl;
   const context = options.context ?? firstUrl.split('?')[0];
   const all: T[] = [];
+  let seen = 0;
   let url: string | null = firstUrl;
   let pageCount = 0;
 
@@ -241,8 +250,9 @@ export async function fetchAllPages<T = unknown>(
     const items: T[] = schema
       ? parseOktaList(schema, response.data, context)
       : ((Array.isArray(response.data) ? response.data : []) as T[]);
-    all.push(...items);
-    onPage?.(items, all.length);
+    seen += items.length;
+    if (accumulate) all.push(...items);
+    onPage?.(items, seen);
 
     if (maxPages !== undefined && pageCount >= maxPages) {
       // A capped walk stopped early by choice, not by exhaustion. Report no

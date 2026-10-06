@@ -74,6 +74,8 @@ export const BLOCK_SENTENCE: Record<BlockReason, string> = {
   'name-empty': 'A rule needs a name.',
   'name-too-long': 'Okta allows 50 characters in a rule name.',
   'name-taken': 'Another rule already has this name.',
+  'expression-empty': 'A rule needs a condition.',
+  'expression-unparseable': 'Unbound can’t parse this condition, so it wasn’t sent to Okta.',
 };
 
 /**

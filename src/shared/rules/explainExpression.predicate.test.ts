@@ -8,11 +8,8 @@
  * never an approximate one (`docs/claims.md`).
  */
 import { describe, it, expect } from 'vitest';
-import {
-  explainRuleExpression,
-  type LeafClauseNode,
-  type LeafPredicate,
-} from './explainExpression';
+import { explainRuleExpression, type LeafClauseNode } from './explainExpression';
+import type { LeafPredicate } from './clauseShape';
 import type { OktaUser } from '../types';
 import type { RuleGroupContext } from '../ruleEvaluator';
 
@@ -75,7 +72,10 @@ describe('explainRuleExpression — leaf predicates', () => {
       predicateOf('String.toLowerCase(String.removeSpaces(user.department)) == "sales"'),
     ).toEqual({
       form: 'compare',
-      subject: { path: 'user.department', transforms: ['removeSpaces', 'toLowerCase'] },
+      subject: {
+        path: 'user.department',
+        transforms: [{ fn: 'removeSpaces' }, { fn: 'toLowerCase' }],
+      },
       operator: 'eq',
       operand: 'sales',
     });
@@ -88,7 +88,46 @@ describe('explainRuleExpression — leaf predicates', () => {
     ['Arrays.toCsvString(user.department) == "a,b"', 'toCsvString'],
   ])('recognises the transform in %s', (expression, transform) => {
     expect(predicateOf(expression)).toMatchObject({
-      subject: { path: 'user.department', transforms: [transform] },
+      subject: { path: 'user.department', transforms: [{ fn: transform }] },
+    });
+  });
+
+  it.each([
+    ['String.substringAfter(user.login, "@") == "example.com"', 'substringAfter', '@'],
+    ['String.substringBefore(user.login, "@") == "ada"', 'substringBefore', '@'],
+  ])('recognises the literal-separator transform in %s', (expression, fn, separator) => {
+    expect(predicateOf(expression)).toEqual({
+      form: 'compare',
+      subject: { path: 'user.login', transforms: [{ fn, separator }] },
+      operator: 'eq',
+      operand: expect.any(String),
+    });
+  });
+
+  it('orders a separator transform among the others innermost first', () => {
+    expect(
+      predicateOf('String.toLowerCase(String.substringAfter(user.login, "@")) == "example.com"'),
+    ).toMatchObject({
+      subject: {
+        path: 'user.login',
+        transforms: [{ fn: 'substringAfter', separator: '@' }, { fn: 'toLowerCase' }],
+      },
+    });
+  });
+
+  it('leaves the verdict of a separator clause to the evaluator', () => {
+    const found = explainRuleExpression(
+      'String.substringAfter(user.login, "@") == "example.com"',
+      user,
+    );
+    expect(found.tree).toMatchObject({ node: 'leaf', status: 'pass' });
+
+    // Separator absent: the evaluator resolves nothing, and describing the clause
+    // does not change that.
+    const absent = explainRuleExpression('String.substringAfter(user.login, "#") == "x"', user);
+    expect(absent.tree).toMatchObject({ node: 'leaf', status: 'not-evaluated' });
+    expect((absent.tree as LeafClauseNode).predicate).toMatchObject({
+      subject: { transforms: [{ fn: 'substringAfter', separator: '#' }] },
     });
   });
 
@@ -203,6 +242,9 @@ describe('explainRuleExpression — leaf predicates', () => {
     ['String.stringContains(user.login, user.department)', 'a non-literal operand'],
     ['Arrays.contains(user.groups, user.department)', 'a non-literal array operand'],
     ['String.toLowerCase(user.department)', 'a transform standing as a whole clause'],
+    ['String.substringAfter(user.login, user.department) == "x"', 'a non-literal separator'],
+    ['String.substringBefore(user.login, 1) == "x"', 'a non-string separator'],
+    ['String.substringAfter(user.login) == "x"', 'a separator transform missing its separator'],
   ])('describes nothing for %s (%s)', (expression) => {
     expect(predicateOf(expression)).toBeUndefined();
   });

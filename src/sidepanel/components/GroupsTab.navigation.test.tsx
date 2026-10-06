@@ -385,26 +385,6 @@ describe('GroupsTab sub-navigation', () => {
     expect(onGroupSelected).toHaveBeenCalled();
   });
 
-  it('arrives on the Rules pane with the create dialog open on a drafted expression', async () => {
-    seedCache([cachedGroup()]);
-    render(
-      <GroupsTab
-        targetTabId={1}
-        oktaOrigin={ORIGIN}
-        selectedGroupId="g1"
-        selectedGroupPane="rules"
-        selectedGroupDraftRule={'user.department=="Engineering"'}
-        onGroupSelected={vi.fn()}
-      />,
-    );
-    await act(async () => {});
-
-    const detail = within(await screen.findByTestId('group-detail-view'));
-    expect(detail.getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true');
-    const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getByDisplayValue('user.department=="Engineering"')).toBeInTheDocument();
-  });
-
   it('shows the group id, dates and push state in the detail view', async () => {
     const uev = userEvent.setup();
     await renderCached([

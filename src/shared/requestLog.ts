@@ -12,7 +12,10 @@
  * {@link MAX_REQUEST_LOG_SIZE}; one batch occupies one slot regardless of size.
  *
  * Endpoint strings are redacted with `shared/utils/redact` before reaching
- * storage, because an admin-typed query string can carry PII. A GET coalesced
+ * storage, because an admin-typed query string can carry PII. Redaction is
+ * pattern-based and never URL-decodes, so a request whose query is wholly
+ * admin-typed (the rule preview's user search) is scheduled with
+ * `logQuery: false` and recorded by its path alone ({@link WITHHELD_QUERY}). A GET coalesced
  * onto an in-flight identical GET is not separately recorded; only the leader
  * that hit the network is.
  */
@@ -47,12 +50,26 @@ const FALLBACK_REASON = 'Unlabeled request';
  */
 const MAX_REASON_LENGTH = 80;
 
+/** What replaces the query string of a request scheduled with `logQuery: false`. */
+export const WITHHELD_QUERY = '?<withheld>';
+
+/** `endpoint` with any query string replaced by {@link WITHHELD_QUERY}; unchanged without one. */
+function withholdQuery(endpoint: string): string {
+  const queryStart = endpoint.indexOf('?');
+  return queryStart === -1 ? endpoint : endpoint.slice(0, queryStart) + WITHHELD_QUERY;
+}
+
 /** One request's settle-time facts, as seen by the scheduler. */
 export interface SettledRequest {
   /** Caller-supplied "why". Falls back to a generic label when absent. */
   reason?: string;
   method: string;
   endpoint: string;
+  /**
+   * `false` records {@link endpoint} by its path alone, the query replaced with
+   * {@link WITHHELD_QUERY}. Absent (or `true`) records it whole, redacted.
+   */
+  logQuery?: boolean;
   /** When the request was first scheduled (not this attempt's start). */
   timestamp: number;
   /** Wall-clock time from scheduling to this settle, including any retries. */
@@ -81,7 +98,9 @@ const pending = new Map<string, PendingBatch>();
  */
 export function recordRequest(request: SettledRequest): void {
   const reason = (request.reason?.trim() || FALLBACK_REASON).slice(0, MAX_REASON_LENGTH);
-  const redactedEndpoint = redactJson(request.endpoint).data as string;
+  const loggedEndpoint =
+    request.logQuery === false ? withholdQuery(request.endpoint) : request.endpoint;
+  const redactedEndpoint = redactJson(loggedEndpoint).data as string;
 
   let batch = pending.get(reason);
   if (!batch) {

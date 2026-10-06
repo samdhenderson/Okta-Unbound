@@ -15,13 +15,15 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
-import { z } from 'zod';
 import { useOwedLoad } from './useOwedLoad';
 import { useOktaApi } from './useOktaApi';
+import { readGroupAdminRoles, type RoleGrant } from './groupAdminRoles';
 import { fetchAllPages, OKTA_PAGE_SIZE } from '../../shared/utils/oktaPagination';
 import { oktaAppListItemSchema } from '../../shared/schemas/okta';
 import { createLogger } from '../../shared/utils/logger';
 import type { SourceStatus } from './useGroupSource';
+
+export type { RoleGrant } from './groupAdminRoles';
 
 const log = createLogger('useGroupAccessGrants');
 
@@ -56,20 +58,6 @@ export interface AppGrant {
 }
 
 /**
- * One admin role granted to every member of this group.
- *
- * Carries no resource scope: `GET /api/v1/groups/{id}/roles` reports the role
- * type but not which apps or groups it applies to. Render this as "a role is
- * granted", never as a fully-resolved permission.
- */
-export interface RoleGrant {
-  /** Okta role assignment id. Not a navigable entity — roles have no detail view. */
-  id: string;
-  /** Role type label (e.g. "Application Administrator"). */
-  label: string;
-}
-
-/**
  * Whether the admin-roles read could be completed.
  *
  * - `'loading'` — the request is in flight.
@@ -79,18 +67,6 @@ export interface RoleGrant {
  *   which is **not** the same claim as `'available'` with an empty list.
  */
 export type RolesReadStatus = 'loading' | 'available' | 'unavailable';
-
-/**
- * Lenient row schema for `GET /api/v1/groups/{id}/roles`: only `id` is
- * required, and unknown fields pass through.
- */
-const oktaGroupRoleRowSchema = z
-  .object({
-    id: z.string(),
-    label: z.string().optional(),
-    type: z.string().optional(),
-  })
-  .passthrough();
 
 /** Return shape of {@link useGroupAccessGrants}. */
 export interface UseGroupAccessGrantsReturn {
@@ -132,11 +108,6 @@ function toAppGrant(app: {
     signOnMode: app.signOnMode,
     lastUpdated: lastUpdated && !Number.isNaN(lastUpdated.getTime()) ? lastUpdated : undefined,
   };
-}
-
-/** Reduce a validated role row to what the view renders. */
-function toRoleGrant(role: { id: string; label?: string; type?: string }): RoleGrant {
-  return { id: role.id, label: role.label ?? role.type ?? 'Admin role' };
 }
 
 /**
@@ -216,17 +187,10 @@ export function useGroupAccessGrants(
         setAppsStatus('error');
       });
 
-    fetchAllPages(
-      (url) => makeApiRequest(url, { reason: 'Load group admin roles' }),
-      `/api/v1/groups/${encodeURIComponent(groupId)}/roles`,
-      {
-        schema: oktaGroupRoleRowSchema,
-        context: 'GET /api/v1/groups/{id}/roles',
-      },
-    )
+    readGroupAdminRoles(makeApiRequest, groupId, 'Load group admin roles')
       .then((items) => {
         if (runId !== runIdRef.current) return;
-        setRoles(items.map(toRoleGrant));
+        setRoles(items);
         setRolesStatus('available');
       })
       .catch((err) => {

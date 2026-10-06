@@ -164,3 +164,87 @@ export const MergeOpened: Story = {
     await expect(within(dialog).getByRole('region', { name: 'Retiring 1 rule' })).toBeVisible();
   },
 };
+
+/** The reader body's scene with this heading, for plays that poke one builder frame. */
+const sceneNamed = (canvasElement: HTMLElement, title: string) =>
+  within(readerCanvas(canvasElement).getByRole('region', { name: title }));
+
+/** The text editor's current value. */
+const editorText = (scene: ReturnType<typeof within>): string =>
+  (scene.getByRole('textbox', { name: 'Condition expression' }) as HTMLTextAreaElement).value;
+
+/**
+ * The new rule's strip follows the panel's own save gate: Create is not offered
+ * until the draft has a name, and typing one brings it onto the strip.
+ */
+export const BuilderCreateOffered: Story = {
+  play: async ({ canvasElement }) => {
+    const scene = sceneNamed(canvasElement, 'The Rule Builder');
+    await expect(scene.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
+    await userEvent.type(scene.getByRole('textbox', { name: 'Name' }), 'On-call engineers');
+    await expect(scene.getByRole('button', { name: 'Create' })).toBeVisible();
+  },
+};
+
+/** Visual and Text are one text: switching to Text shows the conditional block exactly as written. */
+export const BuilderModeSwitched: Story = {
+  play: async ({ canvasElement }) => {
+    const scene = sceneNamed(canvasElement, 'Visual and Text');
+    await expect(scene.getByRole('listitem', { name: /^If, then, otherwise:/ })).toBeVisible();
+    // Scoped to the mode switch: every text slot's kind choice also has a Text pill.
+    await userEvent.click(
+      within(scene.getByRole('tablist', { name: 'Condition editor mode' })).getByRole('tab', {
+        name: 'Text',
+      }),
+    );
+    await expect(editorText(scene)).toContain(
+      '(user.countryCode == "US" ? user.state == "WA" : true)',
+    );
+  },
+};
+
+/** A block edit is one step of the draft's history: Cmd+Z returns the text, Shift+Cmd+Z brings it back. */
+export const BuilderEditUndone: Story = {
+  play: async ({ canvasElement }) => {
+    const scene = sceneNamed(canvasElement, 'Visual and Text');
+    // The row's name follows its text, so it is found by its attribute.
+    const operator = () =>
+      within(scene.getByRole('listitem', { name: /^Condition: user\.department / })).getByRole(
+        'combobox',
+        { name: 'Operator' },
+      );
+    await expect(operator()).toHaveValue('is');
+    await userEvent.selectOptions(operator(), 'isNot');
+    await expect(operator()).toHaveValue('isNot');
+    await userEvent.keyboard('{Meta>}z{/Meta}');
+    await expect(operator()).toHaveValue('is');
+    await userEvent.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}');
+    await expect(operator()).toHaveValue('isNot');
+  },
+};
+
+/** A lint fix is one edit: pinning the name match rewrites the clause to the groups' ids. */
+export const BuilderLintFixed: Story = {
+  play: async ({ canvasElement }) => {
+    const scene = sceneNamed(canvasElement, 'Lint');
+    await userEvent.click(scene.getByRole('button', { name: 'Pin to these 3 groups' }));
+    await expect(editorText(scene)).toContain('isMemberOfAnyGroup(');
+    scene.getByRole('textbox', { name: 'Condition expression' }).focus();
+    await userEvent.keyboard('{Meta>}z{/Meta}');
+    await expect(editorText(scene)).not.toContain('isMemberOfAnyGroup(');
+  },
+};
+
+/** The pinned check follows the person picked: Priya's misspelt department fails the rule. */
+export const BuilderPinnedSwitched: Story = {
+  play: async ({ canvasElement }) => {
+    const scene = sceneNamed(canvasElement, 'Preview');
+    await expect(scene.getAllByText('Rule matches this user').length).toBeGreaterThan(0);
+    await userEvent.click(scene.getByRole('button', { name: 'Priya' }));
+    await expect(scene.getByRole('button', { name: 'Priya' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(scene.getAllByText('Rule does not match').length).toBeGreaterThan(0);
+  },
+};

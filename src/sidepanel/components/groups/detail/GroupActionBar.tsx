@@ -48,8 +48,9 @@
  * **Create feeding rule** lives in `expansion` because it ships a line of prose
  * beside it and a descriptor carries no JSX. A rule grants memberships as it
  * matches, and deleting it afterwards leaves every membership it made in place;
- * that consequence is stated next to the control, not only in the dialog. The
- * confirm itself belongs to {@link CreateFeedingRuleModal}.
+ * that consequence is stated next to the control, not only at the confirm. The
+ * control hands off to the Rules tab's builder on a new rule targeting this group,
+ * whose **Create** confirms the write; with no builder route the block is omitted.
  *
  * The tier's open state is left to `ActionBar`, which owns every disclosure
  * mechanic; this component only decides what sits on each side of it.
@@ -118,10 +119,11 @@ export interface GroupActionBarProps {
    */
   onSetProfileAttribute?: () => void;
   /**
-   * Opens the create-feeding-rule confirm dialog. The verb lives behind
-   * **More**, because a rule's grants outlive the rule.
+   * Opens the Rules tab's builder on a new rule targeting this group. The verb
+   * lives behind **More**, because a rule's grants outlive the rule. Without it
+   * the *Automated intake* block is omitted rather than shipped dead.
    */
-  onCreateFeedingRule: () => void;
+  onCreateFeedingRule?: () => void;
   /**
    * Pin the strip below the header while the page scrolls under it. Defaults to
    * `true`; pass `false` in a story, where there is nothing to scroll.
@@ -146,7 +148,7 @@ export interface GroupActionBarProps {
  *   onRemoveDeprovisioned={removeDeprovisioned.run}
  *   isRemoving={removeDeprovisioned.isRemoving}
  *   removeError={removeDeprovisioned.error}
- *   onCreateFeedingRule={createFeedingRule.open}
+ *   onCreateFeedingRule={createFeedingRule}
  * />
  * ```
  */
@@ -269,50 +271,54 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
         actions={actions}
         expansion={
           /* The tier — mounted whether or not it is open, held `inert` by
-             `ActionBar` while closed. */
-          <div className="space-y-(--sp-rung)">
-            {/* First, because the strip renders overflow descriptors before
+             `ActionBar` while closed. Absent when it would hold nothing. */
+          canSetProfileAttribute || onCreateFeedingRule ? (
+            <div className="space-y-(--sp-rung)">
+              {/* First, because the strip renders overflow descriptors before
                 `expansion` — so this lands directly under its own button. */}
-            {canSetProfileAttribute && (
-              <div className="space-y-(--sp-field)">
-                <div className="flex items-center justify-between gap-2">
-                  <Eyebrow>Filtered cohort</Eyebrow>
-                  <span className="text-xs text-neutral-600">Asks what to set</span>
+              {canSetProfileAttribute && (
+                <div className="space-y-(--sp-field)">
+                  <div className="flex items-center justify-between gap-2">
+                    <Eyebrow>Filtered cohort</Eyebrow>
+                    <span className="text-xs text-neutral-600">Asks what to set</span>
+                  </div>
+                  <span className="block text-xs text-neutral-600">
+                    Acts on the members matching the Members tab’s search and filters, not on the
+                    selected users. Previous values are recorded for up to{' '}
+                    {MAX_CAPTURED_COHORT.toLocaleString()}, so a larger cohort is refused whole.
+                  </span>
                 </div>
-                <span className="block text-xs text-neutral-600">
-                  Acts on the members matching the Members tab’s search and filters, not on the
-                  selected users. Previous values are recorded for up to{' '}
-                  {MAX_CAPTURED_COHORT.toLocaleString()}, so a larger cohort is refused whole.
-                </span>
-              </div>
-            )}
-            <div className="space-y-(--sp-field)">
-              <div className="flex items-center justify-between gap-2">
-                <Eyebrow>Automated intake</Eyebrow>
-                <span className="text-xs text-neutral-600">Asks to confirm</span>
-              </div>
-              {/* The consequence beside the control, not only inside the dialog. */}
-              <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
-                <span className="text-xs text-danger-text">
-                  Memberships a rule grants outlive the rule
-                </span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="plus"
-                  onClick={onCreateFeedingRule}
-                  disabled={targetTabId === null}
-                  title={
-                    targetTabId === null
-                      ? 'Connect an Okta tab to create a rule'
-                      : 'Create a rule that assigns users to this group'
-                  }
-                >
-                  Create feeding rule
-                </Button>
-              </div>
+              )}
+              {onCreateFeedingRule && (
+                <div className="space-y-(--sp-field)">
+                  <div className="flex items-center justify-between gap-2">
+                    <Eyebrow>Automated intake</Eyebrow>
+                    <span className="text-xs text-neutral-600">Asks to confirm</span>
+                  </div>
+                  {/* The consequence beside the control, not only inside the dialog. */}
+                  <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
+                    <span className="text-xs text-danger-text">
+                      Memberships a rule grants outlive the rule
+                    </span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon="plus"
+                      onClick={onCreateFeedingRule}
+                      disabled={targetTabId === null}
+                      title={
+                        targetTabId === null
+                          ? 'Connect an Okta tab to create a rule'
+                          : 'Draft a rule that assigns users to this group, in the rule builder'
+                      }
+                    >
+                      Create feeding rule
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
+          ) : undefined
         }
       />
 

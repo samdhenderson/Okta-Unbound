@@ -35,6 +35,7 @@ export type IconType =
   | 'trash'
   | 'pencil'
   | 'grip'
+  | 'more'
   | 'eye'
   | 'eye-off'
   | 'plus'
@@ -269,6 +270,17 @@ const Icon: React.FC<IconProps> = ({ type, className = '', size = 'md', label })
           strokeLinejoin="round"
           strokeWidth={2}
           d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"
+        />
+      </svg>
+    ),
+    // Horizontal ellipsis: the trigger of an overflow (⋯) menu.
+    more: (
+      <svg className={baseClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={3}
+          d="M6 12h.01M12 12h.01M18 12h.01"
         />
       </svg>
     ),

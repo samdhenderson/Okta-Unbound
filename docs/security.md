@@ -133,10 +133,12 @@ All controls below are in [`background/index.ts`](../src/background/index.ts) un
   beginning with a single `/` (rejects absolute and protocol-relative `//` URLs), an
   integer `tabId`, and — when present — a method in `{GET, POST, PUT, PATCH, DELETE}`, a
   priority in `{interactive, high, normal, low}`, and a `reason` that is a string no longer
-  than `MAX_REASON_LENGTH` (80). The `reason` is the verbose request log's "why" and is
+  than `MAX_REASON_LENGTH` (80), and a `logQuery` that is a boolean (anything else is
+  rejected, never coerced). The `reason` is the verbose request log's "why" and is
   persisted, so bounding it here bounds what a malformed caller can put in storage; the
   same cap is re-applied inside `shared/requestLog.ts` because background-internal callers
-  never pass through this handler.
+  never pass through this handler. `logQuery: false` only ever narrows what the request
+  log stores (see the request-log bullet below); it changes nothing about the fetch.
 - **`updateOperationPlan` is advisory, and validated anyway.** `isValidPlanUpdate` caps the
   plan id (64), the plan name (80) and the leg count (16), and holds every leg `endpoint`
   to the same same-origin single-`/` shape a real request must satisfy. The ledger cannot
@@ -374,8 +376,13 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   profile-update entries carry the **prior and new values** of the attributes a write
   touched — bounded inside that same module at `MAX_CAPTURED_ATTRIBUTES` (25) and
   `MAX_CAPTURED_VALUE_CHARS` (1024), with an over-cap value **omitted entirely rather
-  than truncated** (a prefix is still PII with none of the restore utility). Unlike the
-  audit trail it has **no time-based retention** — the 50-entry cap is the only bound;
+  than truncated** (a prefix is still PII with none of the restore utility). Its
+  `UPDATE_RULE_CONDITION` entries carry a rule's name, target group ids and full match
+  expression before and after the edit
+  ([`shared/undoTypes.ts`](../src/shared/undoTypes.ts)); the audit trail's
+  `update_rule_condition` and `create_rule` rows have no expression field (their
+  error messages are Okta's error summaries as returned). Unlike the audit trail, the undo
+  history has **no time-based retention** — the 50-entry cap is the only bound;
   see [risk #10](./security-risks.md). The audit trail
   ([`shared/storage/auditStore.ts`](../src/shared/storage/auditStore.ts)) has a
   user-configurable retention (default 90 days), can be disabled, and supports a full
@@ -386,6 +393,46 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   throws before any profile patch is scheduled, so no caller can reach the endpoint with
   a credential key by forgetting to filter, and none of those keys can be captured for
   undo.
+- **Rule builder group scope (memory only, bounded).**
+  [`sidepanel/hooks/useGroupScopedPreview.ts`](../src/sidepanel/hooks/useGroupScopedPreview.ts)
+  previews a rule condition no user search can bound over the members of a group the
+  reader picks ([ADR-0015](./adr/0015-rule-preview-population.md)). Picking reads
+  `GET /api/v1/groups/{id}?expand=stats` for the member count; pressing the walk reads
+  `GET /api/v1/groups/{id}/users`, one `runOperation` leg through the scheduler,
+  cancellable from the activity bar. Each row is validated with `oktaUserSchema`, then
+  reduced before it is held
+  ([`scopeProjection.heldMember`](../src/shared/rules/builder/preview/scopeProjection.ts)):
+  a group of `FULL_PROFILE_CEILING` (10,000) members or fewer keeps each member's whole
+  profile plus id, status and the account dates; a larger group, or one whose count Okta
+  does not report, keeps id, status, the account dates, `login`, `email`, `firstName`,
+  `lastName`, `displayName` and only the profile attributes the condition reads.
+  `credentials`, `managedBy`, `_links` and `_embedded` are never held. A group above
+  `MAX_SCOPED_MEMBERS` (100,000) is refused before its walk, and a walk past its mode's
+  ceiling stops. The hook header records the measured heap cost: 8–32 MB at the full
+  ceiling (64 MB with two-byte names), under 50 MB at the projected cap (100 MB
+  two-byte). The members live **only in that hook's React state**: not `entityCache`,
+  not IndexedDB, not `chrome.storage`, and its log lines carry stop codes, the mode and
+  counts, never a user field or a group name (its test asserts all four, spying the
+  logger and the console). Each group is walked once per builder session and reused.
+  Every held group is dropped when the builder rung unmounts or the org origin changes
+  (a walk cut short by the change writes nothing, so flipping back does not restore
+  it), and an inactive tab stops a walk. The pages land in the request log below as
+  redacted endpoints, never a response body.
+- **Rule builder preview users (memory only).**
+  [`sidepanel/hooks/useRulePreview.ts`](../src/sidepanel/hooks/useRulePreview.ts) holds
+  the users its candidate search or the referenced group rosters returned
+  (`RulePreviewResult.candidates`, assembled in
+  [`sidepanel/hooks/rulePreviewAssembly.ts`](../src/sidepanel/hooks/rulePreviewAssembly.ts))
+  **only in that hook's React state**: not `entityCache`, not IndexedDB, not
+  `chrome.storage`, and its logs carry counts and outcome codes only. A result is keyed
+  by the org origin, the condition text, the targets and the rule; when any of them
+  changes the result is dropped (switching back does not restore it), and it goes when
+  the builder rung unmounts. The builder's data-backed lints read those users, and the
+  case-variants message
+  ([`lintCopy.ts`](../src/sidepanel/components/rules/builder/lintCopy.ts)) prints
+  attribute values from them on screen, each cut at `VARIANT_VALUE_MAX_CHARS` (60) so a
+  long tenant value cannot flood the lint list. React escapes them; they are never
+  logged, stored, or exported.
 - **Verbose API request log (bounded and redacted).**
   [`shared/requestLog.ts`](../src/shared/requestLog.ts) persists a rolling log of
   every settled Okta request to `chrome.storage.local` under `apiRequestLog`. Capture is
@@ -399,8 +446,18 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   `MAX_LOGGED_ENDPOINTS` (20), with truncation declared rather than hidden. Redaction is
   pattern-based, not field-name-based, so it catches identifiers wherever they appear but
   cannot catch unstructured PII with no matching shape — an accepted limitation, itemised
-  at [risk #12](./security-risks.md). No request or response body is recorded; an entry holds a reason, method,
-  redacted endpoint, counts and timings.
+  at [risk #12](./security-risks.md). Redaction also never URL-decodes, so a request
+  whose query is wholly admin-typed is scheduled with `logQuery: false`
+  (`MakeApiRequestOptions` → the `scheduleApiRequest` message → `QueuedRequest` →
+  `recordRequest`) and stored as its redacted path plus `?<withheld>`. The rule
+  preview's two searches (`useOktaApi/rulePreviewReads.ts`) set it on every page,
+  next-link pages included, because Okta's `next` links echo the `search=` value:
+  `GET /api/v1/users?search=` for candidates, and `GET /api/v1/groups?search=` for a
+  condition's name-based group arguments (not sent while the `groupSearchCoversEveryType`
+  fact is pending), which reads the rosters of at most
+  `MAX_GROUPS_PER_NAME_SEARCH` (50) groups per name and none past that. No
+  request or response body is recorded; an entry holds a reason, method, redacted
+  endpoint, counts and timings.
 - **Working set (Home).** [`shared/storage/workingSetStore.ts`](../src/shared/storage/workingSetStore.ts)
   persists pinned and recently-viewed entities in one `chrome.storage.local` key. Entries
   are **scoped by org origin** — an admin working across two orgs must never see one org's

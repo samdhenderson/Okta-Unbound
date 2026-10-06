@@ -413,6 +413,27 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
     expected: 'no-match',
   },
   {
+    name: 'String.join with two strings',
+    expression: 'String.join(" ", user.firstName, user.lastName) == "Ada Lovelace"',
+    expected: 'match',
+  },
+  {
+    name: 'String.join with four strings',
+    expression:
+      'String.join("/", user.firstName, user.lastName, user.city, user.title) == "Ada/Lovelace/San Francisco/Developer"',
+    expected: 'match',
+  },
+  {
+    name: 'String.join with a null at the fourth position',
+    expression: 'String.join("/", user.firstName, user.lastName, user.city, user.andy) == "x"',
+    expected: 'unevaluable',
+  },
+  {
+    name: 'String.join with no string to join',
+    expression: 'String.join("/") == ""',
+    expected: 'unevaluable',
+  },
+  {
     name: 'String.removeSpaces matching',
     expression: 'String.removeSpaces(user.city) == "SanFrancisco"',
     expected: 'match',
@@ -547,6 +568,16 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
     expected: 'no-match',
   },
   {
+    name: 'Arrays.get matching',
+    expression: 'Arrays.get(user.roles, 1) == "dev"',
+    expected: 'match',
+  },
+  {
+    name: 'Arrays.get non-matching',
+    expression: 'Arrays.get(user.roles, 0) == "dev"',
+    expected: 'no-match',
+  },
+  {
     name: 'String.append matching',
     expression: 'String.append(user.firstName, " Lovelace") == "Ada Lovelace"',
     expected: 'match',
@@ -595,8 +626,45 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
     expected: 'unevaluable',
   },
   {
-    name: 'reason unsupported-operator: string concatenation',
+    name: 'reason unsupported-operator: subtraction',
+    expression: 'user.department - "x" == "Engineeringx"',
+    expected: 'unevaluable',
+  },
+
+  // --- string concatenation with + ------------------------------------------
+  {
+    name: 'concatenation of two strings, matching',
     expression: 'user.department + "x" == "Engineeringx"',
+    expected: 'match',
+  },
+  {
+    name: 'concatenation with a space between two names, matching',
+    expression: 'user.firstName + " " + user.lastName == "Ada Lovelace"',
+    expected: 'match',
+  },
+  {
+    name: 'concatenation of two names with no space, non-matching',
+    expression: 'user.firstName + user.lastName == "Ada Lovelace"',
+    expected: 'no-match',
+  },
+  {
+    name: 'reason concat-non-string: a number operand',
+    expression: 'user.headcount + "x" == "42x"',
+    expected: 'unevaluable',
+  },
+  {
+    name: 'reason concat-non-string: a null operand',
+    expression: 'user.andy + "x" == "x"',
+    expected: 'unevaluable',
+  },
+  {
+    name: 'reason concat-non-string: a boolean operand',
+    expression: 'user.isContractor + "x" == "truex"',
+    expected: 'unevaluable',
+  },
+  {
+    name: 'reason concat-non-string: a list operand',
+    expression: 'user.roles + "x" == "admin,devx"',
     expected: 'unevaluable',
   },
   {
@@ -1039,9 +1107,14 @@ const GATE_CASES: readonly GateCase[] = [
   },
   { name: 'rejects modulo', expression: 'user.headcount % 2 == 0', expected: false },
   {
-    name: 'rejects string concatenation',
-    expression: 'user.department + "x" == "y"',
+    name: 'rejects subtraction',
+    expression: 'user.department - "x" == "y"',
     expected: false,
+  },
+  {
+    name: 'accepts string concatenation (whether both sides are strings is an evaluation question)',
+    expression: 'user.department + "x" == "y"',
+    expected: true,
   },
   {
     // Rejected because the LEFT operand, `-user.headcount`, is a unary minus on

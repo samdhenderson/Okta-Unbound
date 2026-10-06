@@ -111,3 +111,18 @@ describe('coreApi.makeApiRequest transient-port retry', () => {
     expect(scheduleCallCount()).toBe(1);
   });
 });
+
+describe('coreApi.makeApiRequest message shape', () => {
+  it('carries logQuery onto the scheduleApiRequest message', async () => {
+    runtimeSendMessage.mockResolvedValueOnce({ success: true, data: [] });
+
+    await makeCore().makeApiRequest('/api/v1/users?search=x', {
+      reason: 'Preview a group rule',
+      logQuery: false,
+    });
+
+    expect(runtimeSendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'scheduleApiRequest', logQuery: false }),
+    );
+  });
+});

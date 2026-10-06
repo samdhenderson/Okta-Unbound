@@ -119,6 +119,29 @@ describe('fetchAllPages', () => {
     expect(request).toHaveBeenNthCalledWith(2, page2Url);
   });
 
+  it('hands every page to onPage and keeps none when accumulate is false', async () => {
+    const request = routedRequest({
+      [page1Url]: {
+        success: true,
+        data: [{ id: '00uFAKE1' }, { id: '00uFAKE2' }],
+        headers: { link: nextLink(page2Url) },
+      },
+      [page2Url]: { success: true, data: [{ id: '00uFAKE3' }] },
+    });
+    const seen: Array<[string[], number]> = [];
+
+    const rows = await fetchAllPages<{ id: string }>(request, page1Url, {
+      accumulate: false,
+      onPage: (items, total) => seen.push([items.map((item) => item.id), total]),
+    });
+
+    expect(rows).toEqual([]);
+    expect(seen).toEqual([
+      [['00uFAKE1', '00uFAKE2'], 2],
+      [['00uFAKE3'], 3],
+    ]);
+  });
+
   it('stops on an empty page even when a next link is present', async () => {
     const request = routedRequest({
       [page1Url]: { success: true, data: [], headers: { link: nextLink(page2Url) } },

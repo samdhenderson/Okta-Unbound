@@ -43,6 +43,9 @@ const meta = {
       description: 'Sets of rules sharing a condition, mergeable or not. 0 omits View duplicates.',
     },
     onViewDuplicates: { description: 'Pushes the Duplicates rung.' },
+    onNewRule: {
+      description: 'Pushes the condition builder on a new rule. Omitted, the verb is omitted.',
+    },
     hasCurrentGroup: { description: 'Whether a group is detected — what This group acts on.' },
     currentGroupRelationCount: { description: 'Distinct related rules. Rides the label above 0.' },
     activePanel: { description: 'Which panel is open; its trigger says Hide … and is pinned.' },
@@ -245,4 +248,22 @@ export const WithoutExport: Story = {
 /** At the narrow end of the panel's drag range, where the fit ladder actually runs. */
 export const AtPanelWidth: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
+};
+
+/**
+ * **New rule** pushes the condition builder. It writes nothing, so it never takes
+ * `primary` from the export, and it navigates rather than toggling a panel.
+ */
+export const NewRuleNavigates: Story = {
+  args: { onNewRule: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await openTier(canvas);
+    const draft = canvas.getByRole('button', { name: 'New rule' });
+    await expect(draft).not.toHaveAttribute('aria-pressed');
+    await expect(draft).not.toHaveAttribute('aria-expanded');
+    await userEvent.click(draft);
+    await expect(args.onNewRule).toHaveBeenCalledTimes(1);
+    await expect(args.onTogglePanel).not.toHaveBeenCalled();
+  },
 };

@@ -149,6 +149,27 @@ const ruleTargetsEdit = entry(
   },
 );
 
+/** A condition edit that also renamed the rule and dropped one target group. */
+const ruleConditionEdit = entry(
+  'action_rule_condition',
+  'Edited the condition of rule Engineers by department',
+  {
+    type: 'UPDATE_RULE_CONDITION',
+    ruleId: '0prFAKE0000000000001',
+    ruleName: 'Engineering — all',
+    before: {
+      name: 'Engineers by department',
+      groupIds: ['00gFAKE0000000000001', '00gFAKE0000000000002'],
+      expression: 'user.department=="Engineering"',
+    },
+    after: {
+      name: 'Engineering — all',
+      groupIds: ['00gFAKE0000000000001'],
+      expression: 'user.department=="Engineering" OR user.title=="Engineer"',
+    },
+  },
+);
+
 /** Already undone: the entry carries the mark and offers no second Undo. */
 const undone: UndoAction = {
   ...profileUpdate,
@@ -177,6 +198,13 @@ const undoability: UseUndoActionReturn['undoability'] = (action) => {
     return { undoable: false, reason: 'This action failed, so there is nothing to put back.' };
   if (action.metadata.type === 'UPDATE_RULE_TARGETS')
     return { undoable: true, restorable: 1, total: 1 };
+  if (action.metadata.type === 'UPDATE_RULE_CONDITION')
+    return action.metadata.before.expression.trim() === ''
+      ? {
+          undoable: false,
+          reason: 'The edit recorded no previous condition, so there is nothing to restore.',
+        }
+      : { undoable: true, restorable: 1, total: 1 };
   if (action.metadata.type !== 'UPDATE_USER_PROFILE')
     return {
       undoable: false,
@@ -335,6 +363,24 @@ export const RuleTargetsEdited: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Rule Groups Edited')).toBeVisible();
     await expect(canvas.getByText('1 → 2')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Undo' })).toBeVisible();
+  },
+};
+
+/**
+ * A rule condition edit: the rename, the group change, and the condition before
+ * and after, with Undo offered — the restore writes the whole previous
+ * definition back.
+ */
+export const RuleConditionEdited: Story = {
+  args: { action: ruleConditionEdit, isExpanded: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Rule Condition Edited')).toBeVisible();
+    await expect(canvas.getByText('Condition — Before')).toBeVisible();
+    await expect(
+      canvas.getByText('user.department=="Engineering" OR user.title=="Engineer"'),
+    ).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Undo' })).toBeVisible();
   },
 };

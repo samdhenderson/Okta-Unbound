@@ -233,6 +233,9 @@ export class ApiScheduler {
    * @param reason - Human-readable "why", recorded to the verbose request
    * audit log ({@link recordRequest}) when the request settles. Omit only when
    * there is genuinely no caller-facing label; it falls back to a generic one.
+   * @param planId - The operation plan this request belongs to, if any.
+   * @param logQuery - `false` records the request in the request log by its
+   * path alone, the query withheld ({@link QueuedRequest.logQuery}).
    * @returns The {@link RequestResult} once the request settles.
    */
   async scheduleRequest(
@@ -243,6 +246,7 @@ export class ApiScheduler {
     priority: RequestPriority = 'normal',
     reason?: string,
     planId?: string,
+    logQuery?: boolean,
   ): Promise<RequestResult> {
     // A request belonging to a cancelled operation never enters the queue — the
     // one place the plan ledger is authoritative rather than advisory.
@@ -266,6 +270,9 @@ export class ApiScheduler {
       const existing = this.coalescableGets.get(dedupKey);
       if (existing) {
         this.metrics.coalescedRequests++;
+        // The leader is recorded when it settles, so a joiner can still tighten
+        // it: if any caller asked for the query withheld, the one entry is.
+        if (logQuery === false) existing.request.logQuery = false;
         log.debug('Coalescing duplicate GET onto in-flight request:', {
           endpoint: endpoint.split('?')[0],
         });
@@ -284,6 +291,7 @@ export class ApiScheduler {
         timestamp: Date.now(),
         reason,
         planId,
+        logQuery,
         resolve: (result: RequestResult) => resolve(result),
         reject,
         retryCount: 0,
@@ -791,6 +799,7 @@ export class ApiScheduler {
       reason: request.reason,
       method: request.method,
       endpoint: request.endpoint,
+      logQuery: request.logQuery,
       timestamp: request.timestamp,
       durationMs: Date.now() - request.timestamp,
       success,

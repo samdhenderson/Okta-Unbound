@@ -44,18 +44,28 @@ describe('NavigationContext', () => {
     expect(group).toHaveBeenCalledWith('00gFAKE1', { pane: 'members', memberFilter });
   });
 
-  it('passes a drafted rule through with the Rules pane', () => {
-    const group = vi.fn();
-    navigationWith({ group }).navigateTo({
-      type: 'group',
-      id: '00gFAKE1',
-      pane: 'rules',
-      draftRule: 'user.department=="Sales"',
+  it('hands a seeded new rule to the rule-draft handler, not the rule handler', () => {
+    const rule = vi.fn();
+    const ruleDraft = vi.fn();
+    const nav = navigationWith({ rule, ruleDraft });
+    expect(nav.canDraftRule()).toBe(true);
+    nav.navigateTo({
+      type: 'rule',
+      draft: { groupId: '00gFAKE1', expression: 'user.department=="Sales"' },
     });
-    expect(group).toHaveBeenCalledWith('00gFAKE1', {
-      pane: 'rules',
-      draftRule: 'user.department=="Sales"',
+    expect(ruleDraft).toHaveBeenCalledWith({
+      groupId: '00gFAKE1',
+      expression: 'user.department=="Sales"',
     });
+    expect(rule).not.toHaveBeenCalled();
+  });
+
+  it('reports drafting a rule as unreachable without its handler, and does nothing for it', () => {
+    const rule = vi.fn();
+    const nav = navigationWith({ rule });
+    expect(nav.canDraftRule()).toBe(false);
+    nav.navigateTo({ type: 'rule', draft: { groupId: '00gFAKE1' } });
+    expect(rule).not.toHaveBeenCalled();
   });
 
   it('reports a kind with no handler as unreachable, and does nothing for it', () => {
@@ -67,5 +77,6 @@ describe('NavigationContext', () => {
   it('is inert outside a provider', () => {
     const nav = renderHook(() => useEntityNavigation()).result.current;
     expect(nav.canNavigateTo('group')).toBe(false);
+    expect(nav.canDraftRule()).toBe(false);
   });
 });

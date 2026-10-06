@@ -17,7 +17,7 @@
  */
 
 import type { RuleUnevaluableReason } from '../ruleEvaluator';
-import type { ClauseGroupMatch } from '../rules/explainExpression';
+import type { ClauseGroupMatch } from '../rules/clauseShape';
 import type { GroupMembership, GroupRuleStatus, MembershipRule, OktaUser } from '../types';
 import type { MembershipBucket } from '../../sidepanel/components/users/membershipVerdict';
 

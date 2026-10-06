@@ -17,7 +17,7 @@
  * - An overlap is an existing rule feeding this group on exactly this
  *   comparison, read by the same parser, with no exclusions.
  *
- * Nothing here writes. Creating the rule happens on the group's own page,
+ * Nothing here writes. Creating the rule happens in the Rules tab's builder,
  * behind its confirm.
  */
 import { tryEvaluateRuleExpression } from '../../../shared/ruleEvaluator';

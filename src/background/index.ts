@@ -79,8 +79,8 @@ const MAX_REASON_LENGTH = 80;
 /**
  * Validate a `scheduleApiRequest` message: endpoint must be a same-origin
  * single-`/` path (no absolute or protocol-relative URLs), method and priority
- * must come from the closed allow-lists, `tabId` must be an integer, and
- * `reason` must be a short string.
+ * must come from the closed allow-lists, `tabId` must be an integer,
+ * `reason` must be a short string, and `logQuery` must be a boolean.
  */
 function isValidScheduleRequest(request: {
   endpoint?: unknown;
@@ -88,6 +88,7 @@ function isValidScheduleRequest(request: {
   method?: unknown;
   priority?: unknown;
   reason?: unknown;
+  logQuery?: unknown;
 }): boolean {
   if (
     typeof request.endpoint !== 'string' ||
@@ -109,6 +110,9 @@ function isValidScheduleRequest(request: {
     request.reason !== undefined &&
     (typeof request.reason !== 'string' || request.reason.length > MAX_REASON_LENGTH)
   ) {
+    return false;
+  }
+  if (request.logQuery !== undefined && typeof request.logQuery !== 'boolean') {
     return false;
   }
   return true;
@@ -264,6 +268,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           request.priority || 'normal',
           request.reason,
           typeof request.planId === 'string' ? request.planId : undefined,
+          request.logQuery,
         )
         .then((result) => {
           sendResponse(result);

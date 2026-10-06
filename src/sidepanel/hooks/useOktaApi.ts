@@ -226,6 +226,10 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // linear in list length, so its cost is paid visibly; a single request still
       // goes through `makeApiRequest`.
       runOperation: coreApi.runOperation,
+      // The shared cancellation guard, for a walk inside one `runOperation` leg:
+      // poll it between pages so the activity bar's Cancel stops the walk even
+      // when the request it would have drained was already in flight.
+      checkCancelled: coreApi.checkCancelled,
       // Audit attribution for side-panel hooks that write their own
       // `AuditLogEntry`. One validated, per-tab-cached `/api/v1/users/me`
       // lookup returning a discriminated `Actor` — never hand-roll that

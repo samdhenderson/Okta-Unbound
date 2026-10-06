@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import ClauseLedgerClause from './ClauseLedgerClause';
 import { NavigationProvider } from '../../contexts/NavigationContext';
-import { type LeafClauseNode, type LeafPredicate } from '../../../shared/rules/explainExpression';
+import type { LeafClauseNode } from '../../../shared/rules/explainExpression';
+import type { LeafPredicate } from '../../../shared/rules/clauseShape';
 
 const resolveGroupName = (groupId: string): string | undefined =>
   ({ '00gFAKECLAUSE1': 'Engineering — Platform' })[groupId];
@@ -203,7 +204,7 @@ export const TransformedComparison: Story = {
       'String.toLowerCase(user.department) == "sales"',
       {
         form: 'compare',
-        subject: { path: 'user.department', transforms: ['toLowerCase'] },
+        subject: { path: 'user.department', transforms: [{ fn: 'toLowerCase' }] },
         operator: 'eq',
         operand: 'sales',
       },
@@ -219,7 +220,10 @@ export const NestedTransforms: Story = {
       'String.toLowerCase(String.removeSpaces(user["cost center"])) == "cc-9"',
       {
         form: 'compare',
-        subject: { path: 'user["cost center"]', transforms: ['removeSpaces', 'toLowerCase'] },
+        subject: {
+          path: 'user["cost center"]',
+          transforms: [{ fn: 'removeSpaces' }, { fn: 'toLowerCase' }],
+        },
         operator: 'eq',
         operand: 'cc-9',
       },
@@ -251,7 +255,7 @@ export const LengthAndCountForms: Story = {
       'String.len(user.employeeNumber) >= 6',
       {
         form: 'compare',
-        subject: { path: 'user.employeeNumber', transforms: ['len'] },
+        subject: { path: 'user.employeeNumber', transforms: [{ fn: 'len' }] },
         operator: 'gte',
         operand: 6,
       },
@@ -267,7 +271,7 @@ export const CountForm: Story = {
       'Arrays.size(user.certifications) > 1',
       {
         form: 'compare',
-        subject: { path: 'user.certifications', transforms: ['size'] },
+        subject: { path: 'user.certifications', transforms: [{ fn: 'size' }] },
         operator: 'gt',
         operand: 1,
       },

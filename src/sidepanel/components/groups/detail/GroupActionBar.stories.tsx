@@ -95,7 +95,11 @@ const meta = {
     onSetProfileAttribute: {
       description: 'Opens the run surface for the bulk profile write. Omitted \u2192 no action.',
     },
-    onCreateFeedingRule: { description: 'Opens the create-feeding-rule confirm dialog.' },
+    onCreateFeedingRule: {
+      description:
+        'Opens the Rules tab\u2019s builder on a new rule targeting this group. Omitted \u2192 ' +
+        'the *Automated intake* block is absent.',
+    },
     sticky: { description: 'Pin the strip below the header.' },
   },
 } satisfies Meta<typeof GroupActionBar>;
@@ -265,6 +269,18 @@ export const TierWithoutConnectedTab: Story = {
     const create = canvas.getByRole('button', { name: 'Create feeding rule' });
     await expect(create).toBeDisabled();
     await expect(create).toHaveAttribute('title', 'Connect an Okta tab to create a rule');
+  },
+};
+
+/** No builder route: *Create feeding rule* and its consequence line are absent, not dead. */
+export const TierWithoutBuilderRoute: Story = {
+  args: { onCreateFeedingRule: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'More' }));
+
+    await expect(canvas.queryByRole('button', { name: 'Create feeding rule' })).toBeNull();
+    await expect(canvas.queryByText('Memberships a rule grants outlive the rule')).toBeNull();
   },
 };
 

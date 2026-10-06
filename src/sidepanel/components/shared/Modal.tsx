@@ -20,6 +20,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../shared/Icon';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useFocusReturn } from './useFocusReturn';
 
 interface ModalProps {
   /**
@@ -91,7 +92,6 @@ const EXIT_MS = 140;
  */
 const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer, size = 'md' }) => {
   const panelRef = useRef<HTMLDivElement>(null);
-  const previouslyFocused = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const reduced = useReducedMotion();
 
@@ -151,18 +151,13 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
   // Remember the trigger, autofocus into the modal, and restore focus on close.
   // Keyed on `isOpen`, not `present`: focus returns to the trigger the instant the
   // modal is dismissed, not `EXIT_MS` later.
-  useEffect(() => {
-    if (!isOpen) return;
-    previouslyFocused.current = document.activeElement as HTMLElement | null;
-
-    const panel = panelRef.current;
-    const first = panel?.querySelector<HTMLElement>(FOCUSABLE);
-    (first ?? panel)?.focus();
-
-    return () => {
-      previouslyFocused.current?.focus?.();
-    };
-  }, [isOpen]);
+  useFocusReturn(isOpen, {
+    containerRef: panelRef,
+    initialFocus: () => {
+      const panel = panelRef.current;
+      return panel?.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+    },
+  });
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {

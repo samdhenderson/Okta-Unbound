@@ -42,6 +42,12 @@ export interface QueuedRequest {
    * still runs and still counts against its bucket, just with no operation row.
    */
   planId?: string;
+  /**
+   * `false` records this request in the persisted request log
+   * (`shared/requestLog`) by its path alone, the query withheld, because the
+   * query carries admin-typed values. Absent (or `true`) logs the endpoint whole.
+   */
+  logQuery?: boolean;
   resolve: (response: RequestResult) => void;
   reject: (error: Error) => void;
   retryCount: number;

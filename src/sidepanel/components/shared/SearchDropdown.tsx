@@ -51,6 +51,11 @@ interface SearchDropdownProps<T> {
   disabled?: boolean;
   /** Optional field label. */
   label?: string;
+  /**
+   * Accessible name for the search field when no visible `label` names it —
+   * forwarded to `Input`'s `ariaLabel`.
+   */
+  ariaLabel?: string;
   /** Optional helper text below the field. */
   hint?: string;
   /**
@@ -108,6 +113,7 @@ function SearchDropdown<T>({
   onClear,
   disabled = false,
   label,
+  ariaLabel,
   hint,
   error,
 }: SearchDropdownProps<T>) {
@@ -145,6 +151,7 @@ function SearchDropdown<T>({
         value={query}
         onChange={onQueryChange}
         placeholder={placeholder}
+        ariaLabel={ariaLabel}
         disabled={disabled}
         size="md"
         icon={<Icon type="search" size="md" className="text-neutral-400" />}

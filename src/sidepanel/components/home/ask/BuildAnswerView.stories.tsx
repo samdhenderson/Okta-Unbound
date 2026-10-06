@@ -4,7 +4,7 @@ import BuildAnswerView from './BuildAnswerView';
 import { NavigationProvider } from '../../../contexts/NavigationContext';
 import type { BuildAnswer } from '../../../ask/answers';
 
-const handlers = { rule: fn(), group: fn(), user: fn() };
+const handlers = { rule: fn(), ruleDraft: fn(), group: fn(), user: fn() };
 
 const engineering = { kind: 'group' as const, id: '00gFAKE0000000000001', name: 'Engineering' };
 const predicate = { attr: 'department', op: 'eq' as const, value: 'Engineering' };
@@ -41,7 +41,7 @@ const meta = {
         component:
           'A settled Build: who a rule would match and who would join, the expression it would ' +
           'carry, and any rule already feeding the group on exactly that condition. Nothing is ' +
-          'written here: the hand-off drafts the rule on the group’s own page.',
+          'written here: the hand-off drafts the rule in the rule builder.',
       },
     },
   },
@@ -57,10 +57,10 @@ export const Preview: Story = {
     const canvas = within(canvasElement);
     await expect(canvasElement.textContent).toContain('38 users would join Engineering');
     await expect(canvas.getByText('user.department=="Engineering"')).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: /Draft the rule in Engineering/ }));
-    await expect(handlers.group).toHaveBeenCalledWith(engineering.id, {
-      pane: 'rules',
-      draftRule: 'user.department=="Engineering"',
+    await userEvent.click(canvas.getByRole('button', { name: /Draft the rule for Engineering/ }));
+    await expect(handlers.ruleDraft).toHaveBeenCalledWith({
+      groupId: engineering.id,
+      expression: 'user.department=="Engineering"',
     });
   },
 };

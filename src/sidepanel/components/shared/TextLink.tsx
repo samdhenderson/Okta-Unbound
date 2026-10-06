@@ -9,6 +9,7 @@
  *
  * Callers may add layout classes (`gap-*`, `h-*`, `px-*`, `truncate`) through
  * `className`; the base deliberately sets none of those, so they never collide.
+ * A link that opens a popover passes `expanded`, `hasPopup` and `controls`.
  */
 import React from 'react';
 
@@ -23,7 +24,8 @@ export type TextLinkSize = 'sm' | 'md' | 'lg';
 /** Font weight. */
 export type TextLinkWeight = 'regular' | 'medium' | 'semibold';
 
-interface TextLinkProps {
+/** Props for {@link TextLink}. */
+export interface TextLinkProps {
   /** Visible content. Its text is the accessible name unless {@link TextLinkProps.ariaLabel} is set. */
   children: React.ReactNode;
   /** Activation handler. */
@@ -43,6 +45,14 @@ interface TextLinkProps {
   ariaLabel?: string;
   /** Layout classes only (gap, height, padding, truncation). */
   className?: string;
+  /** For a link that opens a region or popover — reflected as `aria-expanded`. Pair with {@link TextLinkProps.controls}. */
+  expanded?: boolean;
+  /** Announces that the link opens a popup of this kind — reflected as `aria-haspopup`. */
+  hasPopup?: 'menu' | 'dialog' | 'listbox';
+  /** `id` of the region or popover this link opens — reflected as `aria-controls`. */
+  controls?: string;
+  /** Ref to the underlying `<button>`, for focus handling. */
+  buttonRef?: React.Ref<HTMLButtonElement>;
 }
 
 const toneClasses: Record<TextLinkTone, string> = {
@@ -77,12 +87,20 @@ const TextLink: React.FC<TextLinkProps> = ({
   title,
   ariaLabel,
   className = '',
+  expanded,
+  hasPopup,
+  controls,
+  buttonRef,
 }) => (
   <button
+    ref={buttonRef}
     type="button"
     onClick={onClick}
     title={title}
     aria-label={ariaLabel}
+    aria-expanded={expanded}
+    aria-haspopup={hasPopup}
+    aria-controls={controls}
     className={`${baseClasses} ${toneClasses[tone]} ${sizeClasses[size]} ${weightClasses[weight]} ${className}`}
   >
     {children}

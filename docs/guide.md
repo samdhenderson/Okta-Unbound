@@ -111,9 +111,14 @@ Check it with `npx vitest run src/guide/frameRule.test.ts`.
   chapter. A tab with a second job worth explaining gets another scene on its
   own page, not an indented row: Users carries the qualification and profile
   scenes (`chapters/parts/userProfile.tsx`), Groups carries the health ones
-  (`chapters/parts/groupHealth.tsx`). A parts module exports `Scene`s and
-  nothing else; the chapter renders them as siblings of its own, so each still
-  gets a band and a row in the dock.
+  (`chapters/parts/groupHealth.tsx`), Rules carries the rule builder's
+  (`chapters/parts/ruleBuilder.tsx`, a rung rather than a tab). A parts module
+  exports `Scene`s and nothing else (its pure data may sit beside it, as
+  `parts/ruleBuilderFixtures.ts` does); the chapter renders them as siblings of
+  its own, so each still gets a band and a row in the dock. A frame whose copy
+  states what the panel withholds reads the same typed facts the panel does
+  (`ruleConditionFacts`, the save gate), so recording a fact rewrites the guide
+  too.
 
 - `src/guide/status.ts` is how settled each chapter's subject is. Every
   chapter's chip and the roadmap chapter both read it, so they cannot

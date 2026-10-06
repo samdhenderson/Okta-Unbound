@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/components/AuditLogUndoModal
  * @description The confirmation for undoing a recorded profile write or rule
- * target-group edit — and the place a refusal is explained.
+ * edit — and the place a refusal is explained.
  *
  * Undo in this extension is a **forward write**: Okta has no rollback, so
  * restoring an attribute means issuing a new update that happens to set the old
@@ -19,8 +19,10 @@
  * - **Failed** — a `danger` alert above the confirm body, so the action can be
  *   retried without reopening.
  *
- * A rule target-group edit (`UPDATE_RULE_TARGETS`) gets its own confirm body —
- * counts and the previous name, since the entry holds group ids, not names — and
+ * A rule target-group edit (`UPDATE_RULE_TARGETS`) and a rule condition edit
+ * (`UPDATE_RULE_CONDITION`) each get their own confirm body, in
+ * `RuleUndoConfirmBody` — counts and the previous name for the first, the
+ * definition going back and what it means for memberships for the second — and
  * a refusal that points at the rule rather than the user.
  *
  * Security: attribute names, labels and values here are tenant PII rendered through
@@ -28,14 +30,8 @@
  */
 import React from 'react';
 import { AlertMessage, Badge, Button, Modal } from './shared';
-import type {
-  CaptureOmission,
-  CapturedAttribute,
-  UndoAction,
-  UpdateRuleTargetsMetadata,
-} from '../../shared/undoTypes';
-import { diffGroupIds } from '../../shared/rules/ruleTargets';
-import { pluralize, type NounForms } from '../../shared/utils/plural';
+import type { CaptureOmission, CapturedAttribute, UndoAction } from '../../shared/undoTypes';
+import { RuleConditionConfirmBody, RuleTargetsConfirmBody } from './RuleUndoConfirmBody';
 
 /** Why a captured attribute has no prior value to put back, in the admin's words. */
 const OMISSION_REASON: Record<CaptureOmission, string> = {
@@ -142,54 +138,27 @@ const ConfirmBody: React.FC<{ changes: CapturedAttribute[] }> = ({ changes }) =>
   );
 };
 
-/** The noun for a group count. */
-const GROUP: NounForms = { one: 'target group', other: 'target groups' };
-
-/**
- * The confirm body for a rule target-group edit: how many groups go back, what
- * that adds and removes, and the previous name when the edit renamed the rule.
- */
-const RuleConfirmBody: React.FC<{ metadata: UpdateRuleTargetsMetadata }> = ({ metadata }) => {
-  const { added, removed } = diffGroupIds(metadata.after.groupIds, metadata.before.groupIds);
-  const changes = [
-    added.length > 0 ? `adds back ${pluralize(added.length, GROUP)}` : null,
-    removed.length > 0 ? `removes ${pluralize(removed.length, GROUP)}` : null,
-  ].filter((part): part is string => part !== null);
-
-  return (
-    <div className="space-y-(--sp-card)">
-      <p className="text-sm text-pretty text-neutral-700">
-        {metadata.after.name} will be set back to the{' '}
-        {pluralize(metadata.before.groupIds.length, GROUP)} it had before this edit
-        {changes.length > 0 ? `, which ${changes.join(' and ')}` : ''}.
-      </p>
-      {metadata.before.name !== metadata.after.name && (
-        <p className="text-sm text-pretty text-neutral-700">
-          Its name will be set back to {metadata.before.name}.
-        </p>
-      )}
-      <p className="text-xs text-pretty text-neutral-600">
-        An active rule pauses while its groups are saved, then resumes. This is a new write rather
-        than a reversal, with its own entry in this history linked to the one it undoes.
-      </p>
-    </div>
-  );
-};
+/** Where a refused undo sends the admin to look, per kind of entry. */
+const DRIFT_HINT = {
+  user: 'Open the user in Okta to see the current values and decide what should stand.',
+  'rule-targets': 'Open the rule to see its current target groups and decide what should stand.',
+  'rule-condition': 'Open the rule to see its current definition and decide what should stand.',
+} as const;
 
 /**
  * The refusal body. Named attributes changed in Okta after the original write,
  * so restoring would overwrite whoever changed them.
  */
-const DriftedBody: React.FC<{ attributeNames: readonly string[]; subject: 'user' | 'rule' }> = ({
-  attributeNames,
-  subject,
-}) => (
+const DriftedBody: React.FC<{
+  attributeNames: readonly string[];
+  subject: keyof typeof DRIFT_HINT;
+}> = ({ attributeNames, subject }) => (
   <div className="space-y-(--sp-card)">
     <AlertMessage
       message={{
         type: 'warning',
         text:
-          subject === 'rule'
+          subject !== 'user'
             ? 'Nothing was written. This rule is no longer what this edit left.'
             : 'Nothing was written. These attributes are no longer what this edit set.',
       }}
@@ -208,11 +177,7 @@ const DriftedBody: React.FC<{ attributeNames: readonly string[]; subject: 'user'
       Putting the previous values back would overwrite that change, so the undo was refused rather
       than performed.
     </p>
-    <p className="text-xs text-pretty text-neutral-600">
-      {subject === 'rule'
-        ? 'Open the rule to see its current target groups and decide what should stand.'
-        : 'Open the user in Okta to see the current values and decide what should stand.'}
-    </p>
+    <p className="text-xs text-pretty text-neutral-600">{DRIFT_HINT[subject]}</p>
   </div>
 );
 
@@ -229,6 +194,8 @@ const AuditLogUndoModal: React.FC<AuditLogUndoModalProps> = ({
   const metadata = action?.metadata;
   const changes = metadata?.type === 'UPDATE_USER_PROFILE' ? metadata.changes : [];
   const ruleEdit = metadata?.type === 'UPDATE_RULE_TARGETS' ? metadata : null;
+  const conditionEdit = metadata?.type === 'UPDATE_RULE_CONDITION' ? metadata : null;
+  const driftSubject = ruleEdit ? 'rule-targets' : conditionEdit ? 'rule-condition' : 'user';
 
   return (
     <Modal
@@ -252,12 +219,14 @@ const AuditLogUndoModal: React.FC<AuditLogUndoModalProps> = ({
       }
     >
       {isDrifted ? (
-        <DriftedBody attributeNames={drifted} subject={ruleEdit ? 'rule' : 'user'} />
+        <DriftedBody attributeNames={drifted} subject={driftSubject} />
       ) : (
         <div className="space-y-(--sp-card)">
           {error !== undefined && <AlertMessage message={{ type: 'danger', text: error }} />}
           {ruleEdit ? (
-            <RuleConfirmBody metadata={ruleEdit} />
+            <RuleTargetsConfirmBody metadata={ruleEdit} />
+          ) : conditionEdit ? (
+            <RuleConditionConfirmBody metadata={conditionEdit} />
           ) : changes.length > 0 ? (
             <ConfirmBody changes={changes} />
           ) : (

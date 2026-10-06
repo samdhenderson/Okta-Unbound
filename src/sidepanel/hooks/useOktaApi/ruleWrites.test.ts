@@ -163,6 +163,7 @@ describe('createGroupRule', () => {
     expect(result).toEqual({
       success: false,
       error: 'Created rule response was not in the expected shape',
+      landed: true,
     });
   });
 });

@@ -30,8 +30,11 @@
  *
  * Three verbs are deliberately absent. **Delete rule** has no standalone hook —
  * `deleteGroupRule` is reachable only as the retire half of a merge. **Edit
- * condition** has no in-place condition edit to wire. **View in
- * Okta** stays a real `<a>` in the detail view's metadata row, because a
+ * condition** (**Draft condition** while a save cannot be offered) is not a strip
+ * verb for the same reason *Edit groups* is not: its object is one section's data,
+ * so it sits in the *When* card's `DetailSection.actions` slot
+ * (`RuleConditionSection`) and opens the builder rung, whose own strip saves. **View
+ * in Okta** stays a real `<a>` in the detail view's metadata row, because a
  * descriptor carries no `href` and Okta has no per-rule route.
  */
 import React from 'react';

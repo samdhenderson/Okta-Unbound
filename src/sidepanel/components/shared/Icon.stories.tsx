@@ -146,6 +146,7 @@ export const AllIcons: Story = {
       'trash',
       'pencil',
       'grip',
+      'more',
       'eye',
       'eye-off',
       'plus',

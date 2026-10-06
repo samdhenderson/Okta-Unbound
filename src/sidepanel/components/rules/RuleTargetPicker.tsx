@@ -4,10 +4,13 @@
  * type a name, pick a group, and it is staged as **Added**.
  *
  * `SearchDropdown` renders its results in flow, so they push the card's footer
- * down rather than floating over it. One `GET /api/v1/groups?q=` per settled
- * query (300ms debounce, two characters minimum — `searchGroups` short-circuits
- * shorter ones), routed through the scheduler like every other read. Groups
- * already on the rule or already staged are left out of the results.
+ * down rather than floating over it. One search per settled query (300ms
+ * debounce). The searcher states the shortest query it answers through
+ * {@link GroupSearch.minQuery}: a snapshot-backed one
+ * (`useRuleGroupSearch`) matches from one character at zero requests, and Okta's
+ * `q=` search, which short-circuits anything shorter, needs two. A searcher that
+ * states nothing is taken to be the live one. Groups already on the rule or
+ * already staged are left out of the results.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { SearchDropdown } from '../shared';
@@ -22,25 +25,45 @@ export interface GroupHit {
   type?: string;
 }
 
+/**
+ * A group-name searcher. The minimum rides on the function itself, so it reaches
+ * every picker through the props and context that already carry the searcher.
+ */
+export interface GroupSearch {
+  (query: string): Promise<GroupHit[]>;
+  /**
+   * The shortest trimmed query this searcher answers. Absent means Okta's live
+   * `q=` search, which answers two characters and up.
+   */
+  readonly minQuery?: number;
+}
+
 /** Props for {@link RuleTargetPicker}. */
 export interface RuleTargetPickerProps {
-  /** Search the org's groups by name. */
-  searchGroups: (query: string) => Promise<GroupHit[]>;
+  /** Search the org's groups by name. Its `minQuery`, when set, is the picker's minimum. */
+  searchGroups: GroupSearch;
   /** Ids already on the rule or staged, left out of the results. */
   takenIds: ReadonlySet<string>;
   /** Stage the picked group. */
   onPick: (group: TargetGroup) => void;
+  /** The field's visible label. Defaults to "Add a group". */
+  label?: string;
 }
 
-/** The shortest query `searchGroups` sends. */
-const MIN_QUERY = 2;
+/** The shortest query Okta's live `q=` search answers; `searchGroups` short-circuits shorter. */
+const LIVE_MIN_QUERY = 2;
 
 /**
  * The group picker.
  *
  * @param props - See {@link RuleTargetPickerProps}.
  */
-const RuleTargetPicker: React.FC<RuleTargetPickerProps> = ({ searchGroups, takenIds, onPick }) => {
+const RuleTargetPicker: React.FC<RuleTargetPickerProps> = ({
+  searchGroups,
+  takenIds,
+  onPick,
+  label = 'Add a group',
+}) => {
   const [query, setQuery] = useState('');
   // The answer, tagged with the query it answers: hits for an older query are
   // never shown against a newer one, and "searching" is simply "no answer yet".
@@ -48,8 +71,9 @@ const RuleTargetPicker: React.FC<RuleTargetPickerProps> = ({ searchGroups, taken
     query: '',
     hits: [],
   });
+  const minQuery = searchGroups.minQuery ?? LIVE_MIN_QUERY;
   const settled = useDebouncedValue(query.trim(), 300);
-  const asking = settled.length >= MIN_QUERY;
+  const asking = settled.length >= minQuery;
 
   useEffect(() => {
     if (!asking) return;
@@ -76,13 +100,14 @@ const RuleTargetPicker: React.FC<RuleTargetPickerProps> = ({ searchGroups, taken
 
   return (
     <SearchDropdown<GroupHit>
-      label="Add a group"
+      label={label}
+      ariaLabel={label}
       placeholder="Search groups by name…"
       query={query}
       onQueryChange={setQuery}
       isSearching={searching}
       results={results}
-      showDropdown={query.trim().length >= MIN_QUERY}
+      showDropdown={query.trim().length >= minQuery}
       getKey={(hit) => hit.id}
       onSelect={(hit) => {
         onPick({ id: hit.id, name: hit.name });

@@ -37,6 +37,10 @@ const WALK_NOUNS: Record<WalkKind, NounForms> = {
     other: 'app group-assignment walks',
   },
   'user-search': { one: 'user-search walk', other: 'user-search walks' },
+  'group-name-search': {
+    one: 'group-name search walk, then one membership walk for each group it finds',
+    other: 'group-name search walks, then one membership walk for each group they find',
+  },
 };
 
 /**
@@ -66,7 +70,10 @@ export function costSentence(cost: VerbCost): string {
   // One clause per kind, in the order the verb declared them — a walk of nothing
   // is omitted rather than quoted as zero.
   for (const walk of cost.walks ?? []) {
-    if (walk.count > 0) parts.push(pluralize(walk.count, WALK_NOUNS[walk.kind]));
+    if (walk.count === 0) continue;
+    const cap =
+      walk.upTo === undefined ? '' : `, up to ${walk.upTo}${walk.count > 1 ? ' each' : ''}`;
+    parts.push(`${pluralize(walk.count, WALK_NOUNS[walk.kind])}${cap}`);
   }
 
   const spend = parts.length === 0 ? 'Takes no requests.' : `Takes ${joinClauses(parts)}.`;

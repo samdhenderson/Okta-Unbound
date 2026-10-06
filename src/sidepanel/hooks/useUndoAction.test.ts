@@ -3,7 +3,7 @@
  *
  * What these pin:
  *
- * - **Only profile writes and rule-target edits are undoable.** Table-driven over
+ * - **Only profile writes and rule-target and rule-condition edits are undoable.** Table-driven over
  *   the other `ActionType`s, each of which must come back with a reason rather
  *   than an attempt.
  * - **Drift refuses, and reports names only.** Including the case where a third
@@ -16,6 +16,8 @@
  *   API call.
  * - **A rule-target undo is the same edit run backwards**, refused as `drifted`
  *   when the rule's groups are no longer what the edit left.
+ * - **A rule-condition undo writes the previous definition forward**, refused as
+ *   `drifted` when the expression is no longer byte-for-byte what the edit left.
  *
  * The Okta API is mocked at the `useOktaApi` facade, and the undo manager is mocked
  * so history writes are observable without storage.
@@ -591,6 +593,17 @@ describe('every ActionType is accounted for', () => {
       before: { groupIds: ['00gFAKE1'], name: 'Auto-add' },
       after: { groupIds: ['00gFAKE1', '00gFAKE2'], name: 'Auto-add' },
     },
+    UPDATE_RULE_CONDITION: {
+      type: 'UPDATE_RULE_CONDITION',
+      ruleId: '0prFAKE1',
+      ruleName: 'Auto-add',
+      before: { groupIds: ['00gFAKE1'], name: 'Auto-add', expression: 'user.title=="Engineer"' },
+      after: {
+        groupIds: ['00gFAKE1'],
+        name: 'Auto-add',
+        expression: 'user.title=="Engineer" OR user.department=="Engineering"',
+      },
+    },
     UPDATE_USER_PROFILE: {
       type: 'UPDATE_USER_PROFILE',
       userId: '00uFAKE1',
@@ -619,6 +632,7 @@ describe('every ActionType is accounted for', () => {
     'UPDATE_USER_PROFILE',
     'BULK_UPDATE_USER_PROFILE',
     'UPDATE_RULE_TARGETS',
+    'UPDATE_RULE_CONDITION',
   ];
 
   it.each(Object.entries(everyType))('%s states an undo path or a reason', (type, metadata) => {
@@ -937,6 +951,176 @@ describe('undoing a rule-target edit', () => {
     expect(outcome.kind).toBe('failed');
     expect(outcome.kind === 'failed' && outcome.error).toContain('Invalid group');
     expect(mockedLogAction).not.toHaveBeenCalled();
+    expect(mockedMark).not.toHaveBeenCalled();
+  });
+});
+
+describe('undoing a rule-condition edit', () => {
+  const EDITED = 'user.department=="Eng" OR user.title=="Engineer"';
+  const PREVIOUS = 'user.department=="Eng"';
+
+  /** A raw rule as Okta returns it now. */
+  const liveRule = (expression: string, over: Partial<OktaGroupRule> = {}): OktaGroupRule => ({
+    id: '0prFAKE1',
+    name: 'Auto-add',
+    status: 'ACTIVE',
+    type: 'group_rule',
+    created: '',
+    lastUpdated: '',
+    conditions: { expression: { value: expression, type: 'urn:okta:expression:1.0' } },
+    actions: { assignUserToGroups: { groupIds: ['00gFAKE1'] } },
+    ...over,
+  });
+
+  /** The edit being undone: it widened the condition. */
+  const conditionAction = (before = PREVIOUS): UndoAction => ({
+    id: 'action_condition',
+    type: 'UPDATE_RULE_CONDITION',
+    timestamp: 1_700_000_000_000,
+    description: 'Edited the condition of rule Auto-add',
+    status: 'completed',
+    metadata: {
+      type: 'UPDATE_RULE_CONDITION',
+      ruleId: '0prFAKE1',
+      ruleName: 'Auto-add',
+      before: { groupIds: ['00gFAKE1'], name: 'Auto-add', expression: before },
+      after: { groupIds: ['00gFAKE1'], name: 'Auto-add', expression: EDITED },
+    },
+  });
+
+  beforeEach(() => {
+    api.runOperation.mockImplementation(((
+      _name: string,
+      items: unknown[],
+      task: (item: unknown, index: number) => Promise<unknown>,
+      options?: RunBatchOptions<unknown>,
+    ) => runBatch(items, task, options)) as never);
+    api.getRawGroupRule.mockResolvedValue(liveRule(EDITED));
+    api.getCurrentUser.mockResolvedValue({ kind: 'resolved', email: 'admin@example.com', id: 'a' });
+    api.deactivateGroupRule.mockImplementation(async () => {
+      calls.push('pause');
+      return { kind: 'done' };
+    });
+    api.updateGroupRule.mockImplementation(
+      async (_id: string, body: { conditions: OktaGroupRule['conditions'] }) => {
+        calls.push('save');
+        return { kind: 'saved', rule: liveRule(body.conditions?.expression?.value ?? '') };
+      },
+    );
+    api.activateGroupRule.mockImplementation(async () => {
+      calls.push('resume');
+      return { kind: 'done' };
+    });
+    mockedLogAction.mockImplementation(async (description, metadata, status) => {
+      calls.push('logAction');
+      return {
+        id: 'action_undo',
+        type: metadata.type,
+        timestamp: 2,
+        description,
+        metadata,
+        status: status ?? 'completed',
+      };
+    });
+  });
+
+  it('is offered for an entry that recorded a previous condition', () => {
+    expect(renderUndo().current.undoability(conditionAction())).toEqual({
+      undoable: true,
+      restorable: 1,
+      total: 1,
+    });
+  });
+
+  it('is not offered when the entry recorded no previous condition', async () => {
+    const action = conditionAction('');
+
+    expect(renderUndo().current.undoability(action)).toMatchObject({ undoable: false });
+    expect(await runUndo(action)).toMatchObject({ kind: 'not-undoable' });
+    expect(api.getRawGroupRule).not.toHaveBeenCalled();
+  });
+
+  it('writes the previous definition back, records the undo, then marks the original undone', async () => {
+    const outcome = await runUndo(conditionAction());
+
+    expect(api.updateGroupRule.mock.calls[0][1]).toMatchObject({
+      name: 'Auto-add',
+      conditions: { expression: { value: PREVIOUS } },
+      actions: { assignUserToGroups: { groupIds: ['00gFAKE1'] } },
+    });
+    expect(calls).toEqual(['pause', 'save', 'resume', 'logAction', 'markActionUndone']);
+    expect(mockedLogAction.mock.calls[0][1]).toEqual({
+      type: 'UPDATE_RULE_CONDITION',
+      ruleId: '0prFAKE1',
+      ruleName: 'Auto-add',
+      undoOfActionId: 'action_condition',
+      before: { groupIds: ['00gFAKE1'], name: 'Auto-add', expression: EDITED },
+      after: { groupIds: ['00gFAKE1'], name: 'Auto-add', expression: PREVIOUS },
+    });
+    expect(mockedMark).toHaveBeenCalledWith('action_condition', 'action_undo');
+    expect(outcome).toEqual({
+      kind: 'undone',
+      restored: 1,
+      skipped: 0,
+      unit: 'rule definition',
+      actionId: 'action_undo',
+    });
+  });
+
+  it('refuses as drifted when the expression is no longer what the edit left, byte for byte', async () => {
+    // One added space: someone else saved the rule since.
+    api.getRawGroupRule.mockResolvedValue(liveRule(`${EDITED} `));
+
+    const outcome = await runUndo(conditionAction());
+
+    expect(outcome).toEqual({
+      kind: 'drifted',
+      attributeNames: ['Condition'],
+      rule: {
+        now: { groupIds: ['00gFAKE1'], name: 'Auto-add' },
+        added: [],
+        removed: [],
+        nameChanged: false,
+        expressionChanged: true,
+      },
+    });
+    expect(calls).toEqual([]);
+    expect(mockedLogAction).not.toHaveBeenCalled();
+    expect(mockedMark).not.toHaveBeenCalled();
+  });
+
+  it('detects drift even when the rule was set back to its pre-edit condition', async () => {
+    api.getRawGroupRule.mockResolvedValue(liveRule(PREVIOUS));
+
+    expect((await runUndo(conditionAction())).kind).toBe('drifted');
+    expect(calls).toEqual([]);
+  });
+
+  it('reports the restore with the rule left paused when the resume is rejected', async () => {
+    api.activateGroupRule.mockResolvedValue({ kind: 'failed', error: '403' });
+
+    const outcome = await runUndo(conditionAction());
+
+    expect(outcome).toMatchObject({ kind: 'undone', ruleStatus: 'paused' });
+  });
+
+  it('never marks the original undone when the save is not confirmed', async () => {
+    api.updateGroupRule.mockResolvedValue({ kind: 'unknown', error: 'not confirmed' });
+
+    const outcome = await runUndo(conditionAction());
+
+    expect(outcome.kind).toBe('failed');
+    expect(mockedLogAction.mock.calls[0][2]).toBe('partial');
+    expect(mockedMark).not.toHaveBeenCalled();
+  });
+
+  it('never marks the original undone when Okta rejects the save', async () => {
+    api.updateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Invalid expression' });
+
+    const outcome = await runUndo(conditionAction());
+
+    expect(outcome.kind === 'failed' && outcome.error).toContain('Invalid expression');
+    expect(calls).toEqual(['pause', 'resume']);
     expect(mockedMark).not.toHaveBeenCalled();
   });
 });

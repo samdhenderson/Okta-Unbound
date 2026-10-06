@@ -6,10 +6,10 @@
  * **Never guess the language.** Okta's EL reference documents a string in
  * either quote (`'Hello world'` is a String constant) and reads a backslash
  * inside one literally (`"XDOMAIN\" + …` returns `XDOMAIN\wchurchill`). It
- * documents no escape for the quote itself. So a value is drafted in double
- * quotes, or in single quotes when it holds a double quote — and a value holding
- * both is not drafted at all, rather than written with an escape that might
- * mean something else to Okta.
+ * documents no escape for the quote itself. So a value is drafted through
+ * `shared/rules/literal`'s `quoteLiteral` — double quotes, or single quotes when
+ * it holds a double quote — and a value holding both is not drafted at all,
+ * rather than written with an escape that might mean something else to Okta.
  *
  * Reading is done by the rule evaluator's own parser (`parseRuleExpression`),
  * so the draft is proven to parse back to exactly the predicate it came from,
@@ -18,18 +18,8 @@
  */
 import type jsep from 'jsep';
 import { parseRuleExpression } from '../../shared/ruleEvaluator';
+import { quoteLiteral } from '../../shared/rules/literal';
 import { isWellFormedPredicate, type AttrPredicate } from './slots';
-
-/**
- * The value as an Okta string literal: double-quoted unless it holds a double
- * quote, then single-quoted. `null` for a value holding both, which no
- * documented spelling can carry.
- */
-function quoted(value: string): string | null {
-  if (!value.includes('"')) return `"${value}"`;
-  if (!value.includes("'")) return `'${value}'`;
-  return null;
-}
 
 /**
  * The expression a rule for this predicate would carry, proven to read back to
@@ -40,9 +30,9 @@ function quoted(value: string): string | null {
  */
 export function draftExpression(predicate: AttrPredicate): string | null {
   if (!isWellFormedPredicate(predicate)) return null;
-  const literal = quoted(predicate.value);
-  if (literal === null) return null;
-  const expression = `user.${predicate.attr}==${literal}`;
+  const literal = quoteLiteral(predicate.value);
+  if (!literal.ok) return null;
+  const expression = `user.${predicate.attr}==${literal.text}`;
   const readBack = equalityOf(expression);
   return readBack !== null && samePredicate(readBack, predicate) ? expression : null;
 }

@@ -161,6 +161,7 @@ export const cacheKeys = {
    * second org's memberships are never classified against the first org's rules;
    * `null`/`undefined` collapses to `'unknown'`, as {@link cacheKeys.apps} does.
    * Read by `useUserMemberships`, and by Ask's cost quote to tell a warm read.
+   * Every rule write drops the whole family (`noteRuleWrite`).
    */
   ruleInventory: (oktaOrigin: string | null | undefined): EntityKey => [
     'groupRuleInventory',

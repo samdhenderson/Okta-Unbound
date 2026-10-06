@@ -46,6 +46,9 @@ import { useRuleTargetWrite } from '../../hooks/useRuleTargetWrite';
 import { useUndoAction } from '../../hooks/useUndoAction';
 import type { RuleTargetEdit } from '../../hooks/useRuleTargetEdit';
 import type { AlertMessageData } from '../shared';
+import type { GroupSearch } from './RuleTargetPicker';
+import { useRuleGroupSearch } from './useRuleGroupSearch';
+import { useOrgEntityIndexIfMounted } from '../../contexts/OrgEntityIndexContext';
 import { useVerbRun, type VerbRun } from '../selection/run/useVerbRun';
 
 /** Options for {@link useRuleTargetRun}. */
@@ -76,8 +79,11 @@ export interface RuleTargetRun {
   canEdit: boolean;
   /** Open the confirm on the staged change. */
   review: () => void;
-  /** Search the org's groups by name, for the picker. */
-  searchGroups: (query: string) => Promise<{ id: string; name: string; type: string }[]>;
+  /**
+   * Search the org's groups by name, for the picker: anywhere in the name from the
+   * snapshot when its groups are walked, else Okta's `q=` (`useRuleGroupSearch`).
+   */
+  searchGroups: GroupSearch;
   /** Whether the rung shows the left-paused banner. */
   leftPaused: boolean;
   /** Resume the rule from the banner. Absent when no resume is wired. */
@@ -115,6 +121,11 @@ export function useRuleTargetRun({
   // Never called by these verbs, but the real one: a stub would be a lie told in
   // the type (`useGroupCohortVerb`).
   const { addMany } = useSelection();
+  const searchGroups = useRuleGroupSearch({
+    searchGroups: api.searchGroups,
+    oktaOrigin,
+    index: useOrgEntityIndexIfMounted(),
+  });
 
   const [pausedRuleId, setPausedRuleId] = useState<string | null>(null);
   const [flash, setFlash] = useState(false);
@@ -250,7 +261,7 @@ export function useRuleTargetRun({
       onResumeRule !== undefined &&
       rule.status !== 'INVALID',
     review,
-    searchGroups: api.searchGroups,
+    searchGroups,
     // Shown only while the reloaded rule still reads Inactive: a resume that
     // landed after all retires it without a press.
     leftPaused: pausedRuleId === ruleId && rule.status === 'INACTIVE',

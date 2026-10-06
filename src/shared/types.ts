@@ -521,6 +521,8 @@ export interface AuditLogEntry {
     | 'activate_rule'
     | 'deactivate_rule'
     | 'update_rule_targets'
+    | 'update_rule_condition'
+    | 'create_rule'
     | 'merge_rules';
   groupId: string;
   groupName: string;

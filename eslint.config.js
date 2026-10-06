@@ -60,6 +60,7 @@ export default [
         alert: 'readonly',
         confirm: 'readonly',
         HTMLInputElement: 'readonly',
+        HTMLTextAreaElement: 'readonly',
         HTMLElement: 'readonly',
         HTMLDivElement: 'readonly',
         IntersectionObserver: 'readonly',

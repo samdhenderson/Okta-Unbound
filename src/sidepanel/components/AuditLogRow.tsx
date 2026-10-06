@@ -15,6 +15,7 @@
 import React, { useId } from 'react';
 import { Badge, Button, IconButton, ListRow } from './shared';
 import Icon from './shared/Icon';
+import RuleDefinitionChange from './RuleDefinitionChange';
 import { formatActionTime } from '../../shared/undoManager';
 import { isMergeRulesMetadata } from '../../shared/undoTypes';
 import type { ActionType, CapturedAttribute, UndoAction } from '../../shared/undoTypes';
@@ -33,6 +34,7 @@ const TYPE_LABEL: Record<ActionType, string> = {
   DEACTIVATE_RULE: 'Rule Deactivated',
   CONSOLIDATE_RULE: 'Rules Merged',
   UPDATE_RULE_TARGETS: 'Rule Groups Edited',
+  UPDATE_RULE_CONDITION: 'Rule Condition Edited',
   UPDATE_USER_PROFILE: 'Profile Updated',
   BULK_UPDATE_USER_PROFILE: 'Profiles Updated',
   CHANGE_USER_PASSWORD: 'Password Changed',
@@ -137,6 +139,10 @@ function detailRows(action: UndoAction): Array<[string, string]> {
       'Target groups',
       `${metadata.before.groupIds.length} → ${metadata.after.groupIds.length}`,
     ]);
+  } else if (metadata.type === 'UPDATE_RULE_CONDITION') {
+    // Name, groups and condition changes render as a list of their own below.
+    rows.push(['Rule', metadata.after.name]);
+    rows.push(['Rule ID', metadata.ruleId]);
   } else if (metadata.type === 'BULK_UPDATE_USER_PROFILE') {
     // A bulk entry names no one. It keeps ids and prior values only — the
     // cohort can reach a hundred people and `chrome.storage` is plaintext, so
@@ -232,6 +238,10 @@ const AuditLogRow: React.FC<AuditLogRowProps> = ({
                     <ChangeRow key={change.name} change={change} />
                   ))}
                 </ul>
+              )}
+
+              {metadata.type === 'UPDATE_RULE_CONDITION' && (
+                <RuleDefinitionChange from={metadata.before} to={metadata.after} direction="edit" />
               )}
 
               {/* Why there is no Undo button: a disabled control says "not now"

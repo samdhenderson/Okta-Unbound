@@ -17,9 +17,10 @@
  * (`RuleMovePicker`, `useRuleTargetMove`) through that same runner.
  */
 import React, { useMemo } from 'react';
-import { AlertMessage, DetailSection, RawExpressionWell, type GroupNameResolver } from '../shared';
+import { AlertMessage, DetailSection, type GroupNameResolver } from '../shared';
 import Icon from '../shared/Icon';
 import RuleActionBar from './RuleActionBar';
+import RuleConditionSection from './RuleConditionSection';
 import RuleTargetsEditor from './RuleTargetsEditor';
 import RuleUserCheckSection from './RuleUserCheckSection';
 import UserPickerModal from '../qualification/UserPickerModal';
@@ -78,6 +79,15 @@ export interface RuleDetailViewProps {
    * to, filtered in memory. Omitted, the edit rows offer no move.
    */
   rules?: readonly FormattedRule[];
+  /**
+   * Open the condition builder on this rule. Omitted, the *When* card offers no
+   * **Draft condition**.
+   */
+  onDraftCondition?: () => void;
+  /** Whether a draft of this rule's condition is held; turns the verb into a notice. */
+  hasConditionDraft?: boolean;
+  /** Drop the held condition draft, from the notice's **Discard**. */
+  onDiscardConditionDraft?: () => void;
   /** Defaults to `true`; pass `false` in a story, where there is nothing to scroll. */
   sticky?: boolean;
 }
@@ -109,6 +119,9 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   onTargetsSaved,
   onResumeRule,
   rules,
+  onDraftCondition,
+  hasConditionDraft,
+  onDiscardConditionDraft,
   sticky = true,
 }) => {
   const hasConflicts = Boolean(rule.conflicts && rule.conflicts.length > 0);
@@ -187,38 +200,14 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         <AlertMessage message={targets.actorNotice} onDismiss={targets.dismissActorNotice} />
       )}
 
-      <DetailSection
-        title="When"
-        description="The condition Okta evaluates against every user in the org."
-      >
-        {/*
-          The footer states the condition's verdict only once a subject is in
-          scope; until then there is no user to evaluate against and it renders
-          nothing. The expression still gets the shared renderer's group-id
-          badging via `resolveGroupName`.
-        */}
-        <RawExpressionWell
-          expression={rule.conditionExpression || rule.condition}
-          result={check.verdict?.condition}
-          resolveGroupName={resolveGroupName}
-        />
-
-        {rule.userAttributes.length > 0 && (
-          <div className="mt-(--sp-card)">
-            <p className="mb-2 text-xs text-neutral-600">Profile attributes it reads</p>
-            <div className="flex flex-wrap gap-(--sp-inline)">
-              {rule.userAttributes.map((attr) => (
-                <span
-                  key={attr}
-                  className="rounded-md border border-primary-highlight bg-primary-light px-2.5 py-1 text-sm font-medium text-primary-text"
-                >
-                  {attr}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-      </DetailSection>
+      <RuleConditionSection
+        rule={rule}
+        result={check.verdict?.condition}
+        resolveGroupName={resolveGroupName}
+        onDraftCondition={onDraftCondition}
+        hasDraft={hasConditionDraft}
+        onDiscardDraft={onDiscardConditionDraft}
+      />
 
       {check.subject.status !== 'idle' && (
         <RuleUserCheckSection

@@ -313,6 +313,7 @@ describe('scheduleApiRequest reason validation', () => {
       'normal',
       'Load groups',
       undefined,
+      undefined,
     );
   });
 
@@ -328,6 +329,7 @@ describe('scheduleApiRequest reason validation', () => {
       undefined,
       1,
       'normal',
+      undefined,
       undefined,
       undefined,
     );
@@ -526,6 +528,48 @@ describe('updateOperationPlan', () => {
   });
 });
 
+describe('scheduleApiRequest logQuery', () => {
+  it('forwards logQuery: false through to the scheduler', () => {
+    send(
+      {
+        action: 'scheduleApiRequest',
+        endpoint: '/api/v1/users?search=x',
+        tabId: 1,
+        reason: 'Preview a group rule',
+        logQuery: false,
+      },
+      SIDE_PANEL,
+    );
+
+    expect(schedulerMethods.scheduleRequest).toHaveBeenCalledWith(
+      '/api/v1/users?search=x',
+      'GET',
+      undefined,
+      1,
+      'normal',
+      'Preview a group rule',
+      undefined,
+      false,
+    );
+  });
+
+  it.each([['false'], [0], [null], [{}]])(
+    'rejects a non-boolean logQuery (%j) and never schedules',
+    (logQuery) => {
+      const { sendResponse } = send(
+        { action: 'scheduleApiRequest', endpoint: '/api/v1/users', tabId: 1, logQuery },
+        SIDE_PANEL,
+      );
+
+      expect(sendResponse).toHaveBeenCalledWith({
+        success: false,
+        error: 'Invalid scheduleApiRequest message',
+      });
+      expect(schedulerMethods.scheduleRequest).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('scheduleApiRequest planId', () => {
   it('forwards a planId through to the scheduler', () => {
     send(
@@ -547,6 +591,7 @@ describe('scheduleApiRequest planId', () => {
       'normal',
       'Export all users',
       'plan-1',
+      undefined,
     );
   });
 
@@ -564,6 +609,7 @@ describe('scheduleApiRequest planId', () => {
       undefined,
       1,
       'normal',
+      undefined,
       undefined,
       undefined,
     );

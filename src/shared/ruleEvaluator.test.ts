@@ -309,7 +309,8 @@ describe('tryEvaluateRuleExpression', () => {
     });
 
     it('is unevaluable for an unsupported operator', () => {
-      expect(tryEvaluateRuleExpression('user.department + "x" == "Engineeringx"', user)).toBe(
+      // `+` joins strings now (see "string concatenation"); `-` stays unsupported.
+      expect(tryEvaluateRuleExpression('user.department - "x" == "Engineeringx"', user)).toBe(
         'unevaluable',
       );
       expect(tryEvaluateRuleExpression('user.employeeNumber % 2 == 0', user)).toBe('unevaluable');
@@ -363,7 +364,7 @@ describe('the grammar gate, over whole expressions', () => {
   it('rejects expressions that parse but use unsupported grammar', () => {
     // The substring-scan gate this replaced returned true here, letting the
     // evaluator throw internally and report a misleading `false`.
-    expect(gateAccepts('user.department + "x" == "y"')).toBe(false);
+    expect(gateAccepts('user.department - "x" == "y"')).toBe(false);
     expect(gateAccepts('String.replaceFirst(user.email, "a", "b") == "x"')).toBe(false);
   });
 
@@ -549,6 +550,72 @@ describe('supported subset', () => {
           user,
         ),
       ).toBe('unevaluable'); // resolves to "yes", a string — not a boolean condition on its own.
+    });
+  });
+
+  // `String.join(separator, string1, string2, …)` — Okta documents it as
+  // `(String separator, String... strings)`: any number of strings, at least one.
+  describe('String.join', () => {
+    const detailed = (expression: string) => tryEvaluateRuleExpressionDetailed(expression, user);
+
+    it('joins two strings with the separator between them', () => {
+      expect(
+        tryEvaluateRuleExpression(
+          'String.join(" ", user.firstName, user.lastName) == "Ada Lovelace"',
+          user,
+        ),
+      ).toBe('match');
+    });
+
+    it('joins one string to itself alone, with no separator', () => {
+      expect(tryEvaluateRuleExpression('String.join("-", user.firstName) == "Ada"', user)).toBe(
+        'match',
+      );
+    });
+
+    it('joins four strings in order — Okta’s own worked example', () => {
+      expect(
+        tryEvaluateRuleExpression(
+          'String.join(",", "This", "is", "a", "test") == "This,is,a,test"',
+          user,
+        ),
+      ).toBe('match');
+      expect(
+        tryEvaluateRuleExpression(
+          'String.join(",", "This", "is", "a", "test") == "This,is,a,tes"',
+          user,
+        ),
+      ).toBe('no-match');
+    });
+
+    it('declines a null at the fourth position, as at any other', () => {
+      expect(
+        detailed('String.join(",", user.firstName, user.lastName, user.notes) == "Ada,Lovelace,"'),
+      ).toEqual({ outcome: 'unevaluable', reasonCode: 'operand-type' });
+      expect(
+        detailed('String.join(",", user.firstName, user.lastName, user.absent) == "Ada,Lovelace"'),
+      ).toEqual({ outcome: 'unevaluable', reasonCode: 'operand-type' });
+    });
+
+    it('declines a null or non-string separator, and a number among the strings', () => {
+      expect(detailed('String.join(user.notes, user.firstName) == "Ada"')).toEqual({
+        outcome: 'unevaluable',
+        reasonCode: 'operand-type',
+      });
+      expect(detailed('String.join(",", user.firstName, user.employeeNumber) == "Ada,42"')).toEqual(
+        { outcome: 'unevaluable', reasonCode: 'operand-type' },
+      );
+    });
+
+    it('declines too few arguments — a separator and no string — as fn-arity', () => {
+      expect(detailed('String.join(",") == ""')).toEqual({
+        outcome: 'unevaluable',
+        reasonCode: 'fn-arity',
+      });
+      expect(detailed('String.join() == ""')).toEqual({
+        outcome: 'unevaluable',
+        reasonCode: 'fn-arity',
+      });
     });
   });
 
@@ -902,7 +969,8 @@ describe('tryEvaluateRuleExpressionDetailed', () => {
     { expression: '   ', reasonCode: 'empty' },
     { expression: `user.department == "${'x'.repeat(5000)}"`, reasonCode: 'too-long' },
     { expression: 'user.department ==', reasonCode: 'parse-error' },
-    { expression: 'user.department + "x" == "Engineeringx"', reasonCode: 'unsupported-operator' },
+    { expression: 'user.department - "x" == "Engineeringx"', reasonCode: 'unsupported-operator' },
+    { expression: 'user.department + 1 == "Engineering1"', reasonCode: 'concat-non-string' },
     { expression: 'isMemberOfGroupName("Eng")', reasonCode: 'group-membership-fn' },
     { expression: 'Arrays.flatten(user.roles)', reasonCode: 'unknown-fn' },
     { expression: 'Arrays.contains(user.department, "Eng")', reasonCode: 'operand-type' },
@@ -1257,6 +1325,112 @@ describe('isMemberOfGroupNameRegex', () => {
           overCap,
         ]),
       ).toEqual({ outcome: 'unevaluable', reasonCode: 'regex-too-complex' });
+    });
+  });
+});
+
+// ===========================================================================
+// `+` joins two strings — Okta documents `user.firstName + " " + user.lastName`
+// — and nothing else: what it does with a null, a number, a boolean or a list is
+// not documented, so those decline with `concat-non-string`.
+// ===========================================================================
+describe('string concatenation with +', () => {
+  const user = {
+    id: '00uFAKE',
+    status: 'ACTIVE',
+    profile: {
+      firstName: 'Ann',
+      lastName: 'Lee',
+      employeeNumber: 42,
+      active: true,
+      roles: ['admin'],
+      nothing: null,
+    },
+  } as unknown as OktaUser;
+  const detailed = (expression: string) => tryEvaluateRuleExpressionDetailed(expression, user);
+  const value = (expression: string) => walkUngated(expression, user);
+
+  it('joins two strings, and a chain left to right', () => {
+    expect(value('user.firstName + user.lastName')).toEqual({ resolved: true, value: 'AnnLee' });
+    expect(value('user.firstName + " " + user.lastName')).toEqual({
+      resolved: true,
+      value: 'Ann Lee',
+    });
+    expect(value('"<" + user.firstName + "|" + user.lastName + ">"')).toEqual({
+      resolved: true,
+      value: '<Ann|Lee>',
+    });
+  });
+
+  it('answers a comparison of a joined name both ways', () => {
+    expect(detailed('user.firstName + " " + user.lastName == "Ann Lee"')).toEqual({
+      outcome: 'match',
+    });
+    expect(detailed('user.firstName + user.lastName == "Ann Lee"')).toEqual({
+      outcome: 'no-match',
+    });
+  });
+
+  it('joins inside parentheses and inside a function argument', () => {
+    expect(value('user.firstName + (" " + user.lastName)')).toEqual({
+      resolved: true,
+      value: 'Ann Lee',
+    });
+    expect(detailed('String.toLowerCase(user.firstName + user.lastName) == "annlee"')).toEqual({
+      outcome: 'match',
+    });
+  });
+
+  it('reads a trailing backslash literally, as Okta’s own XDOMAIN example does', () => {
+    expect(value('"XDOMAIN\\" + user.firstName')).toEqual({
+      resolved: true,
+      value: 'XDOMAIN\\Ann',
+    });
+  });
+
+  it.each([
+    ['a null on the left', 'user.nothing + "x" == "x"'],
+    ['an absent attribute, which is null', 'user.absent + "x" == "x"'],
+    ['a null literal', 'user.firstName + null == "Ann"'],
+    ['a number attribute', 'user.employeeNumber + "x" == "42x"'],
+    ['a number literal', 'user.firstName + 1 == "Ann1"'],
+    ['two numbers — numeric addition is not supported', '1 + 2 == 3'],
+    ['a boolean', 'user.active + "x" == "truex"'],
+    ['a list', 'user.roles + "x" == "adminx"'],
+  ])('declines %s as concat-non-string', (_, expression) => {
+    expect(detailed(expression)).toEqual({
+      outcome: 'unevaluable',
+      reasonCode: 'concat-non-string',
+    });
+  });
+
+  it('keeps an operand’s own reason when it is the one that failed', () => {
+    expect(detailed('user.lastLogin + "x" == "x"')).toEqual({
+      outcome: 'unevaluable',
+      reasonCode: 'field-not-fetched',
+    });
+  });
+
+  it('declines a failed join inside a disjunction only where it matters', () => {
+    expect(detailed('user.nothing + "x" == "x" || user.firstName == "Ann"')).toEqual({
+      outcome: 'match',
+    });
+    expect(detailed('user.nothing + "x" == "x" && user.firstName == "Bob"')).toEqual({
+      outcome: 'no-match',
+    });
+  });
+
+  it.each(['-', '*', '/', '%'])('leaves %s unsupported', (operator) => {
+    expect(detailed(`user.firstName ${operator} "x" == "y"`)).toEqual({
+      outcome: 'unevaluable',
+      reasonCode: 'unsupported-operator',
+    });
+  });
+
+  it('never accepts a unary plus', () => {
+    expect(detailed('+user.employeeNumber == 42')).toEqual({
+      outcome: 'unevaluable',
+      reasonCode: 'unsupported-node',
     });
   });
 });

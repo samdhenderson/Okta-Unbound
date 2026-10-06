@@ -2,101 +2,41 @@
  * @module sidepanel/components/RulesTab
  * @description Rules tab shell: browse, search, filter, and manage group rules.
  *
- * A thin coordinator that owns cross-cutting shell state (search/filter, panel
- * disclosure, error, TabState persistence, deep-link navigation) and composes the rule
- * hooks (`useRulesData` for load/cache, `useRuleLifecycle` for activate/deactivate,
- * `useRuleImpact` for the impact preview) with presentational subcomponents
- * (`RulesListActionBar`, `RulesSearchRow`, `RulesFilterPanel`, `RulesMetaRow`,
- * `RulesStatsGrid`, `RulesListPanel`) plus the `RuleImpactModal`. Deactivation is gated
+ * A thin coordinator that owns cross-cutting shell state (error, the on-open and
+ * refresh loads) and composes the rule hooks (`useRulesData` for load/cache,
+ * `useRuleLifecycle` for activate/deactivate, `useRulesListState` for search/filter
+ * and TabState persistence, `useRulesTabNav` for the rung stack and deep-link
+ * navigation) with the rungs: `RulesListRung` at the root, and `RulesTabRungs` for the
+ * pushed Duplicates and rule rungs plus the `RuleImpactModal`. Deactivation is gated
  * behind that modal (Feature B).
  *
- * The strip is **first, and a direct child of the scrolling rung box**: a `sticky`
- * element only travels within its own parent's box, so nesting it one wrapper deeper
- * un-sticks it. Everything the strip discloses renders after it.
- *
- * The stats grid and the current-group relations section are panels behind the
- * strip's **More**, at most one open at a time. Each is rendered only while its own
- * verb still has an object, so a panel cannot be left open over a subject that has
- * gone.
- *
- * The stack holds two kinds of rung ({@link RulesViewEntry}): a rule's detail, and the
- * **Duplicates** rung that **View duplicates** pushes. A rule viewed from the
- * Duplicates rung is pushed over it, so back returns to the sets as they were left.
+ * One `PageHeader` serves every rung. The stack holds three kinds of rung
+ * (`RulesViewEntry`): a rule's detail, the **Duplicates** rung that **View
+ * duplicates** pushes, and the condition **builder**. The builder's drafts
+ * (`useRuleDrafts`) live here, so they survive popping the builder and switching
+ * tabs; they are never persisted. Another tab can open the builder on a seeded new
+ * rule (`ruleSeed`, through `useRuleSeedRequest`).
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import RuleImpactModal from './RuleImpactModal';
+import React, { useState, useCallback } from 'react';
 import PageHeader from './shared/PageHeader';
-import AlertMessage from './shared/AlertMessage';
-import RulesMetaRow from './rules/RulesMetaRow';
-import RulesStatsGrid from './rules/RulesStatsGrid';
-import RulesFilterPanel, {
-  countActiveRuleFilters,
-  type RulesFilterType,
-} from './rules/RulesFilterPanel';
-import RulesSearchRow from './rules/RulesSearchRow';
-import RulesListActionBar, { type RulesPanel } from './rules/RulesListActionBar';
-import RuleDetailView from './rules/RuleDetailView';
 import { ruleIdentity } from './rules/ruleIdentity';
-import RulesListPanel from './rules/RulesListPanel';
-import RuleDuplicatesView from './rules/RuleDuplicatesView';
+import { ruleBuilderIdentity } from './rules/builder/ruleBuilderIdentity';
+import { useRuleDrafts } from './rules/builder/useRuleDrafts';
 import { duplicatesMeta } from './rules/ruleMergeCopy';
-import CurrentGroupRuleRelations from './rules/CurrentGroupRuleRelations';
-import type { FormattedRule, GroupRuleStatus } from '../../shared/types';
-import { filterRules } from '../../shared/ruleUtils';
-import { extractReferencedGroupIds } from '../../shared/rules/groupRuleIndex';
+import RulesListRung from './rules/RulesListRung';
+import RulesTabRungs from './rules/RulesTabRungs';
+import { useRulesListState } from './rules/useRulesListState';
+import { useRulesTabNav } from './rules/useRulesTabNav';
+import { useRuleSeedRequest } from './rules/useRuleSeedRequest';
+import type { RuleBuilderSeed } from './rules/builder/ruleBuilderSeed';
 import { findDuplicateSets } from '../../shared/rules/duplicateSets';
-import { sortRules, type RuleSortMode } from '../../shared/rules/similarity';
-import { countCurrentGroupRuleRelations } from '../../shared/rules/currentGroupRelations';
+import type { UserInfo } from '../../shared/types';
 import { useOktaApi } from '../hooks/useOktaApi';
 import type { OperationResult } from '../hooks/useOktaApi/types';
-import { useRuleImpact } from '../hooks/useRuleImpact';
 import { useOwedLoad } from '../hooks/useOwedLoad';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
 import { useRulesData } from '../hooks/useRulesData';
 import { useRuleLifecycle } from '../hooks/useRuleLifecycle';
-import { useViewStack } from '../hooks/useViewStack';
-import { useGroupNameResolver } from '../hooks/useGroupNameResolver';
-import { useScrollPreservation } from '../hooks/useScrollPreservation';
-import { useRungSelection } from '../selection/useRungSelection';
-import type { RuleImpactInput } from '../hooks/useOktaApi/ruleImpact';
-import { TabStateManager, saveRulesTabState } from '../../shared/tabState/tabStateManager';
-import type { RulesTabState } from '../../shared/tabState/types';
-import { createLogger } from '../../shared/utils/logger';
-
-const log = createLogger('RulesTab');
-
-/**
- * Does this rule assign users into the given group? Derived from the rule's own
- * target `groupIds` rather than its `affectsCurrentGroup` flag: the org-wide
- * rules payload is formatted without a current group, and persisted TabState
- * freezes whatever flag was current when it was written.
- */
-const targetsGroup = (rule: FormattedRule, groupId?: string): boolean =>
-  groupId ? rule.groupIds.includes(groupId) : false;
-
-/** How a rule's row is labelled once it is in the selection basket. */
-const ruleName = (rule: FormattedRule) => rule.name;
-
-/**
- * One pushed rung of the Rules tab's stack: a rule's **detail**, or the
- * **Duplicates** rung. The house shape for a stack holding more than one kind of
- * entry (`UsersViewEntry`).
- */
-export type RulesViewEntry =
-  | {
-      kind: 'rule';
-      /** The rule as it was pushed. Re-resolved against the live list on render. */
-      rule: FormattedRule;
-    }
-  | { kind: 'duplicates' };
-
-/** Breadcrumb label for a pushed rung. */
-const viewCrumbLabel = (entry: RulesViewEntry): string =>
-  entry.kind === 'rule' ? entry.rule.name : 'Duplicates';
-
-/** Stable key for a pushed rung. */
-const viewCrumbKey = (entry: RulesViewEntry): string =>
-  entry.kind === 'rule' ? `rule:${entry.rule.id}` : 'duplicates';
 
 interface RulesTabProps {
   /** Chrome tab id of the connected Okta tab; required to fetch or mutate rules. */
@@ -109,6 +49,13 @@ interface RulesTabProps {
   selectedRuleId?: string | null;
   /** Called once the requested rule has been shown, so the parent can clear it. */
   onRuleSelected?: () => void;
+  /**
+   * A new rule another tab asked to draft — the group it feeds, and what else that tab
+   * established. Opens the builder on a fresh new-rule draft, once.
+   */
+  ruleSeed?: RuleBuilderSeed | null;
+  /** Called once the seeded builder is open, so the parent can clear the request. */
+  onRuleSeedOpened?: () => void;
   /** Deep-link to a group in the Groups tab (from a rule's target groups, B → A2). */
   onNavigateToGroup?: (groupId: string) => void;
   /**
@@ -129,23 +76,9 @@ interface RulesTabProps {
    * scroller clamps rather than remembering.
    */
   scrollRootRef?: React.RefObject<HTMLElement | null>;
+  /** The user open in the Okta tab, for the builder's pinned test user; `null` when none. */
+  pageUser?: UserInfo | null;
 }
-
-/**
- * Whether a rule with this status is actually maintaining its groups right now. A
- * `Record` over the whole status union, so a fourth Okta status is a compile error
- * here rather than a rule that quietly falls out of every chip.
- *
- * `INVALID` sits on the *not in force* side (D-085): the two chips partition the list
- * by one question — is this rule placing anyone? — and a rule Okta can no longer
- * evaluate answers no. It is not labelled a pause anywhere; the card carries
- * `ruleStatusBadge`'s `danger` **Broken** mark.
- */
-const IN_FORCE: Record<GroupRuleStatus, boolean> = {
-  ACTIVE: true,
-  INACTIVE: false,
-  INVALID: false,
-};
 
 const RulesTab: React.FC<RulesTabProps> = ({
   targetTabId,
@@ -153,33 +86,15 @@ const RulesTab: React.FC<RulesTabProps> = ({
   oktaOrigin,
   selectedRuleId,
   onRuleSelected,
+  ruleSeed,
+  onRuleSeedOpened,
   onNavigateToGroup,
   onExportRules,
   isActive = true,
   scrollRootRef,
+  pageUser = null,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<RulesFilterType>('all');
-  const [sortMode, setSortMode] = useState<RuleSortMode>('default');
-  // Which analysis panel the strip has open, and whether the filter panel under the
-  // search field is disclosed. Both are properties of the strip you are looking at
-  // rather than of the rules, so neither is persisted into TabState.
-  const [activePanel, setActivePanel] = useState<RulesPanel>('none');
-  const [showFilters, setShowFilters] = useState(false);
-  // The rule strip's disclosure tier, and its one armed confirm. Both are properties of
-  // the strip you are looking at rather than of the rule, so they reset on a rung change
-  // (see the adjust-during-render block below) and neither is persisted.
-  const [tierOpen, setTierOpen] = useState(false);
-  const [isConfirmingActivate, setIsConfirmingActivate] = useState(false);
-  // Set once the mount-time persisted-state restore has run, so the deep-link
-  // auto-load doesn't race a fetch ahead of the hydrate, and a scope request
-  // applies *after* (and thus wins over) any restored filter.
-  const [restoreAttempted, setRestoreAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Local "scroll to this rule" focus (e.g. from the merge banner's View link),
-  // combined with the cross-tab deep-link so both drive one highlight path.
-  const [focusRuleId, setFocusRuleId] = useState<string | null>(null);
-  const activeRuleId = selectedRuleId ?? focusRuleId;
 
   // Single error channel; '' clears it. Stable so the hooks below keep their
   // memoized identities (useOktaApi in particular memoizes on this callback).
@@ -197,18 +112,8 @@ const RulesTab: React.FC<RulesTabProps> = ({
     oktaOrigin,
     onResult: handleResult,
   });
-  const impact = useRuleImpact(api.captureRuleImpact);
   const data = useRulesData({ targetTabId, onError: handleError, oktaOrigin, isActive });
   const { rules, stats, loadRules } = data;
-  // Backed by the shared selection basket rather than local state (`useGroupSelection`'s
-  // reference conversion): a rule ticked here is the same basket entry as the same rule
-  // ticked anywhere else in the panel. Resolved against the **full** `rules` list, never
-  // `filteredRules`, so a pick survives a search or filter change.
-  const { selectedIds: selectedRuleIds, toggleSelect: toggleRuleSelect } = useRungSelection(
-    'rule',
-    rules,
-    ruleName,
-  );
   const lifecycle = useRuleLifecycle({
     targetTabId,
     rules,
@@ -220,225 +125,50 @@ const RulesTab: React.FC<RulesTabProps> = ({
   // raw and re-checks before it writes (`useRuleMerge`).
   const duplicateSets = React.useMemo(() => findDuplicateSets(rules), [rules]);
 
-  // Restore persisted rules + UI state on mount.
-  useEffect(() => {
-    const loadPersistedState = async () => {
-      try {
-        const savedState = await TabStateManager.loadTabState<RulesTabState>('rules');
-        if (savedState) {
-          log.debug('Loaded persisted state from TabStateManager');
-          data.hydrate({
-            rules: savedState.cachedRules,
-            stats: savedState.cachedStats,
-            lastFetchTime: savedState.lastFetchTime,
-          });
-          if (savedState.searchQuery) setSearchQuery(savedState.searchQuery);
-          if (savedState.activeFilter) setActiveFilter(savedState.activeFilter);
-          if (savedState.sortMode) setSortMode(savedState.sortMode);
-        }
-      } catch (err) {
-        log.error('Failed to load persisted state:', err);
-      } finally {
-        setRestoreAttempted(true);
-      }
-    };
-
-    loadPersistedState();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Record the visit on every arrival, not just the first: the tab is mounted once and
-  // then hidden/shown, so a mount-only call would see only the first visit.
-  useEffect(() => {
-    if (isActive) void TabStateManager.markTabVisited('rules');
-  }, [isActive]);
-
-  // Persist rules + UI state whenever they change.
-  useEffect(() => {
-    if (rules.length > 0) {
-      saveRulesTabState({
-        cachedRules: rules,
-        cachedStats: stats,
-        lastFetchTime: data.lastFetchTime,
-        searchQuery,
-        activeFilter,
-        sortMode,
-      }).catch((err) => log.error('Failed to persist state:', err));
-    }
-  }, [rules, stats, data.lastFetchTime, searchQuery, activeFilter, sortMode]);
-
-  /** Build the minimal rule shape the impact preview needs. */
-  const toRuleImpactInput = (rule: FormattedRule): RuleImpactInput => ({
-    id: rule.id,
-    name: rule.name,
-    groupIds: rule.groupIds,
-    groupNames: rule.groupNames,
+  const listState = useRulesListState({
+    rules,
+    stats,
+    lastFetchTime: data.lastFetchTime,
+    hydrate: data.hydrate,
+    currentGroupId,
+    isActive,
   });
 
-  // `impact` itself is a fresh object every render (its hook returns a plain object
-  // literal), so depending on it would defeat the point — only `impact.open` needs to
-  // be stable, and it already is (memoised inside `useRuleImpact`).
-  const handlePreviewImpact = useCallback(
-    (rule: FormattedRule) => impact.open(toRuleImpactInput(rule), 'preview'),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the note above.
-    [impact.open],
-  );
-
-  /** Gate deactivation behind the impact preview; commit only after confirm. */
-  const handleRequestDeactivate = useCallback(
-    (ruleId: string) => {
-      const rule = rules.find((r) => r.id === ruleId);
-      if (rule) impact.open(toRuleImpactInput(rule), 'deactivate');
-    },
-    // Same as `handlePreviewImpact` above: `impact.open` is the only stable piece of
-    // `impact` this callback needs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rules, impact.open],
-  );
-
-  const handleConfirmDeactivate = () => {
-    const ruleId = impact.rule?.id;
-    impact.close();
-    if (ruleId) void lifecycle.deactivateRule(ruleId);
-  };
-
-  // Activation is confirm-gated because it is asymmetric: Okta's rule engine only ever
-  // adds, so activating writes memberships into every target group and pausing the rule
-  // again removes none of them (D-052). Deactivation keeps `RuleImpactModal` as its
-  // confirm — a dialog that names who is affected beats a sentence describing it.
-  const handleConfirmActivate = () => {
-    const ruleId = openRule?.id;
-    setIsConfirmingActivate(false);
-    if (ruleId) void lifecycle.activateRule(ruleId);
-  };
-
-  // Re-derive each rule's current-group relation before anything reads it: this tab is
-  // the only place that knows the detected group, so it stamps the truth onto the rules
-  // it hands down rather than trusting a flag baked at cache-write time.
-  const scopedRules = React.useMemo(
-    () =>
-      rules.map((r) => {
-        const affectsCurrentGroup = targetsGroup(r, currentGroupId);
-        return Boolean(r.affectsCurrentGroup) === affectsCurrentGroup
-          ? r
-          : { ...r, affectsCurrentGroup };
-      }),
-    [rules, currentGroupId],
-  );
-
-  // Apply search, the active filter chip, then the chosen sort order (which can
-  // pair up similar rules so near-duplicates sit next to each other for review).
-  const filteredRules = React.useMemo(() => {
-    let result = filterRules(scopedRules, searchQuery);
-    switch (activeFilter) {
-      case 'active':
-        result = result.filter((r) => IN_FORCE[r.status]);
-        break;
-      // A rule that has stopped maintaining its groups. Nothing in Okta says when
-      // it was paused or by whom, so the list is the finding.
-      case 'paused':
-        result = result.filter((r) => !IN_FORCE[r.status]);
-        break;
-      case 'conflicts':
-        result = result.filter((r) => r.conflicts && r.conflicts.length > 0);
-        break;
-      case 'current-group':
-        result = result.filter((r) => targetsGroup(r, currentGroupId));
-        break;
-    }
-    return sortRules(result, sortMode);
-  }, [scopedRules, searchQuery, activeFilter, sortMode, currentGroupId]);
-
-  // The count on the strip's *This group* verb, computed by the same helper the panel
-  // itself lists with, so the label can never promise more rows than the panel shows.
-  const currentGroupRelationCount = React.useMemo(
-    () => countCurrentGroupRuleRelations(rules, currentGroupId),
-    [rules, currentGroupId],
-  );
-
-  // The rung stack. The list stays mounted and hidden behind a pushed rule: unmounting
-  // it would throw away the reveal window, the filter state and the focus-restore
-  // target, and "back" would return to a reset list.
-  const ruleViewRef = useRef<HTMLDivElement>(null);
-  const nav = useViewStack<RulesViewEntry>({
-    rootLabel: 'Group Rules',
-    getLabel: viewCrumbLabel,
-    getKey: viewCrumbKey,
-    viewRef: ruleViewRef,
+  const rulesNav = useRulesTabNav({
+    rules,
+    targetTabId,
+    oktaOrigin,
+    isActive,
+    scrollRootRef,
+    selectedRuleId,
+    onRuleSelected,
   });
-  const { push: pushView, pop: popRule, currentEntry } = nav;
-  const pushRule = useCallback(
-    (rule: FormattedRule) => pushView({ kind: 'rule', rule }),
-    [pushView],
+  const { nav, openRule, onDuplicates, builderEntry, openBuilder } = rulesNav;
+
+  // Condition drafts, held for the life of the panel and never persisted.
+  const drafts = useRuleDrafts();
+  const { nextNewKey } = drafts;
+  const handleNewRule = useCallback(
+    () => openBuilder({ ruleId: null, draftKey: nextNewKey() }),
+    [openBuilder, nextNewKey],
   );
-  const onDuplicates = currentEntry?.kind === 'duplicates';
-  // The Duplicates rung stays mounted (hidden) while a rule is pushed over it, so its
-  // choices — the kept rule, a typed name, the merged sets — survive the round trip.
-  const duplicatesInStack = nav.entries.some((entry) => entry.kind === 'duplicates');
-
-  const captureListScroll = useScrollPreservation(scrollRootRef ?? ruleViewRef, nav.isRoot);
-
-  // Re-resolve the pushed rule against the live list rather than the snapshot taken at
-  // push time: a refresh, activate or merge replaces the objects in `rules`, and a rung
-  // showing the pre-write copy would state the old status. Falls back to the pushed
-  // entry so the rung survives a rule vanishing mid-read.
-  const openRule =
-    currentEntry?.kind === 'rule'
-      ? (rules.find((r) => r.id === currentEntry.rule.id) ?? currentEntry.rule)
-      : null;
-
-  // Names the groups the open rule's condition points at — `isMemberOfGroup("00g…")`
-  // is about a group nothing on this rung already holds the name of, so this is the one
-  // condition surface that needs the resolver's fetch. Bounded to the rule on screen.
-  const { resolveGroupName: resolveRuleGroupName, request: requestGroupNames } =
-    useGroupNameResolver({ targetTabId, oktaOrigin, enabled: isActive });
-
-  const referencedGroupIds = React.useMemo(
-    () =>
-      openRule
-        ? [
-            ...new Set(
-              extractReferencedGroupIds(openRule.conditionExpression || openRule.condition),
-            ),
-          ]
-        : [],
-    [openRule],
-  );
-
-  useEffect(() => {
-    if (referencedGroupIds.length > 0) requestGroupNames(referencedGroupIds);
-  }, [referencedGroupIds, requestGroupNames]);
+  useRuleSeedRequest({
+    request: ruleSeed,
+    drafts,
+    openBuilder,
+    isActive,
+    onConsumed: onRuleSeedOpened,
+  });
 
   // The header's identity, from a pure per-entity builder. Its presence is also what
-  // every branch in the header below switches on — one test for "am I on the detail
+  // every branch in the header below switches on — one test for "am I on an entity
   // rung", rather than four.
-  const identity = openRule ? ruleIdentity(openRule) : null;
-
-  // Collapse the strip's tier and disarm any confirm whenever the rung changes. Adjusted
-  // during render rather than in an effect, so React re-renders immediately instead of
-  // committing a frame with the previous rule's tier open over the new one's verbs.
-  const [tierRung, setTierRung] = useState<string | null>(null);
-  const openRuleKey = openRule?.id ?? null;
-  if (tierRung !== openRuleKey) {
-    setTierRung(openRuleKey);
-    setTierOpen(false);
-    setIsConfirmingActivate(false);
-  }
-
-  /** Push a rule's detail rung, remembering where the list was. */
-  const handleOpenRule = useCallback(
-    (ruleToOpen: FormattedRule) => {
-      captureListScroll();
-      pushRule(ruleToOpen);
-    },
-    [captureListScroll, pushRule],
-  );
-
-  /** Open a panel, or close it if it is already the open one. At most one at a time. */
-  const togglePanel = useCallback(
-    (panel: RulesPanel) => setActivePanel((prev) => (prev === panel ? 'none' : panel)),
-    [],
-  );
+  const identity =
+    rulesNav.onBuilder && builderEntry
+      ? ruleBuilderIdentity(rulesNav.builderRule, builderEntry.draftKey)
+      : openRule
+        ? ruleIdentity(openRule)
+        : null;
 
   /**
    * Load rules on demand from the empty-state prompt inside the list panel — the one
@@ -463,7 +193,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
   */
   useOwedLoad(
     targetTabId == null ? null : `rules:${targetTabId}`,
-    isActive && restoreAttempted && rules.length === 0 && !data.isLoading,
+    isActive && listState.restoreAttempted && rules.length === 0 && !data.isLoading,
     () => {
       void loadRules(false);
     },
@@ -484,21 +214,6 @@ const RulesTab: React.FC<RulesTabProps> = ({
     void loadRules(false);
   }, [loadRules]);
 
-  // A requested rule — a cross-tab deep-link, or a "View" press inside an analysis
-  // panel — opens its rung. The rung does not care what the list is filtered to, so no
-  // filter clearing or scroll-to-row is needed to make the target reachable.
-  useEffect(() => {
-    if (!activeRuleId) return;
-    const target = rules.find((r) => r.id === activeRuleId);
-    if (!target) return; // not loaded yet; the loader effect above handles it
-    if (openRule?.id === activeRuleId) return; // already showing it
-    log.debug('Opening rule rung:', activeRuleId);
-    captureListScroll();
-    pushRule(target);
-    onRuleSelected?.();
-    setFocusRuleId(null);
-  }, [activeRuleId, rules, openRule, captureListScroll, pushRule, onRuleSelected]);
-
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
       {/* One `PageHeader` for every rung, swapping its contents as a rule is pushed
@@ -517,7 +232,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
                 : undefined
               : 'Analyze group rules and detect potential conflicts'
         }
-        onBack={nav.isRoot ? undefined : popRule}
+        onBack={nav.isRoot ? undefined : nav.pop}
         sticky={isActive}
         tabId="rules"
         isActive={isActive}
@@ -525,174 +240,54 @@ const RulesTab: React.FC<RulesTabProps> = ({
         trail={nav.isRoot ? undefined : nav.trail}
       />
 
-      <div
+      <RulesListRung
         hidden={!nav.isRoot}
-        className={`max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung) ${
-          nav.transition === 'pop' ? 'animate-pop-in' : ''
-        }`}
-      >
-        {/* First in the rung, and a direct child of it. `sticky` only travels inside
-            its own parent's box, and the `.dock-sentinel` timeline hoists onto that same
-            parent — nest this in a wrapper and the strip scrolls away. */}
-        <RulesListActionBar
-          search={
-            rules.length > 0 ? (
-              <RulesSearchRow
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                filtersOpen={showFilters}
-                onToggleFilters={() => setShowFilters((prev) => !prev)}
-                activeFilterCount={countActiveRuleFilters(activeFilter, sortMode)}
-              />
-            ) : undefined
-          }
-          hasRules={rules.length > 0}
-          duplicateSetCount={duplicateSets.length}
-          onViewDuplicates={() => {
-            captureListScroll();
-            pushView({ kind: 'duplicates' });
-          }}
-          hasCurrentGroup={Boolean(currentGroupId)}
-          currentGroupRelationCount={currentGroupRelationCount}
-          activePanel={activePanel}
-          onTogglePanel={togglePanel}
-          onExportRules={onExportRules}
-        />
+        transition={nav.transition}
+        rules={rules}
+        stats={stats}
+        listState={listState}
+        apiCost={data.apiCost}
+        isLoading={data.isLoading}
+        onLoad={handleLoadFromEmptyState}
+        duplicateSetCount={duplicateSets.length}
+        onViewDuplicates={rulesNav.openDuplicates}
+        onNewRule={handleNewRule}
+        currentGroupId={currentGroupId}
+        onExportRules={onExportRules}
+        onOpenRule={rulesNav.openRuleRung}
+        onFocusRule={rulesNav.focusRule}
+        activeRuleId={rulesNav.activeRuleId}
+        error={error}
+        onDismissError={() => setError(null)}
+        actorNotice={lifecycle.actorNotice}
+        onDismissActorNotice={lifecycle.dismissActorNotice}
+      />
 
-        {/* The toolbar zone: the disclosed filter panel and whichever analysis panel
-            the strip has open. Each is gated on the same condition that puts its verb on
-            the strip, so a panel can never outlive the control that closes it. */}
-        {rules.length > 0 && showFilters && (
-          <RulesFilterPanel
-            activeFilter={activeFilter}
-            onFilterChange={setActiveFilter}
-            conflictsCount={stats.conflicts}
-            showCurrentGroup={Boolean(currentGroupId)}
-            sortMode={sortMode}
-            onSortChange={setSortMode}
-          />
-        )}
-
-        {activePanel === 'stats' && rules.length > 0 && <RulesStatsGrid stats={stats} />}
-
-        {activePanel === 'currentGroup' && (
-          <CurrentGroupRuleRelations
-            rules={rules}
-            currentGroupId={currentGroupId}
-            onFocusRule={setFocusRuleId}
-          />
-        )}
-
-        <RulesMetaRow apiCost={data.apiCost} />
-
-        {error && (
-          <AlertMessage
-            message={{ text: error, type: 'danger' }}
-            onDismiss={() => setError(null)}
-          />
-        )}
-
-        {/* The activate/deactivate just performed was audited without an actor.
-            Informational only — the rule change already happened. */}
-        {lifecycle.actorNotice && (
-          <AlertMessage message={lifecycle.actorNotice} onDismiss={lifecycle.dismissActorNotice} />
-        )}
-
-        <RulesListPanel
-          isLoading={data.isLoading}
-          hasRules={rules.length > 0}
-          filteredRules={filteredRules}
-          onLoad={handleLoadFromEmptyState}
-          onOpenRule={handleOpenRule}
-          selectedRuleId={activeRuleId}
-          selectedRuleIds={selectedRuleIds}
-          onToggleSelect={toggleRuleSelect}
-        />
-      </div>
-
-      {/* The pushed rung, a **sibling** of the list rather than its replacement, which
-          is what lets the list keep its scroll offset, filter and reveal window while
-          this is on screen. `tabIndex={-1}` is the focus target `useViewStack` moves to
-          when nothing inside is focusable. */}
-      {/* The Duplicates rung: a sibling like the rule rung, hidden rather than unmounted
-          while a member rule is pushed over it. Holds the focus target only while it is
-          the rung on screen. */}
-      {duplicatesInStack && (
-        <div
-          ref={onDuplicates ? ruleViewRef : undefined}
-          tabIndex={-1}
-          hidden={!onDuplicates}
-          className={`max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) ${
-            nav.transition === 'pop' ? 'animate-pop-in' : 'animate-push-in'
-          }`}
-        >
-          <RuleDuplicatesView
-            sets={duplicateSets}
-            rules={rules}
-            api={api}
-            connected={targetTabId != null}
-            oktaOrigin={oktaOrigin}
-            resolveGroupName={resolveRuleGroupName}
-            requestGroupNames={requestGroupNames}
-            onViewRule={pushRule}
-            onSettled={reloadAfterWrite}
-          />
-        </div>
-      )}
-
-      {openRule && (
-        <div
-          ref={ruleViewRef}
-          tabIndex={-1}
-          className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) animate-push-in"
-        >
-          <RuleDetailView
-            // Keyed by rule, so a target-group draft never carries to the next rule.
-            key={openRule.id}
-            rule={openRule}
-            oktaOrigin={oktaOrigin}
-            onPreviewImpact={
-              openRule.groupIds.length > 0 ? () => handlePreviewImpact(openRule) : undefined
-            }
-            tierOpen={tierOpen}
-            onTierOpenChange={setTierOpen}
-            isConfirmingActivate={isConfirmingActivate}
-            onRequestActivate={() => setIsConfirmingActivate(true)}
-            onCancelActivate={() => setIsConfirmingActivate(false)}
-            onConfirmActivate={handleConfirmActivate}
-            onRequestDeactivate={() => handleRequestDeactivate(openRule.id)}
-            // A target-group write changes the rule, so the list re-reads; a rule the
-            // edit left paused resumes through the same lifecycle write as Activate.
-            onTargetsSaved={reloadAfterWrite}
-            onResumeRule={(ruleId) => void lifecycle.activateRule(ruleId)}
-            // The loaded rules are the move's destinations, filtered in memory.
-            rules={rules}
-            resolveGroupName={resolveRuleGroupName}
-            targetTabId={targetTabId ?? null}
-            isActive={isActive}
-            sticky={isActive}
-          />
-        </div>
-      )}
-
-      <RuleImpactModal
-        isOpen={impact.rule !== null}
-        ruleName={impact.rule?.name ?? ''}
-        mode={impact.mode}
-        status={impact.status}
-        summary={impact.summary}
-        error={impact.error}
-        progress={impact.progress}
-        onClose={impact.close}
-        onConfirmDeactivate={handleConfirmDeactivate}
-        onNavigateToGroup={
-          onNavigateToGroup
-            ? (groupId) => {
-                impact.close();
-                onNavigateToGroup(groupId);
-              }
-            : undefined
-        }
+      <RulesTabRungs
+        openRule={openRule}
+        onDuplicates={onDuplicates}
+        duplicatesInStack={rulesNav.duplicatesInStack}
+        builderEntry={builderEntry}
+        onBuilder={rulesNav.onBuilder}
+        builderRule={rulesNav.builderRule}
+        drafts={drafts}
+        onOpenBuilder={openBuilder}
+        transition={nav.transition}
+        viewRef={rulesNav.viewRef}
+        rules={rules}
+        duplicateSets={duplicateSets}
+        api={api}
+        lifecycle={lifecycle}
+        targetTabId={targetTabId}
+        oktaOrigin={oktaOrigin}
+        pageUser={pageUser}
+        resolveGroupName={rulesNav.resolveRuleGroupName}
+        requestGroupNames={rulesNav.requestGroupNames}
+        onViewRule={rulesNav.pushRule}
+        onOpenRule={rulesNav.focusRule}
+        onWriteSettled={reloadAfterWrite}
+        isActive={isActive}
+        onNavigateToGroup={onNavigateToGroup}
       />
     </div>
   );

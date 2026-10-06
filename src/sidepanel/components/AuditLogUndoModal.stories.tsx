@@ -74,6 +74,30 @@ const ruleTargetsEdit: UndoAction = {
   },
 };
 
+/** A rule condition edit whose expression and name both changed. */
+const ruleConditionEdit: UndoAction = {
+  id: 'action_rule_condition',
+  type: 'UPDATE_RULE_CONDITION',
+  timestamp: Date.now() - 5 * 60 * 1000,
+  description: 'Edited the condition of rule Engineers',
+  status: 'completed',
+  metadata: {
+    type: 'UPDATE_RULE_CONDITION',
+    ruleId: '0prFAKE0000000000001',
+    ruleName: 'Engineering — all',
+    before: {
+      name: 'Engineers',
+      groupIds: ['00gFAKE0000000000001'],
+      expression: 'user.department=="Engineering"',
+    },
+    after: {
+      name: 'Engineering — all',
+      groupIds: ['00gFAKE0000000000001'],
+      expression: 'user.department=="Engineering" OR user.title=="Engineer"',
+    },
+  },
+};
+
 /** The dialog that confirms — or refuses — an undo of a recorded profile write. */
 const meta = {
   title: 'Sidepanel/AuditLogUndoModal',
@@ -221,6 +245,37 @@ export const RuleTargetsDrifted: Story = {
     await expect(canvas.getByRole('dialog', { name: 'Undo refused' })).toBeVisible();
     await expect(
       canvas.getByText('Nothing was written. This rule is no longer what this edit left.'),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Restore' })).toBeNull();
+  },
+};
+
+/** A rule condition edit going back: the condition this edit set, and the one restored. */
+export const RuleCondition: Story = {
+  args: { action: ruleConditionEdit },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await expect(
+      canvas.getByText(
+        'Engineering — all will be set back to the definition it had before this edit.',
+      ),
+    ).toBeVisible();
+    await expect(canvas.getByText('Condition — Will be restored')).toBeVisible();
+    await expect(canvas.getByText('user.department=="Engineering"')).toBeVisible();
+    // The membership consequence rides on a pending Okta fact: named as absent, never guessed.
+    await expect(canvas.getByText(/Who leaves the rule’s groups: not stated\./)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Restore' })).toBeVisible();
+  },
+};
+
+/** A rule condition undo refused: the rule changed after the edit. */
+export const RuleConditionDrifted: Story = {
+  args: { action: ruleConditionEdit, drifted: ['Condition'] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await expect(canvas.getByRole('dialog', { name: 'Undo refused' })).toBeVisible();
+    await expect(
+      canvas.getByText('Open the rule to see its current definition and decide what should stand.'),
     ).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Restore' })).toBeNull();
   },

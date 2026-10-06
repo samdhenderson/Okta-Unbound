@@ -69,6 +69,7 @@ import {
   type GroupDestination,
   type UserDestination,
 } from './contexts/NavigationContext';
+import type { RuleBuilderSeed } from './components/rules/builder/ruleBuilderSeed';
 import { OrgEntityIndexProvider } from './contexts/OrgEntityIndexContext';
 import { PanelAddressProvider } from './contexts/PanelAddressContext';
 import { OktaIntentProvider } from './contexts/OktaIntentContext';
@@ -97,6 +98,9 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [groupNav, setGroupNav] = useState<({ id: string } & GroupDestination) | null>(null);
+  // A one-shot request to open the Rules tab's builder on a seeded new rule (a group's
+  // Create feeding rule, Home's Build); cleared by the tab once consumed.
+  const [ruleSeed, setRuleSeed] = useState<RuleBuilderSeed | null>(null);
   // A one-shot request to open a specific user in the Users tab (e.g. from the
   // a jump into a user); cleared by the tab once consumed.
   const [userNav, setUserNav] = useState<{ id: string; destination?: UserDestination } | null>(
@@ -256,13 +260,20 @@ const App: React.FC = () => {
     handleTabChange('selection');
   };
 
-  // The five cross-entity jumps. Wrapped in `useCallback` so `navigationHandlers`
+  // The cross-entity jumps, and the seeded new rule. Wrapped in `useCallback` so `navigationHandlers`
   // below keeps a stable identity — `NavigationProvider` memoizes on it.
   const handleNavigateToRule = useCallback((ruleId: string) => {
     setSelectedRuleId(ruleId);
     setActiveTab('rules');
     chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'rules' });
   }, []);
+
+  const handleDraftRule = useCallback((seed: RuleBuilderSeed) => {
+    setRuleSeed(seed);
+    setActiveTab('rules');
+    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'rules' });
+  }, []);
+  const clearRuleSeed = useCallback(() => setRuleSeed(null), []);
 
   // A destination's `pane` opens the group *at* a detail rung; a plain link omits
   // it and lands on the row as before.
@@ -299,6 +310,7 @@ const App: React.FC = () => {
   const navigationHandlers = useMemo(
     () => ({
       rule: handleNavigateToRule,
+      ruleDraft: handleDraftRule,
       group: handleNavigateToGroup,
       user: handleNavigateToUser,
       app: handleNavigateToApp,
@@ -306,6 +318,7 @@ const App: React.FC = () => {
     }),
     [
       handleNavigateToRule,
+      handleDraftRule,
       handleNavigateToGroup,
       handleNavigateToUser,
       handleNavigateToApp,
@@ -470,9 +483,12 @@ const App: React.FC = () => {
                         oktaOrigin={tabContext.oktaOrigin ?? undefined}
                         selectedRuleId={selectedRuleId}
                         onRuleSelected={() => setSelectedRuleId(null)}
+                        ruleSeed={ruleSeed}
+                        onRuleSeedOpened={clearRuleSeed}
                         onNavigateToGroup={handleNavigateToGroup}
                         onExportRules={handleExportRules}
                         scrollRootRef={scrollRootRef}
+                        pageUser={page.pageType === 'user' ? page.userInfo : null}
                       />
                     ))}
                     {renderTabPanel('users', (isActive) => (
@@ -498,7 +514,6 @@ const App: React.FC = () => {
                         selectedGroupId={groupNav?.id ?? null}
                         selectedGroupPane={groupNav?.pane}
                         selectedGroupMemberFilter={groupNav?.memberFilter}
-                        selectedGroupDraftRule={groupNav?.draftRule}
                         onGroupSelected={() => setGroupNav(null)}
                         // The descriptor-driven Export Engine route. Without it the
                         // drilled-in group's "Export members" greys itself out.

@@ -82,6 +82,12 @@ export interface MakeApiRequestOptions {
   reason: string;
   /** The {@link PlanHandle} this request belongs to, inside a {@link CoreApi.withPlan} block. */
   planId?: string;
+  /**
+   * `false` keeps the query string out of the persisted request log: the
+   * request is recorded by its path alone. Set it when the query carries
+   * admin-typed values (a user `search=`). Omit to log the endpoint whole.
+   */
+  logQuery?: boolean;
 }
 
 /** Options for {@link CoreApi.runOperation}. */
@@ -239,7 +245,7 @@ export function createCoreApi(
     endpoint: string,
     options: MakeApiRequestOptions,
   ): Promise<RequestResult> => {
-    const { method = 'GET', body, priority = 'normal', reason, planId } = options;
+    const { method = 'GET', body, priority = 'normal', reason, planId, logQuery } = options;
 
     if (!targetTabId) {
       throw new Error('No target tab ID - not connected to Okta page');
@@ -267,6 +273,7 @@ export function createCoreApi(
           priority,
           reason,
           planId,
+          logQuery,
         });
         break;
       } catch (error) {

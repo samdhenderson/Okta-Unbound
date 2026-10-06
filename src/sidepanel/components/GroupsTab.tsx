@@ -76,12 +76,6 @@ interface GroupsTabProps {
    * who hold one attribute value.
    */
   selectedGroupMemberFilter?: MemberFilter;
-  /**
-   * With {@link GroupsTabProps.selectedGroupPane} `'rules'`, an expression the
-   * detail view opens its create-a-feeding-rule dialog on — a rule drafted
-   * elsewhere, written here.
-   */
-  selectedGroupDraftRule?: string;
   /** Called once the highlighted group has been shown, so the parent can clear it. */
   onGroupSelected?: () => void;
   /**
@@ -123,7 +117,6 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   selectedGroupId,
   selectedGroupPane,
   selectedGroupMemberFilter,
-  selectedGroupDraftRule,
   onGroupSelected,
   isActive = true,
   scrollRootRef,
@@ -181,7 +174,6 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     groupId: string;
     pane: GroupDetailTab;
     memberFilter?: MemberFilter;
-    draftRule?: string;
   } | null>(null);
   const nav = useViewStack<GroupSummary>({
     rootLabel: 'Groups',
@@ -305,7 +297,6 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
         groupId: target.id,
         pane: selectedGroupPane,
         memberFilter: selectedGroupMemberFilter,
-        draftRule: selectedGroupDraftRule,
       });
       pushView(target);
       onGroupSelected?.();
@@ -334,14 +325,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     // Re-running only on id/groups/loading avoids churn from `filters`' unstable
     // identity while still reacting when a load completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    selectedGroupId,
-    selectedGroupPane,
-    selectedGroupMemberFilter,
-    selectedGroupDraftRule,
-    groups,
-    loading,
-  ]);
+  }, [selectedGroupId, selectedGroupPane, selectedGroupMemberFilter, groups, loading]);
 
   const handleExportSelection = useCallback(() => {
     if (selectedGroupIds.size === 0) {
@@ -540,9 +524,6 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
               initialPane={panePush?.groupId === detailGroup.id ? panePush.pane : undefined}
               initialMemberFilter={
                 panePush?.groupId === detailGroup.id ? panePush.memberFilter : undefined
-              }
-              initialDraftRule={
-                panePush?.groupId === detailGroup.id ? panePush.draftRule : undefined
               }
               isActive={isActive}
               onExportGroup={onExportGroup}

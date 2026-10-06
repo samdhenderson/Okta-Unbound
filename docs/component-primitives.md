@@ -63,6 +63,8 @@ job only invites strips that match neither neighbour. **Never hand-roll a `role=
 ARIA attributes are the part that gets copied and the keyboard handling is the part that gets left
 behind.
 
+A tab that cannot be selected right now says why with `TabItem.unavailableReason`: it stays in the tab order with `aria-disabled` and the reason as its description, and selecting it (click or arrow) does nothing. It is never shipped natively `disabled`, which would hide the reason from the keyboard.
+
 Two additive capabilities keep a caller from forking it for styling, each a property of a tab
 rather than of one surface:
 
@@ -203,3 +205,132 @@ emitting a zero** — a group's rule counts are absent until the rules payload l
 because zero and unknown are distinguishable at its source. Adding an entity kind is one new builder
 beside that entity (`groupIdentity.ts`, `userIdentity.ts`, `ruleIdentity.ts`) plus a unit test, with
 no edit to anything shared.
+
+## `Textarea`
+
+The multi-line sibling of `Input`: controlled `value` / `onChange(string)`, `label` (bound by `id`)
+or `ariaLabel`, `hint`, `error` (danger styling; the message replaces the hint), `rows` (default
+`4`), `fullWidth` (default `true`), `disabled`, `placeholder`. Every capability below is opt-in, and
+a call site that passes none of them renders the same field it always did.
+
+- **`mono`** — code mode for expressions and identifiers. Sets the field in `--font-mono` and turns
+  off spell-check, `autoComplete`, `autoCapitalize` and `autoCorrect`, which otherwise underline
+  identifiers and rewrite `user.Email` mid-word. `spellCheck` overrides the mono default either way.
+- **`combobox`** — the same `InputComboboxProps` object `Input` takes (`expanded`, `listboxId`,
+  `activeOptionId`, `autocomplete`), for the same reason: the active option is pointed at with
+  `aria-activedescendant`, and focus and the caret never leave the field. The consumer renders the
+  listbox. Unlike `Input`, the field keeps its implicit `textbox` role — HTML allows no role on a
+  `<textarea>` (axe `aria-allowed-role` fails `role="combobox"` there), and a textbox does not
+  support `aria-expanded`. It emits the textbox autocomplete pattern instead: `aria-autocomplete`
+  always, `aria-controls` and `aria-activedescendant` only while `expanded`, so it never points at an
+  unrendered list. Query it as `getByRole('textbox')`. Never spread loose `role` / `aria-*` props
+  instead.
+- **`onSelect`** fires on every caret move (typing, arrows, clicks, drags), so a suggester reads
+  `selectionStart` without polling; **`onKeyDown`** lets it drive the list. `onFocus` / `onBlur`
+  open and close it.
+- **`textareaRef`** reaches the `<textarea>` — to read or set the caret after inserting a suggestion,
+  or to refocus. Named like `Input`'s `inputRef`.
+- **`ariaDescribedBy`** appends further describing ids (a live validation summary) after the
+  field's own hint or error id; it never replaces them.
+
+## `Popover`, `Menu` and `MenuButton`
+
+The two **in-flow overlays**: they render as an ordinary block directly below the row that opened
+them, never portalled and never absolutely positioned, for the reason `SearchDropdown` gives — the
+side panel's scroller, and a `Modal` body's `overflow-y-auto`, clip anything that tries to float
+past them. Content below the row moves down while one is open. Both wear the same panel: white,
+`neutral-200` border, `rounded-md`, `shadow-(--shadow-overlay)`.
+
+Both close the same three ways (`shared/useDismissable`): **Escape** (stopped there, so an
+enclosing `Modal` stays open), a **pointer-down outside** (the trigger counts as inside, so a
+toggle never closes-then-reopens), and **focus leaving** to another element. Focus comes back by one
+rule (`shared/useFocusReturn`, which `Modal` uses too): to `returnFocusTo` if focus was inside the
+overlay or died with it, and not at all if the reader already moved it somewhere else (tabbed out).
+Running an option or item calls `onClose` **before** its `onSelect`, so an option that opens the
+next popover gets the last word.
+
+Disabled entries are a `disabledReason` string, never a boolean: the entry stays visible, its
+label goes `neutral-400`, the reason sits underneath in `text-xs` and is its accessible
+description. The arrow keys **land on it** (`shared/listNavigation`'s `reachable`): a control that
+stands down with a reason stays focusable (`docs/ux-guidelines.md`), so the reason can be read.
+Enter, Space and click do nothing on it; initial focus still goes to the first enabled entry.
+
+### `Popover`
+
+A non-modal `role="dialog"` holding an optional search field and one `role="listbox"`. **Focus
+never moves onto an option** — it sits in the search field (`Input`'s `combobox` mode) or, with no
+search, on the listbox itself — and the active option is pointed at with `aria-activedescendant`.
+↑/↓ move across sections and onto disabled options, Home/End jump, Enter runs (nothing, on a disabled option); those keys belong to the list only while
+focus is on the search field or listbox, so a `header` field keeps its own.
+
+| Prop              | What it does                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `open`            | showing or not; closed renders nothing                                                           |
+| `onClose`         | Escape, outside pointer-down, tabbing out, and before an option's `onSelect`                     |
+| `returnFocusTo`   | the trigger's ref: focus returns here; a press on it is not "outside"                            |
+| `label`           | accessible name of the panel and its listbox                                                     |
+| `title`           | visible `text-xs` heading ("Step: part after · String.substringAfter"); names the panel when set |
+| `search`          | `{ value, onChange, label, placeholder? }` — the caller owns the query and filters `sections`    |
+| `sections`        | `{ id, title?, options }[]`; a titled section is a `role="group"` named by its `Eyebrow`         |
+| `emptyText`       | shown in place of the list when no option is left — say what was searched                        |
+| `header`/`footer` | free-form content above / below the list — a step's argument field                               |
+| `initialFocusRef` | focus this on open instead of the search field or listbox                                        |
+| `id`              | DOM id, for the trigger's `aria-controls`                                                        |
+
+An option is `{ id, label, meta?, metaMono?, checked?, disabledReason?, onSelect }`. `meta` is the
+`text-xs neutral-600` fact on the right (`metaMono` for code); `checked` paints a ✓ and sets
+`aria-selected` — it is the current choice, not the keyboard highlight, which is
+`primary-highlight`.
+
+### `Menu` and `MenuButton`
+
+The ⋯ overflow menu: `role="menu"`, `w-68` (272px) and `max-w-full`, `align` `end` (default) or
+`start`. Roving **real** focus — the first enabled item takes focus on open; ↑/↓ wrap across
+every item (disabled ones are focusable), Home/End jump, Enter or Space runs. An item is `{ id, label, hint?, tone?,
+checked?, disabledReason?, onSelect }`; `{ kind: 'divider', id }` draws a rule. `hint` is the
+right-edge note ("Alt ↑", "Del", "adds lower case") and the item's description; `tone: 'danger'`
+marks the destructive verb; `checked` makes the item a `menuitemcheckbox`.
+
+`MenuButton` is the trigger and owns no state: an `IconButton` with the registry's `more` glyph,
+`aria-haspopup="menu"`, `aria-expanded`, and `aria-controls` while open. ↓/↑ on it open the menu.
+They are two components because the trigger sits at the end of a row and the menu below the whole
+row:
+
+```tsx
+const trigger = useRef<HTMLButtonElement>(null);
+const menuId = useId();
+<Row>
+  …
+  <MenuButton label={`More actions for “${name}”`} open={open} onOpenChange={setOpen}
+    menuId={menuId} buttonRef={trigger} />
+</Row>
+<Menu id={menuId} open={open} onClose={() => setOpen(false)} returnFocusTo={trigger}
+  label={`More actions for “${name}”`} items={items} />
+```
+
+## `ValueChip`
+
+The inline value token of a sentence row, and a real `<button>` that opens a `Popover`. `variant`
+is `attribute` (mono, `neutral-100`; a non-`user.` source keeps its prefix), `step` (white, a
+leading ▸, `-ml-1` so it reads as attached to the chip before it), `empty` (dashed,
+`primary-text` — "Choose an attribute") or `raw` (dashed mono — a fragment kept as written).
+`tone="warning"` repaints the surface for an attribute the schema does not have. `onClick`,
+`expanded`, `hasPopup`, `controls`, `ariaLabel` and a `ref` (the popover's `returnFocusTo`) wire it
+to its popover.
+
+The label is untrusted tenant text: rendered as React text, **never truncated** — a long one wraps
+anywhere (`wrap-anywhere`), because a clipped attribute name names nothing — and given a `title`
+past 32 characters.
+
+## `DragHandle`
+
+The ⋮⋮ grip: a native HTML drag source, no library. `name` makes its accessible name "Drag to
+move <name>"; `draggable` (default `true`), `onDragStart`, `onDragEnd` and `onPointerDown` are
+forwarded. It is a named `role="img"`, not a focus stop — the keyboard path to the same move is
+the row's ⋯ menu (Move up / Move down) and its Alt+↑/↓ shortcut. A handle that must itself be
+keyboard-operable is an `IconButton`, the way `users/ProfileDisplayGrip` is.
+
+A drag that starts inside an `input`, `textarea`, `select` or editable region is a text selection,
+never a move. `DragHandle` applies that to its own `dragstart`; a caller that makes the **whole
+row** draggable wraps the row's handler in `guardDragStart` (`shared/dragGuard`, exported from the
+barrel).

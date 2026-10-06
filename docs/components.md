@@ -42,6 +42,10 @@ const sizeClasses: Record<FooSize, string> = { sm: '…', md: '…', lg: '…' }
   requested by the glyph's own size name. Extend a scale only when a real call site needs the step,
   and express sizing in Tailwind classes only — never a parallel inline pixel `style` map
   (`Button.tsx` is the model).
+- `Input` and `Select` share one height scale (sm 30px, md 38px, lg 46px; default `md`), so a field
+  and a dropdown of the same size line up in a row. Pass the same `size` to both. `Select` turns
+  off the browser's arrow and draws the registry `chevron-down`, inset from the border. Never style
+  a `Select`'s caret per call site.
 - Variant/status names use the shared `StatusType` (`success | warning | danger | info`) — never
   `error`.
 - **`Button`'s `ghost` and `link` are different kinds of quiet.** `ghost` is still a box: it keeps
@@ -64,7 +68,7 @@ const sizeClasses: Record<FooSize, string> = { sm: '…', md: '…', lg: '…' }
 `CollapsibleSection`, `DetailSection`, `ActionBar`, `AlertMessage`, `EmptyState`, `Eyebrow`,
 `StableWidth`, `LoadingSpinner`, `Skeleton`, `ListRow`, `ListCountLine`, `ListCountRow`,
 `FilterToggle`, `ScrollableList`,
-`SearchDropdown`,
+`SearchDropdown`, `Popover`, `Menu`, `MenuButton`, `ValueChip`, `DragHandle`,
 `SelectionChips`, `RuleExpressionText`, `ClauseLedger`, `ClauseLedgerBranch`, `ClauseLedgerClause`,
 `GroupReferenceChip`, `RawExpressionWell`, `KeyMark`, `BrandMark`.
 
@@ -108,6 +112,13 @@ These carry a written contract; read it before using one:
   when no honest total exists — a server-side search holding one page knows what it fetched and
   nothing about what matched, and a page size rendered as a total is the confidently-wrong number
   [claims.md](./claims.md) forbids. A zero selection renders no clause at all, never `0 selected`.
+- [`Popover` / `Menu` / `MenuButton`](./component-primitives.md#popover-menu-and-menubutton) — the
+  in-flow overlays: a searchable, sectioned choice panel and the ⋯ overflow menu. Both open
+  **below** their row, never portalled, and share one dismissal and focus-return contract.
+- [`ValueChip`](./component-primitives.md#valuechip) — an inline value token (attribute, step,
+  empty slot, kept-as-written fragment) that opens a `Popover`
+- [`DragHandle`](./component-primitives.md#draghandle) — the ⋮⋮ native drag source at the start of
+  a reorderable row
 - [`Eyebrow`](./design-system.md) — the one uppercase section-label recipe, fixed in
   design-system.md. `as` picks `span` (default), `div` or `h3`; use `h3` only for a heading that
   joins the document outline. A label, not a control: one needing a verb sits beside a `Button`.
@@ -222,7 +233,10 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
   stacks a glyph over its label, and `Button` is a centred row CTA. It has one caller, so it lives
   beside it; a second caller promotes it to `shared/`. In search mode
   the caret stays in the field and a highlight moves instead, because activating a row navigates
-  and closes, and nothing there cares where the caret was.
+  and closes, and nothing there cares where the caret was. `shared/Menu`'s rows (`MenuItemRow`)
+  are the other call: `<div role="menuitem">` (or `menuitemcheckbox`) with `tabIndex={-1}`,
+  because a menu line is neither a centred CTA nor a bordered card, and it needs `aria-checked` and
+  a disabled item that stays visible and named — none of which `Button` or `ListRow` speak.
 - **Combobox rows:** `explorer/PathCombobox`'s suggestions are `<li role="option">` inside a
   `role="listbox"`, the opposite of the launchpad's call, made for the opposite reason.
   Accepting a suggestion there **edits the text and the reader keeps typing**, and the suggester's
@@ -231,7 +245,9 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
   `role="option"` is a `nested-interactive` violation, and a focusable option defeats the model).
   `palette/PaletteRowBody` renders the interior and `palette/paletteRowStyles` the class
   string; the element is the combobox's. Headings are `<li role="presentation">` **inside** the listbox here, so the row list stays
-  one flat array and `activeIndex` stays index arithmetic.
+  one flat array and `activeIndex` stays index arithmetic. `shared/Popover`'s options
+  (`PopoverOptionRow`) are the same pattern, for the same reason, with sections as
+  `role="group"`s named by their `Eyebrow`.
 - **Tree disclosure rows:** `explorer/SamlXmlTree`'s expandable node is a raw
   `<button>`. `Button` is a centred CTA and `IconButton` is icon-only; the node needs a
   chevron plus a wrapping run of element name and attributes, one per tree row, nested

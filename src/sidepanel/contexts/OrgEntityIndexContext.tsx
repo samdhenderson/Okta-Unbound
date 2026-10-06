@@ -60,3 +60,12 @@ export const useOrgEntityIndex = (): OrgEntityIndex => {
   }
   return index;
 };
+
+/**
+ * Read the index where a host may legitimately have none — a rung that also
+ * renders in unit tests and stories without the shell. `undefined` means "no
+ * snapshot here", and the caller must render what the index would answer as a
+ * named absence, never as an empty list and never by fetching instead.
+ */
+export const useOrgEntityIndexIfMounted = (): OrgEntityIndex | undefined =>
+  useContext(OrgEntityIndexContext);

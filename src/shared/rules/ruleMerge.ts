@@ -21,7 +21,7 @@ import {
   planTargetEdit,
   ruleGroupIds,
   sameGroupSet,
-  type BlockReason,
+  type BlockedTargetEdit,
   type RunnableTargetEdit,
 } from './ruleTargets';
 
@@ -77,7 +77,7 @@ export interface RuleMergePlan {
 export type MergeRefusal =
   | { kind: 'not-identical' }
   | { kind: 'missing-kept' }
-  | { kind: 'blocked'; reason: Exclude<BlockReason, 'unchanged'> };
+  | { kind: 'blocked'; reason: Exclude<BlockedTargetEdit['blocked'], 'unchanged'> };
 
 /** Input to {@link planRuleMerge}. */
 export interface PlanRuleMergeInput {

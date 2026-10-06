@@ -28,6 +28,8 @@ export const AUTO_RUN_MAX_REQUESTS = 5;
 const SIZED_BY_ORG: Readonly<Record<WalkKind, boolean>> = {
   membership: true,
   'user-search': true,
+  // A name search can find any number of groups, each walked for its members.
+  'group-name-search': true,
   'app-assignment': false,
   'group-rule': false,
   'user-membership': false,

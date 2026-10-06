@@ -190,6 +190,48 @@ export const NarrowWithBand: Story = {
   ],
 };
 
+/**
+ * The 360px panel floor with a crowded header — the rule builder's Condition
+ * section. The actions drop below the title and wrap among themselves; the
+ * description keeps its full width. The headless runner loads no CSS, so this
+ * story proves the render, not the layout: check it in a real browser.
+ */
+export const NarrowManyActions: Story = {
+  args: {
+    title: 'Condition',
+    description: 'Who this rule adds. Build it clause by clause, or write the expression.',
+    actions: (
+      <span className="flex flex-wrap items-center gap-(--sp-inline)">
+        <Button variant="ghost" size="sm" onClick={fn()}>
+          Undo edit
+        </Button>
+        <Button variant="ghost" size="sm" onClick={fn()}>
+          Redo edit
+        </Button>
+        <Button variant="ghost" size="sm" onClick={fn()}>
+          Discard draft
+        </Button>
+        <span role="group" aria-label="Condition editor mode" className="flex gap-(--sp-inline)">
+          <FilterPill active onClick={fn()}>
+            Visual
+          </FilterPill>
+          <FilterPill active={false} onClick={fn()}>
+            Expression
+          </FilterPill>
+        </span>
+      </span>
+    ),
+    children: <p className="text-sm text-neutral-600">The clause editor goes here.</p>,
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 360 }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 /** Folded behind its heading: the body stays mounted while closed, so nothing resets. */
 export const Collapsible: Story = {
   args: {

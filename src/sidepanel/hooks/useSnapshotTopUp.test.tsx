@@ -77,6 +77,7 @@ function makeIndex(options: StubOptions = {}): OrgEntityIndex {
   return {
     lookup: () => ({ status: 'unknown' }),
     isAuthoritative: () => true,
+    origin: 'https://example.okta.com',
     groups: stub('groups', groups, options),
     rules: stub('rules', rules, { ...options, ...options.rulesOver }),
     apps: stub('apps', apps, options),

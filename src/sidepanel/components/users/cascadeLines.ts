@@ -18,7 +18,7 @@ import type {
   GroupCascadeRule,
   RuleEffect,
 } from '../../../shared/membership/blastRadiusTypes';
-import type { ClauseGroupMatch } from '../../../shared/rules/explainExpression';
+import type { ClauseGroupMatch } from '../../../shared/rules/clauseShape';
 
 /** One rule that reads an affected group, resolved for rendering. */
 export interface CascadeLine {

@@ -2,7 +2,7 @@
  * @module sidepanel/components/shared/ruleValueText
  * @description Display text for one rule value, shared by the operand inside a
  * clause sentence ({@link ClausePhrase}) and the value on a clause's evidence
- * line ({@link ClauseLedgerClause}).
+ * line ({@link ClauseLedgerClause}), and an attribute's display name.
  *
  * Values are untrusted tenant data; the output is plain text rendered through
  * React's escaping — never markup, never logged.
@@ -22,4 +22,27 @@ export function formatRuleValue(value: RuleExprValue): string {
   if (value === null) return 'null';
   if (Array.isArray(value)) return value.map(formatRuleValue).join(', ');
   return typeof value === 'string' ? JSON.stringify(value) : String(value);
+}
+
+/**
+ * The attribute's name as a reader says it: `user.department` → `department`,
+ * `user["cost center"]` → `cost center`. A path in neither shape is printed
+ * verbatim rather than trimmed by guesswork.
+ *
+ * @param path - A subject's display path. **Untrusted:** render escaped, never log.
+ * @returns The name to show.
+ */
+export function attributeDisplayName(path: string): string {
+  const dotted = /^user\.(.+)$/.exec(path);
+  if (dotted?.[1]) return dotted[1];
+  const computed = /^user\[(".*")\]$/.exec(path);
+  if (computed?.[1]) {
+    try {
+      const parsed: unknown = JSON.parse(computed[1]);
+      if (typeof parsed === 'string') return parsed;
+    } catch {
+      // Fall through: an unparseable key is printed as written rather than guessed at.
+    }
+  }
+  return path;
 }

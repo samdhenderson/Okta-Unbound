@@ -57,6 +57,7 @@ function makeIndex(complete: Partial<Record<IndexedKind, boolean>> = {}): OrgEnt
         row.name.toLowerCase().includes(query.trim().toLowerCase()),
       ),
     isAuthoritative: (kind) => complete[kind] ?? true,
+    origin: 'https://example.okta.com',
     groups: {} as OrgEntityIndex['groups'],
     rules: {} as OrgEntityIndex['rules'],
     apps: {} as OrgEntityIndex['apps'],

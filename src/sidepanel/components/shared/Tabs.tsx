@@ -9,9 +9,12 @@
  *
  * A tab may carry an `icon` and a `count` badge, whose zero can be suppressed for a
  * count reporting a finding rather than a size (`countDisplay`).
+ *
+ * A tab that cannot be shown right now says why (`unavailableReason`) and stays in
+ * the tab order, so the reason is reachable by keyboard; selecting it does nothing.
  */
-import React, { useRef } from 'react';
-import Icon, { type IconType } from '../shared/Icon';
+import React, { useId, useRef } from 'react';
+import Icon, { type IconType } from './Icon';
 import StableWidth from './StableWidth';
 
 /** A single tab descriptor. */
@@ -37,6 +40,12 @@ export interface TabItem {
    * Decorative: the label beside it names the tab.
    */
   icon?: IconType;
+  /**
+   * Why this tab cannot be selected right now. The tab stays focusable and reads
+   * `aria-disabled`, with the reason as its accessible description and tooltip;
+   * clicking it, or arrowing onto it, leaves the selection where it was.
+   */
+  unavailableReason?: string;
 }
 
 /**
@@ -115,6 +124,7 @@ const Tabs: React.FC<TabsProps> = ({
   className = '',
 }) => {
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const baseId = useId();
 
   // The roving anchor: the one tab in the page's tab order. Normally the selected
   // tab, falling back to the first when `activeKey` matches nothing here. Without
@@ -129,7 +139,7 @@ const Tabs: React.FC<TabsProps> = ({
     const clamped = (index + tabs.length) % tabs.length;
     const tab = tabs[clamped];
     if (!tab) return;
-    onChange(tab.key);
+    if (!tab.unavailableReason) onChange(tab.key);
     buttonRefs.current[clamped]?.focus();
   };
 
@@ -170,7 +180,9 @@ const Tabs: React.FC<TabsProps> = ({
         const tabClasses = `${TAB_BASE} ${RING_FOCUS} gap-1.5 whitespace-nowrap px-3 py-2.5 font-semibold border-b-2 transition-colors duration-(--dur-instant) ${
           active
             ? 'text-primary border-primary'
-            : 'text-neutral-600 border-transparent hover:text-neutral-900'
+            : tab.unavailableReason
+              ? 'cursor-not-allowed text-neutral-500 border-transparent'
+              : 'text-neutral-600 border-transparent hover:text-neutral-900'
         }`;
 
         const badgeClasses = active
@@ -195,6 +207,8 @@ const Tabs: React.FC<TabsProps> = ({
             <span className={`ml-0.5 ${pillClasses}`}>{tab.count}</span>
           );
 
+        const reasonId = tab.unavailableReason ? `${baseId}-${tab.key}-why` : undefined;
+
         return (
           <button
             key={tab.key}
@@ -205,7 +219,12 @@ const Tabs: React.FC<TabsProps> = ({
             role="tab"
             aria-selected={active}
             tabIndex={index === anchorIndex ? 0 : -1}
-            onClick={() => onChange(tab.key)}
+            aria-disabled={tab.unavailableReason ? true : undefined}
+            aria-describedby={reasonId}
+            title={tab.unavailableReason}
+            onClick={() => {
+              if (!tab.unavailableReason) onChange(tab.key);
+            }}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={tabClasses}
             style={HEADING_FONT}
@@ -218,6 +237,12 @@ const Tabs: React.FC<TabsProps> = ({
             )}
             <span>{tab.label}</span>
             {badge}
+            {reasonId && (
+              // Hidden: out of the tab's name, still its description.
+              <span id={reasonId} hidden>
+                {tab.unavailableReason}
+              </span>
+            )}
           </button>
         );
       })}

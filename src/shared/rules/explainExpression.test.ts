@@ -251,8 +251,8 @@ describe('clauses the grammar gate rejects', () => {
   it.each([
     {
       name: 'an unsupported operator',
-      expression: 'user.department + "x" == "Engineeringx"',
-      expressionText: '(user.department + "x") == "Engineeringx"',
+      expression: 'user.department - "x" == "Engineeringx"',
+      expressionText: '(user.department - "x") == "Engineeringx"',
       reasonCode: 'unsupported-operator',
     },
     {
@@ -299,7 +299,7 @@ describe('clauses the grammar gate rejects', () => {
   it('still resolves what it can from a rejected clause', () => {
     // The right operand is ungrammatical for us; the left is an ordinary profile
     // read, and showing it is more useful than showing nothing.
-    const { tree } = explainRuleExpression('user.department == "Eng" + "x"', user);
+    const { tree } = explainRuleExpression('user.department == "Eng" - "x"', user);
 
     expect(leafAt(tree, 0).status).toBe('not-evaluated');
     expect(leafAt(tree, 0).resolvedValue).toBe('Engineering');
@@ -629,7 +629,8 @@ describe('an unresolvable clause is never a failure', () => {
     // A string-literal computed key now resolves (see the dedicated describe
     // block below); only a non-literal one stays unsupported.
     'user[user.department] == "Engineering"',
-    'user.department + "x" == "Engineeringx"',
+    'user.department - "x" == "Engineeringx"',
+    'user.department + 1 == "Engineering1"',
     'String.replaceFirst(user.email, "a", "b") == "ada"',
     'Arrays.flatten(user.roles)',
     'Arrays.contains(user.department, "Eng")',

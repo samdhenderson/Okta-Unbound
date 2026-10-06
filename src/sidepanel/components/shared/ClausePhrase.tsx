@@ -17,17 +17,18 @@ import React from 'react';
 import type {
   ComparisonOperator,
   LeafPredicate,
+  SeparatorSubjectTransformFn,
   SubjectDescription,
   SubjectTransform,
-} from '../../../shared/rules/explainExpression';
+} from '../../../shared/rules/clauseShape';
 import type { RuleExprValue } from '../../../shared/ruleEvaluator';
-import { formatRuleValue } from './ruleValueText';
+import { attributeDisplayName, formatRuleValue } from './ruleValueText';
 
 /**
  * Transforms that read as a parenthetical after the attribute name —
  * **department** (lowercased).
  */
-const TRANSFORM_PARENTHETICAL: Partial<Record<SubjectTransform, string>> = {
+const TRANSFORM_PARENTHETICAL: Partial<Record<SubjectTransform['fn'], string>> = {
   toLowerCase: 'lowercased',
   toUpperCase: 'uppercased',
   removeSpaces: 'spaces removed',
@@ -37,11 +38,19 @@ const TRANSFORM_PARENTHETICAL: Partial<Record<SubjectTransform, string>> = {
 /**
  * Transforms that read as a prefix instead, because they change *what the
  * sentence is about*: `String.len(user.x) > 3` asks about the length, not about
- * `x`.
+ * `x`. The separator forms open with "part of" and close with their separator.
  */
-const TRANSFORM_PREFIX: Partial<Record<SubjectTransform, string>> = {
+const TRANSFORM_PREFIX: Partial<Record<SubjectTransform['fn'], string>> = {
   len: 'length of',
   size: 'count of',
+  substringAfter: 'part of',
+  substringBefore: 'part of',
+};
+
+/** The word before a separator transform's literal — part of **login** after `"@"`. */
+const SEPARATOR_WORD: Record<SeparatorSubjectTransformFn, string> = {
+  substringAfter: 'after',
+  substringBefore: 'before',
 };
 
 /** Comparison → the words for it. The only vocabulary; no synonyms elsewhere. */
@@ -54,26 +63,6 @@ const OPERATOR_WORDS: Record<ComparisonOperator, string> = {
   gte: 'is at least',
 };
 
-/**
- * The attribute's name as a reader says it: `user.department` → `department`,
- * `user["cost center"]` → `cost center`. A path in neither shape is printed
- * verbatim rather than trimmed by guesswork.
- */
-function attributeDisplayName(path: string): string {
-  const dotted = /^user\.(.+)$/.exec(path);
-  if (dotted?.[1]) return dotted[1];
-  const computed = /^user\[(".*")\]$/.exec(path);
-  if (computed?.[1]) {
-    try {
-      const parsed: unknown = JSON.parse(computed[1]);
-      if (typeof parsed === 'string') return parsed;
-    } catch {
-      // Fall through: an unparseable key is printed as written rather than guessed at.
-    }
-  }
-  return path;
-}
-
 /** One operand, in the same mono treatment the evidence lines use. */
 const OperandText: React.FC<{ value: RuleExprValue }> = ({ value }) => (
   <span className="font-mono text-xs text-neutral-700">{formatRuleValue(value)}</span>
@@ -81,25 +70,49 @@ const OperandText: React.FC<{ value: RuleExprValue }> = ({ value }) => (
 
 /**
  * The subject of a phrase: the attribute name in bold, its prefix transforms
- * outermost-first before it, and its parenthetical transforms innermost-first
- * after it.
+ * outermost-first before it, and its parenthetical and separator transforms
+ * innermost-first after it — so
+ * `String.toLowerCase(String.substringAfter(user.login, "@"))` reads part of
+ * **login** after `"@"` (lowercased), and the reverse nesting reads part of
+ * **login** (lowercased) after `"@"`.
  */
 const SubjectText: React.FC<{ subject: SubjectDescription }> = ({ subject }) => {
   // `transforms` is innermost-first, so the outermost prefix — the one the
   // sentence leads with — is the last entry.
   const prefixes = [...subject.transforms]
     .reverse()
-    .map((transform) => TRANSFORM_PREFIX[transform])
+    .map((transform) => TRANSFORM_PREFIX[transform.fn])
     .filter((word): word is string => word !== undefined);
-  const parentheticals = subject.transforms
-    .map((transform) => TRANSFORM_PARENTHETICAL[transform])
-    .filter((word): word is string => word !== undefined);
+
+  // Suffixes stay in application order: a run of parentheticals is grouped, and
+  // a separator closes the run before it, so the nesting order stays visible.
+  const suffixes: React.ReactNode[] = [];
+  let pending: string[] = [];
+  const flush = (): void => {
+    if (pending.length > 0) suffixes.push(` (${pending.join(', ')})`);
+    pending = [];
+  };
+  subject.transforms.forEach((transform, index) => {
+    if (transform.fn === 'substringAfter' || transform.fn === 'substringBefore') {
+      flush();
+      suffixes.push(
+        <React.Fragment key={index}>
+          {` ${SEPARATOR_WORD[transform.fn]} `}
+          <OperandText value={transform.separator} />
+        </React.Fragment>,
+      );
+      return;
+    }
+    const word = TRANSFORM_PARENTHETICAL[transform.fn];
+    if (word !== undefined) pending.push(word);
+  });
+  flush();
 
   return (
     <>
       {prefixes.length > 0 && `${prefixes.join(' ')} `}
       <b className="font-semibold">{attributeDisplayName(subject.path)}</b>
-      {parentheticals.length > 0 && ` (${parentheticals.join(', ')})`}
+      {suffixes}
     </>
   );
 };
@@ -179,7 +192,7 @@ export interface ClausePhraseProps {
  *
  * @example
  * // predicate: { form: 'compare', subject: { path: 'user.department',
- * //   transforms: ['toLowerCase'] }, operator: 'eq', operand: 'sales' }
+ * //   transforms: [{ fn: 'toLowerCase' }] }, operator: 'eq', operand: 'sales' }
  * // renders:   department (lowercased) equals "sales"
  */
 const ClausePhrase: React.FC<ClausePhraseProps> = ({ predicate, className = '' }) => (

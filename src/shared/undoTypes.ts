@@ -18,6 +18,7 @@ export type ActionType =
   | 'DEACTIVATE_RULE'
   | 'CONSOLIDATE_RULE'
   | 'UPDATE_RULE_TARGETS'
+  | 'UPDATE_RULE_CONDITION'
   | 'UPDATE_USER_PROFILE'
   | 'BULK_UPDATE_USER_PROFILE'
   | 'CHANGE_USER_PASSWORD';
@@ -55,6 +56,7 @@ export type UndoActionMetadata =
   | DeactivateRuleMetadata
   | ConsolidateRuleMetadata
   | UpdateRuleTargetsMetadata
+  | UpdateRuleConditionMetadata
   | UpdateUserProfileMetadata
   | BulkUpdateUserProfileMetadata
   | ChangeUserPasswordMetadata;
@@ -211,6 +213,46 @@ export interface UpdateRuleTargetsMetadata {
   before: RuleTargetsState;
   /** The rule as the edit left it. */
   after: RuleTargetsState;
+  /**
+   * Set when this entry *is* an undo of an earlier one, naming that entry. Undo
+   * is a forward write, so it gets its own entry rather than erasing the
+   * original.
+   */
+  undoOfActionId?: string;
+}
+
+/**
+ * A rule's whole editable definition at one moment — one side of a condition
+ * edit: its name, target groups, and match expression.
+ */
+export interface RuleDefinitionState extends RuleTargetsState {
+  /**
+   * The rule's match expression, verbatim as Okta returned it. Tenant
+   * configuration that can embed attribute values and group ids: rendered
+   * escaped, never logged.
+   */
+  expression: string;
+}
+
+/**
+ * Metadata for an edit of a rule's condition — its match expression, and with
+ * it optionally its name and target groups.
+ *
+ * Both sides are recorded whole, like {@link UpdateRuleTargetsMetadata}: `after`
+ * is what a drift check compares the live rule against, `before` is what a
+ * restore writes back. The expression is kept the way
+ * {@link RetiredRuleSnapshot.expression} keeps it — the full text, so the record
+ * says what the rule matched rather than only that it changed.
+ */
+export interface UpdateRuleConditionMetadata {
+  type: 'UPDATE_RULE_CONDITION';
+  ruleId: string;
+  /** The rule's name when the edit was recorded, so the entry names a rule. */
+  ruleName: string;
+  /** The rule as the edit found it. */
+  before: RuleDefinitionState;
+  /** The rule as the edit left it. */
+  after: RuleDefinitionState;
   /**
    * Set when this entry *is* an undo of an earlier one, naming that entry. Undo
    * is a forward write, so it gets its own entry rather than erasing the

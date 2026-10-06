@@ -23,6 +23,7 @@ function makeIndex(answers: Partial<Record<string, LocalLookup>> = {}): OrgEntit
     // the caller's `searchers`, which these tests supply directly.
     searchByName: () => [],
     isAuthoritative: () => true,
+    origin: 'https://example.okta.com',
     // The snapshot handles are not read by this hook; the figures card uses them.
     groups: {} as OrgEntityIndex['groups'],
     rules: {} as OrgEntityIndex['rules'],

@@ -10,7 +10,9 @@
  *
  * Four scenes: scan the rule list, read one condition clause by clause against a
  * person, preview what deactivating a rule leaves unattributed, and merge two
- * rules that share a condition. Each is a real leaf component fed the demo org,
+ * rules that share a condition. Four more follow from `parts/ruleBuilder`: the
+ * rule builder, which is a rung on this tab rather than a tab of its own, so
+ * its scenes live on this page (`guide/chapters.ts`). Each is a real leaf component fed the demo org,
  * under the frame rule (`docs/guide.md`): nothing here, or anything it imports,
  * reaches the API, storage, or `chrome`.
  *
@@ -81,6 +83,7 @@ import { DEMO_COMPARISON_PAIR, demoUsersById } from '../../sidepanel/demo/users'
 import { currentGroupsById, demoRules } from '../../sidepanel/demo/snapshot';
 import { demoGroupMembers } from '../../sidepanel/demo/memberships';
 import { fakeId } from '../../sidepanel/demo/org';
+import { LintScene, NewRuleScene, PreviewScene, VisualTextScene } from './parts/ruleBuilder';
 
 const noop = () => {};
 
@@ -694,6 +697,14 @@ const RulesChapter: React.FC = () => {
         </Marker>
         {mergeRun && <VerbRunner run={mergeRun} basket={EMPTY_BASKET} />}
       </Scene>
+
+      <NewRuleScene />
+
+      <VisualTextScene />
+
+      <LintScene />
+
+      <PreviewScene />
     </ChapterPage>
   );
 };

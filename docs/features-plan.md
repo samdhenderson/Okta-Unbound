@@ -11,8 +11,13 @@ is single-tenant**. Today the app can `suspend`/`unsuspend` users,
 `activate`/`deactivate` rules, **create / delete group rules** (Feature A4 — zod-validated,
 via the safe create → activate → retire sequence), and a **single-user
 profile write** (`POST /api/v1/users/{id}`, sparse patch, gated on schema mutability and
-mastering, predicted, audited and undoable). It still has **no** bulk profile write, no
-user `activate`/`reactivate`, no in-place rule edit, no app-push writes, and no policy
+mastering, predicted, audited and undoable). A rule's **name and target groups** are
+edited in place (`PUT /api/v1/groups/rules/{id}` through `useRuleTargetWrite`, re-read and
+changed-since guarded, undoable). Its **condition** is written in the Rule Builder
+([rule-builder.md](./rule-builder.md)), which creates rules and saves name and target edits;
+saving a changed condition onto an existing rule waits on the `putAcceptsExpressionChange`
+live-org check. It still has **no** bulk profile write, no
+user `activate`/`reactivate`, no app-push writes, and no policy
 ops. Every API call targets one browser tab's Okta session — two
 tenants at once is impossible. See [architecture.md](./architecture.md).
 
@@ -74,14 +79,17 @@ The two primitives worth building **once** and reusing across C/D:
 | C. Bulk Attribute Editor               | M      | High     | `[ ]` Single-user editor shipped |
 | D. Bulk Lifecycle Console              | M      | Med–High | Fast follow                      |
 | E. Group Push deploy                   | H      | Med      | Parked                           |
-| F. OEL Sandbox (full)                  | H      | Med      | Parked (interpreter now exists)  |
+| F. OEL Sandbox (full)                  | H      | Med      | Superseded by the Rule Builder   |
 | G. Policy Migrator                     | XL     | Med      | Rejected (single-tenant block)   |
 | H. Clause-level rule explainer         | S–M    | High     | `[x]` **Shipped**                |
 | I. Qualification check                 | M      | High     | `[x]` **Shipped**                |
+| J. Rule Builder                        | L      | High     | `[x]` **Shipped** (fact-gated)   |
+| K. Apps › Profile mapping editor       | L      | High     | `[ ]` Surface declared           |
+| L. Policies › App sign-in expression   | L      | Med      | `[ ]` Read-and-draft; needs OIE  |
 
 ---
 
-## Shipped (A + B + H)
+## Shipped (A + B + H + I + J)
 
 **A. Orphan / Clutter Remediation + Rule Consolidation — flagship** `[~]`
 All four sub-features landed. Two have since been **withdrawn** — A1 and A3 were
@@ -152,6 +160,10 @@ the user rung's _Check rule_ (0) and _Check membership_ (0 beyond the group
 search), the group rung's _Check membership_ (2). The verdict is a full
 qualification — condition, exclusion list, rule status, already-member per target —
 never the condition alone (ADR-0010, `docs/claims.md`).
+
+**J. Rule Builder** `[x]` — _"write the rule, and know who it catches before it saves."_
+Supersedes F. The spec is [rule-builder.md](./rule-builder.md) (ADR-0014, ADR-0015); what
+stays withheld until a live-org check is the facts list there. Spin-offs are parked below.
 
 ---
 
@@ -238,6 +250,153 @@ to answer: what the confirm shows (exact `from → to` per user, capped and pagi
 cancellation semantics mid-run; what lands in the undo log; and the hard refusal —
 **never write an attribute a feeding rule reads without naming the rule and the
 membership change it would cause.**
+
+---
+
+## K. `[ ]` Apps › Profile mapping editor — the sentence editor on a mapping's value
+
+_"What does this attribute get, from where, and what changes if I edit it?"_ Edit one
+property's mapping expression with the sentence editor, on the `profileMapping` surface
+(`cond ? use : else`). The lens already projects a value surface
+([rule-expression.md](./rule-expression.md), ADR-0016). The save is a named verb that
+emits text patches (ADR-0014).
+
+- **Reads.**
+  - `GET /api/v1/mappings?sourceId=&targetId=` lists the mapping between the app and a user
+    type. There is one mapping per direction.
+  - `GET /api/v1/mappings/{id}` returns one mapping's `properties`, each with an
+    `expression` and a `pushStatus`.
+  - The app user schema, `GET /api/v1/meta/schemas/apps/{appId}/default`, types the app
+    side. The okta-api skill does not carry this endpoint, and no code here calls it.
+    Before the read is written, confirm its path and response shape against Okta's Schemas
+    API reference, and add it to the skill's endpoint index.
+  - The Okta user schema (`getUserProfileSchema`, cached under `cacheKeys.userSchema`)
+    types the Okta side.
+- **Cost per open, both directions:** six requests, or five when the user schema is
+  cached:
+  - two list calls, one per direction;
+  - two mapping reads;
+  - one app-schema read;
+  - one user-schema read, unless it is cached.
+
+  `sourceId` and `targetId` take an app instance id or a user type id. Naming the default
+  user type costs one more request, `GET /api/v1/meta/types/user`, unless the app id alone
+  narrows the list. That is the `mappingListByAppId` fact below.
+
+- **Write.** `POST /api/v1/mappings/{id}` with
+  `{ "properties": { "<attr>": { "expression", "pushStatus" } } }`. Okta's spec
+  describes this as a partial update (okta-expression-language skill, `profile-mappings.md`
+  §10). Okta's spec removes a mapping by sending `null` for both fields. No code here
+  calls this endpoint, and the okta-api skill's endpoint index marks `/api/v1/mappings`
+  `U`.
+
+  The verb:
+  - re-reads the mapping, and refuses `changed-since` if the property's `expression` or
+    `pushStatus` changed;
+  - posts that one property;
+  - records the prior pair, so undo can restore it.
+
+  The confirm states three things:
+  - Okta applies a mapping when the Okta profile next updates, not when the mapping is
+    saved;
+  - **Create only** (`DONT_PUSH`) does not re-evaluate the expression for existing users;
+  - which group rules read the Okta attribute an App → Okta mapping writes
+    ([product.md](./product.md), Unbind bar rule 4).
+
+- **Surface constraints** (okta-expression-language skill, `profile-mappings.md`).
+  - **Bindings depend on direction.** `user` is bound only Okta → App, and `appuser` only
+    App → Okta. `source` works in either direction, and so does another app's profile,
+    which is read by that app's name (`google.nameGivenName`). Today
+    `SURFACES.profileMapping` declares `user`, `appuser`, `app` and `source` together, and
+    Okta has no `app` binding in a mapping. Before the surface is offered, it is split by
+    direction, and `app` is replaced by the app-name binding.
+  - **`Groups.contains`, `startsWith` and `endsWith` are refused.** Okta says they "can't
+    [be used] with property mappings", and the surface already refuses them as
+    `group-claims-only`. The `String.*` functions stay offered: "All functions work in UD
+    mappings."
+  - **Undocumented functions are not offered here.** `String.endsWith` and
+    `isMemberOfAnyGroupName` are never offered off `groupRule`, because
+    `sentence/availability` holds their facts for group rules only. Okta's matrix makes no
+    statement about `isMemberOf*` in a mapping, so the surface refuses it or gates it on
+    `membershipInMapping`.
+  - **The result is the target attribute's type.** For an enum target, every branch must
+    produce a legal value, or the app assignment fails.
+  - **The Okta side reads the default user type's schema.** A mapping onto a custom user
+    type reads its types as `unknown`, never as the default type's.
+- **Open facts.** All pending. They take the shape of `ruleConditionFacts` (question,
+  gates, `howToVerify`, state) and live in a module of their own.
+  - [ ] `mappingPostIsPartial`: does a `POST` that names one property leave every other
+        property as it was, and store the `expression` byte for byte? Gates Save.
+  - [ ] `mappingNullClearsTarget`: does an expression that evaluates to `null` clear the
+        target? From a SAML IdP, Okta keeps the old value instead. Gates the confirm's line
+        on a `null` branch.
+  - [ ] `mappingExpressionLengthLimit`: what is the maximum expression length, and is it
+        counted in characters or bytes? Gates the length lint as a blocker.
+  - [ ] `appuserSpellings`: does Okta accept `appUser.` and `appuser.` alike? Gates
+        reading `appUser.` as the `appuser` source.
+  - [ ] `membershipInMapping`: does Okta accept `isMemberOf*` in a mapping? Gates
+        membership rows.
+  - [ ] `mappingListByAppId`: does `sourceId={appId}` or `targetId={appId}` alone
+        return that app's mapping? Gates the cost quote that leaves out the user-type
+        read.
+- Done when: an app's detail rung opens one property's mapping as sentences in either
+  direction. Save is offered only once `mappingPostIsPartial` is verified, and Copy is
+  always offered. The save is preflighted, confirmed, audited and undoable.
+
+---
+
+## L. `[ ]` Policies › App sign-in rule custom expression — read and draft
+
+_"What does this rule's custom expression require, in words?"_ Show an `ACCESS_POLICY`
+rule's `conditions.elCondition.condition` as sentences, and draft a changed one to copy.
+**Read-and-draft first.** Any write onto a policy rule needs its own ADR and the
+`security-logging-reviewer` review before code, because a sign-in rule decides who
+reaches an app.
+
+- **Reads.** This extension's `AuthPoliciesTab` already reads policies on `main`, through
+  the scheduler:
+  - `GET /api/v1/policies?type=ACCESS_POLICY` (`listPolicies`, Link-paginated at 200);
+  - `GET /api/v1/policies/{id}/rules` (`getPolicyRules`), the first time a `PolicyCard`
+    is expanded.
+
+  `oktaPolicyRuleSchema` keeps `conditions` as `unknown`. This feature narrows
+  `elCondition.condition` with zod to a string, or absent.
+
+- **Cost.** Zero new requests: the tab already spends `ceil(policies / 200)` list calls and
+  one rules read per policy opened.
+- **Needs an `oie` dialect** (ADR-0016, Consequences):
+  - the projection reads method calls (`s.toLowerCase()`) and `user.profile.` paths;
+  - the parser reads the `user.isMemberOf({...})` criteria map;
+  - `SOURCE_IDS` gains the context objects `security`, `device` and `session`, and `user`
+    gains its top-level properties (`user.id`, `user.status`, …);
+  - `oie` writers are filled;
+  - a surface is declared `oie`, with a `boolean` result.
+- **Surface constraints** (okta-expression-language skill, `identity-engine-policies.md`):
+  - **Connectives.** The writers emit `&&` and `||`, and parenthesise every mix of the two:
+    Okta documents no precedence.
+  - **What Identity Engine EL does not document.** `?:`, `matches` and `[i]` are read as
+    written and never offered. `startsWith`, `stringSwitch`, `append` and `join`
+    are not offered either.
+  - **Case.** String operations are case-sensitive.
+  - **Group names.** In an `isMemberOf` criterion, `group.profile.name` with no `operator`
+    is starts-with, and the `oie` projection reads it that way, never as an exact match.
+  - **Versions.** A version string compares with `versionGreaterThan` or
+    `versionLessThan`. `<` and `>` compare it as text.
+  - **The rest of the rule.** The rule's other conditions (people, network, device,
+    platform) still apply. The sentence states the custom expression, never the rule's
+    whole verdict.
+- **Open facts.** All pending, in the same shape as `ruleConditionFacts`.
+  - [ ] `signInDeviceProfileAccepted`: does Okta accept `device.profile.*` in an app
+        sign-in rule? The Identity Engine reference allows it in federated claims only,
+        while Okta's help uses it in sign-in rules. Gates offering device rows.
+  - [ ] `signInNullOutcome`: what does a `null` property or a thrown exception do to the
+        rule: no match, deny, or an error? Gates the line that states what a missing
+        attribute does.
+  - [ ] `signInExpressionLengthLimit`: what is the maximum length, and in what unit? Gates
+        the length lint.
+- Done when: an expanded policy rule shows its custom expression as sentences, or as
+  written with each island's reason. Drafting returns text to copy. No write affordance
+  renders.
 
 ---
 
@@ -347,14 +506,40 @@ Four detail-page surfaces still need the `DetailSection` / `ActionBar` /
   even through a call of its own: `useGroupsLoader`'s `mappingsByGroup` derives
   them from the org snapshot's app-assignment records, at no request cost.
   Writing app group-push config is deep provisioning. High effort, parked.
-- **F. OEL Sandbox (full)** — only the _full_ sandbox (arbitrary expression authoring
-  against arbitrary users) is parked. The interpreter it needed exists:
-  `shared/ruleEvaluator.ts` parses with `jsep` and evaluates against an explicit
-  allow-list, returning `match` / `no-match` / `unevaluable`. **Feature H is the
-  affordable slice** of it, and Feature B covers impact-before-toggling.
+- **F. OEL Sandbox (full)** — **superseded by the Rule Builder**
+  ([rule-builder.md](./rule-builder.md)), which authors a condition against the
+  evaluator's own parser and previews it against the org. The spin-offs below are
+  what the builder deliberately leaves out.
+- **Mover simulator** — "if this user's department changed to X, which groups would
+  they gain and lose?" Needs the evaluator run against an edited copy of one user's
+  profile across every rule, plus the same withheld-loss rule the builder follows. The
+  builder's preview it would build on has shipped; parked, not yet scoped.
+- **Rule from this group** — infer a builder draft's condition from a group's current
+  members (the attribute values they share). Not the shipped **Create feeding rule**,
+  which seeds only the group as the target. Inferring a condition from a population is a
+  guess unless every member is checked against it; parked until it can state
+  "matches all N members, and these M others".
+- **Value picker** — suggest attribute values in the builder from the org's actual
+  data. Needs a values source that is not a user cache at rest (PRIVACY.md); parked.
+- **Rule health** — an org-wide report of rules that are `INVALID`, reference
+  deleted groups, match nobody, or duplicate another. The builder's lint engine
+  (`src/shared/rules/builder/lint/`) now exists to build it from; parked.
+- **Name-based group clause preview** — built, withheld behind the pending
+  `groupSearchCoversEveryType` fact: a group search finds the named groups and the
+  preview reads their rosters, at most 50 per name ([rule-preview.md](./rule-preview.md)).
+  Until the fact is verified those clauses get no candidates and stay `unevaluable`.
+- **Exclusion editing** — add or remove `conditions.people.users.exclude` entries in
+  the builder. The builder preserves exclusions and shows their count; editing them
+  is a separate verb, parked.
+- **Fragment recovery for unparseable text** — today text that does not parse is one
+  island and never saves. Recovering the parseable fragments around the error would
+  let visual mode keep working; parked behind the span parser.
+- **appPolicy dialect** — superseded by L. Identity Engine EL is a `Dialect` on the
+  catalog's surfaces, not a second dialect table (ADR-0016), and the Policies tab reads
+  `ACCESS_POLICY` rules today.
 - **G. Policy Migrator** — **rejected.** The single-tab session model cannot address two
   tenants at once, and policy ops are entirely absent. Would require a different
   transport plus persisted cross-tenant credentials, violating the never-persist-tokens
   principle ([architecture.md](./architecture.md)). This rejection covers _cross-tenant
-  migration_ only; a future single-tenant, read-only Authentication Policies section
-  (viewing policies/rules in the current org) is out of its scope.
+  migration_ only. The single-tenant, read-only Policies tab (`AuthPoliciesTab`) and L
+  are out of its scope.

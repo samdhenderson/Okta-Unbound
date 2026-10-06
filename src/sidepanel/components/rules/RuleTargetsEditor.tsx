@@ -64,7 +64,7 @@ function blockSentence(block: EditBlock, nextCount: number): string {
 }
 
 /** The read-only chips: a name opens the group, an unnamed id still does, a deleted one says so. */
-const TargetChips: React.FC<{ rule: FormattedRule }> = ({ rule }) => (
+const RuleTargetChips: React.FC<{ rule: FormattedRule }> = ({ rule }) => (
   <div className="flex flex-wrap gap-(--sp-inline)">
     {rule.groupIds.map((groupId, index) => {
       const groupName = rule.groupNames?.[index];
@@ -147,7 +147,7 @@ const RuleTargetsEditor: React.FC<RuleTargetsEditorProps> = ({
           className={`rounded-md ${flash ? 'animate-affirm-flash' : ''}`}
           onAnimationEnd={onFlashEnd}
         >
-          <TargetChips rule={rule} />
+          <RuleTargetChips rule={rule} />
         </div>
       )}
 

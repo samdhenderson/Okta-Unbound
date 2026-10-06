@@ -22,6 +22,8 @@ export const UNEVALUABLE_REASON_TEXT: Record<RuleUnevaluableReason, string> = {
   'too-long': 'The condition is longer than this panel will analyze.',
   'parse-error': 'The condition could not be parsed here.',
   'unsupported-operator': 'Uses an operator this panel cannot evaluate.',
+  'concat-non-string':
+    'Joins with +, but one side is not text, and Okta does not document what + does then, so the check was not run.',
   'group-membership-fn': "Needs the user's full group list, which this panel does not have.",
   'regex-unsupported-syntax':
     'Matches group names with a regular expression using syntax this panel does not implement, so it was not run.',
@@ -34,6 +36,12 @@ export const UNEVALUABLE_REASON_TEXT: Record<RuleUnevaluableReason, string> = {
   'field-not-fetched':
     'Reads an Okta account field this panel did not load for this user, so the check was not run.',
   'not-a-boolean': 'Does not resolve to true or false on its own.',
+  'index-out-of-range':
+    'Reads a list item by a position the list does not have; Okta does not document what that returns, so no verdict was reached.',
+  'index-not-integer':
+    'Reads a list item by a position that is not a whole number, so no verdict was reached.',
+  'index-on-null':
+    'Reads an item from a list the user holds no value for; Okta does not document what that returns, so no verdict was reached.',
   'walk-failed': 'The condition was too deeply nested to analyze.',
 };
 

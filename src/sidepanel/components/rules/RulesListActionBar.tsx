@@ -21,6 +21,11 @@
  * a duplicate set is a finding the reader can act on, and it is only offered
  * when one exists.
  *
+ * **New rule** pushes the condition builder on a new rule. It writes nothing
+ * itself — it navigates, so it is a `secondary` verb, never `primary`. The builder
+ * sets a new rule's name and targets and offers **Create**, so the label promises a
+ * rule (`ruleBuilderSave.newRuleEntry`).
+ *
  * **No verb without an object.** A verb whose object would be empty is omitted,
  * not disabled: **View duplicates** at zero sets, a panel toggle whose panel
  * would be empty. *This group* is the careful case: its object is the
@@ -33,6 +38,7 @@
  */
 import React from 'react';
 import { ActionBar, type ActionDescriptor } from '../shared';
+import { newRuleEntry } from './builder/ruleBuilderSave';
 
 /** Which inline analysis panel (if any) is open below the bar. */
 export type RulesPanel = 'none' | 'currentGroup' | 'stats';
@@ -55,6 +61,8 @@ interface RulesListActionBarProps {
   duplicateSetCount: number;
   /** Push the Duplicates rung. */
   onViewDuplicates: () => void;
+  /** Push the condition builder on a new rule. Omitted, the verb is omitted. */
+  onNewRule?: () => void;
   /**
    * Whether a group is detected on the Okta page. This — not the relation count — is what
    * the *This group* verb acts on: with no group there is no question, and with one there
@@ -97,6 +105,7 @@ const RulesListActionBar: React.FC<RulesListActionBarProps> = ({
   hasRules,
   duplicateSetCount,
   onViewDuplicates,
+  onNewRule,
   hasCurrentGroup,
   currentGroupRelationCount,
   activePanel,
@@ -135,6 +144,7 @@ const RulesListActionBar: React.FC<RulesListActionBarProps> = ({
     | Search field, `Filters (N)`, the filter chips | object is the filter, not the rung           |
     | `This group (N)`, `Stats`                     | read-only panel toggles; they never commit   |
     | `View duplicates`                             | navigates to a rung; commits nothing         |
+    | `Draft new rule` / `New rule`                 | navigates to the builder; commits nothing    |
     | `Review merge` (on the Duplicates rung)       | object is one duplicate set                  |
     | A rule card, `View` (relations panel)         | object is one rule, and it navigates         |
     | Activate / Deactivate / Preview impact        | declared on `RuleActionBar`, the detail rung |
@@ -166,6 +176,19 @@ const RulesListActionBar: React.FC<RulesListActionBarProps> = ({
             priority: 'flex',
             onClick: onViewDuplicates,
             title: `${duplicateSetCount} set${duplicateSetCount === 1 ? '' : 's'} of rules share a condition`,
+          } satisfies ActionDescriptor,
+        ]
+      : []),
+
+    ...(onNewRule
+      ? [
+          {
+            id: 'new-rule',
+            ...newRuleEntry(),
+            icon: 'plus',
+            variant: 'secondary',
+            priority: 'flex',
+            onClick: onNewRule,
           } satisfies ActionDescriptor,
         ]
       : []),

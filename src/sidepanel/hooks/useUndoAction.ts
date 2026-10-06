@@ -1,7 +1,8 @@
 /**
  * @module sidepanel/hooks/useUndoAction
  * @description The undo executor for the writes that can be put back: profile
- * writes (single and bulk) and in-place edits of a rule's target groups.
+ * writes (single and bulk) and in-place edits of a rule's target groups or its
+ * condition.
  *
  * Okta has no rollback, so an undo is a new forward write that sets the prior
  * values. It can fail like any other write; it earns its own history entry, linked
@@ -18,6 +19,10 @@
  * A rule-target edit is undone by running the same edit with the previous list
  * ({@link executeRuleTargetWrite}): the drift check is that executor's
  * changed-since refusal, with the post-edit list as what it expects to find.
+ * A rule condition edit is undone the same way through `executeRuleEdit`: the
+ * whole previous definition — name, groups and expression — written forward,
+ * expecting the rule to be exactly what the edit left, expression byte for byte.
+ * It restores the definition only; a rule the edit turned on stays on.
  * The results Undo and the Audit log's Undo both arrive here.
  *
  * Attribute names and values are tenant PII: nothing here logs one, and
@@ -35,6 +40,7 @@ import {
 } from '../../shared/undoManager';
 import { toDisplay } from '../components/users/profileAttributes';
 import { executeRuleTargetWrite } from './useRuleTargetWrite';
+import { executeRuleEdit } from './ruleEditRun';
 import type { BlockReason } from '../../shared/rules/ruleTargets';
 import { createLogger } from '../../shared/utils/logger';
 import type {
@@ -44,6 +50,7 @@ import type {
   CapturedAttribute,
   RuleTargetsState,
   UndoAction,
+  UpdateRuleConditionMetadata,
   UpdateRuleTargetsMetadata,
 } from '../../shared/undoTypes';
 
@@ -58,7 +65,13 @@ const log = createLogger('useUndoAction');
  * build here until someone writes down what undoing it would mean.
  */
 const NOT_UNDOABLE: Record<
-  Exclude<ActionType, 'UPDATE_USER_PROFILE' | 'BULK_UPDATE_USER_PROFILE' | 'UPDATE_RULE_TARGETS'>,
+  Exclude<
+    ActionType,
+    | 'UPDATE_USER_PROFILE'
+    | 'BULK_UPDATE_USER_PROFILE'
+    | 'UPDATE_RULE_TARGETS'
+    | 'UPDATE_RULE_CONDITION'
+  >,
   string
 > = {
   REMOVE_USER_FROM_GROUP:
@@ -124,10 +137,10 @@ export type UndoOutcome =
       kind: 'undone';
       restored: number;
       skipped: number;
-      unit: 'attribute' | 'user' | 'target group';
+      unit: 'attribute' | 'user' | 'target group' | 'rule definition';
       actionId: string;
       /**
-       * Set only for a rule-target undo whose rule did not end as it was found:
+       * Set only for a rule undo whose rule did not end as it was found:
        * `paused` when the resume was rejected, `unknown` when it was not
        * confirmed. Absent means the rule's status is as it was.
        */
@@ -153,6 +166,11 @@ export type UndoOutcome =
         added: readonly string[];
         removed: readonly string[];
         nameChanged: boolean;
+        /**
+         * Set only for a rule condition undo: whether the expression is no
+         * longer what the edit left. The expression itself never travels here.
+         */
+        expressionChanged?: boolean;
       };
     }
   /** The entry was already undone; nothing was requested from Okta. */
@@ -411,10 +429,33 @@ const RULE_UNDO_BLOCKED: Record<BlockReason, string> = {
   'name-empty': 'The edit recorded no previous name, so nothing was written back.',
   'name-too-long': 'The previous name is longer than Okta allows (50 characters).',
   'name-taken': 'Another rule now has this rule’s previous name, so nothing was written back.',
+  'expression-empty': 'The edit recorded no previous condition, so nothing was written back.',
+  'expression-unparseable':
+    'Unbound can’t parse the previous condition, so nothing was written back.',
 };
 
-/** Field labels a rule-target drift names, never values. */
-const RULE_DRIFT_LABEL = { groups: 'Target groups', name: 'Rule name' } as const;
+/**
+ * Why a rule condition undo was blocked on the fresh read. The target-edit
+ * sentences, with the two that name only groups widened to the whole definition.
+ */
+const RULE_CONDITION_UNDO_BLOCKED: Record<BlockReason, string> = {
+  ...RULE_UNDO_BLOCKED,
+  broken:
+    'This rule is Broken. Okta won’t accept edits to its definition until its condition is fixed in Okta.',
+  unchanged:
+    'The rule already has its previous name, target groups and condition. Nothing was written.',
+};
+
+/** Field labels a rule drift names, never values. */
+const RULE_DRIFT_LABEL = {
+  groups: 'Target groups',
+  name: 'Rule name',
+  condition: 'Condition',
+} as const;
+
+/** A condition entry that recorded no previous expression: nothing to write back. */
+const NO_PREVIOUS_CONDITION =
+  'The edit recorded no previous condition, so there is nothing to restore.';
 
 /**
  * Undo one recorded rule-target edit: run the same edit with the previous list,
@@ -515,6 +556,113 @@ async function undoRuleTargetEdit(
 }
 
 /**
+ * Undo one recorded rule condition edit: write the whole previous definition
+ * forward, expecting to find the rule exactly as the edit left it — its groups,
+ * its name, and its expression byte for byte.
+ *
+ * @param api - The Okta client.
+ * @param action - The entry being undone.
+ * @param metadata - Its metadata, already narrowed.
+ * @returns See {@link UndoOutcome}. Drift is the executor's `changed-since`.
+ */
+async function undoRuleConditionEdit(
+  api: UndoApi,
+  action: UndoAction,
+  metadata: UpdateRuleConditionMetadata,
+): Promise<UndoOutcome> {
+  const result = await executeRuleEdit(api, {
+    ruleId: metadata.ruleId,
+    expected: {
+      groupIds: metadata.after.groupIds,
+      name: metadata.after.name,
+      expression: metadata.after.expression,
+    },
+    next: {
+      groupIds: metadata.before.groupIds,
+      name: metadata.before.name,
+      expression: metadata.before.expression,
+    },
+    undoOfActionId: action.id,
+  });
+
+  switch (result.kind) {
+    case 'unreadable':
+      return {
+        kind: 'failed',
+        error: 'Could not read the rule, so its previous definition was not written back.',
+      };
+    case 'changed-since': {
+      const groupsMoved = result.added.length > 0 || result.removed.length > 0;
+      return {
+        kind: 'drifted',
+        attributeNames: [
+          ...(groupsMoved ? [RULE_DRIFT_LABEL.groups] : []),
+          ...(result.nameChanged ? [RULE_DRIFT_LABEL.name] : []),
+          ...(result.expressionChanged ? [RULE_DRIFT_LABEL.condition] : []),
+        ],
+        rule: {
+          now: { groupIds: result.current.groupIds, name: result.current.name },
+          added: result.added,
+          removed: result.removed,
+          nameChanged: result.nameChanged,
+          expressionChanged: result.expressionChanged,
+        },
+      };
+    }
+    case 'blocked':
+      return { kind: 'failed', error: RULE_CONDITION_UNDO_BLOCKED[result.reason] };
+    case 'ran':
+      break;
+  }
+
+  if (result.definition === 'unknown') {
+    return {
+      kind: 'failed',
+      error:
+        'The previous definition was sent, but Okta did not confirm it. Reload the rule to check whether it applied.',
+    };
+  }
+  if (result.definition === 'unchanged' || result.entry === null) {
+    const miss = result.steps.find(
+      (step) => step.status === 'rejected' || step.status === 'unknown',
+    );
+    const reason = miss?.status === 'rejected' && miss.error ? ` ${miss.error}` : '';
+    if (miss?.step === 'pause') {
+      return {
+        kind: 'failed',
+        error:
+          miss.status === 'unknown'
+            ? 'Okta did not confirm pausing the rule, so its previous definition was not sent. Reload the rule to check whether it is paused.'
+            : `Okta did not pause the rule, so its previous definition was not written back.${reason}`,
+      };
+    }
+    return {
+      kind: 'failed',
+      error: `Okta rejected the previous definition; the rule keeps the one the edit left.${reason}`,
+    };
+  }
+
+  // The executor logged the undo entry first; marking comes second, and the
+  // order is load-bearing (both rewrite the same storage key).
+  const marked = await markActionUndone(action.id, result.entry.id);
+  log.info('Rule condition undo completed', {
+    actionId: action.id,
+    undoneByActionId: result.entry.id,
+    ruleStatus: result.ruleStatus,
+    originalStillInHistory: marked,
+  });
+
+  return {
+    kind: 'undone',
+    restored: 1,
+    skipped: 0,
+    unit: 'rule definition',
+    actionId: result.entry.id,
+    ...(result.ruleStatus === 'as-before' ? {} : { ruleStatus: result.ruleStatus }),
+  };
+}
+
+/**
  * Undo one recorded profile write, as a new, drift-checked forward write.
  *
  * @param options - See {@link UseUndoActionOptions}.
@@ -558,6 +706,15 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
 
     if (metadata.type === 'UPDATE_RULE_TARGETS') {
       // One rule, put back whole: its previous groups (and name) in one edit.
+      return { undoable: true, restorable: 1, total: 1 };
+    }
+
+    if (metadata.type === 'UPDATE_RULE_CONDITION') {
+      // One rule, put back whole: its previous name, groups and condition. An
+      // entry with no previous expression has nothing a restore could write.
+      if (metadata.before.expression.trim() === '') {
+        return { undoable: false, reason: NO_PREVIOUS_CONDITION };
+      }
       return { undoable: true, restorable: 1, total: 1 };
     }
 
@@ -607,6 +764,21 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
           return {
             kind: 'failed',
             error: 'The previous target groups could not be written back.',
+          };
+        } finally {
+          setUndoingActionId(null);
+        }
+      }
+
+      if (metadata.type === 'UPDATE_RULE_CONDITION') {
+        setUndoingActionId(action.id);
+        try {
+          return await undoRuleConditionEdit(api, action, metadata);
+        } catch {
+          log.error('Rule condition undo failed', { actionId: action.id });
+          return {
+            kind: 'failed',
+            error: 'The previous definition could not be written back.',
           };
         } finally {
           setUndoingActionId(null);

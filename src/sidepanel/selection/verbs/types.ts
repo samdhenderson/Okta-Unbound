@@ -65,7 +65,13 @@ export type WalkKind =
   /** One app's group assignments. Ask's Access reads it. */
   | 'app-group-assignment'
   /** A user search across the org. Ask's Find and Build read it. */
-  | 'user-search';
+  | 'user-search'
+  /**
+   * A group search by name, then the members of every group it finds. The rule
+   * preview reads it for `isMemberOfGroupName…`; how many groups it finds is
+   * Okta's answer, so the member walks are named with it, not counted.
+   */
+  | 'group-name-search';
 
 /** One kind of paginated walk, and how many of them a run performs. */
 export interface VerbWalk {
@@ -73,6 +79,12 @@ export interface VerbWalk {
   readonly count: number;
   /** What is walked. See {@link WalkKind}. */
   readonly kind: WalkKind;
+  /**
+   * The most follow-on walks each one may fan out to, when the run caps it —
+   * `group-name-search` reads at most this many groups' members per search,
+   * and reads none above it. Absent when the walk has no fan-out.
+   */
+  readonly upTo?: number;
 }
 
 /**

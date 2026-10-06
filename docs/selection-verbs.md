@@ -294,6 +294,12 @@ factory verb that re-reads the source and removes the group only if it is still
 there. A clean move offers **Move it back**, a move of its own in the other
 direction.
 
+The rule builder's **Save** and **Create** run the same way (`selection/verbs/ruleCondition`,
+wired in `rules/builder/useRuleConditionRun`): a one-rule basket for an edit, `EMPTY_BASKET` for a
+create. The edit's preflight refuses as `changed-since` when the rule's name, groups or condition
+moved — the condition compared byte for byte. Its _Undo_ follow-up opens the History tab's
+`AuditLogUndoModal` over the recorded entry rather than a second undo verb (`docs/rule-builder.md`).
+
 The contract, if you add a second one:
 
 - **Build the basket as a value** — `selection/cohortBasket.userCohortBasket`. Never

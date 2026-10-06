@@ -112,11 +112,16 @@ databases.
   every attribute changed**, so the edit can be undone. Those values are tenant
   personal data held in plaintext. The capture is deliberately bounded: values
   longer than 1,024 characters are dropped entirely rather than truncated, and at
-  most 25 attributes per edit are captured.
+  most 25 attributes per edit are captured. For a rule condition edit, the entry
+  records the rule's ID and, before and after the edit, its name, target group
+  IDs, and full **match expression** — tenant configuration that can name
+  attribute values such as a department.
 - **The API request log** — the newest 50 batches of Okta requests the extension
   made, with the reason for each batch. Endpoint strings are redacted before
   being written, because a search or filter query you typed can carry personal
-  data.
+  data. The rule builder's preview search is logged as its path only
+  (`/api/v1/users?<withheld>`): its query is built from the condition values you
+  typed, so it is never written, on any page of the search.
 
 `chrome.storage.session` holds one derived rate-limit threshold per org. It is
 discarded when the browser session ends.
@@ -130,12 +135,16 @@ The extension maintains four IndexedDB databases:
 
 **1. `okta-unbound-audit` — the operation audit trail.** One record per
 administrative operation the extension performed (add users, remove users,
-export, activate rule, deactivate rule). Each record holds the action, the group
+export, activate rule, deactivate rule, edit a rule's target groups, merge rules,
+edit a rule's condition, create a rule). Each record holds the action, the group
 ID and name, the **email address of the admin who performed it**, the result, the
 list of affected user **IDs** (not their emails), counts, timing, the number of
 API requests made, and any error messages Okta returned. Affected users are
 recorded by Okta ID to minimise the personal data retained; the acting admin is
-recorded by email so the trail can name who did what.
+recorded by email so the trail can name who did what. An audit record has no field
+for a rule's match expression; the before/after expression of a condition edit
+lives only in the action history above. The error messages are Okta's own
+error summaries, stored as Okta returned them.
 
 **2. `okta-unbound-snapshot` — the org inventory.** This is the largest store and
 deserves to be described plainly. The extension maintains a local inventory of
@@ -177,9 +186,46 @@ attribute **names**, never attribute **values**.
 ### Data held only in memory
 
 Group member lists, individual user records, MFA factor scans, and search results
-are held in an in-memory cache for the life of the side-panel session only,
-capped at 500 entries with a 5-minute freshness window. They are never written to
-disk and are gone when the panel closes.
+that the panel's tabs read are held in an in-memory cache for the life of the
+side-panel session only, capped at 500 entries with a 5-minute freshness window.
+They are never written to disk and are gone when the panel closes. The rule
+builder's preview and its group scope do not use this cache; the two paragraphs
+below say where their users are held.
+
+When no search can narrow a rule condition, the rule builder offers **Preview
+within a group**. You pick a group; the extension first reads that group's member
+count, and when you press the read it reads the group's members into the side
+panel's memory and checks each one against the condition. For a group of 10,000
+members or fewer it holds each member's full profile, plus their id, status and
+account dates (created, activated, last login and similar). For a larger group,
+or one whose member count Okta does not report, it holds only their id, status,
+account dates, login, email and name, plus the profile attributes the condition
+reads. It never holds credentials, the `managedBy` field, or Okta's links and
+embedded objects. It refuses groups of more than 100,000 members. Each group is
+read once while the builder is open and reused after that. Those members are held
+only by the open rule builder. They are not put in the cache above, not written
+to Chrome storage, IndexedDB or any log, and are discarded when you close the
+builder, when you switch to a different Okta org, or when the panel closes; a
+read in progress stops when you switch to another tab of the panel. Like every request, the
+read appears in the request log as its endpoint with identifiers redacted, and no
+user data.
+
+The rule builder's **preview** searches your org for the users a condition could
+match, using the values you typed into the condition (a department, an email
+address), or reads the rosters of the groups the condition names. For a
+condition that names groups by name, the extension is built to also search your
+org's groups for those names and read the members of at most 50 groups per name;
+that search is switched off until a check on a live Okta org confirms it finds
+every kind of group. Both searches appear in the request log as their path only,
+with the query withheld, on every page, so the values you typed are not stored. The users the search or the rosters
+return (identity, status and profile) are held only by the open rule builder.
+They are not put in the cache above, not written to Chrome storage, IndexedDB or
+any log, and are discarded when you change the condition text, when you close the
+builder, when you switch to a different Okta org, or when the panel closes. The
+builder's checks on a condition read those users, and their messages can show
+attribute values from them on screen — for example, the other spellings of a
+department that differ only in case, each cut to 60 characters. Those messages
+are shown on screen only: they are never stored, logged, or exported.
 
 ## Data Transmission
 
@@ -231,21 +277,23 @@ any purpose.
 
 Retention differs per store. What is actually true today:
 
-| Data                                         | Retained                                           |
-| -------------------------------------------- | -------------------------------------------------- |
-| Cached org group rules                       | 5 minutes                                          |
-| Per-tab UI state                             | 30 minutes; expired entries pruned hourly          |
-| Recently-viewed entities (working set)       | 14 days                                            |
-| Pinned entities (working set)                | Until you unpin them                               |
-| Pinned panel context                         | Until you unpin, or until no Okta tab remains open |
-| Saved group collections, last-selected tab   | Until you delete them                              |
-| Action history (with profile values)         | Newest 50 entries; older entries evicted           |
-| API request log                              | Newest 50 batches; older batches evicted           |
-| Audit trail (IndexedDB)                      | 90 days; pruned by a daily background task         |
-| Org inventory snapshot (IndexedDB)           | Indefinitely, refreshed in place                   |
-| Export presets (IndexedDB)                   | Until you delete them                              |
-| Profile layout preferences (IndexedDB)       | Until you reset them                               |
-| In-memory caches (members, users, MFA scans) | Until the side panel closes                        |
+| Data                                         | Retained                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------- |
+| Cached org group rules                       | 5 minutes                                                           |
+| Per-tab UI state                             | 30 minutes; expired entries pruned hourly                           |
+| Recently-viewed entities (working set)       | 14 days                                                             |
+| Pinned entities (working set)                | Until you unpin them                                                |
+| Pinned panel context                         | Until you unpin, or until no Okta tab remains open                  |
+| Saved group collections, last-selected tab   | Until you delete them                                               |
+| Action history (with profile values)         | Newest 50 entries; older entries evicted                            |
+| API request log                              | Newest 50 batches; older batches evicted                            |
+| Audit trail (IndexedDB)                      | 90 days; pruned by a daily background task                          |
+| Org inventory snapshot (IndexedDB)           | Indefinitely, refreshed in place                                    |
+| Export presets (IndexedDB)                   | Until you delete them                                               |
+| Profile layout preferences (IndexedDB)       | Until you reset them                                                |
+| In-memory caches (members, users, MFA scans) | Until the side panel closes                                         |
+| Rule builder group scope (memory only)       | Until the builder closes or the org changes                         |
+| Rule builder preview users (memory only)     | Until the condition changes, the builder closes, or the org changes |
 
 An earlier version of this policy stated a blanket 24-hour expiry for locally
 cached data. That was not accurate, and the table above replaces it.

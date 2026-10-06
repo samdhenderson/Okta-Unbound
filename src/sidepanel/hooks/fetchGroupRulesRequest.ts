@@ -350,7 +350,9 @@ export async function loadOrgRules(
  * from before it.
  *
  * Every held org-rules payload is dropped (any org — the write's org is not
- * always known here, and a re-read is cheap), and this session refuses any
+ * always known here, and a re-read is cheap), along with every held membership
+ * rule inventory (`cacheKeys.ruleInventory`), which is filled from the same
+ * rules under its own family; and this session refuses any
  * snapshot walk that started before now. When the org is known, the
  * snapshot's `rules` collection is also marked incomplete, which outlives a
  * panel restart, and a sync is requested through the existing `syncSnapshot`
@@ -366,6 +368,7 @@ export async function noteRuleWrite(
   lastRuleWriteAt = Date.now();
   ruleWriteGeneration += 1;
   invalidate(['orgRules']);
+  invalidate(['groupRuleInventory']);
 
   const { origin, tabId } = target;
   if (!origin) return;

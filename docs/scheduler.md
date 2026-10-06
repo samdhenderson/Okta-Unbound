@@ -77,6 +77,14 @@ a batch of any size occupying one slot; endpoints are deduped, capped at
 `MAX_LOGGED_ENDPOINTS` (20) with an `endpointsTruncated` flag, and every one
 goes through `redactJson` (`shared/utils/redact.ts`) **before** it is written.
 
+`MakeApiRequestOptions.logQuery: false` (carried on the `scheduleApiRequest`
+message and `QueuedRequest`) records the request by its path alone, the query
+replaced with `?<withheld>`, for a query built from admin-typed values that
+pattern redaction cannot see through. A paginated walk passes it from its
+per-page request callback, so every `next`-link page carries it too. Absent is
+the default: the endpoint is logged whole, redacted. A coalesced GET is recorded
+under its leader's flag.
+
 ## Rate limits, gates and seats
 
 `bucketOf(endpoint)` is `/api/v1/{first resource segment}`; a path of another

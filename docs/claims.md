@@ -319,8 +319,10 @@ What remains permanently withheld, on the never-guess grounds above, is Okta EL'
 `Instant`/`DateTime` (the org's timezone is not readable from where the panel
 evaluates), `String.replaceFirst` (its target is a Java regex — the same
 tenant-pattern hazard ADR-0002 solved for `isMemberOfGroupNameRegex`, not yet
-extended to this function), and `Arrays.add`/`Arrays.flatten` (they return a
-collection, which is not an operand any comparison here accepts). Each reason
+extended to this function), `Arrays.add`/`Arrays.remove`/`Arrays.clear`/`Arrays.flatten`
+(they return a collection, which is not an operand any comparison here accepts),
+and `Groups.*` (Okta documents its contains, startsWith and endsWith functions
+for group claims only). Each reason
 is a stated limit, not an oversight — see ADR-0001 §3. Closing a gap is always the
 better answer than loosening a rule here: the rule is what keeps the gap visible
 until someone closes it.

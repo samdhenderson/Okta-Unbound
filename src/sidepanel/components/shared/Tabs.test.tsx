@@ -111,4 +111,27 @@ describe('Tabs', () => {
     );
     expect(screen.getByRole('tab', { name: 'Groups' })).toBeInTheDocument();
   });
+
+  it('keeps a tab that is unavailable in the tab order, says why, and does not select it', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Tabs
+        tabs={[
+          { key: 'text', label: 'Text' },
+          { key: 'visual', label: 'Visual', unavailableReason: 'Fix the text first.' },
+        ]}
+        activeKey="text"
+        onChange={onChange}
+      />,
+    );
+    const visual = screen.getByRole('tab', { name: 'Visual' });
+    expect(visual).toHaveAttribute('aria-disabled', 'true');
+    expect(visual).toHaveAccessibleDescription('Fix the text first.');
+    await user.click(visual);
+    screen.getByRole('tab', { name: 'Text' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(visual).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

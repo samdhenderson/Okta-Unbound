@@ -37,6 +37,7 @@ vi.mock('../../contexts/OrgEntityIndexContext', () => ({
     searchByName,
     lookup: () => ({ status: 'unknown' }),
     isAuthoritative: () => false,
+    origin: 'https://example.okta.com',
   }),
 }));
 

@@ -45,7 +45,7 @@ export const TransformedSubject: Story = {
   args: {
     predicate: {
       form: 'compare',
-      subject: { path: 'user.department', transforms: ['toLowerCase'] },
+      subject: { path: 'user.department', transforms: [{ fn: 'toLowerCase' }] },
       operator: 'eq',
       operand: 'sales',
     },
@@ -57,7 +57,10 @@ export const NestedTransforms: Story = {
   args: {
     predicate: {
       form: 'compare',
-      subject: { path: 'user["cost center"]', transforms: ['removeSpaces', 'toLowerCase'] },
+      subject: {
+        path: 'user["cost center"]',
+        transforms: [{ fn: 'removeSpaces' }, { fn: 'toLowerCase' }],
+      },
       operator: 'ne',
       operand: 'cc-9',
     },
@@ -69,7 +72,7 @@ export const LengthForm: Story = {
   args: {
     predicate: {
       form: 'compare',
-      subject: { path: 'user.employeeNumber', transforms: ['len'] },
+      subject: { path: 'user.employeeNumber', transforms: [{ fn: 'len' }] },
       operator: 'gte',
       operand: 6,
     },
@@ -81,9 +84,36 @@ export const CountForm: Story = {
   args: {
     predicate: {
       form: 'compare',
-      subject: { path: 'user.certifications', transforms: ['size'] },
+      subject: { path: 'user.certifications', transforms: [{ fn: 'size' }] },
       operator: 'gt',
       operand: 1,
+    },
+  },
+};
+
+/** `String.substringAfter` with a literal separator: the part of the value after it. */
+export const SubstringAfterForm: Story = {
+  args: {
+    predicate: {
+      form: 'compare',
+      subject: { path: 'user.login', transforms: [{ fn: 'substringAfter', separator: '@' }] },
+      operator: 'eq',
+      operand: 'example.com',
+    },
+  },
+};
+
+/** A separator among other transforms keeps its place in the order they are applied. */
+export const SubstringBeforeLowercased: Story = {
+  args: {
+    predicate: {
+      form: 'compare',
+      subject: {
+        path: 'user.email',
+        transforms: [{ fn: 'substringBefore', separator: '@' }, { fn: 'toLowerCase' }],
+      },
+      operator: 'eq',
+      operand: 'ada',
     },
   },
 };

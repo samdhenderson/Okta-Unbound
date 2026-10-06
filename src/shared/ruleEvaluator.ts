@@ -3,7 +3,8 @@
  * @description Best-effort client-side evaluator for Okta group-rule expressions.
  *
  * Syntax is parsed by [`jsep`](https://github.com/EricSmekens/jsep) — an
- * AST-only expression parser that performs no evaluation and generates no code.
+ * AST-only expression parser that performs no evaluation and generates no code,
+ * configured for Okta's dialect in `shared/rules/ruleParser`.
  * **Semantics are ours**: the AST is walked against an explicit allow-list of
  * operators and Okta Expression Language functions ({@link SUPPORTED_FUNCTIONS}).
  * Anything outside that allow-list resolves to "unevaluable" — never to a guess,
@@ -31,70 +32,20 @@
  * @see {@link tryEvaluateRuleExpressionDetailed} — same outcomes, plus the reason code.
  */
 
-import jsep from 'jsep';
+import type jsep from 'jsep';
 import { createLogger } from './utils/logger';
+import {
+  MAX_EXPRESSION_LENGTH,
+  WORD_UNARY_OPERATORS,
+  isBraceList,
+  isElvisExpression,
+  type ElvisExpression,
+  parseOktaExpression,
+} from './rules/ruleParser';
 import { compileSafeRegex, matchCompiled, type SafeRegexDeclineReason } from './rules/safeRegex';
 import type { OktaUser } from './types';
 
 const log = createLogger('RuleEvaluator');
-
-/**
- * Okta Expression Language accepts word forms of the boolean and equality
- * operators (`and`, `or`, `eq`, `ne`) alongside the symbolic ones. jsep supports
- * identifier-shaped operators natively, so they are registered once at module
- * load; jsep's own boundary check keeps `user.andy` an attribute rather than an
- * `and` operator. Precedences mirror jsep's built-ins (`||` 1, `&&` 2, `==` 6).
- */
-const WORD_BINARY_OPERATORS: ReadonlyArray<readonly [string, number]> = [
-  ['or', 1],
-  ['OR', 1],
-  ['and', 2],
-  ['AND', 2],
-  ['eq', 6],
-  ['ne', 6],
-];
-
-for (const [operator, precedence] of WORD_BINARY_OPERATORS) {
-  jsep.addBinaryOp(operator, precedence);
-}
-
-/**
- * Okta's word form of unary negation. jsep's own boundary check keeps
- * `user.notes` an attribute rather than a `not` applied to `es`.
- */
-const WORD_UNARY_OPERATORS: readonly string[] = ['not', 'NOT'];
-
-for (const operator of WORD_UNARY_OPERATORS) {
-  jsep.addUnaryOp(operator);
-}
-
-/**
- * Okta's string literals read a backslash literally. Its EL reference shows
- * `"XDOMAIN\" + …` returning `XDOMAIN\wchurchill`, so a `\` neither escapes
- * the closing quote nor starts a sequence like `\n`. jsep's own lexer is
- * JavaScript's, which would turn `matches "^\d+$"` into the regex `^d+$` and then
- * answer for a rule Okta does not hold. So a string runs, literally, from its
- * opening quote to the next quote of the same kind.
- *
- * Okta documents no way to put that quote inside the string (SpEL's doubled
- * `''` is not stated for Okta), so `'it''s'` stays two adjacent literals, which
- * jsep rejects — unreadable, never guessed. Property access after a literal
- * keeps jsep's own handling.
- */
-jsep.hooks.add('gobble-token', function gobbleOktaString(env) {
-  const quote = this.char;
-  if (quote !== '"' && quote !== "'") return;
-  const start = this.index;
-  const end = this.expr.indexOf(quote, start + 1);
-  if (end === -1) this.throwError('Unclosed quote');
-  this.index = end + 1;
-  const literal: jsep.Literal = {
-    type: 'Literal',
-    value: this.expr.slice(start + 1, end),
-    raw: this.expr.slice(start, end + 1),
-  };
-  env.node = this.gobbleTokenProperty(literal);
-});
 
 /**
  * Every unary *negation* operator this evaluator understands, symbolic and word
@@ -107,14 +58,6 @@ export const RULE_NEGATION_OPERATORS: ReadonlySet<string> = new Set(['!', ...WOR
 
 /** Module-internal alias of {@link RULE_NEGATION_OPERATORS}. */
 const NEGATION_OPERATORS = RULE_NEGATION_OPERATORS;
-
-/**
- * Hard cap on the expression length we will parse at all. Rule expressions are
- * untrusted input and both jsep's parser and this evaluator recurse; the cap
- * bounds the work an adversarial tenant value can cause. Real Okta group-rule
- * conditions are orders of magnitude shorter.
- */
-const MAX_EXPRESSION_LENGTH = 4096;
 
 /** A scalar an expression operand can resolve to. */
 type ExprScalar = string | number | boolean | null;
@@ -149,8 +92,13 @@ export type RuleExprValue = ExprValue;
  * - `empty` — the expression was empty or whitespace-only.
  * - `too-long` — longer than {@link MAX_EXPRESSION_LENGTH}; rejected before parsing.
  * - `parse-error` — jsep could not parse it.
- * - `unsupported-operator` — a binary operator outside {@link SUPPORTED_BINARY_OPERATORS},
- *   or a unary minus whose argument is not a numeric literal (`-user.x`, `-(expr)`, `-"a"`).
+ * - `unsupported-operator` — a binary operator outside {@link SUPPORTED_BINARY_OPERATORS}
+ *   (`-`, `*`, `/`, `%`), or a unary minus whose argument is not a numeric literal
+ *   (`-user.x`, `-(expr)`, `-"a"`).
+ * - `concat-non-string` — a `+` whose two operands did not both resolve to strings
+ *   (a `null`, a number, a boolean or a list on either side). Okta documents `+`
+ *   only as string concatenation; what its Java/SpEL runtime does with anything
+ *   else is not documented, so it is declined rather than guessed.
  * - `group-membership-fn` — a {@link GROUP_MEMBERSHIP_FUNCTIONS} call made without
  *   a {@link RuleGroupContext}; answering it needs the user's full group list.
  * - `regex-unsupported-syntax` — `isMemberOfGroupNameRegex` was given a pattern the
@@ -160,12 +108,14 @@ export type RuleExprValue = ExprValue;
  *   hard caps (length, state count, step budget), so the check did not run.
  * - `unknown-fn` — a call outside {@link SUPPORTED_FUNCTIONS}.
  * - `fn-arity` — an allow-listed function called with the wrong argument count,
- *   or (for a variadic function like `String.stringSwitch`) trailing arguments
- *   that do not come in complete key/value pairs.
+ *   fewer than a variadic function's minimum (`String.join` with no string), or
+ *   (for `String.stringSwitch`) trailing arguments that do not come in complete
+ *   key/value pairs.
  * - `unsupported-node` — a node shape we do not model (non-`user.*` member
  *   access, a non-string-literal or nested computed key (`user[x]`,
  *   `user["a"]["b"]`), a bare identifier, `this`, a regex literal, a
- *   `Compound`, an array literal, …).
+ *   `Compound`, a list written in square brackets (`[1, 2]` — Okta writes
+ *   lists in braces), a list literal nested in a list literal, …).
  * - `operand-type` — allow-listed grammar, but an operand's runtime type is
  *   outside what the operator or function accepts (`user.department > "A"`,
  *   `String.startsWith(user.employeeNumber, "4")`, an object-valued attribute).
@@ -176,6 +126,11 @@ export type RuleExprValue = ExprValue;
  *   value" — and resolves rather than declining (ADR-0004).
  * - `not-a-boolean` — fully resolved, but not to a boolean, so it is not a
  *   condition (`user.department`, `"Engineering"`).
+ * - `index-out-of-range` — an index (`x[n]`, `Arrays.get(x, n)`) is negative or
+ *   past the list's last item. Okta does not document what it answers there.
+ * - `index-not-integer` — an index that is not a whole number (`x[1.5]`).
+ * - `index-on-null` — an index into a value that is `null` — an attribute the
+ *   user holds no value for. Okta does not document what it answers there.
  * - `walk-failed` — the walk threw (a pathologically nested expression can
  *   exhaust the stack).
  */
@@ -184,6 +139,7 @@ export type RuleUnevaluableReason =
   | 'too-long'
   | 'parse-error'
   | 'unsupported-operator'
+  | 'concat-non-string'
   | 'group-membership-fn'
   | 'regex-unsupported-syntax'
   | 'regex-too-complex'
@@ -193,6 +149,9 @@ export type RuleUnevaluableReason =
   | 'operand-type'
   | 'field-not-fetched'
   | 'not-a-boolean'
+  | 'index-out-of-range'
+  | 'index-not-integer'
+  | 'index-on-null'
   | 'walk-failed';
 
 /**
@@ -289,6 +248,12 @@ const RELATIONAL_OPERATORS = new Set(['<', '>', '<=', '>=']);
 const AND_OPERATORS = new Set(['&&', 'and', 'AND']);
 /** Boolean disjunction, including Okta's word forms. */
 const OR_OPERATORS = new Set(['||', 'or', 'OR']);
+/**
+ * String concatenation. Okta documents `+` for joining strings
+ * (`user.firstName + " " + user.lastName`); it is applied only when both
+ * operands are strings — numeric addition is not supported.
+ */
+const CONCAT_OPERATORS = new Set(['+']);
 
 /**
  * The boolean connectives, symbolic and word forms.
@@ -326,38 +291,86 @@ const SUPPORTED_BINARY_OPERATORS: ReadonlySet<string> = new Set([
   ...RELATIONAL_OPERATORS,
   ...AND_OPERATORS,
   ...OR_OPERATORS,
+  ...CONCAT_OPERATORS,
 ]);
 
 /**
- * A variadic function's argument shape: at least `minArgs` arguments, and every
- * argument from `pairsFrom` on must come in pairs (`(key, value)` slots) — a
- * lone trailing key with no value is a malformed call, not a zero-argument one.
+ * A variadic function's argument shape: at least `minArgs` arguments and, when
+ * `pairsFrom` is set, every argument from `pairsFrom` on must come in pairs
+ * (`(key, value)` slots) — a lone trailing key with no value is a malformed
+ * call, not a zero-argument one.
  *
- * `String.stringSwitch(input, defaultString, key1, value1, …)` is the one
- * function this shape exists for: `minArgs: 2`, `pairsFrom: 2`.
+ * - `String.stringSwitch(input, defaultString, key1, value1, …)` —
+ *   `minArgs: 2`, `pairsFrom: 2`.
+ * - `String.join(separator, string1, string2, …)` — `minArgs: 2`, no pairing.
  */
-interface VariadicPairsArity {
+interface VariadicArity {
   readonly minArgs: number;
-  readonly pairsFrom: number;
+  readonly pairsFrom?: number;
 }
 
 /** An allow-listed Okta EL function: its arity plus a TypeScript implementation. */
 interface SupportedFunction {
   /**
-   * Exact number of arguments, or a {@link VariadicPairsArity} shape for a
-   * function whose trailing arguments come in key/value pairs. Calls outside
-   * either shape are unevaluable (`fn-arity`).
+   * Exact number of arguments, or a {@link VariadicArity} shape for a function
+   * that takes a minimum and then any number more (in key/value pairs, where
+   * the shape says so). Calls outside either shape are unevaluable (`fn-arity`).
    */
-  arity: number | VariadicPairsArity;
+  arity: number | VariadicArity;
   /** Pure implementation. Returns {@link UNRESOLVED} for argument types it cannot handle. */
-  evaluate: (args: readonly ExprValue[]) => EvalResult;
+  evaluate: (args: readonly ExprValue[]) => EvalResult | Declined;
+}
+
+/**
+ * An implementation declining with a reason more precise than the
+ * `operand-type` every other unhandled argument gets — an index past the end of
+ * a list is not a type mismatch.
+ */
+interface Declined {
+  readonly declined: RuleUnevaluableReason;
+}
+
+/** Whether an implementation's result is a {@link Declined}. */
+function isDeclined(result: EvalResult | Declined): result is Declined {
+  return typeof result === 'object' && result !== null && !Array.isArray(result);
+}
+
+/**
+ * Item `position` of a list — the one rule `x[n]` and `Arrays.get(x, n)` share.
+ *
+ * Okta documents both forms (`{1, 2, 3}[0]`, `user.arrayProperty[0]`,
+ * `Arrays.get({0, 1, 2}, 0)`) only for an index inside the list, counting from
+ * 0. Everything else — past the end, negative, fractional, or into a `null` — is
+ * undocumented, so it declines with a reason rather than guessing SpEL's
+ * behaviour. Indexing a string is undocumented too (SpEL would answer a
+ * character), so a non-list declines as `operand-type`.
+ */
+function indexInto(target: ExprValue, position: number): ExprValue | Declined {
+  if (!Number.isInteger(position)) return { declined: 'index-not-integer' };
+  if (target === null) return { declined: 'index-on-null' };
+  if (!Array.isArray(target)) return { declined: 'operand-type' };
+  if (position < 0 || position >= target.length) return { declined: 'index-out-of-range' };
+  return target[position];
+}
+
+/** `Arrays.get(array, position)` — see {@link indexInto}. */
+function evaluateArraysGet(args: readonly ExprValue[]): EvalResult | Declined {
+  const position = args[1];
+  if (typeof position !== 'number' || args[0] === undefined) return UNRESOLVED;
+  return indexInto(args[0], position);
 }
 
 /** Whether `argCount` satisfies a {@link SupportedFunction}'s `arity`. */
 function arityMatches(fn: SupportedFunction, argCount: number): boolean {
   if (typeof fn.arity === 'number') return argCount === fn.arity;
   const { minArgs, pairsFrom } = fn.arity;
-  return argCount >= minArgs && (argCount - pairsFrom) % 2 === 0;
+  if (argCount < minArgs) return false;
+  return pairsFrom === undefined || (argCount - pairsFrom) % 2 === 0;
+}
+
+/** Whether an operand is a scalar rather than an array. */
+function isScalar(value: ExprValue): value is ExprScalar {
+  return !Array.isArray(value);
 }
 
 /** Narrow an operand to a string, or give up. Okta EL string functions are string-typed. */
@@ -442,13 +455,27 @@ function evaluateArraysContains(args: readonly ExprValue[]): EvalResult {
   return items.some((item) => item === needle);
 }
 
-/** `String.join(separator, first, second)` — Okta's three-argument form. */
+/**
+ * `String.join(separator, string1, string2, …)` — the strings in order, the
+ * separator between each pair. Okta documents it as `(String separator,
+ * String... strings)`, with `String.join(",", "This", "is", "a", "test")` →
+ * `This,is,a,test`.
+ *
+ * At least one string is required (the arity is `minArgs: 2`): Okta does not
+ * document a call with none, so none is never answered. Every argument, the
+ * separator included, must really be a string — a `null` or a number gives up,
+ * as it always has, because Okta does not document how it renders either.
+ */
 function evaluateJoin(args: readonly ExprValue[]): EvalResult {
   const separator = asString(args[0]);
-  const first = asString(args[1]);
-  const second = asString(args[2]);
-  if (isUnresolved(separator) || isUnresolved(first) || isUnresolved(second)) return UNRESOLVED;
-  return `${first}${separator}${second}`;
+  if (isUnresolved(separator)) return UNRESOLVED;
+  const strings: string[] = [];
+  for (const arg of args.slice(1)) {
+    const value = asString(arg);
+    if (isUnresolved(value)) return UNRESOLVED;
+    strings.push(value);
+  }
+  return strings.join(separator);
 }
 
 /** `String.replace(str, target, replacement)` — every occurrence, target literal. */
@@ -534,8 +561,9 @@ function evaluateStringSwitch(args: readonly ExprValue[]): EvalResult {
  * group-rule condition), `Instant`/`DateTime` (the org's evaluation timezone is
  * not readable here), `String.replaceFirst` (its target is a regular expression,
  * and a faithful implementation needs the matched span — capture tracking
- * `shared/rules/safeRegex` does not implement), and `Arrays.add`/`Arrays.flatten`
- * (they return collections rather than answering anything).
+ * `shared/rules/safeRegex` does not implement), `Arrays.add`/`Arrays.remove`/
+ * `Arrays.clear`/`Arrays.flatten` (they return collections rather than answering
+ * anything), and `Groups.*` (Okta documents them for group claims only).
  */
 export const SUPPORTED_FUNCTIONS: ReadonlyMap<string, SupportedFunction> = new Map<
   string,
@@ -557,7 +585,7 @@ export const SUPPORTED_FUNCTIONS: ReadonlyMap<string, SupportedFunction> = new M
     { arity: 2, evaluate: (a) => withStringPredicate(a, (s, suffix) => s.endsWith(suffix)) },
   ],
   ['String.append', { arity: 2, evaluate: (a) => withTwoStrings(a, (s, suffix) => s + suffix) }],
-  ['String.join', { arity: 3, evaluate: (a) => evaluateJoin(a) }],
+  ['String.join', { arity: { minArgs: 2 }, evaluate: (a) => evaluateJoin(a) }],
   [
     'String.removeSpaces',
     { arity: 1, evaluate: (a) => withOneString(a, (s) => s.replace(/ /g, '')) },
@@ -585,6 +613,7 @@ export const SUPPORTED_FUNCTIONS: ReadonlyMap<string, SupportedFunction> = new M
     'Arrays.isEmpty',
     { arity: 1, evaluate: (a) => evaluateOverArray(a, (items) => items.length === 0) },
   ],
+  ['Arrays.get', { arity: 2, evaluate: (a) => evaluateArraysGet(a) }],
   [
     'Arrays.toCsvString',
     { arity: 1, evaluate: (a) => evaluateOverArray(a, (items) => items.join(',')) },
@@ -849,7 +878,7 @@ function parseEntry(expression: string): ParseEntry | undefined {
     return cached;
   }
   try {
-    return rememberParse(expression, jsep(expression.trim()));
+    return rememberParse(expression, parseOktaExpression(expression.trim()));
   } catch {
     // Never log the expression itself: literals can carry tenant PII.
     log.debug('Rule expression rejected', { reason: 'parse-error' });
@@ -924,8 +953,11 @@ function giveUpLogged(reason: RuleUnevaluableReason, options: EvaluationWalkOpti
  * rule conditions cannot silently become addressable from a tenant-authored
  * expression. `managedBy` and `credentials` are absent: they are objects, and
  * `credentials` is adjacent to material that must never reach an expression.
+ *
+ * Exported so the rule builder's candidate search (`rules/builder/preview`)
+ * reads the same profile-first, top-level-fallback resolution this walk does.
  */
-const USER_TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set([
+export const USER_TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set([
   'id',
   'status',
   'created',
@@ -945,7 +977,7 @@ const USER_TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set([
  * resolves to `null` — right for a profile attribute nobody filled in (ADR-0004),
  * wrong here, where the org may hold a value we simply do not address.
  */
-const USER_FIELDS_NOT_FETCHED: ReadonlySet<string> = new Set([
+export const USER_FIELDS_NOT_FETCHED: ReadonlySet<string> = new Set([
   'credentials',
   'profile',
   'type',
@@ -1105,6 +1137,18 @@ function evaluateBinary(node: jsep.BinaryExpression, options: EvaluationWalkOpti
   // Comparison operators cannot answer anything about an unresolved operand.
   if (isUnresolved(left) || isUnresolved(right)) return UNRESOLVED;
 
+  // `+` joins two strings, and only two strings. A chain (`a + " " + b`) parses
+  // left-associative, so it is joined left to right. Anything else on either
+  // side — `null`, a number, a boolean, a list — is a `+` whose result Okta does
+  // not document, so it declines rather than inventing numeric addition or a
+  // rendering of `null`.
+  if (CONCAT_OPERATORS.has(operator)) {
+    if (typeof left !== 'string' || typeof right !== 'string') {
+      return giveUp('concat-non-string', options);
+    }
+    return left + right;
+  }
+
   // Nor about an array one. `===` on two arrays is reference equality, which is
   // `false` for every pair this module can construct — a confident "these differ"
   // about values that may well be identical. `Arrays.*` is how a collection is
@@ -1191,6 +1235,7 @@ function evaluateCall(node: jsep.CallExpression, options: EvaluationWalkOptions)
     args.push(value);
   }
   const result = fn.evaluate(args);
+  if (isDeclined(result)) return giveUp(result.declined, options);
   // The only way an allow-listed implementation gives up is an argument type it
   // cannot handle (e.g. `String.startsWith` on a number).
   return isUnresolved(result) ? giveUp('operand-type', options) : result;
@@ -1234,6 +1279,75 @@ function evaluateConditional(
   return isSameValue(consequent, alternate) ? consequent : UNRESOLVED;
 }
 
+/**
+ * A brace list literal (`{"a", "b"}`) as an array operand.
+ *
+ * Each element must resolve to a scalar: an operand is one level deep
+ * ({@link ExprValue}), so an element that resolves to an array — a
+ * multi-valued attribute inside the braces — declines rather than being
+ * flattened, which Okta does not document for a literal. An unresolved element
+ * poisons the list. The grammar gate has already refused holes, nested list
+ * literals and square brackets.
+ */
+function evaluateBraceList(node: jsep.ArrayExpression, options: EvaluationWalkOptions): EvalResult {
+  const items: ExprScalar[] = [];
+  for (const element of node.elements) {
+    if (!element) return giveUp('unsupported-node', options);
+    const value = evaluateNode(element, options);
+    if (isUnresolved(value)) return UNRESOLVED;
+    if (!isScalar(value)) return giveUp('operand-type', options);
+    items.push(value);
+  }
+  return items;
+}
+
+/**
+ * The position of an index read (`x[0]`, `x[-1]`, `x[1.5]`), or `undefined` when
+ * the member is not one.
+ *
+ * An index read is a computed member whose key is a number literal (a minus
+ * over one included) and whose object is not a bare identifier: `user[0]` stays
+ * a member of `user`, which no rule reads by position. A non-literal key
+ * (`x[user.n]`) is not modelled.
+ */
+function indexPositionOf(node: jsep.MemberExpression): number | undefined {
+  if (!node.computed || node.optional === true || isIdentifier(node.object)) return undefined;
+  const { property } = node;
+  if (isLiteral(property)) return typeof property.value === 'number' ? property.value : undefined;
+  if (isUnaryExpression(property) && property.operator === '-' && isLiteral(property.argument)) {
+    const magnitude = property.argument.value;
+    return typeof magnitude === 'number' ? -magnitude : undefined;
+  }
+  return undefined;
+}
+
+/** `x[n]` — item `n` of the list `x` resolves to (see {@link indexInto}). */
+function evaluateIndex(
+  node: jsep.MemberExpression,
+  position: number,
+  options: EvaluationWalkOptions,
+): EvalResult {
+  const target = evaluateNode(node.object, options);
+  if (isUnresolved(target)) return UNRESOLVED;
+  const item = indexInto(target, position);
+  return isDeclined(item) ? giveUp(item.declined, options) : item;
+}
+
+/**
+ * Okta's Elvis operator, `value ?: fallback`: Okta documents it as "a default
+ * value if an expression evaluates to null or an empty string" — so `null`
+ * and `""` both select the fallback, and any other resolved value (`false`,
+ * `0`, a list) is the answer itself.
+ *
+ * An unresolved value poisons the answer: whether it would have been `null` is
+ * exactly what is unknown. The fallback is walked only when it is selected.
+ */
+function evaluateElvis(node: ElvisExpression, options: EvaluationWalkOptions): EvalResult {
+  const value = evaluateNode(node.left, options);
+  if (isUnresolved(value)) return UNRESOLVED;
+  return value === null || value === '' ? evaluateNode(node.right, options) : value;
+}
+
 /** Walk one AST node against the allow-list. Never throws for unsupported input. */
 function evaluateNode(node: jsep.Expression, options: EvaluationWalkOptions): EvalResult {
   if (isLiteral(node)) {
@@ -1244,10 +1358,17 @@ function evaluateNode(node: jsep.Expression, options: EvaluationWalkOptions): Ev
     }
     return giveUp('unsupported-node', options); // e.g. a regular-expression literal
   }
-  if (isMemberExpression(node)) return resolveMember(node, options);
+  if (isMemberExpression(node)) {
+    const position = indexPositionOf(node);
+    return position === undefined
+      ? resolveMember(node, options)
+      : evaluateIndex(node, position, options);
+  }
   if (isCallExpression(node)) return evaluateCall(node, options);
   if (isBinaryExpression(node)) return evaluateBinary(node, options);
   if (isConditionalExpression(node)) return evaluateConditional(node, options);
+  if (isElvisExpression(node)) return evaluateElvis(node, options);
+  if (isBraceList(node)) return evaluateBraceList(node, options);
   if (isUnaryExpression(node)) {
     if (node.operator === '-') {
       // Unary minus on a numeric literal only — `-1`, `-0.5`. `-user.x`,
@@ -1264,8 +1385,8 @@ function evaluateNode(node: jsep.Expression, options: EvaluationWalkOptions): Ev
     const argument = truthiness(evaluateNode(node.argument, options));
     return isUnresolved(argument) ? UNRESOLVED : !argument;
   }
-  // Identifier, Compound, ArrayExpression, ThisExpression, SequenceExpression —
-  // none are meaningful group-rule conditions.
+  // Identifier, Compound, a square-bracket ArrayExpression, ThisExpression,
+  // SequenceExpression — none are meaningful group-rule conditions.
   return giveUpLogged('unsupported-node', options);
 }
 
@@ -1365,6 +1486,9 @@ function isSupportedNode(node: jsep.Expression, options: GrammarWalkOptions = {}
     return supported || reject('unsupported-node', options);
   }
   if (isMemberExpression(node)) {
+    // `x[n]` with a number-literal index: supported exactly when `x` is. Whether
+    // `n` is inside the list is an evaluation question, answered with a reason.
+    if (indexPositionOf(node) !== undefined) return isSupportedNode(node.object, options);
     const isUserObject = isIdentifier(node.object) && node.object.name === 'user';
     // Dotted access (`user.department`) needs an identifier property; computed
     // access (`user["cost center"]`) needs a string-literal one — `user[x]` and
@@ -1413,6 +1537,22 @@ function isSupportedNode(node: jsep.Expression, options: GrammarWalkOptions = {}
     if (!SUPPORTED_BINARY_OPERATORS.has(node.operator)) {
       return reject('unsupported-operator', options);
     }
+    return isSupportedNode(node.left, options) && isSupportedNode(node.right, options);
+  }
+  if (isBraceList(node)) {
+    // Okta's `{a, b}` list. A hole cannot be written in braces (the parser
+    // refuses it), a nested list literal is a shape the one-level operand model
+    // does not carry, and every element must itself be supported.
+    for (const element of node.elements) {
+      if (!element || element.type === 'ArrayExpression')
+        return reject('unsupported-node', options);
+      if (!isSupportedNode(element, options)) return false;
+    }
+    return true;
+  }
+  if (isElvisExpression(node)) {
+    // Okta's `value ?: fallback`: supported exactly when both sides are, as the
+    // walk may read either.
     return isSupportedNode(node.left, options) && isSupportedNode(node.right, options);
   }
   if (isConditionalExpression(node)) {

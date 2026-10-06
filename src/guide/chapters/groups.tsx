@@ -776,7 +776,7 @@ const GroupsChapter: React.FC = () => {
                   nothing more than the dialog. Compare and Check membership stay in the row because
                   they only read. More holds Export members, which hands the job to the Export tab,
                   and Create feeding rule, which states beside its button what a rule leaves behind
-                  when you delete it.
+                  when you delete it, then opens the rule builder on a new rule for this group.
                 </HotText>
               ),
             },

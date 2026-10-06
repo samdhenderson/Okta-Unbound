@@ -51,6 +51,13 @@ export interface CreateRuleResult {
   success: boolean;
   error?: string;
   rule?: OktaGroupRule;
+  /**
+   * `true` when Okta accepted the `POST` — the rule exists — but its response
+   * failed validation, so `success` is `false` and no `rule` is returned. Absent
+   * on every other result: a `success: false` without it is a create Okta
+   * refused, and nothing was created.
+   */
+  landed?: true;
 }
 
 /**
@@ -174,7 +181,11 @@ export function createRuleWriteOperations(
       return { success: true, rule };
     } catch (err) {
       log.error('Created-rule response failed validation', err);
-      return { success: false, error: 'Created rule response was not in the expected shape' };
+      return {
+        success: false,
+        error: 'Created rule response was not in the expected shape',
+        landed: true,
+      };
     }
   };
 

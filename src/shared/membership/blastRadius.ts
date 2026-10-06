@@ -49,12 +49,12 @@ import {
 import {
   explainRuleExpression,
   userAttributeNamesRead,
-  type ClauseGroupMatch,
   type ClauseGroupReference,
   type ClauseGroupRequirement,
   type ClauseTreeNode,
   type LeafClauseNode,
 } from '../rules/explainExpression';
+import type { ClauseGroupMatch } from '../rules/clauseShape';
 import { matchSafeRegex } from '../rules/safeRegex';
 import { isUserExcluded } from '../utils/membershipAnalysis';
 import { groupContextOf } from './groupContext';

@@ -14,12 +14,18 @@
  * as a {@link NavigationIntent}. A plain `{ type, id }` keeps meaning exactly
  * what it always has, so no existing link changes behaviour.
  *
+ * A rule that does not exist yet has no id to link: a `{ type: 'rule', draft }`
+ * intent opens the Rules tab's builder on a new rule seeded with what the asking
+ * surface established ({@link RuleBuilderSeed}). The write happens there, behind
+ * the builder's own confirm, never at the surface that asked.
+ *
  * Nothing in this module logs the ids it carries.
  */
 import React, { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { GroupDetailTab } from '../components/groups/detail/groupDetailTab';
 import type { MemberFilter } from '../components/members/memberAnalytics';
 import type { UserDetailPane } from '../components/users/userDetailPane';
+import type { RuleBuilderSeed } from '../components/rules/builder/ruleBuilderSeed';
 
 /** The entity kinds one surface can send a reader to another surface to see. */
 export type EntityType = 'rule' | 'group' | 'user' | 'app' | 'policy';
@@ -37,14 +43,11 @@ export interface EntityRef {
  * the list, as it always has; with a `pane`, it opens the group's detail rung at
  * that pane. A `memberFilter` opens the Members pane already narrowed to one
  * attribute value — only that pane has a roster to filter, so the type allows it
- * nowhere else. A `draftRule` opens the Rules pane with the create-a-feeding-rule
- * dialog already open on that expression: the write still happens there, behind
- * that dialog's confirm, never at the surface that drafted it.
+ * nowhere else.
  */
 export type GroupDestination =
-  | { pane?: GroupDetailTab; memberFilter?: undefined; draftRule?: undefined }
-  | { pane: 'members'; memberFilter: MemberFilter; draftRule?: undefined }
-  | { pane: 'rules'; draftRule: string; memberFilter?: undefined };
+  | { pane?: GroupDetailTab; memberFilter?: undefined }
+  | { pane: 'members'; memberFilter: MemberFilter };
 
 /**
  * What a user's rung is asked to check them against on arrival — *why is (or
@@ -78,7 +81,14 @@ export type UserDestination =
 export type NavigationIntent =
   | EntityRef
   | ({ type: 'group'; id: string } & GroupDestination)
-  | ({ type: 'user'; id: string } & UserDestination);
+  | ({ type: 'user'; id: string } & UserDestination)
+  | {
+      type: 'rule';
+      /** A new rule has no id yet. */
+      id?: undefined;
+      /** What the builder's new rule starts from. */
+      draft: RuleBuilderSeed;
+    };
 
 /**
  * Per-type jump handlers. A type whose handler is omitted is reported as
@@ -89,6 +99,8 @@ export type NavigationIntent =
  */
 export interface NavigationHandlers {
   rule?: (id: string) => void;
+  /** Open the Rules tab's builder on a new rule seeded with `seed`. */
+  ruleDraft?: (seed: RuleBuilderSeed) => void;
   group?: (id: string, destination?: GroupDestination) => void;
   user?: (id: string, destination?: UserDestination) => void;
   app?: (id: string) => void;
@@ -104,6 +116,12 @@ export interface EntityNavigation {
   navigateTo: (intent: NavigationIntent) => void;
   /** Whether this build can currently navigate to that entity kind. */
   canNavigateTo: (type: EntityType) => boolean;
+  /**
+   * Whether this build can open the builder on a seeded new rule — a
+   * `{ type: 'rule', draft }` intent. A surface offering "draft a rule" omits the
+   * control when this is `false`.
+   */
+  canDraftRule: () => boolean;
 }
 
 /**
@@ -114,6 +132,7 @@ export interface EntityNavigation {
 const NO_NAVIGATION: EntityNavigation = {
   navigateTo: () => {},
   canNavigateTo: () => false,
+  canDraftRule: () => false,
 };
 
 const NavigationContext = createContext<EntityNavigation>(NO_NAVIGATION);
@@ -134,6 +153,11 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({ handlers
   const value = useMemo<EntityNavigation>(
     () => ({
       navigateTo: (intent) => {
+        if (intent.type === 'rule' && 'draft' in intent) {
+          handlers.ruleDraft?.(intent.draft);
+          return;
+        }
+        if (intent.id === undefined) return;
         if (intent.type === 'group' && 'pane' in intent && intent.pane !== undefined) {
           const { type: _type, id, ...destination } = intent;
           handlers.group?.(id, destination);
@@ -150,6 +174,7 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({ handlers
         handlers[intent.type]?.(intent.id);
       },
       canNavigateTo: (type) => typeof handlers[type] === 'function',
+      canDraftRule: () => typeof handlers.ruleDraft === 'function',
     }),
     [handlers],
   );

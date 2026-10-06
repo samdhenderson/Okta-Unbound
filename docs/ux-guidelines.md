@@ -28,6 +28,19 @@ clicked while it's on its way out. See `docs/motion.md` for the mount-hold
 mechanics and why the hold uses a `1ms` (not `0s`) reduced-motion duration to
 guarantee this still resolves for reduced-motion users.
 
+The focus half lives in `components/shared/useFocusReturn.ts`, shared with the two in-flow
+overlays below, so the rule cannot drift between them: focus returns to the opener when it was
+inside the overlay or died with it, and is left alone when the reader has already moved it
+elsewhere.
+
+## In-flow overlays (`Popover`, `Menu`)
+
+Non-modal: no trap, no `aria-modal`, no backdrop. They render below their row in the page flow, so
+the panel's scroller never clips them. Focus moves in on open (the search field, the listbox, or
+the first enabled menu item); **Escape**, a **pointer-down outside**, or **tabbing out** closes;
+Escape and running an option return focus to the trigger. Disabled options stay visible with
+their reason as the accessible description. Contracts: `docs/component-primitives.md`.
+
 ### Tabs (e.g. UserComparisonModal)
 
 `role="tablist"`/`tab"`/`tabpanel"`, `aria-selected`, `aria-controls` wiring, roving

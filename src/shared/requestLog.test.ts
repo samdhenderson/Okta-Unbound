@@ -18,6 +18,7 @@ import {
   getRequestLog,
   clearRequestLog,
   MAX_LOGGED_ENDPOINTS,
+  WITHHELD_QUERY,
 } from './requestLog';
 
 const storage = chrome.storage.local as unknown as {
@@ -143,6 +144,33 @@ describe('recordRequest + flushAllPending', () => {
     const history = await getRequestLog();
     expect(history.entries[0].endpoints[0].endpoint).not.toContain('user@example.com');
     expect(history.entries[0].endpoints[0].endpoint).toContain('<EMAIL>');
+  });
+
+  it('records a logQuery: false request by its path alone, the query withheld', async () => {
+    // Percent-encoded, as the rule preview sends it: pattern redaction never
+    // decodes, so `%40` and the department would otherwise reach storage.
+    recordRequest(
+      settled({
+        endpoint:
+          '/api/v1/users?search=profile.department%20eq%20%22Finance%22%20and%20profile.email%20eq%20%22user%40example.com%22&limit=200',
+        logQuery: false,
+      }),
+    );
+    await flushAllPending();
+
+    const [logged] = (await getRequestLog()).entries[0].endpoints;
+    expect(logged.endpoint).toBe(`/api/v1/users${WITHHELD_QUERY}`);
+    expect(logged.endpoint).not.toMatch(/search|Finance|example|limit/);
+  });
+
+  it('still redacts the path of a logQuery: false request', async () => {
+    recordRequest(
+      settled({ endpoint: '/api/v1/groups/00gFAKEGROUP00000000/users?q=x', logQuery: false }),
+    );
+    await flushAllPending();
+
+    const [logged] = (await getRequestLog()).entries[0].endpoints;
+    expect(logged.endpoint).toBe(`/api/v1/groups/<GROUP_ID>/users${WITHHELD_QUERY}`);
   });
 
   it('spans durationMs from the first request scheduled to the last settling', async () => {

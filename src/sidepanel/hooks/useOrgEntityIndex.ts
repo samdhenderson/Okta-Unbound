@@ -118,6 +118,13 @@ export interface OrgEntityIndex {
    * rather than "not fetched yet".
    */
   isAuthoritative: (kind: IndexedKind) => boolean;
+  /**
+   * The org every row here belongs to, or `null` when no org is connected. A
+   * consumer holding its own origin compares against this before answering from
+   * the index, so a panel mid-switch never answers one org's question from
+   * another org's rows.
+   */
+  origin: string | null;
   /** The raw snapshot handles, for consumers that need counts or freshness. */
   groups: UseOrgSnapshotResult<RawOktaGroup>;
   rules: UseOrgSnapshotResult<OktaGroupRule>;
@@ -277,8 +284,9 @@ export function useOrgEntityIndexSource({
   // Memoized because the published value is shared: four consumer hooks memoize on
   // the index object, so a fresh literal per provider render would re-derive in all
   // four for every unrelated re-render of the shell.
+  const origin = oktaOrigin ?? null;
   return useMemo(
-    () => ({ lookup, searchByName, isAuthoritative, groups, rules, apps, appGroups }),
-    [lookup, searchByName, isAuthoritative, groups, rules, apps, appGroups],
+    () => ({ lookup, searchByName, isAuthoritative, origin, groups, rules, apps, appGroups }),
+    [lookup, searchByName, isAuthoritative, origin, groups, rules, apps, appGroups],
   );
 }

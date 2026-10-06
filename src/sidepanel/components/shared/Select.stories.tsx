@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ReactElement } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import Select from './Select';
+import Input from './Input';
 
 /**
  * Controlled native select dropdown with label and error state.
@@ -16,7 +17,8 @@ const meta = {
       description: {
         component:
           'Controlled native `<select>` dropdown built from an options array, with label and error state.\n\n' +
-          '`onChange` receives the chosen option value (not the event). When `error` is set the control turns red and shows the message below. Prefer this over a hand-rolled `<select>`; for free text use `Input`.',
+          '`onChange` receives the chosen option value (not the event). When `error` is set the control turns red and shows the message below. Prefer this over a hand-rolled `<select>`; for free text use `Input`.\n\n' +
+          'The caret is the registry `chevron-down`, inset from the border, in place of the browser arrow. `size` uses `Input`’s scale, so a `Select` and an `Input` of the same size are the same height side by side.',
       },
     },
   },
@@ -34,6 +36,12 @@ const meta = {
     },
     disabled: { description: 'Disables the control.' },
     fullWidth: { description: 'Stretch to fill the container width. Defaults to `true`.' },
+    size: {
+      control: 'inline-radio',
+      options: ['sm', 'md', 'lg'],
+      description:
+        "Control height, on `Input`'s scale (sm 30px, md 38px, lg 46px). Defaults to `md`.",
+    },
     className: { description: 'Extra classes merged onto the outer container.' },
   },
   args: {
@@ -95,6 +103,27 @@ export const NotFullWidth: Story = {
     label: 'Status',
     fullWidth: false,
   },
+};
+
+/** The three sizes, on `Input`'s scale. */
+export const Sizes: Story = {
+  render: (args) => (
+    <div className="flex flex-col items-start gap-3">
+      <Select {...args} size="sm" ariaLabel="Status, small" fullWidth={false} />
+      <Select {...args} size="md" ariaLabel="Status, medium" fullWidth={false} />
+      <Select {...args} size="lg" ariaLabel="Status, large" fullWidth={false} />
+    </div>
+  ),
+};
+
+/** A small `Select` beside a small `Input`: the same height, top and bottom edges aligned. */
+export const BesideInput: Story = {
+  render: (args) => (
+    <div className="flex items-start gap-2">
+      <Select {...args} size="sm" ariaLabel="Operator" fullWidth={false} />
+      <Input size="sm" value="Sales" onChange={() => undefined} ariaLabel="Value" />
+    </div>
+  ),
 };
 
 /** Different selected value. */

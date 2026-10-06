@@ -140,3 +140,15 @@ describe('a negated membership clause is understood as an exclusion', () => {
     expect(conjuncts.map((c) => leafOf(c).groupRequirement)).toEqual(['member', 'non-member']);
   });
 });
+
+describe('a negated clause prints its operator as written', () => {
+  it.each([
+    [`not isMemberOfAnyGroup("${CONTRACTORS}")`, `not isMemberOfAnyGroup("${CONTRACTORS}")`],
+    [`NOT isMemberOfAnyGroup("${CONTRACTORS}")`, `NOT isMemberOfAnyGroup("${CONTRACTORS}")`],
+    [`!isMemberOfAnyGroup("${CONTRACTORS}")`, `!isMemberOfAnyGroup("${CONTRACTORS}")`],
+  ])('%s', (expression, expected) => {
+    const { tree } = explainRuleExpression(expression, user, { groups });
+
+    expect(leafOf(tree).expressionText).toBe(expected);
+  });
+});

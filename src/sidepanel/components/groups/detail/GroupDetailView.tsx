@@ -17,8 +17,8 @@
  * `useGroupRuleReferences`, `useGroupAccessGrants`, `useMemberMfaScan`) and
  * hands their state to pure sections. It also owns the mutating surfaces —
  * export, add member, the More tier's bulk deprovisioned cleanup, its
- * filter-scoped bulk profile write and create-feeding-rule, and per-member
- * add/remove.
+ * filter-scoped bulk profile write, and per-member add/remove. *Create feeding
+ * rule* hands off to the Rules tab's builder ({@link useFeedingRuleHandoff}).
  *
  * It owns the Members pane's {@link useMemberCohort} rather than letting the
  * explorer hold it, because the strip above the tabs offers a verb scoped to
@@ -36,7 +36,7 @@
  * through `membersSection.onMemberAdded`, so the cache-write and `resummarize`
  * logic exists once.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import GroupOverviewPane from './GroupOverviewPane';
 import GroupMembersSection from './GroupMembersSection';
 import GroupAccessSection from './GroupAccessSection';
@@ -54,7 +54,6 @@ import UserPickerModal from '../../qualification/UserPickerModal';
 import { useGroupUserCheck } from '../../../hooks/useGroupUserCheck';
 import AddGroupMemberModal from './AddGroupMemberModal';
 import CompareGroupModal from './CompareGroupModal';
-import CreateFeedingRuleModal from './CreateFeedingRuleModal';
 import GroupComparisonModal from '../GroupComparisonModal';
 import { Tabs, type TabItem } from '../../shared';
 import { useGroupSource } from '../../../hooks/useGroupSource';
@@ -70,7 +69,7 @@ import { useMemberMfaScan } from '../../../hooks/useMemberMfaScan';
 import { useGroupMembersSection } from './useGroupMembersSection';
 import { useRemoveDeprovisioned } from './useRemoveDeprovisioned';
 import { useAddGroupMember } from '../../../hooks/useAddGroupMember';
-import { useCreateFeedingRule } from '../../../hooks/useCreateFeedingRule';
+import { useFeedingRuleHandoff } from './useFeedingRuleHandoff';
 import { useWorkingSetEntry } from '../../../hooks/useWorkingSetEntry';
 import { useRefreshSubject } from '../../../hooks/useRefreshSubject';
 import { invalidate } from '../../../cache/entityCache';
@@ -128,12 +127,6 @@ interface GroupDetailViewProps {
    */
   initialMemberFilter?: MemberFilter;
   /**
-   * An expression to open the create-a-feeding-rule dialog on, once, on arrival —
-   * a rule drafted elsewhere (Home's Build) is written here, behind this rung's
-   * own confirm.
-   */
-  initialDraftRule?: string;
-  /**
    * Whether the Groups tab is the visible top-level tab. The view stays mounted
    * while another tab is selected, so its two read-only loads are deferred rather
    * than issued from a hidden tab. Defaults to `true`.
@@ -165,7 +158,6 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   onNavigateToRule,
   initialPane,
   initialMemberFilter,
-  initialDraftRule,
   isActive = true,
   onExportGroup,
 }) => {
@@ -394,19 +386,13 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
     addMember.closeModal();
   };
 
-  // The strip's disclosure tier. Okta creates the rule INACTIVE, so this grants
-  // nothing on its own; see the hook's module doc for why it is behind a confirm
-  // regardless.
-  const onRuleCreated = isActive ? source.refreshRules : undefined;
-  const createFeedingRule = useCreateFeedingRule({ targetTabId, group, onCreated: onRuleCreated });
-  // Once per drafted expression: a re-render must not reopen a dialog the reader closed.
-  const openedDraftRef = useRef<string | null>(null);
-  const openCreateRule = createFeedingRule.open;
-  useEffect(() => {
-    if (!initialDraftRule || openedDraftRef.current === initialDraftRule) return;
-    openedDraftRef.current = initialDraftRule;
-    openCreateRule(initialDraftRule);
-  }, [initialDraftRule, openCreateRule]);
+  // The strip's disclosure tier: a hand-off to the Rules tab's builder, seeded with
+  // this group as the new rule's target. The builder confirms the create.
+  const createFeedingRule = useFeedingRuleHandoff({
+    groupId: group.id,
+    isActive,
+    refreshRules: source.refreshRules,
+  });
 
   // Compare with another group: a picker supplies the second operand, then the
   // same `GroupComparisonModal` the Groups list opens from a multi-select. This
@@ -464,8 +450,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
           removeError={removeDeprovisioned.error}
           filteredMemberCount={cohortVerb.count}
           onSetProfileAttribute={cohortVerb.start}
-          // Wrapped: a bare handler would receive the click event as a draft.
-          onCreateFeedingRule={() => createFeedingRule.open()}
+          onCreateFeedingRule={createFeedingRule}
         />
 
         {/* Between the strip and the tabs: the panes are conditionally rendered,
@@ -631,25 +616,6 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
         canSearch={targetTabId !== null}
         onClose={comparison.closePicker}
         onConfirm={comparison.confirm}
-      />
-
-      <CreateFeedingRuleModal
-        isOpen={createFeedingRule.isOpen}
-        groupName={group.name}
-        name={createFeedingRule.name}
-        onNameChange={createFeedingRule.setName}
-        nameError={createFeedingRule.nameError}
-        expression={createFeedingRule.expression}
-        onExpressionChange={createFeedingRule.setExpression}
-        expressionNotice={createFeedingRule.expressionNotice}
-        canSubmit={createFeedingRule.canSubmit}
-        isCreating={createFeedingRule.isCreating}
-        error={createFeedingRule.error}
-        createdRuleName={createFeedingRule.createdRuleName}
-        createdRuleId={createFeedingRule.createdRuleId}
-        onClose={createFeedingRule.close}
-        onConfirm={createFeedingRule.confirm}
-        onNavigateToRule={onNavigateToRule}
       />
 
       {/* The run surface for the strip's filter-scoped verb. Returns `null`

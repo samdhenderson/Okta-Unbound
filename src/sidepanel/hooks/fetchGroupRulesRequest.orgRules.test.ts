@@ -16,8 +16,8 @@ import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
 import { emptySyncMeta } from '../../shared/snapshot/syncMeta';
 import type { SnapshotCollection, SyncMeta } from '../../shared/snapshot/types';
 import type { RequestResult } from '../../shared/scheduler/types';
-import { resetEntityCache } from '../cache/entityCache';
-import { TTL_SHORT } from '../cache/keys';
+import { getOrFetch, resetEntityCache } from '../cache/entityCache';
+import { cacheKeys, TTL_SHORT } from '../cache/keys';
 import { createRuleWriteOperations } from './useOktaApi/ruleWrites';
 import { makeFakeCore } from '@/test/factories/coreApi';
 
@@ -346,6 +346,24 @@ describe('noteRuleWrite', () => {
 
     expect(after.rules[0].status).toBe('ACTIVE');
     expect(after.stats.active).toBe(1);
+  });
+
+  it('drops the membership rule inventory, so the next membership load re-reads the rules', async () => {
+    let rows = [rawRule('0prBEFORE')];
+    const makeApiRequest = rulesTransport(() => rows);
+    // How `useUserMemberships` holds the inventory: under its own family, filled
+    // from the org-rules source.
+    const membershipLoad = () =>
+      getOrFetch(cacheKeys.ruleInventory(ORG_A), async () =>
+        (await loadOrgRules(makeApiRequest, ORG_A)).rules.map((r) => r.id),
+      );
+    expect(await membershipLoad()).toEqual(['0prBEFORE']);
+
+    rows = [rawRule('0prBEFORE'), rawRule('0prCREATED')];
+    await noteRuleWrite({ origin: ORG_A, tabId: 7 });
+
+    expect(await membershipLoad()).toEqual(['0prBEFORE', '0prCREATED']);
+    expect(rulesRequests(makeApiRequest)).toBe(2);
   });
 
   it('still invalidates when the sync request cannot be sent', async () => {

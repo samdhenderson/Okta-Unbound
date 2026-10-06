@@ -4,8 +4,17 @@
  *
  * `onChange` receives the chosen option value (not the event). Use over a raw
  * `<select>`; for free text use `Input`.
+ *
+ * The browser's own arrow is turned off (`appearance-none`) and replaced with the
+ * registry's `chevron-down`, inset from the border. Chrome draws its native arrow
+ * flush against the padding, and that native box also does not follow the padding
+ * the way an `<input>` does. Turning it off is what lets {@link SelectProps.size}
+ * use the same scale as `Input`'s, so a `Select` and an `Input` of one size are the
+ * same height when they sit side by side.
  */
 import React from 'react';
+import Icon from './Icon';
+import type { InputSize } from './Input';
 
 /** A single `<option>`: `value` is the submitted value, `label` the visible text. */
 interface SelectOption {
@@ -29,8 +38,33 @@ interface SelectProps {
   disabled?: boolean;
   /** Stretch to fill the container width. Defaults to `true`. */
   fullWidth?: boolean;
+  /**
+   * Control height, on `Input`'s scale (sm 30px, md 38px, lg 46px), so a `Select`
+   * beside an `Input` of the same size lines up. Defaults to `md`.
+   */
+  size?: InputSize;
   className?: string;
 }
+
+/**
+ * Padding and type per size. The vertical padding and text size match `Input`'s
+ * `sizeClasses`; the right padding is wider, to leave room for the caret.
+ */
+const sizeClasses: Record<InputSize, string> = {
+  sm: 'pl-3 pr-8 py-1.5 text-xs',
+  md: 'pl-3 pr-9 py-2 text-sm',
+  lg: 'pl-4 pr-10 py-3 text-sm',
+};
+
+/** The caret's inset from the right border, per control size. */
+const caretClasses: Record<InputSize, string> = {
+  sm: 'right-2.5',
+  md: 'right-3',
+  lg: 'right-4',
+};
+
+/** The caret glyph per control size: 12px on the compact control, 16px otherwise. */
+const caretSize: Record<InputSize, 'xs' | 'sm'> = { sm: 'xs', md: 'sm', lg: 'sm' };
 
 /** The shared controlled dropdown. Prefer this over a hand-rolled `<select>`. */
 const Select: React.FC<SelectProps> = ({
@@ -42,12 +76,14 @@ const Select: React.FC<SelectProps> = ({
   error,
   disabled = false,
   fullWidth = true,
+  size = 'md',
   className = '',
 }) => {
   // Associate the visible label with the control so it is an accessible name.
   const selectId = React.useId();
   const selectClasses = `
-    px-3 py-2 text-sm
+    peer block appearance-none
+    ${sizeClasses[size]}
     border rounded-md
     transition-all duration-(--dur-instant)
     focus:outline-2 focus:outline-offset-2 focus:outline-primary
@@ -66,21 +102,28 @@ const Select: React.FC<SelectProps> = ({
           {label}
         </label>
       )}
-      <select
-        id={selectId}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        className={selectClasses}
-        style={{ fontFamily: 'var(--font-primary)' }}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <div className={`relative ${fullWidth ? 'w-full' : 'w-fit'}`}>
+        <select
+          id={selectId}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          className={selectClasses}
+          style={{ fontFamily: 'var(--font-primary)' }}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <Icon
+          type="chevron-down"
+          size={caretSize[size]}
+          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${caretClasses[size]} text-neutral-600 peer-disabled:text-neutral-400`}
+        />
+      </div>
       {error && (
         <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
           <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">

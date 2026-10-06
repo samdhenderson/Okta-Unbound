@@ -2,12 +2,12 @@
  * @module sidepanel/components/home/ask/BuildAnswerView
  * @description A settled Build: what the rule would do, the expression it
  * would carry, the rules that already do the same, and the hand-off that
- * drafts it on the group's own page.
+ * drafts it in the rule builder.
  *
- * Nothing here writes. "Draft the rule" opens the group's Rules pane with its
- * create dialog already holding the expression; the reader names the rule and
- * confirms it there. Without a route to the Groups tab the hand-off is omitted,
- * never shown disabled.
+ * Nothing here writes. "Draft the rule" opens the Rules tab's builder on a new
+ * rule targeting the group, with the expression as its condition; the reader
+ * names the rule and confirms the create there. Without a builder route the
+ * hand-off is omitted, never shown disabled.
  */
 import React from 'react';
 import AnswerHeadline from './AnswerHeadline';
@@ -55,21 +55,19 @@ const BuildAnswerView: React.FC<BuildAnswerViewProps> = ({ answer }) => {
           </ul>
         </div>
       )}
-      {nav.canNavigateTo('group') && (
+      {nav.canDraftRule() && (
         <Button
           size="sm"
           icon="chevron-right"
           iconPosition="right"
           onClick={() =>
             nav.navigateTo({
-              type: 'group',
-              id: group.id,
-              pane: 'rules',
-              draftRule: outcome.expression,
+              type: 'rule',
+              draft: { groupId: group.id, expression: outcome.expression },
             })
           }
         >
-          Draft the rule in {group.name}
+          Draft the rule for {group.name}
         </Button>
       )}
     </div>

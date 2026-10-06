@@ -7,6 +7,9 @@
  * rendering, which each has its own suite or story. Every pane and the action
  * bar's modal are stubbed here so a tab switch reads as "which stub is mounted".
  *
+ * *Create feeding rule* hands off through `NavigationContext`; the tests that
+ * exercise it mount a provider whose `ruleDraft` handler is a spy.
+ *
  * `GroupActionBar` is rendered for real: it is a pure-render leaf, and "Export
  * omitted/present, Add wired, Create feeding rule behind **More**" is
  * user-visible behavior a mock would hide.
@@ -15,10 +18,12 @@
  * `useOwedLoad`, left real, because the `initialPane` coverage below is about
  * the gating it provides.
  */
+import type React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import GroupDetailView from './GroupDetailView';
+import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { selectionStore } from '../../../selection/selectionStore';
 import type { GroupSummary, OktaUser } from '../../../../shared/types';
 
@@ -27,6 +32,7 @@ const groupSource = vi.hoisted(() => ({
   open: vi.fn(),
   analyzeMembers: vi.fn(),
   resummarize: vi.fn(),
+  refreshRules: vi.fn(),
   group: null as { id: string } | null,
   feedingRules: [] as unknown[],
   rulesStatus: 'idle' as const,
@@ -111,28 +117,6 @@ const addMember = vi.hoisted(() => ({
 
 vi.mock('../../../hooks/useAddGroupMember', () => ({
   useAddGroupMember: () => addMember,
-}));
-
-const createFeedingRule = vi.hoisted(() => ({
-  isOpen: false,
-  open: vi.fn(),
-  close: vi.fn(),
-  name: '',
-  setName: vi.fn(),
-  nameError: null as string | null,
-  expression: '',
-  setExpression: vi.fn(),
-  expressionNotice: null as string | null,
-  canSubmit: false,
-  isCreating: false,
-  error: null as string | null,
-  createdRuleName: null as string | null,
-  createdRuleId: null as string | null,
-  confirm: vi.fn(),
-}));
-
-vi.mock('../../../hooks/useCreateFeedingRule', () => ({
-  useCreateFeedingRule: () => createFeedingRule,
 }));
 
 // The "check membership" check, mocked at the hook like every other data hook
@@ -241,9 +225,6 @@ vi.mock('../../selection/run/VerbRunner', () => ({
 
 vi.mock('./AddGroupMemberModal', () => ({
   default: () => <div data-testid="stub-add-modal" />,
-}));
-vi.mock('./CreateFeedingRuleModal', () => ({
-  default: () => <div data-testid="stub-create-rule-modal" />,
 }));
 
 // Fixture — obviously fake id only.
@@ -436,7 +417,11 @@ describe('GroupDetailView', () => {
     Asserted through the region the **More** control names.
   */
   it('keeps Create feeding rule in the disclosure tier, not the action row', () => {
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(
+      <NavigationProvider handlers={{ ruleDraft: vi.fn() }}>
+        <GroupDetailView group={makeGroup()} targetTabId={1} />
+      </NavigationProvider>,
+    );
 
     const more = screen.getByRole('button', { name: /More/ });
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -446,50 +431,55 @@ describe('GroupDetailView', () => {
     if (!tier) throw new Error('the More control names no region');
 
     expect(within(tier).getByRole('button', { name: 'Create feeding rule' })).toBeInTheDocument();
-    // The consequence is stated beside the control, not only inside the dialog.
+    // The consequence is stated beside the control, not only at the builder's confirm.
     expect(
       within(tier).getByText(/Memberships a rule grants outlive the rule/),
     ).toBeInTheDocument();
   });
 
-  it("wires the tier's Create feeding rule to the confirm dialog", async () => {
+  it("hands the tier's Create feeding rule to the builder, seeded with this group alone", async () => {
     const user = userEvent.setup();
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    const ruleDraft = vi.fn();
+    render(
+      <NavigationProvider handlers={{ ruleDraft }}>
+        <GroupDetailView group={makeGroup()} targetTabId={1} />
+      </NavigationProvider>,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Create feeding rule' }));
-    expect(createFeedingRule.open).toHaveBeenCalledTimes(1);
-    // A fresh draft: the click's event is never passed through as an expression.
-    expect(createFeedingRule.open).toHaveBeenCalledWith();
+    // The group is established by the page; a name and a condition are the reader's.
+    expect(ruleDraft).toHaveBeenCalledWith({ groupId: '00gFAKEgroup00001' });
   });
 
-  it('arrives with the create dialog open on a drafted expression, once', () => {
-    const draftRule = 'user.department=="Engineering"';
+  it('omits Create feeding rule when this build has no builder route', () => {
+    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    expect(screen.queryByRole('button', { name: 'Create feeding rule' })).not.toBeInTheDocument();
+  });
+
+  it('reloads its feeding rules once, on the first return after a hand-off', async () => {
+    const user = userEvent.setup();
     const group = makeGroup();
-    const { rerender } = render(
-      <GroupDetailView
-        group={group}
-        targetTabId={1}
-        initialPane="rules"
-        initialDraftRule={draftRule}
-      />,
+    const view = (isActive: boolean) => (
+      <NavigationProvider handlers={{ ruleDraft: vi.fn() }}>
+        <GroupDetailView group={group} targetTabId={1} isActive={isActive} />
+      </NavigationProvider>
     );
-    expect(screen.getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true');
-    expect(createFeedingRule.open).toHaveBeenCalledWith(draftRule);
-    // A re-render that hands back a new `open` must not reopen a dialog the reader closed.
-    const firstOpen = createFeedingRule.open;
-    const secondOpen = vi.fn();
-    createFeedingRule.open = secondOpen;
-    rerender(
-      <GroupDetailView
-        group={group}
-        targetTabId={1}
-        initialPane="rules"
-        initialDraftRule={draftRule}
-      />,
-    );
-    createFeedingRule.open = firstOpen;
-    expect(firstOpen).toHaveBeenCalledTimes(1);
-    expect(secondOpen).not.toHaveBeenCalled();
+    const { rerender } = render(view(true));
+
+    // Hidden and shown again with no hand-off: nothing to reload.
+    rerender(view(false));
+    rerender(view(true));
+    expect(groupSource.refreshRules).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Create feeding rule' }));
+    rerender(view(false));
+    expect(groupSource.refreshRules).not.toHaveBeenCalled();
+    rerender(view(true));
+    expect(groupSource.refreshRules).toHaveBeenCalledTimes(1);
+
+    rerender(view(false));
+    rerender(view(true));
+    expect(groupSource.refreshRules).toHaveBeenCalledTimes(1);
   });
 
   /*
@@ -588,6 +578,16 @@ describe('GroupDetailView', () => {
     Members pane selected, and doing so leaves the reader's own basket alone.
   */
   describe('the filtered-cohort profile verb', () => {
+    /**
+     * With a builder route, so the **More** tier always holds *Create feeding rule*
+     * and an absent cohort verb is asserted inside a tier that exists.
+     */
+    function renderWithBuilderRoute(ui: React.ReactElement) {
+      return render(
+        <NavigationProvider handlers={{ ruleDraft: vi.fn() }}>{ui}</NavigationProvider>,
+      );
+    }
+
     function roster(n: number): OktaUser[] {
       return Array.from({ length: n }, (_, i) => ({
         id: `00uFAKE000000000${i}`,
@@ -614,7 +614,9 @@ describe('GroupDetailView', () => {
     async function renderOnMembers(members: OktaUser[] | null): Promise<void> {
       const user = userEvent.setup();
       membersSectionState.members = members;
-      render(<GroupDetailView group={makeGroup()} targetTabId={1} initialPane="members" />);
+      renderWithBuilderRoute(
+        <GroupDetailView group={makeGroup()} targetTabId={1} initialPane="members" />,
+      );
       await user.click(screen.getByRole('tab', { name: 'Members' }));
     }
 
@@ -642,7 +644,7 @@ describe('GroupDetailView', () => {
 
     it('is absent while another pane is on screen, not offered against an unseen filter', async () => {
       membersSectionState.members = roster(3);
-      render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+      renderWithBuilderRoute(<GroupDetailView group={makeGroup()} targetTabId={1} />);
 
       const tier = await openTier();
       expect(within(tier).queryByRole('button', { name: /Set attribute/ })).not.toBeInTheDocument();
@@ -660,7 +662,9 @@ describe('GroupDetailView', () => {
     it('is absent with no Okta tab connected, rather than greyed', async () => {
       const user = userEvent.setup();
       membersSectionState.members = roster(3);
-      render(<GroupDetailView group={makeGroup()} targetTabId={null} initialPane="members" />);
+      renderWithBuilderRoute(
+        <GroupDetailView group={makeGroup()} targetTabId={null} initialPane="members" />,
+      );
       await user.click(screen.getByRole('tab', { name: 'Members' }));
 
       const tier = await openTier();

@@ -11,9 +11,8 @@
  *
  * ## Three things it asks, and why each is there
  *
- * 1. **The name.** Checked the way `CreateFeedingRuleModal` checks a rule name:
- *    a blank field disables Save without shouting at a field nobody has filled
- *    in yet, and only a real fault (too long, already taken) becomes an `error`
+ * 1. **The name.** A blank field disables Save without shouting at a field
+ *    nobody has filled in yet, and only a real fault (too long, already taken) becomes an `error`
  *    that replaces the `hint`.
  * 2. **What to save.** The whole basket, or one kind of it. A kind with nothing
  *    ticked is not offered at all — an empty partition is absent, never a pill

@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RulesTab from './RulesTab';
 import { ProgressProvider } from '../contexts/ProgressContext';
@@ -613,5 +613,123 @@ describe('RulesTab current-group filter', () => {
     await openFilters();
     expect(screen.getByRole('button', { name: 'All Rules' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Current Group' })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Pins the rung stack's navigation contract — pop, the Duplicates rung staying
+ * mounted under a pushed rule, the per-rule reset of the detail rung, the
+ * condition's group-name lookup, and the impact modal's hand-off.
+ */
+describe('RulesTab rung navigation', () => {
+  it('returns to the list, as it was left, when a rule rung is popped', async () => {
+    render(
+      <ProgressProvider>{withAddressBar('rules', <RulesTab targetTabId={1} />)}</ProgressProvider>,
+    );
+    await rulesLoaded();
+    await userEvent.type(screen.getByPlaceholderText(/Search rules/i), 'Sales');
+    await waitFor(() => expect(screen.queryByTestId('rule-r1')).not.toBeInTheDocument());
+    await openRuleRung('r2');
+
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Address' })).getByRole('button', {
+        name: 'Rules',
+      }),
+    );
+
+    await waitFor(() => expect(screen.queryByTestId('rule-action-bar')).not.toBeInTheDocument());
+    expect(screen.getByPlaceholderText(/Search rules/i)).toHaveValue('Sales');
+    expect(screen.getByTestId('rule-r2')).toBeVisible();
+    expect(screen.queryByTestId('rule-r1')).not.toBeInTheDocument();
+  });
+
+  it('keeps the Duplicates rung choices across a member rule pushed over it', async () => {
+    render(
+      <ProgressProvider>{withAddressBar('rules', <RulesTab targetTabId={1} />)}</ProgressProvider>,
+    );
+    await rulesLoaded();
+    await openMoreTier();
+    await userEvent.click(screen.getByRole('button', { name: 'View duplicates' }));
+    await screen.findByRole('heading', { name: 'Duplicate rules' });
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Keep Sales Rule' }));
+    expect(screen.getByRole('radio', { name: 'Keep Sales Rule' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'View Engineering Rule' }));
+    await screen.findByLabelText('Actions for Engineering Rule');
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Address' })).getByRole('button', {
+        name: 'Duplicates',
+      }),
+    );
+
+    await screen.findByRole('heading', { name: 'Duplicate rules' });
+    expect(screen.getByRole('radio', { name: 'Keep Sales Rule' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  it('opens the next rule with a clean draft and a collapsed tier', async () => {
+    const { rerender } = renderTab();
+    await openRuleRung('r1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit groups' }));
+    expect(screen.getByRole('button', { name: 'Done editing' })).toBeInTheDocument();
+    await openMoreTier();
+    expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('aria-expanded', 'true');
+
+    // A deep link while a rung is up pushes the requested rule over it.
+    rerender(
+      <ProgressProvider>
+        <RulesTab targetTabId={1} selectedRuleId="r2" />
+      </ProgressProvider>,
+    );
+
+    await screen.findByLabelText('Actions for Sales Rule');
+    expect(screen.queryByRole('button', { name: 'Done editing' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit groups' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it("looks up the groups an open rule's condition names, and only once it is open", async () => {
+    const referenced = '00gFAKEFAKEFAKEFAKE1';
+    serveOrgRules([
+      rule({
+        conditionExpression: `isMemberOfGroup("${referenced}")`,
+        condition: `isMemberOfGroup("${referenced}")`,
+      }),
+    ]);
+    const groupReads = () =>
+      runtimeSendMessage.mock.calls.filter(
+        (c) => String(c[0]?.endpoint) === `/api/v1/groups/${referenced}`,
+      );
+
+    renderTab();
+    await waitFor(() => expect(screen.getByTestId('rule-r1')).toBeInTheDocument());
+    expect(groupReads()).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'open r1' }));
+    await screen.findByTestId('rule-action-bar');
+    await waitFor(() => expect(groupReads().length).toBeGreaterThan(0));
+  });
+
+  it('closes the impact modal before following one of its groups to the Groups tab', async () => {
+    const onNavigateToGroup = vi.fn();
+    renderTab({ onNavigateToGroup });
+    await openRuleRung('r1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Preview impact' }));
+    await screen.findByTestId('impact-modal');
+
+    act(() => {
+      (captured.impact.onNavigateToGroup as (groupId: string) => void)('g1');
+    });
+
+    expect(onNavigateToGroup).toHaveBeenCalledWith('g1');
+    await waitFor(() => expect(screen.queryByTestId('impact-modal')).not.toBeInTheDocument());
   });
 });

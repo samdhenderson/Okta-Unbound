@@ -29,19 +29,28 @@ export interface CreateRulePayload {
 }
 
 /**
- * A rule's match expression as a comparable key: its parse tree, or its exact
+ * A match expression's text as a comparable key: its parse tree, or its exact
  * trimmed text when the parser rejects it. Whitespace falls out of the tree;
  * string literals and attribute names keep their case, since Okta compares both
- * case-sensitively.
+ * case-sensitively. Two texts sharing a key always match the same people.
+ *
+ * @param text - A rule condition expression (untrusted; never logged).
+ * @returns The key, or `null` for an empty expression.
+ */
+export function conditionKey(text: string): string | null {
+  if (!text.trim()) return null;
+  const parsed = parseRuleExpression(text);
+  return parsed.ok ? JSON.stringify(parsed.ast) : text.trim();
+}
+
+/**
+ * A rule's match expression as a comparable key ({@link conditionKey}).
  *
  * @param rule - A raw rule.
  * @returns The key, or `null` for a rule with no expression.
  */
 function expressionKey(rule: OktaGroupRule): string | null {
-  const text = rule.conditions?.expression?.value ?? '';
-  if (!text.trim()) return null;
-  const parsed = parseRuleExpression(text);
-  return parsed.ok ? JSON.stringify(parsed.ast) : text.trim();
+  return conditionKey(rule.conditions?.expression?.value ?? '');
 }
 
 /**

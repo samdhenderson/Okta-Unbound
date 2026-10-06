@@ -27,7 +27,11 @@ export interface DetailSectionProps {
   title?: string;
   /** Optional one-line explanation under the heading. */
   description?: string;
-  /** Optional right-aligned header node (a count badge, a gated action button). */
+  /**
+   * Optional trailing header node (a count badge, a gated action button). Sits
+   * beside the title while both fit; when it does not, it wraps to its own line
+   * below the title rather than squeezing the title and description.
+   */
   actions?: React.ReactNode;
   /**
    * Optional full-bleed band above the body — the home for a section's filter
@@ -127,13 +131,21 @@ const DetailSection: React.FC<DetailSectionProps> = ({
     </h2>
   ) : null;
 
+  // The row wraps rather than squeezing: the title block claims a 10rem basis
+  // and grows into whatever the actions leave, so when the actions cannot fit
+  // beside that basis they drop to their own line instead of crushing the
+  // description to a word per line. `ms-auto` keeps the actions on the trailing
+  // edge, including in an untitled actions-only header; `min-w-0` lets an
+  // actions cluster that itself wraps narrow to the card instead of overflowing.
   const header = hasHeader ? (
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        {heading}
-        {description && <p className="mt-1 text-xs text-neutral-500">{description}</p>}
-      </div>
-      {actions && <div className="shrink-0">{actions}</div>}
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+      {(heading || description) && (
+        <div className="min-w-0 grow basis-40">
+          {heading}
+          {description && <p className="mt-1 text-xs text-neutral-500">{description}</p>}
+        </div>
+      )}
+      {actions && <div className="ms-auto min-w-0 max-w-full">{actions}</div>}
     </div>
   ) : null;
 
