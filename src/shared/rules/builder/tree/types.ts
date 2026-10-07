@@ -67,6 +67,26 @@ export type GroupKind = 'all' | 'any';
  *   and the minus of a number literal (`-user.x`, `~x`).
  * - `other-syntax` — any other shape: an array literal with a hole, a literal
  *   of a type the tree does not model.
+ * - `unknown-context-attribute` — on an Identity Engine surface, a read of a
+ *   context object (`security.`, `device.`, `session.`) at a path Okta's
+ *   reference does not list.
+ * - `receiver-type-unknown` — an Identity Engine method whose meaning depends on
+ *   its receiver (`x.contains(y)`: text contains, or a list includes) called on
+ *   a receiver whose type nothing pins.
+ * - `string-ordering` — on an Identity Engine surface, `<`, `>`, `<=` or `>=`
+ *   with a text side. Okta: "Avoid `<` and `>`, which compare as literal
+ *   strings" — `'9.23.0' > '10.3.1'` holds — so no "more than" is stated.
+ * - `safe-navigation` — on an Identity Engine surface, SpEL's `?.`, which
+ *   yields null instead of failing on a null receiver.
+ * - `not-spel` — on an Identity Engine surface, JavaScript syntax SpEL does not
+ *   have (`===`, `!==`, a `[…]` list) — Okta would reject it, so it is not
+ *   read as if it were valid.
+ * - `collection-operation` — a SpEL projection or selection on a list
+ *   (`.![profile.name]`, `.?[#this == 'mfa']`), whose bracketed expression no
+ *   reader here models.
+ * - `membership-criteria` — a `user.isMemberOf({…})` whose criteria no
+ *   membership meaning states: a `group.type` or `group.source.id` key, several
+ *   name prefixes, several criteria, or a value that is not a string literal.
  */
 export type IslandReason =
   | 'unparseable'
@@ -79,7 +99,14 @@ export type IslandReason =
   | 'sequence'
   | 'matches-operator'
   | 'arithmetic'
-  | 'other-syntax';
+  | 'other-syntax'
+  | 'unknown-context-attribute'
+  | 'receiver-type-unknown'
+  | 'membership-criteria'
+  | 'string-ordering'
+  | 'collection-operation'
+  | 'safe-navigation'
+  | 'not-spel';
 
 /** What every node carries. */
 interface NodeBase {
@@ -176,6 +203,33 @@ export interface CallNode extends NodeBase {
   readonly role: 'test' | 'value';
   /** Why the surface refuses the function, when it does. */
   readonly refused?: RefusalReason;
+  /**
+   * How an Identity Engine expression spells the call; absent for a plain
+   * call (`String.toLowerCase(x)`). `method` is `x.toLowerCase()`, with the
+   * receiver as the first argument; `criteria` is `user.isMemberOf({…})`, with
+   * the group ids or names as the arguments. `callee` is then the catalog
+   * name, so a draft and the node it re-reads as compare equal.
+   */
+  readonly form?: 'method' | 'criteria';
+  /**
+   * For `isMemberOfCriteria` and `getGroupsCriteria`: each criterion map as
+   * written, in order. Its values are the call's arguments, `count` at a time.
+   */
+  readonly criteria?: readonly CallCriterion[];
+}
+
+/** The group attribute an Identity Engine `isMemberOf`/`getGroups` criterion tests. */
+export type CriterionKey = 'group.id' | 'group.source.id' | 'group.type' | 'group.profile.name';
+
+/** One criterion map of `user.isMemberOf({…}, {…})`, as written. */
+export interface CallCriterion {
+  readonly key: CriterionKey;
+  /** `group.profile.name`'s `operator`, when written; Okta's default is `STARTS_WITH`. */
+  readonly operator?: 'EXACT' | 'STARTS_WITH';
+  /** Whether the value was written as a list (`{'a', 'b'}`): any of them. */
+  readonly list: boolean;
+  /** How many of the call's arguments are this criterion's values. */
+  readonly count: number;
 }
 
 /** What an attribute node reads: a profile path, or an internal property. */

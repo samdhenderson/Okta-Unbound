@@ -57,8 +57,6 @@ export const EXPRESSION_REFUSAL_TEXT: Record<ExpressionRefusalCode, string> = {
     'Not applied: this is a value inside a block, and only a condition can be joined with and or or.',
   'into-itself': 'Not applied: a group cannot be moved inside itself.',
   'would-not-parse': 'Not applied: the edit would leave text that does not parse.',
-  'both-quotes':
-    'Not applied: a value cannot hold both a double and a single quote, because Okta has no way to write it.',
   'non-finite': 'Not applied: the value must be a finite number.',
   'negative-zero': 'Not applied: -0 reads back as 0. Use 0.',
   'group-too-small': 'Not applied: a group needs at least two blocks.',
@@ -68,6 +66,7 @@ export const EXPRESSION_REFUSAL_TEXT: Record<ExpressionRefusalCode, string> = {
   'unknown-internal-property':
     'Not applied: this kind of expression does not declare that property.',
   'text-unparseable': 'Not applied: the text kept as written does not parse.',
+  'no-dialect-spelling': 'Not applied: this kind of expression has no way to write that.',
   'no-round-trip': 'Not applied: the result would not read back exactly as written.',
 };
 
@@ -89,6 +88,20 @@ export const ISLAND_REASON_TEXT: Record<IslandReason, string> = {
     'This uses Okta’s deprecated matches operator, which the editor does not model and this panel does not evaluate.',
   arithmetic: 'This uses arithmetic, which the editor does not model as a block.',
   'other-syntax': 'The editor does not model this syntax as a block.',
+  'unknown-context-attribute':
+    'This reads a sign-in context attribute Okta’s Identity Engine reference does not list.',
+  'receiver-type-unknown':
+    'This calls contains on a value of unknown type, and contains tests text one way and a list another.',
+  'string-ordering':
+    'This orders text with <, > or the like, which Okta compares as literal strings, so no quantity is stated.',
+  'collection-operation':
+    'This uses a SpEL projection or selection over a list, which the editor does not model as a block.',
+  'safe-navigation':
+    'This uses safe navigation, which yields no value instead of failing; the editor does not model it as a block.',
+  'not-spel':
+    'This is JavaScript syntax that Okta expressions do not have, so Okta would reject it.',
+  'membership-criteria':
+    'This tests group membership with criteria the editor does not model as a block.',
 };
 
 /** Catalog entry → its plain-English name, shown over the Okta name. */
@@ -129,6 +142,14 @@ export const FUNCTION_LABEL: Record<CatalogName, string> = {
   'Arrays.clear': 'Empty list',
   'Groups.*': 'Group-claim functions',
   'Arrays.flatten': 'Flatten list',
+  'Version.greaterThan': 'Version is later than',
+  'Version.lessThan': 'Version is earlier than',
+  'Within.days': 'Is within days of now',
+  'Within.hours': 'Is within hours of now',
+  'Within.minutes': 'Is within minutes of now',
+  'Within.seconds': 'Is within seconds of now',
+  isMemberOfCriteria: 'Member of a group matching criteria',
+  getGroupsCriteria: 'Groups matching criteria',
 };
 
 /** Parameter label code → the label over its argument slot. */
@@ -153,6 +174,9 @@ export const PARAM_LABEL: Record<ParamLabel, string> = {
   groupName: 'Group name',
   namePrefix: 'Name starts with',
   nameFragment: 'Name contains',
+  version: 'Version',
+  time: 'Date and time',
+  amount: 'How many',
   namePattern: 'Name pattern',
 };
 
@@ -244,6 +268,10 @@ export const SOURCE_LABEL: Record<SourceId, string> = {
   appuser: 'App user',
   app: 'App',
   source: 'Source',
+  security: 'Sign-in risk',
+  device: 'Device',
+  session: 'Session',
+  accessRequest: 'Account request',
 };
 
 /** A typed value's kind, for a slot that takes any scalar. */

@@ -15,6 +15,8 @@ import {
   oktaPolicyRuleSchema,
   parseOkta,
   parseOktaList,
+  extractPolicyRuleCustomExpression,
+  extractAccessPolicyKind,
 } from './okta';
 
 const validUser = {
@@ -822,5 +824,57 @@ describe('oktaGroupRuleSchema status vocabulary (D-085)', () => {
     expect(page.map((r) => r.status)).toEqual(['ACTIVE', 'INVALID']);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('extractPolicyRuleCustomExpression', () => {
+  it('reads the custom expression text', () => {
+    expect(
+      extractPolicyRuleCustomExpression({
+        people: { groups: { include: ['00gFAKE1'] } },
+        elCondition: { condition: "security.risk.level == 'HIGH'" },
+      }),
+    ).toEqual({ kind: 'expression', text: "security.risk.level == 'HIGH'" });
+  });
+
+  it.each([
+    ['no conditions', undefined],
+    ['conditions without elCondition', { network: { connection: 'ANYWHERE' } }],
+    ['a null elCondition', { elCondition: null }],
+    ['conditions that are not an object', 'x'],
+  ])('reads %s as none', (_label, conditions) => {
+    expect(extractPolicyRuleCustomExpression(conditions)).toEqual({ kind: 'none' });
+  });
+
+  it.each([
+    ['a non-string condition', { elCondition: { condition: 42 } }],
+    ['an elCondition with no condition', { elCondition: {} }],
+    ['an elCondition that is a string', { elCondition: 'user.profile.x == 1' }],
+  ])('reads %s as unreadable, never as none', (_label, conditions) => {
+    expect(extractPolicyRuleCustomExpression(conditions)).toEqual({ kind: 'unreadable' });
+  });
+});
+
+describe('extractAccessPolicyKind', () => {
+  it('reads the documented resource types', () => {
+    expect(extractAccessPolicyKind({ resourceType: 'APP' })).toBe('app');
+    expect(extractAccessPolicyKind({ resourceType: 'END_USER_ACCOUNT_MANAGEMENT' })).toBe(
+      'accountManagement',
+    );
+  });
+
+  it.each([undefined, null, {}, { resourceType: 'SOMETHING_NEW' }, { resourceType: 1 }, 'APP'])(
+    'states no kind for %j',
+    (embedded) => {
+      expect(extractAccessPolicyKind(embedded)).toBeUndefined();
+    },
+  );
+});
+
+describe('extractPolicyRuleCustomExpression on an empty condition', () => {
+  it.each(['', '   ', '\n'])('reads %j as blank', (condition) => {
+    expect(extractPolicyRuleCustomExpression({ elCondition: { condition } })).toEqual({
+      kind: 'blank',
+    });
   });
 });

@@ -121,6 +121,7 @@ export interface SlotParent {
   readonly connective?: GroupKind;
   readonly operator?: ComparisonOperator;
   readonly implicit?: boolean;
+  readonly form?: 'method' | 'criteria';
 }
 
 /**
@@ -146,6 +147,8 @@ export function slotNeed(parent: SlotParent | null, index: number): number {
     case 'concat':
       return concatPrecedence() + 0.5;
     case 'call':
+      // A method's receiver (`(a + b).toLowerCase()`) must be an atom.
+      return parent.form === 'method' && index === 0 ? Infinity : -0.5;
     case 'list':
       return -0.5;
     case 'index':

@@ -28,8 +28,10 @@ describe('draftExpression', () => {
     }
   });
 
-  it('drafts nothing for a value holding both quotes, which Okta has no spelling for', () => {
-    expect(draftExpression({ ...deptEng, value: `O'Brien "core"` })).toBeNull();
+  it('drafts a value holding both quotes with SpEL’s doubled quote', () => {
+    expect(draftExpression({ ...deptEng, value: `O'Brien "core"` })).toBe(
+      `user.department=="O'Brien ""core"""`,
+    );
   });
 
   it('drafts nothing for a predicate no reader could have entered', () => {

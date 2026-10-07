@@ -114,6 +114,21 @@ const EXPRESSIONS: readonly string[] = [
   '(a, b)',
   'user.a + user.b * 2',
   'user.a\n  and user.b\n  or user.c',
+  "user.isMemberOf({'group.profile.name': 'Sales', 'operator': 'EXACT'})",
+  "user.isMemberOf({'group.id': {'00gFAKE1', '00gFAKE2'}})",
+  '{a: 1, "b": {c: 2}}',
+  '{ : }',
+  '{:}',
+  "{'k' : user.a ?: 'x'}",
+  "user.profile.department.toLowerCase().contains('sales')",
+  "{'a', 'b'}.contains(user.profile.x)",
+  "device.provider.oktaVerify.version.versionGreaterThan('9.43') == true",
+  "session.amr.?[#this == 'mfa'].size() > 0",
+  "user.getGroups({'group.profile.name': 'Everyone'}).![profile.name].contains('Everyone')",
+  'a.^[x > 1] == a.$[y[0]]',
+  "user.a EQ 'x' AnD NOT user.b oR user.n GT 3",
+  'user.flag == TRUE || user.x == Null',
+  'user.lastName == \'O\'\'Brien\' && user.q == "say ""hi"""',
 ];
 
 /** Deep copy of a node with every `span`/`outer` dropped. */

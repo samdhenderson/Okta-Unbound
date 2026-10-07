@@ -209,16 +209,21 @@ function classicStep(id: StepId): StepWriter {
   };
 }
 
-/** Every step's writer, per dialect; `oie` is an explicit empty slot. */
+/** The step writers over meanings, which the printer spells per dialect. */
+const MEANING_STEPS = Object.fromEntries(STEP_IDS.map((id) => [id, classicStep(id)])) as Record<
+  StepId,
+  StepWriter
+>;
+
+/**
+ * Every step's writer, per dialect. Drafts name meanings, so both dialects
+ * share one table; the printer spells a step as a call (`String.len(s)`) or a
+ * method (`s.length()`). `item` is never offered on an Identity Engine surface
+ * (`stepOffered`), since its reference does not document `[i]`.
+ */
 export const STEP_WRITERS: {
   readonly [D in Dialect]: Readonly<Record<StepId, StepWriter>> | undefined;
-} = {
-  classic: Object.fromEntries(STEP_IDS.map((id) => [id, classicStep(id)])) as Record<
-    StepId,
-    StepWriter
-  >,
-  oie: undefined,
-};
+} = { classic: MEANING_STEPS, oie: MEANING_STEPS };
 
 /**
  * Write a step around a subject in a dialect.

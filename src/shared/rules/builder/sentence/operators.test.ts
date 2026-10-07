@@ -147,7 +147,9 @@ describe('operators', () => {
     expect(read('user.a')).toBeUndefined();
   });
 
-  it('has no writers for the Identity Engine dialect yet', () => {
-    expect(writeCondition('oie', 'is', SUBJECT, VALUE)).toBeUndefined();
+  it('writes the same meaning for the Identity Engine dialect, which the printer spells', () => {
+    const oie = writeCondition('oie', 'is', SUBJECT, VALUE);
+    expect(oie).toBeDefined();
+    expect(oie).toEqual(writeCondition('classic', 'is', SUBJECT, VALUE));
   });
 });

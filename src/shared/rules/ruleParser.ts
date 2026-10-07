@@ -35,33 +35,81 @@ import { classifyParseError, type ParseErrorDetail } from './parseErrorKind';
 export const MAX_EXPRESSION_LENGTH = 4096;
 
 /**
- * Okta Expression Language accepts word forms of the boolean and equality
- * operators (`and`, `or`, `eq`, `ne`) alongside the symbolic ones. jsep supports
- * identifier-shaped operators natively, so they are registered once at module
- * load; jsep's own boundary check keeps `user.andy` an attribute rather than an
- * `and` operator. Precedences mirror jsep's built-ins (`||` 1, `&&` 2, `==` 6).
+ * Every letter-case spelling of a word: `and` → `and`, `anD`, … `AND`. SpEL's
+ * tokenizer reads its word operators and literals case-insensitively
+ * (`equalsIgnoreCase` for `and`/`or`/`true`/`false`/`null`; the upper-cased
+ * `{EQ, NE, GT, GE, LT, LE, NOT, …}` table), and Okta EL is SpEL.
  */
-const WORD_BINARY_OPERATORS: ReadonlyArray<readonly [string, number]> = [
-  ['or', 1],
-  ['OR', 1],
-  ['and', 2],
-  ['AND', 2],
-  ['eq', 6],
-  ['ne', 6],
-];
-
-for (const [operator, precedence] of WORD_BINARY_OPERATORS) {
-  jsep.addBinaryOp(operator, precedence);
+function spellingsOf(word: string): string[] {
+  let spellings = [''];
+  for (const char of word) {
+    spellings = spellings.flatMap((head) =>
+      char.toLowerCase() === char.toUpperCase()
+        ? [head + char]
+        : [head + char.toLowerCase(), head + char.toUpperCase()],
+    );
+  }
+  return spellings;
 }
 
 /**
- * Okta's word form of unary negation. jsep's own boundary check keeps
- * `user.notes` an attribute rather than a `not` applied to `es`.
+ * SpEL's word operators, every spelling of each mapped to the symbol it means:
+ * `and` → `&&`, `or` → `||`, `not` → `!`, `eq` → `==`, `ne` → `!=`, `gt` → `>`,
+ * `ge` → `>=`, `lt` → `<`, `le` → `<=`. The evaluator and the projection read a
+ * word operator through this table, so a spelling never decides a meaning.
  */
-export const WORD_UNARY_OPERATORS: readonly string[] = ['not', 'NOT'];
+export const WORD_OPERATOR_SYMBOL: ReadonlyMap<string, string> = new Map(
+  (
+    [
+      ['and', '&&'],
+      ['or', '||'],
+      ['not', '!'],
+      ['eq', '=='],
+      ['ne', '!='],
+      ['gt', '>'],
+      ['ge', '>='],
+      ['lt', '<'],
+      ['le', '<='],
+    ] as const
+  ).flatMap(([word, symbol]) => spellingsOf(word).map((spelling) => [spelling, symbol] as const)),
+);
+
+/**
+ * The symbol an operator means: its own text for a symbol, the
+ * {@link WORD_OPERATOR_SYMBOL} entry for a word.
+ *
+ * @param operator - An operator as it appears in a parsed node.
+ * @returns The symbol.
+ */
+export function operatorSymbol(operator: string): string {
+  return WORD_OPERATOR_SYMBOL.get(operator) ?? operator;
+}
+
+// Register the binary word operators at their symbol's jsep precedence (`||` 1,
+// `&&` 2, `==` 6, `<` 7). jsep's own boundary check keeps `user.andy` an
+// attribute rather than an `and` operator.
+for (const [word, symbol] of WORD_OPERATOR_SYMBOL) {
+  if (symbol === '!') continue;
+  jsep.addBinaryOp(word, jsep.binary_ops[symbol]);
+}
+
+/**
+ * The word forms of unary negation, every spelling. jsep's own boundary check
+ * keeps `user.notes` an attribute rather than a `not` applied to `es`.
+ */
+export const WORD_UNARY_OPERATORS: readonly string[] = spellingsOf('not');
 
 for (const operator of WORD_UNARY_OPERATORS) {
   jsep.addUnaryOp(operator);
+}
+
+// SpEL's literals are case-insensitive too: `TRUE`, `Null`, `fAlse`.
+for (const [word, value] of [
+  ['true', true],
+  ['false', false],
+  ['null', null],
+] as const) {
+  for (const spelling of spellingsOf(word)) jsep.addLiteral(spelling, value);
 }
 
 /**
@@ -112,6 +160,8 @@ const OPEN_PAREN_CODE = 40;
 const OPEN_BRACE_CODE = 123;
 const CLOSE_BRACE_CODE = 125;
 const COMMA_CODE = 44;
+/** A map entry's `:`, and the second character of the Elvis operator `?:`. */
+const COLON_CODE = 58;
 
 /** Whether a character code is one of the four characters jsep skips as whitespace. */
 function isJsepSpace(code: number): boolean {
@@ -196,22 +246,34 @@ jsep.hooks.add('gobble-token', function gobbleSpannedGroup(env) {
  * answer for a rule Okta does not hold. So a string runs, literally, from its
  * opening quote to the next quote of the same kind.
  *
- * Okta documents no way to put that quote inside the string (SpEL's doubled
- * `''` is not stated for Okta), so `'it''s'` stays two adjacent literals, which
- * jsep rejects — unreadable, never guessed. Property access after a literal
- * keeps jsep's own handling.
+ * The one escape is SpEL's, which Okta EL is built on: the quote doubled
+ * (`'it''s'` is `it's`, `"say ""hi"""` is `say "hi"`). SpEL's reference: "use two
+ * adjacent single quotation mark characters"; its tokenizer's
+ * `lexQuotedStringLiteral` does the same for `"`. Property access after a
+ * literal keeps jsep's own handling.
  */
 jsep.hooks.add('gobble-token', function gobbleOktaString(env) {
   const quote = this.char;
   if (quote !== '"' && quote !== "'") return;
   const start = this.index;
-  const end = this.expr.indexOf(quote, start + 1);
-  if (end === -1) this.throwError('Unclosed quote');
-  this.index = end + 1;
+  let value = '';
+  let at = start + 1;
+  for (;;) {
+    const next = this.expr.indexOf(quote, at);
+    if (next === -1) this.throwError('Unclosed quote');
+    value += this.expr.slice(at, next);
+    if (this.expr[next + 1] !== quote) {
+      at = next + 1;
+      break;
+    }
+    value += quote;
+    at = next + 2;
+  }
+  this.index = at;
   const literal: jsep.Literal = {
     type: 'Literal',
-    value: this.expr.slice(start + 1, end),
-    raw: this.expr.slice(start, end + 1),
+    value,
+    raw: this.expr.slice(start, at),
   };
   env.node = this.gobbleTokenProperty(literal);
 });
@@ -242,32 +304,96 @@ export function isBraceList(node: jsep.Expression): node is BraceList {
   return node.type === 'ArrayExpression' && (node as { brace?: unknown }).brace === true;
 }
 
+/** The node type of an inline map (`{key: value, …}`). */
+export const MAP_EXPRESSION = 'MapExpression';
+
 /**
- * Okta's brace list literal: `{a, b, …}` and `{}` become an `ArrayExpression`
- * marked `brace: true`. Runs for both entry points, like the string hook, so
- * the evaluator and the builder read one grammar.
+ * SpEL's inline map, `{key: value, …}` — the shape Identity Engine EL's
+ * `user.isMemberOf({'group.profile.name': 'Sales', 'operator': 'EXACT'})`
+ * criteria take. Keys and values are parallel arrays, so every generic walk
+ * over child nodes (span shifting, the evaluator's decline) sees them.
  *
- * `{` opens nothing else in this dialect. The elements are full expressions
- * separated by single commas; a hole (`{1,,2}`), a trailing comma (`{1,}`),
- * a missing close (`{1,`) or a stray closer (`{]`) is a syntax error — the
- * strict reading, since Okta documents no looser one. A property chain after
- * the list (`{1, 2}[0]`) keeps jsep's own handling.
+ * Per the SpEL reference, quoting a key is optional "unless the key contains a
+ * period", so a key is a string literal or a bare identifier; anything else is
+ * a syntax error. `{:}` is the empty map.
+ */
+export interface MapExpression extends jsep.Expression {
+  readonly type: typeof MAP_EXPRESSION;
+  /** Each entry's key: a string `Literal` or an `Identifier`. */
+  readonly keys: readonly jsep.Expression[];
+  /** Each entry's value, at the same index as its key. */
+  readonly values: readonly jsep.Expression[];
+}
+
+/**
+ * Whether a node is a {@link MapExpression}.
+ *
+ * @param node - Any parsed node.
+ * @returns Whether it is `{key: value, …}`.
+ */
+export function isMapExpression(node: jsep.Expression): node is MapExpression {
+  return node.type === MAP_EXPRESSION;
+}
+
+/** Whether a gobbled node may stand as a map key: a string literal or an identifier. */
+function isMapKey(node: jsep.Expression): boolean {
+  if (node.type === 'Identifier') return true;
+  return node.type === 'Literal' && typeof (node as jsep.Literal).value === 'string';
+}
+
+/**
+ * Okta's brace literal: `{a, b, …}` and `{}` become an `ArrayExpression`
+ * marked `brace: true`; `{k: v, …}` and `{:}` become a {@link MapExpression}.
+ * Runs for both entry points, like the string hook, so the evaluator and the
+ * builder read one grammar.
+ *
+ * The first entry decides which: a `:` after it makes the whole literal a map,
+ * as in SpEL. Elements are full expressions separated by single commas; a hole
+ * (`{1,,2}`), a trailing comma (`{1,}`), a missing close (`{1,`), a stray
+ * closer (`{]`), or mixing list items and map entries is a syntax error — the
+ * strict reading, since neither Okta nor SpEL documents a looser one. A
+ * property chain after the literal (`{1, 2}[0]`, `{1, 2}.contains(x)`) keeps
+ * jsep's own handling.
  */
 jsep.hooks.add('gobble-token', function gobbleBraceList(env) {
   if (this.code !== OPEN_BRACE_CODE) return;
   // Read through a function: the guard above would otherwise narrow `code` for good.
   const at = (): number => this.code;
   this.index++;
-  const elements: jsep.Expression[] = [];
   this.gobbleSpaces();
+  if (at() === COLON_CODE) {
+    this.index++;
+    this.gobbleSpaces();
+    if (at() !== CLOSE_BRACE_CODE) this.throwError('Expected }');
+    this.index++;
+    const empty: MapExpression = { type: MAP_EXPRESSION, keys: [], values: [] };
+    env.node = this.gobbleTokenProperty(empty);
+    return;
+  }
+  const elements: jsep.Expression[] = [];
+  const keys: jsep.Expression[] = [];
+  let isMap: boolean | undefined;
   if (at() === CLOSE_BRACE_CODE) {
     this.index++;
   } else {
     for (;;) {
       const element: jsep.Expression | false = this.gobbleExpression();
       if (!element) this.throwError('Expected expression');
-      elements.push(element);
       this.gobbleSpaces();
+      const entry = at() === COLON_CODE;
+      isMap ??= entry;
+      if (entry !== isMap) this.throwError('Cannot mix list items and map entries');
+      if (entry) {
+        if (!isMapKey(element)) this.throwError('Expected a map key');
+        this.index++;
+        const value: jsep.Expression | false = this.gobbleExpression();
+        if (!value) this.throwError('Expected expression');
+        keys.push(element);
+        elements.push(value);
+        this.gobbleSpaces();
+      } else {
+        elements.push(element);
+      }
       if (at() === COMMA_CODE) {
         this.index++;
         continue;
@@ -279,9 +405,166 @@ jsep.hooks.add('gobble-token', function gobbleBraceList(env) {
       this.throwError('Expected , or }');
     }
   }
+  if (isMap) {
+    const map: MapExpression = { type: MAP_EXPRESSION, keys, values: elements };
+    env.node = this.gobbleTokenProperty(map);
+    return;
+  }
   const list: BraceList = { type: 'ArrayExpression', elements, brace: true };
   env.node = this.gobbleTokenProperty(list);
 });
+
+/** The node type of a SpEL collection operation (`list.![x]`, `list.?[x]`). */
+export const COLLECTION_EXPRESSION = 'CollectionExpression';
+
+/**
+ * SpEL's collection operations on a list: projection `.![…]`, selection
+ * `.?[…]`, first `.^[…]` and last `.$[…]`. Okta's Identity Engine reference
+ * documents projection on `user.getGroups(…)` (`.![profile.name]`).
+ *
+ * The bracketed expression is SpEL's own sub-language (`#this`, a member read
+ * relative to each element), which no reader here models, so it is kept as
+ * written in {@link CollectionExpression.selection} and never parsed — the
+ * operation is one node the projection keeps as written, and the rest of the
+ * expression still reads.
+ */
+export interface CollectionExpression extends jsep.Expression {
+  readonly type: typeof COLLECTION_EXPRESSION;
+  /** `!` projection, `?` selection, `^` first, `$` last. */
+  readonly operator: '!' | '?' | '^' | '$';
+  /** The list operated on. */
+  readonly object: jsep.Expression;
+  /** The bracketed expression, as written. **Untrusted.** */
+  readonly selection: string;
+  /** Offset of the operation's `.` in the parsed text, for spans. Non-enumerable. */
+  readonly opIndex: number;
+}
+
+/**
+ * Whether a node is a {@link CollectionExpression}.
+ *
+ * @param node - Any parsed node.
+ * @returns Whether it is a collection operation.
+ */
+export function isCollectionExpression(node: jsep.Expression): node is CollectionExpression {
+  return node.type === COLLECTION_EXPRESSION;
+}
+
+/** The characters after `.` that open a collection operation, with `[`. */
+const COLLECTION_OPERATORS: ReadonlySet<string> = new Set(['!', '?', '^', '$']);
+
+/**
+ * The offset of the `]` closing the `[` at `open`, skipping quoted strings
+ * (whose doubled quotes simply re-open them) and nested brackets; `-1` when
+ * none closes it.
+ */
+function closingBracket(text: string, open: number): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = open; i < text.length; i++) {
+    const char = text[i];
+    if (quote) {
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === '[') depth++;
+    else if (char === ']' && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** jsep's parser class, whose prototype the member-chain override below replaces. */
+const JSEP_PROTOTYPE = (jsep as unknown as { Jsep: { prototype: jsep.HookScope } }).Jsep.prototype;
+
+/** jsep 1.4.0's own character codes for the member chain. */
+const CHAIN_PERIOD = 46;
+const CHAIN_OPEN_BRACKET = 91;
+const CHAIN_CLOSE_BRACKET = 93;
+const CHAIN_OPEN_PAREN = 40;
+const CHAIN_CLOSE_PAREN = 41;
+const CHAIN_QUESTION = 63;
+
+/**
+ * jsep 1.4.0's `gobbleTokenProperty` (the member, index and call chain after a
+ * token), copied verbatim but for one branch: `.!`, `.?`, `.^` or `.$` followed
+ * by `[` is a {@link CollectionExpression}. jsep offers no hook inside the chain,
+ * and reads the character after `.` as an identifier, so without this a
+ * projection made the whole expression unparseable. jsep is pinned to 1.4.0
+ * in `package.json`; a bump must re-copy this.
+ */
+JSEP_PROTOTYPE.gobbleTokenProperty = function gobbleTokenPropertyWithCollections(
+  this: jsep.HookScope,
+  start: jsep.Expression,
+): jsep.Expression {
+  let node: jsep.Expression = start;
+  this.gobbleSpaces();
+  let ch = this.code;
+  while (
+    ch === CHAIN_PERIOD ||
+    ch === CHAIN_OPEN_BRACKET ||
+    ch === CHAIN_OPEN_PAREN ||
+    ch === CHAIN_QUESTION
+  ) {
+    if (ch === CHAIN_PERIOD) {
+      const operator = this.expr.charAt(this.index + 1);
+      if (COLLECTION_OPERATORS.has(operator) && this.expr.charAt(this.index + 2) === '[') {
+        const close = closingBracket(this.expr, this.index + 2);
+        if (close === -1) this.throwError('Unclosed [');
+        const collection = {
+          type: COLLECTION_EXPRESSION,
+          operator: operator as CollectionExpression['operator'],
+          object: node,
+          selection: this.expr.slice(this.index + 3, close),
+        } as CollectionExpression;
+        // A parse-local offset, not part of the node's meaning: hidden from
+        // every walk over a node's entries (span shifting, comparisons).
+        Object.defineProperty(collection, 'opIndex', { value: this.index, enumerable: false });
+        node = collection;
+        this.index = close + 1;
+        this.gobbleSpaces();
+        ch = this.code;
+        continue;
+      }
+    }
+    let optional = false;
+    if (ch === CHAIN_QUESTION) {
+      if (this.expr.charCodeAt(this.index + 1) !== CHAIN_PERIOD) break;
+      optional = true;
+      this.index += 2;
+      this.gobbleSpaces();
+      ch = this.code;
+    }
+    this.index++;
+    if (ch === CHAIN_OPEN_BRACKET) {
+      const property = this.gobbleExpression();
+      if (!property) this.throwError('Unexpected "' + this.char + '"');
+      node = { type: 'MemberExpression', computed: true, object: node, property };
+      this.gobbleSpaces();
+      if (this.code !== CHAIN_CLOSE_BRACKET) this.throwError('Unclosed [');
+      this.index++;
+    } else if (ch === CHAIN_OPEN_PAREN) {
+      node = {
+        type: 'CallExpression',
+        arguments: this.gobbleArguments(CHAIN_CLOSE_PAREN) as unknown as jsep.Expression[],
+        callee: node,
+      };
+    } else if (ch === CHAIN_PERIOD || optional) {
+      if (optional) this.index--;
+      this.gobbleSpaces();
+      node = {
+        type: 'MemberExpression',
+        computed: false,
+        object: node,
+        property: this.gobbleIdentifier() as jsep.Expression,
+      };
+    }
+    if (optional) (node as { optional?: boolean }).optional = true;
+    this.gobbleSpaces();
+    ch = this.code;
+  }
+  return node;
+};
 
 /** The node type of an Elvis expression (`value ?: fallback`). */
 export const ELVIS_EXPRESSION = 'ElvisExpression';
@@ -314,9 +597,8 @@ export function isElvisExpression(node: jsep.Expression): node is ElvisExpressio
   return node.type === ELVIS_EXPRESSION;
 }
 
-/** Character codes the Elvis hook reads. */
+/** Character code the Elvis hook reads, with {@link COLON_CODE}. */
 const QUESTION_CODE = 63;
-const COLON_CODE = 58;
 
 /**
  * The Elvis operator, as an `after-expression` hook placed ahead of jsep's
@@ -495,6 +777,17 @@ function deriveSpans(node: jsep.Expression, text: string): void {
         if (element) deriveSpans(element, text);
       }
       return;
+    case COLLECTION_EXPRESSION: {
+      const collection = node as CollectionExpression;
+      const [start] = spanOf(collection);
+      deriveHead(collection.object, start, endBefore(text, collection.opIndex), text);
+      return;
+    }
+    case MAP_EXPRESSION: {
+      const { keys, values } = node as MapExpression;
+      for (const child of [...keys, ...values]) deriveSpans(child, text);
+      return;
+    }
     case 'MemberExpression': {
       const member = node as jsep.MemberExpression;
       const [start, end] = spanOf(member);

@@ -321,8 +321,13 @@ evaluates), `String.replaceFirst` (its target is a Java regex — the same
 tenant-pattern hazard ADR-0002 solved for `isMemberOfGroupNameRegex`, not yet
 extended to this function), `Arrays.add`/`Arrays.remove`/`Arrays.clear`/`Arrays.flatten`
 (they return a collection, which is not an operand any comparison here accepts),
-and `Groups.*` (Okta documents its contains, startsWith and endsWith functions
-for group claims only). Each reason
+`Groups.*` (Okta documents its contains, startsWith and endsWith functions
+for group claims only), `Version.greaterThan`/`Version.lessThan` (Identity Engine
+EL's version-comparison methods, which Classic EL has no spelling
+for), and `isMemberOfCriteria`/`getGroupsCriteria` (Identity Engine group-membership
+criteria with no single Classic membership function), and `Within.days`/`Within.hours`/
+`Within.minutes`/`Within.seconds` (Identity Engine's date-time tests, likewise without a Classic
+spelling). Each reason
 is a stated limit, not an oversight — see ADR-0001 §3. Closing a gap is always the
 better answer than loosening a rule here: the rule is what keeps the gap visible
 until someone closes it.

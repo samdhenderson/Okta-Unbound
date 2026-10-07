@@ -58,7 +58,7 @@ export function insertChild(
   if (!Number.isInteger(index) || index < 0 || index > group.children.length) {
     return refuse('index-out-of-range');
   }
-  const printed = printNode(draft, ctx.surface);
+  const printed = printNode(draft, ctx.surface, ctx.schema);
   if (!printed.ok) return unprintable(printed);
   return finish(doc, insertion(doc, group, index, printed.text, bindsOfDraft(draft)));
 }

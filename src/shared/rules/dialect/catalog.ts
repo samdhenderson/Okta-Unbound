@@ -62,7 +62,10 @@ export type ParamLabel =
   | 'groupName'
   | 'namePrefix'
   | 'nameFragment'
-  | 'namePattern';
+  | 'namePattern'
+  | 'version'
+  | 'time'
+  | 'amount';
 
 /**
  * One parameter of a function signature.
@@ -336,6 +339,63 @@ export const FUNCTION_CATALOG = {
   // `Groups.endsWith`): "designed to work only with group claims. You can't use
   // these functions with property mappings."
   'Groups.*': { kind: 'namespace', category: 'membership' },
+  // Identity Engine only: `device.profile.osVersion.versionGreaterThan('14.2.1')`.
+  // Okta: compare a version with these, never `<`/`>`, which compare it as text.
+  // Classic EL has no spelling for them, so both classic surfaces refuse them.
+  'Version.greaterThan': {
+    kind: 'function',
+    params: [p('string', 'text'), p('string', 'version')],
+    returns: 'boolean',
+    category: 'text',
+  },
+  'Version.lessThan': {
+    kind: 'function',
+    params: [p('string', 'text'), p('string', 'version')],
+    returns: 'boolean',
+    category: 'text',
+  },
+  // Identity Engine only: `user.isMemberOf({…}, {…})` and `user.getGroups({…})` with
+  // criteria no single Classic membership function states (`group.type`,
+  // `group.source.id`, several criteria, several name prefixes). The criteria ride
+  // on the call node (`CallNode.criteria`); the arguments are their values in order.
+  // Identity Engine only: `user.created.withinDays(7)` — whether a date-time lies
+  // within that many days (hours, …) of now. Classic EL has no spelling for them.
+  'Within.days': {
+    kind: 'function',
+    params: [p('any', 'time'), p('number', 'amount')],
+    returns: 'boolean',
+    category: 'time',
+  },
+  'Within.hours': {
+    kind: 'function',
+    params: [p('any', 'time'), p('number', 'amount')],
+    returns: 'boolean',
+    category: 'time',
+  },
+  'Within.minutes': {
+    kind: 'function',
+    params: [p('any', 'time'), p('number', 'amount')],
+    returns: 'boolean',
+    category: 'time',
+  },
+  'Within.seconds': {
+    kind: 'function',
+    params: [p('any', 'time'), p('number', 'amount')],
+    returns: 'boolean',
+    category: 'time',
+  },
+  isMemberOfCriteria: {
+    kind: 'function',
+    params: [many('any', 'value')],
+    returns: 'boolean',
+    category: 'membership',
+  },
+  getGroupsCriteria: {
+    kind: 'function',
+    params: [many('any', 'value')],
+    returns: 'array',
+    category: 'membership',
+  },
 } as const satisfies Readonly<Record<string, CatalogEntry>>;
 
 /** A key of {@link FUNCTION_CATALOG}. */
@@ -416,19 +476,37 @@ export function isEvaluable(name: string): boolean {
  * - `java-regex-target`          — its target is a Java regex the bounded engine does not yet extend to.
  * - `returns-collection`         — it returns a collection, which no comparison here accepts.
  * - `group-claims-only`          — Okta documents it for group claims only, not for any expression surface here.
+ * - `oie-only`                   — it exists only in Identity Engine EL; Classic EL has no spelling for it.
+ * - `not-in-oie-reference`       — Okta's Identity Engine EL reference does not list it; read, never offered.
+ * - `no-oie-spelling`            — Identity Engine EL has no way to write it (no `isMemberOf` criterion does).
+ * - `read-only-shape`            — read and stated, but the editor has no rows to write it with.
  */
 export type RefusalReason =
   | 'okta-rejects-in-group-rule'
   | 'org-timezone-unreadable'
   | 'java-regex-target'
   | 'returns-collection'
-  | 'group-claims-only';
+  | 'group-claims-only'
+  | 'oie-only'
+  | 'not-in-oie-reference'
+  | 'no-oie-spelling'
+  | 'read-only-shape';
+
+/** The sources Classic EL reads from (`user.department`, `appuser.email`, …). */
+export const CLASSIC_SOURCE_IDS = ['user', 'appuser', 'app', 'source'] as const;
 
 /**
- * Every source an expression can read from (`user.department`,
- * `appuser.email`, …). Which ones a surface offers is the surface's call.
+ * Identity Engine EL's context objects in an app sign-in rule: the request's
+ * risk and behaviours, the signing-in device, and the session. They describe
+ * the sign-in attempt, not the user.
  */
-export const SOURCE_IDS = ['user', 'appuser', 'app', 'source'] as const;
+export const OIE_CONTEXT_SOURCE_IDS = ['security', 'device', 'session', 'accessRequest'] as const;
+
+/**
+ * Every source an expression can read from. Which ones a surface offers is the
+ * surface's call.
+ */
+export const SOURCE_IDS = [...CLASSIC_SOURCE_IDS, ...OIE_CONTEXT_SOURCE_IDS] as const;
 
 /** One of {@link SOURCE_IDS}. */
 export type SourceId = (typeof SOURCE_IDS)[number];
@@ -440,17 +518,24 @@ export type SourceId = (typeof SOURCE_IDS)[number];
 export type SurfaceResult = 'boolean' | 'value';
 
 /**
- * Every surface an expression is written for: a group rule's condition, or a
- * profile attribute mapping. {@link SURFACES} declares what each allows.
+ * Every surface an expression is written for: a group rule's condition, a
+ * profile attribute mapping, or an app sign-in policy rule's custom expression.
+ * {@link SURFACES} declares what each allows.
  */
-export type Surface = 'groupRule' | 'profileMapping';
+export type Surface = 'groupRule' | 'profileMapping' | 'appSignIn' | 'accountManagement';
 
-/** An internal property a surface reads through an accessor on one of its sources. */
+/**
+ * An internal property a surface reads on one of its sources: through an
+ * accessor call (`user.getInternalProperty("status")`, Classic), or — with
+ * `form: 'member'` — as a plain member (`user.status`, Identity Engine), where
+ * `accessor` is unused.
+ */
 export interface InternalProperty {
   readonly name: string;
   readonly source: SourceId;
   readonly accessor: string;
   readonly category: FunctionCategory;
+  readonly form?: 'member';
 }
 
 /**
@@ -503,6 +588,88 @@ export interface SurfaceSpec {
  *   It refuses nothing yet; its refusals are pinned when the mapping surface
  *   is built, from what Okta accepts in a mapping.
  */
+/** The Identity-Engine-only catalog entries, as every classic surface refuses them. */
+const OIE_ONLY_REFUSALS = {
+  'Version.greaterThan': 'oie-only',
+  'Version.lessThan': 'oie-only',
+  isMemberOfCriteria: 'oie-only',
+  getGroupsCriteria: 'oie-only',
+  'Within.days': 'oie-only',
+  'Within.hours': 'oie-only',
+  'Within.minutes': 'oie-only',
+  'Within.seconds': 'oie-only',
+} as const satisfies Readonly<Partial<Record<CatalogName, RefusalReason>>>;
+
+/**
+ * The user's top-level properties Identity Engine EL reads as plain members
+ * (`user.status`, not `user.profile.status`), per Okta's Identity Engine EL
+ * reference. Everything else on `user.` is read through `user.profile.`.
+ */
+const OIE_USER_PROPERTIES = [
+  { name: 'id', source: 'user', accessor: '', category: 'status', form: 'member' },
+  { name: 'status', source: 'user', accessor: '', category: 'status', form: 'member' },
+  { name: 'created', source: 'user', accessor: '', category: 'time', form: 'member' },
+  { name: 'lastUpdated', source: 'user', accessor: '', category: 'time', form: 'member' },
+  { name: 'passwordChanged', source: 'user', accessor: '', category: 'time', form: 'member' },
+  { name: 'lastLogin', source: 'user', accessor: '', category: 'time', form: 'member' },
+] as const satisfies readonly InternalProperty[];
+
+/**
+ * What an Identity Engine custom expression offers: what Okta's Identity Engine
+ * reference lists with a spelling in that dialect. The rest is refused with a
+ * reason — read, never offered.
+ */
+const OIE_ALLOWED = [
+  'String.toLowerCase',
+  'String.toUpperCase',
+  'String.removeSpaces',
+  'String.substringAfter',
+  'String.substringBefore',
+  'String.len',
+  'String.stringContains',
+  'String.substring',
+  'String.replace',
+  'Arrays.contains',
+  'Arrays.isEmpty',
+  'Arrays.size',
+  'isMemberOfGroup',
+  'isMemberOfAnyGroup',
+  'isMemberOfGroupName',
+  'isMemberOfAnyGroupName',
+  'isMemberOfGroupNameStartsWith',
+  'Version.greaterThan',
+  'Version.lessThan',
+  'Within.days',
+  'Within.hours',
+  'Within.minutes',
+  'Within.seconds',
+] as const satisfies readonly CatalogName[];
+
+/** What an Identity Engine custom expression refuses, each with its reason. */
+const OIE_REFUSED = {
+  'String.startsWith': 'not-in-oie-reference',
+  'String.endsWith': 'not-in-oie-reference',
+  'String.stringSwitch': 'not-in-oie-reference',
+  'String.append': 'not-in-oie-reference',
+  'String.join': 'not-in-oie-reference',
+  'Arrays.get': 'not-in-oie-reference',
+  'Arrays.toCsvString': 'not-in-oie-reference',
+  isMemberOfGroupNameContains: 'no-oie-spelling',
+  isMemberOfGroupNameRegex: 'no-oie-spelling',
+  'Time.*': 'org-timezone-unreadable',
+  'Convert.*': 'not-in-oie-reference',
+  Instant: 'org-timezone-unreadable',
+  DateTime: 'org-timezone-unreadable',
+  'String.replaceFirst': 'java-regex-target',
+  'Arrays.add': 'returns-collection',
+  'Arrays.remove': 'returns-collection',
+  'Arrays.clear': 'returns-collection',
+  'Arrays.flatten': 'returns-collection',
+  'Groups.*': 'group-claims-only',
+  isMemberOfCriteria: 'read-only-shape',
+  getGroupsCriteria: 'read-only-shape',
+} as const satisfies Readonly<Partial<Record<CatalogName, RefusalReason>>>;
+
 export const SURFACES = {
   groupRule: {
     dialect: 'classic',
@@ -557,6 +724,7 @@ export const SURFACES = {
       'Arrays.clear': 'returns-collection',
       'Arrays.flatten': 'returns-collection',
       'Groups.*': 'group-claims-only',
+      ...OIE_ONLY_REFUSALS,
     },
   },
   profileMapping: {
@@ -565,7 +733,41 @@ export const SURFACES = {
     internalProperties: [],
     result: 'value',
     operators: ['concat'],
-    allowed: CATALOG_NAMES.filter((name) => name !== 'Groups.*'),
-    refused: { 'Groups.*': 'group-claims-only' },
+    allowed: CATALOG_NAMES.filter((name) => name !== 'Groups.*' && !(name in OIE_ONLY_REFUSALS)),
+    refused: { 'Groups.*': 'group-claims-only', ...OIE_ONLY_REFUSALS },
+  },
+  /**
+   * An `ACCESS_POLICY` rule's `conditions.elCondition.condition`: Identity
+   * Engine EL, a boolean. Okta: "All policy conditions, as well as conditions
+   * for at least one rule must be met" — the expression is one condition among
+   * the rule's others, never the rule's whole verdict.
+   *
+   * Allowed is what Okta's Identity Engine reference lists with a spelling in
+   * that dialect; what it does not list is read and never offered.
+   */
+  appSignIn: {
+    dialect: 'oie',
+    sources: ['user', 'security', 'device', 'session'],
+    internalProperties: OIE_USER_PROPERTIES,
+    result: 'boolean',
+    operators: ['concat'],
+    allowed: OIE_ALLOWED,
+    refused: OIE_REFUSED,
+  },
+  /**
+   * The Okta account management policy's rules: the same `elCondition`, on the
+   * one `ACCESS_POLICY` whose `_embedded.resourceType` is
+   * `END_USER_ACCOUNT_MANAGEMENT`. Its rules also read `accessRequest` — the
+   * operation (`enroll`, `unenroll`, `recover`, `unlockAccount`) and the
+   * authenticator it is for — per Okta's account management policy guide.
+   */
+  accountManagement: {
+    dialect: 'oie',
+    sources: ['user', 'security', 'device', 'session', 'accessRequest'],
+    internalProperties: OIE_USER_PROPERTIES,
+    result: 'boolean',
+    operators: ['concat'],
+    allowed: OIE_ALLOWED,
+    refused: OIE_REFUSED,
   },
 } as const satisfies { readonly [S in Surface]: SurfaceSpec };

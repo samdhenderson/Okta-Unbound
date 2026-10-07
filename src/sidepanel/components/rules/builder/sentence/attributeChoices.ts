@@ -13,6 +13,16 @@
  * same reading the `unknown-attribute` lint makes.
  */
 import { SURFACES, type SourceId, type Surface } from '../../../../../shared/rules/dialect/catalog';
+import {
+  isOieContextSource,
+  OIE_CONTEXT_ATTRIBUTES,
+  oieContextAttributeType,
+  type OieContextSource,
+} from '../../../../../shared/rules/dialect/oie';
+import {
+  RULE_CONDITION_FACTS,
+  type RuleConditionFacts,
+} from '../../../../../shared/rules/ruleConditionFacts';
 import type { SuggestAttribute } from '../../../../../shared/rules/builder/suggest';
 import { sentenceTypeOf } from '../../../../../shared/rules/builder/sentence/steps';
 import type {
@@ -118,6 +128,46 @@ export function attributeLookup(
     known: (source, path) =>
       schema(source, path) !== undefined ||
       (attributes[source] ?? []).some((attribute) => attribute.name === path) ||
-      (source === 'user' && (USER_TOP_LEVEL_FIELDS.has(path) || USER_FIELDS_NOT_FETCHED.has(path))),
+      (source === 'user' &&
+        (USER_TOP_LEVEL_FIELDS.has(path) || USER_FIELDS_NOT_FETCHED.has(path))) ||
+      (isOieContextSource(source) && oieContextAttributeType(source, path) !== undefined),
+  };
+}
+
+/** A context attribute's value type as the JSON-schema type a picker lists. */
+const JSON_TYPE = {
+  string: 'string',
+  number: 'number',
+  boolean: 'boolean',
+  array: 'array',
+} as const;
+
+/**
+ * The Identity Engine context attributes an app sign-in expression's pickers
+ * list, per context object, from Okta's reference. `device.profile.*` is listed
+ * only once `signInDeviceProfileAccepted` is verified true: Okta's own pages
+ * disagree on whether a sign-in rule accepts it. Reading is never gated.
+ *
+ * @param facts - Defaults to {@link RULE_CONDITION_FACTS}.
+ * @param accountManagement - Whether the expression is an account management
+ *   policy rule's, which also reads `accessRequest`.
+ * @returns The options for `security`, `device`, `session` and, for account
+ *   management, `accessRequest`.
+ */
+export function oieContextAttributeOptions(
+  facts: RuleConditionFacts = RULE_CONDITION_FACTS,
+  accountManagement = false,
+): AttributeOptions {
+  const { state } = facts.signInDeviceProfileAccepted;
+  const deviceProfile = state.status === 'verified' && state.value;
+  const options = (source: OieContextSource): SuggestAttribute[] =>
+    Object.entries(OIE_CONTEXT_ATTRIBUTES[source])
+      .filter(([path]) => source !== 'device' || deviceProfile || !path.startsWith('profile.'))
+      .map(([name, type]) => ({ name, type: JSON_TYPE[type] }));
+  return {
+    security: options('security'),
+    device: options('device'),
+    session: options('session'),
+    ...(accountManagement ? { accessRequest: options('accessRequest') } : {}),
   };
 }

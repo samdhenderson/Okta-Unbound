@@ -208,7 +208,7 @@ export type FindAnswer = AnswerBase & {
 /** Why Build drafted no preview. A code; the sentence beside it is copy. */
 export type BuildWithheldReason =
   /** The value holds both a single and a double quote, which no documented Okta string can carry. */
-  | 'unquotable-value'
+  | 'undraftable-value'
   /** The evaluator did not read the draft as matching every user the search found. */
   | 'evaluator-disagrees'
   /** The search for matching users did not finish. */
@@ -244,7 +244,7 @@ export type BuildAnswer = AnswerBase & {
       }
     | {
         completeness: 'complete';
-        outcome: { kind: 'withheld'; reason: 'unquotable-value' | 'evaluator-disagrees' };
+        outcome: { kind: 'withheld'; reason: 'undraftable-value' | 'evaluator-disagrees' };
       }
     | {
         completeness: { partial: PartialReason };

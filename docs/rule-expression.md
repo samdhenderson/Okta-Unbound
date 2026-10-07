@@ -135,12 +135,84 @@ One editor serves every surface; the argument is
   `dialect`, sources, result, operators, and its allowed and refused functions with reason
   codes; `sentence/availability` and the facts decide what is offered. Surface-specific chrome
   (a mapping's Use and Otherwise rows) is presentation over the same `Sentence`.
-- **A dialect is a spelling.** Operator and step ids are meanings; the writers keyed by
-  `Dialect` spell them. An intent that writes an operator or a step, on a dialect with no writers, is refused
-  `dialect-not-written`.
-  No surface is declared `oie` until the projection reads Identity Engine text without
-  islands: method calls, `user.profile.` paths, its context objects and the `isMemberOf`
-  criteria map.
+- **A dialect is a spelling.** Operator and step ids are meanings; a draft names catalog
+  meanings (`String.stringContains`), never spellings. The printer spells a draft for its
+  surface's dialect, so one writer table serves every dialect. An intent on a dialect with no
+  writers is refused `dialect-not-written`.
+- **`oie` is taught at the two edges only.** `dialect/oie.ts` maps Identity Engine EL onto the
+  catalog's meanings. `tree/projectOie` reads it into the same nodes Classic text of the same
+  meaning produces, and `tree/print` spells it back. Everything between is dialect-neutral.
+  - `user.profile.x` is the attribute `user` · `x`. `user.status` and the other top-level
+    properties are member-form internal properties.
+  - Context attributes are typed from the reference: `security.risk.level`,
+    `device.profile.managed`, `session.amr`, and on the account management policy
+    `accessRequest.operation`. An unlisted path is an `unknown-context-attribute` island.
+    `device.provider.*` and custom `device.profile.*` properties (Okta: "including
+    custom-defined properties") read untyped.
+  - `x.m(a)` is the catalog call with the receiver first (`form: 'method'`), its receiver slot
+    an atom. `contains` reads by its receiver's type: text contains, a list includes. On an
+    untyped receiver it is a `receiver-type-unknown` island, which is why the Policies tab
+    reads the user schema. An unreadable receiver passes its own reason up.
+  - `user.created.withinDays(n)` and its hours, minutes and seconds siblings are the `Within.*`
+    tests (Okta: `$zoned_date_time_object.withinDays(int)` → Boolean).
+  - `user.isMemberOf(…)` criteria (`form: 'criteria'`), per Okta: values for one key are any
+    of them, and several criteria mean **one group meeting all of them**.
+    - A single criterion with a Classic meaning reads as that meaning. A name with no
+      operator is **starts with**, never exact.
+    - Any other documented shape (`group.type`, `group.source.id`, several criteria, several
+      prefixes) reads as `isMemberOfCriteria`, carrying its criteria (`CallNode.criteria`).
+    - `user.getGroups(…)` reads as `getGroupsCriteria`, a list, so `.size()` and
+      `.isEmpty()` read on it.
+    - Both are `read-only-shape`: stated, never offered for writing.
+    - A starts-with name that reads as a pattern (`'Engineering.*'`) is withheld as
+      `membership-criteria`. Okta's own reference describes it as a prefix match, which
+      contradicts a literal prefix.
+  - `{a, b}.contains(L)` reads as **is one of** only when `L` is one value. On a list `L` it
+    asks whether the list itself is an element, which no operator states.
+  - `<`, `>`, `<=`, `>=` with a text side are `string-ordering` islands. Okta: "Avoid `<` and
+    `>`, which compare as literal strings."
+  - The JavaScript-only syntax jsep reads but SpEL lacks (`===`, `!==`, a `[…]` list) is a
+    `not-spel` island, and text after the expression (a trailing `;`) is unparseable, so a
+    draft never offers Copy for something Okta rejects. `?.` is a `safe-navigation` island.
+  - The printer parenthesises every mix of `&&` and `||`, since Okta documents no precedence.
+  - The `item` step (`[i]`) is never offered, since the reference does not document indexing.
+- **Where Okta's docs are silent, SpEL is the grammar authority.** Okta EL is built on SpEL, so
+  its reference, parser and tokenizer settle grammar Okta leaves open. The shared parser, and
+  so the Classic evaluator too, reads:
+  - `||` binds looser than `&&`, which jsep already matches;
+  - `{k: v}` is an inline map, with keys quoted only when they hold a `.`;
+  - word operators (`and or not eq ne gt ge lt le`) and the literals `true`, `false` and
+    `null` in any letter case. One table (`WORD_OPERATOR_SYMBOL`) maps every spelling to its
+    symbol, and every operator set derives from it;
+  - a doubled quote inside a string is one quote (`'O''Brien'`). The printer writes every
+    string this way when it holds both quote kinds, so no value is unprintable;
+  - collection projection, selection, first and last (`.![…]`, `.?[…]`, `.^[…]`, `.$[…]`)
+    parse as one `CollectionExpression`. Its bracket is kept as written, and it is a local
+    `collection-operation` island. This needs a verbatim copy of jsep 1.4.0's member-chain
+    loop with one added branch, so a jsep bump must re-copy it;
+  - a method on `null` throws.
+
+  What Okta _does_ with a throw stays an Okta fact (`signInNullOutcome`). SpEL settles
+  grammar, never Okta's runtime behaviour.
+
+- **The `appSignIn` and `accountManagement` surfaces** are an `ACCESS_POLICY` rule's
+  `conditions.elCondition.condition`.
+  - The Policies tab picks the surface by the policy's `_embedded.resourceType`: `APP`, or
+    `END_USER_ACCOUNT_MANAGEMENT`. Both are `oie` and boolean over `user`, `security`,
+    `device` and `session`; account management adds `accessRequest`.
+  - A policy that does not state its kind is read neutrally over both and offers no draft.
+  - They share one table. It allows what the Identity Engine reference lists with a
+    spelling, and refuses `not-in-oie-reference` (`startsWith`, `endsWith`, `stringSwitch`,
+    `append`, `join`, `Arrays.get`, `toCsvString`): read, never offered.
+  - It refuses `no-oie-spelling` for the name-contains and name-regex memberships.
+  - Both classic surfaces refuse the Identity-Engine-only meanings as `oie-only`
+    (`Version.*`, `Within.*`, `isMemberOfCriteria`, `getGroupsCriteria`).
+  - Four pending facts gate offering: `signInDeviceProfileAccepted` (device.profile
+    attributes), `oieListReceiverAccepted` (**is one of**, written `{…}.contains(x)`),
+    `signInNullOutcome` and `signInExpressionLengthLimit`. Reading is never gated.
+  - `sentence.oie.corpus.test` is the proof. Every documented example, from the Identity
+    Engine reference and the account management guide, projects with no island, reads with
+    nothing kept, and prints back to the same tree.
 - **Callee names stay in the lens's tables.** The UI and the copy branch on operator ids,
   step ids, group modes and membership kinds, never on a function's name.
 

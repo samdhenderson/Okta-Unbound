@@ -552,8 +552,37 @@ export const oktaPolicyListItemSchema = z
     created: z.string().nullish(),
     lastUpdated: z.string().nullish(),
     _links: z.unknown().optional(),
+    _embedded: z.unknown().optional(),
   })
   .passthrough();
+
+/**
+ * Which kind of `ACCESS_POLICY` a policy is, from its `_embedded.resourceType`:
+ * `APP` for an app sign-in policy, `END_USER_ACCOUNT_MANAGEMENT` for the Okta
+ * account management policy (Okta's account management policy guide: "The
+ * response includes all of your org's app sign-in policies and the Okta account
+ * management policy").
+ */
+export type AccessPolicyKind = 'app' | 'accountManagement';
+
+const resourceTypeSchema = z.object({ resourceType: z.string() }).passthrough();
+
+/**
+ * Read an `ACCESS_POLICY`'s kind from its untyped `_embedded`.
+ *
+ * Pure and total: any other shape, or a resource type this panel does not
+ * know, is `undefined` — the kind is then not stated, never guessed.
+ *
+ * @param embedded - The policy's raw `_embedded` value (shape not guaranteed).
+ * @returns The kind, or `undefined`.
+ */
+export function extractAccessPolicyKind(embedded: unknown): AccessPolicyKind | undefined {
+  const parsed = resourceTypeSchema.safeParse(embedded);
+  if (!parsed.success) return undefined;
+  if (parsed.data.resourceType === 'APP') return 'app';
+  if (parsed.data.resourceType === 'END_USER_ACCOUNT_MANAGEMENT') return 'accountManagement';
+  return undefined;
+}
 
 /**
  * A policy rule as returned by `GET /api/v1/policies/{policyId}/rules`.
@@ -574,6 +603,49 @@ export const oktaPolicyRuleSchema = z
     actions: z.unknown().optional(),
   })
   .passthrough();
+
+/**
+ * An `ACCESS_POLICY` rule's custom expression (`conditions.elCondition.condition`),
+ * read three ways, because absent and unreadable are different facts
+ * (`docs/claims.md`):
+ *
+ * - `none` — the rule has no `elCondition`, so no custom expression applies;
+ * - `expression` — the expression text. **Untrusted**: tenant-written, so it
+ *   is parsed, never evaluated as code, and rendered only through React;
+ * - `unreadable` — an `elCondition` is present but its `condition` is not a
+ *   string. Something applies that the panel cannot read.
+ * - `blank` — an `elCondition` whose condition is empty or only whitespace.
+ */
+export type PolicyRuleCustomExpression =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'expression'; readonly text: string }
+  | { readonly kind: 'unreadable' }
+  | { readonly kind: 'blank' };
+
+const elConditionSchema = z.object({ elCondition: z.unknown().optional() }).passthrough();
+const customConditionSchema = z.object({ condition: z.string() }).passthrough();
+
+/**
+ * Read a policy rule's custom expression out of its untyped `conditions`.
+ *
+ * Pure and total: `conditions` is `unknown` in {@link oktaPolicyRuleSchema}, so
+ * every shape maps to one of the three answers rather than an exception.
+ *
+ * @param conditions - The rule's raw `conditions` value (shape not guaranteed).
+ * @returns `none`, the `expression`, or `unreadable`.
+ * @example
+ * const custom = extractPolicyRuleCustomExpression(rule.conditions);
+ */
+export function extractPolicyRuleCustomExpression(conditions: unknown): PolicyRuleCustomExpression {
+  const outer = elConditionSchema.safeParse(conditions);
+  if (!outer.success) return { kind: 'none' };
+  const { elCondition } = outer.data;
+  if (elCondition === undefined || elCondition === null) return { kind: 'none' };
+  const inner = customConditionSchema.safeParse(elCondition);
+  if (!inner.success) return { kind: 'unreadable' };
+  const text = inner.data.condition;
+  return text.trim() === '' ? { kind: 'blank' } : { kind: 'expression', text };
+}
 
 /** Inferred type of a validated {@link oktaPolicyListItemSchema} row. */
 export type OktaPolicyListItem = z.infer<typeof oktaPolicyListItemSchema>;

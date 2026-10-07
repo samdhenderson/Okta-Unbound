@@ -67,23 +67,24 @@ describe('quoteLiteral', () => {
     expect(quoteLiteral('say "hi"')).toEqual({ ok: true, text: `'say "hi"'` });
   });
 
-  it.each([`a"b'c`, `"'`, `it's "quoted"`])('refuses %j, which holds both quote kinds', (value) => {
-    expect(quoteLiteral(value)).toEqual({ ok: false, reason: 'both-quotes' });
+  it.each([
+    [`a"b'c`, `"a""b'c"`],
+    [`"'`, `"""'"`],
+    [`it's "quoted"`, `"it's ""quoted"""`],
+  ])('writes %j, which holds both quote kinds, with SpEL’s doubled quote', (value, text) => {
+    expect(quoteLiteral(value)).toEqual({ ok: true, text });
+    expect(literalOf(text).value).toBe(value);
   });
 
-  it('round-trips or refuses every string in a seeded set', () => {
+  it('round-trips every string in a seeded set', () => {
     const alphabet = ['a', 'Z', '0', ' ', '\\', '"', "'", 'é', '🙂', '\n', '.', '(', ')', '=', '$'];
     for (const seed of [1, 7, 42, 1337]) {
       const random = seededRandom(seed);
       for (let i = 0; i < 250; i++) {
         const value = random.string(alphabet, random.int(0, 12));
         const quoted = quoteLiteral(value);
-        if (value.includes('"') && value.includes("'")) {
-          expect(quoted, `seed ${seed} #${i}`).toEqual({ ok: false, reason: 'both-quotes' });
-        } else {
-          if (!quoted.ok) throw new Error(`seed ${seed} #${i}: refused ${JSON.stringify(value)}`);
-          expect(literalOf(quoted.text).value, `seed ${seed} #${i}`).toBe(value);
-        }
+        if (!quoted.ok) throw new Error(`seed ${seed} #${i}: refused ${JSON.stringify(value)}`);
+        expect(literalOf(quoted.text).value, `seed ${seed} #${i}`).toBe(value);
       }
     }
   });

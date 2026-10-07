@@ -1203,8 +1203,24 @@ describe('AST seam', () => {
   });
 
   it('exposes the connective set the clause splitter descends through', () => {
+    // SpEL reads `and`/`or` case-insensitively, so every spelling is a connective.
     expect([...RULE_CONNECTIVE_OPERATORS].sort()).toEqual(
-      ['&&', 'AND', 'OR', '||', 'and', 'or'].sort(),
+      [
+        '&&',
+        '||',
+        'and',
+        'anD',
+        'aNd',
+        'aND',
+        'And',
+        'AnD',
+        'ANd',
+        'AND',
+        'or',
+        'oR',
+        'Or',
+        'OR',
+      ].sort(),
     );
   });
 });
@@ -1592,9 +1608,10 @@ describe('string literals', () => {
     );
   });
 
-  it('cannot read a doubled quote, which Okta does not document', () => {
-    expect(tryEvaluateRuleExpression("user.title == 'it''s'", holder('1', "it's"))).toBe(
-      'unevaluable',
+  it('reads a doubled quote as one quote, SpEL’s escape', () => {
+    expect(tryEvaluateRuleExpression("user.title == 'it''s'", holder('1', "it's"))).toBe('match');
+    expect(tryEvaluateRuleExpression('user.title == "say ""hi"""', holder('1', 'say "hi"'))).toBe(
+      'match',
     );
   });
 });

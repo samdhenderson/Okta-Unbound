@@ -45,6 +45,8 @@ import {
   RULE_NEGATION_OPERATORS,
 } from '../../../ruleEvaluator';
 import {
+  isBraceList,
+  COLLECTION_EXPRESSION,
   ELVIS_EXPRESSION,
   type ElvisExpression,
   type Span,
@@ -64,6 +66,7 @@ import {
   spansOf,
   type ProjectionContext,
 } from './projectLeaf';
+import { projectOieCall, projectOieMember } from './projectOie';
 import type {
   AttributeTypeLookup,
   CompareNode,
@@ -185,22 +188,40 @@ function projectConcat(node: SpannedExpression, ctx: ProjectionContext): TreeNod
   return concat;
 }
 
+/** Operators jsep reads that SpEL does not have. */
+const JAVASCRIPT_ONLY: ReadonlySet<string> = new Set(['===', '!==']);
+
+/** The comparisons that order their sides. */
+const ORDERING_OPERATORS: ReadonlySet<string> = new Set(['gt', 'gte', 'lt', 'lte']);
+
 /** Project a binary expression that is not a connective. */
 function projectBinary(node: SpannedExpression, ctx: ProjectionContext): TreeNode {
   const binary = node as jsep.Expression as jsep.BinaryExpression;
   if (binary.operator === CONCAT_TOKEN && ctx.surface.operators.includes('concat')) {
     return projectConcat(node, ctx);
   }
+  if (ctx.surface.dialect === 'oie' && JAVASCRIPT_ONLY.has(binary.operator)) {
+    return islandOf(node, 'not-spel');
+  }
   const operator = COMPARISON_OPERATORS.get(binary.operator);
   if (!operator) return islandOf(node, 'arithmetic');
   const left = binary.left as SpannedExpression;
   const right = binary.right as SpannedExpression;
+  const leftNode = projectNode(left, ctx);
+  const rightNode = projectNode(right, ctx);
+  if (
+    ctx.surface.dialect === 'oie' &&
+    ORDERING_OPERATORS.has(operator) &&
+    (leftNode.type === 'string' || rightNode.type === 'string')
+  ) {
+    return islandOf(node, 'string-ordering');
+  }
   const compare: CompareNode = {
     kind: 'compare',
     operator,
     token: tokenBetween(ctx.source, extentOf(left), extentOf(right), (t) => t === binary.operator),
-    left: projectNode(left, ctx),
-    right: projectNode(right, ctx),
+    left: leftNode,
+    right: rightNode,
     type: 'boolean',
     ...spansOf(node),
   };
@@ -273,17 +294,26 @@ function projectNode(node: SpannedExpression, ctx: ProjectionContext): TreeNode 
     case 'UnaryExpression':
       return projectUnary(node, ctx);
     case 'CallExpression':
-      return projectCall(node, ctx, child);
+      return ctx.surface.dialect === 'oie'
+        ? projectOieCall(node, ctx, child)
+        : projectCall(node, ctx, child);
     case 'MemberExpression':
-      return projectIndex(node, ctx, child) ?? projectMember(node, ctx);
+      return (
+        projectIndex(node, ctx, child) ??
+        (ctx.surface.dialect === 'oie' ? projectOieMember(node, ctx) : projectMember(node, ctx))
+      );
     case 'Literal':
       return literalOf(node, ctx) ?? islandOf(node, 'other-syntax');
     case 'ArrayExpression':
+      // A `[…]` list is JavaScript's; SpEL's list literal is `{…}`.
+      if (ctx.surface.dialect === 'oie' && !isBraceList(node)) return islandOf(node, 'not-spel');
       return projectList(node, child);
     case 'ConditionalExpression':
       return projectConditional(node, ctx);
     case ELVIS_EXPRESSION:
       return projectElvis(node, ctx);
+    case COLLECTION_EXPRESSION:
+      return islandOf(node, 'collection-operation');
     case 'Identifier':
     case 'ThisExpression':
       return islandOf(node, 'unknown-identifier');
@@ -346,6 +376,11 @@ export function projectTree(
   try {
     const ctx: ProjectionContext = { source, surface: spec, types: schema };
     const root = projectNode(parse.ast, ctx);
+    // jsep drops a trailing `;`; SpEL has no statement separator, so on an
+    // Identity Engine surface text after the expression makes it unparseable.
+    if (spec.dialect === 'oie' && source.slice(root.span[1]).trim() !== '') {
+      return wholeIsland(source, 'unparseable');
+    }
     if (!boolean || (root.kind === 'group' && !root.implicit)) return root;
     return implicitGroup(root, root.span);
   } catch {

@@ -101,11 +101,11 @@ describe('useSentenceEditing — refusals', () => {
 
   it('names the printer’s reason for a value it cannot write', () => {
     const t = setup('user.department == "x"');
-    t.run((a) => a.setValue([0], [0, 1], { kind: 'literal', value: `a"b'c` }, true));
+    t.run((a) => a.setValue([0], [0, 1], { kind: 'literal', value: Number.NaN }, true));
     expect(t.text()).toBe('user.department == "x"');
     expect(t.hook.result.current.notice).toEqual({
       path: [0],
-      message: EXPRESSION_REFUSAL_TEXT['both-quotes'],
+      message: EXPRESSION_REFUSAL_TEXT['non-finite'],
     });
   });
 

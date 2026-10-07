@@ -29,6 +29,8 @@ export interface SurfacePresentation {
 export const SURFACE_PRESENTATION: Record<Surface, SurfacePresentation> = {
   groupRule: { rootPhrase: 'Users who match', eyebrow: 'Condition' },
   profileMapping: { rootPhrase: 'If the user matches', eyebrow: 'Value' },
+  appSignIn: { rootPhrase: 'Sign-ins that match', eyebrow: 'Custom expression' },
+  accountManagement: { rootPhrase: 'Account requests that match', eyebrow: 'Custom expression' },
 };
 
 /**
@@ -68,6 +70,10 @@ const PROFILE_OF: Record<SourceId, string> = {
   appuser: 'this app’s user profile',
   app: 'this app',
   source: 'the profile source',
+  security: 'the sign-in’s risk signals',
+  device: 'the signing-in device',
+  session: 'the session',
+  accessRequest: 'the account management request',
 };
 
 /** Inline warnings under a condition row. */
@@ -96,6 +102,18 @@ export const KEPT_REASON_TEXT: Record<IslandReason, string> = {
     'Uses Okta’s deprecated matches operator, which Visual can’t show and this panel does not evaluate.',
   arithmetic: 'Uses arithmetic, which Visual can’t show.',
   'other-syntax': 'Uses syntax Visual can’t show.',
+  'unknown-context-attribute':
+    'Reads a sign-in context attribute Okta’s Identity Engine reference does not list.',
+  'receiver-type-unknown':
+    'Calls contains on a value of unknown type; contains tests text one way and a list another.',
+  'string-ordering':
+    'Orders text with <, > or the like, which Okta compares as literal strings, not as quantities.',
+  'collection-operation':
+    'Uses a SpEL projection or selection over a list, which Visual can’t show.',
+  'safe-navigation':
+    'Uses safe navigation, which yields no value instead of failing; Visual can’t show it.',
+  'not-spel': 'Is JavaScript syntax Okta expressions do not have, so Okta would reject it.',
+  'membership-criteria': 'Tests group membership with criteria Visual can’t show.',
 };
 
 /** The kept row's words. */

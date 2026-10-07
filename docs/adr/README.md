@@ -28,6 +28,8 @@ restarts at **0001**, and the shelf is deliberately near-empty.
 | [0019](0019-the-group-rungs-hooks-take-its-client.md)                | Proposed: the group rung's four private API clients become one narrowed `api` parameter each, landed one hook at a time                         |
 | [0020](0020-the-rules-pane-runs-every-rule-against-the-user.md)      | Proposed: a Rules pane on the user rung evaluates every rule against that user locally and ranks would add, would not add, cannot be determined |
 
+| [0021](0021-access-trace-resolver.md) | Proposed: Access Trace resolves in a pure function over a loaded facts snapshot, with typed unevaluable conditions, and ships behind the `oie` dialect |
+
 ## What went wrong the first time
 
 Worth knowing, because the failure mode is easy to repeat.

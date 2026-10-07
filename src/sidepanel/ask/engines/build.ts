@@ -66,7 +66,7 @@ export const runBuild: AskEngine = async ({ api, oktaOrigin, onProgress }, slots
       completeness: 'complete',
       outcome: {
         kind: 'withheld',
-        reason: expression === null ? 'unquotable-value' : 'evaluator-disagrees',
+        reason: expression === null ? 'undraftable-value' : 'evaluator-disagrees',
       },
     };
     return { kind: 'answer', answer };

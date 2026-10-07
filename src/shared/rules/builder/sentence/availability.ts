@@ -21,6 +21,7 @@ import {
   type Surface,
 } from '../../dialect/catalog';
 import {
+  OIE_OPERATOR_FACTS,
   RULE_CONDITION_FACTS,
   UNDOCUMENTED_FUNCTION_FACTS,
   type RuleConditionFacts,
@@ -52,6 +53,10 @@ export function functionOffered(name: CatalogName, ctx: OfferContext): boolean {
   const refused: Readonly<Partial<Record<CatalogName, RefusalReason>>> = spec.refused;
   if (!allowed.includes(name) || refused[name]) return false;
   if (!Object.prototype.hasOwnProperty.call(UNDOCUMENTED_FUNCTION_FACTS, name)) return true;
+  // The facts are about Okta accepting a Classic function; an Identity Engine
+  // surface spells the same meaning another way (`isMemberOfAnyGroupName` is a
+  // criteria map with several names), which its reference documents.
+  if (spec.dialect === 'oie') return true;
   if (!FACT_SURFACES.has(ctx.surface)) return false;
   const key = UNDOCUMENTED_FUNCTION_FACTS[name as keyof typeof UNDOCUMENTED_FUNCTION_FACTS];
   const { state } = (ctx.facts ?? RULE_CONDITION_FACTS)[key];
@@ -75,7 +80,9 @@ export function operatorFits(operator: OperatorId, type: SentenceType): boolean 
 }
 
 /**
- * Whether a surface offers an operator: its function, when it calls one, is offered.
+ * Whether a surface offers an operator: its function, when it calls one, is
+ * offered — and on an Identity Engine surface, the fact it rests on
+ * (`OIE_OPERATOR_FACTS`), if any, is verified true.
  *
  * @param operator - The operator.
  * @param ctx - The surface and facts.
@@ -83,7 +90,12 @@ export function operatorFits(operator: OperatorId, type: SentenceType): boolean 
  */
 export function operatorOffered(operator: OperatorId, ctx: OfferContext): boolean {
   const { calls } = OPERATORS[operator];
-  return calls === undefined || functionOffered(calls, ctx);
+  if (calls !== undefined && !functionOffered(calls, ctx)) return false;
+  if (SURFACES[ctx.surface].dialect !== 'oie') return true;
+  if (!Object.prototype.hasOwnProperty.call(OIE_OPERATOR_FACTS, operator)) return true;
+  const key = OIE_OPERATOR_FACTS[operator as keyof typeof OIE_OPERATOR_FACTS];
+  const { state } = (ctx.facts ?? RULE_CONDITION_FACTS)[key];
+  return state.status === 'verified' && state.value;
 }
 
 /**
@@ -113,6 +125,21 @@ export function resetOperator(type: OperandType, ctx: OfferContext): OperatorId 
 }
 
 /**
+ * Whether a step is offered on a surface: its function is offered, or it is
+ * `item` (`L[n]`) on a surface whose dialect documents indexing — Identity
+ * Engine EL's reference does not, so there it is read and never offered.
+ *
+ * @param id - The step.
+ * @param ctx - The surface and facts.
+ * @returns Whether the step may be offered.
+ */
+export function stepOffered(id: StepId, ctx: OfferContext): boolean {
+  const { fn } = STEPS[id];
+  if (fn === 'index') return SURFACES[ctx.surface].dialect !== 'oie';
+  return functionOffered(fn, ctx);
+}
+
+/**
  * The steps a value's picker offers: those whose subject is the value's type
  * (every step for `unknown`) and whose function the surface offers.
  *
@@ -124,7 +151,7 @@ export function offeredSteps(type: SentenceType, ctx: OfferContext): StepId[] {
   return STEP_IDS.filter((id) => {
     const spec = STEPS[id];
     if (type !== 'unknown' && spec.subject !== type) return false;
-    return spec.fn === 'index' || functionOffered(spec.fn, ctx);
+    return stepOffered(id, ctx);
   });
 }
 

@@ -250,7 +250,6 @@ describe('printNode — canonical form', () => {
 
 describe('printNode — refusals', () => {
   it.each<[DraftNode, string]>([
-    [lit('a"b\'c'), 'both-quotes'],
     [lit(Number.NaN), 'non-finite'],
     [lit(-0), 'negative-zero'],
     [group('all', lit(true)), 'group-too-small'],

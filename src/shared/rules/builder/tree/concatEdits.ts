@@ -59,7 +59,7 @@ export function insertPart(
   if (!Number.isInteger(index) || index < 0 || index > parts.length) {
     return refuse('index-out-of-range');
   }
-  const printed = printNode(part, ctx.surface);
+  const printed = printNode(part, ctx.surface, ctx.schema);
   if (!printed.ok) return unprintable(printed);
   const text = fit(printed.text, bindsOfDraft(part), slotNeed(loc.node, index));
   const { source } = doc;

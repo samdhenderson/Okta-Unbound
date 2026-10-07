@@ -432,8 +432,8 @@ export function buildText(answer: BuildAnswer): { headline: string; lines: strin
     const stopped =
       answer.completeness !== 'complete' && answer.completeness.partial === 'walk-stopped';
     const headlines: Record<BuildWithheldReason, string> = {
-      'unquotable-value':
-        'Not drafted: the value holds both a single and a double quote, and Okta documents no way to write both inside one rule string.',
+      'undraftable-value':
+        'Not drafted: the attribute or value cannot be written as a rule condition that reads back to exactly this question.',
       'evaluator-disagrees':
         'Not drafted: this panel’s rule evaluator didn’t read the draft as matching every user the search found.',
       'search-incomplete': stopped

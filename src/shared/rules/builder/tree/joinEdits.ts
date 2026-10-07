@@ -136,7 +136,7 @@ export function joinWith(
   if (isRefused(root)) return root;
   const plan = planJoin(root.tree, path, kind);
   if (!plan) return locateNode(root.tree, path) ? refuse('not-joinable') : refuse('no-such-node');
-  const printed = printNode(draft, ctx.surface);
+  const printed = printNode(draft, ctx.surface, ctx.schema);
   if (!printed.ok) return unprintable(printed);
   const { source } = doc;
   if (plan.mode === 'empty') return finish(doc, [splice(source, 0, source.length, printed.text)]);
@@ -155,6 +155,7 @@ export function joinWith(
   const grouped = printNode(
     { kind: 'group', connective: kind, children: [first, draft] },
     ctx.surface,
+    ctx.schema,
   );
   if (!grouped.ok) return unprintable(grouped);
   // Inside a group of the other connective the new group is parenthesised for the reader too.

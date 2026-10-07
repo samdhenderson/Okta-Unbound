@@ -137,13 +137,13 @@ describe('RuleBuilderView — visual mode', () => {
 
   it('states a refused edit beside its block and leaves the text as it was', async () => {
     const user = userEvent.setup();
-    const source = `user.title == 'Sa"les'`;
+    const source = 'user.title == "Sales" && user.level == "2"';
     render(<Harness source={source} />);
-    await user.type(valueIn(`user.title == 'Sa"les'`), "'");
-    expect(within(block(`user.title == 'Sa"les'`)).getByRole('alert')).toHaveTextContent(
-      'Not applied: a value cannot hold both a double and a single quote',
+    block('user.title == "Sales"').focus();
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    expect(within(block('user.title == "Sales"')).getByRole('alert')).toHaveTextContent(
+      'Not applied: this row is already at the top.',
     );
-    expect(valueIn(`user.title == 'Sa"les'`)).toHaveValue('Sa"les');
     expect(await textNow(user)).toBe(source);
   });
 
@@ -250,12 +250,13 @@ describe('RuleBuilderView — visual mode keeps focus', () => {
 
   it('returns focus to the block when its refusal is dismissed', async () => {
     const user = userEvent.setup();
-    render(<Harness source={`user.title == 'Sa"les'`} />);
-    await user.type(valueIn(`user.title == 'Sa"les'`), "'");
+    render(<Harness source={'user.title == "Sales" && user.level == "2"'} />);
+    block('user.title == "Sales"').focus();
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
     await user.click(screen.getByRole('button', { name: 'Dismiss message' }));
     // The rung's own disconnected alert stays; the refusal is the one with a dismiss.
     expect(screen.queryByRole('button', { name: 'Dismiss message' })).toBeNull();
-    expect(block(`user.title == 'Sa"les'`)).toHaveFocus();
+    expect(block('user.title == "Sales"')).toHaveFocus();
   });
 
   it('lands Back to edit on the first block, not a text field that is not there', async () => {

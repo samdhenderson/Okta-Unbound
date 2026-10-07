@@ -6,11 +6,19 @@
  * evaluation priority, name, status and a system badge — and owns the small
  * per-policy loading / error / empty states so the surrounding card stays simple.
  *
- * Only validated scalar fields are rendered: `conditions` and `actions` are
- * `unknown` by contract and never read here. Names are end-user-controlled Okta
- * data, rendered as text through React's escaping.
+ * Only validated scalar fields are rendered, and one narrowed read of
+ * `conditions`: the custom expression (`extractPolicyRuleCustomExpression`),
+ * shown as sentences by {@link PolicyRuleExpression}. Names and expressions are
+ * end-user-controlled Okta data, rendered as text through React's escaping.
  */
 import React from 'react';
+import { ListRow } from '../shared';
+import {
+  extractPolicyRuleCustomExpression,
+  type AccessPolicyKind,
+} from '../../../shared/schemas/okta';
+import PolicyRuleExpression from './PolicyRuleExpression';
+import type { CustomExpressionSchema } from './customExpressionTypes';
 import LoadingSpinner from '../shared/LoadingSpinner';
 import AlertMessage from '../shared/AlertMessage';
 import type { OktaPolicyRule } from '../../../shared/schemas/okta';
@@ -23,10 +31,20 @@ interface PolicyRulesListProps {
   isLoading: boolean;
   /** Message from a failed rules fetch, or `null`. */
   error: string | null;
+  /** The profile schema the rules' custom expressions read by, once loaded. */
+  expressionSchema?: CustomExpressionSchema;
+  /** The policy's kind, which decides how its rules' custom expressions read. */
+  policyKind?: AccessPolicyKind;
 }
 
 /** Renders the rules of a single auth policy (loading / error / empty / populated). */
-const PolicyRulesList: React.FC<PolicyRulesListProps> = ({ rules, isLoading, error }) => {
+const PolicyRulesList: React.FC<PolicyRulesListProps> = ({
+  rules,
+  isLoading,
+  error,
+  expressionSchema,
+  policyKind,
+}) => {
   if (isLoading) {
     return <LoadingSpinner size="sm" message="Loading rules…" centered />;
   }
@@ -42,30 +60,36 @@ const PolicyRulesList: React.FC<PolicyRulesListProps> = ({ rules, isLoading, err
   return (
     <ul className="space-y-2" data-testid="policy-rules-list">
       {rules.map((rule) => (
-        <li
-          key={rule.id}
-          className="flex items-center gap-3 rounded-md border border-neutral-200 bg-white px-3 py-2"
-        >
-          <span
-            className="shrink-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-xs text-neutral-600"
-            title="Evaluation priority"
-          >
-            {rule.priority ?? '—'}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm text-neutral-900">
-            {rule.name ?? rule.id}
-          </span>
-          {rule.system && (
-            <span className="shrink-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-600">
-              System
+        <ListRow key={rule.id} as="li" density="compact" testId={`policy-rule-${rule.id}`}>
+          <div className="flex items-center gap-3">
+            <span
+              className="shrink-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-xs text-neutral-600"
+              title="Evaluation priority"
+            >
+              {rule.priority ?? '—'}
             </span>
-          )}
-          <span
-            className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold ${policyStatusClasses(rule.status)}`}
-          >
-            {policyStatusLabel(rule.status)}
-          </span>
-        </li>
+            <span className="min-w-0 flex-1 truncate text-sm text-neutral-900">
+              {rule.name ?? rule.id}
+            </span>
+            {rule.system && (
+              <span className="shrink-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-600">
+                System
+              </span>
+            )}
+            <span
+              className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold ${policyStatusClasses(rule.status)}`}
+            >
+              {policyStatusLabel(rule.status)}
+            </span>
+          </div>
+          <div className="empty:hidden mt-2">
+            <PolicyRuleExpression
+              custom={extractPolicyRuleCustomExpression(rule.conditions)}
+              schema={expressionSchema}
+              policyKind={policyKind}
+            />
+          </div>
+        </ListRow>
       ))}
     </ul>
   );

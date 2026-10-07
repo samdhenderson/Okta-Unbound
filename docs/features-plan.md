@@ -85,7 +85,9 @@ The two primitives worth building **once** and reusing across C/D:
 | I. Qualification check                 | M      | High     | `[x]` **Shipped**                |
 | J. Rule Builder                        | L      | High     | `[x]` **Shipped** (fact-gated)   |
 | K. Apps › Profile mapping editor       | L      | High     | `[ ]` Surface declared           |
-| L. Policies › App sign-in expression   | L      | Med      | `[ ]` Read-and-draft; needs OIE  |
+| L. Policies › App sign-in expression   | L      | Med      | `[x]` **Shipped** (fact-gated)   |
+| M. Access Trace                        | L      | High     | `[ ]` Spec'd; waits on N         |
+| N. Evaluate Identity Engine EL         | M      | High     | `[ ]` Needed by M                |
 
 ---
 
@@ -345,7 +347,37 @@ emits text patches (ADR-0014).
 
 ---
 
-## L. `[ ]` Policies › App sign-in rule custom expression — read and draft
+## L. `[x]` Policies › App sign-in rule custom expression — read and draft
+
+**Shipped.** The `oie` dialect, and the `appSignIn` and `accountManagement` surfaces chosen by
+the policy's `_embedded.resourceType` ([rule-expression.md](./rule-expression.md#surfaces-and-dialects)).
+A rule's custom expression reads as sentences on the Policies tab, with a draft to copy. There
+is no write affordance. Grammar Okta leaves open is settled by SpEL. An independent review
+against Okta's and SpEL's docs found 14 gaps before merge, and all are closed:
+
+- the full `isMemberOf`/`getGroups` criteria grammar;
+- SpEL's case-insensitive keywords, `''` escape and collection operations;
+- the `within*` tests and custom device properties;
+- the account management policy's `accessRequest`;
+- two readings that had stated a wrong meaning: a list containing a list, and text ordering.
+
+The four facts below, plus `oieListReceiverAccepted` (gating **is one of**), stay pending in
+`ruleConditionFacts`. The user schema is read once, cached, only when a custom expression is
+on screen, so that `contains` reads by its attribute's type.
+
+**Kept as written, by design** (each a named island, never a guess):
+
+- the conversion functions `toInteger`, `toNumber` and `parseCountryCode`;
+- `getLinkedObject`;
+- the time functions other than `within*` (`DateTime.now()`, `parseUnixTime` and the like);
+- SpEL's number suffixes and hex (`60L`, `0x3C`);
+- typed EDR signals (`device.provider.<vendor>.*` reads untyped).
+
+The other expression surfaces are separate items: IdP routing, Office 365's
+`request.userAgent`, password blocked words, and token claims. So are showing a rule's action
+and its structured conditions on the tab. Evaluating an expression against a user is item N.
+
+The original scope follows.
 
 _"What does this rule's custom expression require, in words?"_ Show an `ACCESS_POLICY`
 rule's `conditions.elCondition.condition` as sentences, and draft a changed one to copy.
@@ -397,6 +429,55 @@ reaches an app.
 - Done when: an expanded policy rule shows its custom expression as sentences, or as
   written with each island's reason. Drafting returns text to copy. No write affordance
   renders.
+
+---
+
+## M. `[ ]` Access Trace — why can, can't, or what is asked of this user on this app
+
+_"Why does this user get this app, and what does it ask of them?"_ A read-only trace in
+four steps: assignment, the app's authentication policy, its rules in priority order,
+and the winning rule's demand. Owning spec: [access-trace.md](./access-trace.md).
+Decision: [ADR-0021](./adr/0021-access-trace-resolver.md) (Proposed).
+
+- **Depends on items L (shipped) and N.** L reads a custom expression, and N evaluates
+  it against a user, so a custom expression is evaluable from day one. L's open facts
+  (`signInDeviceProfileAccepted`, `signInNullOutcome`) gate which conditions the trace
+  reads. Device assurance and authentication context stay named-`unevaluable`.
+- **Scope.** Identity Engine only: a Classic org gets a stated "not supported on
+  Classic". It covers the app's authentication policy; the global session policy is
+  not traced, and the result says so.
+- **Reads.** At most about five cold requests, all through `coreApi`: the user and
+  complete groups, the app, its granting groups, the direct assignment, the policy and
+  rules (a new 403-aware `readPolicyRules`), and one cached `/zones` read. A refusal is
+  not cached and is not an error banner.
+- **Surfaces.** A **Trace access** verb on the user rung plus **Why?** on each app row,
+  and **Trace for a user...** on an Apps-tab row. The Policies-tab proposal is parked,
+  not committed.
+- Done when: for a user and an app on an Identity Engine org, the trace states the
+  assignment, the policy, each rule's status, and the winning rule's demand, or names
+  the step that withholds and why. No copy hedges, and no gate reads a string.
+
+---
+
+## N. `[ ]` Evaluate an Identity Engine custom expression against a user
+
+_"Does this sign-in rule's custom expression hold for this user?"_ L reads an
+`elCondition` into the dialect-neutral tree. The evaluator (`shared/ruleEvaluator.ts`) still
+answers only Classic group-rule text. N evaluates the `appSignIn` tree, or the same AST with
+Identity Engine spellings, with the evaluator's three-valued result. Access Trace (M) needs it.
+
+- **User facts** resolve: `user.profile.*` (absent is `null`, as for Classic), the
+  top-level properties, the methods L maps to catalog meanings, and `isMemberOf` criteria
+  against the complete group list.
+- **Request facts** (`security.*`, `device.*`, `session.*`) are never guessed. Each is
+  either supplied as admin-set context (Access Trace's pills) or is `unevaluable` with a
+  reason code.
+- **`signInNullOutcome` gates** any verdict reached through a `null` read or a throw. Until
+  it is verified, such a clause is `unevaluable`, never `no-match`.
+- **Grammar** follows SpEL where Okta is silent, as L does. Runtime behaviour stays an Okta
+  fact.
+- Done when: every expression in `sentence.oie.corpus.test` gets a verdict or a named
+  reason for a fake user, and the Classic suites are unchanged.
 
 ---
 

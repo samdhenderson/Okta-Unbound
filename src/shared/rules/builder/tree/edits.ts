@@ -61,7 +61,7 @@ export function replaceNode(
 ): TreeEditResult {
   const loc = locate(doc, ctx, path);
   if (isRefused(loc)) return loc;
-  const printed = printNode(draft, ctx.surface);
+  const printed = printNode(draft, ctx.surface, ctx.schema);
   if (!printed.ok) return unprintable(printed);
   const text = fit(printed.text, bindsOfDraft(draft), slotNeed(loc.parent, loc.index));
   return finish(doc, [splice(doc.source, loc.node.span[0], loc.node.span[1], text)]);
@@ -93,7 +93,14 @@ export function setArg(
     return refuse('index-out-of-range');
   }
   if (index < call.args.length) return replaceNode(doc, ctx, [...path, index], value);
-  const printed = printNode(value, ctx.surface);
+  // An Identity Engine spelling has no `(…)` to append into — `x.m()`'s receiver
+  // is its first argument, a membership's values sit in a criteria map — so
+  // the whole call is re-printed with the new argument.
+  if (call.form !== undefined) {
+    const args = [...call.args.map((arg) => keep(arg, doc.source)), value];
+    return replaceNode(doc, ctx, path, { kind: 'call', callee: call.callee, args });
+  }
+  const printed = printNode(value, ctx.surface, ctx.schema);
   if (!printed.ok) return unprintable(printed);
   const text = fit(printed.text, bindsOfDraft(value), slotNeed(call, index));
   const last = call.args[call.args.length - 1];

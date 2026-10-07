@@ -204,6 +204,9 @@ function readCall(node: CallNode, at: NodePath): OperatorReading | undefined {
     case 'Arrays.contains': {
       if (!two) return undefined;
       const list = node.args[0];
+      // `{a, b}.contains(L)` is "L is one of a, b" only when L is one value: a
+      // list L asks whether the list itself is an element, which no operator states.
+      if (list.kind === 'list' && node.args[1].type === 'array') return undefined;
       if (list.kind === 'list') {
         const items = list.items.map((item, i) => ({ node: item, path: [...at, 0, i] }));
         return { operator: 'oneOf', test, subject: arg(1), right: items, subjectSide: 'left' };

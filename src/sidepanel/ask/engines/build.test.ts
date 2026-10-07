@@ -125,10 +125,10 @@ describe('runBuild', () => {
     });
   });
 
-  it('withholds a value it cannot quote provably, before any request', async () => {
+  it('withholds a predicate it cannot draft provably, before any request', async () => {
     const { api, makeApiRequest } = apiFor();
-    const answer = await ask(api, { ...deptEng, value: `O'Brien "core"` });
-    expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'unquotable-value' });
+    const answer = await ask(api, { ...deptEng, attr: 'department) || (true' });
+    expect(answer.outcome).toEqual({ kind: 'withheld', reason: 'undraftable-value' });
     expect(makeApiRequest).not.toHaveBeenCalled();
     expect(api.getUserProfileSchema).not.toHaveBeenCalled();
   });

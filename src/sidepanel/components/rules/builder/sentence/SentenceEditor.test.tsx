@@ -552,14 +552,11 @@ describe('SentenceEditor — keyboard, refusals and focus', () => {
     expect(source()).toBe('user.a == "1" && (user.b == "2" || user.c == "3")');
   });
 
-  it('refuses a value the printer cannot write, leaving the text as it was', async () => {
+  it('writes a value holding both quote kinds with SpEL’s doubled quote', async () => {
     const user = userEvent.setup();
     render(<Harness initial={`user.title == 'Sa"les'`} />);
     await user.type(valueIn(`user.title == 'Sa"les'`), "'");
-    expect(within(row(`user.title == 'Sa"les'`)).getByRole('alert')).toHaveTextContent(
-      'Not applied: a value cannot hold both a double and a single quote',
-    );
-    expect(source()).toBe(`user.title == 'Sa"les'`);
+    expect(source()).toBe(`user.title == "Sa""les'"`);
   });
 });
 

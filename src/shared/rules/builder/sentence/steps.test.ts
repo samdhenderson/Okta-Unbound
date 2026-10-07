@@ -97,7 +97,9 @@ describe('steps', () => {
     expect(readOf('String.join(",", user.a)')).toBeUndefined();
   });
 
-  it('has no writers for the Identity Engine dialect yet', () => {
-    expect(writeStep('oie', 'lowerCase', TEXT)).toBeUndefined();
+  it('writes the same meaning for the Identity Engine dialect, which the printer spells', () => {
+    const oie = writeStep('oie', 'lowerCase', TEXT);
+    expect(oie).toBeDefined();
+    expect(oie).toEqual(writeStep('classic', 'lowerCase', TEXT));
   });
 });

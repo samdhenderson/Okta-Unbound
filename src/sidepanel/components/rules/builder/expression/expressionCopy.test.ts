@@ -36,7 +36,7 @@ describe('expressionCopy', () => {
 
   it('gives every island reason a complete sentence', () => {
     const reasons = Object.entries(copy.ISLAND_REASON_TEXT);
-    expect(reasons).toHaveLength(11);
+    expect(reasons).toHaveLength(18);
     for (const [reason, text] of reasons) expect(text, reason).toMatch(/^[A-Z].+\.$/);
   });
 });

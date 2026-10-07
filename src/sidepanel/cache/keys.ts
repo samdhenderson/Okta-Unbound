@@ -83,6 +83,12 @@ export const cacheKeys = {
   userSchema: (oktaOrigin?: string | null): EntityKey => ['userSchema', oktaOrigin ?? 'unknown'],
 
   /**
+   * One policy's rules — `GET /api/v1/policies/{id}/rules`. An entity read, so
+   * keyed by the policy id alone. Read when a policy card is first expanded.
+   */
+  policyRules: (policyId: string): EntityKey => ['policyRules', policyId],
+
+  /**
    * The id of the org's default user type — the one type `GET /api/v1/meta/types/user`
    * flags `default: true`. Org-wide, so scoped by origin. Held at {@link TTL_LONG}: the
    * default type is set at org creation and does not change. The rule preview's

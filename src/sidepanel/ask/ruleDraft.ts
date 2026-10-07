@@ -5,11 +5,10 @@
  *
  * **Never guess the language.** Okta's EL reference documents a string in
  * either quote (`'Hello world'` is a String constant) and reads a backslash
- * inside one literally (`"XDOMAIN\" + …` returns `XDOMAIN\wchurchill`). It
- * documents no escape for the quote itself. So a value is drafted through
- * `shared/rules/literal`'s `quoteLiteral` — double quotes, or single quotes when
- * it holds a double quote — and a value holding both is not drafted at all,
- * rather than written with an escape that might mean something else to Okta.
+ * inside one literally (`"XDOMAIN\" + …` returns `XDOMAIN\wchurchill`). The one
+ * escape is SpEL's doubled quote, which Okta EL is built on. So a value is
+ * drafted through `shared/rules/literal`'s `quoteLiteral` — double quotes, single
+ * quotes when it holds a double quote, and a doubled `"` when it holds both.
  *
  * Reading is done by the rule evaluator's own parser (`parseRuleExpression`),
  * so the draft is proven to parse back to exactly the predicate it came from,
@@ -25,8 +24,8 @@ import { isWellFormedPredicate, type AttrPredicate } from './slots';
  * The expression a rule for this predicate would carry, proven to read back to
  * exactly that predicate.
  *
- * @returns The expression, or `null` when the predicate cannot be written
- * without an escape Okta does not document.
+ * @returns The expression, or `null` when the predicate is not well formed or
+ * its draft does not read back to it.
  */
 export function draftExpression(predicate: AttrPredicate): string | null {
   if (!isWellFormedPredicate(predicate)) return null;

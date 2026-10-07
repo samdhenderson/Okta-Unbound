@@ -24,7 +24,7 @@ import {
   RULE_NEGATION_OPERATORS,
   type RuleExprValue,
 } from '../ruleEvaluator';
-import { isBraceList, isElvisExpression } from './ruleParser';
+import { isBraceList, isElvisExpression, WORD_OPERATOR_SYMBOL } from './ruleParser';
 
 /**
  * How an `isMemberOf*` argument identifies the group it asks about. `nameRegex` is
@@ -305,17 +305,24 @@ const SEPARATOR_TRANSFORM_BY_FUNCTION = new Map<string, SeparatorSubjectTransfor
 ]);
 
 /** Binary operator (symbolic and Okta's word forms) → {@link ComparisonOperator}. */
-export const COMPARISON_OPERATORS = new Map<string, ComparisonOperator>([
+const SYMBOL_COMPARISONS: ReadonlyArray<readonly [string, ComparisonOperator]> = [
   ['==', 'eq'],
   ['===', 'eq'],
-  ['eq', 'eq'],
   ['!=', 'ne'],
   ['!==', 'ne'],
-  ['ne', 'ne'],
   ['<', 'lt'],
   ['<=', 'lte'],
   ['>', 'gt'],
   ['>=', 'gte'],
+];
+
+export const COMPARISON_OPERATORS = new Map<string, ComparisonOperator>([
+  ...SYMBOL_COMPARISONS,
+  // SpEL's word forms in every spelling (`eq`, `EQ`, `gt`, `Le`, …), by the symbol they mean.
+  ...[...WORD_OPERATOR_SYMBOL].flatMap(([word, symbol]) => {
+    const comparison = SYMBOL_COMPARISONS.find(([text]) => text === symbol)?.[1];
+    return comparison ? [[word, comparison] as const] : [];
+  }),
 ]);
 
 /**

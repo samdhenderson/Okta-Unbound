@@ -11,6 +11,7 @@ import {
   catalogNameOf,
   evaluabilityOf,
   FUNCTION_CATALOG,
+  CLASSIC_SOURCE_IDS,
   SOURCE_IDS,
   SURFACES,
   type CatalogEntry,
@@ -184,8 +185,8 @@ describe('SURFACES', () => {
     expect(acceptsArgCount(FUNCTION_CATALOG['Arrays.clear'].params, 1)).toBe(true);
   });
 
-  it('declares the mapping surface over every source, producing a value', () => {
-    expect([...SURFACES.profileMapping.sources].sort()).toEqual([...SOURCE_IDS].sort());
+  it('declares the mapping surface over every classic source, producing a value', () => {
+    expect([...SURFACES.profileMapping.sources].sort()).toEqual([...CLASSIC_SOURCE_IDS].sort());
     expect(SURFACES.profileMapping.result).toBe('value');
   });
 

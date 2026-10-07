@@ -17,7 +17,7 @@ import { createDoc } from '../document';
 import { childrenOf } from './navigate';
 import { comparePrecedence, concatPrecedence, groupPrecedence, bindsOfText } from './precedence';
 import { projectTree } from './project';
-import type { GroupKind, TreeNode } from './types';
+import type { CallCriterion, GroupKind, TreeNode } from './types';
 
 /** An attribute to read: a profile path, or an internal property. */
 type DraftAttribute =
@@ -59,6 +59,8 @@ export type DraftNode =
       /** `name` or `Namespace.name`, as it is to be written. */
       readonly callee: string;
       readonly args: readonly DraftNode[];
+      /** The criteria of an Identity Engine criteria call (`CallNode.criteria`). */
+      readonly criteria?: readonly CallCriterion[];
     }
   | DraftAttribute
   | { readonly kind: 'literal'; readonly value: string | number | boolean | null }
@@ -124,6 +126,24 @@ function textOf(node: TreeNode, source: string): string {
   return source.slice(node.inner[0], node.inner[1]);
 }
 
+/** Whether two calls carry the same criteria, as written (both absent counts as the same). */
+function sameCriteria(
+  a: readonly CallCriterion[] | undefined,
+  b: readonly CallCriterion[] | undefined,
+): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.length === b.length &&
+    a.every(
+      (c, i) =>
+        c.key === b[i].key &&
+        c.operator === b[i].operator &&
+        c.list === b[i].list &&
+        c.count === b[i].count,
+    )
+  );
+}
+
 /**
  * Whether two projected nodes are the same expression: same kinds, operators,
  * callees, attributes and literal values all the way down, spellings and
@@ -151,7 +171,12 @@ export function sameNode(a: TreeNode, aSource: string, b: TreeNode, bSource: str
     case 'compare':
       return right.kind === 'compare' && left.operator === right.operator && kidsMatch();
     case 'call':
-      return right.kind === 'call' && left.callee === right.callee && kidsMatch();
+      return (
+        right.kind === 'call' &&
+        left.callee === right.callee &&
+        sameCriteria(left.criteria, right.criteria) &&
+        kidsMatch()
+      );
     case 'attribute':
       return (
         right.kind === 'attribute' &&
@@ -235,7 +260,12 @@ export function matchesDraft(
     case 'compare':
       return draft.kind === 'compare' && actual.operator === draft.operator && kidsMatch;
     case 'call':
-      return draft.kind === 'call' && actual.callee === draft.callee && kidsMatch;
+      return (
+        draft.kind === 'call' &&
+        actual.callee === draft.callee &&
+        sameCriteria(actual.criteria, draft.criteria) &&
+        kidsMatch
+      );
     case 'attribute':
       return (
         draft.kind === 'attribute' &&

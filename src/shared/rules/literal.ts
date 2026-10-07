@@ -14,7 +14,7 @@
  */
 
 /** Why a value has no literal spelling. A non-sensitive constant, safe to branch on. */
-export type LiteralRefusal = 'both-quotes' | 'non-finite';
+export type LiteralRefusal = 'non-finite';
 
 /** Outcome of writing a literal. Discriminated on `ok`. */
 export type LiteralText =
@@ -23,17 +23,17 @@ export type LiteralText =
 
 /**
  * The value as an Okta string literal: double-quoted unless it holds a double
- * quote, then single-quoted. Characters inside are written verbatim —
+ * quote, then single-quoted; a value holding both is double-quoted with each `"`
+ * doubled, SpEL's escape. Every other character is written verbatim —
  * backslashes included, since Okta reads them literally.
  *
  * @param value - The string the literal must carry.
- * @returns The quoted text, or `both-quotes` for a value holding both quote
- *   characters, which no documented spelling can carry.
+ * @returns The quoted text. Every string has one.
  */
 export function quoteLiteral(value: string): LiteralText {
   if (!value.includes('"')) return { ok: true, text: `"${value}"` };
   if (!value.includes("'")) return { ok: true, text: `'${value}'` };
-  return { ok: false, reason: 'both-quotes' };
+  return { ok: true, text: `"${value.split('"').join('""')}"` };
 }
 
 /**

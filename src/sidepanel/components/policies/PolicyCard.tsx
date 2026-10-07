@@ -3,7 +3,7 @@
  * @description Expandable, read-only card for a single app authentication policy.
  *
  * Expanding lazily fetches the policy's rules through {@link useEntityQuery}
- * keyed `['policyRules', id]`, so a re-expansion or a re-mount after a tab
+ * keyed `cacheKeys.policyRules(id)`, so a re-expansion or a re-mount after a tab
  * switch is served from the session cache. The card renders no mutation
  * affordance, and only validated scalar fields, as text through React's
  * escaping — policy names and descriptions are end-user-controlled.
@@ -23,9 +23,16 @@ import React, { memo, useCallback, useId, useState } from 'react';
 import { Checkbox, CopyableId, Eyebrow, IconButton, ListRow, StretchedButton } from '../shared';
 import Icon from '../shared/Icon';
 import PolicyRulesList from './PolicyRulesList';
+import { useCustomExpressionSchema } from './customExpressionSchema';
+import { cacheKeys } from '../../cache/keys';
 import { useEntityQuery } from '../../cache/useEntityQuery';
 import { REVEAL_ON_HOVER } from '../shared/revealOnHover';
-import type { OktaPolicyListItem, OktaPolicyRule } from '../../../shared/schemas/okta';
+import {
+  extractAccessPolicyKind,
+  extractPolicyRuleCustomExpression,
+  type OktaPolicyListItem,
+  type OktaPolicyRule,
+} from '../../../shared/schemas/okta';
 import { policyStatusClasses, policyStatusLabel } from './policyStatus';
 
 interface PolicyCardProps {
@@ -67,9 +74,19 @@ const PolicyCard: React.FC<PolicyCardProps> = memo(
       data: rules,
       isLoading,
       error,
-    } = useEntityQuery<OktaPolicyRule[]>(['policyRules', policy.id], () => loadRules(policy.id), {
-      enabled: isExpanded,
-    });
+    } = useEntityQuery<OktaPolicyRule[]>(
+      cacheKeys.policyRules(policy.id),
+      () => loadRules(policy.id),
+      { enabled: isExpanded },
+    );
+
+    // The profile schema is fetched only once an expanded policy shows a custom expression.
+    const showsExpression =
+      isExpanded &&
+      (rules ?? []).some(
+        (rule) => extractPolicyRuleCustomExpression(rule.conditions).kind === 'expression',
+      );
+    const expressionSchema = useCustomExpressionSchema(showsExpression);
 
     const name = policy.name ?? policy.id;
 
@@ -99,7 +116,13 @@ const PolicyCard: React.FC<PolicyCardProps> = memo(
               */}
               <div className="space-y-3 border-t border-neutral-100 bg-neutral-50 px-(--sp-card) pb-(--sp-card) pt-3">
                 <Eyebrow as="div">Rules</Eyebrow>
-                <PolicyRulesList rules={rules} isLoading={isLoading} error={error} />
+                <PolicyRulesList
+                  rules={rules}
+                  isLoading={isLoading}
+                  error={error}
+                  expressionSchema={expressionSchema}
+                  policyKind={extractAccessPolicyKind(policy._embedded)}
+                />
                 {/*
                 The label folds the id in (`EntityLink`'s `copyId` convention):
                 several cards can be open at once and two policies can share a

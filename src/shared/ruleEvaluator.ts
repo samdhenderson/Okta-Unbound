@@ -36,7 +36,9 @@ import type jsep from 'jsep';
 import { createLogger } from './utils/logger';
 import {
   MAX_EXPRESSION_LENGTH,
+  WORD_OPERATOR_SYMBOL,
   WORD_UNARY_OPERATORS,
+  operatorSymbol,
   isBraceList,
   isElvisExpression,
   type ElvisExpression,
@@ -255,16 +257,22 @@ function isUnresolved(result: EvalResult): result is Unresolved {
 // Allow-lists
 // ---------------------------------------------------------------------------
 
-/** Equality operators, including Okta's `eq`/`ne` word forms. */
-const EQUALITY_OPERATORS = new Set(['==', '===', 'eq']);
+/** Every word spelling of an operator symbol (`and`, `AND`, `And`, … for `&&`). */
+const wordsFor = (symbol: string): string[] =>
+  [...WORD_OPERATOR_SYMBOL].filter(([, means]) => means === symbol).map(([word]) => word);
+
+/** Equality operators, including SpEL's `eq` word form in every spelling. */
+const EQUALITY_OPERATORS = new Set(['==', '===', ...wordsFor('==')]);
 /** Inequality operators, including Okta's `ne` word form. */
-const INEQUALITY_OPERATORS = new Set(['!=', '!==', 'ne']);
+const INEQUALITY_OPERATORS = new Set(['!=', '!==', ...wordsFor('!=')]);
 /** Ordering operators. Only applied when both operands are numbers or both are strings. */
-const RELATIONAL_OPERATORS = new Set(['<', '>', '<=', '>=']);
+const RELATIONAL_OPERATORS = new Set(
+  ['<', '>', '<=', '>='].flatMap((symbol) => [symbol, ...wordsFor(symbol)]),
+);
 /** Boolean conjunction, including Okta's word forms. */
-const AND_OPERATORS = new Set(['&&', 'and', 'AND']);
+const AND_OPERATORS = new Set(['&&', ...wordsFor('&&')]);
 /** Boolean disjunction, including Okta's word forms. */
-const OR_OPERATORS = new Set(['||', 'or', 'OR']);
+const OR_OPERATORS = new Set(['||', ...wordsFor('||')]);
 /**
  * String concatenation. Okta documents `+` for joining strings
  * (`user.firstName + " " + user.lastName`); it is applied only when both
@@ -1152,7 +1160,7 @@ function evaluateRelational(
   const bothNumbers = typeof left === 'number' && typeof right === 'number';
   const bothStrings = typeof left === 'string' && typeof right === 'string';
   if (!bothNumbers && !bothStrings) return giveUp('operand-type', options);
-  switch (operator) {
+  switch (operatorSymbol(operator)) {
     case '<':
       return left < right;
     case '>':

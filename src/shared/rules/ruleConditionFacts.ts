@@ -84,7 +84,19 @@ export interface RuleConditionFacts {
   readonly groupSearchCoversEveryType: RuleConditionFact<boolean>;
   readonly stringEndsWithAccepted: RuleConditionFact<boolean>;
   readonly anyGroupNameAccepted: RuleConditionFact<boolean>;
+  readonly signInDeviceProfileAccepted: RuleConditionFact<boolean>;
+  readonly signInNullOutcome: RuleConditionFact<SignInNullOutcome>;
+  readonly signInExpressionLengthLimit: RuleConditionFact<number>;
+  readonly oieListReceiverAccepted: RuleConditionFact<boolean>;
 }
+
+/**
+ * What an app sign-in rule does when its custom expression reads a property
+ * with no value, or a method throws (`null.toLowerCase()`, a failed
+ * `toInteger()`): the rule does not match, sign-in is denied, or Okta reports
+ * an error. SpEL throws; what Okta does with the throw is Okta's.
+ */
+export type SignInNullOutcome = 'rule-does-not-match' | 'sign-in-denied' | 'error';
 
 /**
  * The functions the panel knows that Okta's expression reference does not
@@ -286,7 +298,64 @@ export const RULE_CONDITION_FACTS: RuleConditionFacts = {
     ],
     state: PENDING,
   },
+  signInDeviceProfileAccepted: {
+    question:
+      'Does Okta accept `device.profile.*` in an app sign-in policy rule’s custom expression? Okta’s Identity Engine EL reference says device.profile attributes work with federated claims only, while Okta’s help center uses `device.profile.registered == true && device.profile.managed == true` in app sign-in rules. The two are Okta’s own text and disagree.',
+    gates:
+      'Offering device attributes in the custom-expression editor. While pending, an expression already written with device.profile is read and shown, but no device attribute is offered.',
+    howToVerify: [
+      'In a test org open an app sign-in policy (an authentication policy with no apps assigned, 00pFAKE…).',
+      'POST /api/v1/policies/00pFAKE…/rules with conditions.elCondition.condition `device.profile.registered == true && device.profile.managed == true`. A 400 → verified false: record the errorCode and errorCauses.',
+      'A 200 → verified true. Delete the rule.',
+    ],
+    state: PENDING,
+  },
+  signInNullOutcome: {
+    question:
+      'When an app sign-in rule’s custom expression reads a property with no value or a method throws, what happens: the rule does not match, sign-in is denied, or Okta reports an error? SpEL throws on a method called on null; Okta documents no outcome for the throw.',
+    gates:
+      'Any line stating what a missing attribute does to a sign-in rule. While pending, no such line is shown.',
+    howToVerify: [
+      'In a test org, with a test user whose profile has no `nickName`, create an app sign-in rule at priority 0 on a test app: custom expression `user.profile.nickName.toLowerCase() == "x"`, action DENY; the next rule allows.',
+      'Sign the test user in to the test app. Allowed by the next rule → rule-does-not-match; denied → sign-in-denied; an error page → error.',
+      'Delete the rule.',
+    ],
+    state: PENDING,
+  },
+  signInExpressionLengthLimit: {
+    question:
+      'What is the longest custom expression Okta accepts in an app sign-in rule, and in what unit (characters or bytes)? Okta’s policy reference documents no limit.',
+    gates:
+      'A length check in the custom-expression editor. While pending, no length is checked or stated.',
+    howToVerify: [
+      'In a test org POST /api/v1/policies/00pFAKE…/rules with custom expressions of growing length built from `user.profile.department == "x" || …`.',
+      'Record the longest accepted length, and confirm the unit with a multi-byte character in a literal.',
+      'Delete the rules.',
+    ],
+    state: PENDING,
+  },
+  oieListReceiverAccepted: {
+    question:
+      'Does Okta accept a list literal as a method receiver in an app sign-in rule — `{"Sales", "Ops"}.contains(user.profile.department)` — and match it as SpEL does? SpEL calls the method on the inline list; Okta’s Identity Engine reference shows contains only on a property.',
+    gates:
+      'Offering "is one of" and "is not one of" in the custom-expression editor, which write that shape. While pending, an expression already written that way is read and shown, but neither operator is offered.',
+    howToVerify: [
+      'In a test org create users A with department "Sales" and B with department "Legal", and an app sign-in rule at priority 0 on a test app with custom expression `{"Sales", "Ops"}.contains(user.profile.department)`, action DENY. A 400 → verified false.',
+      'Sign each user in to the test app. A denied and B allowed by the next rule → verified true; anything else → verified false.',
+      'Delete the rule.',
+    ],
+    state: PENDING,
+  },
 };
+
+/**
+ * The operators an Identity Engine surface offers only once a fact is
+ * verified true, each with that fact.
+ */
+export const OIE_OPERATOR_FACTS = {
+  oneOf: 'oieListReceiverAccepted',
+  notOneOf: 'oieListReceiverAccepted',
+} as const satisfies Readonly<Record<string, keyof RuleConditionFacts>>;
 
 /**
  * The note beside a condition written with a function Okta's reference does

@@ -33,6 +33,7 @@ the same routing `CLAUDE.md` enforces, to keep context lean.
 | [selection-verbs.md](./selection-verbs.md)           | Adding a basket verb, or reading what a run's confirm quotes                   |
 | [page-shell.md](./page-shell.md)                     | Working on the shell, the panel top, sticky bands, or the view stack           |
 | [api-explorer.md](./api-explorer.md)                 | Touching the Explorer's endpoint catalog, its path field, or hole filling      |
+| [access-trace.md](./access-trace.md)                 | Building or changing Access Trace, or resolving an app's sign-in policy        |
 | [rule-builder.md](./rule-builder.md)                 | Building or changing the rule builder, or running its pending Okta fact checks |
 | [rule-preview.md](./rule-preview.md)                 | Changing how the rule preview narrows, reads, or scopes to a group             |
 | [rule-expression.md](./rule-expression.md)           | Touching the Okta EL function catalog, its surfaces, or the expression tree    |

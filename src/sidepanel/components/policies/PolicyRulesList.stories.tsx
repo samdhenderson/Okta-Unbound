@@ -25,10 +25,10 @@ const meta = {
     docs: {
       description: {
         component:
-          "A read-only list of one auth policy's rules, showing only the validated scalar " +
-          'fields: evaluation priority, name, status and whether the rule is Okta-managed. A ' +
-          "rule's `conditions` and `actions` vary by policy type, are `unknown` by contract, " +
-          'and are never read here. The loading, error and empty states belong to this list.',
+          "A read-only list of one auth policy's rules: evaluation priority, name, status and " +
+          'whether the rule is Okta-managed. Of a rule’s `unknown` `conditions`, only the custom ' +
+          'expression is read, and shown as sentences with a draft to copy. The loading, error ' +
+          'and empty states belong to this list.',
       },
     },
   },
@@ -69,5 +69,21 @@ export const Empty: Story = {
 export const SparseRule: Story = {
   args: {
     rules: [{ id: '0prFAKE000000000009' }] as OktaPolicyRule[],
+  },
+};
+
+/** A rule with a custom expression shows it as sentences beneath its row. */
+export const WithCustomExpression: Story = {
+  args: {
+    rules: [
+      {
+        id: '0prFAKE000000000004',
+        name: 'Step up on risk',
+        status: 'ACTIVE',
+        priority: 1,
+        conditions: { elCondition: { condition: "security.risk.level != 'LOW'" } },
+      },
+      ...sampleRules.slice(2),
+    ] as OktaPolicyRule[],
   },
 };

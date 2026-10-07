@@ -89,7 +89,13 @@ const CLASSIC_WRITERS: Readonly<Record<OperatorId, OperatorWriter>> = {
  */
 export const OPERATOR_WRITERS: {
   readonly [D in Dialect]: Readonly<Record<OperatorId, OperatorWriter>> | undefined;
-} = { classic: CLASSIC_WRITERS, oie: undefined };
+} = {
+  classic: CLASSIC_WRITERS,
+  // A draft names meanings (`String.stringContains`), never spellings: the
+  // printer spells it per dialect (`s.contains(r)` on an Identity Engine
+  // surface), so both dialects share one writer table.
+  oie: CLASSIC_WRITERS,
+};
 
 /**
  * Write a condition in a dialect.

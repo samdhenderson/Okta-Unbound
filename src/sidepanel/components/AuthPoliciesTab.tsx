@@ -35,6 +35,10 @@ import { usePoliciesData } from '../hooks/usePoliciesData';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
 import { useRungSelection } from '../selection/useRungSelection';
 import { filterPolicies } from './policies/policyFilters';
+import {
+  CustomExpressionSchemaContext,
+  type CustomExpressionSchemaSource,
+} from './policies/customExpressionSchema';
 import { getRelativeTime } from '../../shared/utils/dateFormat';
 
 /**
@@ -163,6 +167,13 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   // `isActive` like every other fetch here.
   useRefreshSubject('the auth policies list', handleLoad, isActive);
 
+  // The profile schema a rule's custom expression reads by (`x.contains(y)` is
+  // text or list by the attribute's type) — fetched only once one is on screen.
+  const expressionSchema = useMemo<CustomExpressionSchemaSource>(
+    () => ({ getUserProfileSchema: api.getUserProfileSchema, oktaOrigin, isActive }),
+    [api.getUserProfileSchema, oktaOrigin, isActive],
+  );
+
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
       <PageHeader
@@ -204,20 +215,22 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
           </div>
         )}
 
-        <PoliciesListPanel
-          isLoading={isLoading}
-          policies={filteredPolicies}
-          totalCount={policies.length}
-          hasPolicies={hasPolicies}
-          readState={readState}
-          onLoad={handleLoad}
-          loadRules={api.getPolicyRules}
-          selectedIds={selection.selectedIds}
-          onToggleSelect={selection.toggleSelect}
-          allFilteredSelected={allFilteredSelected}
-          onSelectAll={handleSelectAll}
-          onDeselectAll={selection.deselectAll}
-        />
+        <CustomExpressionSchemaContext.Provider value={expressionSchema}>
+          <PoliciesListPanel
+            isLoading={isLoading}
+            policies={filteredPolicies}
+            totalCount={policies.length}
+            hasPolicies={hasPolicies}
+            readState={readState}
+            onLoad={handleLoad}
+            loadRules={api.getPolicyRules}
+            selectedIds={selection.selectedIds}
+            onToggleSelect={selection.toggleSelect}
+            allFilteredSelected={allFilteredSelected}
+            onSelectAll={handleSelectAll}
+            onDeselectAll={selection.deselectAll}
+          />
+        </CustomExpressionSchemaContext.Provider>
       </div>
     </div>
   );

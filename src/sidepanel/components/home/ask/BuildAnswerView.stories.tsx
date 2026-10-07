@@ -73,7 +73,7 @@ export const Unquotable: Story = {
       predicate: { ...predicate, value: `O'Brien "core"` },
       group: engineering,
       completeness: 'complete',
-      outcome: { kind: 'withheld', reason: 'unquotable-value' },
+      outcome: { kind: 'withheld', reason: 'undraftable-value' },
       established: [engineering],
     },
   },

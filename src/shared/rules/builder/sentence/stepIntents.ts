@@ -15,7 +15,7 @@ import { isRefused, refuse } from '../tree/editKit';
 import { replaceNode } from '../tree/edits';
 import { nodeAt } from '../tree/navigate';
 import type { NodePath, TreeNode } from '../tree/types';
-import { functionOffered } from './availability';
+import { stepOffered } from './availability';
 import {
   readDoc,
   refuseSentence,
@@ -63,8 +63,7 @@ export function addStep(
   if (isRefused(reading)) return reading;
   const node = nodeAt(reading.tree, path);
   if (!node) return refuseSentence('no-such-value');
-  const { fn } = STEPS[step];
-  if (fn !== 'index' && !functionOffered(fn, ctx)) return refuseSentence('step-not-offered');
+  if (!stepOffered(step, ctx)) return refuseSentence('step-not-offered');
   if (!stepFits(step, node.type)) return refuseSentence('step-does-not-fit');
   const draft = writeStep(
     SURFACES[ctx.surface].dialect,

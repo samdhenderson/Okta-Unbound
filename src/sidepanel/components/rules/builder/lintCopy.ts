@@ -77,6 +77,10 @@ export const REFUSAL_TEXT: Readonly<Record<RefusalReason, string>> = {
     'its target is a Java regular expression, which the panel does not run on tenant text.',
   'returns-collection': 'it returns a list, and no comparison in a condition accepts a list.',
   'group-claims-only': 'Okta documents it for group claims only.',
+  'oie-only': 'it exists only in Identity Engine expressions.',
+  'not-in-oie-reference': 'Okta’s Identity Engine expression reference does not list it.',
+  'no-oie-spelling': 'an Identity Engine expression has no way to write it.',
+  'read-only-shape': 'the panel reads and states it, but has no rows to write it with.',
 };
 
 /** Why a name-based reference's groups were not counted. */
