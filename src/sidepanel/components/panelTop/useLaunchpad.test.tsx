@@ -1,7 +1,7 @@
 import React from 'react';
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LAUNCHPAD_LEAVE_GRACE_MS, LAUNCHPAD_OPEN_INTENT_MS, useLaunchpad } from './useLaunchpad';
+import { LAUNCHPAD_LEAVE_GRACE_MS, useLaunchpad } from './useLaunchpad';
 
 describe('useLaunchpad timers', () => {
   beforeEach(() => {
@@ -12,28 +12,18 @@ describe('useLaunchpad timers', () => {
     vi.useRealTimers();
   });
 
-  it('opens after the pointer rests on the mark for the intent delay', () => {
-    const { result } = renderHook(() => useLaunchpad());
-    act(() => result.current.markHandlers.onPointerEnter());
-    act(() => vi.advanceTimersByTime(LAUNCHPAD_OPEN_INTENT_MS - 1));
-    expect(result.current.isOpen).toBe(false);
-    act(() => vi.advanceTimersByTime(1));
-    expect(result.current.isOpen).toBe(true);
+  it('does not open when the pointer rests on the mark', () => {
+    render(<Host />);
+    const mark = screen.getByRole('button', { name: 'Mark' });
+    fireEvent.pointerEnter(mark);
+    fireEvent.pointerOver(mark);
+    act(() => vi.advanceTimersByTime(LAUNCHPAD_LEAVE_GRACE_MS * 4));
+    expect(mark).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('does not open when the pointer leaves the mark before the intent delay', () => {
-    const { result } = renderHook(() => useLaunchpad());
-    act(() => result.current.markHandlers.onPointerEnter());
-    act(() => vi.advanceTimersByTime(LAUNCHPAD_OPEN_INTENT_MS - 20));
-    act(() => result.current.markHandlers.onPointerLeave());
-    act(() => vi.advanceTimersByTime(LAUNCHPAD_OPEN_INTENT_MS));
-    expect(result.current.isOpen).toBe(false);
-  });
-
-  it('does not open on hover while disabled', () => {
+  it('does not open on click while disabled', () => {
     const { result } = renderHook(() => useLaunchpad({ disabled: true }));
-    act(() => result.current.markHandlers.onPointerEnter());
-    act(() => vi.advanceTimersByTime(LAUNCHPAD_OPEN_INTENT_MS));
     act(() => result.current.markHandlers.onClick());
     expect(result.current.isOpen).toBe(false);
   });

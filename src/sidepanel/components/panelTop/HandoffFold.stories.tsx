@@ -15,15 +15,15 @@ const meta = {
           'Swings down from its top edge to cover the address field exactly, so nothing below ' +
           'it moves. Holding it with the pointer or focus pauses the countdown, and the lead ' +
           'line says so. Closed, it is inert.\n\n' +
-          'Here it sits over a 44px stand-in for the field, inside the 600px perspective the ' +
+          'Here it sits over a 48px stand-in for the field, inside the 600px perspective the ' +
           'panel top supplies.',
       },
     },
   },
   decorators: [
     (Story) => (
-      <div className="relative min-h-11 perspective-[600px]">
-        <div className="min-h-11 rounded-md border border-neutral-200 bg-neutral-50" />
+      <div className="relative min-h-12 perspective-[600px]">
+        <div className="min-h-12 rounded-md border border-neutral-200 bg-neutral-50" />
         <Story />
       </div>
     ),

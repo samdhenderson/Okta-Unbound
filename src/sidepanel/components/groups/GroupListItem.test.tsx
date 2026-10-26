@@ -208,14 +208,6 @@ describe('GroupListItem open affordances', () => {
     expect(toggled).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: 'Copy ID' })).toBeInTheDocument();
   });
-
-  it('auto-expands a deep-linked row', () => {
-    renderRow({ isHighlighted: true });
-    expect(screen.getByRole('button', { name: 'Collapse Engineering' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-  });
 });
 
 describe('GroupListItem intent prefetch', () => {

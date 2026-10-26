@@ -3,10 +3,10 @@
  * @description The Group Detail view pushed onto the Groups tab's view stack:
  * where a group's members come from, and what depends on it.
  *
- * A `Tabs` shell splits the body into five panes, none gated behind another —
- * Overview ({@link GroupOverviewPane}), Members ({@link GroupMembersSection}),
- * Access ({@link GroupAccessSection} + {@link GroupPushSection}), Rules
- * ({@link GroupRulesSection}) and Health ({@link GroupInsightsPane}).
+ * A `Tabs` shell splits the body into four panes, none gated behind another —
+ * Members ({@link GroupMembersSection}), the one a group lands on, Access
+ * ({@link GroupAccessSection} + {@link GroupPushSection}), Rules
+ * ({@link GroupRulesSection}) and Insights ({@link GroupInsightsPane}).
  * `activeTab` is page-local state, not sub-navigation.
  *
  * Rendered as a **sibling** of the hidden, still-mounted groups list, so the
@@ -67,7 +67,6 @@
  * logic exists once.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import GroupOverviewPane from './GroupOverviewPane';
 import GroupMembersSection from './GroupMembersSection';
 import GroupAccessSection from './GroupAccessSection';
 import GroupRulesSection from './GroupRulesSection';
@@ -119,7 +118,6 @@ const AUTO_LOAD_MEMBER_CAP = OKTA_PAGE_SIZE * 5;
 
 /** Tab strip for the body — every pane one tap away, none gated behind another. */
 const GROUP_DETAIL_TABS: TabItem[] = [
-  { key: 'overview', label: 'Overview' },
   { key: 'members', label: 'Members' },
   { key: 'access', label: 'Access' },
   { key: 'rules', label: 'Rules' },
@@ -142,10 +140,11 @@ interface GroupDetailViewProps {
   onNavigateToRule?: (ruleId: string) => void;
   /**
    * Which pane the caller asked to land on; omitted by a plain drill-in, which
-   * opens on `'overview'`.
+   * opens on `'members'`.
    *
-   * `'members'` additionally runs the gated member-source analysis once per
-   * group. No other pane reads anything — `'insights'` leaves its MFA scan
+   * Naming `'members'` additionally runs the gated member-source analysis once
+   * per group, even over the auto-load budget; a plain drill-in loads the
+   * roster only within it. No other pane reads anything — `'insights'` leaves its MFA scan
    * armed and un-run, since that walk is per-member and nothing may spend it
    * unasked.
    */
@@ -171,8 +170,8 @@ interface GroupDetailViewProps {
 }
 
 /**
- * Detail view for one group: a landing Overview of verdict tiles, membership
- * source and a member roster with add/remove (Members tab), what membership
+ * Detail view for one group: membership source and a member roster with
+ * add/remove (Members tab, where it lands), what membership
  * grants plus app push (Access tab), the two rule relationships (Rules tab),
  * and attribute health, a gated MFA scan, and the group's own reference facts
  * (Insights tab). Its identity is the header's job. Export and membership
@@ -193,7 +192,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
 }) => {
   // The initializer runs once, so a later `initialPane` change does not
   // retroactively move a reader who is already looking at a tab.
-  const [activeTab, setActiveTab] = useState<GroupDetailTab>(initialPane ?? 'overview');
+  const [activeTab, setActiveTab] = useState<GroupDetailTab>(initialPane ?? 'members');
 
   /*
     The Insights → Members jump: picking an attribute row switches pane and
@@ -505,23 +504,6 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
           />
 
           <div className="mt-(--sp-rung)">
-            {activeTab === 'overview' && (
-              <GroupOverviewPane
-                group={group}
-                breakdown={source.breakdown}
-                memberStatus={source.memberStatus}
-                feedingRulesCount={source.feedingRules.length}
-                rulesStatus={source.rulesStatus}
-                appsCount={accessGrants.apps.length}
-                appsStatus={accessGrants.appsStatus}
-                rolesCount={accessGrants.roles.length}
-                rolesStatus={accessGrants.rolesStatus}
-                referencingRulesCount={references.rules.length}
-                referencingStatus={references.status}
-                onNavigate={setActiveTab}
-              />
-            )}
-
             {activeTab === 'members' && (
               <div role="tabpanel" aria-label="Members">
                 <GroupMembersSection

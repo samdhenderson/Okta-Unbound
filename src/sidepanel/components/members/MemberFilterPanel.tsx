@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/components/members/MemberFilterPanel
- * @description Expandable panel of status, MFA-factor, and sort controls for the member list.
+ * @description Expandable panel of status, MFA-factor, last-login, and sort controls for the member list.
  *
  * Presentational: it reflects the active {@link MemberFilter} set into pressed
  * pill states and reports every change via callbacks. The MFA scan trigger is
@@ -16,6 +16,12 @@ import type { MemberMfaResult, MfaScanStatus } from '../../../shared/types';
 import FilterPill from '../shared/FilterPill';
 import SortPill from '../shared/SortPill';
 import MfaScanButton from './MfaScanButton';
+import LastLoginFilterPills from './LastLoginFilterPills';
+import {
+  LAST_LOGIN_DIMENSION,
+  type LastLoginFilter,
+  decodeLastLoginFilter,
+} from './lastLoginFilter';
 import type { FactorMode } from '../../hooks/useMemberFilters';
 import { type BreakdownRow, type MemberFilter, type SortField } from './memberAnalytics';
 
@@ -47,11 +53,13 @@ interface MemberFilterPanelProps {
   onToggleMfaValue: (value: string, label: string) => void;
   /** Set a per-factor has/missing/off mode. */
   onSetFactorMode: (label: string, mode: FactorMode) => void;
+  /** Apply the last-login filter, replacing any existing one, or clear it with `null`. */
+  onSetLastLogin: (filter: LastLoginFilter | null) => void;
   /** Toggle the sort field (or flip direction if already selected). */
   onToggleSort: (field: SortField) => void;
 }
 
-/** Renders the status / MFA-factor / sort controls for the member explorer. */
+/** Renders the status / MFA-factor / last-login / sort controls for the member explorer. */
 const MemberFilterPanel: React.FC<MemberFilterPanelProps> = ({
   filters,
   statusRows,
@@ -66,6 +74,7 @@ const MemberFilterPanel: React.FC<MemberFilterPanelProps> = ({
   onClearStatus,
   onToggleMfaValue,
   onSetFactorMode,
+  onSetLastLogin,
   onToggleSort,
 }) => {
   const statusActive = new Set(filters.filter((f) => f.dimension === 'status').map((f) => f.value));
@@ -76,6 +85,9 @@ const MemberFilterPanel: React.FC<MemberFilterPanelProps> = ({
     if (mfaActive.has(`missing:${label}`)) return 'missing';
     return 'off';
   };
+
+  const lastLoginEntry = filters.find((f) => f.dimension === LAST_LOGIN_DIMENSION);
+  const lastLogin = lastLoginEntry ? decodeLastLoginFilter(lastLoginEntry.value) : null;
 
   const realStatusRows = statusRows.filter((r) => r.count > 0);
 
@@ -183,6 +195,8 @@ const MemberFilterPanel: React.FC<MemberFilterPanelProps> = ({
         )}
       </div>
 
+      <LastLoginFilterPills value={lastLogin} onChange={onSetLastLogin} />
+
       {/* Sort controls */}
       <div>
         <label className="block text-xs font-medium text-neutral-600 mb-1.5">Sort by</label>
@@ -197,6 +211,13 @@ const MemberFilterPanel: React.FC<MemberFilterPanelProps> = ({
           <SortPill
             field="status"
             label="Status"
+            activeField={sortBy}
+            descending={sortDesc}
+            onToggle={onToggleSort}
+          />
+          <SortPill
+            field="lastLogin"
+            label="Last login"
             activeField={sortBy}
             descending={sortDesc}
             onToggle={onToggleSort}

@@ -39,7 +39,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The container half of the Group Detail rung: five panes behind one `Tabs` strip — Overview, Members, Access, Rules and Insights — none gated behind another, with `activeTab` as page-local state rather than sub-navigation.\n\n' +
+          'The container half of the Group Detail rung: four panes behind one `Tabs` strip — Members (where it lands), Access, Rules and Insights — none gated behind another, with `activeTab` as page-local state rather than sub-navigation.\n\n' +
           'It owns the read-only loads and hands their state to pure sections. `initialPane` only chooses where a caller lands; nothing costly runs unasked, and the Insights pane leaves its per-member MFA scan armed and un-run.',
       },
     },
@@ -70,10 +70,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A plain drill-in: the Overview pane, with the other four one tap away. */
+/** A plain drill-in: the Members pane, with the other three one tap away. */
 export const Default: Story = {};
 
-/** Landed on Members — the one pane a caller can ask for that also runs its analysis. */
+/** Asked for Members — the one pane whose request also runs its analysis, over any budget. */
 export const MembersPane: Story = {
   args: { initialPane: 'members' },
 };
@@ -120,14 +120,14 @@ export const Inactive: Story = {
 export const SwitchingPanes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const overview = canvas.getByRole('tab', { name: 'Overview' });
-    await expect(overview).toHaveAttribute('aria-selected', 'true');
+    const members = canvas.getByRole('tab', { name: 'Members' });
+    await expect(members).toHaveAttribute('aria-selected', 'true');
 
     await userEvent.click(canvas.getByRole('tab', { name: 'Access' }));
     await expect(canvas.getByRole('tab', { name: 'Access' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(overview).toHaveAttribute('aria-selected', 'false');
+    await expect(members).toHaveAttribute('aria-selected', 'false');
   },
 };

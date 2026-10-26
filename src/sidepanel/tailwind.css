@@ -220,6 +220,11 @@
    * the distance read from `--drop-from` so the two stay one motion.
    */
   --animate-drop-in: drop-in var(--dur-move) var(--ease-entrance) backwards;
+  /*
+   * Its exit: the surface rises the same 4px out, a step faster. Fills
+   * `forwards`, so the frame between `animationend` and the unmount stays gone.
+   */
+  --animate-drop-out: drop-out var(--dur-quick) var(--ease-exit) forwards;
   /* Loops. The caret blinks on a whole number of `--dur-tell`s; scan is live state. */
   --animate-caret: caret calc(var(--dur-tell) * 2) steps(1) infinite;
   --animate-scan: scan calc(var(--dur-tell) * 2) var(--ease-standard) infinite;
@@ -466,6 +471,33 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+
+  @keyframes drop-out {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(var(--drop-from, -4px));
+    }
+  }
+
+  /*
+   * A Go to glyph popping in. On the independent `scale` property, so it
+   * composes with the lit lift's `transform` rather than fighting it.
+   */
+  @keyframes goto-pop {
+    from {
+      scale: 0.8;
+    }
+    60% {
+      scale: 1.12;
+    }
+    to {
+      scale: 1;
     }
   }
 
@@ -917,6 +949,16 @@
   }
 
   /*
+   * Closing (`useExitPresence` holds the surface for this). The surface rises
+   * out; its items fade with it on the same beat — the shorthand resets the
+   * cascade's delay, so an exit never waits out a stagger.
+   */
+  .drop-in[data-state='closing'],
+  [data-state='closing'] .menu-cascade {
+    animation: var(--animate-drop-out);
+  }
+
+  /*
    * The launchpad's Go to tiles (`panelTop/LaunchpadGoTo`). `--goto-tile` and
    * `--goto-gap` come from `goToLayout.ts`. The grid stacks explicit rows whose
    * lengths `balancedRows` chose; each row centres its tiles, so a shorter row
@@ -974,8 +1016,11 @@
     border-color: var(--color-primary-highlight);
   }
 
+  /* Each glyph pops in on the menu's cascade, every time the menu opens. */
   .goto-tile > svg {
     transition: transform var(--dur-move) var(--ease-affirm);
+    animation: goto-pop var(--dur-move) var(--ease-affirm) backwards;
+    animation-delay: calc(var(--stagger-menu-lead) + var(--i, 0) * var(--stagger-menu));
   }
 
   .goto-tile[data-lit] > svg {
@@ -1421,6 +1466,7 @@
   .word-rise,
   .assemble,
   .menu-cascade,
+  .goto-tile > svg,
   .goto-tile > svg > * {
     animation-delay: 0ms !important;
   }
@@ -1453,6 +1499,7 @@
 [data-motion='off'] .word-rise,
 [data-motion='off'] .assemble,
 [data-motion='off'] .menu-cascade,
+[data-motion='off'] .goto-tile > svg,
 [data-motion='off'] .goto-tile > svg > * {
   animation-delay: 0ms !important;
 }

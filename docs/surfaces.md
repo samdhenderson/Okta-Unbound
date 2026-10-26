@@ -30,7 +30,7 @@ shadow on a card is Odyssey behaviour; the narrow width is ours.
 
 A card that is itself a click target may carry the `.lift` class, which cross-fades
 `--lift-1` (Odyssey's `DepthLow`; `DepthHigh` is heavier than a 360px panel needs).
-`StatCard` and `GroupOverviewPane`'s tile are the reference uses.
+`StatCard` is the reference use.
 
 - **Never transition `box-shadow`.** `.lift` pre-paints the shadow on an `::after` at
   `opacity: 0` and cross-fades the opacity over `--dur-instant` `--ease-standard` —

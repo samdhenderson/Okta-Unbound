@@ -335,9 +335,9 @@ describe('GroupsTab sub-navigation', () => {
     expect(scroller.scrollTop).toBe(240);
   });
 
-  it('pops back to the list when a cross-tab deep-link arrives', async () => {
+  it("replaces an open group's rung with the deep-linked group's", async () => {
     const uev = userEvent.setup();
-    seedCache([cachedGroup()]);
+    seedCache([cachedGroup(), cachedGroup({ id: 'g2', name: 'Sales' })]);
     const onGroupSelected = vi.fn();
     const { rerender } = render(
       <GroupsTab targetTabId={1} oktaOrigin={ORIGIN} onGroupSelected={onGroupSelected} />,
@@ -354,16 +354,22 @@ describe('GroupsTab sub-navigation', () => {
       <GroupsTab
         targetTabId={1}
         oktaOrigin={ORIGIN}
-        selectedGroupId="g1"
+        selectedGroupId="g2"
         onGroupSelected={onGroupSelected}
       />,
     );
 
-    expect(screen.queryByTestId('group-detail-view')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Select Engineering').closest('div.hidden')).toBeNull();
+    // The arrival is one rung deep: Sales replaced Engineering rather than
+    // stacking on top of it, and the trail leads straight back to the list.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sales'),
+    );
+    expect(screen.getByTestId('group-detail-view')).toBeInTheDocument();
+    expect(address().queryByText('Engineering')).not.toBeInTheDocument();
+    expect(onGroupSelected).toHaveBeenCalledTimes(1);
   });
 
-  it('pushes straight to the named pane when a deep-link asks for a rung, not a row', async () => {
+  it('pushes straight to the named pane when a deep-link names one', async () => {
     seedCache([cachedGroup()]);
     const onGroupSelected = vi.fn();
     render(
@@ -377,8 +383,7 @@ describe('GroupsTab sub-navigation', () => {
     );
     await act(async () => {});
 
-    // The detail view is pushed rather than the list row highlighted, and it
-    // lands on the pane the arrival asked for.
+    // The detail view lands on the pane the arrival asked for.
     const detail = within(await screen.findByTestId('group-detail-view'));
     expect(detail.getByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true');
     // One-shot: the request is reported consumed so it cannot re-push later.
@@ -471,13 +476,13 @@ describe('GroupsTab sub-navigation', () => {
 
     const detail = within(screen.getByTestId('group-detail-view'));
 
-    // A plain drill-in lands on the Overview tab's verdict tiles, not the Members
-    // tab — switch there before asserting the analysis has already run, unasked.
-    await uev.click(
+    // A plain drill-in lands on the Members tab, where the analysis has
+    // already run, unasked.
+    expect(
       within(detail.getByRole('tablist', { name: 'Group detail sections' })).getByRole('tab', {
         name: 'Members',
       }),
-    );
+    ).toHaveAttribute('aria-selected', 'true');
 
     // Already past the gate: the idle "Load members" button never appears, and
     // the (empty, per the mock above) analyzed result renders directly.

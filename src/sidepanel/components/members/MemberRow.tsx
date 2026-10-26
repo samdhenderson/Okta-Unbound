@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/components/members/MemberRow
- * @description Single member row: name, email, login, status badge, MFA factor tags, and a disclosure explaining the member.
+ * @description Single member row: name, email, login, last sign-in, status badge, MFA factor tags, and a disclosure explaining the member.
  *
  * Memoized (large lists). The card is shared `ListRow` at `compact` density.
  *
@@ -26,6 +26,12 @@
  *
  * The login line renders only when it differs from the email above it; most orgs
  * provision `login === email`, and the email line already carries the value.
+ *
+ * The sign-in caption reads "Last login 3 months ago", or "Never signed in" when
+ * Okta returned `lastLogin: null`. When the field did not arrive at all the
+ * caption is omitted — absent is not zero. The disclosure's Lifecycle block uses
+ * `users/profileAttributes`' `lifecycleAttributes` (via `memberFacts`), so its labels and order
+ * match the user page.
  */
 import React, { useId } from 'react';
 import type { GroupMembership, OktaUser, MemberMfaResult } from '../../../shared/types';
@@ -46,7 +52,9 @@ import MembershipProofAction, {
 import { membershipVerdict } from '../users/membershipVerdict';
 import { membershipSourceLine } from '../../../shared/membership/sourceLine';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
-import { EXCLUDED_ATTRIBUTES, dimensionTitle } from './memberAnalytics';
+import { lastLoginCaption } from './lastLoginFilter';
+import MemberFactList from './MemberFactList';
+import { browseableAttributes, lifecycleFacts } from './memberFacts';
 
 /** Props for {@link MemberRow}. */
 interface MemberRowProps {
@@ -97,27 +105,6 @@ interface MemberRowProps {
   onProve?: (membership: GroupMembership, rowKey: string) => void;
 }
 
-/**
- * The member's browseable profile attributes — the same set the composition
- * facets offer, so a value that looks wrong in a row can be filtered on.
- *
- * @returns `[key, value]` pairs with a non-empty scalar value, key-sorted.
- */
-function browseableAttributes(user: OktaUser): Array<[string, string]> {
-  const profile = user.profile as Record<string, unknown>;
-  return Object.entries(profile)
-    .filter(([key]) => !EXCLUDED_ATTRIBUTES.has(key))
-    .map(([key, raw]): [string, string] => {
-      if (typeof raw === 'string') return [key, raw.trim()];
-      if (typeof raw === 'number' || typeof raw === 'boolean') return [key, String(raw)];
-      // Objects, arrays and null have no scalar rendering here, and inventing
-      // one ("[object Object]") would read as a real value.
-      return [key, ''];
-    })
-    .filter(([, value]) => value !== '')
-    .sort(([a], [b]) => a.localeCompare(b));
-}
-
 /** Renders one member card with its disclosure. */
 const MemberRow: React.FC<MemberRowProps> = ({
   user,
@@ -142,6 +129,8 @@ const MemberRow: React.FC<MemberRowProps> = ({
   // in a DOM id (the same reasoning as `users/GroupMembershipRow`).
   const disclosureId = useId();
   const attributes = browseableAttributes(user);
+  const lifecycle = lifecycleFacts(user);
+  const signIn = lastLoginCaption(user);
   const line = membership ? membershipSourceLine(membership) : null;
   const verdict = membership ? membershipVerdict(membership) : null;
   // An exact-string compare, so any real difference (case, a suffix) shows both.
@@ -178,21 +167,8 @@ const MemberRow: React.FC<MemberRowProps> = ({
                 <MembershipRuleEvidence key={rule.id} rule={rule} user={user} />
               ))}
 
-              {attributes.length > 0 && (
-                <div>
-                  <div className="mb-1 text-xs font-medium text-neutral-600">Profile</div>
-                  <dl className="space-y-0.5">
-                    {attributes.map(([key, value]) => (
-                      <div key={key} className="flex items-baseline justify-between gap-3">
-                        <dt className="shrink-0 text-xs text-neutral-600">{dimensionTitle(key)}</dt>
-                        <dd className="min-w-0 truncate font-mono text-xs text-neutral-900">
-                          {value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              )}
+              <MemberFactList title="Profile" facts={attributes} />
+              <MemberFactList title="Lifecycle" facts={lifecycle} />
 
               {/*
                 3. The way out of a deduction. Offered only where the roster's
@@ -240,6 +216,7 @@ const MemberRow: React.FC<MemberRowProps> = ({
               {line.detail && <span> {line.detail}</span>}
             </p>
           )}
+          {signIn && <p className="mt-0.5 truncate text-xs text-neutral-500">{signIn}</p>}
           {mfaScanned && (
             <div className="mt-1.5 flex flex-wrap gap-(--sp-inline)">
               {mfa && mfa.factorLabels.length > 0 ? (

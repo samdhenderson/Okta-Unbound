@@ -48,7 +48,7 @@ describe('useWorkingSetEntry', () => {
   it('rewrites the entry when the pane changes, so a return lands where you left', () => {
     const { rerender } = renderHook(
       (props: { pane: string }) => useWorkingSetEntry({ ...base, pane: props.pane }),
-      { initialProps: { pane: 'Overview' } },
+      { initialProps: { pane: 'Members' } },
     );
     rerender({ pane: 'Rules' });
     expect(touch).toHaveBeenCalledTimes(2);

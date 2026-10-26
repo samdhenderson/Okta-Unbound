@@ -32,7 +32,6 @@ export const Show: Story = {
     await expect(stage.getByTestId('guide-caption')).toHaveTextContent(
       'Members draws the split as one pill per source, and names the rule those members are attributed to.',
     );
-    await expect(stage.getByRole('tabpanel', { name: 'Overview' })).toBeInTheDocument();
     // The filter bar the Members drawer draws: the "All" pill, and a pill per
     // source carrying its label, count and share.
     await expect(stage.getByRole('button', { name: /^All \d+$/ })).toBeVisible();

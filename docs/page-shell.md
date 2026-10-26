@@ -37,8 +37,9 @@ background, with no gutter and no seam. Three rules follow:
   header, which re-expands it, which re-pins it — the panel grew and shrank in a loop
   for anyone scrolling slowly. Every height change in this scroller is intentional, so
   there is nothing here for anchoring to protect.
-- **Fixed chrome is a budget.** The panel top is one row at every width: a 10px top
-  pad, the 44px address field, an 8px bottom pad — 62px by design (not yet measured in
+- **Fixed chrome is a budget.** The panel top is one row at every width: an 8px top
+  pad, one 48px band — the mark, the address field and Refresh share its top and
+  bottom edges — and an 8px bottom pad: 64px by design (not yet measured in
   Chromium). That is the number to argue with when the chrome wants to grow; a band
   that never scrolls away spends its height permanently.
 
@@ -143,8 +144,15 @@ too, because it stands for the Okta tab.
 
 ## The launchpad
 
-The mark is a 34px Unbound mark button (`PanelTopMark`, `aria-haspopup="menu"`) that opens the
-`Launchpad` (`role="menu"`). The launchpad is `absolute` inside the panel-top surface
+The mark is a 48px Unbound mark button (`PanelTopMark`, `aria-haspopup="menu"`,
+absolute at `top-2 left-3`; the row's `pl-17.5` is its 12px inset, 48px box and a
+10px gap) that opens the `Launchpad` (`role="menu"`) **on click, Enter, Space or ⌘K
+only — never on hover**. A hover answers with a lift instead: a hairline
+`neutral-200` border fades in, a `--lift-1` shadow appears and the glyph rises 1px.
+Open keeps its own look — the glyph raised to `scale-106` in primary — so hover
+never reads as open. The pointer leaving the chrome still closes an idle menu,
+after `LAUNCHPAD_LEAVE_GRACE_MS` (340ms). Closing plays `drop-out` before the menu
+unmounts (`useExitPresence`; see [motion.md](./motion.md#the-launchpads-primitive)). The launchpad is `absolute` inside the panel-top surface
 at `z-10` within it; the mark sits at `z-20` so it stays in place and clickable while
 the menu is open, and the row beneath blurs out and goes `inert`. Because the surface
 is `z-40`, the menu overlays the scroller's sticky bands (`ActionBar` is `z-30`).
@@ -178,7 +186,7 @@ flag) and writes its phase as `data-intro` on the shell, which is how a
 on the same beat (`.intro-reveal`).
 
 - **The launchpad stays shut until it is done** — `useLaunchpad({ disabled })`
-  blocks the mark, hover intent and ⌘K.
+  blocks the mark (click and keyboard) and ⌘K.
 - **A tap on the chrome or Escape finishes it**, and the tap does nothing else.
 - **Home's greeting waits for it** (`HomeTab`'s `greetingHeld`): the two are one
   show under one flag, and "Replay the welcome" replays both.

@@ -156,9 +156,6 @@ vi.mock('../../qualification/UserPickerModal', () => ({
 
 // Section test doubles — each renders one identifiable node so a tab switch
 // reads as "which stub is mounted".
-vi.mock('./GroupOverviewPane', () => ({
-  default: () => <div data-testid="stub-overview" />,
-}));
 /*
   These two stubs take part in the Insights → Members jump rather than ignoring
   it: Insights raises a request, this view routes it, Members receives it. What
@@ -253,12 +250,11 @@ describe('GroupDetailView', () => {
     selectionStore.clearAll();
   });
 
-  it('defaults to the Overview tab, rendering the overview pane and hiding every other pane', () => {
+  it('defaults to the Members tab, rendering the members pane and hiding every other pane', () => {
     render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
 
-    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('stub-overview')).toBeInTheDocument();
-    expect(screen.queryByTestId('stub-members')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('stub-members')).toBeInTheDocument();
     expect(screen.queryByTestId('stub-access')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-push')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-rules')).not.toBeInTheDocument();
@@ -298,22 +294,22 @@ describe('GroupDetailView', () => {
     );
   });
 
-  it('switches to the Members tab, rendering its one section and unmounting Overview', async () => {
+  it('switches back to the Members tab, rendering its one section and unmounting the other pane', async () => {
     const user = userEvent.setup();
     render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
 
+    await user.click(screen.getByRole('tab', { name: 'Access' }));
     await user.click(screen.getByRole('tab', { name: 'Members' }));
 
     expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('stub-members')).toBeInTheDocument();
-    expect(screen.queryByTestId('stub-overview')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-access')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-push')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-rules')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-insights')).not.toBeInTheDocument();
   });
 
-  it('switches to the Access tab, rendering Access + Push and unmounting Overview/Members', async () => {
+  it('switches to the Access tab, rendering Access + Push and unmounting Members', async () => {
     const user = userEvent.setup();
     render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
 
@@ -322,7 +318,6 @@ describe('GroupDetailView', () => {
     expect(screen.getByRole('tab', { name: 'Access' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('stub-access')).toBeInTheDocument();
     expect(screen.getByTestId('stub-push')).toBeInTheDocument();
-    expect(screen.queryByTestId('stub-overview')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-members')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-rules')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-insights')).not.toBeInTheDocument();
@@ -336,7 +331,6 @@ describe('GroupDetailView', () => {
 
     expect(screen.getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('stub-rules')).toBeInTheDocument();
-    expect(screen.queryByTestId('stub-overview')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-members')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-access')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-push')).not.toBeInTheDocument();
@@ -351,17 +345,15 @@ describe('GroupDetailView', () => {
 
     expect(screen.getByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('stub-insights')).toBeInTheDocument();
-    expect(screen.queryByTestId('stub-overview')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-members')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-access')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-push')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stub-rules')).not.toBeInTheDocument();
   });
 
-  it('exposes exactly the five tabs, in order', () => {
+  it('exposes exactly the four tabs, in order', () => {
     render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Overview',
       'Members',
       'Access',
       'Rules',
@@ -549,27 +541,24 @@ describe('GroupDetailView', () => {
     rerender(<GroupDetailView group={group} targetTabId={1} initialPane="members" isActive />);
     expect(groupSource.analyzeMembers).toHaveBeenCalledTimes(1);
 
-    // It lands where the result is visible: `initialPane` picks Members as the
-    // initial tab instead of the plain-drill-in default of Overview.
+    // It lands where the result is visible: the Members pane.
     expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('auto-analyzes a plain drill-in (initialPane unset) when the group is within the auto-load budget, and still lands on Overview', () => {
+  it('auto-analyzes a plain drill-in (initialPane unset) when the group is within the auto-load budget, and lands on Members', () => {
     const group = makeGroup(); // memberCount: 10 — well under AUTO_LOAD_MEMBER_CAP
     groupSource.group = { id: group.id };
     render(<GroupDetailView group={group} targetTabId={1} />);
     expect(groupSource.analyzeMembers).toHaveBeenCalledTimes(1);
-    // Unlike `initialPane`, the budget-based auto-load doesn't redirect the
-    // initial tab — a plain drill-in still opens on Overview either way.
-    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('never auto-analyzes a plain drill-in on a group over the auto-load budget, and lands on Overview', () => {
+  it('never auto-analyzes a plain drill-in on a group over the auto-load budget, though it lands on Members', () => {
     const group = makeGroup({ memberCount: 5000 });
     groupSource.group = { id: group.id };
     render(<GroupDetailView group={group} targetTabId={1} />);
     expect(groupSource.analyzeMembers).not.toHaveBeenCalled();
-    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
   });
 
   /*
@@ -645,7 +634,9 @@ describe('GroupDetailView', () => {
 
     it('is absent while another pane is on screen, not offered against an unseen filter', async () => {
       membersSectionState.members = roster(3);
-      renderWithBuilderRoute(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+      renderWithBuilderRoute(
+        <GroupDetailView group={makeGroup()} targetTabId={1} initialPane="access" />,
+      );
 
       const tier = await openTier();
       expect(within(tier).queryByRole('button', { name: /Set attribute/ })).not.toBeInTheDocument();

@@ -2010,19 +2010,20 @@ describe('page header', () => {
   });
 });
 
-describe('deep-link from the Rules tab', () => {
-  it('highlights and auto-expands the navigated group row', async () => {
+describe('a group deep link', () => {
+  it("opens the navigated group's detail rung", async () => {
+    const onGroupSelected = vi.fn();
     await renderCached(
       [cachedGroup({ id: 'g1', name: 'Engineering' }), cachedGroup({ id: 'g2', name: 'Sales' })],
-      { selectedGroupId: 'g1', onGroupSelected: () => {} },
+      { selectedGroupId: 'g1', onGroupSelected },
     );
-    await waitFor(() => expect(screen.getByText('Engineering')).toBeInTheDocument());
-    // The highlighted group auto-expands, revealing its detail; others stay collapsed.
-    await waitFor(() => expect(screen.getByText('Group ID')).toBeInTheDocument());
-    expect(screen.getAllByText('Group ID')).toHaveLength(1);
+    expect(await screen.findByTestId('group-detail-view')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Engineering');
+    // One-shot: the request is reported consumed so it cannot re-push later.
+    expect(onGroupSelected).toHaveBeenCalledTimes(1);
   });
 
-  it('loads the group list on demand when the target is not cached, then highlights it', async () => {
+  it('loads the group list on demand when the target is not cached, then opens it', async () => {
     // Live mode, nothing loaded. A deep-link for g1 must trigger a cached load
     // itself rather than sit inert waiting for a manual "Load All Groups".
     routeSiblingCollections();
@@ -2048,9 +2049,9 @@ describe('deep-link from the Rules tab', () => {
     await waitFor(() => expect(renderedGroupNames()).toContain('Engineering'));
     // Exactly one walk, not one per render — the deep-link must not re-ask.
     expect(walkCalls.filter((e) => GROUPS_LIST_RE.test(e))).toHaveLength(1);
-    // ...auto-expanded because it is the highlighted deep-link target.
-    await waitFor(() => expect(screen.getByText('Group ID')).toBeInTheDocument());
-    expect(screen.getAllByText('Group ID')).toHaveLength(1);
+    // ...and its detail rung opened once it arrived.
+    expect(await screen.findByTestId('group-detail-view')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Engineering');
   });
 });
 

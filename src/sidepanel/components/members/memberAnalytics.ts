@@ -6,6 +6,7 @@
  */
 
 import type { OktaUser, MemberMfaResult } from '../../../shared/types';
+import { LAST_LOGIN_DIMENSION, decodeLastLoginFilter, matchesLastLogin } from './lastLoginFilter';
 
 /**
  * A member facet: the special 'mfa' or 'status' dimensions, or any profile
@@ -29,7 +30,7 @@ export const PROFILE_DIMENSIONS: ProfileDimension[] = [
 ];
 
 /** Sort fields for the member list. */
-export type SortField = 'name' | 'status' | 'factors';
+export type SortField = 'name' | 'status' | 'factors' | 'lastLogin';
 
 /**
  * Friendlier display titles for well-known attribute keys. Any key not listed
@@ -61,7 +62,12 @@ export const DIMENSION_TITLES: Record<string, string> = {
  * with the built-in dimension of the same name. Where one name means two things,
  * the built-in wins.
  */
-export const RESERVED_DIMENSIONS = new Set<string>(['mfa', 'status', 'source']);
+export const RESERVED_DIMENSIONS = new Set<string>([
+  'mfa',
+  'status',
+  'source',
+  LAST_LOGIN_DIMENSION,
+]);
 
 /** The dimension a membership-source filter uses. */
 export const SOURCE_DIMENSION = 'source';
@@ -634,6 +640,8 @@ function matchesQuery(user: OktaUser, lowerQuery: string): boolean {
  * @param sourceBuckets - Member ids per membership-source bucket, from
  * `shared/membership/memberSourceIndex`. Needed only to evaluate
  * {@link SOURCE_DIMENSION} filters; omit on surfaces that do not offer them.
+ * @param now - Epoch milliseconds a last-login window counts back from.
+ * Defaults to the current time; injectable so a test can pin it.
  * @returns The subset of members matching the query and all filter dimensions.
  */
 export function filterMembers(
@@ -642,6 +650,7 @@ export function filterMembers(
   filters: MemberFilter[],
   mfaResults: Map<string, MemberMfaResult> | null,
   sourceBuckets?: ReadonlyMap<string, ReadonlySet<string>> | null,
+  now: number = Date.now(),
 ): OktaUser[] {
   const lowerQuery = query.trim().toLowerCase();
 
@@ -670,6 +679,14 @@ export function filterMembers(
         if (!sourceBuckets) return false;
         const inAny = Array.from(values).some((value) => sourceBuckets.get(value)?.has(member.id));
         if (!inAny) return false;
+      } else if (dimension === LAST_LOGIN_DIMENSION) {
+        // Single-choice in the panel, but a pending filter can add a second
+        // value, so read OR like any facet. An undecodable value matches no one.
+        const inAny = Array.from(values).some((value) => {
+          const decoded = decodeLastLoginFilter(value);
+          return decoded !== null && matchesLastLogin(member, decoded, now);
+        });
+        if (!inAny) return false;
       } else if (dimension === 'mfa') {
         // Each factor constraint is an independent requirement (AND), so
         // "Has SMS" + "Missing Okta Verify" means both must hold.
@@ -697,7 +714,21 @@ export function memberFullName(user: OktaUser): string {
 }
 
 /**
+ * Where a member falls in the last-login order: dated sign-ins (tier 0, by
+ * time), then never signed in (tier 1), then unknown or unparseable (tier 2).
+ */
+function lastLoginRank(user: OktaUser): { tier: 0 | 1 | 2; at: number } {
+  if (user.lastLogin === null) return { tier: 1, at: 0 };
+  const at = user.lastLogin === undefined ? Number.NaN : Date.parse(user.lastLogin);
+  return Number.isNaN(at) ? { tier: 2, at: 0 } : { tier: 0, at };
+}
+
+/**
  * Sort members by the given field, with a stable name tie-break.
+ *
+ * `'lastLogin'` ascending is most recent first. Members who never signed in
+ * follow every dated member, and members whose `lastLogin` is unknown come last,
+ * whichever direction is chosen.
  * @param members - Members to sort (not mutated).
  * @param sortBy - Field to sort by.
  * @param sortDesc - Reverse the order when true.
@@ -723,6 +754,16 @@ export function sortMembers(
         const fa = mfaResults?.get(a.id)?.factorCount ?? -1;
         const fb = mfaResults?.get(b.id)?.factorCount ?? -1;
         cmp = fa - fb;
+        break;
+      }
+      case 'lastLogin': {
+        const ra = lastLoginRank(a);
+        const rb = lastLoginRank(b);
+        // Never-signed-in and unknown members stay below every dated one in
+        // both directions: the direction reorders dates, not absences.
+        if (ra.tier !== rb.tier) return ra.tier - rb.tier;
+        // Most recent first when ascending.
+        cmp = rb.at - ra.at;
         break;
       }
     }

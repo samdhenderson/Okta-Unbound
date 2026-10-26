@@ -46,7 +46,7 @@ export type PanelTopAddress = Pick<
 >;
 
 interface PanelTopProps {
-  /** The 34px mark — the launchpad's trigger. Positioned by this component. */
+  /** The 48px mark — the launchpad's trigger. Positioned by this component. */
   mark: React.ReactNode;
   /** Where the panel is. Held through the crossfade when {@link PanelTopProps.addressKey} changes. */
   address: PanelTopAddress;
@@ -129,7 +129,10 @@ const PanelTop: React.FC<PanelTopProps> = ({
         inert={menuOpen}
         className={`[transition:opacity_var(--dur-quick)_var(--ease-standard),filter_var(--dur-move)_var(--ease-standard)] ${menuOpen ? 'pointer-events-none opacity-0 blur-[3px]' : 'opacity-100 blur-none'}`}
       >
-        <div className="flex items-center gap-2.5 pt-2.5 pr-2 pb-2 pl-14.5">
+        {/* One 48px band: the mark, the address field and Refresh share their top
+            and bottom edges. `pl-17.5` clears the mark column — its 12px inset, its
+            48px box and a 10px gap. */}
+        <div className="flex items-center gap-2.5 py-2 pr-2 pl-17.5">
           <div className="relative min-w-0 flex-1 perspective-[600px]">
             <div className="intro-reveal" style={revealStep(0)}>
               <AddressBar {...shown} chip={chip} session={session} fading={fading} />
@@ -138,10 +141,10 @@ const PanelTop: React.FC<PanelTopProps> = ({
             {STRIP_PHASES.has(intro) && <IntroStrip />}
           </div>
           {selection}
-          {/* 32px, the handoff's size for this control: `IconButton md` is `p-1.5`
-              around a 20px glyph, where `Button sm` would be 36. */}
+          {/* 32px wide — `IconButton md` is `p-1.5` around a 20px glyph — and 48px
+              tall, so its hover wash spans the band like the field beside it. */}
           <div className="intro-reveal shrink-0" style={revealStep(1)}>
-            <IconButton label={refreshLabel} onClick={onRefresh}>
+            <IconButton label={refreshLabel} onClick={onRefresh} className="h-12">
               <Icon type="refresh" size="md" />
             </IconButton>
           </div>
@@ -149,7 +152,7 @@ const PanelTop: React.FC<PanelTopProps> = ({
       </div>
       {menu}
       {/* Above the menu (`z-10`), so the mark stays in place and clickable while it is open. */}
-      <div className="absolute top-3.75 left-3.5 z-20 size-8.5">{mark}</div>
+      <div className="absolute top-2 left-3 z-20 size-12">{mark}</div>
     </div>
   );
 };

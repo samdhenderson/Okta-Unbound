@@ -32,7 +32,7 @@ describe('launchpadReducer', () => {
       expect(launchpadReducer(opened, OPEN)).toBe(opened);
     });
 
-    it('requests focus again on an open menu (⌘K while hovering it open)', () => {
+    it('requests focus again on an open menu (⌘K while it is already open)', () => {
       const state = run(OPEN, { type: 'open', focusSearch: true });
       expect(state.open).toBe(true);
       expect(state.focusToken).toBe(1);

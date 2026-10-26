@@ -205,6 +205,44 @@ describe('useMemberFilters', () => {
     });
   });
 
+  describe('the single-choice last-login filter', () => {
+    it('applies one entry, labelled for its chip', () => {
+      const { result } = renderHook(() => useMemberFilters());
+
+      act(() => result.current.setLastLogin({ mode: 'within', window: '3m' }));
+
+      expect(result.current.filters).toEqual([
+        { dimension: 'lastLogin', value: 'within:3m', label: 'Signed in within 3 months' },
+      ]);
+      expect(result.current.activeCount).toBe(1);
+    });
+
+    it('replaces the previous choice rather than adding to it', () => {
+      const { result } = renderHook(() => useMemberFilters());
+
+      act(() => result.current.setLastLogin({ mode: 'within', window: '3m' }));
+      act(() => result.current.setLastLogin({ mode: 'notWithin', window: '1y' }));
+      act(() => result.current.setLastLogin({ mode: 'never' }));
+
+      expect(result.current.filters).toEqual([
+        { dimension: 'lastLogin', value: 'never', label: 'Never signed in' },
+      ]);
+      expect(result.current.activeCount).toBe(1);
+    });
+
+    it('null clears it and leaves other dimensions alone', () => {
+      const { result } = renderHook(() => useMemberFilters());
+
+      act(() => result.current.toggleStatus(row('ACTIVE')));
+      act(() => result.current.setLastLogin({ mode: 'notWithin', window: '6m' }));
+      act(() => result.current.setLastLogin(null));
+
+      expect(result.current.filters).toEqual([
+        { dimension: 'status', value: 'ACTIVE', label: 'Status: ACTIVE' },
+      ]);
+    });
+  });
+
   describe('the reset key', () => {
     it('changes when the set changes', () => {
       const { result } = renderHook(() => useMemberFilters());

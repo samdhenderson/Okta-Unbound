@@ -2,13 +2,13 @@
  * @module sidepanel/components/panelTop/useLaunchpad
  * @description Drives the launchpad (the mark menu): the
  * {@link module:sidepanel/components/panelTop/launchpad.reducer} plus the side
- * effects a reducer cannot hold — the hover-intent and pointer-leave timers, and
- * focus.
+ * effects a reducer cannot hold — the pointer-leave timer, and focus.
  *
- * Opening: hover the mark for {@link LAUNCHPAD_OPEN_INTENT_MS} (cancelled if the
- * pointer leaves first), click it, or press Enter / Space on it — the keyboard
- * opens with the caret in the search field. ⌘K calls `open({ focusSearch: true })`
- * from the shell's one listener (`useCommandPalette`).
+ * Opening is always a deliberate act: click the mark, or press Enter / Space on
+ * it — the keyboard opens with the caret in the search field. ⌘K calls
+ * `open({ focusSearch: true })` from the shell's one listener
+ * (`useCommandPalette`). Hovering the mark does not open it; the mark answers a
+ * hover with its own lift (`PanelTopMark`).
  *
  * Closing: the pointer leaving the chrome closes it after
  * {@link LAUNCHPAD_LEAVE_GRACE_MS} unless someone is typing (see
@@ -25,14 +25,11 @@ import {
 } from './launchpad.reducer';
 
 /**
- * How long the pointer must rest on the mark before the menu opens. A
+ * How long after the pointer leaves the chrome the menu waits before closing. A
  * threshold, not an animation, so it is a timer rather than a motion token —
  * the same call as `INTENT_DWELL_MS` in `useIntentPrefetch`.
  */
-export const LAUNCHPAD_OPEN_INTENT_MS = 120;
-
-/** How long after the pointer leaves the chrome the menu waits before closing. */
-export const LAUNCHPAD_LEAVE_GRACE_MS = 260;
+export const LAUNCHPAD_LEAVE_GRACE_MS = 340;
 
 /** Options for {@link useLaunchpad}. */
 export interface UseLaunchpadOptions {
@@ -82,10 +79,8 @@ export interface UseLaunchpadResult {
   attachMenu: (element: HTMLElement | null) => void;
   /** Callback ref for the search field (`Launchpad`'s `inputRef` prop). */
   attachInput: (element: HTMLInputElement | null) => void;
-  /** Spread onto the mark. */
+  /** Spread onto the mark. Click and keyboard only — a hover never opens the menu. */
   markHandlers: {
-    onPointerEnter: () => void;
-    onPointerLeave: () => void;
     onClick: () => void;
     onKeyDown: (event: React.KeyboardEvent) => void;
   };
@@ -99,7 +94,7 @@ export interface UseLaunchpadResult {
 }
 
 /**
- * Own the launchpad's open state, search mode, highlight, timers and focus.
+ * Own the launchpad's open state, search mode, highlight, leave timer and focus.
  *
  * @param options - See {@link UseLaunchpadOptions}.
  * @returns See {@link UseLaunchpadResult}.
@@ -120,52 +115,38 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
     inputElement.current = element;
   }, []);
 
-  // The timers read state when they fire, not when they were armed: typing
+  // The timer reads state when it fires, not when it was armed: typing
   // during the leave grace must cancel the close.
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
-  const intentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearIntent = useCallback(() => {
-    if (intentTimer.current !== null) clearTimeout(intentTimer.current);
-    intentTimer.current = null;
-  }, []);
 
   const clearLeave = useCallback(() => {
     if (leaveTimer.current !== null) clearTimeout(leaveTimer.current);
     leaveTimer.current = null;
   }, []);
 
-  useEffect(
-    () => () => {
-      clearIntent();
-      clearLeave();
-    },
-    [clearIntent, clearLeave],
-  );
+  useEffect(() => clearLeave, [clearLeave]);
 
   const open = useCallback(
     (options: LaunchpadOpenOptions = {}) => {
       if (disabled) return;
-      clearIntent();
       clearLeave();
       dispatch({ type: 'open', focusSearch: options.focusSearch ?? false });
     },
-    [disabled, clearIntent, clearLeave],
+    [disabled, clearLeave],
   );
 
   const close = useCallback(() => {
-    clearIntent();
     clearLeave();
     const menu = menuElement.current;
     const focusWasInside = menu !== null && menu.contains(document.activeElement);
     dispatch({ type: 'close' });
     if (focusWasInside) markElement.current?.focus();
-  }, [clearIntent, clearLeave]);
+  }, [clearLeave]);
 
   const toggle = useCallback(
     (options?: LaunchpadOpenOptions) => {
@@ -202,15 +183,6 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
   );
 
   const markHandlers = {
-    onPointerEnter: () => {
-      if (disabled || stateRef.current.open) return;
-      clearIntent();
-      intentTimer.current = setTimeout(() => {
-        intentTimer.current = null;
-        open();
-      }, LAUNCHPAD_OPEN_INTENT_MS);
-    },
-    onPointerLeave: clearIntent,
     onClick: () => toggle(),
     onKeyDown: (event: React.KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -226,7 +198,6 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
   const chromeHandlers = {
     onPointerEnter: clearLeave,
     onPointerLeave: () => {
-      clearIntent();
       clearLeave();
       if (!mayCloseOnLeave(stateRef.current)) return;
       leaveTimer.current = setTimeout(() => {

@@ -1,9 +1,18 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Launchpad, { type LaunchpadProps } from './Launchpad';
 import { TAB_DEFS } from '../../tabs';
 import type { LaunchpadResultGroup } from './launchpadModel';
+
+// jsdom loads no stylesheet, so motion reads as off unless a test switches it on.
+const motion = vi.hoisted(() => ({ available: false, reduced: false }));
+vi.mock('../../theme/motion', () => ({
+  motionAvailable: () => motion.available,
+  readDurationMs: (name: string) =>
+    motion.available ? ({ '--dur-quick': 140, '--dur-instant': 80 }[name] ?? null) : null,
+}));
+vi.mock('../../hooks/useReducedMotion', () => ({ useReducedMotion: () => motion.reduced }));
 
 const SECTIONS = TAB_DEFS.filter((def) => def.id !== 'selection');
 
@@ -25,8 +34,8 @@ const resultGroups: LaunchpadResultGroup[] = [
   },
 ];
 
-function renderLaunchpad(overrides: Partial<LaunchpadProps> = {}) {
-  const props: LaunchpadProps = {
+function launchpadProps(overrides: Partial<LaunchpadProps> = {}): LaunchpadProps {
+  return {
     open: true,
     org: 'example.okta.com',
     sessionKind: 'live',
@@ -50,8 +59,23 @@ function renderLaunchpad(overrides: Partial<LaunchpadProps> = {}) {
     minChars: 3,
     ...overrides,
   };
+}
+
+function renderLaunchpad(overrides: Partial<LaunchpadProps> = {}) {
+  const props = launchpadProps(overrides);
   render(<Launchpad {...props} />);
   return props;
+}
+
+/** Render open, then close it; returns the surface as it was when open. */
+function renderThenClose() {
+  const props = launchpadProps();
+  const { rerender } = render(<Launchpad {...props} />);
+  const surface = screen.getByRole('menu').closest<HTMLElement>('[data-state]');
+  if (!surface) throw new Error('No launchpad surface');
+  expect(surface).toHaveAttribute('data-state', 'open');
+  rerender(<Launchpad {...props} open={false} />);
+  return surface;
 }
 
 describe('Launchpad launch view', () => {
@@ -132,6 +156,51 @@ describe('Launchpad launch view', () => {
 
   it('renders nothing while closed', () => {
     renderLaunchpad({ open: false });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+});
+
+describe('Launchpad close', () => {
+  afterEach(() => {
+    motion.available = false;
+    motion.reduced = false;
+    vi.useRealTimers();
+  });
+
+  it('stays mounted and inert with data-state=closing until its own animation ends', () => {
+    motion.available = true;
+    const surface = renderThenClose();
+
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(surface).toHaveAttribute('data-state', 'closing');
+    expect(surface).toHaveAttribute('inert');
+
+    // An item's animation ending bubbles up, and does not end the hold.
+    fireEvent.animationEnd(screen.getByRole('menuitem', { name: 'Home' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+
+    fireEvent.animationEnd(surface);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('unmounts on the fallback timer when no animationend arrives', () => {
+    vi.useFakeTimers();
+    motion.available = true;
+    renderThenClose();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(140 + 80));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('unmounts at once under reduced motion', () => {
+    motion.available = true;
+    motion.reduced = true;
+    renderThenClose();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('unmounts at once when motion is unavailable', () => {
+    renderThenClose();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

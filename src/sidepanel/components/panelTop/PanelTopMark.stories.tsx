@@ -20,8 +20,6 @@ const REST: PanelTopMarkInput = {
 };
 
 const handlers = {
-  onPointerEnter: fn(),
-  onPointerLeave: fn(),
   onClick: fn(),
   onKeyDown: fn(),
 };
@@ -37,7 +35,9 @@ const meta = {
     docs: {
       description: {
         component:
-          'A 34px button whose face is the Unbound mark. It rests as the U and becomes the ring ' +
+          'A 48px button whose face is the Unbound mark. It opens the menu on click, Enter, ' +
+          'Space or ⌘K — never on hover; a hover answers with a lift instead (a hairline ' +
+          'border, a `--lift-1` shadow, the glyph up 1px). It rests as the U and becomes the ring ' +
           'whenever it is in motion or an Okta action is pointed at. It reports only the ' +
           'panel’s relationship with Okta — no tab (`dot`), detecting (ring `ripple`), ' +
           'navigating or syncing (ring `roll`), pointing at an Okta action (still ring), ' +
@@ -52,7 +52,7 @@ const meta = {
     label: { description: 'Accessible name.' },
     expanded: { description: 'Whether the menu is open.' },
     markRef: { description: 'Callback ref, for focus restore.' },
-    handlers: { description: 'Hover intent, click and keyboard handlers.' },
+    handlers: { description: 'Click and keyboard handlers — nothing opens on hover.' },
   },
   args: {
     mark: resolvePanelTopMark(REST),
@@ -70,6 +70,19 @@ export const Rest: Story = {
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: 'Open the menu' });
     await expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+/**
+ * Hovered: the hairline border, the `--lift-1` shadow and the glyph's 1px rise —
+ * and the menu stays shut, so `aria-expanded` stays false. Distinct from
+ * {@link MenuOpen}'s raised primary U.
+ */
+export const Hover: Story = {
+  parameters: { pseudo: { hover: true } },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: 'Open the menu' });
     await expect(button).toHaveAttribute('aria-expanded', 'false');
   },
 };

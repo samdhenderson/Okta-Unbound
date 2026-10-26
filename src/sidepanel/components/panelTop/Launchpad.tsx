@@ -21,6 +21,13 @@
  * Positioned `absolute` over its relatively positioned chrome parent, with its
  * left padding clearing the mark column so the mark (which sits above the menu)
  * stays in place.
+ *
+ * **Open and close.** It drops in (`.drop-in`) and, on close, rises out
+ * (`.drop-out` under `data-state="closing"`) rather than vanishing:
+ * {@link module:sidepanel/components/panelTop/useExitPresence} holds it mounted,
+ * `inert`, for that one animation, showing what it showed at the moment it
+ * closed. Each open remounts it, so its entrance plays every time. Reduced motion
+ * and `[data-motion='off']` unmount it at once.
  */
 import React, { useCallback, useId } from 'react';
 import { IconButton, Input } from '../shared';
@@ -33,6 +40,7 @@ import {
   type LaunchpadResultItem,
   type LaunchpadSessionKind,
 } from './launchpadModel';
+import { useExitPresence } from './useExitPresence';
 
 /** Props for {@link Launchpad}. */
 export interface LaunchpadProps
@@ -42,7 +50,7 @@ export interface LaunchpadProps
       LaunchpadResultsProps,
       'pick' | 'query' | 'groups' | 'status' | 'error' | 'onRunCommand' | 'highlightIndex'
     > {
-  /** Whether the menu is open. Closed, nothing renders. */
+  /** Whether the menu is open. Closed, it plays its exit and then renders nothing. */
   open: boolean;
   /** The org's host (`example.okta.com`). `null` when there is no Okta tab. */
   org: string | null;
@@ -88,13 +96,14 @@ const SESSION_INK: Record<LaunchpadSessionKind, string> = {
 };
 
 /**
- * The surface. `pl-[58px]` is the mark column — the mark's 14px inset, its 34px
- * box and a 10px gap — not a spacing step, so it is not a spacing role.
+ * The surface. `pl-17.5` is the mark column — the mark's 12px inset, its 48px
+ * box and a 10px gap — the same clearance as the panel top's row. `pt-2` is the
+ * mark's own top inset, so the 48px head row beside it shares its edges.
  */
 const surfaceClasses =
   'drop-in absolute top-0 -right-px -left-px z-10 flex min-h-full flex-col ' +
   'gap-(--sp-toolbar) rounded-md border border-t-0 border-neutral-200 bg-white ' +
-  'py-(--sp-row-y) pr-(--sp-row-x) pl-[58px] shadow-(--shadow-overlay)';
+  'pt-2 pr-(--sp-row-x) pb-(--sp-row-y) pl-17.5 shadow-(--shadow-overlay)';
 
 /** What the screen reader hears for the highlighted row. */
 function announce(item: LaunchpadResultItem | undefined, index: number, total: number): string {
@@ -106,10 +115,33 @@ function announce(item: LaunchpadResultItem | undefined, index: number, total: n
   return `${label}, ${index + 1} of ${total}`;
 }
 
-/** The launchpad: the mark menu's overlay. */
+/** What the surface adds to {@link LaunchpadProps}: the exit window. */
+interface LaunchpadSurfaceProps extends LaunchpadProps {
+  /** Playing the exit — `data-state="closing"`, and `inert`. */
+  closing: boolean;
+  /** The surface's own `animationend`, which ends the exit hold. */
+  onExitEnd: (event: React.AnimationEvent<HTMLElement>) => void;
+}
+
+/** The launchpad: the mark menu's overlay, held through its exit animation. */
 const Launchpad: React.FC<LaunchpadProps> = (props) => {
+  // Closing resets the query and search mode, so the exit plays over the last
+  // open render's props rather than flashing the launch view.
+  const { present, closing, generation, shown, onAnimationEnd } = useExitPresence(
+    props.open,
+    props,
+  );
+  if (!present) return null;
+  return (
+    <LaunchpadSurface key={generation} {...shown} closing={closing} onExitEnd={onAnimationEnd} />
+  );
+};
+
+/** The surface and its live region. */
+const LaunchpadSurface: React.FC<LaunchpadSurfaceProps> = (props) => {
   const {
-    open,
+    closing,
+    onExitEnd,
     org,
     sessionKind,
     sessionLine,
@@ -210,16 +242,21 @@ const Launchpad: React.FC<LaunchpadProps> = (props) => {
     }
   };
 
-  if (!open) return null;
-
   return (
     <>
       {/* The surface holds the head (org, close, search) and the menu proper. Only
           the items sit inside `role="menu"`: a menu may own groups and items, never a
           text field or a plain button. */}
-      <div ref={menuRef} className={surfaceClasses} onKeyDown={handleKeyDown}>
+      <div
+        ref={menuRef}
+        className={surfaceClasses}
+        data-state={closing ? 'closing' : 'open'}
+        inert={closing}
+        onKeyDown={handleKeyDown}
+        onAnimationEnd={onExitEnd}
+      >
         <div role="group" aria-labelledby={orgId} className="flex flex-col gap-2">
-          <div className="flex min-h-9 min-w-0 items-center gap-2">
+          <div className="flex min-h-12 min-w-0 items-center gap-2">
             <div className="flex min-w-0 flex-1 flex-col">
               <span id={orgId} className="truncate text-sm font-semibold text-neutral-900">
                 {org ?? 'No Okta tab'}

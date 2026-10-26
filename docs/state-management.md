@@ -220,14 +220,6 @@ the predicate is `status === 'loading'` (`status !== 'done'` is banned). A fact
 already in hand is not a query and never joins the set, and a secondary read inside
 an already-resolved tile is that tile's layout problem, not the pane's.
 
-The one exception is the group Overview pane (`GroupOverviewPane`), which fills
-tile by tile and holds no pane-level skeleton. It is a set of independent verdict
-tiles, each fed by a different hook (`useGroupSource`, `useGroupRuleReferences`,
-`useGroupAccessGrants`) on its own timeline, and the member-source tile can be
-idle by design, so there is no single settle set whose release would be honest.
-Each tile gates only on its own status being `done`. The user-facing statement is
-in [ux-guidelines.md](./ux-guidelines.md).
-
 ## Effects & subscriptions
 
 Guard against stale async results (request-id/abort guards — already done in the

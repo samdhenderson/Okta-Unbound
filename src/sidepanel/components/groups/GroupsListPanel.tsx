@@ -76,8 +76,6 @@ interface GroupsListPanelProps {
    * {@link sidepanel/components/groups/GroupListItem}.
    */
   onAnalyzeSource?: (group: GroupSummary) => void;
-  /** Group id to highlight (deep-link target from the Rules tab). */
-  highlightedGroupId?: string;
   /**
    * Optional ref on the list's box. Not a scroll container, but handed down so a
    * caller can find the rows' box without a query.
@@ -111,9 +109,7 @@ function keepsWindow(previous: GroupSummary[], next: GroupSummary[]): boolean {
  *
  * Only the first `visibleCount` rows are mounted, growing by {@link PAGE} via
  * the footer button or the sentinel auto-pager; the window resets when the
- * criteria change, and survives a streamed page growing the list. A deep-linked `highlightedGroupId` outside the
- * window raises `visibleCount` to cover its index, so the parent's
- * scroll-to-row lookup always finds a mounted row.
+ * criteria change, and survives a streamed page growing the list.
  */
 const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
   loading,
@@ -133,7 +129,6 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
   onClearFilters,
   onOpenDetail,
   onAnalyzeSource,
-  highlightedGroupId,
   scrollRef,
 }) => {
   const setStaggerRef = useStaggerReveal();
@@ -151,16 +146,6 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
     setLast({ groups: filteredGroups, criteria });
     if (criteria !== last.criteria || !keepsWindow(last.groups, filteredGroups)) {
       setVisibleCount(PAGE);
-    }
-  }
-
-  // Deep-link support: the parent scrolls to `[data-group-id]` on a timeout, so
-  // the highlighted row must be mounted even beyond the window. Raised during
-  // render, so the row exists in this very pass, ahead of that timeout.
-  if (highlightedGroupId) {
-    const index = filteredGroups.findIndex((g) => g.id === highlightedGroupId);
-    if (index >= visibleCount) {
-      setVisibleCount(Math.ceil((index + 1) / PAGE) * PAGE);
     }
   }
 
@@ -305,7 +290,6 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
                 oktaOrigin={oktaOrigin}
                 onOpenDetail={onOpenDetail}
                 onAnalyzeSource={onAnalyzeSource}
-                isHighlighted={highlightedGroupId === group.id}
               />
             ))}
           </div>

@@ -160,26 +160,41 @@ staggered item hidden through its delay.
 
 ### The launchpad's primitive
 
-| Primitive    | Class                   | Duration / easing                | Use for                                       |
-| ------------ | ----------------------- | -------------------------------- | --------------------------------------------- |
-| Drop in      | `.drop-in`              | `--dur-move` / `--ease-entrance` | the mark menu's surface dropping 4px in       |
-| Menu cascade | `.menu-cascade` + `--i` | `--dur-move` / `--ease-entrance` | its items, 6px, `lead + --i × --stagger-menu` |
+| Primitive    | Class                                | Duration / easing                | Use for                                                |
+| ------------ | ------------------------------------ | -------------------------------- | ------------------------------------------------------ |
+| Drop in      | `.drop-in`                           | `--dur-move` / `--ease-entrance` | the mark menu's surface dropping 4px in                |
+| Menu cascade | `.menu-cascade` + `--i`              | `--dur-move` / `--ease-entrance` | its items, 6px, `lead + --i × --stagger-menu`          |
+| Drop out     | `drop-out` on `[data-state=closing]` | `--dur-quick` / `--ease-exit`    | closing: the surface rises 4px out, its items fade too |
 
-One `drop-in` keyframe serves both; the distance is `--drop-from`, which
+One `drop-in` keyframe serves both entrances; the distance is `--drop-from`, which
 `.menu-cascade` sets to `-6px`. It fills `backwards`, like Home's primitives.
 
-**Go to's tiles** (`panelTop/LaunchpadGoTo`) add three motions on top of the cascade:
+`drop-out` is its mirror, a step faster. `useExitPresence` (beside `Launchpad`)
+keeps the surface mounted with `data-state="closing"` and `inert` until the
+surface's own `animationend`, with a fallback timer of `--dur-quick` plus
+`--dur-instant` read through `theme/motion`. The items take the same keyframe with
+no stagger, because an exit never waits out a cascade. It fills `forwards`, so the
+frame between `animationend` and the unmount stays gone. Reduced motion,
+`[data-motion='off']` and a missing stylesheet unmount at once. Each open bumps a
+generation the surface is keyed on, so the entrance replays on every open, even
+one that interrupts a close.
+
+**Go to's tiles** (`panelTop/LaunchpadGoTo`) add four motions on top of the cascade:
 
 | Motion    | How                                           | Duration / easing                | Licence                                   |
 | --------- | --------------------------------------------- | -------------------------------- | ----------------------------------------- |
 | Draw      | `goto-draw` on each glyph stroke, `--i` delay | `--dur-tell` / `--ease-standard` | arrival — the menu the reader just opened |
+| Pop       | `goto-pop` on each glyph svg, `--i` delay     | `--dur-move` / `--ease-affirm`   | arrival — scale 0.8 → 1.12 → 1, per open  |
 | Glide     | `.goto-highlight` `transform` transition      | `--dur-move` / `--ease-affirm`   | response — follows the pointer or focus   |
 | Edge glow | `--glow-x`/`--glow-y` on each tile            | none; it tracks the pointer      | response — exists only while pointing     |
 
 The draw needs `pathLength="1"` on every stroke, which `LaunchpadGoTo` sets on its
-own glyphs rather than on the shared `Icon`. Its delay is zeroed in both
-reduced-motion blocks, like `.menu-cascade`'s. The highlight's first placement does
-not slide: the transition switches on (`data-placed`) only after it has landed.
+own glyphs rather than on the shared `Icon`. The pop animates the independent
+`scale` property, so it composes with the lit lift's `transform` instead of
+fighting it. Both delays are zeroed in both reduced-motion blocks, like
+`.menu-cascade`'s. Both replay on every open, because the menu remounts per open.
+The highlight's first placement does not slide: the transition switches on
+(`data-placed`) only after it has landed.
 
 ### The first-run intro
 

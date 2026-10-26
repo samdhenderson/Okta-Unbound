@@ -39,9 +39,8 @@ export interface EntityRef {
 }
 
 /**
- * Where inside a group to land. Omitted, a group link lands on the group's row in
- * the list, as it always has; with a `pane`, it opens the group's detail rung at
- * that pane. A `memberFilter` opens the Members pane already narrowed to one
+ * Where inside a group to land. Every group link opens the group's detail rung:
+ * omitted, on the rung's default pane; with a `pane`, at that pane. A `memberFilter` opens the Members pane already narrowed to one
  * attribute value — only that pane has a roster to filter, so the type allows it
  * nowhere else.
  */

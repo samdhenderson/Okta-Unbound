@@ -7,7 +7,8 @@
  * (per-factor MFA constraints excepted; see `memberAnalytics`). Every mutator is
  * a projection onto that flat set — toggle, clear one dimension, or set one
  * factor's `off | has | missing` mode, where `has:` and `missing:` are mutually
- * exclusive so setting one drops the other.
+ * exclusive so setting one drops the other. The last-login filter is
+ * single-choice: setting it replaces whatever last-login entry was there.
  *
  * {@link UseMemberFiltersOptions.pendingFilter} is the seam another pane uses to
  * apply a filter to the already-mounted explorer.
@@ -25,6 +26,12 @@ import {
   SOURCE_DIMENSION,
   dimensionTitle,
 } from '../components/members/memberAnalytics';
+import {
+  LAST_LOGIN_DIMENSION,
+  type LastLoginFilter,
+  encodeLastLoginFilter,
+  lastLoginFilterLabel,
+} from '../components/members/lastLoginFilter';
 
 /**
  * Per-factor filter intent: unset, require-present, or require-absent. The hook
@@ -78,6 +85,11 @@ export interface MemberFiltersApi {
   toggleMfaValue: (value: string, label: string) => void;
   /** Set one factor label's has/missing/off mode, replacing the other two. */
   setFactorMode: (label: string, mode: FactorMode) => void;
+  /**
+   * Set the last-login filter, replacing any existing one, or clear it with
+   * `null`. One entry at most, so the badge counts it as one axis.
+   */
+  setLastLogin: (filter: LastLoginFilter | null) => void;
   /** Toggle one membership-source bucket (`Source: <label>`). */
   toggleSource: (key: string, label: string) => void;
   /** Drop every membership-source filter — the source row's "All" pill. */
@@ -163,6 +175,21 @@ export function useMemberFilters(options: UseMemberFiltersOptions = {}): MemberF
     });
   }, []);
 
+  const setLastLogin = useCallback((filter: LastLoginFilter | null) => {
+    setFilters((prev) => {
+      const without = prev.filter((f) => f.dimension !== LAST_LOGIN_DIMENSION);
+      if (filter === null) return without;
+      return [
+        ...without,
+        {
+          dimension: LAST_LOGIN_DIMENSION,
+          value: encodeLastLoginFilter(filter),
+          label: lastLoginFilterLabel(filter),
+        },
+      ];
+    });
+  }, []);
+
   const toggleSource = useCallback(
     (key: string, label: string) => toggle(SOURCE_DIMENSION, key, `Source: ${label}`),
     [toggle],
@@ -205,6 +232,7 @@ export function useMemberFilters(options: UseMemberFiltersOptions = {}): MemberF
     clearStatus,
     toggleMfaValue,
     setFactorMode,
+    setLastLogin,
     toggleSource,
     clearSource,
     remove,

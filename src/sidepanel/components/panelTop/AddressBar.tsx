@@ -2,7 +2,8 @@
  * @module sidepanel/components/panelTop/AddressBar
  * @description The panel's address: where the *panel* is — section, trail, entity, id.
  *
- * A 44px neutral field. The path line reads `Section › [crumbs ›] Entity`; the
+ * A 48px neutral field — the panel top's band height, shared with the mark and
+ * Refresh. The path line reads `Section › [crumbs ›] Entity`; the
  * section label and every crumb go back up to their level, which is what
  * replaces a back button. Below it, the entity's id copies on click and confirms
  * in place for as long as `useCopyToClipboard` holds its flag. Trailing slots take
@@ -120,7 +121,7 @@ const AddressBar: React.FC<AddressBarProps> = ({
   const atRoot = name === undefined;
 
   return (
-    <div className="flex min-h-11 items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 py-0.75 pr-1 pl-3">
+    <div className="flex min-h-12 items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 py-0.75 pr-1 pl-3">
       <div
         className={`flex min-w-0 flex-1 flex-col justify-center transition-opacity duration-(--dur-quick) ease-(--ease-standard) ${fading ? 'opacity-0' : 'opacity-100'}`}
       >

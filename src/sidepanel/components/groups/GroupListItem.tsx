@@ -82,8 +82,6 @@ interface GroupListItemProps {
    * that can show its cost and progress, and bank the result for the row to read.
    */
   onAnalyzeSource?: (group: GroupSummary) => void;
-  /** When true, the row auto-expands and shows a highlight ring (deep-link target). */
-  isHighlighted?: boolean;
   /**
    * Warms the member cache the detail view reads, on a dwell over the row body.
    * Called only for a group whose member count is stated and fits one page, so a
@@ -111,7 +109,6 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
     oktaOrigin,
     onOpenDetail,
     onAnalyzeSource,
-    isHighlighted = false,
     onPrefetchMembers,
   }) => {
     const [expanded, setExpanded] = useState(false);
@@ -127,11 +124,6 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
 
     const detailsId = `group-row-details-${group.id}`;
     const nameId = `group-row-name-${group.id}`;
-
-    // Auto-expand when highlighted (deep-linked from the Rules tab).
-    React.useEffect(() => {
-      if (isHighlighted) setExpanded(true);
-    }, [isHighlighted]);
 
     const handleToggleSelect = useCallback(() => {
       onToggleSelect(group.id);
@@ -164,13 +156,7 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
     return (
       <ListRow
         density="compact"
-        // The two states compose rather than one winning: `selected` paints the
-        // border and background, a deep link adds a ring on top. `highlighted` is
-        // a superset of `selected`, so testing it first reproduces both.
-        state={isHighlighted ? 'highlighted' : selected ? 'selected' : 'default'}
-        // Deep-link arrival: a one-shot background/border flash over the ring,
-        // decaying on its own rather than being a steady state.
-        flash={isHighlighted}
+        state={selected ? 'selected' : 'default'}
         className="group/row"
         dataAttributes={{ 'data-group-id': group.id }}
         // `relative` belongs on the header wrapper, not the card: it scopes the

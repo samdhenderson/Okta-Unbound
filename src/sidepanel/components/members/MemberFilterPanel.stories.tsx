@@ -29,7 +29,7 @@ const activeFilters: MemberFilter[] = [
   { dimension: 'mfa', value: 'has:SMS', label: 'Has SMS' },
 ];
 
-/** Expandable panel of status, MFA-factor, and sort controls for the member list. */
+/** Expandable panel of status, MFA-factor, last-login, and sort controls for the member list. */
 const meta = {
   title: 'Members/MemberFilterPanel',
   component: MemberFilterPanel,
@@ -39,10 +39,11 @@ const meta = {
     docs: {
       description: {
         component:
-          'Status, MFA-factor and sort controls for the member list. Fully presentational: it ' +
+          'Status, MFA-factor, last-login and sort controls for the member list. Fully presentational: it ' +
           'reflects the active filter set into pressed pill states and reports every change ' +
           'through callbacks. The MFA scan trigger sits inline beside the factor filters it ' +
-          'enables, and those filters stay hidden until scan results exist.',
+          'enables, and those filters stay hidden until scan results exist. The last-login ' +
+          'section is single-choice: Any, signed in (or not) within a window, or never signed in.',
       },
     },
   },
@@ -64,6 +65,10 @@ const meta = {
     onClearStatus: { description: 'Clear all status filters.' },
     onToggleMfaValue: { description: "Toggle a count-based MFA value (e.g. 'none', 'multiple')." },
     onSetFactorMode: { description: 'Set a per-factor has/missing/off mode.' },
+    onSetLastLogin: {
+      description:
+        'Apply the last-login filter, replacing any existing one, or clear it with null.',
+    },
     onToggleSort: { description: 'Toggle the sort field (or flip direction if already selected).' },
   },
   args: {
@@ -80,6 +85,7 @@ const meta = {
     onClearStatus: fn(),
     onToggleMfaValue: fn(),
     onSetFactorMode: fn(),
+    onSetLastLogin: fn(),
     onToggleSort: fn(),
   },
 } satisfies Meta<typeof MemberFilterPanel>;
@@ -147,5 +153,54 @@ export const SortedByFactors: Story = {
 export const Scanning: Story = {
   args: {
     scanStatus: 'scanning',
+  },
+};
+
+/**
+ * The last-login section starts at Any. Picking a window applies "Signed in
+ * within" it; the mode pills keep the window once one is set.
+ */
+export const LastLoginUnset: Story = {
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Any' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: '6 mo' }));
+    await expect(args.onSetLastLogin).toHaveBeenCalledWith({ mode: 'within', window: '6m' });
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Never signed in' }));
+    await expect(args.onSetLastLogin).toHaveBeenCalledWith({ mode: 'never' });
+  },
+};
+
+/** An active "Not signed in within 1 year" filter, reflected into both rows, with the list sorted by last login. */
+export const LastLoginNotWithin: Story = {
+  args: {
+    filters: [
+      { dimension: 'lastLogin', value: 'notWithin:1y', label: 'Not signed in within 1 year' },
+    ],
+    sortBy: 'lastLogin',
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Not signed in within' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(canvas.getByRole('button', { name: '1 yr' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(canvas.getByRole('button', { name: 'Any' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    // Switching mode keeps the window the reader already chose.
+    await userEvent.click(canvas.getByRole('button', { name: 'Signed in within' }));
+    await expect(args.onSetLastLogin).toHaveBeenCalledWith({ mode: 'within', window: '1y' });
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Any' }));
+    await expect(args.onSetLastLogin).toHaveBeenCalledWith(null);
   },
 };

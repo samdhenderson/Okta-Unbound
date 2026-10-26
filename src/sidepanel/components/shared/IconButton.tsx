@@ -48,7 +48,11 @@ interface IconButtonProps {
    * {@link IconButtonProps.expanded}.
    */
   hasPopup?: 'menu' | 'dialog' | 'listbox';
-  /** Pointer-enter handler, for a button that opens on hover intent (the mark menu). */
+  /**
+   * Pointer-enter handler — the hook a `Tooltip` uses to show its chip on its
+   * trigger (see {@link IconButtonProps.onFocus}). Never a way to open a menu: a
+   * menu trigger opens on click and the keyboard only.
+   */
   onPointerEnter?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   /** Pointer-leave handler, paired with {@link IconButtonProps.onPointerEnter}. */
   onPointerLeave?: (e: React.PointerEvent<HTMLButtonElement>) => void;

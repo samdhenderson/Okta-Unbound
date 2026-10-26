@@ -165,9 +165,6 @@ const meta = {
     onAnalyzeSource: {
       description: 'Requests the (paid) member-source analysis; offered only while none is cached.',
     },
-    isHighlighted: {
-      description: 'When true, the row auto-expands and shows a highlight ring (deep-link target).',
-    },
   },
   args: {
     group: plainGroup,
@@ -274,11 +271,6 @@ export const ExpandedWithMeter: Story = {
   args: { group: oneRuleGroup },
   beforeEach: withBreakdown(oneRuleGroup.id, cleanSplit),
   play: Expanded.play,
-};
-
-/** Auto-expands and shows a highlight ring (deep-linked from the Rules tab). */
-export const Highlighted: Story = {
-  args: { isHighlighted: true },
 };
 
 /** `oktaOrigin` present — adds the "Open in Okta" action to the icon cluster. */

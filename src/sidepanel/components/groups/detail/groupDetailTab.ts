@@ -6,4 +6,4 @@
  */
 
 /** Which tabbed pane is on screen. A caller may push the group's rung *at* one. */
-export type GroupDetailTab = 'overview' | 'members' | 'access' | 'rules' | 'insights';
+export type GroupDetailTab = 'members' | 'access' | 'rules' | 'insights';

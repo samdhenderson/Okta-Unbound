@@ -91,9 +91,6 @@ const meta = {
       description:
         "Drills into a group's read-only detail view (pushes onto the tab's view stack).",
     },
-    highlightedGroupId: {
-      description: 'Group id to highlight (deep-link target from the Rules tab).',
-    },
   },
   args: {
     loading: false,
@@ -196,11 +193,6 @@ export const LiveResultsHaveNoSelectionControls: Story = {
     await expect(canvas.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
   },
-};
-
-/** One group is highlighted (deep-link target from the Rules tab). */
-export const Highlighted: Story = {
-  args: { highlightedGroupId: sampleGroups[1].id },
 };
 
 /** Initial group load in progress. */

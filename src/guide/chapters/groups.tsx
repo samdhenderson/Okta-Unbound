@@ -2,15 +2,14 @@
  * @module guide/chapters/groups
  * @description The Groups chapter: who is in a group, and why.
  *
- * The show runs the chapter's arc in four poses: three rows land, Engineering
- * opens its preview, the Overview tiles rise in its place one at a time, and
- * the source bar wipes in while its pills and the rule they are attributed to
- * count one split together. Every pose is the same leaf component the reader
+ * The show runs the chapter's arc in three poses: three rows land, Engineering
+ * opens its preview, and the group opens onto Members, where the source bar
+ * wipes in while its pills and the rule they are attributed to count one split
+ * together. Every pose is the same leaf component the reader
  * scenes below use, fed the same fixtures; a beat only changes which props are
  * live.
  *
- * Seven scenes: the list, a group's Overview tiles, where its members came
- * from, the verbs on the detail rung, and then the three that read the
+ * Six scenes: the list, where a group's members came from, the verbs on the detail rung, and then the three that read the
  * population's health (`parts/groupHealth`), which were a chapter of their own
  * until the contents went flat. Each scene is a real leaf component fed
  * fixtures from the demo org, under the frame rule (`docs/guide.md`): nothing
@@ -62,7 +61,6 @@ import {
 import Icon from '../../sidepanel/components/shared/Icon';
 import GroupListItemSignal from '../../sidepanel/components/groups/GroupListItemSignal';
 import GroupListItemDetails from '../../sidepanel/components/groups/GroupListItemDetails';
-import GroupOverviewPane from '../../sidepanel/components/groups/detail/GroupOverviewPane';
 import MemberSourceNotes from '../../sidepanel/components/groups/detail/MemberSourceNotes';
 import MemberSourceFilterBar from '../../sidepanel/components/members/MemberSourceFilterBar';
 import {
@@ -75,12 +73,7 @@ import { toGroupSummary } from '../../sidepanel/components/groups/groupSummary';
 import { annotateGroupsWithRuleCounts } from '../../shared/rules/groupRuleIndex';
 import type { GroupSummary, OktaUser } from '../../shared/types';
 import type { MemberSourceBreakdown } from '../../shared/membership/groupSource';
-import {
-  DEMO_HERO_GROUP_ID,
-  currentGroups,
-  demoAppGroups,
-  demoRules,
-} from '../../sidepanel/demo/snapshot';
+import { DEMO_HERO_GROUP_ID, currentGroups, demoRules } from '../../sidepanel/demo/snapshot';
 import { GROUP } from '../../sidepanel/demo/memberships';
 import { fakeId } from '../../sidepanel/demo/org';
 import { demoUsers } from '../../sidepanel/demo/users';
@@ -109,8 +102,6 @@ const onCall = groupById(fakeId('00g', GROUP.onCallEngineering));
 const feedingRule = demoRules.find((r) =>
   r.actions?.assignUserToGroups?.groupIds.includes(DEMO_HERO_GROUP_ID),
 )!;
-/** Apps the group is assigned to, counted from the demo org's assignments. */
-const appsGranted = demoAppGroups.filter((a) => a.assignment.id === DEMO_HERO_GROUP_ID).length;
 
 /** Four members added by hand; the rule accounts for everyone else. */
 const HAND_ADDED = 4;
@@ -432,31 +423,12 @@ const CountedMembers: React.FC = () => {
 /* The show                                                                  */
 /* ------------------------------------------------------------------------ */
 
-/** The Overview pane, as the detail rung shows it once every read has landed. */
-const Overview: React.FC = () => (
-  <GroupOverviewPane
-    group={engineering}
-    breakdown={engineeringSplit}
-    memberStatus="done"
-    feedingRulesCount={engineering.ruleCount}
-    rulesStatus="done"
-    appsCount={appsGranted}
-    appsStatus="done"
-    rolesCount={0}
-    rolesStatus="available"
-    referencingRulesCount={engineering.usedInRuleCount ?? 0}
-    referencingStatus="done"
-    onNavigate={noop}
-  />
-);
-
 /**
  * The stage for every beat. Beats 0 and 1 are the list: the rows land one at
  * a time, then Engineering's chevron turns and its preview rises. Beat 2 is
- * the group opened: the list gives way to the Overview pane, its tiles landing
- * one at a time. Beat 3 keeps the pane and lands the Members card under it:
- * the bar wipes in over a tell while its pills and the rule they are
- * attributed to count the same split together.
+ * the group opened onto Members, the pane a group lands on: its source card
+ * lands, and the bar wipes in over a tell while its pills and the rule they
+ * are attributed to count the same split together.
  */
 const ShowStage: React.FC<{ beat: number }> = ({ beat }) => {
   if (beat <= 1) {
@@ -476,26 +448,16 @@ const ShowStage: React.FC<{ beat: number }> = ({ beat }) => {
     );
   }
   return (
-    <div className="flex flex-col gap-(--sp-rung)">
-      {/* Every tile, not the grid that holds two of them: the caption says
-          three tiles, so three pieces land, one at a time. */}
-      <Assemble selector='[role="tabpanel"] button'>
-        <Overview />
-      </Assemble>
-      {beat >= 3 ? (
-        <Assemble>
-          <CountedMembers />
-        </Assemble>
-      ) : null}
-    </div>
+    <Assemble>
+      <CountedMembers />
+    </Assemble>
   );
 };
 
 /**
  * The beats. Holds are multiples of `--dur-tell`: the rows are read in three,
- * the open preview in three, and the tiles in two before the source card lands
- * and stays. The floor clears the last pose, the tallest, so the frame never
- * moves between beats.
+ * the open preview in three, before the source card lands and stays. The
+ * floor clears the tallest pose, so the frame never moves between beats.
  *
  * Each caption names what this pose put on screen and nothing the fixtures do
  * not carry: the demo org's groups have no push mappings, so the preview's
@@ -513,10 +475,6 @@ const SHOW: ShowSpec = {
       caption:
         'The chevron opens the record in place: the description, where the members came from, the id, both dates.',
       hold: 3,
-    },
-    {
-      caption: 'Open the group and Overview answers in three tiles, each one a claim.',
-      hold: 2,
     },
     {
       caption:
@@ -686,33 +644,8 @@ const GroupsChapter: React.FC = () => {
 
       <HotScope>
         <Scene
-          title="Overview"
-          intro="The preview costs nothing: every field in it arrived with the list, including the day the profile was last edited and the day the roster last changed, which is the pair that tells a reviewed group from a forgotten one. Click the row itself to open the group. Overview answers in tiles. Each one is a claim worked out from what has loaded, and each is a button into the pane that backs it."
-          legend={[
-            {
-              text: (
-                <HotText n={1}>
-                  Three tiles here: where membership comes from, what the group grants, and which
-                  rules assign into it or read it. Press one and the pane behind it opens. A tile
-                  whose read has not finished is left out rather than shown as zero, so a figure on
-                  screen is a figure the panel has.
-                </HotText>
-              ),
-            },
-          ]}
-        >
-          <Marker n={1} align="top">
-            <HotTarget n={1}>
-              <Overview />
-            </HotTarget>
-          </Marker>
-        </Scene>
-      </HotScope>
-
-      <HotScope>
-        <Scene
           title="Member Sources"
-          intro="Members opens on its source card: the split as a bar, a pill for each source that narrows the roster to it, and the rule those members are attributed to."
+          intro="Click a row itself to open the group: it lands on Members, which opens on its source card: the split as a bar, a pill for each source that narrows the roster to it, and the rule those members are attributed to."
           legend={[
             {
               text: (

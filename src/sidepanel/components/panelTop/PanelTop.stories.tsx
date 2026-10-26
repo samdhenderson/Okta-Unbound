@@ -37,7 +37,7 @@ const meta = {
     },
   },
   argTypes: {
-    mark: { description: 'The 34px mark — the launchpad trigger.' },
+    mark: { description: 'The 48px mark — the launchpad trigger.' },
     address: { description: 'Section, crumbs, entity name and id.' },
     addressKey: { description: 'Identity of the place shown; a change crossfades the path.' },
     session: { description: 'The session segment, after the divider.' },
@@ -143,7 +143,7 @@ export const MenuOpen: Story = {
   args: {
     menuOpen: true,
     menu: (
-      <div className="absolute inset-x-0 top-0 min-h-full rounded-md border border-t-0 border-neutral-200 bg-white py-3 pr-3 pl-14.5 text-sm text-neutral-600">
+      <div className="absolute inset-x-0 top-0 min-h-full rounded-md border border-t-0 border-neutral-200 bg-white py-3 pr-3 pl-17.5 text-sm text-neutral-600">
         The launchpad renders here.
       </div>
     ),
@@ -235,8 +235,6 @@ export const FirstRunIntro: Story = {
               label="Open the menu"
               expanded={false}
               handlers={{
-                onPointerEnter: fn(),
-                onPointerLeave: fn(),
                 onClick: fn(),
                 onKeyDown: fn(),
               }}

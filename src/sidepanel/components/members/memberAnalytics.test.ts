@@ -226,6 +226,96 @@ describe('sortMembers', () => {
   });
 });
 
+describe('filterMembers by last login', () => {
+  // Pinned instant; the cutoffs below are calendar months back from it.
+  const NOW = Date.UTC(2026, 5, 15, 12, 0, 0);
+  const signedIn = (id: string, lastLogin: string | null | undefined): OktaUser => ({
+    ...user(id, {}),
+    ...(lastLogin === undefined ? {} : { lastLogin }),
+  });
+  const roster = [
+    signedIn('recent', '2026-06-01T00:00:00.000Z'),
+    signedIn('stale', '2025-01-01T00:00:00.000Z'),
+    signedIn('never', null),
+    signedIn('unknown', undefined),
+  ];
+  const ids = (value: string) =>
+    filterMembers(
+      roster,
+      '',
+      [{ dimension: 'lastLogin', value, label: value }],
+      null,
+      null,
+      NOW,
+    ).map((m) => m.id);
+
+  it('keeps only dated sign-ins inside the window for "within"', () => {
+    expect(ids('within:3m')).toEqual(['recent']);
+  });
+
+  it('counts a member who never signed in as not signed in within the window', () => {
+    expect(ids('notWithin:3m')).toEqual(['stale', 'never']);
+  });
+
+  it('keeps only members who never signed in for "never"', () => {
+    expect(ids('never')).toEqual(['never']);
+  });
+
+  it('matches no one on a value it cannot decode, rather than everyone', () => {
+    expect(ids('within:5w')).toEqual([]);
+  });
+
+  it('ANDs with the other dimensions', () => {
+    const shown = filterMembers(
+      roster,
+      'stale',
+      [{ dimension: 'lastLogin', value: 'notWithin:3m', label: '' }],
+      null,
+      null,
+      NOW,
+    );
+    expect(shown.map((m) => m.id)).toEqual(['stale']);
+  });
+
+  it('is a reserved dimension, so a profile attribute of that name is never a facet', () => {
+    expect(RESERVED_DIMENSIONS.has('lastLogin')).toBe(true);
+  });
+});
+
+describe('sortMembers by last login', () => {
+  const at = (id: string, lastLogin: string | null | undefined): OktaUser => ({
+    ...user(id, {}),
+    ...(lastLogin === undefined ? {} : { lastLogin }),
+  });
+  const roster = [
+    at('unknown', undefined),
+    at('never', null),
+    at('older', '2025-01-01T00:00:00.000Z'),
+    at('newest', '2026-06-01T00:00:00.000Z'),
+    at('garbled', 'not a date'),
+  ];
+
+  it('puts the most recent first, never-signed-in after every date, and unknown last', () => {
+    expect(sortMembers(roster, 'lastLogin', false, null).map((m) => m.id)).toEqual([
+      'newest',
+      'older',
+      'never',
+      'garbled',
+      'unknown',
+    ]);
+  });
+
+  it('reverses the dates but keeps the absences below them when descending', () => {
+    expect(sortMembers(roster, 'lastLogin', true, null).map((m) => m.id)).toEqual([
+      'older',
+      'newest',
+      'never',
+      'unknown',
+      'garbled',
+    ]);
+  });
+});
+
 describe('humanizeAttributeKey / dimensionTitle', () => {
   it('humanizes camelCase and snake_case keys', () => {
     expect(humanizeAttributeKey('costCenter')).toBe('Cost center');

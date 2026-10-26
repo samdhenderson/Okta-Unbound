@@ -4,7 +4,7 @@
  *
  * Holds, in the order a reader asks for it: the membership **source** meter and
  * this group's commentary, then {@link MemberFilterPanel} (status, MFA factors,
- * sort), then {@link AttributeFilterList}, then a pointer to Insights.
+ * last login, sort), then {@link AttributeFilterList}, then a pointer to Insights.
  *
  * `.disclose` is the shared height animation. The contents **stay mounted**, so a
  * factor mode survives closing and reopening the drawer, and the region is
@@ -123,6 +123,7 @@ const MemberFilterDrawer: React.FC<MemberFilterDrawerProps> = ({
           onClearStatus={memberFilters.clearStatus}
           onToggleMfaValue={memberFilters.toggleMfaValue}
           onSetFactorMode={memberFilters.setFactorMode}
+          onSetLastLogin={memberFilters.setLastLogin}
           onToggleSort={onToggleSort}
         />
 

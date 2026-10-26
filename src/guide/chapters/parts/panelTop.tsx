@@ -93,8 +93,6 @@ export interface PanelTopFrameProps {
 interface FrameWiring {
   onMark: () => void;
   markKeyDown: (event: React.KeyboardEvent) => void;
-  markPointerEnter: () => void;
-  markPointerLeave: () => void;
   markRef: (element: HTMLElement | null) => void;
   menuRef: (element: HTMLElement | null) => void;
   inputRef: (element: HTMLInputElement | null) => void;
@@ -141,8 +139,6 @@ export const PanelTopFrame: React.FC<PanelTopFrameProps> = ({
           handlers={{
             onClick: wiring.onMark ?? noop,
             onKeyDown: wiring.markKeyDown ?? noop,
-            onPointerEnter: wiring.markPointerEnter ?? noop,
-            onPointerLeave: wiring.markPointerLeave ?? noop,
           }}
         />
       }
@@ -280,8 +276,8 @@ export interface GuidePanelTopProps {
 }
 
 /**
- * The panel top, live: the mark opens the launchpad (click, Enter or Space,
- * or a rest of the pointer), Escape and the close button shut it, and a pick
+ * The panel top, live: the mark opens the launchpad (click, Enter or Space;
+ * never a hover), Escape and the close button shut it, and a pick
  * moves the address. See the module description for what it leaves out.
  */
 export const GuidePanelTop: React.FC<GuidePanelTopProps> = ({
@@ -347,8 +343,6 @@ export const GuidePanelTop: React.FC<GuidePanelTopProps> = ({
       wiring={{
         onMark: markHandlers.onClick,
         markKeyDown: markHandlers.onKeyDown,
-        markPointerEnter: markHandlers.onPointerEnter,
-        markPointerLeave: markHandlers.onPointerLeave,
         markRef: attachMark,
         menuRef: attachMenu,
         inputRef: attachInput,

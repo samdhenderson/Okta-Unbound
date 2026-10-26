@@ -12,9 +12,9 @@ import PanelTopMark from './PanelTopMark';
 import { resolvePanelTopMark } from './usePanelTopMark';
 
 const noop = () => {};
-const INERT = { onPointerEnter: noop, onPointerLeave: noop, onClick: noop, onKeyDown: noop };
+const INERT = { onClick: noop, onKeyDown: noop };
 
-/** The 34px panel-top mark resting as the U, `pointingAtOkta` turning it into the ring. */
+/** The 48px panel-top mark resting as the U, `pointingAtOkta` turning it into the ring. */
 export const StoryMark: React.FC<{ pointingAtOkta?: boolean }> = ({ pointingAtOkta = false }) => (
   <PanelTopMark
     mark={resolvePanelTopMark({

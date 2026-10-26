@@ -39,7 +39,6 @@ import { useGroupSelection } from '../hooks/useGroupSelection';
 import { useGroupMembersCache } from '../hooks/useGroupMembersCache';
 import { useViewStack } from '../hooks/useViewStack';
 import { useScrollPreservation } from '../hooks/useScrollPreservation';
-import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
 import type { GroupSummary } from '../../shared/types';
 import GroupExportModal from './groups/GroupExportModal';
@@ -62,12 +61,11 @@ interface GroupsTabProps {
   oktaOrigin?: string;
   /** Deep-link to a rule in the Rules tab, from a group's feeding rules. */
   onNavigateToRule?: (ruleId: string) => void;
-  /** Group id to scroll to and highlight when navigated here from the Rules tab. */
+  /** Group id to open in its detail rung, when a group link elsewhere in the panel was followed. */
   selectedGroupId?: string | null;
   /**
-   * Set when the arrival asked for a *rung* rather than a row: the group is pushed
-   * straight to that pane instead of being highlighted in the list. Home's MFA
-   * launcher is the first caller (`'insights'`).
+   * The detail pane the arrival asked for; omitted, the rung opens on its default
+   * pane. Ask's "Full view" is the caller (`'members'`, `'insights'`).
    */
   selectedGroupPane?: GroupDetailTab;
   /**
@@ -76,7 +74,7 @@ interface GroupsTabProps {
    * who hold one attribute value.
    */
   selectedGroupMemberFilter?: MemberFilter;
-  /** Called once the highlighted group has been shown, so the parent can clear it. */
+  /** Called once the requested group's rung has been pushed, so the parent can clear the request. */
   onGroupSelected?: () => void;
   /**
    * Opens the Export tab pre-scoped to a group's members — the detail view's
@@ -130,7 +128,6 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
 
   // Read once here, not inside the deep-link effect below, so that effect's pruned
   // dependency list does not have to grow to consume it.
-  const reducedMotion = useReducedMotion();
 
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportGroups, setExportGroups] = useState<GroupSummary[]>([]);
@@ -265,9 +262,9 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     [captureListScroll, pushView],
   );
 
-  // Deep-link from the Rules tab: when a group id arrives, switch to cached mode,
-  // clear filters/search so it isn't hidden, then scroll to and highlight its row.
-  // A group not in the loaded list triggers a cached load on demand.
+  // Deep-link from anywhere in the panel: when a group id arrives, open that group's
+  // detail rung — at the named pane, or the rung's default. A group not in the loaded
+  // list triggers a cached load on demand, then this effect runs again.
   const navHandledRef = useRef<string | null>(null);
   const navLoadRef = useRef<string | null>(null);
   useEffect(() => {
@@ -290,39 +287,17 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     }
     navHandledRef.current = selectedGroupId;
 
-    // Arrived asking for a rung, not a row: push at that pane and leave the list
-    // alone — nothing below applies, since a hidden list has no row to scroll to.
-    if (selectedGroupPane) {
-      setPanePush({
-        groupId: target.id,
-        pane: selectedGroupPane,
-        memberFilter: selectedGroupMemberFilter,
-      });
-      pushView(target);
-      onGroupSelected?.();
-      return;
-    }
-
-    // The deep-link contract targets a *row*, so pop any pushed detail view first —
-    // otherwise the list is hidden and the scroll-to-row below has nothing to find.
+    // The deep-link contract targets the group's *rung*: pop whatever rung is open
+    // (another group's, say) so the arrival is one level deep, then push.
     nav.reset();
-    setSearchMode('cached');
-    filters.clearFilters();
-    filters.setSearchQuery('');
-
-    const scrollT = setTimeout(() => {
-      // `scroll-behavior: auto !important` (the CSS reduced-motion override)
-      // cannot suppress this JS `behavior` option, so it is gated explicitly.
-      document
-        .querySelector(`[data-group-id="${selectedGroupId}"]`)
-        ?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
-    }, 150);
-    const clearT = setTimeout(() => onGroupSelected?.(), 2500);
-    return () => {
-      clearTimeout(scrollT);
-      clearTimeout(clearT);
-    };
-    // Re-running only on id/groups/loading avoids churn from `filters`' unstable
+    setPanePush(
+      selectedGroupPane
+        ? { groupId: target.id, pane: selectedGroupPane, memberFilter: selectedGroupMemberFilter }
+        : null,
+    );
+    pushView(target);
+    onGroupSelected?.();
+    // Re-running only on id/groups/loading avoids churn from `nav`'s unstable
     // identity while still reacting when a load completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGroupId, selectedGroupPane, selectedGroupMemberFilter, groups, loading]);
@@ -500,7 +475,6 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
             onClearFilters={filters.clearFilters}
             onOpenDetail={handleOpenDetail}
             onAnalyzeSource={handleAnalyzeSource}
-            highlightedGroupId={selectedGroupId ?? undefined}
             scrollRef={listRef}
           />
         </div>

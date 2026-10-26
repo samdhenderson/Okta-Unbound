@@ -19,6 +19,26 @@ const userWithDistinctLogin = {
   profile: { ...activeUser.profile, login: 'jdoe' },
 };
 
+/**
+ * Lifecycle dates counted back from the real clock, not the demo dataset's
+ * fixed anchor, so the relative caption reads the same whenever the story runs.
+ */
+const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+
+/** A member with every lifecycle date Okta returns, last signed in about three months ago. */
+const userWithLifecycle = {
+  ...activeUser,
+  created: daysAgo(900),
+  activated: daysAgo(899),
+  statusChanged: daysAgo(899),
+  lastLogin: daysAgo(95),
+  lastUpdated: daysAgo(40),
+  passwordChanged: daysAgo(200),
+};
+
+/** Okta returned `lastLogin: null`: the member was activated but never signed in. */
+const userNeverSignedIn = { ...userWithLifecycle, lastLogin: null, passwordChanged: null };
+
 const enrolledMfa: MemberMfaResult = {
   userId: activeUser.id,
   factors: [],
@@ -92,7 +112,11 @@ const meta = {
           '**The row carries a selection checkbox**, revealed on hover or keyboard focus and ' +
           'drawn unconditionally while ticked, so a pick cannot fade out as the reader scrolls ' +
           'past it. Its name says who (`Select Ada Lovelace`); omitting `onToggleSelect` ' +
-          'renders no checkbox.',
+          'renders no checkbox.\n\n' +
+          'Under the email the row states the last sign-in ("Last login 3 months ago") or ' +
+          '"Never signed in" when Okta returned `lastLogin: null`; when the field did not load ' +
+          'the caption is omitted. The disclosure lists the lifecycle dates under the same ' +
+          'labels and in the same order as the user page.',
       },
     },
   },
@@ -274,5 +298,46 @@ export const Selected: Story = {
   args: { onToggleSelect: fn(), selected: true },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('checkbox', { name: /^Select / })).toBeChecked();
+  },
+};
+
+/**
+ * The header states the last sign-in, and the disclosure lists every lifecycle
+ * date Okta returned, labelled as on the user page.
+ */
+export const WithLifecycle: Story = {
+  args: { user: userWithLifecycle, expanded: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Last login 3 months ago')).toBeInTheDocument();
+    for (const label of [
+      'Created',
+      'Activated',
+      'Status Changed',
+      'Last Login',
+      'Last Updated',
+      'Password Changed',
+    ]) {
+      await expect(canvas.getByText(label)).toBeInTheDocument();
+    }
+  },
+};
+
+/**
+ * `lastLogin: null` is Okta's answer "never", so the row says so. A date Okta
+ * left unset (here, Password Changed) gets no row rather than a blank one.
+ */
+export const NeverSignedIn: Story = {
+  args: { user: userNeverSignedIn, expanded: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Never signed in')).toBeInTheDocument();
+    await expect(canvas.getByText('Never')).toBeInTheDocument();
+    await expect(canvas.queryByText('Password Changed')).toBeNull();
+  },
+};
+
+/** No `lastLogin` field at all: the caption is omitted, never shown as "never". */
+export const LastLoginNotLoaded: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText(/Last login|Never signed in/)).toBeNull();
   },
 };

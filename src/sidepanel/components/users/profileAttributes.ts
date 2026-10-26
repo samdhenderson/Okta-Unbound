@@ -105,60 +105,88 @@ function displayUserType(value: unknown): string {
   return toDisplay(value);
 }
 
+/** One top-level field before it becomes an {@link AttributeDescriptor}. */
+interface SystemRow {
+  name: string;
+  label: string;
+  value: string;
+  raw: unknown;
+  mono?: boolean;
+}
+
+/** Lift a top-level row into a `system` descriptor. */
+function systemDescriptor(row: SystemRow): AttributeDescriptor {
+  return {
+    key: row.name,
+    name: row.name,
+    label: row.label,
+    kind: 'system',
+    value: row.value,
+    raw: row.raw,
+    isEmpty: row.value === '',
+    ...(row.mono ? { mono: true } : {}),
+  };
+}
+
+/**
+ * The user's lifecycle dates — Created, Activated, Status Changed, Last Login,
+ * Last Updated, Password Changed — in that order, formatted for display.
+ *
+ * Exported so the group member row and the user page list the same dates under
+ * the same labels in the same order. An unset date is kept with `isEmpty: true`
+ * and `value: ''`; `raw` still distinguishes `null` (Okta's "never") from
+ * `undefined` (the field did not arrive).
+ */
+export function lifecycleAttributes(user: OktaUser): AttributeDescriptor[] {
+  const rows: SystemRow[] = [
+    { name: 'created', label: 'Created', value: displayDate(user.created), raw: user.created },
+    {
+      name: 'activated',
+      label: 'Activated',
+      value: displayDate(user.activated),
+      raw: user.activated,
+    },
+    {
+      name: 'statusChanged',
+      label: 'Status Changed',
+      value: displayDate(user.statusChanged),
+      raw: user.statusChanged,
+    },
+    {
+      name: 'lastLogin',
+      label: 'Last Login',
+      value: displayDate(user.lastLogin),
+      raw: user.lastLogin,
+    },
+    {
+      name: 'lastUpdated',
+      label: 'Last Updated',
+      value: displayDate(user.lastUpdated),
+      raw: user.lastUpdated,
+    },
+    {
+      name: 'passwordChanged',
+      label: 'Password Changed',
+      value: displayDate(user.passwordChanged),
+      raw: user.passwordChanged,
+    },
+  ];
+  return rows.map(systemDescriptor);
+}
+
 /** The top-level (non-profile) fields, in the order the inventory lists them. */
 function systemAttributes(user: OktaUser): AttributeDescriptor[] {
   // `type` is not on the `OktaUser` interface — Okta returns it, so read it
   // defensively rather than widening the shared domain type.
   const rawType = (user as OktaUser & { type?: unknown }).type;
 
-  const rows: Array<{ name: string; label: string; value: string; raw: unknown; mono?: boolean }> =
-    [
-      { name: 'id', label: 'User ID', value: toDisplay(user.id), raw: user.id, mono: true },
-      { name: 'status', label: 'Status', value: toDisplay(user.status), raw: user.status },
-      { name: 'type', label: 'Type', value: displayUserType(rawType), raw: rawType },
-      { name: 'created', label: 'Created', value: displayDate(user.created), raw: user.created },
-      {
-        name: 'activated',
-        label: 'Activated',
-        value: displayDate(user.activated),
-        raw: user.activated,
-      },
-      {
-        name: 'statusChanged',
-        label: 'Status Changed',
-        value: displayDate(user.statusChanged),
-        raw: user.statusChanged,
-      },
-      {
-        name: 'lastLogin',
-        label: 'Last Login',
-        value: displayDate(user.lastLogin),
-        raw: user.lastLogin,
-      },
-      {
-        name: 'lastUpdated',
-        label: 'Last Updated',
-        value: displayDate(user.lastUpdated),
-        raw: user.lastUpdated,
-      },
-      {
-        name: 'passwordChanged',
-        label: 'Password Changed',
-        value: displayDate(user.passwordChanged),
-        raw: user.passwordChanged,
-      },
-    ];
+  const identity: SystemRow[] = [
+    { name: 'id', label: 'User ID', value: toDisplay(user.id), raw: user.id, mono: true },
+    { name: 'status', label: 'Status', value: toDisplay(user.status), raw: user.status },
+    { name: 'type', label: 'Type', value: displayUserType(rawType), raw: rawType },
+  ];
 
-  return rows.map((row) => ({
-    key: row.name,
-    name: row.name,
-    label: row.label,
-    kind: 'system' as const,
-    value: row.value,
-    raw: row.raw,
-    isEmpty: row.value === '',
-    ...(row.mono ? { mono: true } : {}),
-  }));
+  return [...identity.map(systemDescriptor), ...lifecycleAttributes(user)];
 }
 
 /** The `{ properties }` map of one schema definition block, or `{}` when absent. */
