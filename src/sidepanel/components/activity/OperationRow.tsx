@@ -47,6 +47,20 @@ export function budgetLabel(operation: PlanSummary): string {
 }
 
 /**
+ * How a paced operation reads: `40/min` while it has headroom, `holding at
+ * 40/min` while a leg sits at its cap. `null` for an unpaced operation. Several
+ * paced legs report the tightest cap, since that is the one the row waits on.
+ */
+export function paceLabel(operation: PlanSummary): string | null {
+  const caps = operation.legs.flatMap((leg) =>
+    leg.maxPerMinute === null ? [] : [leg.maxPerMinute],
+  );
+  if (caps.length === 0) return null;
+  const pace = `${Math.min(...caps)}/min`;
+  return operation.pacedUntil === null ? pace : `holding at ${pace}`;
+}
+
+/**
  * Render one operation's row.
  *
  * @param props - See {@link OperationRowProps}.
@@ -54,6 +68,7 @@ export function budgetLabel(operation: PlanSummary): string {
 const OperationRow: React.FC<OperationRowProps> = ({ operation, onCancel }) => {
   const buckets = operationBuckets(operation);
   const remaining = operation.remaining ?? 0;
+  const pace = paceLabel(operation);
 
   return (
     <div
@@ -65,9 +80,17 @@ const OperationRow: React.FC<OperationRowProps> = ({ operation, onCancel }) => {
         {buckets.length > 0 && (
           <span className="truncate text-neutral-500">{buckets.map(bucketLabel).join(', ')}</span>
         )}
+        {pace !== null && (
+          <span
+            data-testid={`activity-operation-pace-${operation.id}`}
+            className="ml-auto shrink-0 tabular-nums text-neutral-500"
+          >
+            {pace}
+          </span>
+        )}
         <span
           data-testid={`activity-operation-budget-${operation.id}`}
-          className="ml-auto shrink-0 tabular-nums text-neutral-600"
+          className={`${pace === null ? 'ml-auto ' : ''}shrink-0 tabular-nums text-neutral-600`}
         >
           {budgetLabel(operation)}
         </span>

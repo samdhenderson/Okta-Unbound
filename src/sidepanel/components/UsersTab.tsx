@@ -46,6 +46,9 @@
  */
 import React, { useRef, useState } from 'react';
 import AlertMessage from './shared/AlertMessage';
+import ReadFailureAlert from './shared/ReadFailureAlert';
+import { useRefreshSubject } from '../hooks/useRefreshSubject';
+import { useReloadAfterSignIn } from '../hooks/useReloadAfterSignIn';
 import {
   AddToGroupModal,
   UserActionBar,
@@ -127,6 +130,15 @@ const UsersTab: React.FC<UsersTabProps> = ({
     setManageOpen(false);
   }
 
+  // The search rung's answer to the app-level refresh control: re-run the search in
+  // the box. Only while a search is on screen; a detail rung reads its own panes.
+  useRefreshSubject(
+    nav.isRoot && state.searchQuery.trim().length > 0 ? 'the user search' : null,
+    state.retrySearch,
+    isActive,
+  );
+  useReloadAfterSignIn(state.searchFailure, state.retrySearch, isActive && nav.isRoot);
+
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
       {/* One header for the whole tab; its contents swap as views push/pop, so it
@@ -174,7 +186,17 @@ const UsersTab: React.FC<UsersTabProps> = ({
             hasError={Boolean(state.error)}
             alerts={
               /* Search / load failures only; the result banner is above, outside the rung switch. */
-              state.error ? (
+              state.searchFailure && state.searchFailure.code !== 'no-tab' ? (
+                // A failed search states its reason code, never the message that
+                // came with it, which can be Okta's own text.
+                <ReadFailureAlert
+                  subject="The user search did not finish."
+                  failure={state.searchFailure}
+                  onRetry={state.retrySearch}
+                  onDismiss={state.dismissError}
+                  className="animate-rise-in"
+                />
+              ) : state.error ? (
                 <AlertMessage
                   message={{ text: state.error, type: 'danger' }}
                   onDismiss={state.dismissError}
@@ -290,7 +312,7 @@ const UsersTab: React.FC<UsersTabProps> = ({
       />
       <GroupPickerModal
         picker={qualification.groupPicker}
-        title="Check membership"
+        title="Check group"
         hint="Pick a group; every rule feeding it is assessed against this user."
       />
 

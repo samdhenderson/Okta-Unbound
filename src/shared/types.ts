@@ -229,6 +229,13 @@ export interface ApiResponse<T = any> {
   error?: string;
   status?: number;
   headers?: Record<string, string>;
+  /**
+   * On a failure: Okta's `errorCauses[].errorSummary`, validated with zod and
+   * bounded (count and length) by `oktaErrorCauses` at the content-script
+   * boundary. Untrusted text for the screen only — never logged. Absent when
+   * Okta named no cause.
+   */
+  errorCauses?: string[];
 }
 
 /** Minimal group identity extracted from the current Okta page. */
@@ -618,6 +625,11 @@ export interface GroupComparisonResult {
   groups: Array<{ id: string; name: string; memberCount: number }>;
   intersection: string[]; // user IDs in ALL groups
   uniqueMembers: Record<string, string[]>; // groupId -> user IDs only in that group
+  /**
+   * groupId → other groupId → how many members the two share, every ordered pair
+   * present. Set by `compareGroups`; a result without it has no matrix to show.
+   */
+  pairwiseOverlap?: Record<string, Record<string, number>>;
   totalUniqueUsers: number;
 }
 

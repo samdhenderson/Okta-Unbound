@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createLogger } from '../../shared/utils/logger';
 import { useDebouncedValue } from './useDebouncedValue';
 import { useOktaApi } from './useOktaApi';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 import type { GroupSearchResult } from './useAddToGroup';
 
 const log = createLogger('useGroupPicker');
@@ -36,6 +37,10 @@ export interface UseGroupPickerReturn {
   results: GroupSearchResult[];
   isSearching: boolean;
   searchError: string | null;
+  /** Why the last search failed, as a reason code; what the picker renders. */
+  searchFailure: ReadFailure | null;
+  /** Run the query again (the failed search's Retry). */
+  retrySearch: () => void;
   /** Pick a group: closes the modal, clears the query, fires `onPick`. */
   pick: (group: GroupSearchResult) => void;
 }
@@ -53,6 +58,9 @@ export function useGroupPicker({
   const [results, setResults] = useState<GroupSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchFailure, setSearchFailure] = useState<ReadFailure | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+  const retrySearch = useCallback(() => setRetryTick((tick) => tick + 1), []);
   const debouncedQuery = useDebouncedValue(query, 300);
   const { searchGroups } = useOktaApi({ targetTabId });
 
@@ -69,6 +77,7 @@ export function useGroupPicker({
     void (async () => {
       setIsSearching(true);
       setSearchError(null);
+      setSearchFailure(null);
       try {
         const found = await searchGroups(trimmed);
         if (!cancelled) setResults(found);
@@ -77,6 +86,7 @@ export function useGroupPicker({
         if (!cancelled) {
           setResults([]);
           setSearchError('Group search failed.');
+          setSearchFailure(readFailureOf(error));
         }
       } finally {
         if (!cancelled) setIsSearching(false);
@@ -85,12 +95,14 @@ export function useGroupPicker({
     return () => {
       cancelled = true;
     };
-  }, [enabled, isOpen, debouncedQuery, searchGroups]);
+    // `retryTick` re-runs the settled query on Retry, and only then.
+  }, [enabled, isOpen, debouncedQuery, searchGroups, retryTick]);
 
   const reset = useCallback(() => {
     setQuery('');
     setResults([]);
     setSearchError(null);
+    setSearchFailure(null);
   }, []);
 
   const open = useCallback(() => {
@@ -113,5 +125,17 @@ export function useGroupPicker({
     [onPick, reset],
   );
 
-  return { isOpen, open, close, query, setQuery, results, isSearching, searchError, pick };
+  return {
+    isOpen,
+    open,
+    close,
+    query,
+    setQuery,
+    results,
+    isSearching,
+    searchError,
+    searchFailure,
+    retrySearch,
+    pick,
+  };
 }

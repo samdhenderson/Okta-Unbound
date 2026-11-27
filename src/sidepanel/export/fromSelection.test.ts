@@ -18,7 +18,11 @@ import {
   type SelectionOutcome,
 } from './fromSelection';
 import { selectedUsersDescriptor, usersDescriptor } from './descriptors/users';
-import { selectedGroupMembershipsDescriptor } from './descriptors/groupMemberships';
+import {
+  selectedGroupMembershipsDescriptor,
+  selectedGroupMembershipRowsDescriptor,
+  type ExportMembership,
+} from './descriptors/groupMemberships';
 import type { ExportUser } from './columns/userColumns';
 import type { SelectionBasket, SelectionKind } from '@/sidepanel/selection/selectionStore';
 
@@ -155,6 +159,31 @@ describe('collectSelectionRows', () => {
     expect(result.rows.map((r) => r.id)).toEqual(['00uFAKE1', '00uFAKE2']);
     expect(result.duplicates).toBe(1);
     expect(result.requested).toBe(2);
+  });
+
+  it('keeps one row per membership when the rows carry their group', () => {
+    const shared: ExportMembership = { id: '00uFAKE1', groupId: '', groupName: '' };
+    const result = collectSelectionRows<ExportMembership>(selectedGroupMembershipRowsDescriptor, [
+      { status: 'rows', ref: { kind: 'group', id: 'g1', name: 'G1', pickedAt: 0 }, rows: [shared] },
+      { status: 'rows', ref: { kind: 'group', id: 'g2', name: 'G2', pickedAt: 1 }, rows: [shared] },
+    ]);
+
+    expect(result.rows.map((r) => [r.groupId, r.groupName, r.id])).toEqual([
+      ['g1', 'G1', '00uFAKE1'],
+      ['g2', 'G2', '00uFAKE1'],
+    ]);
+    expect(result.duplicates).toBe(0);
+  });
+
+  it('still collapses the same membership read twice', () => {
+    const member: ExportMembership = { id: '00uFAKE1', groupId: '', groupName: '' };
+    const g1 = { kind: 'group' as const, id: 'g1', name: 'G1', pickedAt: 0 };
+    const result = collectSelectionRows<ExportMembership>(selectedGroupMembershipRowsDescriptor, [
+      { status: 'rows', ref: g1, rows: [member, member] },
+    ]);
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.duplicates).toBe(1);
   });
 
   it('keeps an empty list walk as a resolved tick, not a missing one', () => {

@@ -1,14 +1,24 @@
 /**
  * @module sidepanel/components/AppsTab
- * @description Applications tab shell: a READ-ONLY inventory of the org's Okta apps.
+ * @description Applications tab shell: a READ-ONLY inventory of the org's Okta
+ * apps, and each app's detail rung.
  *
  * A thin coordinator that owns only shell state (search text, status and
  * group-push buckets, sort, whether the filter panel is disclosed, and the error
  * banner) and composes {@link useAppsData}
  * with the presentational {@link AppsToolbar}, {@link AppsFilterPanel} and
  * {@link AppsListPanel}. There are
- * no writes anywhere in this tab — every operation it reaches for is a read
- * (`getAppAssignmentCounts`); the inventory itself comes from the org snapshot.
+ * no writes anywhere in this tab — every operation it reaches for is a read; the
+ * inventory itself comes from the org snapshot.
+ *
+ * ## Sub-navigation
+ *
+ * A {@link sidepanel/hooks/useViewStack.useViewStack} stack whose one pushed view
+ * is {@link AppDetailView}, exactly as the Groups tab does it: the list is hidden,
+ * never unmounted, so its search, filters and selection survive the round trip,
+ * and one `PageHeader` stays mounted and swaps its contents. The rung's reads are
+ * held here ({@link useAppRung}) because the header's facts — the group and
+ * individual-assignment counts, the certificate — come from them.
  *
  * ## Selection
  *
@@ -18,12 +28,15 @@
  * basket's cap) through this tab's existing `error` banner — the same channel a
  * load failure already uses — rather than a second, purpose-built notice.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertMessage, PageHeader } from './shared';
+import React, { useCallback, useMemo, useState } from 'react';
+import { AlertMessage, PageHeader, ReadFailureAlert } from './shared';
+import type { ReadFailure } from '../../shared/readFailure';
 import AppsToolbar from './apps/AppsToolbar';
 import AppsFilterPanel, { countDisclosedAppAxes } from './apps/AppsFilterPanel';
 import AppsListPanel from './apps/AppsListPanel';
 import AppsListActionBar from './apps/AppsListActionBar';
+import AppDetailView from './apps/detail/AppDetailView';
+import { useAppRung } from './apps/detail/useAppRung';
 import {
   appDisplayLabel,
   computeActiveAppFilterCount,
@@ -36,6 +49,7 @@ import { useOktaApi } from '../hooks/useOktaApi';
 import type { OperationResult } from '../hooks/useOktaApi/types';
 import { useAppsData } from '../hooks/useAppsData';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
+import { useReloadAfterSignIn } from '../hooks/useReloadAfterSignIn';
 import { useOrgSnapshot } from '../cache/useOrgSnapshot';
 import { splitShardedId } from '../../shared/snapshot/types';
 import { useRungSelection } from '../selection/useRungSelection';
@@ -53,13 +67,19 @@ export interface AppsTabProps {
    */
   isActive?: boolean;
   /**
-   * A single app to arrive at, deep-linked from elsewhere in the panel. This tab has
-   * no detail rung, so arriving at an app means arriving with the list filtered to
-   * it. Applied once, then cleared via {@link AppsTabProps.onAppSelected}.
+   * A single app to arrive at, deep-linked from elsewhere in the panel: its detail
+   * rung opens, one level deep. Applied once, then cleared via
+   * {@link AppsTabProps.onAppSelected}.
    */
   selectedAppId?: string | null;
   /** Invoked once {@link AppsTabProps.selectedAppId} has been applied. */
   onAppSelected?: () => void;
+  /**
+   * The panel's one scroller (`App`'s content region). The list scrolls it, so
+   * the offset that has to survive a push into an app's rung lives here. A
+   * no-op when omitted.
+   */
+  scrollRootRef?: React.RefObject<HTMLElement | null>;
 }
 
 /**
@@ -73,6 +93,7 @@ const AppsTab: React.FC<AppsTabProps> = ({
   isActive = true,
   selectedAppId,
   onAppSelected,
+  scrollRootRef,
 }) => {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -94,8 +115,10 @@ const AppsTab: React.FC<AppsTabProps> = ({
   const handleError = useCallback((message: string) => {
     setError(message || null);
   }, []);
+  // Dismissing hides this failure only; the next failed load is a new object and shows.
+  const [dismissedFailure, setDismissedFailure] = useState<ReadFailure | null>(null);
 
-  const { apps, isLoading, loadApps } = useAppsData({
+  const { apps, isLoading, loadApps, loadFailure } = useAppsData({
     onError: handleError,
     targetTabId,
     oktaOrigin,
@@ -146,7 +169,7 @@ const AppsTab: React.FC<AppsTabProps> = ({
     narrowing the list is how the reader says who they mean.
   */
   const selection = useRungSelection('app', apps, appDisplayLabel);
-  const { replaceSelection } = selection;
+  const { selectShown, deselectShown } = selection;
 
   /*
     Evidence, not arithmetic: the basket spans screens, so a partition the same
@@ -155,46 +178,35 @@ const AppsTab: React.FC<AppsTabProps> = ({
   */
   const allFilteredSelected =
     filteredApps.length > 0 && filteredApps.every((app) => selection.selectedIds.has(app.id));
+  const anyShownSelected = filteredApps.some((app) => selection.selectedIds.has(app.id));
 
-  const handleSelectAll = useCallback(() => {
+  const handleSelectShown = useCallback(() => {
     // The basket refuses a batch that would cross its cap rather than
     // truncating it, so the count can never quietly under-report what was
     // banked — this is the one caller that must not drop the outcome.
-    const outcome = replaceSelection(filteredApps.map((app) => app.id));
+    const outcome = selectShown(filteredApps.map((app) => app.id));
     if (outcome.refused > 0) {
       setError(
         `Selecting ${outcome.refused} apps would take the selection past its limit, so nothing changed. Narrow the filters and try again.`,
       );
     }
-  }, [replaceSelection, filteredApps]);
+  }, [selectShown, filteredApps]);
 
-  // Arriving at one app: filter the inventory down to it, clearing the other axes.
-  // Keyed on the app's *label*, not its id, so the filter the reader lands on is one
-  // they can widen by pressing backspace. An id the inventory does not contain leaves
-  // the list alone rather than filtering it to empty — the snapshot may still be
-  // walking, so an absence here is not evidence the app does not exist.
-  const selectedAppHandledRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!selectedAppId) {
-      selectedAppHandledRef.current = null;
-      return;
-    }
-    if (selectedAppHandledRef.current === selectedAppId) return;
-    const match = apps.find((app) => app.id === selectedAppId);
-    // Not yet loaded: wait rather than consuming the request against an empty
-    // inventory. `useAppsData` fills in on activation and this effect re-runs.
-    if (!match) {
-      if (apps.length === 0) return;
-      selectedAppHandledRef.current = selectedAppId;
-      onAppSelected?.();
-      return;
-    }
-    selectedAppHandledRef.current = selectedAppId;
-    setSearchQuery(match.label || match.name || match.id);
-    setStatusFilter('');
-    setGroupsFilter('');
-    onAppSelected?.();
-  }, [selectedAppId, apps, onAppSelected]);
+  const handleDeselectShown = useCallback(() => {
+    deselectShown(filteredApps.map((app) => app.id));
+  }, [deselectShown, filteredApps]);
+
+  // Sub-navigation, the rung's reads and the one-shot deep link (`useAppRung`).
+  const { nav, detailViewRef, detailApp, detail, openDetail } = useAppRung({
+    apps,
+    oktaOrigin,
+    targetTabId,
+    isActive,
+    api,
+    scrollRootRef,
+    selectedAppId,
+    onAppSelected,
+  });
 
   const handleToggleSort = useCallback((field: AppSortField) => {
     setSortBy((prev) => {
@@ -221,21 +233,38 @@ const AppsTab: React.FC<AppsTabProps> = ({
   // The rung's answer to the app-level refresh control. Gated on `isActive` like
   // every other fetch here: a hidden tab must not own the refresh.
   useRefreshSubject('the apps list', reloadApps, isActive);
+  useReloadAfterSignIn(loadFailure, reloadApps, isActive);
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
+      {/* One header for the whole tab; its contents swap as the rung is pushed and
+          popped. On the rung it states the app's facts from one `appIdentity()`
+          descriptor, which also feeds the address bar the name, id and link. */}
       <PageHeader
-        title="Applications"
-        subtitle="Browse the org's application inventory (read-only)"
+        title={detail.identity ? detail.identity.name : 'Applications'}
+        subtitle={
+          detail.identity ? undefined : "Browse the org's application inventory (read-only)"
+        }
+        onBack={detailApp ? nav.pop : undefined}
+        sticky={isActive}
         tabId="apps"
         isActive={isActive}
+        descriptor={detail.identity}
+        trail={detailApp ? nav.trail : undefined}
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
         {/* No fixed-height scroll box: the list scrolls the page, as the Groups,
             Rules and Policies lists do, so the rows take the whole rung rather
-            than a viewport-derived slice of it. */}
-        <div className="flex flex-col gap-(--sp-rung)">
+            than a viewport-derived slice of it. Hidden, never unmounted, while a
+            rung is pushed. */}
+        <div
+          className={
+            nav.isRoot
+              ? `flex flex-col gap-(--sp-rung) ${nav.transition === 'pop' ? 'animate-pop-in' : ''}`
+              : 'hidden'
+          }
+        >
           <div className="space-y-(--sp-toolbar)">
             {/* The rung's strip: no page verbs (the tab is read-only — see the
                 strip's own enumeration) and no selection register (the
@@ -275,7 +304,17 @@ const AppsTab: React.FC<AppsTabProps> = ({
               />
             )}
 
-            {error && (
+            {loadFailure && loadFailure !== dismissedFailure && (
+              <ReadFailureAlert
+                subject="The apps did not load."
+                failure={loadFailure}
+                onRetry={reloadApps}
+                onDismiss={() => setDismissedFailure(loadFailure)}
+              />
+            )}
+            {/* A failed load renders above from its reason code; the message that came
+                 with it can be Okta's own text, so it is not shown beside it. */}
+            {error && !loadFailure && (
               <AlertMessage
                 message={{ text: error, type: 'danger' }}
                 onDismiss={() => setError(null)}
@@ -294,17 +333,37 @@ const AppsTab: React.FC<AppsTabProps> = ({
             hasSearchQuery={searchQuery.trim().length > 0}
             onClearFilters={handleClearFilters}
             onReload={reloadApps}
-            oktaOrigin={oktaOrigin}
-            fetchAssignmentCounts={api.getAppAssignmentCounts}
             selectedIds={selection.selectedIds}
             onToggleSelect={selection.toggleSelect}
+            onOpenDetail={openDetail}
             selection={{
               allFilteredSelected,
-              onSelectAll: handleSelectAll,
-              onDeselectAll: selection.deselectAll,
+              anyShownSelected,
+              onSelectShown: handleSelectShown,
+              onDeselectShown: handleDeselectShown,
             }}
           />
         </div>
+
+        {/* The pushed rung — a sibling of the list, never a replacement for it. */}
+        {detailApp && (
+          <div
+            ref={detailViewRef}
+            tabIndex={-1}
+            className={`focus:outline-none ${
+              nav.transition === 'pop' ? 'animate-pop-in' : 'animate-push-in'
+            }`}
+          >
+            <AppDetailView
+              app={detailApp}
+              detail={detail}
+              targetTabId={targetTabId}
+              oktaOrigin={oktaOrigin}
+              isActive={isActive}
+              api={api}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

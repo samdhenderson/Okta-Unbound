@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import type { ReadFailure } from '../../../shared/readFailure';
 import { createQualificationSubjectOperations } from './qualificationSubject';
 import { makeFakeCore } from '@/test/factories/coreApi';
 import type { OktaUser } from '../../../shared/types';
@@ -82,16 +83,25 @@ describe('loadQualificationSubject', () => {
 
     const result = await createQualificationSubjectOperations(
       core,
-      vi.fn().mockResolvedValue(null),
+      vi.fn(async (_userId: string, options?: { onFailure?: (f: ReadFailure) => void }) => {
+        options?.onFailure?.({ code: 'forbidden' });
+        return null;
+      }),
     ).loadQualificationSubject(USER_ID);
 
-    expect(result).toEqual({ ok: false, reason: 'user-not-found' });
+    expect(result).toEqual({
+      ok: false,
+      reason: 'user-not-found',
+      failure: { code: 'forbidden' },
+    });
     expect(makeApiRequest).not.toHaveBeenCalled();
   });
 
   it('reports groups-failed without leaking the user', async () => {
     const { withPlan } = planSpy();
-    const makeApiRequest = vi.fn().mockResolvedValue({ success: false, error: 'boom' });
+    const makeApiRequest = vi
+      .fn()
+      .mockResolvedValue({ success: false, status: 503, error: 'boom' });
     const core = makeFakeCore({ withPlan, makeApiRequest });
 
     const result = await createQualificationSubjectOperations(
@@ -99,6 +109,10 @@ describe('loadQualificationSubject', () => {
       vi.fn().mockResolvedValue(user),
     ).loadQualificationSubject(USER_ID);
 
-    expect(result).toEqual({ ok: false, reason: 'groups-failed' });
+    expect(result).toEqual({
+      ok: false,
+      reason: 'groups-failed',
+      failure: { code: 'server', status: 503 },
+    });
   });
 });

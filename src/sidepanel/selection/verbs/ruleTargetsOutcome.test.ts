@@ -43,11 +43,11 @@ describe('describeTargetWrite', () => {
     );
     expect(described.lines).toEqual([
       '1 group added: Bravo.',
-      'Paused for 4 seconds; the rule is Active again.',
+      'Inactive for 4 seconds; the rule is Active again.',
     ]);
   });
 
-  it('names a pause Okta refused, quoting its reason, and that nothing was sent', () => {
+  it('names a pause Okta refused, without quoting Okta’s text, and that nothing was sent', () => {
     const described = describeTargetWrite(
       ran({
         steps: [
@@ -60,13 +60,15 @@ describe('describeTargetWrite', () => {
       input,
     );
     expect(described.summary).toBe(
-      'Nothing changed. Okta didn’t pause the rule, so its target groups were not sent.',
+      'Nothing changed. Okta didn’t deactivate the rule, so its target groups were not sent.',
     );
-    expect(described.lines).toEqual(['Okta’s reason: “Rule is locked”']);
+    // Inverted: Okta's own error text no longer reaches the screen (it can quote
+    // tenant data); the summary states the outcome.
+    expect(described.lines).toEqual([]);
     expect(described.followUps).toEqual(['back-to-edit']);
   });
 
-  it('offers Resume rule after a pause Okta did not confirm', () => {
+  it('offers Activate rule after a pause Okta did not confirm', () => {
     const described = describeTargetWrite(
       ran({
         steps: [

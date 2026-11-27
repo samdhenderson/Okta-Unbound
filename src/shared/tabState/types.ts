@@ -30,9 +30,18 @@ export interface BaseTabState {
 /** Persisted state for the Rules tab (search, filter, sort, and cached rules). */
 export interface RulesTabState extends BaseTabState {
   searchQuery: string;
-  // Mirrors `RulesFilterType` in the side panel — duplicated rather than imported
-  // because `src/shared/` must not depend on `src/sidepanel/`.
-  activeFilter: 'all' | 'active' | 'paused' | 'conflicts' | 'current-group';
+  // These two mirror `RuleStatusFilter` / `RuleShowFilter` in the side panel —
+  // duplicated rather than imported because `src/shared/` must not depend on
+  // `src/sidepanel/`.
+  /** The list's `Status` axis. */
+  statusFilter: 'all' | 'active' | 'inactive' | 'broken';
+  /** The list's `Show` axis. */
+  showFilter: 'all' | 'conflicts' | 'current-group';
+  /**
+   * The single chip a state saved before the two-axis panel holds. Read once by
+   * `restoreRuleFilters`, never written.
+   */
+  activeFilter?: string;
   sortMode: RuleSortMode;
   cachedRules: FormattedRule[] | null;
   cachedStats: RuleStats | null;

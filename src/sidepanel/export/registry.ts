@@ -69,3 +69,58 @@ export function listDescriptors(
     .filter((descriptor) => isExportAvailable(descriptor, basket))
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
+
+/**
+ * The hub section a descriptor belongs to. Decided by structure, never by name,
+ * so renaming a report cannot move it:
+ *
+ * - `selection` — `context.kind === 'from-selection'`: the ticked entities.
+ * - `report` — `source.kind === 'snapshot'`: a finding joined out of the snapshot.
+ * - `one-entity` — `context.kind === 'search-to-select'`: rows inside one group or app.
+ * - `whole-org` — everything else: a whole-org list endpoint.
+ */
+export type ExportHubSection = 'selection' | 'whole-org' | 'one-entity' | 'report';
+
+/** The hub's sections, in display order. */
+const HUB_SECTION_ORDER: readonly ExportHubSection[] = [
+  'selection',
+  'whole-org',
+  'one-entity',
+  'report',
+];
+
+/**
+ * Which hub section a descriptor is listed under.
+ *
+ * @param descriptor - Any registered descriptor.
+ */
+export function hubSectionOf(descriptor: EntityExport): ExportHubSection {
+  if (descriptor.context.kind === 'from-selection') return 'selection';
+  if (descriptor.source?.kind === 'snapshot') return 'report';
+  if (descriptor.context.kind === 'search-to-select') return 'one-entity';
+  return 'whole-org';
+}
+
+/** One hub section and the descriptors listed under it. */
+export interface ExportHubGroup {
+  /** Which section this is. */
+  section: ExportHubSection;
+  /** Its descriptors, in display-name order. */
+  descriptors: EntityExport[];
+}
+
+/**
+ * Group an already-listed descriptor set into hub sections, in display order
+ * (selection, whole org, one entity, reports). A section with nothing in it is
+ * omitted, so `selection` appears only while the basket feeds a selection
+ * export. Order within a section is the input order — display name, from
+ * {@link listDescriptors}.
+ *
+ * @param descriptors - The output of {@link listDescriptors}.
+ */
+export function groupDescriptors(descriptors: readonly EntityExport[]): ExportHubGroup[] {
+  return HUB_SECTION_ORDER.map((section) => ({
+    section,
+    descriptors: descriptors.filter((descriptor) => hubSectionOf(descriptor) === section),
+  })).filter((group) => group.descriptors.length > 0);
+}

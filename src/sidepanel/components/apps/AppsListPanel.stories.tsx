@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import AppsListPanel from './AppsListPanel';
 import type { OktaAppListItem } from '../../../shared/schemas/okta';
 
@@ -60,10 +60,7 @@ const meta = {
     },
     onClearFilters: { description: 'Clears the search and status filters.' },
     onReload: { description: 'Reloads the inventory.' },
-    oktaOrigin: { description: 'Okta origin passed to each row for its deep link.' },
-    fetchAssignmentCounts: {
-      description: "Loads a single app's assignment counts, lazily, once its row is expanded.",
-    },
+    onOpenDetail: { description: "Open one app's detail rung — a row's one action." },
     selectedIds: { description: "Every basket id of kind 'app', including ones ticked elsewhere." },
     onToggleSelect: { description: "Tick or untick one row's app." },
   },
@@ -77,8 +74,7 @@ const meta = {
     totalCount: 3,
     onClearFilters: fn(),
     onReload: fn(),
-    oktaOrigin: 'https://example.okta.com',
-    fetchAssignmentCounts: fn(async () => ({ users: 128, groups: 4 })),
+    onOpenDetail: fn(),
     selectedIds: new Set<string>(),
     onToggleSelect: fn(),
   },
@@ -90,16 +86,17 @@ type Story = StoryObj<typeof meta>;
 /** Three applications spanning the active/inactive and SAML/bookmark axes. */
 export const Default: Story = {};
 
-/** Assignment counts arrive only once a row is expanded — never on the list render. */
-export const ExpandingARowFetchesCounts: Story = {
-  play: async ({ canvasElement }) => {
+/**
+ * A row opens its app (ADR-0024); the list reads nothing per row. Retargeted from
+ * "expanding a row fetches counts": the counts are the app rung's header facts.
+ */
+export const OpeningARow: Story = {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByText('128 users')).not.toBeInTheDocument();
-
-    await userEvent.click(canvas.getByRole('button', { name: 'Expand Salesforce' }));
-
-    await expect(canvas.getByRole('button', { name: 'Collapse Salesforce' })).toBeInTheDocument();
-    await waitFor(() => expect(canvas.getByText('128 users')).toBeInTheDocument());
+    await expect(canvas.queryByRole('button', { name: 'Expand Salesforce' })).toBeNull();
+    const [first] = canvas.getAllByRole('button', { name: 'View app details' });
+    await userEvent.click(first);
+    await expect(args.onOpenDetail).toHaveBeenCalledWith(sampleApps[0]);
   },
 };
 

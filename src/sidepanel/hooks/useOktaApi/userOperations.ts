@@ -22,6 +22,16 @@ import { createLogger } from '../../../shared/utils/logger';
 
 const log = createLogger('useOktaApi');
 
+/**
+ * The outcome of a user lifecycle call. `error` can be Okta's own text, so no
+ * surface renders it; `status` is the evidence a reason code is derived from.
+ */
+export interface LifecycleResult {
+  success: boolean;
+  error?: string;
+  status?: number;
+}
+
 /** One app assignment as {@link createUserOperations.getUserApps} reports it. */
 export interface UserAppAssignment {
   /** Okta app id. */
@@ -447,10 +457,10 @@ export function createUserOperations(coreApi: CoreApi) {
    * Suspend an active user, preventing them from signing in.
    *
    * @param userId - User to suspend.
-   * @returns `{ success, error? }`.
+   * @returns `{ success, error?, status? }`; a surface states `status`, never `error`.
    * @remarks Only valid for users in `ACTIVE` status.
    */
-  const suspendUser = async (userId: string): Promise<{ success: boolean; error?: string }> => {
+  const suspendUser = async (userId: string): Promise<LifecycleResult> => {
     const result = await coreApi.makeApiRequest(
       `/api/v1/users/${encodeURIComponent(userId)}/lifecycle/suspend`,
       {
@@ -458,17 +468,19 @@ export function createUserOperations(coreApi: CoreApi) {
         reason: 'Suspend user',
       },
     );
-    return result.success ? { success: true } : { success: false, error: result.error };
+    return result.success
+      ? { success: true }
+      : { success: false, error: result.error, status: result.status };
   };
 
   /**
    * Unsuspend a suspended user, restoring their ability to sign in.
    *
    * @param userId - User to unsuspend.
-   * @returns `{ success, error? }`.
+   * @returns `{ success, error?, status? }`; a surface states `status`, never `error`.
    * @remarks Only valid for users in `SUSPENDED` status.
    */
-  const unsuspendUser = async (userId: string): Promise<{ success: boolean; error?: string }> => {
+  const unsuspendUser = async (userId: string): Promise<LifecycleResult> => {
     const result = await coreApi.makeApiRequest(
       `/api/v1/users/${encodeURIComponent(userId)}/lifecycle/unsuspend`,
       {
@@ -476,23 +488,27 @@ export function createUserOperations(coreApi: CoreApi) {
         reason: 'Unsuspend user',
       },
     );
-    return result.success ? { success: true } : { success: false, error: result.error };
+    return result.success
+      ? { success: true }
+      : { success: false, error: result.error, status: result.status };
   };
 
   /**
    * Trigger a password-reset email for the user.
    *
    * @param userId - User to send the reset link to.
-   * @returns `{ success, error? }`.
+   * @returns `{ success, error?, status? }`; a surface states `status`, never `error`.
    * @remarks Sends an email with a one-time reset link (`sendEmail=true`). Valid
    * for `ACTIVE` and `RECOVERY` status users.
    */
-  const resetPassword = async (userId: string): Promise<{ success: boolean; error?: string }> => {
+  const resetPassword = async (userId: string): Promise<LifecycleResult> => {
     const result = await coreApi.makeApiRequest(
       `/api/v1/users/${encodeURIComponent(userId)}/lifecycle/reset_password?sendEmail=true`,
       { method: 'POST', reason: 'Reset user password' },
     );
-    return result.success ? { success: true } : { success: false, error: result.error };
+    return result.success
+      ? { success: true }
+      : { success: false, error: result.error, status: result.status };
   };
 
   return {

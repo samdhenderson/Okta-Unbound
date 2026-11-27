@@ -1017,15 +1017,15 @@ describe('expressionText (D-055 / D-066)', () => {
 });
 
 // The status mark is an exhaustive map over Okta's three-state
-// `GroupRuleStatus`: a broken rule and a paused rule are different facts and
+// `GroupRuleStatus`: a broken rule and an inactive rule are different facts and
 // must not share a mark.
 describe('ruleStatusBadge (D-085)', () => {
   it('marks an ACTIVE rule as in force', () => {
-    expect(ruleStatusBadge('ACTIVE')).toMatchObject({ text: 'ACTIVE', variant: 'success' });
+    expect(ruleStatusBadge('ACTIVE')).toMatchObject({ text: 'Active', variant: 'success' });
   });
 
-  it('marks an INACTIVE rule neutrally — a pause is not a failure', () => {
-    expect(ruleStatusBadge('INACTIVE')).toMatchObject({ text: 'INACTIVE', variant: 'neutral' });
+  it('marks an INACTIVE rule neutrally, as Inactive — a deactivation is not a failure', () => {
+    expect(ruleStatusBadge('INACTIVE')).toMatchObject({ text: 'Inactive', variant: 'neutral' });
   });
 
   it('marks an INVALID rule as Broken, in danger', () => {

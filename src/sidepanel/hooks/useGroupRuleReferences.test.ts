@@ -5,7 +5,7 @@
  * leaving and returning to the rung free. `reload` is how the app-level refresh control
  * bypasses exactly that latch.
  *
- * `ensureGroupRulesLoaded` is mocked at the `useOktaApi` boundary: what is
+ * `getOrgGroupRules` is mocked at the `useOktaApi` boundary: what is
  * pinned here is the hook's re-run contract, not the org-wide rules walk behind
  * it (which `groupDiscovery.test.ts` already covers).
  *
@@ -13,13 +13,14 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { OktaRequestError } from '../../shared/scheduler/requestResult';
 import { useGroupRuleReferences } from './useGroupRuleReferences';
 import type { FormattedRule } from '../../shared/types';
 
-const ensureGroupRulesLoaded = vi.fn<() => Promise<FormattedRule[] | null>>();
+const getOrgGroupRules = vi.fn<() => Promise<FormattedRule[]>>();
 
 vi.mock('./useOktaApi', () => ({
-  useOktaApi: () => ({ ensureGroupRulesLoaded }),
+  useOktaApi: () => ({ getOrgGroupRules }),
 }));
 
 const GROUP_ID = '00gFAKEGROUP1';
@@ -41,13 +42,13 @@ function referencingRule(id: string, name: string): FormattedRule {
 }
 
 beforeEach(() => {
-  ensureGroupRulesLoaded.mockReset();
+  getOrgGroupRules.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 describe('useGroupRuleReferences', () => {
   it('resolves the rules that consult the group by id', async () => {
-    ensureGroupRulesLoaded.mockResolvedValue([referencingRule('0prFAKERULE1', 'Contractors')]);
+    getOrgGroupRules.mockResolvedValue([referencingRule('0prFAKERULE1', 'Contractors')]);
 
     const { result } = renderHook(() => useGroupRuleReferences(GROUP_ID, TAB_ID));
 
@@ -57,30 +58,30 @@ describe('useGroupRuleReferences', () => {
 
   describe('reload', () => {
     it('re-runs the resolution and republishes the new answer', async () => {
-      ensureGroupRulesLoaded.mockResolvedValue([referencingRule('0prFAKERULE1', 'Contractors')]);
+      getOrgGroupRules.mockResolvedValue([referencingRule('0prFAKERULE1', 'Contractors')]);
 
       const { result } = renderHook(() => useGroupRuleReferences(GROUP_ID, TAB_ID));
       await waitFor(() => expect(result.current.status).toBe('done'));
-      expect(ensureGroupRulesLoaded).toHaveBeenCalledTimes(1);
+      expect(getOrgGroupRules).toHaveBeenCalledTimes(1);
 
-      ensureGroupRulesLoaded.mockResolvedValue([
+      getOrgGroupRules.mockResolvedValue([
         referencingRule('0prFAKERULE1', 'Contractors'),
         referencingRule('0prFAKERULE2', 'Interns'),
       ]);
       act(() => result.current.reload());
 
       await waitFor(() => expect(result.current.rules).toHaveLength(2));
-      expect(ensureGroupRulesLoaded).toHaveBeenCalledTimes(2);
+      expect(getOrgGroupRules).toHaveBeenCalledTimes(2);
       expect(result.current.status).toBe('done');
     });
 
     it('returns to the loading status while the re-read is in flight', async () => {
-      ensureGroupRulesLoaded.mockResolvedValue([]);
+      getOrgGroupRules.mockResolvedValue([]);
       const { result } = renderHook(() => useGroupRuleReferences(GROUP_ID, TAB_ID));
       await waitFor(() => expect(result.current.status).toBe('done'));
 
       let release: () => void = () => {};
-      ensureGroupRulesLoaded.mockReturnValue(
+      getOrgGroupRules.mockReturnValue(
         new Promise((resolve) => {
           release = () => resolve([]);
         }),
@@ -93,17 +94,17 @@ describe('useGroupRuleReferences', () => {
     });
 
     it('clears a previous error rather than leaving it beside a fresh result', async () => {
-      ensureGroupRulesLoaded.mockRejectedValueOnce(new Error('Rate limited'));
+      getOrgGroupRules.mockRejectedValueOnce(new OktaRequestError(429, 'Rate limited'));
 
       const { result } = renderHook(() => useGroupRuleReferences(GROUP_ID, TAB_ID));
       await waitFor(() => expect(result.current.status).toBe('error'));
-      expect(result.current.error).toBe('Rate limited');
+      expect(result.current.failure).toEqual({ code: 'rate-limited' });
 
-      ensureGroupRulesLoaded.mockResolvedValue([]);
+      getOrgGroupRules.mockResolvedValue([]);
       act(() => result.current.reload());
 
       await waitFor(() => expect(result.current.status).toBe('done'));
-      expect(result.current.error).toBeNull();
+      expect(result.current.failure).toBeNull();
     });
   });
 });

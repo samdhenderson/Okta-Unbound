@@ -25,6 +25,9 @@ import type { AlertMessageData } from '../components/shared/AlertMessage';
 import { logAction } from '../../shared/undoManager';
 import { auditStore } from '../../shared/storage/auditStore';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOfStatus } from '../../shared/readFailure';
+import { MISS_CSV, missReasonOfResult } from '../selection/verbs/misses';
+import { readFailureText } from '../components/shared/readFailureText';
 import { useOktaApi } from './useOktaApi';
 import { useActorNotice } from './useActorNotice';
 
@@ -165,7 +168,17 @@ export function useRuleLifecycle({
           // Reload rules to get updated status
           await reload();
         } else {
-          onError(response.error || cfg.failMessage);
+          // A rejection is worded from its status, never `response.error`, which
+          // can be Okta's text. An unconfirmed write's `error` is the app's own line.
+          onError(
+            response.kind === 'failed'
+              ? `${cfg.failMessage}. ${readFailureText(
+                  response.status === undefined
+                    ? { code: 'unreported' }
+                    : readFailureOfStatus(response.status),
+                )}`
+              : response.error,
+          );
 
           // Log the miss to the audit trail: `failed` when Okta said no,
           // `partial` when the outcome was never confirmed.
@@ -184,7 +197,14 @@ export function useRuleLifecycle({
               usersFailed: 0,
               apiRequestCount: 1,
               durationMs: Date.now() - startTime,
-              errorMessages: [response.error || 'Unknown error'],
+              // The outcome as a code, never Okta's text.
+              errorMessages: [
+                response.kind === 'failed' && response.status !== undefined
+                  ? MISS_CSV[missReasonOfResult({ success: false, status: response.status })]
+                  : response.kind === 'failed'
+                    ? MISS_CSV['okta-error']
+                    : MISS_CSV['no-answer'],
+              ],
             },
           };
           auditStore.logOperation(auditEntry).catch(() => {
@@ -193,9 +213,9 @@ export function useRuleLifecycle({
           });
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        onError(message || cfg.failMessage);
-        // Throws: the rule write's scheduler path; its message can be Okta's errorSummary (the onError line above still shows it). Fixed string only (D-187).
+        // Throws: the rule write's scheduler path; its message can be Okta's
+        // errorSummary, so neither the banner nor the audit entry carries it.
+        onError(cfg.failMessage);
         log.error(cfg.errorLog);
 
         // Log error to audit trail
@@ -217,7 +237,7 @@ export function useRuleLifecycle({
             usersFailed: 0,
             apiRequestCount: 1,
             durationMs: Date.now() - startTime,
-            errorMessages: [message || 'Unknown error'],
+            errorMessages: [MISS_CSV['no-answer']],
           },
         };
         auditStore.logOperation(auditEntry).catch(() => {

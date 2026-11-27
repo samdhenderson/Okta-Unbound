@@ -6,9 +6,11 @@
  * policy attached to an app. Read-only: nothing here mutates a policy, a rule,
  * or an app.
  *
- * @remarks The reads never throw. `getPolicyRules` degrades to `[]` and
- * `getAppAccessPolicyId` to `null`, because policy endpoints are commonly
- * forbidden for non-super-admins and one failure must not break the panel.
+ * @remarks `getAppAccessPolicyId` never throws: it degrades to `null`, because
+ * policy endpoints are commonly forbidden for non-super-admins and one failure
+ * must not break the panel. `getPolicyRules` throws with the failing status,
+ * because its one caller shows the rules and a 403 rendered as "no rules" is a
+ * false claim (`docs/claims.md`).
  *
  * `listPolicies` is the exception, and deliberately so: collapsing it to `[]`
  * left every caller unable to tell an org with no policies from a role that
@@ -29,6 +31,7 @@ import {
 } from '@/shared/schemas/okta';
 import { fetchAllPages, PaginatedFetchError, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
 import { createLogger } from '@/shared/utils/logger';
+import { failedRequestError, readFailureOf, type ReadFailure } from '@/shared/readFailure';
 
 const log = createLogger('policyOperations');
 
@@ -58,7 +61,13 @@ export type OktaPolicyType = (typeof OKTA_POLICY_TYPES)[number];
 export type PolicyListResult =
   | { readonly outcome: 'listed'; readonly policies: OktaPolicyListItem[] }
   | { readonly outcome: 'forbidden' }
-  | { readonly outcome: 'failed'; readonly message: string };
+  | {
+      readonly outcome: 'failed';
+      /** Log text; may be Okta's own words, so no surface renders it. */
+      readonly message: string;
+      /** Why, as a reason code (`shared/readFailure`): what a surface renders. */
+      readonly failure: ReadFailure;
+    };
 
 /**
  * HTTP status Okta answers with when the signed-in admin role may not read
@@ -187,6 +196,7 @@ export function createPolicyOperations(coreApi: CoreApi) {
       return {
         outcome: 'failed',
         message: error instanceof Error ? error.message : 'Failed to list policies',
+        failure: readFailureOf(error),
       };
     }
   };
@@ -195,7 +205,9 @@ export function createPolicyOperations(coreApi: CoreApi) {
    * Read the rules attached to one policy.
    *
    * @param policyId - Policy whose rules to read.
-   * @returns The validated rules; `[]` on failure (never throws).
+   * @returns The validated rules.
+   * @throws An `OktaRequestError` carrying the status when Okta refuses or fails
+   * the read, and whatever the transport threw otherwise.
    * @remarks Single request at `normal` priority — the rules endpoint is not
    * paginated in practice (a policy holds a handful of rules).
    */
@@ -205,12 +217,12 @@ export function createPolicyOperations(coreApi: CoreApi) {
         `/api/v1/policies/${encodeURIComponent(policyId)}/rules`,
         { method: 'GET', priority: 'normal', reason: 'Load policy rules' },
       );
-      if (!response.success) return [];
+      if (!response.success) throw failedRequestError(response, 'Policy rules read failed');
       return parseOktaList(oktaPolicyRuleSchema, response.data, 'GET /api/v1/policies/{id}/rules');
-    } catch {
+    } catch (error) {
       // Identifier + outcome only.
       log.error('getPolicyRules failed', { code: 'policy_rules_failed', policyId });
-      return [];
+      throw error;
     }
   };
 

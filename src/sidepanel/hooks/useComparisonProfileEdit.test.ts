@@ -210,7 +210,11 @@ describe('useComparisonProfileEdit', () => {
   });
 
   it('holds a rejected write in the confirmation, with the reason and the draft intact', async () => {
-    api.updateUserProfile.mockResolvedValue({ kind: 'failed', error: 'Okta said no.' });
+    api.updateUserProfile.mockResolvedValue({
+      kind: 'failed',
+      error: 'SENTINEL-errorSummary',
+      status: 403,
+    });
 
     const { result } = render();
     draft(result, 'compared', 'Engineering');
@@ -221,7 +225,11 @@ describe('useComparisonProfileEdit', () => {
 
     // Re-armed rather than dismissed: the admin is one fix away from retrying,
     // and the list a retry would write is the one on screen.
-    await waitFor(() => expect(result.current.pendingSave?.error).toBe('Okta said no.'));
+    await waitFor(() =>
+      expect(result.current.pendingSave?.error).toBe(
+        'Okta did not save the changes. Your admin role does not allow this.',
+      ),
+    );
     expect(result.current.compared.isEditing).toBe(true);
     expect(result.current.compared.hasChanges).toBe(true);
     // One message, in one place: the confirmation is carrying it, so the column

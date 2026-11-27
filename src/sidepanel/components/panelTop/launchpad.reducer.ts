@@ -31,7 +31,7 @@ export interface LaunchpadState {
   inputFocused: boolean;
   /**
    * Bumped by an open that should put the caret in the search field (Enter or
-   * Space on the mark, ⌘K). The hook focuses the field when it changes.
+   * Space on the Menu button, ⌘K or Ctrl+K). The hook focuses the field when it changes.
    */
   focusToken: number;
 }

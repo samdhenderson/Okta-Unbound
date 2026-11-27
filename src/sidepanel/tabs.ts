@@ -7,9 +7,8 @@
  * tab ids persisted by older versions. Adding a top-level section means adding
  * one entry here.
  *
- * Anything enumerating sections reads {@link TAB_DEFS}: Go to (every section
- * but Selection, which the panel top's selection count reaches), the id
- * migration, a destination label.
+ * Anything enumerating sections reads {@link TAB_DEFS}: Go to (every section,
+ * Selection included), the id migration, a destination label.
  */
 import type { IconType } from './components/shared/Icon';
 import { FEATURE_FLAGS } from './featureFlags';
@@ -57,8 +56,9 @@ const ALL_TAB_DEFS: ReadonlyArray<TabDef> = [
   { id: 'export', label: 'Export', icon: 'download' },
   { id: 'explorer', label: 'Explorer', icon: 'terminal' },
   { id: 'history', label: 'History', icon: 'clipboard' },
-  // Left out of Go to: reached from the panel top's selection count, which
-  // appears only when the basket has something in it (ADR-0005).
+  // In Go to as well as behind the selection count: the count appears only
+  // while something is ticked, and Go to is how saved Collections are reached
+  // with nothing ticked (ADR-0005, ADR-0027).
   { id: 'selection', label: 'Selection', icon: 'clipboard-check' },
 ];
 

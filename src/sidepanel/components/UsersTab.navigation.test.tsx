@@ -23,11 +23,12 @@
  * `useOktaApi` → scheduler stack real.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import UsersTab from './UsersTab';
 import { withAddressBar } from '../../test/harness/addressBar';
+import { usePanelAddress } from '../contexts/PanelAddressContext';
 
 // The way back up is the panel's address bar, fed by what the tab's header
 // publishes — so every render (and rerender) carries the real one.
@@ -61,6 +62,7 @@ vi.mock('../hooks/useUserContext', () => ({
 vi.mock('../../shared/undoManager', () => ({
   logAction: vi.fn(),
   logBulkRemoveAction: vi.fn(),
+  logFailedMembershipRun: vi.fn(),
   logBulkAddAction: vi.fn(),
 }));
 
@@ -519,7 +521,7 @@ describe('UsersTab sub-navigation', () => {
       />,
     );
 
-    expect(await screen.findByText('Membership of Design')).toBeInTheDocument();
+    expect(await screen.findByText('Check group: Design')).toBeInTheDocument();
   });
 
   it('resolves a forwarded rule check from the inventory by id', async () => {
@@ -544,7 +546,7 @@ describe('UsersTab sub-navigation', () => {
       />,
     );
 
-    expect(await screen.findByText('Against rule: Design — All')).toBeInTheDocument();
+    expect(await screen.findByText('Check rule: Design — All')).toBeInTheDocument();
   });
 
   it('drops a forwarded rule check the inventory does not hold, rather than guessing', async () => {
@@ -560,7 +562,7 @@ describe('UsersTab sub-navigation', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace'),
     );
-    expect(screen.queryByText(/^Against rule:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Check rule:/)).not.toBeInTheDocument();
   });
 
   it('arrives at a comparison with the forwarded second user already chosen', async () => {
@@ -592,6 +594,45 @@ describe('UsersTab sub-navigation', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace'),
     );
     expect(screen.getByRole('tab', { name: /Groups/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('loads the user a restored rung names, when the panel’s Back brings it back over another', async () => {
+    const uev = userEvent.setup();
+    // Stands in for the panel's history: it keeps the published rung's `restore`.
+    let remembered: (() => void) | undefined;
+    const Remember = () => {
+      const published = usePanelAddress();
+      return (
+        <button type="button" onClick={() => (remembered = published?.restore)}>
+          Remember
+        </button>
+      );
+    };
+    render(
+      <>
+        <Remember />
+        <UsersTab targetTabId={1} />
+      </>,
+    );
+    await selectAda(uev);
+    await uev.click(screen.getByRole('button', { name: 'Remember' }));
+
+    // Back to the search, and on to Bob.
+    await uev.click(backToSearch());
+    await uev.click(
+      await screen.findByRole(
+        'button',
+        { name: 'View user details', description: 'Bob Compared' },
+        { timeout: 3000 },
+      ),
+    );
+    await screen.findByRole('heading', { name: 'Bob Compared' });
+
+    // Back puts Ada's rung back; the tab loads Ada rather than leaving Bob under her name.
+    act(() => remembered?.());
+    await screen.findByRole('heading', { name: 'Ada Lovelace' });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ada Lovelace');
+    expect(schedulerEndpoints()).toContain('/api/v1/users/u1');
   });
 
   it('pops the stack when the selection is cleared, so no view outlives its host', async () => {

@@ -8,6 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { buildExportEndpoint } from '../endpoint';
+import { generateCSV } from '@/shared/utils/csvUtils';
 import { groupsDescriptor, groupWithStatsSchema, selectedGroupsDescriptor } from './groups';
 
 describe('groups descriptor', () => {
@@ -61,6 +62,83 @@ describe('groups descriptor', () => {
     const parsed = groupWithStatsSchema.parse({ id: '00gFAKE4', profile: { name: 'Legal' } });
     const col = groupsDescriptor.columnCatalog.find((c) => c.id === 'lastMembershipUpdated');
     expect(col!.format!(col!.accessor(parsed), parsed)).toBe('N/A');
+  });
+});
+
+/*
+  Retargeted from groupsListCsv.test: the Groups list's *Export list* now forwards
+  its filtered ids to this descriptor (ADR-0024's single export path), so the
+  file's cells are this catalog's, projected the way `runExport` projects them
+  (a nullish value is an empty cell) and escaped by `generateCSV`.
+*/
+describe('the Groups list file, through this descriptor', () => {
+  const defaults = groupsDescriptor.columnCatalog.filter((c) => c.defaultEnabled);
+  const project = (raw: unknown[]) => {
+    const rows = raw.map((r) => groupWithStatsSchema.parse(r));
+    return generateCSV(
+      defaults.map((c) => c.label),
+      rows.map((row) =>
+        defaults.map((c) => {
+          const v = c.accessor(row);
+          return v == null ? '' : String(v);
+        }),
+      ),
+    );
+  };
+
+  it('leads with the group id and name, and names the member count', () => {
+    expect(defaults.map((c) => c.label)).toEqual([
+      'Group ID',
+      'Type',
+      'Group Name',
+      'Description',
+      'Member Count',
+    ]);
+  });
+
+  it('writes an unread member count as a blank cell, not 0', () => {
+    const csv = project([{ id: '00gFAKE1', type: 'OKTA_GROUP', profile: { name: 'Eng' } }]);
+    expect(csv.split('\n')[1]).toBe('00gFAKE1,OKTA_GROUP,Eng,,');
+  });
+
+  it('keeps a read zero as 0', () => {
+    const csv = project([
+      { id: '00gFAKE1', profile: { name: 'Eng' }, _embedded: { stats: { usersCount: 0 } } },
+    ]);
+    expect(csv.split('\n')[1].endsWith(',0')).toBe(true);
+  });
+
+  it.each(['=SUM(A1)', '+cmd|calc', '-2+3', '@SUM(A1)'])(
+    'writes a formula-shaped group name %j as text',
+    (name) => {
+      const csv = project([{ id: '00gFAKE1', profile: { name } }]);
+      expect(csv).toContain(`'${name}`);
+    },
+  );
+
+  it('doubles embedded quotes and keeps commas and newlines inside one field', () => {
+    const csv = project([
+      { id: '00gFAKE1', profile: { name: 'Sales, EMEA', description: 'the "best"\nteam' } },
+    ]);
+    expect(csv).toContain('"Sales, EMEA"');
+    expect(csv).toContain('"the ""best""\nteam"');
+  });
+
+  it('carries the push-mapping count, off by default, from expand=stats', () => {
+    const col = groupsDescriptor.columnCatalog.find((c) => c.id === 'pushMappings')!;
+    const row = groupWithStatsSchema.parse({
+      id: '00gFAKE1',
+      profile: { name: 'Eng' },
+      _embedded: { stats: { groupPushMappingsCount: 2 } },
+    });
+    expect(col.defaultEnabled).toBe(false);
+    expect(col.accessor(row)).toBe(2);
+  });
+
+  it('can be id-scoped: rowId is the group id', () => {
+    expect(groupsDescriptor.rowId!(groupWithStatsSchema.parse({ id: '00gFAKE9' }))).toBe(
+      '00gFAKE9',
+    );
   });
 });
 

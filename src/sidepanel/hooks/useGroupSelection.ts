@@ -10,8 +10,9 @@
  * What changes for the reader: a pick no longer dies on a tab switch, and a group
  * ticked here is the same basket entry as the same group ticked anywhere else in
  * the panel — the basket is keyed by `{kind, id}`, not by the list that drew it.
- * `deselectAll` empties **only** the group partition, so it cannot take a cohort
- * of users with it.
+ * `selectShown` adds and `deselectShown` removes exactly the ids handed in — the
+ * groups the current filter shows — so neither can take a cohort of users, or a
+ * group ticked on another screen, with it.
  */
 
 import type { GroupSummary } from '../../shared/types';
@@ -27,21 +28,21 @@ const groupName = (group: GroupSummary) => group.name;
  *
  * @param groups - The full group list selected ids are resolved against.
  * @returns `selectedGroupIds`, the resolved `selectedGroups`, and the
- * `toggleSelect` / `replaceSelection` / `deselectAll` mutators.
+ * `toggleSelect` / `selectShown` / `deselectShown` mutators.
  *
- * @remarks `replaceSelection` returns the basket's outcome rather than `void`. A
+ * @remarks `selectShown` returns the basket's outcome rather than `void`. A
  * Select-all that would cross the basket's cap adds **nothing** instead of
  * truncating, and the caller is the only thing that can report that on screen.
  */
 export function useGroupSelection(groups: GroupSummary[]) {
-  const { selectedIds, selectedEntities, toggleSelect, replaceSelection, deselectAll } =
+  const { selectedIds, selectedEntities, toggleSelect, selectShown, deselectShown } =
     useRungSelection('group', groups, groupName);
 
   return {
     selectedGroupIds: selectedIds,
     selectedGroups: selectedEntities,
     toggleSelect,
-    replaceSelection,
-    deselectAll,
+    selectShown,
+    deselectShown,
   };
 }

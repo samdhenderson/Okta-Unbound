@@ -8,8 +8,8 @@
  * app link to carry the app type key its Admin Console route is built from.
  *
  * It opens an Okta tab, so it wears the Unbound mark's still ring
- * (`okta-ring`), and hover or focus turns the panel-top mark into the ring
- * through `OktaIntentContext`.
+ * (`okta-ring`), and hover or focus lifts the ring in the panel top's Okta
+ * context through `OktaIntentContext`.
  */
 import React from 'react';
 import Icon from '../shared/Icon';

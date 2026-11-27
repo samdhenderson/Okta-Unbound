@@ -49,7 +49,7 @@ export interface RuleDetailViewProps {
   onPreviewImpact?: () => void;
   /**
    * The tab whose content script serves a qualification check's two requests.
-   * `null` (the default) offers no *Evaluate user* verb at all.
+   * `null` (the default) offers no *Check user* verb at all.
    */
   targetTabId?: number | null;
   /** Whether the tab is visible — gates the picker's search. Defaults to `true`. */
@@ -189,10 +189,10 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
       {targets.leftPaused && (
         <AlertMessage
           message={{
-            text: 'The groups were saved. This rule adds no one until it is resumed.',
+            text: 'The groups were saved. This rule is inactive and adds no one until it is activated.',
             type: 'danger',
           }}
-          action={targets.resume ? { label: 'Resume rule', onClick: targets.resume } : undefined}
+          action={targets.resume ? { label: 'Activate rule', onClick: targets.resume } : undefined}
         />
       )}
 
@@ -215,6 +215,7 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
           verdict={check.verdict}
           resolveGroupName={resolveGroupName}
           onClear={check.clear}
+          onRetry={check.retry}
         />
       )}
 
@@ -288,7 +289,7 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
 
       <UserPickerModal
         picker={check.picker}
-        title="Evaluate user"
+        title="Check user"
         hint="Reads the user and their groups — two requests, writes nothing."
       />
 

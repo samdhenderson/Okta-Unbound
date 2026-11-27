@@ -5,8 +5,10 @@
  *  - a SINGLE bar with a slim persistent idle state,
  *  - STABLE layout — the identity cluster, the standing slot and the action area
  *    are always in the DOM, so appearing values never reflow the row,
- *  - one Cancel affordance, enabled exactly when there is something to cancel (an
- *    active operation or a non-empty queue) and reflecting the cancelling state.
+ *  - one Stop affordance, present exactly when there is something to stop (an
+ *    active operation or a non-empty queue) and reflecting the stopping state.
+ *    (Retargeted from "Cancel": the control was renamed, and an idle bar now
+ *    withholds it rather than shipping it disabled. The action slot stays.)
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
@@ -241,17 +243,21 @@ describe('ActivityBarView', () => {
     expect(screen.getByTestId('activity-bucket-low-/api/v1/users')).toHaveTextContent('low');
   });
 
-  it('enables Cancel and fires onCancel when there is work to cancel', () => {
+  it('enables Stop and fires onCancel when there is work to stop', () => {
     const { onCancel } = renderView(idleView({ queueLength: 5, canCancel: true }));
-    const cancel = screen.getByRole('button', { name: /cancel/i });
+    const cancel = screen.getByRole('button', { name: /^stop$/i });
     expect(cancel).toBeEnabled();
     fireEvent.click(cancel);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it('disables Cancel when there is nothing to cancel', () => {
+  // Inverted: the behaviour changed on purpose. With nothing to stop the
+  // control is withheld rather than shipped disabled; the slot it sits in stays
+  // (pinned by "keeps the summary slots and action area mounted").
+  it('withholds Stop when there is nothing to stop', () => {
     renderView(idleView({ canCancel: false }));
-    expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /stop/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('activity-actions')).toBeInTheDocument();
   });
 
   it('reflects the cancelling state on the action', () => {
@@ -259,8 +265,8 @@ describe('ActivityBarView', () => {
     // Named, not positional: the collapse chevron now shares this cluster at
     // every width, so a bare getByRole('button') matches two.
     const actions = screen.getByTestId('activity-actions');
-    expect(within(actions).getByRole('button', { name: /cancel/i })).toBeDisabled();
-    expect(actions).toHaveTextContent(/cancel/i);
+    expect(within(actions).getByRole('button', { name: /stopping/i })).toBeDisabled();
+    expect(actions).toHaveTextContent(/stopping/i);
   });
 
   // The band is docked over the content at every width, so the way to give the
@@ -318,7 +324,7 @@ describe('ActivityBarView', () => {
       expect(screen.queryByTestId('activity-processed-compact')).not.toBeInTheDocument();
     });
 
-    it('keeps Cancel available in the condensed layout', () => {
+    it('keeps Stop available in the condensed layout', () => {
       const onCancel = vi.fn();
       render(
         <ActivityBarView
@@ -329,7 +335,7 @@ describe('ActivityBarView', () => {
         />,
       );
       const actions = screen.getByTestId('activity-actions');
-      fireEvent.click(within(actions).getByRole('button', { name: /cancel/i }));
+      fireEvent.click(within(actions).getByRole('button', { name: /^stop$/i }));
       expect(onCancel).toHaveBeenCalledTimes(1);
     });
 
@@ -532,12 +538,15 @@ describe('ActivityBarView operation ledger', () => {
           spent: 0,
           remaining: 50,
           approximate: false,
+          maxPerMinute: null,
+          pacedUntil: null,
         },
       ],
       spent: 0,
       estimated: 50,
       remaining: 50,
       approximate: false,
+      pacedUntil: null,
       ...overrides,
     };
   }
@@ -570,16 +579,21 @@ describe('ActivityBarView operation ledger', () => {
     expect(onCancelOperation).toHaveBeenCalledExactlyOnceWith('export');
   });
 
-  it('renames the queue-wide Cancel once it would stop more than one thing', () => {
+  // Retargeted to the renamed control ("Stop"/"Stop all"); the first view now
+  // has something to stop, since an idle bar withholds the control.
+  it('renames the queue-wide Stop once it would stop more than one thing', () => {
     const onCancel = vi.fn();
     const { unmount } = render(
       <ActivityBarView
-        view={idleView({ operations: [plan({ id: 'export', name: 'Export all users' })] })}
+        view={idleView({
+          canCancel: true,
+          operations: [plan({ id: 'export', name: 'Export all users' })],
+        })}
         onCancel={onCancel}
       />,
     );
     // One operation: the button still means what it has always meant.
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
     unmount();
 
     render(
@@ -596,7 +610,7 @@ describe('ActivityBarView operation ledger', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop all' }));
     expect(onCancel).toHaveBeenCalledOnce();
   });
 

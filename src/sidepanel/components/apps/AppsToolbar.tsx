@@ -59,7 +59,7 @@ const AppsToolbar: React.FC<AppsToolbarProps> = ({
         value={searchQuery}
         onChange={onSearchQueryChange}
         ariaLabel="Search applications"
-        placeholder="Search..."
+        placeholder="Search applications…"
         size="lg"
         icon={<Icon type="search" size="md" />}
       />

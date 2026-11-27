@@ -359,7 +359,7 @@ export const NewRuleScene: React.FC = () => (
         text: 'The condition, as text. It completes profile attributes after user. and functions on a bare word. Text that does not parse is flagged on the field, with its line and character.',
       },
     ]}
-    outro="Create opens a confirm before anything is written. Okta creates a rule Inactive, so it adds no one until it is turned on. Create & activate does both, and sits behind More, because turning a rule on adds everyone it matches and pausing it again removes no one. A created rule is recorded in the audit trail; removing it is a delete in Okta."
+    outro="Create opens a confirm before anything is written. Okta creates a rule Inactive, so it adds no one until it is turned on. Create & activate does both, and sits behind More, because turning a rule on adds everyone it matches and deactivating it again removes no one. A created rule is recorded in the audit trail; removing it is a delete in Okta."
   >
     <NewRuleFrame />
   </Scene>
@@ -393,7 +393,7 @@ const entryLabel = conditionEntryLabel(githubRule.status, FACTS);
 
 /** What saving an existing rule's changed condition rests on, said from the facts. */
 const SAVE_SENTENCE = conditionSaveAvailability(FACTS).available
-  ? 'Save opens a confirm that quotes what the write costs. An active rule is paused, saved and resumed, and the save is refused if the rule changed in Okta after the draft began.'
+  ? 'Save opens a confirm that quotes what the write costs. An active rule is deactivated, saved and activated again, and the save is refused if the rule changed in Okta after the draft began.'
   : `Saving a changed condition onto an existing rule waits on one check against a live org: that Okta stores a changed condition exactly as sent. Until it is recorded, the Condition section says so, the strip offers Copy expression, and the way in reads ${entryLabel}. A draft that changes only the name or the targets saves now.`;
 
 /** What undoing a saved condition does to people the rule already added, from the facts. */

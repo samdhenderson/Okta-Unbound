@@ -28,6 +28,7 @@ import {
   type GroupNameResolver,
 } from '../shared';
 import MissingGroupChip from '../rules/MissingGroupChip';
+import { ruleStatusBadge } from '../../../shared/ruleUtils';
 import { exclusionSentence, headlinePresentation, undeterminedSentence } from './qualificationText';
 
 /** Props for {@link RuleUserReport}. */
@@ -76,7 +77,7 @@ const Headline: React.FC<{ verdict: RuleUserVerdict }> = ({ verdict }) => {
             variant="warning"
             title="The rule is not active, so its verdict places nobody today."
           >
-            {verdict.status === 'INVALID' ? 'Invalid' : 'Inactive'}
+            {ruleStatusBadge(verdict.status).text}
           </Badge>
         )}
       </div>

@@ -61,3 +61,14 @@ export const Both: Story = {
     await expect(args.onDismissActorNotice).toHaveBeenCalledTimes(1);
   },
 };
+
+/** The rules load failed on a 5xx: the reason, and Retry wired to the tab's reload. */
+export const LoadFailed: Story = {
+  args: { loadFailure: { code: 'server', status: 503 }, onRetryLoad: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('The rules did not load.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.onRetryLoad).toHaveBeenCalledTimes(1);
+  },
+};

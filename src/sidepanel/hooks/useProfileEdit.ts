@@ -47,6 +47,8 @@ import {
   validateDraft,
   type DraftChange,
 } from '../components/users/profileDraft';
+import { readFailureOfStatus } from '../../shared/readFailure';
+import { readFailureText } from '../components/shared/readFailureText';
 import { useOktaApi } from './useOktaApi';
 
 const log = createLogger('useProfileEdit');
@@ -81,7 +83,11 @@ export interface AttributeEditCell {
  */
 export type ProfileSaveOutcome =
   | { readonly kind: 'saved'; readonly user: OktaUser }
-  | { readonly kind: 'failed'; readonly error: string }
+  | {
+      readonly kind: 'failed';
+      /** Fixed local copy. Never Okta's own text: it is decided from the status. */
+      readonly error: string;
+    }
   | { readonly kind: 'unknown' };
 
 /** Options for {@link useProfileEdit}. */
@@ -382,16 +388,19 @@ export function useProfileEdit({
       // A throw escaping `updateUserProfile` is pre-flight only (an empty or
       // security-sensitive patch); it never reached Okta, so it is a plain
       // failure rather than the ambiguous `'unknown'`.
-      const result = await updateUserProfile(userId, patch).catch((error: unknown) => ({
+      // Never the thrown message nor `result.error`: either can carry Okta's own
+      // text. A pre-flight throw has no status and gets a fixed sentence.
+      const result = await updateUserProfile(userId, patch).catch(() => ({
         kind: 'failed' as const,
-        error: error instanceof Error ? error.message : 'The update could not be sent.',
+        error: 'The update could not be sent.',
+        status: undefined as number | undefined,
       }));
 
       if (result.kind === 'failed') {
         // Okta rejected it: stay in edit mode with the draft intact, and record
         // nothing, because nothing happened.
         log.warn('Profile update rejected', { userId, attributeCount });
-        return { kind: 'failed', error: result.error };
+        return { kind: 'failed', error: rejectedText(result) };
       }
 
       const changesForHistory = confirmed
@@ -443,6 +452,15 @@ export function useProfileEdit({
     isSaving,
     draftPatch,
   };
+}
+
+/**
+ * The sentence for a rejected write, decided from the status Okta answered with.
+ * A write with no status (a pre-flight throw) states its own fixed line.
+ */
+function rejectedText(result: { status?: number }): string {
+  if (result.status === undefined) return 'The update could not be sent.';
+  return `Okta did not save the changes. ${readFailureText(readFailureOfStatus(result.status))}`;
 }
 
 /**

@@ -118,3 +118,19 @@ export const NoDismiss: Story = {
     onDismiss: undefined,
   },
 };
+
+/**
+ * A failed read in its three parts: what failed, why (the `detail` line), and the
+ * one recovery. At the 360px floor the action wraps under the two lines.
+ */
+export const FailedReadAnatomy: Story = {
+  args: {
+    message: {
+      text: 'The rules that assign members did not load.',
+      detail: 'Okta returned a server error (503).',
+      type: 'danger',
+    },
+    action: { label: 'Retry', onClick: fn() },
+    onDismiss: undefined,
+  },
+};

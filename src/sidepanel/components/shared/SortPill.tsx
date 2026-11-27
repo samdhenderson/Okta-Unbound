@@ -9,6 +9,9 @@
  * An active pill states its direction in its accessible name (`Name, sorted
  * descending`) through an `sr-only` span; the caret itself stays `aria-hidden`.
  * `aria-sort` is not valid on a pressed button, so the name carries the fact.
+ *
+ * An order with no direction (Rules' `Group similar`) omits `descending`: the
+ * pill then draws no caret and states no direction, rather than claiming one.
  */
 import FilterPill from './FilterPill';
 
@@ -20,8 +23,11 @@ interface SortPillProps<T extends string> {
   label: string;
   /** The currently active sort field (the pill fills when it matches `field`). */
   activeField: T;
-  /** Whether the active sort is descending — rotates the caret 180°. */
-  descending: boolean;
+  /**
+   * Whether the active sort is descending — rotates the caret 180°. Omit it for
+   * an order that has no direction: no caret is drawn and none is announced.
+   */
+  descending?: boolean;
   /** Toggle this field as the sort (or flip direction if already active). */
   onToggle: (field: T) => void;
 }
@@ -42,16 +48,17 @@ function SortPill<T extends string>({
   onToggle,
 }: SortPillProps<T>) {
   const active = activeField === field;
+  const directed = active && descending !== undefined;
   return (
     <FilterPill active={active} onClick={() => onToggle(field)}>
       <span className="flex items-center gap-1">
         {label}
-        {active && (
+        {directed && (
           <span className="sr-only">
             {descending ? ', sorted descending' : ', sorted ascending'}
           </span>
         )}
-        {active && (
+        {directed && (
           <svg
             className={`w-3 h-3 transition-transform duration-(--dur-instant) ${descending ? 'rotate-180' : ''}`}
             fill="none"

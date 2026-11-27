@@ -12,6 +12,8 @@
 import { useState, useCallback } from 'react';
 import { useOktaApi } from './useOktaApi';
 import type { OktaUser, OktaGroup } from '../../shared/types';
+import { readFailureOf } from '../../shared/readFailure';
+import { readFailureText } from '../components/shared/readFailureText';
 
 /** Inputs to {@link useGroupCopy}. */
 interface UseGroupCopyOptions {
@@ -100,10 +102,15 @@ export function useGroupCopy({
           markAdded(group.id);
           onChanged();
         } else {
-          setAddError(result.error || `Failed to add to ${group.profile.name}`);
+          // The reason from the status, never `result.error`, which can be Okta's text.
+          setAddError(
+            `Okta did not confirm adding them to ${group.profile.name}. ${readFailureText(readFailureOf(result))}`,
+          );
         }
       } catch (err) {
-        setAddError(err instanceof Error ? err.message : 'Failed to add user to group');
+        setAddError(
+          `Okta did not confirm adding them to ${group.profile.name}. ${readFailureText(readFailureOf(err))}`,
+        );
       } finally {
         setAddingGroupId(null);
       }

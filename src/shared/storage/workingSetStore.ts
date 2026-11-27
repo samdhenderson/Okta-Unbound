@@ -36,8 +36,7 @@ export const RECENT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
  * The entity kinds the working set can hold — every kind the side panel can
- * open by id. Groups, users and rules open their detail rung; an app opens the
- * Apps list narrowed to it, since apps have no detail rung.
+ * open by id, each onto its detail rung.
  */
 export type WorkingSetKind = 'group' | 'user' | 'app' | 'rule';
 

@@ -28,6 +28,7 @@ import { ruleSearchSecondary, type OrgEntityIndex } from './useOrgEntityIndex';
 import type { GroupRuleStatus } from '../../shared/types';
 import type { OktaIdKind } from '../../shared/utils/oktaId';
 import type { OktaPolicyType, PolicyListResult } from './useOktaApi/policyOperations';
+import { OktaRequestError } from '../../shared/scheduler/requestResult';
 
 /**
  * The slice of {@link module:sidepanel/hooks/useOktaApi} this hook reads. Declared
@@ -314,7 +315,9 @@ export function useEntitySearchSources({
         case 'missing':
           return null;
         case 'session-expired':
-          throw new Error('Your Okta session has expired. Sign in again on the Okta tab.');
+          // Typed, so the search reads `session-expired` and leaves the sentence to
+          // the connection banner.
+          throw new OktaRequestError(401, 'App lookup: session expired');
         case 'failed':
           // Not "could not reach Okta": this arm also covers 403 and 429, where Okta
           // answered. Say only what is true of every arm — the lookup did not complete.

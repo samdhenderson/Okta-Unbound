@@ -17,6 +17,10 @@ export interface PageAddressCrumb {
   label: string;
   /** Navigates back to this crumb; absent on the current one. */
   onSelect?: () => void;
+  /** The crumb's stable key — the rung's identity in the stack. */
+  key?: string;
+  /** On the current crumb: puts the stack back as it is now (the panel's Back). */
+  restore?: () => void;
 }
 
 /** The header props {@link pageAddress} reads. */
@@ -53,6 +57,10 @@ export function pageAddress({
   const crumbs = trail ?? [];
   // Below the root the trail holds at least the root and the view on screen.
   const below = crumbs.length > 1;
+  // The rung's identity in its stack: every crumb's key, root first. Absent for a
+  // tab with no stack, whose place is the section itself.
+  const place =
+    crumbs.length > 0 ? crumbs.map((crumb, i) => crumb.key ?? `${i}`).join('/') : undefined;
 
   return {
     tabId,
@@ -68,5 +76,7 @@ export function pageAddress({
     onUp: onBack,
     // The root crumb's own handler is the stack's pop-to-root.
     popToRoot: below ? crumbs[0].onSelect : undefined,
+    place,
+    restore: crumbs.at(-1)?.restore,
   };
 }

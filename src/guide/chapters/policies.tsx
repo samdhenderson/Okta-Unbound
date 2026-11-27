@@ -3,23 +3,19 @@
  * @description The Policies chapter: what sign-in requires, and for whom.
  *
  * The show runs the tab's whole story in three poses: the count line states
- * how many policies loaded while the cards land closed, the first card opens
+ * how many policies loaded while the rows land, the first policy's rung opens
  * and its rules cascade in, then the list gives way to the refusal the tab
  * shows when your admin role cannot read policies at all. Every pose is the
- * same card, the same count row and the same empty state the reader scenes
- * use, fed the same fixtures.
+ * same row, rung and empty state the reader scenes use, fed the same fixtures.
  *
- * Two reader scenes follow. The first is the list of app authentication
- * policies with one card open, so a reader can see a policy's rules in the
- * order Okta evaluates them. The second is the state the tab shows when Okta
- * refuses the read, because whether you can see policies at all depends on
- * your admin role.
+ * Three reader scenes follow: the list of app authentication policies, the
+ * rung a row opens with that policy's rules in the order Okta evaluates them,
+ * and the state the tab shows when Okta refuses the read.
  *
- * The real `PolicyCard` fetches its rules through the entity cache, which the
- * frame rule forbids, so the card here is the same header rebuilt from the
- * shared primitives the real one uses, with the real `PolicyRulesList` inside
- * it and the rules handed in as fixtures. The disclosure state lives here, so
- * the cards open and close the way they do in the panel.
+ * The rows are the real `PolicyCard`, which fetches nothing: a click opens the
+ * rung (ADR-0024). The rung reads its rules through the entity cache in the
+ * panel, which the frame rule forbids, so the guide composes it from the same
+ * identity builder and the real `PolicyRulesList`, fed fixtures.
  *
  * What the stage draws is what `PoliciesListPanel` draws, and nothing else:
  * the rows sit straight on the panel's canvas under a `ListCountRow`, and the
@@ -34,26 +30,20 @@
  * nothing a marker points at changes position. The shell owns the arrival
  * sequence.
  */
-import React, { useId, useState } from 'react';
+import React, { useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
 import Scene from '../shell/Scene';
 import { Marker } from '../shell/Callout';
 import Assemble from '../show/Assemble';
 import {
-  CopyableId,
+  DetailSection,
   EmptyState,
-  Eyebrow,
-  IconButton,
+  EntityIdentity,
   ListCountRow,
-  ListRow,
-  StretchedButton,
 } from '../../sidepanel/components/shared';
-import Icon from '../../sidepanel/components/shared/Icon';
+import PolicyCard from '../../sidepanel/components/policies/PolicyCard';
 import PolicyRulesList from '../../sidepanel/components/policies/PolicyRulesList';
-import {
-  policyStatusClasses,
-  policyStatusLabel,
-} from '../../sidepanel/components/policies/policyStatus';
+import { policyIdentity } from '../../sidepanel/components/policies/policyIdentity';
 import { useCountUp } from '../../sidepanel/hooks/useCountUp';
 import type { OktaPolicyListItem, OktaPolicyRule } from '../../shared/schemas/okta';
 
@@ -228,140 +218,41 @@ const HotLine: React.FC<HotLineProps> = ({ scene, n, hot, onHot, children }) => 
   );
 };
 
-interface GuidePolicyCardProps {
+interface GuidePolicyRungProps {
   /** The policy and its rules, both static. */
   fixture: PolicyFixture;
-  /** Whether the rules are showing. */
-  expanded: boolean;
-  /** Open or close the card. */
-  onToggle: (policyId: string) => void;
   /**
-   * On the show's stage the rules land one at a time as the disclosure opens,
-   * instead of the block rising as one; the reader scene leaves this off.
+   * On the show's stage the rules land one at a time; the reader scene leaves
+   * this off.
    */
   cascade?: boolean;
 }
 
 /**
- * The policy card as the panel draws it, minus the fetch: the same header, the
- * same disclosure, the real rules list underneath, and the policy id on the
- * line below them with its copy control.
- *
- * The header carries the depress (`.press-subtle`), on the header rather than
- * the card so an open card's rules stay still while its header is pressed; the
- * hover lift sits on the wrapper outside (`HotTarget`). The rules block
- * is keyed on `expanded`, so each opening mounts it afresh and it rises in a
- * beat after the disclosure has started to open; closing leaves it in place
- * for the disclosure to clip. Both delays scale with `--guide-motion`, which
- * `guide.css` zeroes under reduced motion. With `cascade` the block does not
- * rise; each rule row lands on its own instead.
- *
- * The one thing the panel's card has that this one does not is the selection
- * checkbox, and the panel drops it the same way: no `onToggleSelect` means no
- * checkbox, so the guide shows a tick target it cannot run a verb on.
+ * The policy rung as the panel draws it, minus the fetch: the header's facts
+ * from the same `policyIdentity` builder the tab hands `PageHeader`, then the
+ * real rules list in the rung's Rules section. The real `PolicyDetailView`
+ * reads its rules through the entity cache, which the frame rule forbids, so
+ * the rules are handed in as fixtures; everything else is the panel's own.
  */
-const GuidePolicyCard: React.FC<GuidePolicyCardProps> = ({
-  fixture,
-  expanded,
-  onToggle,
-  cascade,
-}) => {
+const GuidePolicyRung: React.FC<GuidePolicyRungProps> = ({ fixture, cascade }) => {
   const { policy, rules } = fixture;
-  const rulesId = useId();
-  const nameId = useId();
-  const name = policy.name ?? policy.id;
-  const badge = 'rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs';
-
+  const list = <PolicyRulesList rules={rules} isLoading={false} failure={null} />;
   return (
-    <ListRow
-      density="comfortable"
-      headerClassName="press-subtle"
-      body={
-        <div id={rulesId} className="disclose" data-open={expanded} inert={!expanded || undefined}>
-          <div>
-            <div
-              key={String(expanded)}
-              className={`space-y-3 border-t border-neutral-100 bg-neutral-50 px-4 pb-4 pt-3 ${expanded && !cascade ? 'animate-rise-in' : ''}`}
-              style={
-                expanded && !cascade
-                  ? { animationDelay: 'calc(var(--dur-quick) * var(--guide-motion, 1))' }
-                  : undefined
-              }
-            >
-              <Eyebrow as="div">Rules</Eyebrow>
-              {cascade && expanded ? (
-                <Assemble selector="ul > li">
-                  <PolicyRulesList rules={rules} isLoading={false} error={null} />
-                </Assemble>
-              ) : (
-                <PolicyRulesList rules={rules} isLoading={false} error={null} />
-              )}
-              {/*
-                The id line the real card closes its disclosure with: several
-                cards can be open at once and two policies can share a display
-                name, so the copy control names the id it takes.
-              */}
-              <div className="flex min-w-0 items-center gap-1 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
-                <span className="shrink-0 font-semibold">Policy ID:</span>
-                <CopyableId value={policy.id} label={`Copy policy id for ${name} (${policy.id})`} />
-              </div>
-            </div>
-          </div>
-        </div>
-      }
-    >
-      {/*
-        The header is the click target, as in the real card: a sibling overlay
-        rather than a handler on the wrapper, so the trailing button's click does
-        not bubble into a second toggle. `relative` scopes the overlay to the
-        header; the button sits above it with `z-10`.
-      */}
-      <div className="relative flex items-start justify-between gap-4">
-        <StretchedButton
-          label={expanded ? 'Hide rules' : 'Show rules'}
-          describedBy={nameId}
-          onClick={() => onToggle(policy.id)}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-(--sp-inline)">
-            <h3 id={nameId} className="text-sm font-semibold text-neutral-900">
-              {name}
-            </h3>
-            <span
-              className={`rounded-md border px-2 py-0.5 text-xs font-medium ${policyStatusClasses(policy.status)}`}
-            >
-              {policyStatusLabel(policy.status)}
-            </span>
-            {policy.system && (
-              <span className={`${badge} font-medium text-neutral-600`}>System</span>
-            )}
-            {policy.priority != null && (
-              <span className={`${badge} font-mono text-neutral-600`}>
-                Priority {policy.priority}
-              </span>
-            )}
-          </div>
-          {policy.description && (
-            <p className="truncate text-xs text-neutral-600">{policy.description}</p>
-          )}
-        </div>
-        <IconButton
-          label={expanded ? `Hide rules for ${name}` : `Show rules for ${name}`}
-          variant="ghost"
-          size="md"
-          expanded={expanded}
-          controls={rulesId}
-          className="relative z-10 shrink-0"
-          onClick={() => onToggle(policy.id)}
-        >
-          <Icon
-            type="chevron-right"
-            size="sm"
-            className={`transition-transform duration-(--dur-instant) ${expanded ? 'rotate-90' : ''}`}
-          />
-        </IconButton>
-      </div>
-    </ListRow>
+    <div className="space-y-(--sp-rung)">
+      <EntityIdentity rows={policyIdentity(policy).rows} layout="facts" />
+      {policy.description && (
+        <DetailSection title="About">
+          <p className="text-sm text-neutral-700">{policy.description}</p>
+        </DetailSection>
+      )}
+      <DetailSection
+        title="Rules"
+        description="Okta evaluates these in priority order; the first that matches applies."
+      >
+        {cascade ? <Assemble selector="ul > li">{list}</Assemble> : list}
+      </DetailSection>
+    </div>
   );
 };
 
@@ -397,14 +288,13 @@ const CountedPolicies: React.FC<{ total: number }> = ({ total }) => {
 };
 
 /**
- * Three poses: the count line counts up while the closed cards land one at a
- * time, the first card opens and its rules cascade in behind the disclosure,
- * then the list gives way to the refusal. The floor is the measured height of
- * the open list, 552px in the reader's frame and no taller on the wider lit
- * stage, so the frame never moves between poses; the last pose is the still.
+ * Three poses: the count line counts up while the rows land one at a
+ * time, the first policy's rung opens and its rules cascade in, then the list
+ * gives way to the refusal. The floor is fixed so the frame never moves
+ * between poses; the last pose is the still.
  *
- * The stage is `inert`, so the cards' toggles go nowhere: the beat decides
- * which card is open.
+ * The stage is `inert`, so the rows go nowhere: the beat decides which pose
+ * is on stage.
  */
 const SHOW: ShowSpec = {
   stageLabel: 'Policies',
@@ -414,28 +304,29 @@ const SHOW: ShowSpec = {
       caption: 'Every app authentication policy in your org, in the order Okta reads them.',
       hold: 4,
     },
-    { caption: 'Open Any two factors and its three rules appear, top one tried first.', hold: 5 },
+    {
+      caption: 'Open Any two factors and its rung lists its three rules, top one tried first.',
+      hold: 5,
+    },
     {
       caption:
         'When your role cannot read policies, the tab says Okta refused, not that the org is empty.',
     },
   ],
   render: (beat) =>
-    beat < 2 ? (
+    beat === 0 ? (
       <div key="list">
         <CountedPolicies total={policies.length} />
         <Assemble className={CARD_STACK}>
           {policies.map((fixture) => (
-            <GuidePolicyCard
-              key={fixture.policy.id}
-              fixture={fixture}
-              expanded={beat >= 1 && fixture.policy.id === twoFactors.policy.id}
-              onToggle={noop}
-              cascade
-            />
+            <PolicyCard key={fixture.policy.id} policy={fixture.policy} onOpen={noop} />
           ))}
         </Assemble>
       </div>
+    ) : beat === 1 ? (
+      <Assemble key="rung">
+        <GuidePolicyRung fixture={twoFactors} cascade />
+      </Assemble>
     ) : (
       <Assemble key="refused">
         <RefusedState />
@@ -448,24 +339,24 @@ const SHOW: ShowSpec = {
 /* ------------------------------------------------------------------------ */
 
 const PoliciesChapter: React.FC = () => {
-  const [open, setOpen] = useState<string | null>(twoFactors.policy.id);
-  const toggle = (policyId: string) =>
-    setOpen((current) => (current === policyId ? null : policyId));
+  // The rung scene shows whichever row the reader last opened.
+  const [open, setOpen] = useState<string>(twoFactors.policy.id);
+  const opened = policies.find((fixture) => fixture.policy.id === open) ?? twoFactors;
   const list = useHotSpot();
+  const rung = useHotSpot();
   const refused = useHotSpot();
 
   return (
     <ChapterPage id="policies" show={SHOW}>
       <Scene
-        title="Policy Cards"
-        intro="An app authentication policy decides what a sign-in to an app has to pass, and its rules decide who gets which requirement. The Policies tab lists every one in your org and lets you open each to read its rules. It reads; it does not edit. Each policy is a card: its name, whether it is active, and the priority Okta reads it at. The line above the cards says how many loaded. Click a card to open its rules, and click it again to close them."
+        title="Policy List"
+        intro="An app authentication policy decides what a sign-in to an app has to pass, and its rules decide who gets which requirement. The Policies tab lists every one in your org and lets you open each to read its rules. It reads; it does not edit. Each policy is a row: its name, whether it is active, and the priority Okta reads it at. The line above the rows says how many loaded. Click a row to open that policy's page, below."
         legend={[
           {
             text: (
               <HotLine scene="list" n={1} {...list}>
-                Any two factors is open, so you can read its three rules in the order Okta tries
-                them. The first rule that matches a person wins, which leaves Catch-all Rule at the
-                bottom taking whoever is left.
+                Any two factors is the policy most apps here sit behind. Click it, or any row, and
+                its page opens with its rules.
               </HotLine>
             ),
           },
@@ -486,7 +377,6 @@ const PoliciesChapter: React.FC = () => {
             ),
           },
         ]}
-        outro="A rule row shows its priority, its name, and whether it is on. What the rule checks and what it then demands (the device, the factors, how long the session lasts) is not on the card yet. That is what a deeper Policies tab would add, if it is built."
         minHeight={320}
       >
         <div>
@@ -495,16 +385,34 @@ const PoliciesChapter: React.FC = () => {
             {policies.map((fixture, index) => (
               <Marker key={fixture.policy.id} n={index + 1} align="top">
                 <HotTarget scene="list" n={index + 1} lift {...list}>
-                  <GuidePolicyCard
-                    fixture={fixture}
-                    expanded={open === fixture.policy.id}
-                    onToggle={toggle}
-                  />
+                  <PolicyCard policy={fixture.policy} onOpen={setOpen} />
                 </HotTarget>
               </Marker>
             ))}
           </div>
         </div>
+      </Scene>
+
+      <Scene
+        title="A Policy's Page"
+        intro={`This is the page a row opens, here for ${opened.policy.name ?? opened.policy.id}. The header states the policy: whether it is active, what kind it is, its priority and when it was made. The body is its rules.`}
+        legend={[
+          {
+            text: (
+              <HotLine scene="rung" n={1} {...rung}>
+                The rules read in the order Okta tries them. The first rule that matches a person
+                wins, which leaves Catch-all Rule at the bottom taking whoever is left.
+              </HotLine>
+            ),
+          },
+        ]}
+        outro="A rule row shows its priority, its name, and whether it is on. What the rule checks and what it then demands (the device, the factors, how long the session lasts) is not on the page yet."
+      >
+        <Marker n={1} align="top">
+          <HotTarget scene="rung" n={1} {...rung}>
+            <GuidePolicyRung fixture={opened} />
+          </HotTarget>
+        </Marker>
       </Scene>
 
       <Scene

@@ -61,7 +61,7 @@ describe('useGroupAccessGrants', () => {
 
     expect(result.current.apps).toEqual([{ id: '0oaFAKEAPP1', label: 'Salesforce' }]);
     expect(result.current.roles).toEqual([]);
-    expect(result.current.appsError).toBeNull();
+    expect(result.current.appsFailure).toBeNull();
   });
 
   it("reports a genuinely empty roles list as 'available', never 'unavailable'", async () => {
@@ -87,7 +87,7 @@ describe('useGroupAccessGrants', () => {
     const { result } = renderHook(() => useGroupAccessGrants(GROUP_ID, TAB_ID));
 
     await waitFor(() => expect(result.current.appsStatus).toBe('error'));
-    expect(result.current.appsError).toBe('Internal error');
+    expect(result.current.appsFailure).toEqual({ code: 'server', status: 500 });
   });
 
   // A deliberate refresh must issue a real second pair of requests: the
@@ -159,7 +159,7 @@ describe('useGroupAccessGrants', () => {
       act(() => result.current.reload());
 
       await waitFor(() => expect(result.current.appsStatus).toBe('done'));
-      expect(result.current.appsError).toBeNull();
+      expect(result.current.appsFailure).toBeNull();
     });
   });
 });

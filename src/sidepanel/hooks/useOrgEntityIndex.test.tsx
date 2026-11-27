@@ -89,7 +89,7 @@ describe('useOrgEntityIndexSource', () => {
     it('carries a rule’s status, the one fact it can state for free', () => {
       expect(stage().current.lookup('rule', RULE_ID)).toEqual({
         status: 'hit',
-        entity: { kind: 'rule', id: RULE_ID, name: 'Eng — All ICs', secondary: 'Paused' },
+        entity: { kind: 'rule', id: RULE_ID, name: 'Eng — All ICs', secondary: 'Inactive' },
       });
     });
 

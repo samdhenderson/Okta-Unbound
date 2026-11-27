@@ -46,7 +46,7 @@ const baseProps = {
   ruleName: 'Engineering',
   status: 'done' as const,
   summary,
-  error: null,
+  failure: null,
   progress: null,
   onClose: () => {},
 };
@@ -107,20 +107,47 @@ describe('RuleImpactModal', () => {
     expect(screen.getByText('Loading members for Eng All…')).toBeInTheDocument();
   });
 
+  it('withholds Deactivate while the analysis has failed, and offers Retry analysis', async () => {
+    const onRetry = vi.fn();
+    render(
+      <RuleImpactModal
+        {...baseProps}
+        status="error"
+        summary={null}
+        failure={{ code: 'forbidden' }}
+        mode="deactivate"
+        onConfirmDeactivate={() => {}}
+        onRetry={onRetry}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Deactivate rule' })).not.toBeInTheDocument();
+    expect(screen.getByText(/deactivation is withheld/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry analysis' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('states the population as the fact the analysis supports, without a hedge', () => {
+    render(<RuleImpactModal {...baseProps} mode="preview" />);
+    expect(screen.getByText(/no other active rule assigns the members below/)).toBeInTheDocument();
+    expect(screen.queryByText(/appear to be/)).not.toBeInTheDocument();
+  });
+
   it('surfaces an error state', () => {
     render(
       <RuleImpactModal
         {...baseProps}
         status="error"
         summary={null}
-        error="Failed to fetch group rules"
+        failure={{ code: 'forbidden' }}
         mode="preview"
       />,
     );
-    expect(screen.getByText('Failed to fetch group rules')).toBeInTheDocument();
+    // Retargeted: the reason is a typed code rendered by the shared anatomy, never
+    // the thrown text (which can quote Okta's own error).
+    expect(screen.getByText('Your admin role does not allow this.')).toBeInTheDocument();
     // D-081: the error is announced via the shared AlertMessage's role="alert",
     // not silently swapped in as a plain <div> a screen reader never hears.
-    expect(screen.getByRole('alert')).toHaveTextContent('Failed to fetch group rules');
+    expect(screen.getByRole('alert')).toHaveTextContent('The impact analysis failed.');
   });
 
   it('deep-links a target group to the Groups tab when navigation is wired (B → A2)', async () => {

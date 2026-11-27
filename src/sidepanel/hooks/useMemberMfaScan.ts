@@ -14,6 +14,7 @@ import { peek, setEntry } from '../cache/entityCache';
 import { cacheKeys } from '../cache/keys';
 import type { OktaUser, MemberMfaResult, MfaScanStatus } from '../../shared/types';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 
 const log = createLogger('useMemberMfaScan');
 
@@ -52,6 +53,8 @@ export interface UseMemberMfaScanResult {
   mfaResults: Map<string, MemberMfaResult> | null;
   /** Current scan lifecycle status. */
   scanStatus: MfaScanStatus;
+  /** Why the last scan failed, while `scanStatus` is `'error'`; otherwise `null`. */
+  scanFailure: ReadFailure | null;
   /** Run the scan now (one `GET .../factors` per member in `members`). */
   runScan: () => Promise<void>;
   /** Move to the `'confirming'` gate (used for large groups before scanning). */
@@ -72,6 +75,7 @@ export function useMemberMfaScan({
 }: UseMemberMfaScanOptions): UseMemberMfaScanResult {
   const [mfaResults, setMfaResults] = useState<Map<string, MemberMfaResult> | null>(null);
   const [scanStatus, setScanStatus] = useState<MfaScanStatus>('idle');
+  const [scanFailure, setScanFailure] = useState<ReadFailure | null>(null);
 
   const { scanGroupMfa } = useOktaApi({ targetTabId: targetTabId ?? null });
 
@@ -90,6 +94,7 @@ export function useMemberMfaScan({
 
   const runScan = useCallback(async () => {
     setScanStatus('scanning');
+    setScanFailure(null);
     // scanGroupMfa drives the global activity bar itself (via runOperation).
     try {
       const result = await scanGroupMfa(members.map((m) => m.id));
@@ -97,9 +102,10 @@ export function useMemberMfaScan({
       setScanStatus('complete');
       // Cache the scan so navigating away and back restores it without rescanning.
       setEntry(cacheKeys.mfaScan(groupId), result);
-    } catch {
+    } catch (err) {
       // Throws: scanGroupMfa's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
       log.error('MFA scan failed');
+      setScanFailure(readFailureOf(err));
       setScanStatus('error');
     }
   }, [groupId, members, scanGroupMfa]);
@@ -107,5 +113,5 @@ export function useMemberMfaScan({
   const requestConfirm = useCallback(() => setScanStatus('confirming'), []);
   const cancelConfirm = useCallback(() => setScanStatus('idle'), []);
 
-  return { mfaResults, scanStatus, runScan, requestConfirm, cancelConfirm };
+  return { mfaResults, scanStatus, scanFailure, runScan, requestConfirm, cancelConfirm };
 }

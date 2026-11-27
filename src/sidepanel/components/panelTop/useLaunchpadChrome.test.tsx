@@ -5,7 +5,7 @@ import type { UseWorkingSetResult } from '../../hooks/useWorkingSet';
 import type { PanelAddress } from '../../contexts/PanelAddressContext';
 import type { WorkingSetRef } from '../../../shared/storage/workingSetStore';
 import type { PanelTopChrome } from './usePanelTopChrome';
-import type { SessionSegmentState } from './SessionSegment';
+import type { OktaSession } from './resolveOktaContext';
 import type { UseLaunchpadSearchResult } from './useLaunchpadSearch';
 import { toPanelTopAddress } from './panelTopAddress';
 import { useLaunchpadChrome, type UseLaunchpadChromeOptions } from './useLaunchpadChrome';
@@ -37,6 +37,8 @@ vi.mock('./useLaunchpadSearch', () => ({
     groups: [],
     status: 'idle',
     error: null,
+    failure: null,
+    retry: () => {},
     sourceNotes: [],
     minChars: 2,
     submitId: () => {},
@@ -66,25 +68,22 @@ const RULE_ADDRESS: PanelAddress = {
 
 const GROUPS_ROOT: PanelAddress = { tabId: 'groups', section: 'Groups', trail: [] };
 
-function makeChrome(
-  published: PanelAddress | null,
-  session: SessionSegmentState = 'live',
-): PanelTopChrome {
+function makeChrome(published: PanelAddress | null, session: OktaSession = 'live'): PanelTopChrome {
   const address = toPanelTopAddress(published, published?.tabId ?? 'home');
   return {
     published,
     address,
     addressKey: `${published?.tabId ?? 'home'}:${address.id ?? address.name ?? ''}`,
     session,
-    mark: { formation: 'u', color: 'neutral-900', lit: 18, scale: 1, rollSpeed: undefined },
-    offer: {
-      phase: 'none',
-      entity: null,
-      remainingFraction: 1,
-      paused: false,
-      setPaused: () => {},
-      showHere: () => {},
+    mark: { formation: 'u', color: 'neutral-900', scale: 1, rollSpeed: undefined },
+    okta: {
+      status: 'live',
+      tone: 'live',
+      formation: 'logo',
+      rollSpeed: undefined,
+      raised: false,
     },
+    offer: { phase: 'none', entity: null, showHere: () => {} },
   };
 }
 
@@ -260,10 +259,12 @@ describe('useLaunchpadChrome head', () => {
     expect(result.current.org).toBeNull();
   });
 
-  it('lists every section but Selection under Go to', () => {
+  it('lists every section, Selection included, under Go to', () => {
+    // Selection joined Go to (ADR-0027): it is how saved Collections are
+    // reached with nothing ticked.
     const { result } = renderLaunchpad();
     const ids = result.current.sections.map((s) => s.id);
-    expect(ids).not.toContain('selection');
+    expect(ids).toContain('selection');
     expect(ids).toEqual(expect.arrayContaining(['home', 'users', 'groups', 'rules']));
   });
 });

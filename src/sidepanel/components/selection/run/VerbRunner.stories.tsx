@@ -19,6 +19,7 @@ const CLEANUP: BasketVerb = {
   label: 'Remove inactive members',
   title: 'Remove deactivated, suspended and locked-out members from these groups',
   path: 'write',
+  write: { effect: 'removes', records: 'BULK_REMOVE_USERS_FROM_GROUP' },
   needs: ['group'],
   cost: () => ({ requests: 0, walks: [{ count: 2, kind: 'membership' as const }], writes: 0 }),
   run: async () => ({ status: 'done', summary: 'Done.' }),
@@ -45,8 +46,7 @@ const EDIT_TARGETS: BasketVerb = {
   title: 'Edit target groups',
   path: 'write',
   needs: [],
-  confirmTone: 'primary',
-  reversal: 'You can undo this from the results, or later by editing the groups back.',
+  write: { effect: 'changes', records: 'UPDATE_RULE_TARGETS' },
   cost: () => ({ requests: 1, writes: 0 }),
   run: async () => ({ status: 'done', summary: 'Done.' }),
 };
@@ -60,6 +60,8 @@ const runAt = (overrides: Partial<VerbRun>): VerbRun => ({
   steps: [],
   outcome: null,
   error: null,
+  failedAt: null,
+  minimised: false,
   fields: [],
   values: {},
   setValue: fn(),
@@ -68,6 +70,9 @@ const runAt = (overrides: Partial<VerbRun>): VerbRun => ({
   submitFields: fn(),
   start: fn(),
   confirm: fn(),
+  retry: fn(),
+  minimise: fn(),
+  reopen: fn(),
   close: fn(),
   ...overrides,
 });
@@ -137,11 +142,11 @@ export const ConfirmAWrite: Story = {
 
     await expect(dialog.getByText(/Payments Team — 9 of 340/)).toBeInTheDocument();
     await expect(
-      dialog.getByText('Takes 14 requests and 2 membership walks. Changes 12 entities in Okta.'),
+      dialog.getByText('Takes 14 requests and 2 membership walks. Makes 12 changes in Okta.'),
     ).toBeInTheDocument();
-    // Never "you can undo this": the bulk membership writes are declared
-    // un-undoable, with reasons, in `hooks/useUndoAction`.
-    await expect(dialog.getByText(/cannot be undone from here/)).toBeInTheDocument();
+    // Never "you can undo this": the line is derived from the History entry the
+    // verb declares (`shared/reversibility`), and said once.
+    await expect(dialog.getAllByText(/^Not undoable here\./)).toHaveLength(1);
     await expect(dialog.getByRole('button', { name: CLEANUP.label })).toBeInTheDocument();
   },
 };
@@ -153,7 +158,7 @@ export const ConfirmARead: Story = {
     const canvas = within(canvasElement);
     const dialog = within(canvas.getByRole('dialog', { name: REPORT.title }));
     await expect(dialog.getByText('Takes 2 requests.')).toBeInTheDocument();
-    await expect(dialog.queryByText(/cannot be undone/)).not.toBeInTheDocument();
+    await expect(dialog.queryByText(/cannot be undone|undoable/i)).not.toBeInTheDocument();
   },
 };
 
@@ -200,14 +205,121 @@ export const NothingToDo: Story = {
   },
 };
 
-/** Mid-run: closing the dialog does not stop the run, and the body says so. */
+/**
+ * Mid-run: the dialog offers **Run in background**, never a Close that would
+ * discard the run, and says where the outcome will wait. **Stop run** appears
+ * only with an activity bar mounted to ask the stop question.
+ */
 export const Running: Story = {
-  args: { run: runAt({ stage: 'running', progress: 'Cleaning Payments Team (1/2)' }) },
+  args: { run: runAt({ stage: 'running', progress: 'Removing memberships (12/40)' }) },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const dialog = within(canvas.getByRole('dialog', { name: 'Remove inactive members: running' }));
+    await expect(dialog.getByText(/Run in background keeps it going/)).toBeInTheDocument();
+    await expect(dialog.getByText('Removing memberships (12/40)')).toBeInTheDocument();
+    await expect(dialog.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Run in background' }));
+    await expect(args.run.minimise).toHaveBeenCalled();
+  },
+};
+
+/** Minimised to the activity bar: the run goes on, and no dialog is on screen. */
+export const Minimised: Story = {
+  args: { run: runAt({ stage: 'running', minimised: true, progress: 'Removing (12/40)' }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const dialog = within(canvas.getByRole('dialog', { name: 'Running' }));
-    await expect(dialog.getByText(/does not stop the run/)).toBeInTheDocument();
-    await expect(dialog.getByText('Cleaning Payments Team (1/2)')).toBeInTheDocument();
+    await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * The measurement failed: the write is withheld — no confirm control at all —
+ * and **Retry** asks for the measurement again.
+ */
+export const MeasureFailed: Story = {
+  args: {
+    run: runAt({
+      stage: 'results',
+      error: 'Failed to fetch group members',
+      failedAt: 'measuring',
+    }),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const dialog = within(canvas.getByRole('dialog', { name: 'Could not measure' }));
+    await expect(dialog.getByText('Failed to fetch group members')).toBeInTheDocument();
+    await expect(dialog.getByText(/write is withheld/)).toBeInTheDocument();
+    await expect(dialog.queryByRole('button', { name: CLEANUP.label })).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Retry' }));
+    await expect(args.run.retry).toHaveBeenCalled();
+  },
+};
+
+/**
+ * A partial run: every miss listed by its typed reason, the CSV holding a row
+ * per item, and the only retry offered the two the reader's stop left unsent.
+ */
+export const ResultsWithMisses: Story = {
+  args: {
+    run: runAt({
+      stage: 'results',
+      outcome: {
+        status: 'partly-done',
+        summary: 'Removed 34 of 40 memberships.',
+        misses: [
+          {
+            subject: { id: '00uFAKE0001', label: 'Amara Okonkwo' },
+            target: { id: '00gFAKE0101', label: 'AWS Prod - Admin' },
+            reason: 'forbidden',
+          },
+          {
+            subject: { id: '00uFAKE0002', label: 'Lena Fischer' },
+            target: { id: '00gFAKE0101', label: 'AWS Prod - Admin' },
+            reason: 'forbidden',
+          },
+          {
+            subject: { id: '00uFAKE0003', label: 'Diego Ramos' },
+            target: { id: '00gFAKE0101', label: 'AWS Prod - Admin' },
+            reason: 'forbidden',
+          },
+          {
+            subject: { id: '00uFAKE0007' },
+            target: { id: '00gFAKE0102', label: 'Berlin Office' },
+            reason: 'not-found',
+          },
+          {
+            subject: { id: '00uFAKE0008', label: 'Priya Nair' },
+            target: { id: '00gFAKE0103', label: 'Contractors - All' },
+            reason: 'stopped',
+          },
+          {
+            subject: { id: '00uFAKE0009', label: 'Sam Wu' },
+            target: { id: '00gFAKE0103', label: 'Contractors - All' },
+            reason: 'stopped',
+          },
+        ],
+        retryNotSent: CLEANUP,
+        detail: {
+          filenameStem: 'memberships-removed',
+          headers: ['Group', 'User', 'Outcome'],
+          rows: Array.from({ length: 40 }, (_, index) => ['G', `00uFAKE${index}`, 'removed']),
+        },
+      },
+    }),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const dialog = within(canvas.getByRole('dialog', { name: 'What happened' }));
+    await expect(dialog.getByText('Removed 34 of 40 memberships.')).toBeInTheDocument();
+    await expect(
+      dialog.getByRole('region', { name: 'Okta refused · 403 Forbidden' }),
+    ).toBeInTheDocument();
+    await expect(dialog.getByText('Amara Okonkwo')).toBeInTheDocument();
+    // No name for this one: its id, never an id dressed as a name.
+    await expect(dialog.getByText('00uFAKE0007')).toBeInTheDocument();
+    await expect(dialog.getByText('40 rows are available as a CSV.')).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Retry 2 not sent' }));
+    await expect(args.run.start).toHaveBeenCalledWith(CLEANUP);
   },
 };
 
@@ -239,9 +351,83 @@ export const Results: Story = {
   },
 };
 
+/**
+ * The session ended mid-run: the scheduler held the rest, never sent. After
+ * signing in, the outcome offers them — and only them — as **Retry N not sent**.
+ */
+export const ResultsAfterSignIn: Story = {
+  args: {
+    run: runAt({
+      stage: 'results',
+      outcome: {
+        status: 'partly-done',
+        summary: 'Removed 3 of 5 memberships.',
+        misses: [
+          {
+            subject: { id: '00uFAKE0008', label: 'Priya Nair' },
+            target: { id: '00gFAKE0103', label: 'Contractors - All' },
+            reason: 'signed-out',
+          },
+          {
+            subject: { id: '00uFAKE0009', label: 'Sam Wu' },
+            target: { id: '00gFAKE0103', label: 'Contractors - All' },
+            reason: 'signed-out',
+          },
+        ],
+        retryNotSent: CLEANUP,
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(within(canvasElement).getByRole('dialog', { name: 'What happened' }));
+    await expect(
+      dialog.getByRole('region', { name: 'Not sent · your Okta session ended' }),
+    ).toBeInTheDocument();
+    await expect(dialog.getByRole('button', { name: 'Retry 2 not sent' })).toBeInTheDocument();
+  },
+};
+
+/** One group in scope: the confirm names it and counts members, from the measurement. */
+export const ConfirmOneGroup: Story = {
+  args: {
+    run: runAt({
+      verb: {
+        ...CLEANUP,
+        label: 'Remove from groups',
+        title: 'Remove these users from these groups',
+      },
+      preflight: {
+        cost: { requests: 2, writes: 2 },
+        items: 2,
+        lines: [
+          'From Engineering - All: 2 members (2 whose source Okta does not report).',
+          'Okta does not report how 2 members were added, so whether removing them puts anyone on a rule’s exclusion list cannot be determined here.',
+        ],
+        confirm: {
+          title: 'Remove 2 members from Engineering - All',
+          label: 'Remove 2 members',
+        },
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(
+      within(canvasElement).getByRole('dialog', {
+        name: 'Remove 2 members from Engineering - All',
+      }),
+    );
+    await expect(dialog.getByRole('button', { name: 'Remove 2 members' })).toBeInTheDocument();
+    await expect(
+      dialog.getByText('Takes 2 requests. Makes 2 changes in Okta.'),
+    ).toBeInTheDocument();
+  },
+};
+
 /** A thrown error is stated, not swallowed into a cheerful summary. */
 export const Failed: Story = {
-  args: { run: runAt({ stage: 'results', error: 'The org refused the request.' }) },
+  args: {
+    run: runAt({ stage: 'results', error: 'The org refused the request.', failedAt: 'running' }),
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const dialog = within(canvas.getByRole('dialog', { name: 'The run stopped' }));
@@ -423,7 +609,7 @@ export const ConfirmAReversibleWrite: Story = {
         lines: [
           'Engineering Managers is added. Everyone this rule matches will be added to it.',
           'Contractors is removed. People this rule added to Contractors are removed from it.',
-          'This rule pauses while its groups are saved. Users who are new or changed in that time aren’t evaluated until it resumes.',
+          'This rule is deactivated while its groups are saved. Users who are new or changed in that time aren’t evaluated until it is active again.',
         ],
       },
     }),
@@ -432,10 +618,12 @@ export const ConfirmAReversibleWrite: Story = {
     const canvas = within(canvasElement);
     const dialog = within(canvas.getByRole('dialog', { name: EDIT_TARGETS.title }));
 
+    await expect(dialog.getByText('Takes 3 requests. Makes 1 change in Okta.')).toBeInTheDocument();
     await expect(
-      dialog.getByText('Takes 3 requests. Changes 1 entity in Okta.'),
+      dialog.getByText(
+        'Undoable: History keeps the groups this replaces, and Undo there puts them back.',
+      ),
     ).toBeInTheDocument();
-    await expect(dialog.getByText(/You can undo this from the results/)).toBeInTheDocument();
     await expect(dialog.queryByText(/cannot be undone/)).not.toBeInTheDocument();
     await expect(dialog.getByRole('button', { name: 'Save groups' })).toBeInTheDocument();
   },
@@ -452,22 +640,22 @@ export const RunningWithSteps: Story = {
       verb: EDIT_TARGETS,
       stage: 'running',
       steps: [
-        { id: 'pause', label: 'Paused 0prFAKE0000000000002', status: 'done' },
+        { id: 'pause', label: 'Deactivated 0prFAKE0000000000002', status: 'done' },
         { id: 'save', label: 'Saving 3 target groups…', status: 'active' },
-        { id: 'resume', label: 'Resume — starts after the save', status: 'waiting' },
+        { id: 'resume', label: 'Activate — starts after the save', status: 'waiting' },
       ],
     }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const dialog = within(canvas.getByRole('dialog', { name: 'Running' }));
+    const dialog = within(canvas.getByRole('dialog', { name: 'Save groups: running' }));
     const steps = dialog.getAllByRole('listitem');
 
     await expect(steps).toHaveLength(3);
-    await expect(steps[0]).toHaveTextContent('Done: Paused 0prFAKE0000000000002');
+    await expect(steps[0]).toHaveTextContent('Done: Deactivated 0prFAKE0000000000002');
     await expect(steps[1]).toHaveTextContent('In progress: Saving 3 target groups…');
-    await expect(steps[2]).toHaveTextContent('Waiting: Resume — starts after the save');
-    await expect(dialog.getByText(/does not stop the run/)).toBeInTheDocument();
+    await expect(steps[2]).toHaveTextContent('Waiting: Activate — starts after the save');
+    await expect(dialog.getByText(/Run in background keeps it going/)).toBeInTheDocument();
   },
 };
 
@@ -507,7 +695,11 @@ export const ResultsWithUndo: Story = {
 export const ResultsWithRetry: Story = {
   args: {
     run: runAt({
-      verb: { ...EDIT_TARGETS, label: 'Merge and retire 1 rule', confirmTone: 'danger' },
+      verb: {
+        ...EDIT_TARGETS,
+        label: 'Merge and retire 1 rule',
+        write: { effect: 'changes', records: 'CONSOLIDATE_RULE' },
+      },
       stage: 'results',
       outcome: {
         status: 'partly-done',

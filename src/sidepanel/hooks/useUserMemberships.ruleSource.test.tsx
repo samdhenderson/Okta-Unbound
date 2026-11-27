@@ -281,6 +281,7 @@ describe('useUserMemberships request order', () => {
     primeSnapshotRules([currentRawRule]);
     vi.mocked(getUserGroupsRequest).mockResolvedValue({
       success: false,
+      status: 403,
       error: 'Forbidden',
     } as unknown as Awaited<ReturnType<typeof getUserGroupsRequest>>);
     const { result } = renderHook(() => useUserMemberships({ targetTabId: 1, oktaOrigin: ORIGIN }));
@@ -289,7 +290,9 @@ describe('useUserMemberships request order', () => {
       await result.current.loadMemberships(user);
     });
 
-    expect(result.current.error).toBe('Forbidden');
+    // Retargeted (security review): the thrown error keeps the status, never Okta's text.
+    expect(result.current.failure).toEqual({ code: 'forbidden' });
+    expect(result.current.error).not.toContain('Forbidden');
     expect(result.current.memberships).toBeUndefined();
     // The org-wide inventory is still published: it is a fact about the org.
     expect(result.current.rules).toEqual({ status: 'available', rules: derive([currentRawRule]) });

@@ -72,26 +72,26 @@ describe('RuleCard', () => {
 
   it('repaints when the rule it was handed changes status underneath it', () => {
     const { rerender } = renderCard();
-    expect(screen.getByText('ACTIVE')).toBeInTheDocument();
+    expect(screen.getByText('Active')).toBeInTheDocument();
 
     rerenderCard(rerender, { rule: { ...initial, status: 'INACTIVE' } });
 
-    expect(screen.getByText('INACTIVE')).toBeInTheDocument();
-    expect(screen.queryByText('ACTIVE')).not.toBeInTheDocument();
+    expect(screen.getByText('Inactive')).toBeInTheDocument();
+    expect(screen.queryByText('Active')).not.toBeInTheDocument();
   });
 
   // `INVALID` is Okta reporting that a rule stopped being evaluable, typically
-  // because a group it names was deleted — distinct from a paused rule (`D-085`).
+  // because a group it names was deleted — distinct from an inactive rule (`D-085`).
   describe('a broken (INVALID) rule (D-085)', () => {
-    it('is marked Broken, not as a second flavour of INACTIVE', () => {
+    it('is marked Broken, not as a second flavour of Inactive', () => {
       renderCard({ rule: { ...initial, status: 'INVALID' } });
 
       expect(screen.getByText('Broken')).toBeInTheDocument();
-      expect(screen.queryByText('INACTIVE')).not.toBeInTheDocument();
+      expect(screen.queryByText('Inactive')).not.toBeInTheDocument();
       expect(screen.queryByText('INVALID')).not.toBeInTheDocument();
     });
 
-    it('says what being broken means, where INACTIVE says something else', () => {
+    it('says what being broken means, where Inactive says something else', () => {
       const { rerender } = render(
         <RuleCard
           rule={{ ...initial, status: 'INVALID' }}
@@ -105,7 +105,7 @@ describe('RuleCard', () => {
       expect(brokenTitle).toContain('INVALID');
 
       rerenderCard(rerender, { rule: { ...initial, status: 'INACTIVE' } });
-      const pausedTitle = screen.getByText('INACTIVE').getAttribute('title');
+      const pausedTitle = screen.getByText('Inactive').getAttribute('title');
       expect(pausedTitle).toContain('deactivated');
       expect(pausedTitle).not.toBe(brokenTitle);
     });

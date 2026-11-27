@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import SelectModeScope from '../shared/SelectModeScope';
 import type { GroupMembership, MemberMfaResult } from '../../../shared/types';
 import MemberRow from './MemberRow';
 import { mockUsers } from '../../../test/mocks/fixtures';
@@ -109,8 +110,8 @@ const meta = {
           'verdict badge and one source line collapsed, the full caveat plus one evidence card ' +
           "per attributed rule expanded. This surface holds one group's roster and no " +
           '`groupContext`, so `isMemberOf*` clauses read "Cannot be determined", which is true.\n\n' +
-          '**The row carries a selection checkbox**, revealed on hover or keyboard focus and ' +
-          'drawn unconditionally while ticked, so a pick cannot fade out as the reader scrolls ' +
+          '**The row carries a selection mark** (`ListRow`’s `selection`), shown in the list’s Select mode and ' +
+          'drawn at rest while ticked, so a pick cannot fade out as the reader scrolls ' +
           'past it. Its name says who (`Select Ada Lovelace`); omitting `onToggleSelect` ' +
           'renders no checkbox.\n\n' +
           'Under the email the row states the last sign-in ("Last login 3 months ago") or ' +
@@ -275,10 +276,18 @@ export const WithRemove: Story = {
 
 /**
  * The checkbox the bulk editor's cohort is assembled with. It reports the
- * member by name, and unticked it reveals on hover or keyboard focus rather than
+ * member by name. Unticked, it shows only in the list's Select mode, rather than
  * sitting in a dense list at rest.
  */
 export const Selectable: Story = {
+  // Rows are ticked in their list's Select mode; this pins that mode on.
+  decorators: [
+    (Story) => (
+      <SelectModeScope mode={{ active: true, exit: () => undefined }}>
+        <Story />
+      </SelectModeScope>
+    ),
+  ],
   args: { onToggleSelect: fn() },
   play: async ({ args, canvas }) => {
     const box = canvas.getByRole('checkbox', { name: /^Select / });
@@ -290,8 +299,29 @@ export const Selectable: Story = {
 };
 
 /**
- * Ticked. The checkbox is now drawn unconditionally — `REVEAL_ON_HOVER` exempts
- * an active control, or a selection would vanish while scrolling — and the card
+ * Select mode with a remove handler wired: the per-row trash is omitted — the
+ * selection bar is how ticked members are acted on — and the tick is the only
+ * control beside the chevron. `WithRemove` above is the same row at rest, where
+ * the trash is back.
+ */
+export const SelectModeOmitsRemove: Story = {
+  decorators: [
+    (Story) => (
+      <SelectModeScope mode={{ active: true, exit: () => undefined }}>
+        <Story />
+      </SelectModeScope>
+    ),
+  ],
+  args: { onToggleSelect: fn(), onRemove: fn(), selected: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('checkbox', { name: /^Select / })).toBeChecked();
+    await expect(canvas.queryByRole('button', { name: /^Remove .* from this group$/ })).toBeNull();
+  },
+};
+
+/**
+ * Ticked, at rest. The selection mark stays drawn outside Select mode — or a
+ * pick would vanish while scrolling — and the card
  * takes `ListRow`'s `selected` state.
  */
 export const Selected: Story = {

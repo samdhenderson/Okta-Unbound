@@ -117,7 +117,7 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
       tabId="users"
       isActive={isActive}
       descriptor={identity}
-      trail={nav.isRoot ? undefined : nav.trail}
+      trail={nav.trail}
     />
   );
 };

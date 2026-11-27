@@ -15,7 +15,7 @@ import { buildExportEndpoint } from './endpoint';
 import type { EntityExport, FilterSupport } from './types';
 import { oktaUserListItemSchema } from '@/shared/schemas/okta';
 
-const searchFilter: FilterSupport = { kind: 'search', help: 'help', placeholder: 'ph' };
+const searchFilter: FilterSupport = { kind: 'search', placeholder: 'ph', fields: [] };
 
 /** A minimal whole-org descriptor with a configurable filter. */
 function wholeOrg(filter: FilterSupport): EntityExport {

@@ -261,11 +261,39 @@ describe('useProfileEdit', () => {
 
     const outcome = await editAndSave(hook, { department: 'Marketing' });
 
-    expect(outcome).toEqual({ kind: 'failed', error: 'Okta said no' });
+    // Deliberate behaviour change: Okta's own text is no longer shown; a status-less
+    // rejection states a fixed sentence.
+    expect(outcome).toEqual({ kind: 'failed', error: 'The update could not be sent.' });
     expect(hook.result.current.isEditing).toBe(true);
     expect(hook.result.current.cells.department?.draft).toBe('Marketing');
     expect(hook.result.current.hasChanges).toBe(true);
     expect(undo.logProfileUpdateAction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, 'Okta did not save the changes. Your admin role does not allow this.'],
+    [500, 'Okta did not save the changes. Okta returned a server error (500).'],
+  ])('states a %i rejection as a typed sentence, never Okta\u2019s text', async (status, text) => {
+    api.updateUserProfile.mockResolvedValue({
+      kind: 'failed',
+      error: 'SENTINEL-errorSummary',
+      status,
+    });
+    const hook = mount();
+
+    const outcome = await editAndSave(hook, { department: 'Marketing' });
+
+    expect(outcome).toEqual({ kind: 'failed', error: text });
+    expect(JSON.stringify(outcome)).not.toContain('SENTINEL');
+  });
+
+  it('does not surface a thrown message from the write', async () => {
+    api.updateUserProfile.mockRejectedValue(new Error('SENTINEL-thrown'));
+    const hook = mount();
+
+    const outcome = await editAndSave(hook, { department: 'Marketing' });
+
+    expect(outcome).toEqual({ kind: 'failed', error: 'The update could not be sent.' });
   });
 
   it('throws the draft away when the user changes underneath it', () => {

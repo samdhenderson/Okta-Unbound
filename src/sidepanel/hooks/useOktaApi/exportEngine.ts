@@ -37,7 +37,8 @@ import {
 import { OperationCancelledError } from '@/shared/scheduler/cancellation';
 import { parseNextLink, nextPageUrl } from '@/shared/utils/oktaPagination';
 import { openingWalkEstimate, refinedWalkEstimate } from '@/shared/scheduler/planEstimate';
-import { parseOktaList } from '@/shared/schemas/okta';
+import { parseOktaList, readOktaRejection } from '@/shared/schemas/okta';
+import type { CountOutcome } from '@/sidepanel/export/exportCount';
 import {
   generateCSV,
   downloadCSV,
@@ -46,6 +47,7 @@ import {
 } from '@/shared/utils/csvUtils';
 import { auditStore } from '@/shared/storage/auditStore';
 import { createLogger } from '@/shared/utils/logger';
+import { failedRequestError } from '@/shared/readFailure';
 import { type CountResolution } from '@/sidepanel/export/countResolution';
 
 const log = createLogger('useOktaApi');
@@ -75,13 +77,8 @@ export interface FetchAllResult<Row> {
   capped: boolean;
 }
 
-/** A cheap first-page probe used for the live match-count. */
-export interface CountResult {
-  /** Rows on the first page (0 reveals a filter typo). */
-  count: number;
-  /** Whether more pages exist beyond the first (so the true total is larger). */
-  hasMore: boolean;
-}
+/** The status Okta answers a filter it cannot run with. */
+const HTTP_BAD_REQUEST = 400;
 
 /** Arguments for {@link createExportEngineOperations}'s `runExport`. */
 export interface RunExportArgs<Row> {
@@ -163,10 +160,12 @@ export function createExportEngineOperations(coreApi: CoreApi) {
             method: 'GET',
             priority: 'low',
             reason: `Export: ${descriptor.displayName}`,
+            // The query carries the admin's filter values; record the path alone.
+            logQuery: false,
             planId: plan.planId,
           });
           if (!response.success) {
-            throw new Error(response.error || `Export fetch failed (${descriptor.id})`);
+            throw failedRequestError(response, `Export fetch failed (${descriptor.id})`);
           }
           pages++;
 
@@ -201,27 +200,45 @@ export function createExportEngineOperations(coreApi: CoreApi) {
   /**
    * Probe the first page for the live match-count under the filter box.
    *
-   * Deliberately fetches a single page (cheap on every keystroke); a `count` of 0
-   * surfaces a filter typo, and `hasMore` signals the true total is larger.
+   * Deliberately fetches a single page (cheap per pause in typing). Never
+   * throws: a 400 is Okta rejecting the filter, returned with its own
+   * summary and causes so the tab can show them under the filter and turn
+   * Download off; any other failure is `failed`, which says nothing about the
+   * filter.
    *
-   * @param descriptor - The entity descriptor (for its schema).
+   * @param descriptor - The entity descriptor (named in the request reason).
    * @param resolvedEndpoint - First-page endpoint from `buildExportEndpoint`.
-   * @returns First-page count and whether more pages exist.
+   * @returns See {@link CountOutcome}.
    */
   const countRows = async <Row>(
     descriptor: EntityExport<Row>,
     resolvedEndpoint: string,
-  ): Promise<CountResult> => {
+  ): Promise<CountOutcome> => {
     const response = await coreApi.makeApiRequest(resolvedEndpoint, {
       method: 'GET',
       priority: 'low',
       reason: `Count matches: ${descriptor.displayName}`,
+      // The query carries the admin's filter values; record the path alone.
+      logQuery: false,
     });
     if (!response.success) {
-      throw new Error(response.error || `Count failed (${descriptor.id})`);
+      // A 400 is Okta refusing the filter itself. Its summary and causes are
+      // re-validated here (they crossed a message boundary) and returned as
+      // data for the screen — never logged, never thrown into a banner.
+      if (response.status === HTTP_BAD_REQUEST) {
+        return { kind: 'rejected', ...readOktaRejection(response.error, response.errorCauses) };
+      }
+      return { kind: 'failed' };
     }
-    const page = parseOktaList(descriptor.schema, response.data, `COUNT ${descriptor.id}`);
-    return { count: page.length, hasMore: parseNextLink(response.headers?.link) !== null };
+    // Rows Okta returned on the first page, before validation: the count is of
+    // matches, and a row the schema drops still matched.
+    // Anything but a list is not an answer, and is never reported as zero.
+    if (!Array.isArray(response.data)) return { kind: 'failed' };
+    return {
+      kind: 'counted',
+      count: response.data.length,
+      hasMore: parseNextLink(response.headers?.link) !== null,
+    };
   };
 
   /**
@@ -290,7 +307,7 @@ export function createExportEngineOperations(coreApi: CoreApi) {
 
           if (!response.success) {
             if (!ENTITY_GONE_STATUSES.includes(response.status)) {
-              throw new Error(response.error || `Export fetch failed (${descriptor.id})`);
+              throw failedRequestError(response, `Export fetch failed (${descriptor.id})`);
             }
             // Identifier + outcome only; no response body, no profile fields.
             log.warn('Ticked entity is gone; counted as missing', {

@@ -4,23 +4,23 @@
  * panel's live state.
  *
  * A container. {@link module:sidepanel/components/panelTop/usePanelTopChrome}
- * derives the address, the session, the mark and the offer;
+ * derives the path, the session, the Okta context, the Menu glyph and the offer;
  * {@link module:sidepanel/components/panelTop/useLaunchpadChrome} builds the
- * launchpad's contents. This file wires them into the layout. It sits inside the
- * shell's providers (scheduler, org snapshot, panel address), which `App`'s own
- * body sits above — which is why it is a component of its own.
+ * launchpad's contents; `usePanelBack` is the panel's history. This file wires
+ * them into the layout. It sits inside the shell's providers (scheduler, org
+ * snapshot, panel address, panel history), which `App`'s own body sits above —
+ * which is why it is a component of its own.
  */
-import React from 'react';
-import { BrandMark } from '../shared';
+import React, { useCallback, useEffect, useRef } from 'react';
 import SelectionSummary from '../../selection/SelectionSummary';
+import { usePanelBack } from '../../contexts/PanelHistoryContext';
 import type { OktaPageContext } from '../../hooks/useOktaPageContext';
 import type { UseEntityHandoffReturn } from '../../hooks/useEntityHandoff';
 import type { TabType } from '../../tabs';
 import PanelTop from './PanelTop';
-import PanelTopMark from './PanelTopMark';
-import SessionSegment from './SessionSegment';
-import HandoffFold from './HandoffFold';
-import GatheredChip from './GatheredChip';
+import MenuTrigger from './MenuTrigger';
+import OktaContext from './OktaContext';
+import ConnectionBanner from './ConnectionBanner';
 import Launchpad from './Launchpad';
 import { usePanelTopChrome } from './usePanelTopChrome';
 import { useLaunchpadChrome } from './useLaunchpadChrome';
@@ -45,8 +45,10 @@ export interface PanelTopChromeProps {
   onRefresh: () => void;
   /** What Refresh acts on, in the reader's words; `null` when no rung claimed it. */
   refreshSubjectName: string | null | undefined;
-  /** Reload the Okta tab — Reconnect, and Sign in after a 401. */
+  /** Reload the Okta tab — the banner's action when the tab is unreachable. */
   onReconnect: () => void;
+  /** Reload the Okta tab and bring it to the front — Sign in after a 401. */
+  onSignIn: () => void;
   /** Open the selection basket's section. */
   onOpenSelection: () => void;
   /** Open the user guide in a new tab. */
@@ -61,6 +63,19 @@ export interface PanelTopChromeProps {
   onSkipIntro: () => void;
 }
 
+/**
+ * Back is omitted once there is nowhere to go, so pressing the last Back removes the
+ * control under focus. Hand focus to the Menu button then, rather than to `<body>`.
+ */
+function useBackFocusFallback(hasBack: boolean, trigger: React.RefObject<HTMLElement | null>) {
+  const hadBack = useRef(hasBack);
+  useEffect(() => {
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (hadBack.current && !hasBack && lost) trigger.current?.focus();
+    hadBack.current = hasBack;
+  }, [hasBack, trigger]);
+}
+
 /** The connected panel top — see the module description. */
 const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
   page,
@@ -72,6 +87,7 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
   onRefresh,
   refreshSubjectName,
   onReconnect,
+  onSignIn,
   onOpenSelection,
   onOpenGuide,
   onReplayWelcome,
@@ -104,6 +120,18 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
     introPhase,
   });
   const { offer } = chrome;
+  const back = usePanelBack();
+
+  const triggerElement = useRef<HTMLElement | null>(null);
+  const attachTrigger = useCallback(
+    (element: HTMLElement | null) => {
+      triggerElement.current = element;
+      attachMark(element);
+    },
+    [attachMark],
+  );
+  useBackFocusFallback(back !== null, triggerElement);
+
   const menu = useLaunchpadChrome({
     chrome,
     open: isOpen,
@@ -111,12 +139,12 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
     targetTabId,
     oktaOrigin,
     handoff,
-    onReconnect,
+    // The launchpad's "Sign in to Okta" command does what the banner's Sign in does.
+    onReconnect: onSignIn,
     onOpenGuide,
     onReplayWelcome,
   });
 
-  const offerName = offer.entity?.name ?? '';
   // Names the subject in the control's label only, never as visible text.
   const refreshLabel = refreshSubjectName ? `Refresh ${refreshSubjectName}` : 'Refresh';
   const flatCount = menu.search.groups.reduce((n, group) => n + group.items.length, 0);
@@ -126,36 +154,29 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
       surfaceHandlers={chromeHandlers}
       intro={introPhase}
       onSkipIntro={onSkipIntro}
-      mark={
-        <PanelTopMark
+      trigger={
+        <MenuTrigger
           mark={chrome.mark}
-          label="Open the menu"
           expanded={isOpen}
-          markRef={attachMark}
+          triggerRef={attachTrigger}
           handlers={markHandlers}
         />
       }
       address={chrome.address}
       addressKey={chrome.addressKey}
-      session={
-        <SessionSegment state={chrome.session} onSignIn={onReconnect} onReconnect={onReconnect} />
-      }
-      fold={
-        <HandoffFold
-          open={offer.phase === 'open'}
-          name={offerName}
-          paused={offer.paused}
-          onShowHere={offer.showHere}
-          onHoverChange={offer.setPaused}
+      back={back}
+      context={
+        <OktaContext
+          state={chrome.okta}
+          offer={
+            offer.phase === 'open' && offer.entity
+              ? { name: offer.entity.name, onShowHere: offer.showHere, onDismiss: handoff.dismiss }
+              : null
+          }
         />
       }
-      chip={
-        <GatheredChip
-          open={offer.phase === 'gathered'}
-          name={offerName}
-          onShowHere={offer.showHere}
-          mark={<BrandMark shape="ring" size="icon" colorway="primary" decorative />}
-        />
+      banner={
+        <ConnectionBanner session={chrome.session} onReload={onReconnect} onSignIn={onSignIn} />
       }
       selection={<SelectionSummary onOpen={onOpenSelection} />}
       onRefresh={onRefresh}
@@ -173,6 +194,8 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
           resultGroups={menu.search.groups}
           searchStatus={menu.search.status}
           searchError={menu.search.error}
+          searchFailure={menu.search.failure}
+          onRetrySearch={menu.search.retry}
           sourceNotes={menu.search.sourceNotes}
           minChars={menu.search.minChars}
           highlightIndex={highlightFor(flatCount)}

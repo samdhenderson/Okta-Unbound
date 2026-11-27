@@ -128,6 +128,17 @@ text-neutral-600`**, and it lives in the shared `Eyebrow` component
 size or tracking prop by design; a section that wants a different treatment is the
 drift it exists to stop.
 
+## Panel width
+
+**Design for 480px.** The panel is a Chrome side panel the reader drags to width, and
+no extension API sets that width, so 480px is the width a layout is drawn, reviewed
+and screenshotted at — not one the code enforces. **360px is the floor** and **720px
+the ceiling**: a layout holds at both, by wrapping, truncating or moving a control
+behind **More**, never by dropping a fact or a verb. A comment or spec that cites
+360px is naming the floor a layout must survive, not the width it is designed for.
+The three widths are Storybook's `sidepanelCompact` / `sidepanelDefault` /
+`sidepanelWide` presets ([storybook-infra.md](./storybook-infra.md)).
+
 ## Spacing
 
 **Consume a role, never a raw step.** Seven semantic roles resolve against the

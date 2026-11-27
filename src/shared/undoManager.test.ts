@@ -20,8 +20,14 @@ import {
   getUndoHistory,
   MAX_CAPTURED_ATTRIBUTES,
   MAX_CAPTURED_VALUE_CHARS,
+  MAX_RUN_ENTRIES,
+  MAX_UNDO_ENTRIES,
+  logBulkAddAction,
+  newRunId,
+  trimToRuns,
   type AttributeChange,
 } from './undoManager';
+import type { UndoAction } from './undoTypes';
 import type { ChangeUserPasswordMetadata, UpdateUserProfileMetadata } from './undoTypes';
 
 const storage = chrome.storage.local as unknown as {
@@ -460,5 +466,122 @@ describe('getUndoHistory read-back validation', () => {
     store.undoHistory = { actions: 'nope' };
 
     expect(await getUndoHistory()).toEqual({ actions: [], maxSize: 50 });
+  });
+});
+
+describe('the history cap counts runs, not entries', () => {
+  const entry = (id: string, runId?: string): UndoAction => ({
+    id,
+    type: 'ADD_USER_TO_GROUP',
+    timestamp: 1,
+    description: id,
+    status: 'completed',
+    metadata: {
+      type: 'ADD_USER_TO_GROUP',
+      userId: '00uFAKE1',
+      userEmail: 'user@example.com',
+      userName: 'User',
+      groupId: '00gFAKE1',
+      groupName: 'Group',
+    },
+    ...(runId ? { runId } : {}),
+  });
+
+  it('keeps a six-group run as one run, so it evicts one older single edit, not six', () => {
+    const run = Array.from({ length: 6 }, (_, i) => entry(`run_${i}`, 'run_A'));
+    const singles = Array.from({ length: 3 }, (_, i) => entry(`single_${i}`));
+    // Newest first: the run, then three single entries; cap of 3 runs.
+    const kept = trimToRuns([...run, ...singles], 3);
+
+    expect(kept.map((a) => a.id)).toEqual([...run.map((a) => a.id), 'single_0', 'single_1']);
+  });
+
+  it('reads an entry with no runId as its own run (history written before runs)', () => {
+    const old = Array.from({ length: 5 }, (_, i) => entry(`old_${i}`));
+
+    expect(trimToRuns(old, 3).map((a) => a.id)).toEqual(['old_0', 'old_1', 'old_2']);
+  });
+
+  it('drops an older run whole rather than in part when the entry backstop is reached', () => {
+    const newest = Array.from({ length: MAX_UNDO_ENTRIES - 1 }, (_, i) => entry(`n_${i}`, 'run_N'));
+    const older = [entry('o_0', 'run_O'), entry('o_1', 'run_O')];
+
+    const kept = trimToRuns([...newest, ...older], 50);
+
+    expect(kept).toHaveLength(MAX_UNDO_ENTRIES - 1);
+    expect(kept.some((a) => a.runId === 'run_O')).toBe(false);
+  });
+
+  it('stores the runId on a membership entry, and the run counts once against the cap', async () => {
+    store.undoHistory = { actions: [], maxSize: 2 };
+    const runId = newRunId();
+    await logAction('single', entry('x').metadata);
+    await logBulkAddAction('00gFAKE1', 'One', [], { runId });
+    await logBulkAddAction('00gFAKE2', 'Two', [], { runId });
+
+    const history = await getUndoHistory();
+    expect(history.actions.map((a) => a.description)).toEqual([
+      'Added 0 users to Two',
+      'Added 0 users to One',
+      'single',
+    ]);
+    expect(history.actions[0].runId).toBe(runId);
+  });
+
+  it('drops a runId offered for a type that never shares a run', async () => {
+    const action = await logAction(
+      'Changed a password',
+      {
+        type: 'CHANGE_USER_PASSWORD',
+        userId: '00uFAKE1',
+        userLogin: 'user@example.com',
+        userName: 'User',
+        mode: 'temp',
+      },
+      'completed',
+      { runId: 'run_X' },
+    );
+    expect(action.runId).toBeUndefined();
+  });
+
+  it('rejects a stored runId that is not a bounded string', async () => {
+    store.undoHistory = {
+      actions: [{ ...entry('a'), runId: 'r'.repeat(65) }, entry('b')],
+      maxSize: 50,
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect((await getUndoHistory()).actions.map((a) => a.id)).toEqual(['b']);
+    warn.mockRestore();
+  });
+
+  it('holds a run the panel writes to MAX_RUN_ENTRIES, so trimming never cuts it', async () => {
+    store.undoHistory = { actions: [], maxSize: 50 };
+    const runId = newRunId();
+    for (let i = 0; i < MAX_RUN_ENTRIES + 3; i += 1) {
+      await logAction(`member ${i}`, entry(`m${i}`).metadata, 'completed', { runId });
+    }
+
+    const history = await getUndoHistory();
+    expect(history.actions.filter((a) => a.runId === runId)).toHaveLength(MAX_RUN_ENTRIES);
+    // The overflow is kept, each entry a run of its own.
+    expect(history.actions.filter((a) => a.runId === undefined)).toHaveLength(3);
+    expect(MAX_RUN_ENTRIES).toBeLessThan(MAX_UNDO_ENTRIES);
+  });
+
+  it('keeps the newest entries of a run only a hand-edited store could make too long', () => {
+    const huge = Array.from({ length: MAX_UNDO_ENTRIES + 5 }, (_, i) => entry(`h_${i}`, 'run_H'));
+    const kept = trimToRuns(huge, 50);
+    expect(kept).toHaveLength(MAX_UNDO_ENTRIES);
+    expect(kept[0].id).toBe('h_0');
+  });
+
+  it('clamps a stored maxSize, so a corrupted value cannot widen the cap', async () => {
+    store.undoHistory = { actions: [], maxSize: 10_000 };
+    expect((await getUndoHistory()).maxSize).toBe(50);
+    store.undoHistory = { actions: [], maxSize: 20 };
+    expect((await getUndoHistory()).maxSize).toBe(20);
+    store.undoHistory = { actions: [], maxSize: Infinity };
+    expect((await getUndoHistory()).maxSize).toBe(50);
   });
 });

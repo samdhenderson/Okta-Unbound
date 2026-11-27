@@ -59,14 +59,16 @@ export const MembersSource: Story = {
   },
 };
 
-/** A list row's chevron opens its preview; the frame holds it. */
-export const RowOpened: Story = {
+/**
+ * The list rows carry no chevron and no preview: a row opens its group
+ * (ADR-0024). Retargeted from "a row's chevron opens its preview".
+ */
+export const RowsDoNotExpand: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
-    const chevron = await canvas.findByRole('button', { name: 'Expand Engineering - All' });
-    await userEvent.click(chevron);
-    await expect(chevron).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByText('Group ID')).toBeVisible();
+    await expect(await canvas.findAllByText('Engineering - All')).not.toHaveLength(0);
+    await expect(canvas.queryByRole('button', { name: 'Expand Engineering - All' })).toBeNull();
+    await expect(canvas.queryByText('Group ID')).toBeNull();
   },
 };
 
@@ -110,24 +112,6 @@ export const MarkerTied: Story = {
     await expect(target(1)).not.toHaveAttribute('data-hot');
     await userEvent.unhover(sentence(2));
     await expect(target(2)).not.toHaveAttribute('data-hot');
-  },
-};
-
-/**
- * A row opened with motion on: the preview rises in behind the disclosure, and
- * closing it keeps the preview mounted so the disclosure can clip it shut.
- */
-export const RowOpenedMoving: Story = {
-  parameters: { ...CHAPTER_PARAMETERS, motion: 'on' },
-  play: async ({ canvasElement }) => {
-    const canvas = readerCanvas(canvasElement);
-    const chevron = await canvas.findByRole('button', { name: 'Expand Engineering - All' });
-    await userEvent.click(chevron);
-    await expect(chevron).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByText('Group ID')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Collapse Engineering - All' }));
-    await expect(chevron).toHaveAttribute('aria-expanded', 'false');
-    await expect(canvas.getByText('Group ID')).toBeInTheDocument();
   },
 };
 

@@ -12,7 +12,7 @@
  * where the tab branches, so it is refused here rather than at download time.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { buildRegistry, listDescriptors } from './registry';
+import { buildRegistry, groupDescriptors, hubSectionOf, listDescriptors } from './registry';
 import type { ExportApiDeps } from './types.deps';
 import type { SelectionBasket, SelectionKind } from '@/sidepanel/selection/selectionStore';
 
@@ -128,5 +128,45 @@ describe('listDescriptors', () => {
     expect(list.length).toBeGreaterThan(0);
     const names = list.map((d) => d.displayName);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  });
+});
+
+describe('groupDescriptors', () => {
+  const registry = buildRegistry(deps);
+  const idsIn = (groups: ReturnType<typeof groupDescriptors>, section: string) =>
+    groups.find((g) => g.section === section)?.descriptors.map((d) => d.id) ?? [];
+
+  it('sections by structure, with no selection section while the basket is empty', () => {
+    const groups = groupDescriptors(listDescriptors(registry));
+    expect(groups.map((g) => g.section)).toEqual(['whole-org', 'one-entity', 'report']);
+    expect(idsIn(groups, 'whole-org')).toEqual(expect.arrayContaining(['users', 'groups', 'apps']));
+    expect(idsIn(groups, 'one-entity')).toEqual(expect.arrayContaining(['group-memberships']));
+    expect(idsIn(groups, 'report')).toEqual(
+      expect.arrayContaining([
+        'report-group-cleanup',
+        'report-unmaintained-app-access',
+        'report-dormant-app-access',
+      ]),
+    );
+  });
+
+  it('leads with the selection section while the basket feeds one', () => {
+    const groups = groupDescriptors(listDescriptors(registry, basketOf('user')));
+    expect(groups[0].section).toBe('selection');
+    expect(idsIn(groups, 'selection')).toEqual(['users-selected']);
+  });
+
+  it('keeps display-name order within a section', () => {
+    for (const group of groupDescriptors(listDescriptors(registry))) {
+      const names = group.descriptors.map((d) => d.displayName);
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    }
+  });
+
+  it('decides the section from context and source, never from the name', () => {
+    expect(hubSectionOf({ ...registry['users'], displayName: 'Report: Users' })).toBe('whole-org');
+    expect(hubSectionOf(registry['report-group-cleanup'])).toBe('report');
+    expect(hubSectionOf(registry['group-memberships'])).toBe('one-entity');
+    expect(hubSectionOf(registry['users-selected'])).toBe('selection');
   });
 });

@@ -16,9 +16,9 @@
  * real component fed local state, under the frame rule (`docs/guide.md`):
  * nothing here, or anything it imports, reaches the API, storage, or `chrome`.
  *
- * One reader scene shows the top of the panel, poke-able: the key mark, the
- * address beside it, and the launchpad open over them on its **Go to** grid
- * (`parts/panelTop`). Choosing a section closes the launchpad and the address
+ * One reader scene shows the top of the panel, poke-able: the Menu button, the
+ * path line beneath it, and the launchpad open over them on its **Go to** grid
+ * (`parts/panelTop`). Choosing a section closes the launchpad and the path line
  * takes the section's name, which is how the panel moves. The section count
  * the copy quotes is read from the launchpad's own list, and the contents list
  * from the chapter registry, so neither can drift from the panel or the dock.
@@ -153,7 +153,7 @@ function placeLine(place: GuidePlace): React.ReactNode {
 /**
  * The panel top, poke-able, with a readout under it that names the place on
  * screen. The launchpad is open as the reader arrives; a pick closes it and
- * moves the address. The frame holds a floor tall enough for the open
+ * moves the path line. The frame holds a floor tall enough for the open
  * launchpad, so opening it never moves the readout. The readout keeps its line
  * box too; only its words change, and they rise in on each change.
  */
@@ -348,14 +348,16 @@ const WelcomeChapter: React.FC = () => (
     <HotScope>
       <Scene
         title="Navigating Unbound"
-        intro="The top of the panel, live, with the launchpad open over it. Choose a section under Go to, or press the key mark to open the launchpad again."
+        intro="The top of the panel, live, with the launchpad open over it. Choose a section under Go to, or press the Menu button to open the launchpad again."
         legend={[
           {
             text: (
               <HotText n={1}>
-                The key mark at the left opens the launchpad. Go to lists all {GO_TO_COUNT} sections
-                and shades the one on screen. Choose one and the address beside the mark takes its
-                name, then the name of whatever you open there.
+                The Menu button at the top left opens the launchpad. Go to lists all {GO_TO_COUNT}{' '}
+                sections and shades the one on screen. Choose one and the path line under the button
+                takes its name, then the name of whatever you open there. Once you have moved, Back
+                at the start of the path line names the place before and takes you there, even in
+                another section.
               </HotText>
             ),
           },
@@ -363,8 +365,11 @@ const WelcomeChapter: React.FC = () => (
         outro={
           <>
             Command K on a Mac, or Ctrl K everywhere else, opens the same launchpad with the caret
-            in its search field. Selection is not under Go to: the count beside Refresh opens it,
-            and that count appears once you tick something.
+            in its search field. The blue pill beside the Menu button is your Okta tab: it says
+            whether the panel is live, and when the Okta tab moves to something else it offers Show
+            here until you take it or dismiss it. Selection is under Go to as well as behind the
+            count beside Refresh, which appears once you tick something; with nothing ticked it
+            opens on your saved Collections.
           </>
         }
       >

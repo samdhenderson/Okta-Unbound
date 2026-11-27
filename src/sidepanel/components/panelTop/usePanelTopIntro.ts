@@ -8,7 +8,7 @@
  * transition between phases is CSS keyed on `data-intro`, timed by the motion
  * tokens (`.intro-strip`, `.intro-reveal` in `tailwind.css`). The schedule is a
  * set of timers, not transitions, so it is written here as named offsets — the
- * same licence `NAVIGATION_ROLL_MS` takes.
+ * same licence `TRAFFIC_HOLD_MS` takes.
  *
  * It plays only when the show has not played (`useFirstRun`'s greeting flag:
  * one flag for the whole show), and only with motion on. Reduced motion,

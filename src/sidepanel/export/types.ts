@@ -134,6 +134,26 @@ export interface FromSelectionContext<Row = unknown> {
    * {@link ExportColumn.accessor}.
    */
   identity?(row: Row): string;
+  /**
+   * Shape one fetched row with the ticked entity it was read under — the
+   * one-row-per-membership mode, where a member row carries its group. Applied
+   * before {@link FromSelectionContext.identity}, so a person in two ticked groups
+   * stays two rows when the identity includes the parent. Omitted means rows are
+   * published as fetched.
+   *
+   * The parent's `name` is the basket's, as it read when ticked: a display value
+   * only, never the identity a row is keyed on.
+   *
+   * Declared as a method for the same bivariance reason as
+   * {@link ExportColumn.accessor}.
+   */
+  withParent?(row: Row, parent: SelectionParent): Row;
+}
+
+/** The ticked entity a `from-selection` list row was read under. */
+export interface SelectionParent extends SelectionTarget {
+  /** Its display name, as it read when ticked. */
+  name: string;
 }
 
 /**
@@ -161,25 +181,83 @@ export type EntityContextMode<Row = unknown> =
   | FromSelectionContext<Row>;
 
 /**
- * Raw filter-box passthrough configuration.
+ * A comparison operator Okta documents for one attribute on one endpoint.
  *
- * The engine appends the admin's raw expression as the named query parameter on a
- * same-origin authenticated GET.
+ * Deliberately narrow. `pr`, `ge`, `le` and `ne` are absent: no endpoint this app
+ * exports names them in its own `search` description (and `ne` is documented as
+ * unsupported). Adding one here needs a citation for the endpoint that offers it.
+ */
+export type FilterOperator = 'eq' | 'sw' | 'co' | 'lt' | 'gt';
+
+/**
+ * How a filterable attribute's value is written and validated:
+ * - `string` — a double-quoted JSON string.
+ * - `enum` — a double-quoted string chosen from {@link FilterField.values}.
+ * - `date` — an ISO-8601 instant at UTC midnight, double-quoted.
+ * - `number` — an unquoted numeric literal.
+ * - `boolean` — unquoted `true` / `false`.
+ */
+export type FilterFieldType = 'string' | 'enum' | 'date' | 'number' | 'boolean';
+
+/**
+ * One attribute the condition builder may offer for an export, with exactly the
+ * operators Okta documents for it on that endpoint.
+ *
+ * `operators` maps each offered operator to the citation that documents it
+ * (`export/filter/citations.ts`). An operator with no citation is not declared,
+ * and an undeclared pair is never offered — Okta can ignore an unsupported
+ * attribute and answer 200 with every row.
+ */
+export interface FilterField {
+  /** Okta attribute path, exactly as sent: `'status'`, `'profile.department'`. */
+  path: string;
+  /** Picker label. */
+  label: string;
+  /** How the value is written, validated and parsed back. */
+  type: FilterFieldType;
+  /** Offered operator → the doc citation that establishes it for this attribute. */
+  operators: Readonly<Partial<Record<FilterOperator, string>>>;
+  /** The values an `enum` (or `boolean`) field offers. */
+  values?: readonly { value: string; label: string }[];
+  /** True for an org-defined attribute read from the profile schema. */
+  custom?: boolean;
+}
+
+/**
+ * How an export can be narrowed before its rows are fetched.
+ *
+ * - `none` — no filter: the rows are the whole scope.
+ * - `q` — Okta's starts-with `q=`, which has no operators and no attribute choice.
+ *   One field, and one sentence stating its reach.
+ * - `search` / `filter` — an expression appended as `search=` / `filter=`, built by
+ *   the condition builder from {@link FilterField}s (and, with `profileSchema`,
+ *   the org's custom user attributes), or typed by hand under Advanced.
  */
 export type FilterSupport =
   | { kind: 'none' }
   | {
-      /**
-       * Which query parameter the filter text is appended as:
-       * - `search` — SCIM `search=` (users, most modern list endpoints)
-       * - `filter` — legacy `filter=`
-       * - `q` — starts-with `q=`
-       */
-      kind: 'search' | 'filter' | 'q';
-      /** Inline help text shown under the box. */
-      help: string;
-      /** Example expression shown as the input placeholder. */
+      kind: 'q';
+      /** The field's label: what the value is matched against. */
+      label: string;
+      /** One plain sentence stating everything `q` can and cannot narrow on this export. */
+      reach: string;
+      /** Example value shown as the input placeholder. */
       placeholder: string;
+      /** The doc citation for the `q` semantics stated in `reach`. */
+      source: string;
+    }
+  | {
+      /** Which query parameter the expression is appended as. */
+      kind: 'search' | 'filter';
+      /** Example expression shown in the Advanced box while it is empty. */
+      placeholder: string;
+      /** The attributes the builder offers, each with its cited operators. */
+      fields: readonly FilterField[];
+      /**
+       * `'user'` adds the org's custom user-profile attributes, read from
+       * `GET /api/v1/meta/schemas/user/default`, to {@link fields}.
+       */
+      profileSchema?: 'user';
     };
 
 /**
@@ -298,6 +376,13 @@ export interface EntityExport<Row = unknown> {
   schema: z.ZodTypeAny;
 
   /** The grouped catalog of available columns. */
+  /**
+   * The Okta id of a row, which an id-scoped export (`ExportRequest.ids`, the
+   * Groups list's *Export list*) keeps or drops it by. Omitted means the
+   * descriptor cannot be id-scoped. Declared as a method for the same bivariance
+   * reason as {@link ExportColumn.accessor}.
+   */
+  rowId?(row: Row): string;
   columnCatalog: ExportColumn<Row>[];
 
   /** Raw filter-box behavior. */

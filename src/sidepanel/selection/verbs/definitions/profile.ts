@@ -573,7 +573,7 @@ function answerDisplay(attribute: OfferableAttribute, answer: string): string {
  * @param count - How many users the refusal is about.
  */
 function overCaptureMessage(count: number): string {
-  return `This would change ${count.toLocaleString()} users, past the ${MAX_CAPTURED_COHORT.toLocaleString()} whose previous values one run can record. Nothing has been changed. Past that, the run could not be undone, and an undo this app cannot honour is not one it will offer. Narrow the selection and run it again.`;
+  return `This would change ${count.toLocaleString()} users, past the ${MAX_CAPTURED_COHORT.toLocaleString()} whose previous values one change can record. Nothing has been changed. Past that, the change could not be undone, and an undo this panel cannot honour is not one it will offer. Narrow the selection and try again.`;
 }
 
 /** A preflight that authorises nothing, carrying the reason it refused. */
@@ -648,7 +648,7 @@ function ruleImpactLines(impact: CohortRuleImpact, rules: RuleInventoryState): s
     const names = impact.undetermined.map((entry) => entry.ruleName).join(', ');
     const count = impact.undetermined.length;
     lines.push(
-      `${count === 1 ? 'One rule reads' : `${count} rules read`} this attribute and could not be checked here (${names}): answering ${count === 1 ? 'it' : 'them'} needs each user's full group list, which this run does not read`,
+      `${count === 1 ? 'One rule reads' : `${count} rules read`} this attribute and could not be checked here (${names}): answering ${count === 1 ? 'it' : 'them'} needs each user's full group list, which this change does not read`,
     );
   }
 
@@ -686,6 +686,7 @@ export const setUserProfileAttribute: BasketVerb = {
   label: 'Set a profile attribute',
   title: 'Set one profile attribute on these users',
   path: 'write',
+  write: { effect: 'changes', records: 'BULK_UPDATE_USER_PROFILE' },
   needs: ['user'],
 
   /**
@@ -918,6 +919,11 @@ export const setUserProfileAttribute: BasketVerb = {
       cost: { requests: ordered.length, writes: ordered.length },
       items: ordered.length,
       lines,
+      // Scoped by the measurement: the attribute and how many users it writes.
+      confirm: {
+        title: `Set ${offered.label} on ${pluralize(ordered.length, USER)}`,
+        label: `Set on ${pluralize(ordered.length, USER)}`,
+      },
       payload: {
         attributeName,
         attributeLabel: offered.label,

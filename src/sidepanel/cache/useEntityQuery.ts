@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OperationCancelledError } from '../../shared/scheduler/cancellation';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 import {
   getOrFetch,
   peek,
@@ -37,8 +38,10 @@ export interface UseEntityQueryResult<T> {
   data: T | null;
   /** `true` while a fetch is in flight with no data yet to show. */
   isLoading: boolean;
-  /** Error message from the last failed fetch, or `null`. */
+  /** Error message from the last failed fetch, or `null`. For logs and tests; render {@link failure}. */
   error: string | null;
+  /** Why the last fetch failed, as a reason code, or `null`. What a surface renders. */
+  failure: ReadFailure | null;
   /** `true` when showing cached data that has passed its TTL and is revalidating. */
   isStale: boolean;
   /** Force a fresh fetch, bypassing the cache and any in-flight de-dup. */
@@ -71,6 +74,7 @@ export function useEntityQuery<T>(
   const [data, setData] = useState<T | null>(() => peek<T>(key));
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ReadFailure | null>(null);
   const [isStale, setIsStale] = useState(false);
   // Bumped by the cache subscription to re-run the load effect on external writes.
   const [revalidateTick, setRevalidateTick] = useState(0);
@@ -100,6 +104,7 @@ export function useEntityQuery<T>(
       setIsStale(false);
       setIsLoading(false);
       setError(null);
+      setFailure(null);
       return;
     }
 
@@ -109,6 +114,7 @@ export function useEntityQuery<T>(
     setData(entry ? entry.data : null);
     setIsStale(Boolean(entry));
     setError(null);
+    setFailure(null);
 
     if (!enabled) {
       // No fetch, but the state above now describes the current key.
@@ -130,6 +136,7 @@ export function useEntityQuery<T>(
         // whatever is on screen stays.
         if (err instanceof OperationCancelledError) return;
         setError(err instanceof Error ? err.message : 'Failed to load');
+        setFailure(readFailureOf(err));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -143,6 +150,7 @@ export function useEntityQuery<T>(
   const refetch = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setFailure(null);
     try {
       const fetched = await getOrFetch<T>(keyRef.current, () => fetcherRef.current(), {
         ttl,
@@ -154,11 +162,12 @@ export function useEntityQuery<T>(
       // Same carve-out as the load effect: a cancelled refresh is not an error.
       if (!(err instanceof OperationCancelledError)) {
         setError(err instanceof Error ? err.message : 'Failed to load');
+        setFailure(readFailureOf(err));
       }
     } finally {
       setIsLoading(false);
     }
   }, [ttl]);
 
-  return { data, isLoading, error, isStale, refetch };
+  return { data, isLoading, error, failure, isStale, refetch };
 }

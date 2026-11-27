@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ReactElement } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import GroupListItem from './GroupListItem';
 import { resetEntityCache } from '../../cache/entityCache';
 import { writeMemberSource } from '../../cache/memberSourceCache';
@@ -248,29 +248,26 @@ export const Selected: Story = {
   args: { selected: true },
 };
 
-/** Expanded through the chevron, showing the inline record preview. */
-export const Expanded: Story = {
+/**
+ * The row's one action: a click opens the group (ADR-0024). There is no chevron
+ * and no inline preview to expand.
+ */
+export const ClickOpens: Story = {
   args: { group: appGroup },
-  // The disclosure control names its group, so this play reads the name off `args`:
-  // `ExpandedWithMeter` below reuses this exact function against a different group.
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const { name } = args.group;
-    await userEvent.click(canvas.getByRole('button', { name: `Expand ${name}` }));
-    await waitFor(() =>
-      expect(canvas.getByRole('button', { name: `Collapse ${name}` })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      ),
-    );
+    await expect(
+      canvas.queryByRole('button', { name: `Expand ${args.group.name}` }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'View group details' }));
+    await expect(args.onOpenDetail).toHaveBeenCalledWith(args.group);
   },
 };
 
-/** Expanded with a computed split — the full meter legend joins the preview. */
-export const ExpandedWithMeter: Story = {
+/** With a computed split — the meter, on the row itself. */
+export const WithMeter: Story = {
   args: { group: oneRuleGroup },
   beforeEach: withBreakdown(oneRuleGroup.id, cleanSplit),
-  play: Expanded.play,
 };
 
 /** `oktaOrigin` present — adds the "Open in Okta" action to the icon cluster. */
@@ -278,7 +275,7 @@ export const WithOktaLink: Story = {
   args: { oktaOrigin: 'https://example.okta.com' },
 };
 
-/** No detail view to drill into — the row body is inert; the chevron still works. */
+/** No detail view to drill into — the row body is inert. */
 export const WithoutOpenDetail: Story = {
   args: { onOpenDetail: undefined },
 };

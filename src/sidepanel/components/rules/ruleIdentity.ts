@@ -7,13 +7,14 @@
  * choice, the pluralisation and the omission rules are testable without
  * rendering.
  *
- * **The status is a labelled `Status` fact, always.** `ACTIVE` reads `Active`
- * in `success`; a paused rule is not `danger`, but it is the fact a reader most
- * needs off the header, so it reads `Paused` in `warning`; `INVALID` takes the
- * shared word and the `danger` treatment from
- * {@link shared/ruleUtils.ruleStatusBadge}. A switch rather than an
- * `isPaused = status !== 'ACTIVE'` flag (D-085) — that flag gave a rule Okta can
- * no longer evaluate the **Paused** word, asserting a decision no admin made.
+ * **The status is a labelled `Status` fact, always**, in the panel's one word for
+ * it — Active, Inactive, Broken — taken from {@link shared/ruleUtils.ruleStatusBadge}
+ * so the header and the row badge cannot disagree (ADR-0024). `ACTIVE` is
+ * `success`; an inactive rule is not `danger`, but it is the fact a reader most
+ * needs off the header, so it is `warning`; `INVALID` takes the shared `danger`
+ * treatment. A switch rather than an `isInactive = status !== 'ACTIVE'` flag
+ * (D-085) — that flag gave a rule Okta can no longer evaluate the inactive word,
+ * asserting a decision no admin made.
  *
  * **There is no `link`.** Okta's Admin Console has no per-rule route, and a fact
  * the builder cannot answer is omitted rather than approximated. The generic
@@ -39,12 +40,22 @@ import { getRelativeTime } from '../../../shared/utils/dateFormat';
  */
 function statusFact(status: FormattedRule['status']): Extract<IdentityFact, { kind: 'status' }> {
   switch (status) {
+    // One source for every word, shared with RuleCard's mark.
     case 'ACTIVE':
-      return { kind: 'status', label: 'Status', variant: 'success', text: 'Active' };
+      return {
+        kind: 'status',
+        label: 'Status',
+        variant: 'success',
+        text: ruleStatusBadge(status).text,
+      };
     case 'INACTIVE':
-      return { kind: 'status', label: 'Status', variant: 'warning', text: 'Paused' };
+      return {
+        kind: 'status',
+        label: 'Status',
+        variant: 'warning',
+        text: ruleStatusBadge(status).text,
+      };
     case 'INVALID': {
-      // One source for the word and the treatment, shared with RuleCard's mark.
       const { text, variant } = ruleStatusBadge('INVALID');
       return { kind: 'status', label: 'Status', variant, text };
     }

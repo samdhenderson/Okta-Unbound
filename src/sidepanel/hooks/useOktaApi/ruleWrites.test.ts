@@ -140,6 +140,34 @@ describe('createGroupRule', () => {
     expect(result).toEqual({ success: false, error: 'duplicate name' });
   });
 
+  it('classifies a refused create from the structured status and errorCode only', async () => {
+    const refused = (status: number, data: unknown) =>
+      createRuleWriteOperations(
+        makeCore({
+          makeApiRequest: vi
+            .fn()
+            .mockResolvedValue({ success: false, error: 'prose', status, data }),
+        }),
+      ).createGroupRule(createPayload());
+
+    expect(await refused(400, { errorCode: 'E0000001', errorSummary: 'x' })).toMatchObject({
+      status: 400,
+      rejection: 'validation',
+    });
+    // Another code, another status, or prose that merely sounds like validation:
+    // no classification.
+    expect((await refused(400, { errorCode: 'E0000009' })).rejection).toBeUndefined();
+    expect((await refused(403, { errorCode: 'E0000001' })).rejection).toBeUndefined();
+    expect(
+      (
+        await refused(400, {
+          errorSummary: 'Api validation failed: name',
+          errorCauses: [{ errorSummary: 'name: Group rule name already in use' }],
+        })
+      ).rejection,
+    ).toBeUndefined();
+  });
+
   it('falls back to a default error message when none is provided', async () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({ success: false }),

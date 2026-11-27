@@ -2,6 +2,7 @@
  * `useGroupPicker` — gating and transitions only. `searchGroups` is mocked at
  * the `useOktaApi` facade; the debounce is real and driven with fake timers.
  */
+import { OktaRequestError } from '../../shared/scheduler/requestResult';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { GroupSearchResult } from './useAddToGroup';
@@ -88,5 +89,19 @@ describe('useGroupPicker', () => {
     await typeAndSettle(result.current.setQuery, 'eng');
     expect(result.current.searchError).toBe('Group search failed.');
     expect(result.current.results).toEqual([]);
+  });
+
+  it('carries the failed search’s reason code, and Retry runs the query again', async () => {
+    api.searchGroups.mockRejectedValueOnce(new OktaRequestError(429, 'slow down'));
+    const { result } = renderHook(() => useGroupPicker({ targetTabId: 1, onPick: vi.fn() }));
+    act(() => result.current.open());
+    await typeAndSettle(result.current.setQuery, 'eng');
+    expect(result.current.searchFailure).toEqual({ code: 'rate-limited' });
+
+    const calls = api.searchGroups.mock.calls.length;
+    api.searchGroups.mockResolvedValue([]);
+    await act(async () => result.current.retrySearch());
+    expect(api.searchGroups.mock.calls.length).toBe(calls + 1);
+    expect(result.current.searchFailure).toBeNull();
   });
 });

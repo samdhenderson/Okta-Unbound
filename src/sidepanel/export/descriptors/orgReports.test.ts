@@ -278,7 +278,7 @@ describe('a partial answer states its shortfall on every row', () => {
   it('names the dormant report with the threshold the join actually applies', () => {
     // Deriving the name from dormantAccessLabel() is what stops the label and
     // DORMANT_ACCESS_DAYS drifting apart.
-    expect(dormantAccessReportDescriptor.displayName).toBe(`Report: ${dormantAccessLabel()}`);
+    expect(dormantAccessReportDescriptor.displayName).toBe(dormantAccessLabel());
     expect(dormantAccessReportDescriptor.displayName).toContain('6 months');
     expect(DORMANT_ACCESS_DAYS).toBe(180);
   });

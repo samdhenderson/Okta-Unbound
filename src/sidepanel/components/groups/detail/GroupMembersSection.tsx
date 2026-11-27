@@ -29,7 +29,17 @@
  * exclusion instead. Neither sentence ships until one is confirmed.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { AlertMessage, Button, DetailSection, EmptyState, Modal, Skeleton } from '../../shared';
+import {
+  AlertMessage,
+  Button,
+  DetailSection,
+  EmptyState,
+  Modal,
+  ReadFailureAlert,
+  Skeleton,
+} from '../../shared';
+import { readFailureText } from '../../shared/readFailureText';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import MemberExplorer from '../../members/MemberExplorer';
 import MemberList from '../../members/MemberList';
 import { toMemberSourceContext } from '../../members/memberSourceContext';
@@ -50,6 +60,7 @@ import type { ProvisionalRoster, SourceStatus } from '../../../hooks/useGroupSou
 import type { MemberWriteStatus } from './useGroupMembersSection';
 import { userDisplayName } from '../../../../shared/utils/userDisplay';
 import { pluralNoun } from '../../../../shared/utils/plural';
+import { reversibilityLine, writeTone } from '../../../../shared/reversibility';
 
 /** One-line explanation for why a group type's membership can't be edited here. */
 const READ_ONLY_REASON: Partial<Record<GroupSummary['type'], string>> = {
@@ -65,6 +76,8 @@ const STREAM_PAGE = 50;
 export interface GroupMembersSectionProps {
   /** Determines whether add/remove controls render at all — see the module doc. */
   groupType: GroupSummary['type'];
+  /** The group's name, for the remove confirm. Absent → the confirm says "this group". */
+  groupName?: string;
   /**
    * The group's member count, used for the pre-analysis cost estimate. `null` when
    * Okta returned no stats: the section then states no count and never says the
@@ -81,8 +94,8 @@ export interface GroupMembersSectionProps {
   provisional?: ProvisionalRoster | null;
   /** Status of the shared member-source analysis this section reads from. */
   status: SourceStatus;
-  /** Error message when that analysis failed. */
-  error: string | null;
+  /** Why that analysis failed, or `null`. */
+  failure: ReadFailure | null;
   /** Runs the shared member-source analysis (identical to the source section's own gate). */
   onAnalyze: () => void;
   /** `false` when no Okta tab is connected, which disables every gate/write. */
@@ -125,7 +138,10 @@ export interface GroupMembersSectionProps {
   onCancelRemove: () => void;
   onConfirmRemove: () => void;
   removeStatus: MemberWriteStatus;
-  removeError: string | null;
+  /** Why the last removal was not confirmed, or `null`. */
+  removeFailure: ReadFailure | null;
+  /** Clears {@link removeFailure}; the footer's Remove is the retry. */
+  onDismissRemoveFailure?: () => void;
   /**
    * Moves to this group's Insights tab, where the composition reports live.
    * Absent ⇒ the explorer draws no pointer at all.
@@ -152,11 +168,12 @@ export interface GroupMembersSectionProps {
  */
 const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
   groupType,
+  groupName,
   memberCount,
   members,
   provisional,
   status,
-  error,
+  failure,
   onAnalyze,
   canAnalyze = true,
   oktaOrigin,
@@ -174,7 +191,8 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
   onCancelRemove,
   onConfirmRemove,
   removeStatus,
-  removeError,
+  removeFailure,
+  onDismissRemoveFailure,
   onOpenInsights,
   pendingFilter,
   cohort,
@@ -252,9 +270,10 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
       ) : status === 'loading' ? (
         <Skeleton variant="row" size="md" count={4} label="Loading members…" />
       ) : status === 'error' ? (
-        <AlertMessage
-          message={{ text: error || 'Failed to load members.', type: 'danger' }}
-          action={{ label: 'Retry', onClick: onAnalyze }}
+        <ReadFailureAlert
+          subject="The members did not load."
+          failure={failure ?? { code: 'unreported' }}
+          onRetry={onAnalyze}
         />
       ) : !members || members.length === 0 ? (
         <EmptyState icon="users" title="No members" description="This group's roster is empty." />
@@ -292,22 +311,34 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
               Cancel
             </Button>
             <Button
-              variant="danger"
+              variant={writeTone('removes', 'REMOVE_USER_FROM_GROUP')}
               onClick={onConfirmRemove}
               loading={removeStatus === 'loading'}
               disabled={removeStatus === 'loading'}
             >
-              Remove
+              Remove member
             </Button>
           </>
         }
       >
-        <p className="text-sm text-neutral-600">
-          This will remove <strong>{removeTarget ? userDisplayName(removeTarget) : ''}</strong> from
-          this group. This action cannot be undone.
-        </p>
-        {removeError && (
-          <AlertMessage message={{ text: removeError, type: 'danger' }} className="mt-3" />
+        <div className="space-y-(--sp-inline)">
+          <p className="text-sm text-neutral-700">
+            Removes <strong>{removeTarget ? userDisplayName(removeTarget) : ''}</strong> from{' '}
+            {groupName ? <strong>{groupName}</strong> : 'this group'}.
+          </p>
+          {/* Derived from the entry this write records, never written here. */}
+          <p className="text-xs text-danger-text">{reversibilityLine('REMOVE_USER_FROM_GROUP')}</p>
+        </div>
+        {removeFailure && (
+          <AlertMessage
+            message={{
+              text: 'Okta did not confirm the removal.',
+              detail: readFailureText(removeFailure),
+              type: 'danger',
+            }}
+            onDismiss={onDismissRemoveFailure}
+            className="mt-3"
+          />
         )}
       </Modal>
     </DetailSection>

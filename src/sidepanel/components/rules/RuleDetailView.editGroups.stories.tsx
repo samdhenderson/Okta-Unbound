@@ -73,7 +73,7 @@ const meta = {
           'The *Edit groups* flow, run through the house `VerbRunner` over a one-rule basket. ' +
           'The confirm is `primary` — an edit is undoable — and quotes the measured cost: the ' +
           'run’s re-read, then pause, save and resume for an active rule. The results offer ' +
-          '**Undo** after a clean save, **Resume rule** when the rule was left paused, and ' +
+          '**Undo** after a clean save, **Activate rule** when the rule was left inactive, and ' +
           '**Back to edit** when Okta rejected the change, keeping the staged diff.',
       },
     },
@@ -106,7 +106,7 @@ const meta = {
   argTypes: {
     targetTabId: { description: 'The tab the write goes through. `null` offers no edit.' },
     onTargetsSaved: { description: 'Reload the rules after a write. Required for the edit.' },
-    onResumeRule: { description: 'Resume a rule an edit left paused. Required for the edit.' },
+    onResumeRule: { description: 'Activate a rule an edit left inactive. Required for the edit.' },
   },
   beforeEach: () => {
     useOktaApi.mockReturnValue(writable());
@@ -146,11 +146,13 @@ export const Confirm: Story = {
       ),
     ).toBeInTheDocument();
     await expect(
-      body.getByText(/^This rule pauses while its groups are saved/),
+      body.getByText(/^This rule is deactivated while its groups are saved/),
     ).toBeInTheDocument();
-    await expect(body.getByText('Takes 4 requests. Changes 1 entity in Okta.')).toBeInTheDocument();
+    await expect(body.getByText('Takes 4 requests. Makes 1 change in Okta.')).toBeInTheDocument();
     await expect(
-      body.getByText('You can undo this from the results, or later by editing the groups back.'),
+      body.getByText(
+        'Undoable: History keeps the groups this replaces, and Undo there puts them back.',
+      ),
     ).toBeInTheDocument();
   },
 };
@@ -166,8 +168,8 @@ export const Running: Story = {
     const body = await reviewRemoval(canvasElement);
     await userEvent.click(body.getByRole('button', { name: 'Save groups' }));
     await expect(await body.findByText('Saving 1 target group…')).toBeInTheDocument();
-    await expect(body.getByText(`Paused ${RULE_ID}`)).toBeInTheDocument();
-    await expect(body.getByText('Resume — starts after the save')).toBeInTheDocument();
+    await expect(body.getByText(`Deactivated ${RULE_ID}`)).toBeInTheDocument();
+    await expect(body.getByText('Activate — starts after the save')).toBeInTheDocument();
   },
 };
 
@@ -214,11 +216,11 @@ export const LeftPaused: Story = {
   play: async ({ canvasElement }) => {
     const body = await reviewRemoval(canvasElement);
     await userEvent.click(body.getByRole('button', { name: 'Save groups' }));
-    await expect(await body.findByText(/rejected resuming the rule/)).toBeInTheDocument();
+    await expect(await body.findByText(/rejected activating the rule again/)).toBeInTheDocument();
     await userEvent.click(body.getByRole('button', { name: 'Close' }));
     await expect(
       within(canvasElement).getByText(
-        'The groups were saved. This rule adds no one until it is resumed.',
+        'The groups were saved. This rule is inactive and adds no one until it is activated.',
       ),
     ).toBeInTheDocument();
   },

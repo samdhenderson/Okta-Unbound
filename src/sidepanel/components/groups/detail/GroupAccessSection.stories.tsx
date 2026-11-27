@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import GroupAccessSection from './GroupAccessSection';
 import type { AppGrant, RoleGrant } from '../../../hooks/useGroupAccessGrants';
 import type { PushGroupMapping } from '../../../../shared/types';
@@ -54,7 +54,8 @@ const meta = {
         'Joined onto the app rows; `undefined` means the enrichment never ran, `[]` that the group is pushed nowhere.',
     },
     appsStatus: { description: "Status of the app-assignment read ('loading'/'done'/'error')." },
-    appsError: { description: 'Error message when the app-assignment read failed.' },
+    appsFailure: { description: 'Why the app-assignment read failed, as a reason code.' },
+    onRetry: { description: 'The section’s own reload, offered as Retry for a retryable failure.' },
     roles: { description: 'Admin roles granted to every member of this group.' },
     rolesStatus: {
       description:
@@ -64,7 +65,8 @@ const meta = {
   args: {
     apps: [],
     appsStatus: 'loading',
-    appsError: null,
+    appsFailure: null,
+    onRetry: fn(),
     roles: [],
     rolesStatus: 'loading',
   },
@@ -81,13 +83,33 @@ export const Empty: Story = {
   args: { appsStatus: 'done', apps: [], rolesStatus: 'available', roles: [] },
 };
 
-/** The app-assignment read failed. */
+/** The app-assignment read failed with a 5xx: the reason and a Retry wired to the reload. */
 export const ErrorState: Story = {
   args: {
     appsStatus: 'error',
-    appsError: 'App assignments could not be loaded.',
+    appsFailure: { code: 'server', status: 503 },
     rolesStatus: 'available',
     roles: [],
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.onRetry).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** A 403 on the app-assignment read: the role cannot read it, so no Retry. */
+export const ForbiddenState: Story = {
+  args: {
+    appsStatus: 'error',
+    appsFailure: { code: 'forbidden' },
+    rolesStatus: 'available',
+    roles: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Your admin role does not allow this.')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Retry' })).toBeNull();
   },
 };
 

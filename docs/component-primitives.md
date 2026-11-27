@@ -149,10 +149,8 @@ intent.
 
 `IconButton variant="bare"` contributes only semantics and the focus ring: no padding, colour,
 hover wash, press scale or disabled dimming. It is for a glyph that supplies its own hover and press
-feedback (the clickable `BrandMark`); anything else uses `ghost`, `subtle` or `danger`.
-`variant="glyph"` drops the focus ring too, so no box ever draws around the glyph — the panel-top
-mark. The button is a Tailwind `group`, and the glyph **must** show keyboard focus itself through
-`group-focus-visible:`; the mark lifts and turns primary.
+feedback (the clickable `BrandMark`, and the panel top's `MenuTrigger`, which draws its own
+bordered face inside the ring); anything else uses `ghost`, `subtle` or `danger`.
 
 `IconButton` is also the **gesture-handle** primitive. `onPointerDown` starts a gesture without
 waiting for a click, `onKeyDown` lets the handle own a keyboard conversation while it holds focus,
@@ -180,14 +178,14 @@ id), `primary` (an offer) or `danger` (the one fix for a fault, such as Sign in)
 `sm | md | lg` (12/14/16px); `weight` is `regular | medium | semibold`. The base sets no layout,
 so `className` may add `gap-*`, `h-*`, `px-*` or truncation without colliding. To truncate a
 label, wrap it in a `truncate` span — the control is `inline-flex`, and a bare text node inside a
-flex box does not ellipsize. The panel top's address bar is its first consumer.
+flex box does not ellipsize. The panel top's path line is its first consumer.
 
 ## `PageHeader`
 
 The trail of an in-tab push/pop stack (`hooks/useViewStack.ts`) is not rendered in the body.
-`PageHeader` publishes its rung's address (section, trail, entity, id) and the panel top's
-`AddressBar` renders it, each crumb going back to its level — see [page-shell.md](./page-shell.md)
-for how one header serves a whole stack of views.
+`PageHeader` publishes its rung's address (section, trail, entity, id, and the current crumb's
+`restore` for the panel's Back) and the panel top's `PathLine` renders it, each crumb going back to
+its level — see [page-shell.md](./page-shell.md) for how one header serves a whole stack of views.
 
 `PageHeader` takes the browsed entity's description as `identity` (an opaque node, normally an
 `EntityIdentity`) plus `identityKey` (the entity's id — a change crossfades the region, no change
@@ -335,3 +333,36 @@ A drag that starts inside an `input`, `textarea`, `select` or editable region is
 never a move. `DragHandle` applies that to its own `dragstart`; a caller that makes the **whole
 row** draggable wraps the row's handler in `guardDragStart` (`shared/dragGuard`, exported from the
 barrel).
+
+## `Modal`
+
+The canonical overlay (`components/shared/Modal.tsx`); the a11y contract is
+`docs/ux-guidelines.md`.
+
+| Prop         | Default      | Notes                                                                                                                       |
+| ------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `isOpen`     | — (required) | `false` closes; the panel is held for its exit animation, `aria-hidden` + `inert`                                           |
+| `onClose`    | — (required) | Escape, overlay click, ×, and a function `footer`'s close — after the guard, when there is one                              |
+| `title`      | — (required) | wired to `aria-labelledby`                                                                                                  |
+| `footer`     | —            | a node, or `(requestClose) => node` so a footer control routes through `guardClose` as Escape does                          |
+| `size`       | `md`         | `sm` · `md` · `lg` · `xl`                                                                                                   |
+| `guardClose` | —            | `{ active, message, keepLabel, discardLabel }`: asks before a close discards an unrecoverable value; a second Escape closes |
+
+## `ListRow` `selection` and `Checkbox` `appearance="mark"`
+
+A row that can be ticked passes `ListRow` a `selection` — `{ checked, onToggle, label,
+mode? }` — and never renders its own checkbox. The row draws a leading mark from
+`Checkbox` with `appearance="mark"`: a native checkbox laid transparent over an 18px
+round tick, so it is still a checkbox to assistive tech. `mode` overrides the nearest
+`SelectModeScope` (stories and tests only). `selection` requires a non-interactive `as`:
+a button or link cannot contain a checkbox. The mark sits above a `StretchedButton`
+overlay, so a ticked row can be unticked at rest. Contract and behaviour:
+[surfaces.md](./surfaces.md#list-rows) and [list-controls.md](./list-controls.md#select-mode).
+
+## `BulkTargetList`
+
+The paste-a-list body: a field for logins or emails, the exact lookup cost, then chips by
+outcome. It is a view over `hooks/useBulkTargetList` (state) and `hooks/bulkTargets`
+(parsing and the two lookups); it issues no request itself, and the phase actions (Look
+up, Edit list, Add) belong to the host dialog's footer. Contract:
+[features-plan.md](./features-plan.md#the-two-primitives-worth-building-once).

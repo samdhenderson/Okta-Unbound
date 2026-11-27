@@ -37,6 +37,8 @@ describe('UserAppsList selection', () => {
     const user = userEvent.setup();
     render(<UserAppsList {...base} />);
 
+    // A row is ticked in Select mode — the list's one way to tick.
+    await user.click(screen.getByRole('button', { name: 'Select' }));
     const box = screen.getByRole('checkbox', { name: 'Select Salesforce' });
     await user.click(box);
     expect(screen.getByRole('checkbox', { name: 'Select Salesforce' })).toBeChecked();
@@ -45,7 +47,7 @@ describe('UserAppsList selection', () => {
     expect(screen.getByRole('checkbox', { name: 'Select Salesforce' })).not.toBeChecked();
   });
 
-  it('takes only the apps the filter left on screen when Select all is pressed', async () => {
+  it('takes only the apps the filter left on screen when Select all shown is pressed', async () => {
     const user = userEvent.setup();
     render(<UserAppsList {...base} />);
 
@@ -53,7 +55,7 @@ describe('UserAppsList selection', () => {
       screen.getByRole('searchbox', { name: 'Filter apps or granting group' }),
       'salesforce',
     );
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
 
     expect(screen.getByRole('checkbox', { name: 'Select Salesforce' })).toBeChecked();
   });
@@ -66,7 +68,7 @@ describe('UserAppsList selection', () => {
       screen.getByRole('searchbox', { name: 'Filter apps or granting group' }),
       'salesforce',
     );
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
     expect(screen.getByRole('checkbox', { name: 'Select Salesforce' })).toBeChecked();
 
     // Widen the filter back out: ids resolve against the full app list, so the

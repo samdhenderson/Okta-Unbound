@@ -75,12 +75,12 @@ const meta = {
         'How many groups are selected — the `· N selected` half of the count line above the list, omitted entirely when zero.',
     },
     onToggleSelect: { description: 'Toggles selection for a group id.' },
-    onSelectAll: {
+    onSelectShown: {
       description:
-        'Ticks every group the current filter matches — wired to `Select all` on the count row.',
+        'Adds every group the current filter matches — wired to `Select all shown` on the count row.',
     },
-    onDeselectAll: {
-      description: 'Clears the whole selection, including groups picked on another screen.',
+    onDeselectShown: {
+      description: 'Unticks the groups the current filter matches; groups ticked elsewhere stay.',
     },
     oktaOrigin: { description: 'Okta origin passed to each row for deep-linking.' },
     onLoadAllGroups: {
@@ -103,8 +103,8 @@ const meta = {
     selectedGroupIds: new Set<string>(),
     selectedCount: 0,
     onToggleSelect: fn(),
-    onSelectAll: fn(),
-    onDeselectAll: fn(),
+    onSelectShown: fn(),
+    onDeselectShown: fn(),
     oktaOrigin: 'https://example.okta.com',
     onLoadAllGroups: fn(),
     onClearFilters: fn(),
@@ -120,10 +120,10 @@ export const Default: Story = {};
 
 /**
  * One group is selected, and the count row above the list says so — the rung's one
- * plain-prose statement of either number — with the two selection controls trailing
- * on the same row. `Deselect all` leads them: it appears the moment anything is
- * ticked, and a trailing cluster grows leftward, so `Select all` does not move under
- * the pointer that just ticked a row.
+ * plain-prose statement of either number — with the selection controls trailing on
+ * the same row. `Deselect shown` leads them: it appears the moment a shown row is
+ * ticked, and a trailing cluster grows leftward, so `Select all shown` does not move
+ * under the pointer that just ticked a row. **Select** trails them all.
  */
 export const WithSelection: Story = {
   args: { selectedGroupIds: new Set([sampleGroups[0].id]), selectedCount: 1 },
@@ -137,28 +137,30 @@ export const WithSelection: Story = {
 
     // The pair's ordering is `ListCountRow`'s own property and is pinned in its
     // stories; what is this rung's is the copy each control carries.
-    const selectAll = canvas.getByRole('button', { name: 'Select all' });
+    const selectAll = canvas.getByRole('button', { name: 'Select all shown' });
     await expect(selectAll).toBeEnabled();
     await expect(selectAll).toHaveAccessibleDescription(
-      'Select every group the current filter matches',
+      'Add every group the current filter matches to the selection; groups ticked elsewhere stay ticked',
     );
-    await expect(canvas.getByRole('button', { name: 'Deselect all' })).toHaveAccessibleDescription(
-      'Clear every selected group, including any picked on another screen',
+    await expect(
+      canvas.getByRole('button', { name: 'Deselect shown' }),
+    ).toHaveAccessibleDescription(
+      'Untick the groups the current filter matches; groups ticked elsewhere stay ticked',
     );
 
     await userEvent.click(selectAll);
-    await expect(args.onSelectAll).toHaveBeenCalledTimes(1);
-    await userEvent.click(canvas.getByRole('button', { name: 'Deselect all' }));
-    await expect(args.onDeselectAll).toHaveBeenCalledTimes(1);
+    await expect(args.onSelectShown).toHaveBeenCalledTimes(1);
+    await userEvent.click(canvas.getByRole('button', { name: 'Deselect shown' }));
+    await expect(args.onDeselectShown).toHaveBeenCalledTimes(1);
   },
 };
 
 /**
- * Everything the filter matched is taken — `Select all` stays, disabled, and names
+ * Everything the filter matched is taken — `Select all shown` stays, disabled, and names
  * the boundary it is sitting on in its accessible description rather than in its
  * label. It is furniture, not a verb: a control that vanished at its boundary would
  * hand its position to whatever came next. The way out is the separate, still-live
- * `Deselect all`, not this control under another name.
+ * `Deselect shown`, not this control under another name.
  */
 export const AllSelected: Story = {
   args: {
@@ -168,21 +170,21 @@ export const AllSelected: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const selectAll = canvas.getByRole('button', { name: 'Select all' });
+    const selectAll = canvas.getByRole('button', { name: 'Select all shown' });
     await expect(selectAll).toHaveAttribute('aria-disabled', 'true');
     await expect(selectAll).toHaveAccessibleDescription(
       'All 3 groups matching the filter are already selected',
     );
-    await expect(canvas.getByRole('button', { name: 'Deselect all' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Deselect shown' })).toBeEnabled();
   },
 };
 
 /**
- * Live mode with results: the count row states the numbers, and there are no
- * selection controls on it. A live result set is a page of server-side matches with
+ * Live mode with results: the count row states the numbers, and carries no
+ * shown-scoped controls. A live result set is a page of server-side matches with
  * no filter behind it, so there is no "every row the filter matched" for
- * `Select all` to take — which is also why the rung's action strip is not rendered
- * in this mode.
+ * `Select all shown` to take — which is also why the rung's action strip is not
+ * rendered in this mode. **Select** is still there: a live row can be ticked.
  */
 export const LiveResultsHaveNoSelectionControls: Story = {
   args: { searchMode: 'live', liveSearchQuery: 'team', hasGroups: false },
@@ -190,8 +192,11 @@ export const LiveResultsHaveNoSelectionControls: Story = {
     const canvas = within(canvasElement);
 
     await expect(canvas.getByTestId('groups-count-line')).toHaveTextContent('Showing 3 of 3');
-    await expect(canvas.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: 'Select all shown' }),
+    ).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'Deselect shown' })).not.toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Select' })).toBeInTheDocument();
   },
 };
 

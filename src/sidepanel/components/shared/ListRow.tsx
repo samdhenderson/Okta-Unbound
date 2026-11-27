@@ -20,8 +20,29 @@
  * interior is the name, so a `removed` row strikes through the element the
  * feature marks with `data-row-primary`, and nothing else: the meta line, the
  * badge and an Undo control stay legible.
+ *
+ * `selection` makes the row tickable, and the row then draws its own selection
+ * mark — one mechanism for every list, so no row hand-rolls a checkbox. The mark
+ * is a real checkbox ({@link sidepanel/components/shared/Checkbox}'s `mark`
+ * appearance) leading the header. How a tap behaves follows the nearest
+ * {@link sidepanel/components/shared/selectMode.SelectModeScope}:
+ *
+ * - **Outside Select mode** a tap does what the row does. An unticked row's mark
+ *   is collapsed to zero width and held `inert`, so it costs neither space nor a
+ *   tab stop; a ticked row keeps its mark, which is how a pick stays visible
+ *   while scrolling and how it is unticked without re-entering the mode.
+ * - **In Select mode** every mark opens (`grid-template-columns` 0fr → 1fr, so the
+ *   interior slides over rather than jumping), the row's own controls go
+ *   `inert`, and a `<label>` for the checkbox covers the whole card — so a tap
+ *   anywhere ticks, and the keyboard moves checkbox to checkbox. The label is
+ *   `aria-hidden`: the checkbox already carries the name.
+ *
+ * The ticked look is the `selected` frame plus the mark's tick, never colour
+ * alone; a ticked row's `state` is `selected` whatever the caller passed.
  */
-import React from 'react';
+import React, { useId } from 'react';
+import Checkbox from './Checkbox';
+import { useSelectModeScope } from './selectMode';
 
 /**
  * Row padding. `compact` is a dense scanning list (`GroupListItem`, `MemberRow`);
@@ -53,6 +74,24 @@ export type ListRowTone = 'added' | 'removed';
 
 /** Element the row renders as. */
 export type ListRowAs = 'div' | 'li' | 'a' | 'button';
+
+/**
+ * What makes a row tickable. Pass it only where the row can be ticked — no
+ * `selection`, no mark, the same rule a row's optional verbs follow.
+ */
+export interface ListRowSelection {
+  /** Whether the row is ticked. */
+  checked: boolean;
+  /** Tick or untick it. */
+  onToggle: () => void;
+  /** The checkbox's accessible name — `Select Ada Lovelace`, naming the row. */
+  label: string;
+  /**
+   * Overrides the nearest scope's Select mode. For a story or a test that pins
+   * one state; a list leaves it to its `SelectModeScope`.
+   */
+  mode?: boolean;
+}
 
 const densityClasses: Record<ListRowDensity, string> = {
   compact: 'py-(--sp-row-y) px-(--sp-row-x)',
@@ -162,7 +201,10 @@ export interface ListRowProps {
    * Extra classes on the header wrapper `body` creates. Layout and interaction
    * only — the padding is already supplied by `density`.
    *
-   * Ignored without `body`, since there is no separate header to style.
+   * With {@link ListRowProps.selection} it styles the interior box beside the
+   * selection mark instead, with or without `body` — so a row's layout classes
+   * belong here, not on `className`, once the row is tickable. Otherwise ignored
+   * without `body`, since there is no separate header to style.
    */
   headerClassName?: string;
   /**
@@ -237,7 +279,63 @@ export interface ListRowProps {
   elementRef?: React.Ref<HTMLElement>;
   /** Test id applied to the row element. */
   testId?: string;
+  /**
+   * Makes the row tickable: a leading selection mark, and a whole-row tap target
+   * while the list is in Select mode. See the module docs. Requires a
+   * non-interactive `as` — a button or link cannot contain a checkbox.
+   */
+  selection?: ListRowSelection;
 }
+
+/**
+ * The ring a tickable row draws while its checkbox holds keyboard focus — on
+ * the card rather than the 18px mark, because the card is what a tap ticks.
+ */
+const selectionFocusClasses =
+  'has-[[data-select-input]_input:focus-visible]:outline-2 ' +
+  'has-[[data-select-input]_input:focus-visible]:outline-offset-2 ' +
+  'has-[[data-select-input]_input:focus-visible]:outline-primary';
+
+/**
+ * The leading mark. `data-shown` drives the width/opacity transition in
+ * `tailwind.css` (`.select-mark`); the trailing gap lives inside the clipped
+ * column so a collapsed mark leaves no stray gap behind it.
+ */
+const SelectionMarkColumn: React.FC<{
+  selection: ListRowSelection;
+  shown: boolean;
+  inputId: string;
+  /** Set while the list is in Select mode: Escape on the checkbox leaves it. */
+  onEscape?: () => void;
+}> = ({ selection, shown, inputId, onEscape }) => (
+  // `relative z-10`: above a `StretchedButton` overlay in the interior, so a
+  // ticked row's mark stays pressable outside Select mode.
+  <div className="select-mark relative z-10" data-shown={shown} inert={!shown || undefined}>
+    <div>
+      <span
+        className="flex pe-(--sp-field) pt-0.5"
+        data-select-input
+        onKeyDown={
+          onEscape
+            ? (event) => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                onEscape();
+              }
+            : undefined
+        }
+      >
+        <Checkbox
+          appearance="mark"
+          id={inputId}
+          checked={selection.checked}
+          onChange={() => selection.onToggle()}
+          aria-label={selection.label}
+        />
+      </span>
+    </div>
+  </div>
+);
 
 /** A list row's card: border, radius, hover, padding, and resting state. */
 const ListRow: React.FC<ListRowProps> = ({
@@ -267,7 +365,16 @@ const ListRow: React.FC<ListRowProps> = ({
   dataAttributes,
   elementRef,
   testId,
+  selection,
 }) => {
+  const scope = useSelectModeScope();
+  const inputId = useId();
+  const selecting = selection !== undefined && (selection.mode ?? scope.active);
+  const markShown = selection !== undefined && (selecting || selection.checked);
+  // A deep-link highlight outranks a tick: it is the row the app scrolled to.
+  const resolvedState: ListRowState =
+    selection?.checked && state !== 'highlighted' ? 'selected' : state;
+
   // A row is interactive when it can be activated by the user directly — not when
   // a `StretchedButton` sits on top of it, which carries its own focus ring.
   const interactive = as === 'button' || as === 'a' || onClick !== undefined;
@@ -280,10 +387,16 @@ const ListRow: React.FC<ListRowProps> = ({
     baseClasses,
     interactive ? pressClasses : restingTransitionClass,
     hasBody ? 'overflow-hidden' : densityClasses[density],
-    tone ? toneClasses[tone] : stateClasses[state],
+    tone ? toneClasses[tone] : stateClasses[resolvedState],
     // A toned row keeps its tone's border on hover: repainting it neutral would
-    // read as the change being dropped.
-    state === 'default' && !tone ? hoverBorderClass : '',
+    // read as the change being dropped. In Select mode the hover previews the
+    // tick a tap would make, rather than the open a tap no longer does.
+    resolvedState === 'default' && !tone
+      ? selecting
+        ? 'hover:border-primary-highlight'
+        : hoverBorderClass
+      : '',
+    selection ? `relative ${selectionFocusClasses}` : '',
     interactive ? interactiveClasses : '',
     elementClasses[as] ?? '',
     flash ? 'animate-affirm-flash' : '',
@@ -292,19 +405,56 @@ const ListRow: React.FC<ListRowProps> = ({
     .filter(Boolean)
     .join(' ');
 
-  const content = hasBody ? (
-    <>
+  /*
+    With a selection, the mark leads and the caller's interior sits beside it in
+    its own box, so `headerClassName` keeps laying out exactly what it laid out
+    before — and that box is what goes `inert` while a tap means "tick".
+  */
+  const header = selection ? (
+    <div className="flex items-start">
+      <SelectionMarkColumn
+        selection={selection}
+        shown={markShown}
+        inputId={inputId}
+        onEscape={selecting ? scope.exit : undefined}
+      />
       <div
-        className={[densityClasses[density], headerClassName].filter(Boolean).join(' ')}
-        onClick={onHeaderClick}
+        className={['min-w-0 flex-1', headerClassName].filter(Boolean).join(' ')}
+        inert={selecting || undefined}
       >
         {children}
       </div>
-      {body}
+    </div>
+  ) : null;
+
+  const content = hasBody ? (
+    <>
+      <div
+        className={[densityClasses[density], selection ? '' : headerClassName]
+          .filter(Boolean)
+          .join(' ')}
+        onClick={selecting ? undefined : onHeaderClick}
+      >
+        {header ?? children}
+      </div>
+      {selection ? <div inert={selecting || undefined}>{body}</div> : body}
     </>
   ) : (
-    children
+    (header ?? children)
   );
+
+  /*
+    The whole-row target: a label for the row's checkbox, over everything, only
+    while a tap means "tick". `aria-hidden` because the checkbox is the control;
+    this is a larger place to press it.
+  */
+  const rowTarget = selecting ? (
+    <label
+      htmlFor={inputId}
+      aria-hidden="true"
+      className="absolute inset-0 z-30 cursor-pointer rounded-md"
+    />
+  ) : null;
 
   const shared = {
     className: classes,
@@ -345,6 +495,7 @@ const ListRow: React.FC<ListRowProps> = ({
         {...shared}
       >
         {content}
+        {rowTarget}
       </a>
     );
   }
@@ -353,6 +504,7 @@ const ListRow: React.FC<ListRowProps> = ({
     return (
       <li ref={elementRef as React.Ref<HTMLLIElement>} {...shared}>
         {content}
+        {rowTarget}
       </li>
     );
   }
@@ -360,6 +512,7 @@ const ListRow: React.FC<ListRowProps> = ({
   return (
     <div ref={elementRef as React.Ref<HTMLDivElement>} {...shared}>
       {content}
+      {rowTarget}
     </div>
   );
 };

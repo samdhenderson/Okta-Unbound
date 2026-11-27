@@ -95,7 +95,14 @@ type EntityReadFailure = 'not-an-id' | 'session-expired' | 'request-failed' | 'u
 
 /** A read that settled on no fact about the entity. */
 export class EntityReadError extends Error {
-  constructor(readonly reason: EntityReadFailure) {
+  /**
+   * @param reason - Why the read settled on no fact.
+   * @param status - The failed response's HTTP status, when Okta answered one.
+   */
+  constructor(
+    readonly reason: EntityReadFailure,
+    readonly status?: number,
+  ) {
     super('The entity could not be read');
     this.name = 'EntityReadError';
   }
@@ -209,7 +216,7 @@ export async function readEntityFacts(
     if (response.status === HTTP_NOT_FOUND) return { kind: 'missing' };
     if (isSessionExpired(response)) throw new EntityReadError('session-expired');
     log.error('Pin read failed', { code: 'entity_read_failed', kind, id, status: response.status });
-    throw new EntityReadError('request-failed');
+    throw new EntityReadError('request-failed', response.status);
   }
 
   try {

@@ -8,15 +8,17 @@
  * it in its condition (`isMemberOfAnyGroup("…")`). The Group Detail view lists
  * the two apart, and this hook owns the second list.
  *
- * Cost: at most one org-wide rules listing via `ensureGroupRulesLoaded`, never
+ * Cost: at most one org-wide rules listing via `getOrgGroupRules`, never
  * one request per group. Read-only.
  */
 
 import { useCallback, useRef, useState } from 'react';
 import { useOwedLoad } from './useOwedLoad';
+import { useReloadAfterSignIn } from './useReloadAfterSignIn';
 import { useOktaApi } from './useOktaApi';
 import { extractReferencedGroupIds } from '../../shared/rules/groupRuleIndex';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 import type { SourceStatus } from './useGroupSource';
 import type { FormattedRule } from '../../shared/types';
 
@@ -35,8 +37,8 @@ export interface UseGroupRuleReferencesReturn {
   rules: ReferencingRule[];
   /** Async status of the org-wide rules load backing the list. */
   status: SourceStatus;
-  /** Error message when the rules listing could not be loaded. */
-  error: string | null;
+  /** Why the rules listing could not be loaded, or `null`. */
+  failure: ReadFailure | null;
   /**
    * Re-run the reference resolution for the group currently held, ignoring the
    * once-per-input latch that governs the automatic load. The only re-run this
@@ -69,11 +71,11 @@ export function useGroupRuleReferences(
   enabled = true,
 ): UseGroupRuleReferencesReturn {
   const api = useOktaApi({ targetTabId: targetTabId ?? null });
-  const { ensureGroupRulesLoaded } = api;
+  const { getOrgGroupRules } = api;
 
   const [rules, setRules] = useState<ReferencingRule[]>([]);
   const [status, setStatus] = useState<SourceStatus>('loading');
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ReadFailure | null>(null);
 
   // Guards a stale load (the view switched groups mid-flight) from writing state.
   const runIdRef = useRef(0);
@@ -86,7 +88,7 @@ export function useGroupRuleReferences(
     setLastGroupId(groupId);
     setRules([]);
     setStatus('loading');
-    setError(null);
+    setFailure(null);
   }
 
   /**
@@ -97,16 +99,11 @@ export function useGroupRuleReferences(
   const load = useCallback(() => {
     const runId = ++runIdRef.current;
     setStatus('loading');
-    setError(null);
+    setFailure(null);
 
-    ensureGroupRulesLoaded()
+    getOrgGroupRules()
       .then((all) => {
         if (runId !== runIdRef.current) return;
-        if (!all) {
-          setError('Could not load the org rules, so references to this group are unknown.');
-          setStatus('error');
-          return;
-        }
         setRules(
           all.filter((rule) =>
             extractReferencedGroupIds(rule.conditionExpression).includes(groupId),
@@ -116,16 +113,19 @@ export function useGroupRuleReferences(
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
-        // Throws: the org-rules read; its message can be Okta's errorSummary (the error state below still shows it). Fixed string only (D-187).
+        // Throws: the org-rules read; its message can be Okta's errorSummary, so the
+        // section renders the reason code, never the message. Fixed string only (D-187).
         log.error('Failed to load referencing rules');
-        setError(err instanceof Error ? err.message : 'Failed to load referencing rules');
+        setFailure(readFailureOf(err));
         setStatus('error');
       });
-  }, [groupId, ensureGroupRulesLoaded]);
+  }, [groupId, getOrgGroupRules]);
 
   // A load is owed whenever the group or the API target changes, and is paid the
   // next time the view is visible.
   useOwedLoad(targetTabId == null ? groupId : `${targetTabId}:${groupId}`, enabled, load);
+  // A read the 401 interrupted reloads once when the session is back (ADR-0028).
+  useReloadAfterSignIn(failure, load, enabled);
 
-  return { rules, status, error, reload: load };
+  return { rules, status, failure, reload: load };
 }

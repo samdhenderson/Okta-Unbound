@@ -4,10 +4,12 @@
  * profile write — the way back.
  *
  * Shared `ListRow` owns the card and its `body` slot holds the disclosure; a real
- * `IconButton` carries `aria-expanded`/`aria-controls`. **Undo is offered, or it is
- * absent** — the button renders only when {@link AuditLogRowProps.undoability} says
- * the entry can be undone, and the reason it cannot is a sentence inside the
- * expanded body rather than a disabled control.
+ * IconButton` carries `aria-expanded`/`aria-controls`. **Every row states its
+ * reversibility on the row**: an **Undo** button when
+ * {@link AuditLogRowProps.undoability} says the entry can be undone, otherwise
+ * "Not undoable · <short reason>" from the entry's typed reason code
+ * (`shared/reversibility`), never a disabled control. The full sentence sits in the
+ * expanded body.
  *
  * Security: group, rule, user and attribute names and values in this metadata are
  * tenant PII, rendered through React's escaping. This component logs nothing.
@@ -20,6 +22,7 @@ import { formatActionTime } from '../../shared/undoManager';
 import { isMergeRulesMetadata } from '../../shared/undoTypes';
 import type { ActionType, CapturedAttribute, UndoAction } from '../../shared/undoTypes';
 import type { UseUndoActionReturn } from '../hooks/useUndoAction';
+import { NOT_UNDOABLE_TEXT } from '../../shared/reversibility';
 
 /**
  * The human name of each action type. A `Record`, not a `switch` with a `default:`,
@@ -69,6 +72,11 @@ export interface AuditLogRowProps {
    * deciding: the rules for what can be undone live with the executor.
    */
   undoability: UseUndoActionReturn['undoability'];
+  /**
+   * Reopens the run's kept outcome. Offered only on an entry that carries one
+   * (`UndoAction.outcome`); omitted, no control renders.
+   */
+  onOpenOutcome?: (action: UndoAction) => void;
 }
 
 /** A label/value pair in the expanded body. */
@@ -205,6 +213,7 @@ const AuditLogRow: React.FC<AuditLogRowProps> = ({
   onToggle,
   onUndo,
   undoability,
+  onOpenOutcome,
 }) => {
   // `useId`, not the action id: a DOM id built from stored data is a selector
   // waiting to break, and React already hands out a unique one.
@@ -247,7 +256,9 @@ const AuditLogRow: React.FC<AuditLogRowProps> = ({
               {/* Why there is no Undo button: a disabled control says "not now"
                   where this has to say "not ever, and here is why". */}
               {!verdict.undoable && (
-                <p className="text-xs text-pretty text-neutral-600">{verdict.reason}</p>
+                <p className="text-xs text-pretty text-neutral-600">
+                  {NOT_UNDOABLE_TEXT[verdict.code].long}
+                </p>
               )}
             </div>
           </div>
@@ -262,7 +273,26 @@ const AuditLogRow: React.FC<AuditLogRowProps> = ({
             {statusBadge && <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>}
             <span className="text-xs text-neutral-500">{formatActionTime(action.timestamp)}</span>
           </div>
+          {/* On the row, not behind the chevron: whether there is a way back is the
+              first thing a reader of History needs from each entry. */}
+          {!verdict.undoable && (
+            <p className="mt-1 text-xs text-neutral-600">
+              Not undoable · {NOT_UNDOABLE_TEXT[verdict.code].short}
+            </p>
+          )}
         </div>
+
+        {action.outcome && onOpenOutcome && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+            ariaLabel={`Open the outcome of ${action.description}`}
+            onClick={() => onOpenOutcome(action)}
+          >
+            Outcome
+          </Button>
+        )}
 
         {verdict.undoable && onUndo && (
           <Button size="sm" className="shrink-0" onClick={() => onUndo(action)}>

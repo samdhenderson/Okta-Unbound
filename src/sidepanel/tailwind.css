@@ -837,6 +837,83 @@
   }
 
   /*
+   * A list row's selection mark (`ListRow`'s `selection`) — `.disclose` turned
+   * sideways. Shown in Select mode and on a ticked row; collapsed to zero width
+   * otherwise, so the interior slides over as the mode starts rather than
+   * jumping. Arrives over `--dur-move` (width on the workhorse curve, opacity on
+   * the entrance curve) and leaves a step faster on the exit curve. The trailing
+   * gap is padding inside the clipped column, so a collapsed mark leaves none.
+   */
+  .select-mark {
+    display: grid;
+    grid-template-columns: 1fr;
+    opacity: 1;
+    transition:
+      grid-template-columns var(--dur-move) var(--ease-standard),
+      opacity var(--dur-move) var(--ease-entrance);
+  }
+
+  .select-mark[data-shown='false'] {
+    grid-template-columns: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-columns var(--dur-quick) var(--ease-exit),
+      opacity var(--dur-quick) var(--ease-exit);
+  }
+
+  .select-mark > * {
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  /*
+   * An `ActionBar`'s two rows in one cell — the page's verbs and the selection
+   * bar (`ActionBarSelection`). They crossfade in place, so the cell's height is
+   * the taller of the two at all times and nothing below the strip moves.
+   *
+   * The arriving row rises into the space (`--dur-move`, entrance curve); the
+   * leaving one slides up and fades a step faster (`--dur-quick`, exit curve) —
+   * the page row upward out of the way, the selection bar back down where it
+   * came from. `visibility` is held for the exit so the leaving row stays
+   * painted while it fades, then drops out of hit-testing and the a11y tree
+   * (the component also holds it `inert`). Both reduced-motion blocks zero that
+   * hold along with the durations.
+   */
+  .bar-swap {
+    display: grid;
+  }
+
+  .bar-swap > .bar-layer {
+    grid-area: 1 / 1;
+    min-width: 0;
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition:
+      opacity var(--dur-move) var(--ease-entrance),
+      transform var(--dur-move) var(--ease-entrance),
+      visibility 0s;
+  }
+
+  .bar-swap > .bar-layer[data-off='true'] {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity var(--dur-quick) var(--ease-exit),
+      transform var(--dur-quick) var(--ease-exit),
+      visibility 0s linear var(--dur-quick);
+  }
+
+  .bar-swap > .bar-layer-page[data-off='true'] {
+    transform: translateY(-6px);
+  }
+
+  .bar-swap > .bar-layer-selection[data-off='true'] {
+    transform: translateY(6px);
+  }
+
+  /*
    * Staggered rise-in for list rows. Applied via a wrapper class rather than a
    * per-row index prop so the (memoised, hand-comparator) row components stay
    * untouched. Steps 24ms per child, capped at the 8th — children beyond that
@@ -1481,6 +1558,11 @@
   .intro-reveal {
     transition-delay: 0ms !important;
   }
+
+  /* The action strip's row swap: the leaving row's `visibility` hold. */
+  .bar-swap > .bar-layer {
+    transition-delay: 0ms !important;
+  }
 }
 
 [data-motion='off'] *:not(.motion-exempt, .motion-exempt *),
@@ -1510,5 +1592,9 @@
 
 [data-motion='off'] .intro-strip-icon,
 [data-motion='off'] .intro-reveal {
+  transition-delay: 0ms !important;
+}
+
+[data-motion='off'] .bar-swap > .bar-layer {
   transition-delay: 0ms !important;
 }

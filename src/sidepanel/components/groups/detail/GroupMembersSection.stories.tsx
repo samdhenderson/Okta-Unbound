@@ -103,7 +103,7 @@ const meta = {
     memberCount: 3,
     members: null,
     status: 'idle',
-    error: null,
+    failure: null,
     onAnalyze: fn(),
     canAnalyze: true,
     breakdown: null,
@@ -118,7 +118,7 @@ const meta = {
     onCancelRemove: fn(),
     onConfirmRemove: fn(),
     removeStatus: 'idle',
-    removeError: null,
+    removeFailure: null,
   },
 } satisfies Meta<typeof GroupMembersSection>;
 
@@ -182,7 +182,7 @@ export const RefreshingStale: Story = {
 
 /** The underlying member-source read failed; offers a retry. */
 export const ErrorState: Story = {
-  args: { status: 'error', error: 'Members could not be read.' },
+  args: { status: 'error', failure: { code: 'rate-limited' } },
 };
 
 /** An empty group: nothing to add or remove, and no gate on offer. */

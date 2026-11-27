@@ -246,13 +246,22 @@ describe('executeRuleEdit — step order', () => {
 
   it('reports an asked-for activation that Okta rejected as status unchanged, and partial', async () => {
     api.getRawGroupRule.mockResolvedValue(rawRule({ status: 'INACTIVE' }));
-    api.activateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Forbidden' });
+    api.activateGroupRule.mockResolvedValue({
+      kind: 'failed',
+      error: 'SENTINEL-errorSummary',
+      status: 403,
+    });
 
     const result = ran(await executeRuleEdit(editApi, { ...EDIT, activate: true }));
 
     expect(result.definition).toBe('saved');
     expect(result.ruleStatus).toBe('as-before');
-    expect(result.steps[1]).toEqual({ step: 'resume', status: 'rejected', error: 'Forbidden' });
+    expect(result.steps[1]).toEqual({
+      step: 'resume',
+      status: 'rejected',
+      error: 'refused (403)',
+      httpStatus: 403,
+    });
     expect(onlyAuditEntry().result).toBe('partial');
   });
 
@@ -271,6 +280,27 @@ describe('executeRuleEdit — step order', () => {
 });
 
 describe('executeRuleEdit — a missed step', () => {
+  it('records a reason code in the audit entry, never Okta\u2019s own text', async () => {
+    api.updateGroupRule.mockResolvedValue({
+      kind: 'failed',
+      error: 'SENTINEL-errorSummary',
+      status: 403,
+    });
+
+    ran(await executeRuleEdit(editApi, EDIT));
+
+    expect(onlyAuditEntry().details.errorMessages).toEqual(['save: refused (403)']);
+  });
+
+  it('records an unconfirmed step as no answer in the audit entry', async () => {
+    api.updateGroupRule.mockResolvedValue({ kind: 'unknown', error: 'SENTINEL-unconfirmed' });
+
+    ran(await executeRuleEdit(editApi, EDIT));
+
+    const messages = onlyAuditEntry().details.errorMessages;
+    expect(messages).toEqual(['save: no answer']);
+  });
+
   it('halts when the pause is rejected: nothing saved, nothing resumed, no history', async () => {
     api.deactivateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Forbidden' });
 
@@ -314,7 +344,7 @@ describe('executeRuleEdit — a missed step', () => {
     const result = ran(await executeRuleEdit(editApi, EDIT));
 
     expect(result.definition).toBe('unknown');
-    expect(result.steps[1]).toEqual({ step: 'save', status: 'unknown', error: 'not confirmed' });
+    expect(result.steps[1]).toEqual({ step: 'save', status: 'unknown', error: 'no answer' });
     expect(result.after.expression).toBe(NEXT);
     expect(mockedLog.mock.calls[0][2]).toBe('partial');
     expect(onlyAuditEntry().result).toBe('partial');
@@ -502,6 +532,18 @@ describe('executeRuleCreate', () => {
     expect(onlyAuditEntry().result).toBe('partial');
   });
 
+  it('records the create refusal as a reason code in the audit entry', async () => {
+    api.createGroupRule.mockResolvedValue({
+      success: false,
+      error: 'SENTINEL-errorSummary',
+      status: 500,
+    });
+
+    ranCreate(await executeRuleCreate(createApi, { ...CREATE, activate: true }));
+
+    expect(onlyAuditEntry().details.errorMessages).toEqual(['create: failed']);
+  });
+
   it('turns nothing on when Okta refused the create', async () => {
     api.createGroupRule.mockResolvedValue({ success: false, error: 'Name taken' });
 
@@ -509,12 +551,30 @@ describe('executeRuleCreate', () => {
 
     expect(api.activateGroupRule).not.toHaveBeenCalled();
     expect(result.steps).toEqual([
-      { step: 'create', status: 'rejected', error: 'Name taken' },
+      { step: 'create', status: 'rejected', error: 'failed' },
       { step: 'resume', status: 'not-run' },
     ]);
     expect(result.created).toBe('not-created');
     expect(result.ruleStatus).toBeNull();
     expect(onlyAuditEntry().result).toBe('failed');
+  });
+
+  it('carries the structured validation rejection onto the create step', async () => {
+    api.createGroupRule.mockResolvedValue({
+      success: false,
+      error: 'prose',
+      status: 400,
+      rejection: 'validation',
+    });
+
+    const result = ranCreate(await executeRuleCreate(createApi, { ...CREATE, activate: false }));
+
+    expect(result.steps[0]).toMatchObject({
+      step: 'create',
+      status: 'rejected',
+      httpStatus: 400,
+      rejection: 'validation',
+    });
   });
 
   it('reports a create Okta accepted with an unreadable response as unknown, never as refused', async () => {

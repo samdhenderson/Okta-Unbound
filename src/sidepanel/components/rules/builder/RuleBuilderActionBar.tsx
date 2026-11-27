@@ -15,7 +15,7 @@
  * - **Save** — object: the rule. Opens the confirm, then writes; undo is offered from
  *   the results. Row, `primary`.
  * - **Save & activate** — object: the rule. Activation adds everyone who matches and
- *   pausing again removes no one, so there is no symmetric undo. Tier.
+ *   deactivating again removes no one, so there is no symmetric undo. Tier.
  * - **Create** — object: the new rule. Opens the confirm; Okta creates it inactive, so
  *   it adds no one yet. Row, `primary`.
  * - **Create & activate** — the same asymmetry as Save & activate. Tier.
@@ -169,7 +169,7 @@ const RuleBuilderActionBar: React.FC<RuleBuilderActionBarProps> = ({
             priority: 'tier',
             onClick: onSaveAndActivate,
             title:
-              'Save, then turn the rule on. Turning it on adds everyone who matches; pausing it again removes no one.',
+              'Save, then turn the rule on. Turning it on adds everyone who matches; deactivating it again removes no one.',
           } satisfies ActionDescriptor,
         ]
       : []),
@@ -182,7 +182,7 @@ const RuleBuilderActionBar: React.FC<RuleBuilderActionBarProps> = ({
             priority: 'tier',
             onClick: onCreateAndActivate,
             title:
-              'Create the rule and turn it on. Turning it on adds everyone who matches; pausing it again removes no one.',
+              'Create the rule and turn it on. Turning it on adds everyone who matches; deactivating it again removes no one.',
           } satisfies ActionDescriptor,
         ]
       : []),

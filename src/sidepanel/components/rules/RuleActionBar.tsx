@@ -23,7 +23,7 @@
  * `primary`. A rule that targets no groups has no population to compute a change
  * for, so the verb is omitted and the strip has no `primary` at all.
  *
- * *Evaluate user* sits beside it: read-only, so it belongs in the row, but it
+ * *Check user* sits beside it: read-only, so it belongs in the row, but it
  * fetches a subject — two requests — so it is never `primary` and names its
  * cost in its `title`. Offered only with a tab to read from; with none it is
  * omitted, never disabled (ADR-0010).
@@ -117,7 +117,7 @@ const RuleActionBar: React.FC<RuleActionBarProps> = ({
       ? [
           {
             id: 'check-user',
-            label: 'Evaluate user',
+            label: 'Check user',
             icon: 'user',
             priority: 'flex',
             onClick: onCheckUser,

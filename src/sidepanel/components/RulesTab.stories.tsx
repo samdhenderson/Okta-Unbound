@@ -28,7 +28,7 @@ const meta = {
       description: 'Chrome tab id of the connected Okta tab; required to fetch or mutate rules.',
     },
     currentGroupId: {
-      description: 'Id of the currently detected group; enables the "Current Group" filter.',
+      description: 'Id of the currently detected group; enables the "Current group" filter.',
     },
     oktaOrigin: {
       description: 'Okta org origin passed to each RuleCard for its "View in Okta" link.',
@@ -64,7 +64,7 @@ export const Disconnected: Story = {
   args: { targetTabId: undefined },
 };
 
-/** A group is detected on the page, enabling the "Current Group" filter once rules load. */
+/** A group is detected on the page, enabling the "Current group" filter once rules load. */
 export const WithCurrentGroup: Story = {
   args: { currentGroupId: 'group123' },
 };

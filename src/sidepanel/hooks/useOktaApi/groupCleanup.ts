@@ -1,58 +1,73 @@
 /**
  * @module hooks/useOktaApi/groupCleanup
- * @description Group cleanup operations for removing inactive users
+ * @description The group page's deprovisioned-member removal, as the two halves
+ * the shared write flow needs: a read that measures what the confirm will quote,
+ * and the write that removes exactly what was measured.
+ *
+ * - {@link measureDeprovisioned} resolves the admin (for the audit entry),
+ *   refuses an `APP_GROUP` (its membership is mastered by the app), and walks the
+ *   roster for `DEPROVISIONED` members. Nothing is written.
+ * - {@link removeDeprovisionedMembers} deletes those members through one
+ *   `runOperation`, **stops at the first 403** (a permissions wall: every later
+ *   removal would hit it too), writes one aggregate History entry for what
+ *   landed and one audit entry for the run, and reports every member as removed
+ *   or as a typed miss.
+ *
+ * Both run inside `selection/verbs/groupCleanupVerb`, so the group page's removal
+ * gets the same measure → confirm → running → outcome screens as every other
+ * write. Identifiers and counts only are logged; no member name or Okta error
+ * text ever reaches the log.
  */
 
 import type { Actor, CoreApi } from './core';
 import type { OktaUser, AuditLogEntry } from './types';
 import type { RequestResult } from '../../../shared/scheduler/types';
 import type { BulkUserInfo } from '../../../shared/undoTypes';
-import { logBulkRemoveAction } from '../../../shared/undoManager';
+import type { BatchItemResult } from '../../../shared/scheduler/runBatch';
+import { logBulkRemoveAction, logFailedMembershipRun, newRunId } from '../../../shared/undoManager';
 import { auditStore } from '../../../shared/storage/auditStore';
 import { fetchAllPages, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
 import { oktaUserListItemSchema, type OktaUserListItem } from '@/shared/schemas/okta';
-import { OperationCancelledError } from '../../../shared/scheduler/cancellation';
 import { createLogger } from '../../../shared/utils/logger';
 
 const log = createLogger('useOktaApi');
 
+/** HTTP status of the permissions wall the removal stops at. */
+const HTTP_FORBIDDEN = 403;
+
+/** What {@link measureDeprovisioned} found. */
+export type DeprovisionedMeasure =
+  /** An app-mastered group: this app removes no member from it. */
+  | { kind: 'app-group'; groupName: string }
+  /** The group's `DEPROVISIONED` members, validated, and who is running it. */
+  | { kind: 'measured'; groupName: string; users: OktaUser[]; actor: Actor };
+
 /**
- * Fetch all members of a group, following `Link` pagination (200 per page).
- *
- * @param coreApi - Shared transport surface (see {@link CoreApi}).
- * @param groupId - Group whose members to load.
- * @param onApiCall - Increments the caller's API-call counter per page and returns
- * the running total (surfaced through `onProgress`).
- * @returns All members across all pages.
- * @remarks Module-local variant of {@link getAllGroupMembers} that threads the
- * cleanup operation's API-call accounting; throws on the first failed page.
+ * A removal Okta answered with a failure, thrown so `runOperation`'s
+ * `stopOnError` can see its status. Carries the whole result, so the miss is
+ * typed from the status rather than from the sentence.
  */
-async function fetchAllMembers(
-  coreApi: CoreApi,
-  groupId: string,
-  onApiCall: () => number,
-): Promise<OktaUser[]> {
-  let pageCount = 0;
+export class RemovalRefused extends Error {
+  /** Okta's answer. */
+  readonly result: RequestResult & { success: false };
 
-  const members: OktaUser[] = await fetchAllPages<OktaUserListItem>(
-    (url) => coreApi.makeApiRequest(url, { reason: 'Load group members for cleanup' }),
-    `/api/v1/groups/${encodeURIComponent(groupId)}/users?limit=${OKTA_PAGE_SIZE}`,
-    {
-      // Malformed rows are dropped leniently by parseOktaList, never thrown on.
-      schema: oktaUserListItemSchema,
-      errorMessage: 'Failed to fetch group members',
-      onBeforePage: (pageNumber) => {
-        pageCount = pageNumber;
-        coreApi.callbacks.onResult?.({ message: `Fetching page ${pageNumber}...`, type: 'info' });
-      },
-      onPage: () => {
-        const apiCalls = onApiCall();
-        coreApi.callbacks.onProgress?.(0, 100, `Fetching members (page ${pageCount})...`, apiCalls);
-      },
-    },
-  );
+  constructor(result: RequestResult & { success: false }) {
+    super('Removal refused');
+    this.name = 'RemovalRefused';
+    this.result = result;
+  }
+}
 
-  return members;
+/** What {@link removeDeprovisionedMembers} did, one entry per member it set out to remove. */
+export interface DeprovisionedRemoval {
+  /** Per member, in the order given: Okta's answer, a refusal, or never started. */
+  results: BatchItemResult<OktaUser, OktaUser>[];
+  /** Whether the reader stopped the run. */
+  cancelled: boolean;
+  /** Whether the run halted itself at a 403. */
+  stoppedByError: boolean;
+  /** The History run its entry was recorded under; absent when nothing was removed. */
+  runId?: string;
 }
 
 /**
@@ -61,8 +76,8 @@ async function fetchAllMembers(
  * @param coreApi - Shared transport surface (see {@link CoreApi}).
  * @param removeUserFromGroup - Membership-removal primitive from
  * `createGroupMemberOperations`; injected so cleanup can reuse it while
- * suppressing per-user undo logging.
- * @returns `{ removeDeprovisioned }`.
+ * suppressing per-user History entries.
+ * @returns `{ measureDeprovisioned, removeDeprovisionedMembers }`.
  */
 export function createGroupCleanupOperations(
   coreApi: CoreApi,
@@ -75,190 +90,139 @@ export function createGroupCleanupOperations(
   ) => Promise<RequestResult>,
 ) {
   /**
-   * Remove every `DEPROVISIONED` member from a group.
+   * Measure a group's deprovisioned members, writing nothing.
    *
-   * @param groupId - Group to clean up.
-   * @remarks Refuses to modify `APP_GROUP` groups (membership is externally
-   * managed). Removals run with `skipUndoLog` set, with one aggregate undo action
-   * logged at the end via `logBulkRemoveAction`. Stops on the first `403` (a
-   * permissions wall), honors {@link CoreApi.checkCancelled}, and always writes an
-   * audit entry (success / partial / failed) in `finally`.
+   * @param groupId - Group to measure.
+   * @returns The app-group refusal, or the members the removal would delete.
+   * @throws When the group or its roster cannot be read — a failed measurement,
+   *   which the write flow states and offers to retry.
    */
-  const removeDeprovisioned = async (groupId: string) => {
+  const measureDeprovisioned = async (groupId: string): Promise<DeprovisionedMeasure> => {
+    const actor = await coreApi.getCurrentUser();
+    const groupDetails = await coreApi.makeApiRequest(
+      `/api/v1/groups/${encodeURIComponent(groupId)}`,
+      { reason: 'Check group type before removing deprovisioned users' },
+    );
+    if (!groupDetails.success) throw new Error('Could not read the group.');
+    const groupName: string = groupDetails.data?.profile?.name || groupId;
+    if (groupDetails.data?.type === 'APP_GROUP') return { kind: 'app-group', groupName };
+
+    const members: OktaUser[] = await fetchAllPages<OktaUserListItem>(
+      (url) => coreApi.makeApiRequest(url, { reason: 'Load group members for cleanup' }),
+      `/api/v1/groups/${encodeURIComponent(groupId)}/users?limit=${OKTA_PAGE_SIZE}`,
+      // Malformed rows are dropped leniently by parseOktaList, never thrown on,
+      // so a row missing its profile can never reach the removal.
+      { schema: oktaUserListItemSchema, errorMessage: 'Failed to fetch group members' },
+    );
+    return {
+      kind: 'measured',
+      groupName,
+      users: members.filter((user) => user.status === 'DEPROVISIONED'),
+      actor,
+    };
+  };
+
+  /**
+   * Remove the measured members, stopping at the first 403.
+   *
+   * @param groupId - The group.
+   * @param groupName - Its name, for the History entry.
+   * @param users - The members the measurement found, in order.
+   * @param actor - Who is running it, for the audit entry.
+   * @returns One result per member, and how the run ended.
+   */
+  const removeDeprovisionedMembers = async (
+    groupId: string,
+    groupName: string,
+    users: OktaUser[],
+    actor: Actor,
+  ): Promise<DeprovisionedRemoval> => {
     const startTime = Date.now();
-    // `null` until the lookup has been attempted at all; afterwards an Actor
-    // that either names the admin or says it could not be determined.
-    let currentUser: Actor | null = null;
-    let groupName = 'Unknown Group';
-    let removed = 0;
-    let failed = 0;
-    let apiCallsMade = 0;
-    const errorMessages: string[] = [];
-    const affectedUserIds: string[] = [];
+    const batch = await coreApi.runOperation(
+      'Remove deprovisioned users',
+      users,
+      async (user, _index, planId) => {
+        // `skipUndoLog`: one aggregate History entry below, not one per user.
+        const result = await removeUserFromGroup(groupId, groupName, user, true, planId);
+        if (!result.success) throw new RemovalRefused(result);
+        return user;
+      },
+      {
+        stopOnError: (error) =>
+          error instanceof RemovalRefused && error.result.status === HTTP_FORBIDDEN,
+        message: (p) => `Removing deprovisioned users (${p.completed}/${p.total})`,
+        // One DELETE per deprovisioned member; a 403 wall can end the run
+        // early, so this is a ceiling, not a prediction.
+        plan: { endpoint: '/api/v1/groups', method: 'DELETE' },
+      },
+    );
+
     const removedUsers: BulkUserInfo[] = [];
-
-    const trackApiCall = () => ++apiCallsMade;
-
-    try {
-      coreApi.callbacks.onResult?.({
-        message: 'Starting: Remove deprovisioned users',
-        type: 'info',
-      });
-      coreApi.callbacks.onProgress?.(0, 100, 'Fetching user info...', 0);
-
-      currentUser = await coreApi.getCurrentUser();
-      trackApiCall();
-      coreApi.checkCancelled();
-
-      coreApi.callbacks.onProgress?.(0, 100, 'Checking group type...', apiCallsMade);
-      const groupDetails = await coreApi.makeApiRequest(
-        `/api/v1/groups/${encodeURIComponent(groupId)}`,
-        {
-          reason: 'Check group type before removing deprovisioned users',
-        },
-      );
-      trackApiCall();
-
-      if (groupDetails.success && groupDetails.data?.type === 'APP_GROUP') {
-        coreApi.callbacks.onResult?.({ message: 'ERROR: Cannot modify APP_GROUP', type: 'error' });
-        return;
-      }
-
-      groupName = groupDetails.data?.profile?.name || 'Unknown Group';
-      coreApi.checkCancelled();
-
-      coreApi.callbacks.onProgress?.(0, 100, 'Fetching group members...', apiCallsMade);
-      const allMembers = await fetchAllMembers(coreApi, groupId, trackApiCall);
-
-      const deprovisionedUsers = allMembers.filter((u) => u.status === 'DEPROVISIONED');
-      coreApi.callbacks.onResult?.({
-        message: `Found ${deprovisionedUsers.length} deprovisioned users`,
-        type: 'warning',
-      });
-
-      if (deprovisionedUsers.length === 0) {
-        coreApi.callbacks.onResult?.({
-          message: 'No deprovisioned users to remove',
-          type: 'success',
+    const attempted: string[] = [];
+    let failed = 0;
+    for (const item of batch.results) {
+      if (item.status === 'skipped') continue;
+      attempted.push(item.item.id);
+      if (item.status === 'fulfilled') {
+        removedUsers.push({
+          userId: item.item.id,
+          userEmail: item.item.profile.email,
+          userName: `${item.item.profile.firstName} ${item.item.profile.lastName}`,
         });
-        return;
-      }
-
-      const outcome = await coreApi.runOperation(
-        'Remove deprovisioned users',
-        deprovisionedUsers,
-        async (user, _index, planId) => {
-          const result = await removeUserFromGroup(groupId, groupName, user, true, planId);
-          if (!result.success) {
-            const err = new Error(result.error || 'Failed to remove user') as Error & {
-              status?: number;
-            };
-            err.status = result.status;
-            throw err;
-          }
-          return user;
-        },
-        {
-          stopOnError: (error) => (error as { status?: number }).status === 403,
-          message: (p) => `Removing deprovisioned users (${p.completed}/${p.total})`,
-          // One DELETE per deprovisioned member; a 403 wall can end the run
-          // early, so this is a ceiling, not a prediction.
-          plan: { endpoint: '/api/v1/groups', method: 'DELETE' },
-        },
-      );
-
-      for (const r of outcome.results) {
-        if (r.status === 'skipped') continue;
-        const user = r.item;
-        affectedUserIds.push(user.id);
-
-        if (r.status === 'fulfilled') {
-          removed++;
-          removedUsers.push({
-            userId: user.id,
-            userEmail: user.profile.email,
-            userName: `${user.profile.firstName} ${user.profile.lastName}`,
-          });
-          coreApi.callbacks.onResult?.({
-            message: `Removed: ${user.profile.login} (${user.profile.firstName} ${user.profile.lastName})`,
-            type: 'success',
-          });
-        } else {
-          failed++;
-          const status = (r.error as { status?: number })?.status;
-          const errText = r.error instanceof Error ? r.error.message : 'Unknown error';
-          errorMessages.push(`Failed: ${user.profile.login} - ${errText}`);
-          coreApi.callbacks.onResult?.({
-            message:
-              status === 403
-                ? `403 Forbidden: ${user.profile.login} - ${errText}`
-                : `Failed: ${user.profile.login} - ${errText}`,
-            type: 'error',
-          });
-        }
-      }
-
-      apiCallsMade += outcome.completed + outcome.failed;
-
-      if (outcome.stoppedByError) {
-        coreApi.callbacks.onResult?.({
-          message: 'Stopping after first 403 error',
-          type: 'warning',
-        });
-      }
-      if (outcome.cancelled) {
-        coreApi.callbacks.onResult?.({
-          message: 'Cancelled — stopped removing users',
-          type: 'warning',
-        });
-      }
-
-      if (removedUsers.length > 0) {
-        await logBulkRemoveAction(groupId, groupName, removedUsers, 'deprovisioned');
-      }
-
-      coreApi.callbacks.onResult?.({
-        message: `Complete: ${removed} removed, ${failed} failed`,
-        type: removed > 0 ? 'success' : 'warning',
-      });
-    } catch (error) {
-      const errorMsg = `Error: ${error instanceof Error ? error.message : 'Unknown error'}`;
-      errorMessages.push(errorMsg);
-      coreApi.callbacks.onResult?.({
-        message: errorMsg,
-        type: error instanceof OperationCancelledError ? 'warning' : 'error',
-      });
-    } finally {
-      coreApi.callbacks.onProgress?.(apiCallsMade, apiCallsMade, 'Complete', apiCallsMade);
-
-      if (currentUser && affectedUserIds.length > 0) {
-        const auditEntry: AuditLogEntry = {
-          id: crypto.randomUUID(),
-          timestamp: new Date(),
-          action: 'remove_users',
-          groupId,
-          groupName,
-          performedBy: currentUser.kind === 'resolved' ? currentUser.email : null,
-          actorResolution: currentUser.kind === 'resolved' ? 'resolved' : 'unavailable',
-          affectedUsers: affectedUserIds,
-          result: failed === 0 ? 'success' : removed === 0 ? 'failed' : 'partial',
-          details: {
-            usersSucceeded: removed,
-            usersFailed: failed,
-            apiRequestCount: apiCallsMade,
-            durationMs: Date.now() - startTime,
-            errorMessages: errorMessages.length > 0 ? errorMessages : undefined,
-          },
-        };
-        auditStore.logOperation(auditEntry).catch(() => {
-          // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
-          log.error('Failed to log audit entry');
-        });
+      } else {
+        failed += 1;
       }
     }
+
+    // A run in which nothing landed still gets its row, marked failed, so its
+    // outcome is kept and reopenable; it is never offered an Undo.
+    const runId = attempted.length > 0 ? newRunId() : undefined;
+    if (runId !== undefined) {
+      if (removedUsers.length > 0) {
+        await logBulkRemoveAction(groupId, groupName, removedUsers, 'deprovisioned', undefined, {
+          runId,
+        });
+      } else {
+        await logFailedMembershipRun(
+          'remove',
+          [{ id: groupId, name: groupName }],
+          runId,
+          'deprovisioned',
+        );
+      }
+    }
+
+    if (attempted.length > 0) {
+      const auditEntry: AuditLogEntry = {
+        id: crypto.randomUUID(),
+        timestamp: new Date(),
+        action: 'remove_users',
+        groupId,
+        groupName,
+        performedBy: actor.kind === 'resolved' ? actor.email : null,
+        actorResolution: actor.kind === 'resolved' ? 'resolved' : 'unavailable',
+        affectedUsers: attempted,
+        result: failed === 0 ? 'success' : removedUsers.length === 0 ? 'failed' : 'partial',
+        details: {
+          usersSucceeded: removedUsers.length,
+          usersFailed: failed,
+          apiRequestCount: attempted.length,
+          durationMs: Date.now() - startTime,
+        },
+      };
+      auditStore.logOperation(auditEntry).catch(() => {
+        // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+        log.error('Failed to log audit entry');
+      });
+    }
+
+    return {
+      results: batch.results,
+      cancelled: batch.cancelled,
+      stoppedByError: batch.stoppedByError,
+      runId,
+    };
   };
 
-  return {
-    removeDeprovisioned,
-  };
+  return { measureDeprovisioned, removeDeprovisionedMembers };
 }

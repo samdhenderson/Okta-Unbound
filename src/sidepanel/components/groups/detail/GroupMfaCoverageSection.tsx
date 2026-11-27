@@ -20,13 +20,14 @@
  * card when the two differ.
  */
 import React, { useMemo } from 'react';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import {
-  AlertMessage,
   Badge,
   Button,
   InsightCard,
   ListRow,
   Modal,
+  ReadFailureAlert,
   SpreadBar,
   type BadgeVariant,
 } from '../../shared';
@@ -64,6 +65,8 @@ export interface GroupMfaCoverageSectionProps {
   mfaResults: Map<string, MemberMfaResult> | null;
   /** Current MFA scan lifecycle status. */
   scanStatus: MfaScanStatus;
+  /** Why the last scan failed, while `scanStatus` is `'error'`. */
+  scanFailure?: ReadFailure | null;
   /** Run the MFA scan now. */
   onRunScan: () => void;
   /** Move the MFA scan to its confirmation gate (large groups). */
@@ -147,6 +150,7 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
   members,
   mfaResults,
   scanStatus,
+  scanFailure,
   onRunScan,
   onRequestConfirm,
   onCancelConfirm,
@@ -191,8 +195,10 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
       </div>
 
       {scanStatus === 'error' && (
-        <AlertMessage
-          message={{ text: 'The MFA scan failed. Please try again.', type: 'danger' }}
+        <ReadFailureAlert
+          subject="The MFA scan did not finish."
+          failure={scanFailure ?? { code: 'unreported' }}
+          onRetry={handleScanClick}
         />
       )}
 

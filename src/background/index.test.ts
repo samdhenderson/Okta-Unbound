@@ -393,6 +393,16 @@ describe('updateOperationPlan', () => {
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 
+  it('forwards a leg’s pace cap to the scheduler', () => {
+    const legs = [
+      { endpoint: '/api/v1/apps', estimate: { kind: 'exact', requests: 127 }, maxPerMinute: 40 },
+    ];
+    const { sendResponse } = send(declare({ legs }), SIDE_PANEL);
+
+    expect(schedulerMethods.declarePlan).toHaveBeenCalledWith(expect.objectContaining({ legs }));
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+  });
+
   it('rejects a tab-originated plan update and never touches the scheduler', () => {
     // Same posture as scheduleApiRequest.
     const { sendResponse } = send(declare(), CONTENT_SCRIPT);
@@ -455,6 +465,50 @@ describe('updateOperationPlan', () => {
       'a non-numeric request count',
       {
         legs: [{ endpoint: '/api/v1/users', estimate: { kind: 'exact', requests: 'lots' } }],
+      },
+    ],
+    [
+      'a zero pace cap',
+      {
+        legs: [
+          { endpoint: '/api/v1/apps', estimate: { kind: 'exact', requests: 3 }, maxPerMinute: 0 },
+        ],
+      },
+    ],
+    [
+      'a fractional pace cap',
+      {
+        legs: [
+          {
+            endpoint: '/api/v1/apps',
+            estimate: { kind: 'exact', requests: 3 },
+            maxPerMinute: 40.5,
+          },
+        ],
+      },
+    ],
+    [
+      'a pace cap above the bound',
+      {
+        legs: [
+          {
+            endpoint: '/api/v1/apps',
+            estimate: { kind: 'exact', requests: 3 },
+            maxPerMinute: 1_001,
+          },
+        ],
+      },
+    ],
+    [
+      'a non-numeric pace cap',
+      {
+        legs: [
+          {
+            endpoint: '/api/v1/apps',
+            estimate: { kind: 'exact', requests: 3 },
+            maxPerMinute: '40',
+          },
+        ],
       },
     ],
   ])('rejects %s and never declares', (_label, overrides) => {

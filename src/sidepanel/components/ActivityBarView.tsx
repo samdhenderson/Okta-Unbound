@@ -14,6 +14,15 @@
  * keeps the reserve from drifting as the bar's height changes. Document root rather
  * than a scope, because there is exactly one activity bar in the panel.
  *
+ * **Stop** is offered only while there is something to stop — an operation
+ * running or a request queued — and asks the container's stop question rather
+ * than acting on the press. Idle, there is no Stop at all; the action slot keeps
+ * its width, so nothing reflows when one arrives.
+ *
+ * Above the bar's own line sit the **docked runs** ({@link RunDockList}): writes
+ * sent to the background from their dialog, or settled there and waiting to be
+ * read, each with **Open**.
+ *
  * Motion policy: values animate, layout does not. The only motion is the progress
  * track's `width` and the collapse chevron's `rotate`; the busy dot and progress
  * width carry `.motion-exempt` because they encode live state. The condensed and
@@ -26,16 +35,18 @@ import { Button, IconButton } from './shared';
 import BucketList from './activity/BucketList';
 import CondensedBar from './activity/CondensedBar';
 import OperationList from './activity/OperationList';
+import RunDockList from './activity/RunDockList';
 import ResetTimeline from './activity/ResetTimeline';
 import { CollapseChevron, ProgressTrack, StatusDot } from './activity/barParts';
 import { usePublishedHeight } from '../hooks/usePublishedHeight';
 import type { ActivityView } from '../hooks/useActivityBar';
+import type { DockedRun } from './selection/run/runDock';
 
 /** Props for {@link ActivityBarView}. */
 export interface ActivityBarViewProps {
   /** Merged, display-ready activity state. */
   view: ActivityView;
-  /** Invoked when the user confirms cancellation of the current work. */
+  /** Invoked on **Stop** — the container puts its stop question; nothing stops on the press. */
   onCancel: () => void;
   /**
    * Stops one declared operation, leaving every other one running. Omit to
@@ -49,7 +60,15 @@ export interface ActivityBarViewProps {
   collapsed?: boolean;
   /** Toggles between the condensed and full layouts. */
   onToggleCollapse?: () => void;
+  /** Writes out of their dialogs, oldest first. Omitted or empty renders no dock. */
+  docked?: readonly DockedRun[];
+  /** Bring one docked run back. */
+  onOpenRun?: (id: string) => void;
+  /** Drop one settled docked run. */
+  onDismissRun?: (id: string) => void;
 }
+
+const NO_RUNS: readonly DockedRun[] = [];
 
 const BAR_CLASSES = 'fixed bottom-0 left-0 right-0 z-50 border-t border-neutral-200 bg-white';
 
@@ -64,14 +83,19 @@ const ActivityBarView: React.FC<ActivityBarViewProps> = ({
   onCancelOperation,
   collapsed = false,
   onToggleCollapse,
+  docked = NO_RUNS,
+  onOpenRun,
+  onDismissRun,
 }) => {
   const barRef = useRef<HTMLDivElement>(null);
   usePublishedHeight(barRef, '--activity-h');
 
   // Once the ledger shows more than one operation, each with its own ✕, a bare
-  // "Cancel" no longer says which. It becomes "Cancel all" — the button's
-  // behaviour has always been to drain the whole queue.
+  // "Stop" no longer says which. It becomes "Stop all" — the button's behaviour
+  // has always been to drain the whole queue.
   const cancelsEverything = view.operations.length > 1;
+  // Only while there is something to stop, or a stop is unwinding.
+  const offersStop = view.canCancel || view.isCancelling;
 
   // Answers "when does this end?" while anything is running, and "what is the rack
   // accounting for?" when nothing is. Empty on a cold panel: "0 buckets" is noise.
@@ -97,19 +121,23 @@ const ActivityBarView: React.FC<ActivityBarViewProps> = ({
       {/* `xs` (24px) rather than the strip's `sm`: the bar is docked chrome whose
           own height is the cost, and a 36px control set the condensed line's floor
           at 60px. `Button`'s size docblock sanctions this use of the recessed tier. */}
-      <Button
-        variant="danger"
-        size="xs"
-        disabled={!view.canCancel || view.isCancelling}
-        onClick={onCancel}
-        title={
-          cancelsEverything
-            ? 'Cancel every running operation and clear the queue'
-            : 'Cancel the current operation and clear the queue'
-        }
-      >
-        {view.isCancelling ? 'Cancelling…' : cancelsEverything ? 'Cancel all' : 'Cancel'}
-      </Button>
+      {/* Secondary: this press asks a question. The red is spent on the
+          question's own Stop run. */}
+      {offersStop && (
+        <Button
+          variant="secondary"
+          size="xs"
+          disabled={view.isCancelling}
+          onClick={onCancel}
+          title={
+            cancelsEverything
+              ? 'Stop every running operation and clear the queue'
+              : 'Stop the current operation and clear the queue'
+          }
+        >
+          {view.isCancelling ? 'Stopping…' : cancelsEverything ? 'Stop all' : 'Stop'}
+        </Button>
+      )}
     </>
   );
 
@@ -122,6 +150,11 @@ const ActivityBarView: React.FC<ActivityBarViewProps> = ({
         className={BAR_CLASSES}
         style={{ fontFamily: 'var(--font-primary)' }}
       >
+        <RunDockList
+          runs={docked}
+          onOpen={(id) => onOpenRun?.(id)}
+          onDismiss={(id) => onDismissRun?.(id)}
+        />
         <CondensedBar view={view} actions={actions} />
         <ProgressTrack percentage={view.percentage} />
       </div>
@@ -136,6 +169,11 @@ const ActivityBarView: React.FC<ActivityBarViewProps> = ({
       className={BAR_CLASSES}
       style={{ fontFamily: 'var(--font-primary)' }}
     >
+      <RunDockList
+        runs={docked}
+        onOpen={(id) => onOpenRun?.(id)}
+        onDismiss={(id) => onDismissRun?.(id)}
+      />
       <div className="flex flex-wrap items-center gap-(--sp-inline) px-(--sp-gutter) py-1.5 text-xs">
         {/* Identity: what is happening, and how far through it we are. */}
         <div className="flex min-w-0 items-baseline gap-2">
@@ -177,10 +215,11 @@ const ActivityBarView: React.FC<ActivityBarViewProps> = ({
           <span className="tabular-nums">{standing}</span>
         </div>
 
-        {/* Action area — always present so the right edge never shifts */}
+        {/* Action area — always present, at a fixed minimum width, so neither
+            the right edge nor the row shifts when Stop comes and goes. */}
         <div
           data-testid="activity-actions"
-          className={`flex items-center gap-1.5 ${
+          className={`flex min-w-20 items-center justify-end gap-1.5 ${
             view.operationActive || view.processed > 0 ? '' : 'ms-auto'
           }`}
         >

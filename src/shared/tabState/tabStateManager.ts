@@ -284,7 +284,8 @@ export async function saveRulesTabState(state: Partial<RulesTabState>): Promise<
   const newState: RulesTabState = {
     lastVisited: Date.now(),
     searchQuery: '',
-    activeFilter: 'all',
+    statusFilter: 'all',
+    showFilter: 'all',
     sortMode: 'default',
     cachedRules: null,
     cachedStats: null,

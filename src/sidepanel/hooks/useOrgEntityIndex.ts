@@ -35,9 +35,8 @@ export type IndexedKind = Extract<OktaIdKind, 'group' | 'rule' | 'app'>;
  *
  * Exhaustive over {@link GroupRuleStatus}, never a two-way ternary (D-085): a
  * ternary has no arm for `INVALID` and defaults a rule Okta can no longer evaluate
- * into *Active*. The word for `INVALID` comes from {@link ruleStatusBadge}, the one
- * place that names a rule's status; `ACTIVE`/`INACTIVE` keep this surface's
- * sentence-case prose wording.
+ * into *Active*. Every word comes from {@link ruleStatusBadge}, the one place that
+ * names a rule's status (Active, Inactive, Broken — `docs/claims.md`).
  *
  * @param status - The rule's status exactly as Okta reported it.
  * @returns The secondary line for the rule's jump-result row.
@@ -45,11 +44,9 @@ export type IndexedKind = Extract<OktaIdKind, 'group' | 'rule' | 'app'>;
 export function ruleSearchSecondary(status: GroupRuleStatus): string {
   switch (status) {
     case 'ACTIVE':
-      return 'Active';
     case 'INACTIVE':
-      return 'Paused';
     case 'INVALID':
-      return ruleStatusBadge('INVALID').text;
+      return ruleStatusBadge(status).text;
   }
 }
 

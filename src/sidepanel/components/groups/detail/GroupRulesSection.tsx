@@ -28,12 +28,16 @@
  */
 import React, { useMemo } from 'react';
 import {
-  AlertMessage,
   DetailSection,
+  ListSelectionControls,
   LoadingSpinner,
+  ReadFailureAlert,
+  SelectModeScope,
+  useSelectMode,
   RuleExpressionText,
   type GroupNameResolver,
 } from '../../shared';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import RuleCard from '../../RuleCard';
 import { useRungSelection } from '../../../selection/useRungSelection';
 import type { FeedingRule, SourceStatus } from '../../../hooks/useGroupSource';
@@ -87,7 +91,10 @@ const RuleRelationList: React.FC<{
   heading: string;
   hint: string;
   status: SourceStatus;
-  error: string | null;
+  failure: ReadFailure | null;
+  /** What failed, as the alert's first line. */
+  failedSubject: string;
+  onRetry?: () => void;
   emptyMessage: string;
   rules: FormattedRule[];
   onNavigateToRule?: (ruleId: string) => void;
@@ -98,7 +105,9 @@ const RuleRelationList: React.FC<{
   heading,
   hint,
   status,
-  error,
+  failure,
+  failedSubject,
+  onRetry,
   emptyMessage,
   rules,
   onNavigateToRule,
@@ -116,7 +125,11 @@ const RuleRelationList: React.FC<{
       {status === 'loading' || status === 'idle' ? (
         <LoadingSpinner size="sm" message="Loading rules…" centered />
       ) : status === 'error' ? (
-        <AlertMessage message={{ text: error || 'Failed to load rules.', type: 'danger' }} />
+        <ReadFailureAlert
+          subject={failedSubject}
+          failure={failure ?? { code: 'unreported' }}
+          onRetry={onRetry}
+        />
       ) : rules.length === 0 ? (
         <p className="text-sm text-neutral-500">{emptyMessage}</p>
       ) : (
@@ -149,14 +162,18 @@ interface GroupRulesSectionProps {
   assigningRules: FeedingRule[];
   /** Status of the assigning-rules load. */
   assigningStatus: SourceStatus;
-  /** Error message when the assigning-rules load failed. */
-  assigningError: string | null;
+  /** Why the assigning-rules load failed, or `null`. */
+  assigningFailure: ReadFailure | null;
+  /** Reloads the assigning rules; offered as Retry for a retryable failure. */
+  onRetryAssigning?: () => void;
   /** Rules whose condition expression names this group by id. */
   referencingRules: ReferencingRule[];
   /** Status of the referencing-rules load. */
   referencingStatus: SourceStatus;
-  /** Error message when the referencing-rules load failed. */
-  referencingError: string | null;
+  /** Why the referencing-rules load failed, or `null`. */
+  referencingFailure: ReadFailure | null;
+  /** Reloads the referencing rules; offered as Retry for a retryable failure. */
+  onRetryReferencing?: () => void;
   /** Opens a rule's detail rung on the Rules tab. Pressing a row is the jump. */
   onNavigateToRule?: (ruleId: string) => void;
   /**
@@ -173,10 +190,12 @@ interface GroupRulesSectionProps {
 const GroupRulesSection: React.FC<GroupRulesSectionProps> = ({
   assigningRules,
   assigningStatus,
-  assigningError,
+  assigningFailure,
+  onRetryAssigning,
   referencingRules,
   referencingStatus,
-  referencingError,
+  referencingFailure,
+  onRetryReferencing,
   onNavigateToRule,
   resolveGroupName,
 }) => {
@@ -193,37 +212,53 @@ const GroupRulesSection: React.FC<GroupRulesSectionProps> = ({
     allRules,
     ruleName,
   );
+  // One mode for both lists: they are two halves of one section, and a reader
+  // ticking rules does not care which heading a rule sits under.
+  const selectMode = useSelectMode();
 
   return (
-    <DetailSection title="Rules">
-      <div className="space-y-4">
-        <RuleRelationList
-          heading="Assigns members into this group"
-          hint="These rules add users here — the group's automated intake."
-          status={assigningStatus}
-          error={assigningError}
-          emptyMessage="No rule assigns users to this group. Members are added manually or by app push."
-          rules={assigningRules}
-          onNavigateToRule={onNavigateToRule}
-          resolveGroupName={resolveGroupName}
-          selectedRuleIds={selectedRuleIds}
-          onToggleSelect={onToggleSelect}
-        />
+    <SelectModeScope mode={selectMode}>
+      <DetailSection
+        title="Rules"
+        // Only once there is a row to tick: a Select over two empty lists is a
+        // control with nothing to do.
+        actions={
+          allRules.length > 0 ? <ListSelectionControls selectMode={selectMode} /> : undefined
+        }
+      >
+        <div className="space-y-4">
+          <RuleRelationList
+            heading="Assigns members into this group"
+            hint="These rules add users here — the group's automated intake."
+            status={assigningStatus}
+            failure={assigningFailure}
+            failedSubject="The rules that assign members did not load."
+            onRetry={onRetryAssigning}
+            emptyMessage="No rule assigns users to this group. Members are added manually or by app push."
+            rules={assigningRules}
+            onNavigateToRule={onNavigateToRule}
+            resolveGroupName={resolveGroupName}
+            selectedRuleIds={selectedRuleIds}
+            onToggleSelect={onToggleSelect}
+          />
 
-        <RuleRelationList
-          heading="References this group in a condition"
-          hint="These rules read this group's membership to decide some other group. Only references by group id are detected — a rule matching on group name is not listed."
-          status={referencingStatus}
-          error={referencingError}
-          emptyMessage="No rule condition references this group by id."
-          rules={referencingRules}
-          onNavigateToRule={onNavigateToRule}
-          resolveGroupName={resolveGroupName}
-          selectedRuleIds={selectedRuleIds}
-          onToggleSelect={onToggleSelect}
-        />
-      </div>
-    </DetailSection>
+          <RuleRelationList
+            heading="References this group in a condition"
+            hint="These rules read this group's membership to decide some other group. Only references by group id are detected — a rule matching on group name is not listed."
+            status={referencingStatus}
+            failure={referencingFailure}
+            failedSubject="The rules that reference this group did not load."
+            onRetry={onRetryReferencing}
+            emptyMessage="No rule condition references this group by id."
+            rules={referencingRules}
+            onNavigateToRule={onNavigateToRule}
+            resolveGroupName={resolveGroupName}
+            selectedRuleIds={selectedRuleIds}
+            onToggleSelect={onToggleSelect}
+          />
+        </div>
+      </DetailSection>
+    </SelectModeScope>
   );
 };
 

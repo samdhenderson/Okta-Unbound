@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NOT_UNDOABLE_STATUS, NOT_UNDOABLE_TYPE } from '../../shared/reversibility';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import AuditLogRow from './AuditLogRow';
@@ -186,38 +187,21 @@ const partial: UndoAction = { ...profileUpdate, id: 'action_partial', status: 'p
  * exercise the same branches the hook does without rendering the hook itself.
  */
 const undoability: UseUndoActionReturn['undoability'] = (action) => {
-  if (action.status === 'undone')
-    return { undoable: false, reason: 'This action has already been undone.' };
-  if (action.status === 'partial')
-    return {
-      undoable: false,
-      reason:
-        'This write was never confirmed, so we do not know which values it actually set — and therefore cannot know what to restore.',
-    };
-  if (action.status === 'failed')
-    return { undoable: false, reason: 'This action failed, so there is nothing to put back.' };
+  if (action.status !== 'completed')
+    return { undoable: false, code: NOT_UNDOABLE_STATUS[action.status] };
   if (action.metadata.type === 'UPDATE_RULE_TARGETS')
     return { undoable: true, restorable: 1, total: 1 };
   if (action.metadata.type === 'UPDATE_RULE_CONDITION')
     return action.metadata.before.expression.trim() === ''
-      ? {
-          undoable: false,
-          reason: 'The edit recorded no previous condition, so there is nothing to restore.',
-        }
+      ? { undoable: false, code: 'no-previous-condition' }
       : { undoable: true, restorable: 1, total: 1 };
+  if (action.metadata.type === 'BULK_UPDATE_USER_PROFILE')
+    return { undoable: false, code: 'nothing-captured-bulk' };
   if (action.metadata.type !== 'UPDATE_USER_PROFILE')
-    return {
-      undoable: false,
-      reason:
-        'Only profile edits can be undone here. Every other action would need a new operation of its own rather than a restore.',
-    };
+    return { undoable: false, code: NOT_UNDOABLE_TYPE[action.metadata.type] };
   const total = action.metadata.changes.length;
   const restorable = action.metadata.changes.filter((change) => change.restorable).length;
-  if (restorable === 0)
-    return {
-      undoable: false,
-      reason: 'No previous values were captured for this edit, so there is nothing to restore.',
-    };
+  if (restorable === 0) return { undoable: false, code: 'nothing-captured' };
   return { undoable: true, restorable, total };
 };
 
@@ -298,7 +282,7 @@ export const NotUndoable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull();
-    await expect(canvas.getByText(/Only profile edits can be undone/)).toBeVisible();
+    await expect(canvas.getByText(/Group removals cannot be undone here/)).toBeVisible();
   },
 };
 
@@ -319,6 +303,50 @@ export const OutcomeUnknown: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Outcome unknown')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull();
+  },
+};
+
+/** A bulk run in which nothing landed: one failed row, no Undo, its outcome one press away. */
+export const FailedRunKeepsOutcome: Story = {
+  args: {
+    action: {
+      ...entry(
+        'action_failed_run',
+        'No users were removed from Contractors - All',
+        {
+          type: 'BULK_REMOVE_USERS_FROM_GROUP',
+          users: [],
+          groupId: '00gFAKEfailed0001',
+          groupName: 'Contractors - All',
+          operationType: 'selection',
+        },
+        'failed',
+      ),
+      runId: 'run_FAKE_failed',
+      outcome: {
+        status: 'failed',
+        total: 2,
+        done: 0,
+        misses: [
+          { subject: '00uFAKE0001', target: '00gFAKEfailed0001', reason: 'forbidden' },
+          { subject: '00uFAKE0002', target: '00gFAKEfailed0001', reason: 'halted' },
+        ],
+        notKept: 0,
+      },
+    },
+    onOpenOutcome: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Failed')).toBeVisible();
+    await expect(canvas.getByText('Not undoable · the write failed')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: 'Open the outcome of No users were removed from Contractors - All',
+      }),
+    );
+    await expect(args.onOpenOutcome).toHaveBeenCalled();
   },
 };
 

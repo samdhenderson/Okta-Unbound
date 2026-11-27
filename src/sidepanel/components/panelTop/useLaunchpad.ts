@@ -1,19 +1,19 @@
 /**
  * @module sidepanel/components/panelTop/useLaunchpad
- * @description Drives the launchpad (the mark menu): the
+ * @description Drives the launchpad (the Menu button's menu): the
  * {@link module:sidepanel/components/panelTop/launchpad.reducer} plus the side
  * effects a reducer cannot hold — the pointer-leave timer, and focus.
  *
- * Opening is always a deliberate act: click the mark, or press Enter / Space on
+ * Opening is always a deliberate act: click the Menu button, or press Enter / Space on
  * it — the keyboard opens with the caret in the search field. ⌘K calls
  * `open({ focusSearch: true })` from the shell's one listener
- * (`useCommandPalette`). Hovering the mark does not open it; the mark answers a
- * hover with its own lift (`PanelTopMark`).
+ * (`useCommandPalette`). Hovering the button does not open it; the button answers a
+ * hover with a wash (`MenuTrigger`).
  *
  * Closing: the pointer leaving the chrome closes it after
  * {@link LAUNCHPAD_LEAVE_GRACE_MS} unless someone is typing (see
  * `mayCloseOnLeave`), re-checked when the timer fires. Escape, ✕ and a pick call
- * `close()`. When focus was inside the menu, closing hands it back to the mark,
+ * `close()`. When focus was inside the menu, closing hands it back to the Menu button,
  * so a keyboard user is never dropped on `<body>`.
  */
 import React, { useCallback, useEffect, useReducer, useRef } from 'react';
@@ -67,7 +67,7 @@ export interface UseLaunchpadResult {
   /** Move the highlight by one across `count` rows, clamped. */
   moveHighlight: (delta: 1 | -1, count: number) => void;
   /**
-   * Callback ref for the mark, so closing can hand focus back to it. A callback
+   * Callback ref for the Menu button, so closing can hand focus back to it. A callback
    * so any element type attaches without a cast.
    *
    * Destructure the result rather than passing `launchpad.attachMark` as a
@@ -79,7 +79,7 @@ export interface UseLaunchpadResult {
   attachMenu: (element: HTMLElement | null) => void;
   /** Callback ref for the search field (`Launchpad`'s `inputRef` prop). */
   attachInput: (element: HTMLInputElement | null) => void;
-  /** Spread onto the mark. Click and keyboard only — a hover never opens the menu. */
+  /** Spread onto the Menu button. Click and keyboard only — a hover never opens the menu. */
   markHandlers: {
     onClick: () => void;
     onKeyDown: (event: React.KeyboardEvent) => void;

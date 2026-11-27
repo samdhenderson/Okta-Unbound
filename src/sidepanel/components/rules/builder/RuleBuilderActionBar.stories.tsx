@@ -20,7 +20,7 @@ const meta = {
           'section. **Copy expression** is always here, `secondary`, and copies even text ' +
           'that does not parse.\n\n' +
           '**Save & activate** (inactive rule) and **Create & activate** turn the rule on, ' +
-          'which adds everyone who matches and is not undone by pausing it again, so both ' +
+          'which adds everyone who matches and is not undone by deactivating it again, so both ' +
           'start behind **More**. Every write verb opens the `VerbRunner` confirm first.',
       },
     },

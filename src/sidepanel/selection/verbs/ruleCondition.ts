@@ -319,8 +319,7 @@ export function editRuleConditionVerb(
     label: 'Save rule',
     title: 'Save the edited condition, name and target groups to this rule',
     path: 'write',
-    confirmTone: 'primary',
-    reversal: 'You can undo this from the results, or later from the history.',
+    write: { effect: 'changes', records: 'UPDATE_RULE_CONDITION' },
     needs: ['rule'],
     cost: () => ({ requests: 1, writes: 0 }),
     preflight: async (context) => {
@@ -459,9 +458,7 @@ export function createRuleVerb(
     label: 'Create rule',
     title: 'Create a new group rule with this condition and these target groups',
     path: 'write',
-    confirmTone: 'primary',
-    reversal:
-      'Creating a rule is recorded in the audit trail, not the history. Removing it again is a delete in Okta.',
+    write: { effect: 'adds', records: 'CREATE_RULE' },
     needs: [],
     cost: () => ({ requests: 0, writes: 0 }),
     preflight: async () => {

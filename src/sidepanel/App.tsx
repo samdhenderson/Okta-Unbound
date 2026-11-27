@@ -4,13 +4,14 @@
  *
  * Owns the active-tab selection (persisted to `chrome.storage.local` with legacy-tab
  * migration) and the highlighted rule id, and mounts the shell chrome — the panel top
- * ({@link PanelTopChrome}: the key mark and its launchpad menu, the address bar, the
- * selection count and Refresh), the per-tab content, {@link ActivityBar}, and the
- * modal layer ({@link MODAL_LAYER_ID}) — inside the SchedulerProvider and the panel's
- * one {@link OrgEntityIndexProvider} (`I-033`), with the {@link PanelAddressProvider}
- * the active tab's header publishes its address to. An expired session is stated once,
- * in the address bar's session segment, because a 401 is a property of the connection
- * rather than of any one surface. App-wide keyboard shortcuts are owned here too
+ * ({@link PanelTopChrome}: the Menu button and its launchpad, the Okta context, the
+ * selection count and Refresh, over the path line with Back), the per-tab content,
+ * {@link ActivityBar}, and the modal layer ({@link MODAL_LAYER_ID}) — inside the
+ * SchedulerProvider and the panel's one {@link OrgEntityIndexProvider} (`I-033`), with
+ * the {@link PanelAddressProvider} the active tab's header publishes its address to and
+ * the {@link PanelHistoryProvider} that keeps Back's places in memory. An expired session
+ * is stated once, in the panel top's Okta context, because a 401 is a property of the
+ * connection rather than of any one surface. App-wide keyboard shortcuts are owned here too
  * ({@link useCommandPalette}, whose ⌘K opens the launchpad), because a `window`
  * listener may not live in a tab.
  *
@@ -18,7 +19,7 @@
  * `.tab-content`. Nine live tabs mean nine sets of live effects, so every tab is told
  * whether it is active and gates its own background work on it — no hidden tab issues
  * Okta traffic. The panel top is the exception: `useOktaPageContext` is ungated by tab
- * because the mark and the handoff offer report the live Okta tab on every section,
+ * because the Okta context and its offer report the live Okta tab on every section,
  * and gating it on one would leave them describing a page the browser left minutes
  * ago. The `document.hidden` gate lives inside `useOktaTabContext`, so a hidden panel
  * still probes nothing.
@@ -73,6 +74,7 @@ import type { RuleBuilderSeed } from './components/rules/builder/ruleBuilderSeed
 import { OrgEntityIndexProvider } from './contexts/OrgEntityIndexContext';
 import { PanelAddressProvider } from './contexts/PanelAddressContext';
 import { OktaIntentProvider } from './contexts/OktaIntentContext';
+import { PanelHistoryProvider } from './contexts/PanelHistoryContext';
 /** Storage key under which the last-active tab is persisted in `chrome.storage.local`. */
 const SELECTED_TAB_KEY = 'okta_unbound_selected_tab';
 
@@ -137,7 +139,7 @@ const App: React.FC = () => {
   });
   const introDone = intro.phase === 'done';
 
-  // The launchpad — the mark's menu and the panel's search. Owned here because the
+  // The launchpad — the Menu button's menu and the panel's search. Owned here because the
   // org snapshot's provider, above every tab, reads whether it is open. Closed to
   // every opener until the intro has finished.
   const launchpad = useLaunchpad({ disabled: !introDone });
@@ -230,6 +232,17 @@ const App: React.FC = () => {
     }
   };
 
+  // Sign in: the reload Reconnect does, and the Okta tab brought to the front, since
+  // the sign-in happens there. `tabs.update` with `active` needs no permission.
+  const handleSignIn = () => {
+    if (targetTabId != null) {
+      chrome.tabs.update(targetTabId, { active: true }, () => {
+        void chrome.runtime.lastError; // tab may be gone; ignore
+      });
+    }
+    handleReconnect();
+  };
+
   // Load saved tab preference on mount with legacy migration
   useEffect(() => {
     chrome.storage.local.get([SELECTED_TAB_KEY], (result) => {
@@ -243,6 +256,13 @@ const App: React.FC = () => {
         }
       }
     });
+  }, []);
+
+  // The panel's Back shows a section, then puts its rung back. Stable, so Back's
+  // handler keeps its identity across renders.
+  const showSection = useCallback((tab: TabType) => {
+    setActiveTab(tab);
+    chrome.storage.local.set({ [SELECTED_TAB_KEY]: tab });
   }, []);
 
   const handleTabChange = (tab: TabType, selectedRuleId?: string) => {
@@ -406,41 +426,45 @@ const App: React.FC = () => {
           while its tab is the visible one, and the panel top's address bar reads. */}
           <PanelAddressProvider>
             {/* Okta actions anywhere in the panel report hover and focus here; the
-          panel-top mark turns into the ring while one is pointed at. */}
+          panel top's Okta ring answers while one is pointed at. */}
             <OktaIntentProvider>
-              {/* The shell does not scroll: it is a full-height flex column holding the
+              {/* The panel's Back: a memory-only history of the places the reader
+          left, fed by the address above and armed by a gesture inside the shell. */}
+              <PanelHistoryProvider onNavigate={showSection}>
+                {/* The shell does not scroll: it is a full-height flex column holding the
           top chrome and, below it, the one scroller. The scrollbar therefore starts
           where the content does, rather than claiming ~15px beside the panel top. */}
-              {
-                // `data-intro` reaches the rungs' facts rows (`.intro-reveal`), which
-                // fade in at the intro's reveal with the panel top's address.
-                <div
-                  className="flex flex-col h-screen overflow-hidden bg-canvas"
-                  data-intro={intro.phase}
-                >
-                  <PanelTopChrome
-                    page={page}
-                    targetTabId={tabContext.targetTabId ?? null}
-                    oktaOrigin={tabContext.oktaOrigin ?? null}
-                    activeTab={activeTab}
-                    onSelectSection={handleTabChange}
-                    handoff={handoff}
-                    onRefresh={handleRefresh}
-                    refreshSubjectName={refreshSubjectName}
-                    onReconnect={handleReconnect}
-                    onOpenSelection={handleOpenSelection}
-                    onOpenGuide={firstRun.openGuide}
-                    onReplayWelcome={() => {
-                      intro.replay();
-                      firstRun.replay();
-                      handleTabChange('home');
-                    }}
-                    launchpad={launchpad}
-                    introPhase={intro.phase}
-                    onSkipIntro={intro.skip}
-                  />
+                {
+                  // `data-intro` reaches the rungs' facts rows (`.intro-reveal`), which
+                  // fade in at the intro's reveal with the panel top's address.
+                  <div
+                    className="flex flex-col h-screen overflow-hidden bg-canvas"
+                    data-intro={intro.phase}
+                  >
+                    <PanelTopChrome
+                      page={page}
+                      targetTabId={tabContext.targetTabId ?? null}
+                      oktaOrigin={tabContext.oktaOrigin ?? null}
+                      activeTab={activeTab}
+                      onSelectSection={handleTabChange}
+                      handoff={handoff}
+                      onRefresh={handleRefresh}
+                      refreshSubjectName={refreshSubjectName}
+                      onReconnect={handleReconnect}
+                      onSignIn={handleSignIn}
+                      onOpenSelection={handleOpenSelection}
+                      onOpenGuide={firstRun.openGuide}
+                      onReplayWelcome={() => {
+                        intro.replay();
+                        firstRun.replay();
+                        handleTabChange('home');
+                      }}
+                      launchpad={launchpad}
+                      introPhase={intro.phase}
+                      onSkipIntro={intro.skip}
+                    />
 
-                  {/* `flex-1 min-h-0` + `overflow-y-auto` make *this* div the scroller, not
+                    {/* `flex-1 min-h-0` + `overflow-y-auto` make *this* div the scroller, not
             the document and not the shell — every root-scrolling tab shares it,
             which is why each `TabPanel` needs the ref to preserve its own offset
             across a tab switch. `min-h-0` because a flex item's default
@@ -452,144 +476,150 @@ const App: React.FC = () => {
             back, which un-pins the header — an oscillation for anyone scrolling
             slowly. Every height change in this scroller is driven by scroll position,
             so there is nothing for anchoring to protect. */}
-                  {/* The bottom reserve is the `ActivityBar`'s own measured height, published
+                    {/* The bottom reserve is the `ActivityBar`'s own measured height, published
             as `--activity-h` (the mechanism `PageHeader` uses for `--header-h`). The
             bar is `fixed`, so without a reserve it paints over the last rung of every
             list. The 36px fallback is the condensed bar's height — what the variable
             resolves to without a `ResizeObserver` (jsdom), and the state the bar boots
             into elsewhere. */}
-                  <div
-                    ref={scrollRootRef}
-                    data-testid="app-scroll-root"
-                    className="flex flex-col flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] pb-[var(--activity-h,36px)]"
-                  >
-                    {/* Each tab mounts on first activation and is hidden — never unmounted —
+                    <div
+                      ref={scrollRootRef}
+                      data-testid="app-scroll-root"
+                      className="flex flex-col flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] pb-[var(--activity-h,36px)]"
+                    >
+                      {/* Each tab mounts on first activation and is hidden — never unmounted —
               thereafter, so its local state survives leaving the tab. */}
-                    {renderTabPanel('home', (isActive) => (
-                      <HomeTab
-                        isActive={isActive}
-                        targetTabId={tabContext.targetTabId ?? null}
-                        oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                        tabEntity={tabEntity}
-                        firstRun={firstRun}
-                        greetingHeld={!introDone}
-                      />
-                    ))}
-                    {renderTabPanel('rules', (isActive) => (
-                      <RulesTab
-                        isActive={isActive}
-                        targetTabId={tabContext.targetTabId ?? undefined}
-                        currentGroupId={tabContext.currentGroupId}
-                        oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                        selectedRuleId={selectedRuleId}
-                        onRuleSelected={() => setSelectedRuleId(null)}
-                        ruleSeed={ruleSeed}
-                        onRuleSeedOpened={clearRuleSeed}
-                        onNavigateToGroup={handleNavigateToGroup}
-                        onExportRules={handleExportRules}
-                        scrollRootRef={scrollRootRef}
-                        pageUser={page.pageType === 'user' ? page.userInfo : null}
-                      />
-                    ))}
-                    {renderTabPanel('users', (isActive) => (
-                      <UsersTab
-                        isActive={isActive}
-                        targetTabId={tabContext.targetTabId ?? undefined}
-                        currentGroupId={tabContext.currentGroupId}
-                        selectedUserId={userNav?.id ?? null}
-                        selectedUserDestination={userNav?.destination}
-                        onUserSelected={() => setUserNav(null)}
-                      />
-                    ))}
-                    {renderTabPanel('groups', (isActive) => (
-                      <GroupsTab
-                        isActive={isActive}
-                        // The rung's list scrolls this, not a box of its own, so the
-                        // offset that survives a push into a group's detail view lives
-                        // here.
-                        scrollRootRef={scrollRootRef}
-                        targetTabId={tabContext.targetTabId ?? null}
-                        oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                        onNavigateToRule={handleNavigateToRule}
-                        selectedGroupId={groupNav?.id ?? null}
-                        selectedGroupPane={groupNav?.pane}
-                        selectedGroupMemberFilter={groupNav?.memberFilter}
-                        onGroupSelected={() => setGroupNav(null)}
-                        // The descriptor-driven Export Engine route. Without it the
-                        // drilled-in group's "Export members" greys itself out.
-                        onExportGroup={handleExportGroup}
-                      />
-                    ))}
-                    {renderTabPanel('apps', (isActive) => (
-                      <AppsTab
-                        isActive={isActive}
-                        targetTabId={tabContext.targetTabId ?? null}
-                        oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                        selectedAppId={selectedAppId}
-                        onAppSelected={() => setSelectedAppId(null)}
-                      />
-                    ))}
-                    {renderTabPanel('policies', (isActive) => (
-                      <AuthPoliciesTab
-                        isActive={isActive}
-                        targetTabId={tabContext.targetTabId ?? undefined}
-                        oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                        selectedPolicyId={selectedPolicyId}
-                        onPolicySelected={() => setSelectedPolicyId(null)}
-                      />
-                    ))}
-                    {renderTabPanel('export', (isActive) => (
-                      <ExportTab
-                        isActive={isActive}
-                        targetTabId={tabContext.targetTabId ?? undefined}
-                        oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                        exportRequest={exportRequest}
-                        onExportRequestConsumed={() => setExportRequest(null)}
-                      />
-                    ))}
-                    {FEATURE_FLAGS.explorer &&
-                      renderTabPanel('explorer', (isActive) => (
-                        <ApiExplorerTab
+                      {renderTabPanel('home', (isActive) => (
+                        <HomeTab
                           isActive={isActive}
                           targetTabId={tabContext.targetTabId ?? null}
                           oktaOrigin={tabContext.oktaOrigin ?? undefined}
                           tabEntity={tabEntity}
+                          firstRun={firstRun}
+                          greetingHeld={!introDone}
                         />
                       ))}
-                    {renderTabPanel('history', (isActive) => (
-                      <div
-                        className="tab-content active"
-                        style={{ fontFamily: 'var(--font-primary)', padding: 0 }}
-                      >
-                        <PageHeader
-                          title="Audit Log"
-                          subtitle="View history of actions performed"
-                          tabId="history"
+                      {renderTabPanel('rules', (isActive) => (
+                        <RulesTab
                           isActive={isActive}
+                          targetTabId={tabContext.targetTabId ?? undefined}
+                          currentGroupId={tabContext.currentGroupId}
+                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                          selectedRuleId={selectedRuleId}
+                          onRuleSelected={() => setSelectedRuleId(null)}
+                          ruleSeed={ruleSeed}
+                          onRuleSeedOpened={clearRuleSeed}
+                          onNavigateToGroup={handleNavigateToGroup}
+                          onExportRules={handleExportRules}
+                          scrollRootRef={scrollRootRef}
+                          pageUser={page.pageType === 'user' ? page.userInfo : null}
                         />
-                        <div className="max-w-7xl mx-auto px-6 py-6">
-                          <AuditLogViewer
+                      ))}
+                      {renderTabPanel('users', (isActive) => (
+                        <UsersTab
+                          isActive={isActive}
+                          targetTabId={tabContext.targetTabId ?? undefined}
+                          currentGroupId={tabContext.currentGroupId}
+                          selectedUserId={userNav?.id ?? null}
+                          selectedUserDestination={userNav?.destination}
+                          onUserSelected={() => setUserNav(null)}
+                        />
+                      ))}
+                      {renderTabPanel('groups', (isActive) => (
+                        <GroupsTab
+                          isActive={isActive}
+                          // The rung's list scrolls this, not a box of its own, so the
+                          // offset that survives a push into a group's detail view lives
+                          // here.
+                          scrollRootRef={scrollRootRef}
+                          targetTabId={tabContext.targetTabId ?? null}
+                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                          onNavigateToRule={handleNavigateToRule}
+                          selectedGroupId={groupNav?.id ?? null}
+                          selectedGroupPane={groupNav?.pane}
+                          selectedGroupMemberFilter={groupNav?.memberFilter}
+                          onGroupSelected={() => setGroupNav(null)}
+                          // The descriptor-driven Export Engine route. Without it the
+                          // drilled-in group's "Export members" greys itself out.
+                          onExportGroup={handleExportGroup}
+                          // The list's two exports forward here too: one export path.
+                          onNavigateToExport={handleNavigateToExport}
+                        />
+                      ))}
+                      {renderTabPanel('apps', (isActive) => (
+                        <AppsTab
+                          isActive={isActive}
+                          // The list scrolls this, so the offset that survives a push
+                          // into an app's detail rung lives here.
+                          scrollRootRef={scrollRootRef}
+                          targetTabId={tabContext.targetTabId ?? null}
+                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                          selectedAppId={selectedAppId}
+                          onAppSelected={() => setSelectedAppId(null)}
+                        />
+                      ))}
+                      {renderTabPanel('policies', (isActive) => (
+                        <AuthPoliciesTab
+                          isActive={isActive}
+                          targetTabId={tabContext.targetTabId ?? undefined}
+                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                          selectedPolicyId={selectedPolicyId}
+                          onPolicySelected={() => setSelectedPolicyId(null)}
+                        />
+                      ))}
+                      {renderTabPanel('export', (isActive) => (
+                        <ExportTab
+                          isActive={isActive}
+                          targetTabId={tabContext.targetTabId ?? undefined}
+                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                          exportRequest={exportRequest}
+                          onExportRequestConsumed={() => setExportRequest(null)}
+                        />
+                      ))}
+                      {FEATURE_FLAGS.explorer &&
+                        renderTabPanel('explorer', (isActive) => (
+                          <ApiExplorerTab
                             isActive={isActive}
                             targetTabId={tabContext.targetTabId ?? null}
+                            oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                            tabEntity={tabEntity}
                           />
+                        ))}
+                      {renderTabPanel('history', (isActive) => (
+                        <div
+                          className="tab-content active"
+                          style={{ fontFamily: 'var(--font-primary)', padding: 0 }}
+                        >
+                          <PageHeader
+                            title="Audit Log"
+                            subtitle="View history of actions performed"
+                            tabId="history"
+                            isActive={isActive}
+                          />
+                          <div className="max-w-7xl mx-auto px-6 py-6">
+                            <AuditLogViewer
+                              isActive={isActive}
+                              targetTabId={tabContext.targetTabId ?? null}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                    {/* Not in the launchpad's Go to grid — reached from the panel top's
+                      ))}
+                      {/* Not in the launchpad's Go to grid — reached from the panel top's
                 Selection count, because the count is the thing that tells you there
                 is anything here (ADR-0005). */}
-                    {renderTabPanel('selection', (isActive) => (
-                      <SelectionTab
-                        isActive={isActive}
-                        oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                        targetTabId={tabContext.targetTabId ?? null}
-                      />
-                    ))}
+                      {renderTabPanel('selection', (isActive) => (
+                        <SelectionTab
+                          isActive={isActive}
+                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
+                          targetTabId={tabContext.targetTabId ?? null}
+                        />
+                      ))}
 
-                    <ActivityBar />
+                      <ActivityBar />
+                    </div>
                   </div>
-                </div>
-              }
+                }
+              </PanelHistoryProvider>
 
               {/* The modal layer: every `Modal` overlay in the panel portals in here.
           It must stay the **last** node in the shell — `ActivityBar` is a

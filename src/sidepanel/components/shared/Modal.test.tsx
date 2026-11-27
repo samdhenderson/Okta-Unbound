@@ -314,3 +314,65 @@ describe('Modal stacking', () => {
     expect(container.contains(screen.getByRole('dialog'))).toBe(true);
   });
 });
+
+describe('Modal guarded close', () => {
+  const guard = (active: boolean) => ({
+    active,
+    message: 'Not copied yet. Close without it?',
+    keepLabel: 'Back to password',
+    discardLabel: 'Close without copying',
+  });
+
+  it('asks on the first Escape, and closes on the second — guarded, never trapped', async () => {
+    const onClose = vi.fn();
+    render(
+      <Modal isOpen onClose={onClose} title="Temporary password" guardClose={guard(true)}>
+        <p>FAKE-tmp</p>
+      </Modal>,
+    );
+
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Not copied yet');
+    // The keep control takes focus, so Enter returns rather than discards.
+    expect(screen.getByRole('button', { name: 'Back to password' })).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns to the dialog from the question, and routes a footer press through the guard', async () => {
+    const onClose = vi.fn();
+    render(
+      <Modal
+        isOpen
+        onClose={onClose}
+        title="Temporary password"
+        guardClose={guard(true)}
+        footer={(requestClose) => <button onClick={requestClose}>Done</button>}
+      >
+        <p>FAKE-tmp</p>
+      </Modal>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to password' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close without copying' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes at once when nothing would be lost', async () => {
+    const onClose = vi.fn();
+    render(
+      <Modal isOpen onClose={onClose} title="Temporary password" guardClose={guard(false)}>
+        <p>FAKE-tmp</p>
+      </Modal>,
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

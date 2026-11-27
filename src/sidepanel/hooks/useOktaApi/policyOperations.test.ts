@@ -20,6 +20,7 @@ import {
   OKTA_POLICY_TYPES,
 } from './policyOperations';
 import type { CoreApi } from './core';
+import { OktaRequestError } from '@/shared/scheduler/requestResult';
 import { makeFakeCore } from '@/test/factories/coreApi';
 
 /** Build a fake CoreApi whose transport is fully mocked. */
@@ -190,7 +191,11 @@ describe('listPolicies', () => {
     });
     const { listPolicies } = createPolicyOperations(core);
 
-    expect(await listPolicies()).toEqual({ outcome: 'failed', message: 'Bad gateway' });
+    expect(await listPolicies()).toEqual({
+      outcome: 'failed',
+      message: 'Bad gateway',
+      failure: { code: 'server', status: 502 },
+    });
   });
 
   /*
@@ -214,7 +219,11 @@ describe('listPolicies', () => {
     });
     const { listPolicies } = createPolicyOperations(core);
 
-    expect(await listPolicies()).toEqual({ outcome: 'failed', message: 'network' });
+    expect(await listPolicies()).toEqual({
+      outcome: 'failed',
+      message: 'network',
+      failure: { code: 'unreported' },
+    });
   });
 });
 
@@ -226,7 +235,9 @@ describe('policiesOrNone', () => {
 
   it('collapses a refusal and a failure to no rows', () => {
     expect(policiesOrNone({ outcome: 'forbidden' })).toEqual([]);
-    expect(policiesOrNone({ outcome: 'failed', message: 'network' })).toEqual([]);
+    expect(
+      policiesOrNone({ outcome: 'failed', message: 'network', failure: { code: 'transport' } }),
+    ).toEqual([]);
   });
 });
 
@@ -278,17 +289,34 @@ describe('getPolicyRules', () => {
     vi.restoreAllMocks();
   });
 
-  it('returns [] when the request fails', async () => {
+  // Inverted (Recovery PR): a 403 is not "this policy has no rules"; the read
+  // throws with the status so the card can say why.
+  it('throws with the status when the request fails', async () => {
     const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({ success: false, error: 'forbidden' }),
+      makeApiRequest: vi
+        .fn()
+        .mockResolvedValue({ success: false, status: 403, error: 'forbidden' }),
     });
     const { getPolicyRules } = createPolicyOperations(core);
 
-    expect(await getPolicyRules('rstFAKEpolicy00000001')).toEqual([]);
+    const read = getPolicyRules('rstFAKEpolicy00000001');
+    await expect(read).rejects.toBeInstanceOf(OktaRequestError);
+    await expect(read).rejects.toMatchObject({ status: 403 });
   });
 
-  it('returns [] (never throws) when the transport rejects', async () => {
+  it('rethrows when the transport rejects', async () => {
     const core = makeCore({ makeApiRequest: vi.fn().mockRejectedValue(new Error('network')) });
+    const { getPolicyRules } = createPolicyOperations(core);
+
+    await expect(getPolicyRules('rstFAKEpolicy00000001')).rejects.toThrow('network');
+  });
+
+  // The other half of the same rule: an empty answer stays an answer, so a
+  // failure and "this policy has no rules" never share a shape.
+  it('still answers [] for a policy that really has no rules', async () => {
+    const core = makeCore({
+      makeApiRequest: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    });
     const { getPolicyRules } = createPolicyOperations(core);
 
     expect(await getPolicyRules('rstFAKEpolicy00000001')).toEqual([]);

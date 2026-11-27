@@ -85,6 +85,38 @@ const ruleChange = entry('action_rule', 'Deactivated rule "Engineering — US"',
   ruleName: 'Engineering — US',
 });
 
+/** One verb pressed once, adding to three groups: three entries sharing a `runId`. */
+const bulkRun: UndoAction[] = ['Berlin Office', 'Austin Office', 'Contractors - All'].map(
+  (groupName, index) => ({
+    ...entry(`action_run_${index}`, `Added 4 users to ${groupName}`, {
+      type: 'BULK_ADD_USERS_TO_GROUP',
+      users: Array.from({ length: 4 }, (_, user) => ({
+        userId: `00uFAKErun${index}${user}`,
+        userEmail: `user${user}@example.com`,
+        userName: `User ${user}`,
+      })),
+      groupId: `00gFAKErun000000000${index}`,
+      groupName,
+    }),
+    runId: 'run_FAKE_1',
+  }),
+);
+
+/** A write Okta refused: filed under Failed. */
+const failedEntry = entry(
+  'action_failed',
+  'Removed Wei Chen from Engineering - All',
+  {
+    type: 'REMOVE_USER_FROM_GROUP',
+    userId: '00uFAKE0000000000009',
+    userEmail: 'user@example.com',
+    userName: 'Wei Chen',
+    groupId: '00gFAKE0000000000009',
+    groupName: 'Engineering - All',
+  },
+  'failed',
+);
+
 /** Every shape at once: undoable, refused, unknown, and the non-profile types. */
 const mixedHistory: UndoAction[] = [
   profileUpdate,
@@ -189,8 +221,8 @@ export const Populated: Story = {
   },
 };
 
-/** Verbose off by default: the request log is recorded but hidden until the admin opts in. */
-export const VerboseModeOff: Story = {
+/** The Actions view by default: the request log is recorded but lives in its own view. */
+export const ActionsView: Story = {
   beforeEach: seedAll(
     [profileUpdate],
     [requestBatch('req_log_1', 'Populate Groups page', 42, '/api/v1/groups?limit=200')],
@@ -202,17 +234,111 @@ export const VerboseModeOff: Story = {
   },
 };
 
-/** Toggling Verbose merges the request log in — a large batch collapses to one row. */
-export const VerboseModeOn: Story = {
+/** The Requests view: the request log alone, never mixed into the actions — a batch is one row. */
+export const RequestsView: Story = {
   beforeEach: seedAll(
     [profileUpdate],
     [requestBatch('req_log_1', 'Populate Groups page', 42, '/api/v1/groups?limit=200')],
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('checkbox', { name: /Verbose/ }));
-    await expect(await canvas.findByText('1 action, 1 request batch logged')).toBeVisible();
+    await userEvent.click(await canvas.findByRole('button', { name: 'Requests' }));
+    await expect(await canvas.findByText('1 request batch logged')).toBeVisible();
     await expect(canvas.getByText('42 requests — Populate Groups page')).toBeVisible();
+    await expect(canvas.queryByText('Updated department, title on Ada Lovelace')).toBeNull();
+  },
+};
+
+/**
+ * Each row states its way back: Undo, or "Not undoable" with a short reason. A
+ * three-group run is one row with its groups inside, and counts once.
+ */
+export const RunsAndReversibility: Story = {
+  beforeEach: seedHistory([profileUpdate, ...bulkRun, groupRemoval, failedEntry]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('6 actions logged in 4 runs')).toBeVisible();
+    await expect(canvas.getByText('Added 4 users to Berlin Office, and 2 more')).toBeVisible();
+    // On the run row itself (the entries inside repeat it, closed).
+    await expect(canvas.getAllByText('Not undoable · removing is a new bulk run')[0]).toBeVisible();
+    await expect(canvas.getByText('Not undoable · a re-add is a new membership')).toBeVisible();
+    await expect(canvas.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: 'Show the 3 entries in Added 4 users to Berlin Office',
+      }),
+    );
+    await expect(canvas.getByText('Added 4 users to Contractors - All')).toBeVisible();
+  },
+};
+
+/** The same run, its newest entry carrying the outcome the run kept: ids and codes only. */
+const keptRun: UndoAction[] = bulkRun.map((action, index) =>
+  index === 0
+    ? {
+        ...action,
+        outcome: {
+          status: 'partly-done',
+          total: 15,
+          done: 12,
+          misses: [
+            { subject: '00uFAKEgone1', target: '00gFAKErun0000000000', reason: 'forbidden' },
+            { subject: '00uFAKErun01', target: '00gFAKErun0000000002', reason: 'signed-out' },
+            { subject: '00uFAKErun02', target: '00gFAKErun0000000002', reason: 'signed-out' },
+          ],
+          notKept: 0,
+        },
+      }
+    : action,
+);
+
+/** The row of a run that kept its outcome, closed: **Outcome** sits beside the chevron. */
+export const KeptOutcomeRow: Story = {
+  beforeEach: seedHistory([...keptRun, groupRemoval]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole('button', {
+        name: 'Open the outcome of Added 4 users to Berlin Office',
+      }),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * A run that kept its outcome: **Outcome** on the row reopens it, naming people
+ * and groups from the run's own entries, and an id it holds no name for as the id.
+ */
+export const KeptOutcome: Story = {
+  beforeEach: seedHistory([...keptRun, groupRemoval]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: 'Open the outcome of Added 4 users to Berlin Office',
+      }),
+    );
+    const dialog = within(body.getByRole('dialog', { name: 'What the run did' }));
+    await expect(dialog.getByText(/12 of 15 done/)).toBeVisible();
+    await expect(dialog.getByText('00uFAKEgone1')).toBeVisible();
+    await expect(dialog.getAllByText('Contractors - All')[0]).toBeVisible();
+    await expect(dialog.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
+  },
+};
+
+/** The filter row: Failed keeps the refused write only; the search matches stored names. */
+export const FilterAndSearch: Story = {
+  beforeEach: seedHistory([profileUpdate, ...bulkRun, groupRemoval, failedEntry]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Failed' }));
+    await expect(canvas.getByText('Removed Wei Chen from Engineering - All')).toBeVisible();
+    await expect(canvas.queryByText('Updated department, title on Ada Lovelace')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'All' }));
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search history' }), 'austin');
+    await expect(canvas.getByText('Added 4 users to Austin Office')).toBeVisible();
+    await expect(canvas.queryByText('Updated department, title on Ada Lovelace')).toBeNull();
   },
 };
 

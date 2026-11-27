@@ -266,6 +266,39 @@ members`. `Added`, not `Likely added`.
   `unknown`, never `failed` — reporting a failure that did not happen is its own
   false claim.
 
+## One word per concept
+
+The same fact reads the same way on every surface — row, header, filter pill,
+filter chip, button and prose — because a reader who meets two words assumes two
+facts. Each word below comes from one map keyed by the type, so a gate never reads
+it and a rewrite moves every surface at once (ADR-0024).
+
+| Concept (type)                          | Word                                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| `GroupRuleStatus` `ACTIVE`              | **Active**                                                             |
+| `GroupRuleStatus` `INACTIVE`            | **Inactive** — never _Paused_; the verb that sets it is _Deactivate_   |
+| `GroupRuleStatus` `INVALID`             | **Broken**, in `danger`                                                |
+| Rule lifecycle verbs                    | **Activate rule**, **Deactivate rule** — a banner offering it included |
+| Group type `OKTA_GROUP` / `APP_GROUP` … | **Okta**, **App**, **Built-in** — never the raw enum                   |
+| A check on a rung                       | **Check** + the counterpart the picker asks for (below)                |
+| A list's search field                   | **Search** + the plural noun: _Search applications…_                   |
+| A computed answer written in place      | **Download CSV**                                                       |
+
+**A check is named for its counterpart.** The label names what the admin picks;
+the `title` says what is answered and what it costs.
+
+| Rung  | Check       | Answers                                          |
+| ----- | ----------- | ------------------------------------------------ |
+| User  | Check rule  | Would this rule add the user?                    |
+| User  | Check group | Would this group's rules add the user?           |
+| Rule  | Check user  | Would this rule add that user?                   |
+| Group | Check user  | Would this group's rules add that user?          |
+| App   | Check user  | Is that user assigned the app, and through what? |
+
+A filter chip prints the label of the pill that set it (`Size: 1-50`,
+`Push: Not pushed`, `Type: Okta`), never the value it stores (`small`,
+`not_pushed`, `OKTA_GROUP`).
+
 ## Absent is not zero
 
 A fact that has not loaded renders as **absent**, never as `0`, `—`, or `None`.

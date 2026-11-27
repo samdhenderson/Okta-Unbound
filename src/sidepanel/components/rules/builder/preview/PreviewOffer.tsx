@@ -2,6 +2,9 @@
  * @module sidepanel/components/rules/builder/preview/PreviewOffer
  * @description A preview button beside the sentence stating what pressing it
  * spends (`costSentence`), so no read is offered without its quote.
+ *
+ * A read whose cost is not a request count — the Profiles scan's pages at a
+ * pace — passes its own sentence instead of a {@link VerbCost}.
  */
 import React from 'react';
 import { Button } from '../../../shared';
@@ -12,8 +15,8 @@ import type { VerbCost } from '../../../../selection/verbs/types';
 export interface PreviewOfferProps {
   /** The button's label. */
   label: string;
-  /** What pressing it spends. */
-  quote: VerbCost;
+  /** What pressing it spends: a cost for `costSentence`, or the sentence itself. */
+  quote: VerbCost | string;
   /** Spend it. */
   onClick: () => void;
   /** The primary action of its state. */
@@ -30,7 +33,9 @@ const PreviewOffer: React.FC<PreviewOfferProps> = ({ label, quote, onClick, prim
     <Button size="sm" variant={primary ? 'primary' : 'secondary'} onClick={onClick}>
       {label}
     </Button>
-    <span className="text-xs text-neutral-600">{costSentence(quote)}</span>
+    <span className="text-xs text-neutral-600">
+      {typeof quote === 'string' ? quote : costSentence(quote)}
+    </span>
   </div>
 );
 

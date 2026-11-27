@@ -15,6 +15,7 @@ import type { ApiResponse } from '../shared/types';
 import { NO_HTTP_STATUS } from '../shared/scheduler/requestResult';
 import { createLogger } from '../shared/utils/logger';
 import { isNormalizedPath } from '../shared/utils/apiPath';
+import { oktaErrorCauses } from '../shared/schemas/okta';
 
 const log = createLogger('Content');
 
@@ -196,6 +197,9 @@ export async function handleMakeApiRequest(
 
     if (!response.ok) {
       const errorBody = data as { errorSummary?: string; message?: string } | null;
+      // Okta names *why* in `errorCauses` (the attribute a filter cannot use).
+      // Validated with zod and bounded here, at the boundary; never logged.
+      const errorCauses = oktaErrorCauses(data);
       return {
         success: false,
         error:
@@ -203,6 +207,7 @@ export async function handleMakeApiRequest(
           errorBody?.message ||
           `Request failed with status ${response.status}`,
         status: response.status,
+        ...(errorCauses.length > 0 && { errorCauses }),
         data,
         // Carried on the failure arm too: a 429 is a non-ok response, and its
         // `x-rate-limit-reset` / `-remaining` are the only statement of when the

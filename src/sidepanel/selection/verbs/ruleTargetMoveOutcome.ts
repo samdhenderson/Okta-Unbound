@@ -67,21 +67,16 @@ export function orderSentence(names: MoveNames): string {
 export function movePauseSentence(pausing: readonly string[]): string | null {
   if (pausing.length === 0) return null;
   if (pausing.length > 1) {
-    return 'Both rules pause while they are saved. Users who are new or changed in that time aren’t evaluated until each resumes.';
+    return 'Both rules are deactivated while they are saved. Users who are new or changed in that time aren’t evaluated until each is active again.';
   }
-  return `${pausing[0]} pauses while it is saved. Users who are new or changed in that time aren’t evaluated until it resumes.`;
-}
-
-/** Okta's own words, quoted, when it gave a reason. */
-function reasonLine(error: string | undefined): string[] {
-  return error ? [`Okta’s reason: “${error}”`] : [];
+  return `${pausing[0]} is deactivated while it is saved. Users who are new or changed in that time aren’t evaluated until it is active again.`;
 }
 
 /** The sentence for a rule left paused or unconfirmed after its own edit. */
 function resumeLine(rule: string, status: Exclude<RuleStatusOutcome, 'as-before'>): string {
   return status === 'paused'
-    ? `Okta rejected resuming ${rule}, so it is paused and adds no one until it is resumed.`
-    : `Okta didn’t confirm resuming ${rule}. Resuming it turns it back on whether or not that landed.`;
+    ? `Okta rejected activating ${rule} again, so it is inactive and adds no one until it is activated.`
+    : `Okta didn’t confirm activating ${rule}. Resuming it turns it back on whether or not that landed.`;
 }
 
 /** The status line and follow-up for one leg's rule, when it did not end as it began. */
@@ -147,9 +142,9 @@ function additionMissed(result: RuleTargetWriteResult, names: MoveNames): Descri
   if (pause && pause.status === 'unknown') {
     return {
       status: 'partly-done',
-      summary: `Nothing was moved. Okta didn’t confirm pausing ${destination}, so ${group} was not sent.`,
+      summary: `Nothing was moved. Okta didn’t confirm deactivating ${destination}, so ${group} was not sent.`,
       lines: [
-        `Resuming ${destination} turns it back on whether or not the pause landed.`,
+        `Activating ${destination} turns it back on whether or not the deactivation landed.`,
         `${group} is still on ${source}, so nobody is left out.`,
       ],
       followUps: ['resume-destination'],
@@ -158,15 +153,15 @@ function additionMissed(result: RuleTargetWriteResult, names: MoveNames): Descri
   if (pause && pause.status !== 'done') {
     return {
       status: 'partly-done',
-      summary: `Nothing was moved. Okta didn’t pause ${destination}, so ${group} was not added.`,
-      lines: reasonLine(pause.error),
+      summary: `Nothing was moved. Okta didn’t deactivate ${destination}, so ${group} was not added.`,
+      lines: [],
       followUps: [],
     };
   }
   return {
     status: 'partly-done',
     summary: `Nothing was moved. Okta rejected adding ${group} to ${destination}, so it was not removed from ${source}.`,
-    lines: [...reasonLine(stepOf(result, 'save')?.error), ...tail.lines],
+    lines: [...tail.lines],
     followUps: tail.followUps,
   };
 }
@@ -243,7 +238,7 @@ export function describeRemoval(
     return {
       removed: false,
       lines: [
-        `${source}: Okta didn’t confirm pausing it, so ${group} was not removed. Resuming it turns it back on whether or not the pause landed.`,
+        `${source}: Okta didn’t confirm deactivating it, so ${group} was not removed. Activating it turns it back on whether or not the deactivation landed.`,
         `${group} is on both rules, so nobody is left out.`,
       ],
       followUps: ['retry-removal', 'resume-source'],
@@ -255,8 +250,7 @@ export function describeRemoval(
     lines: [
       paused
         ? `${source}: Okta rejected the removal.`
-        : `${source}: Okta didn’t pause it, so ${group} was not removed.`,
-      ...reasonLine(paused ? stepOf(result, 'save')?.error : pause?.error),
+        : `${source}: Okta didn’t deactivate it, so ${group} was not removed.`,
       `${group} is on both rules, so nobody is left out.`,
       ...tail.lines,
     ],

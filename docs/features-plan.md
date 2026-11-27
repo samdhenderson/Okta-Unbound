@@ -44,7 +44,7 @@ Status legend: `[ ]` todo · `[~]` partially done · `[x]` done.
 
 | Need                                    | Reuse                                                              | Path                                                         |
 | --------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Bulk loop + per-item error capture      | `executeBulkOperation`, `removeDeprovisioned`                      | `hooks/useOktaApi/groupBulkOps.ts`, `groupCleanup.ts`        |
+| Bulk loop + per-item error capture      | a `BasketVerb` on the shared run flow; `membershipRuns`, `misses`  | `selection/verbs/`, `components/selection/run/`              |
 | Progress UI (count / % / ETA / cancel)  | `ProgressContext` + `ActivityBar`                                  | `contexts/ProgressContext.tsx`, `components/ActivityBar.tsx` |
 | Multi-select state (survives filtering) | `useGroupSelection`, `Checkbox`                                    | `hooks/useGroupSelection.ts`                                 |
 | List entry (paste/search → chips)       | `Textarea`, `Input`, `SelectionChips`, `ComparisonSearchPhase`     | `components/shared/`, `users/comparison/`                    |
@@ -54,17 +54,27 @@ Status legend: `[ ]` todo · `[~]` partially done · `[x]` done.
 | Rule read + write                       | `getGroupRulesForGroup`; `ruleWrites` (create/delete/(de)activate) | `groupDiscovery.ts`, `hooks/useOktaApi/ruleWrites.ts`        |
 | Population diff (who gains/loses)       | `classifyGroupImpact`, `summarizeRuleImpact`                       | `shared/membership/ruleImpact.ts`                            |
 
-> `removeDeprovisioned` is reached from the group-detail rung — `GroupActionBar`'s
-> **More** tier, behind a count-only confirm, wired by
-> `groups/detail/useRemoveDeprovisioned.ts` — and it is the model for this pattern:
-> one aggregate undo entry rather than one per user, an `AuditLogEntry`, an
-> `APP_GROUP` guard, and every DELETE paced through `runOperation`.
+> The model for a bulk write is no longer a self-contained operation with its own
+> confirm: it is a verb on the shared write flow (`docs/selection-verbs.md`,
+> `docs/adr/0026-one-write-flow.md`). The group page's **Remove deprovisioned**
+> (`selection/verbs/groupCleanupVerb.ts`) is the reference for a one-off one: it
+> measures before it confirms, keeps one aggregate History entry and an
+> `AuditLogEntry`, refuses an `APP_GROUP`, paces every DELETE through
+> `runOperation`, and reports every member it did not remove by typed reason.
 
 The two primitives worth building **once** and reusing across C/D:
 
-- **`BulkTargetList`** — paste/CSV or search → resolve via `searchUsers`/`getUserById`
-  → removable chips, unresolved entries flagged. Add **saved named lists** (persist in
-  `idb`) so an admin can reuse "Q3 offboarding cohort" across sessions.
+- **`BulkTargetList`** — **built** (`components/shared/BulkTargetList`,
+  `hooks/useBulkTargetList`, `hooks/bulkTargets`), first used by the group page's Add
+  dialog (_Paste a list_). Paste → distinct entries and the exact cost stated before a
+  request → one `search=profile.login eq` per entry through the scheduler (query withheld
+  from the request log, since pasted identifiers are PII) → removable chips. Misses
+  shaped like an email are offered a separately priced `search=profile.email eq` pass; an
+  email two people share is flagged, never picked; every unresolved entry stays on screen
+  with its reason (not found, cannot be looked up as typed, Okta did not answer, not
+  looked up). Capped at 200 entries per paste, refused whole above it. CSV import and
+  **saved named lists** are not built: a saved list would persist PII, and needs its own
+  decision on retention before it is.
 - **`PreflightSummary`** — "N will change · M skipped · why", shown before any write.
   Nothing mutates until the admin has seen it. This is the biggest trust win.
 
@@ -88,6 +98,7 @@ The two primitives worth building **once** and reusing across C/D:
 | L. Policies › App sign-in expression   | L      | Med      | `[x]` **Shipped** (fact-gated)   |
 | M. Access Trace                        | L      | High     | `[ ]` Spec'd; waits on N         |
 | N. Evaluate Identity Engine EL         | M      | High     | `[ ]` Needed by M                |
+| O. Apps › Assignment profiles          | L      | High     | `[x]` Profiles pane + add verb   |
 
 ---
 
@@ -157,9 +168,9 @@ list (ADR-0001, ADR-0002); a clause the evaluator still cannot resolve renders
 (`shared/membership/qualification.ts` over the lifted `ruleAssessment.ts`), one
 subject path (`loadQualificationSubject`: the validated user plus their complete
 group list as one two-leg plan), two reports (`qualification/RuleUserReport`,
-`GroupUserReport`), four entry points: the rule rung's _Evaluate user_ (2 requests),
-the user rung's _Check rule_ (0) and _Check membership_ (0 beyond the group
-search), the group rung's _Check membership_ (2). The verdict is a full
+`GroupUserReport`), four entry points: the rule rung's _Check user_ (2 requests),
+the user rung's _Check rule_ (0) and _Check group_ (0 beyond the group
+search), the group rung's _Check user_ (2). The verdict is a full
 qualification — condition, exclusion list, rule status, already-member per target —
 never the condition alone (ADR-0010, `docs/claims.md`).
 
@@ -269,9 +280,10 @@ emits text patches (ADR-0014).
   - `GET /api/v1/mappings/{id}` returns one mapping's `properties`, each with an
     `expression` and a `pushStatus`.
   - The app user schema, `GET /api/v1/meta/schemas/apps/{appId}/default`, types the app
-    side. The okta-api skill does not carry this endpoint, and no code here calls it.
-    Before the read is written, confirm its path and response shape against Okta's Schemas
-    API reference, and add it to the skill's endpoint index.
+    side. Read by `appProfileOperations.getAppUserSchema` (feature O), cached under
+    `cacheKeys.appUserSchema`; its shape is recorded in the okta-api skill. The Okta→App
+    direction is already read by `getOktaToAppMappings` — reuse it, and add the App→Okta
+    list beside it.
   - The Okta user schema (`getUserProfileSchema`, cached under `cacheKeys.userSchema`)
     types the Okta side.
 - **Cost per open, both directions:** six requests, or five when the user schema is
@@ -478,6 +490,111 @@ Identity Engine spellings, with the evaluator's three-valued result. Access Trac
   fact.
 - Done when: every expression in `sentence.oie.corpus.test` gets a verdict or a named
   reason for a fake user, and the Classic suites are unchanged.
+
+---
+
+## O. `[x]` Apps › Assignment profiles — direct assignments a group could hold
+
+_"Which of this app's individually assigned users already get, or would get, their
+app profile from a group?"_ One app, on demand. The plan and its four PRs:
+`docs/plans/assignment-profiles.md`. Built: the data layer and the analysis
+(PR 3), and the app rung's **Profiles** pane with the **Add N users to group X**
+verb (PR 4).
+
+- **Code.** Reads: `hooks/useOktaApi/appProfileOperations.ts`
+  (`getAppUserSchema`, `getOktaToAppMappings`, `prepareAssignmentScan`,
+  `scanAssignmentProfiles`). Pure: `shared/appProfiles/` (schema and mapping
+  normalisers, `comparableAttributes`, `checkMappedValue`, the scan reducers,
+  `assignmentScanCost`) and `components/apps/profiles/` (`profileClusters`,
+  `assignmentProfiles`, `profilesModel`). UI: `ProfilesPane` and its sections,
+  state in `useAssignmentProfiles` (held by `AppDetailView`, so a scan survives a
+  pane switch). Verb: `selection/verbs/addFitUsersToGroup` (a factory, ADR-0023).
+- **Way in.** The Access health check _N users are assigned individually
+  alongside groups_ links to the Profiles tab. Opening the tab reads the schema
+  and mappings (no `/api/v1/apps` request) and shows the offer; the scan waits
+  for _Scan assignments_.
+- **What the admin sees.** Before: one sentence, _Scan assignments_ with its
+  cost line, _What gets compared_ folded underneath. Scanning: four `RunSteps`
+  lines, a `.motion-exempt` progress bar, the measured elapsed time; Cancel is the
+  activity bar's. Stopped or failed: the reason, no result, the offer again.
+  Results: _Scanned N min ago · Rescan_, one sentence counting every outcome, then
+  _Already covered by a group_ (per group, with **Convert in Okta** — a link to
+  the app's Assignments tab, built from the validated origin, `0oa` id and type
+  key; nothing written), _One group away_ (per group, **Add N users to {group}**,
+  or the refusal by type code inline), and _Can't move as-is_ collapsed (near
+  groups with the diff and "No add offered: joining changes their …", the no-fit
+  clusters, anyone not compared). A withheld alignment shows its reason and the
+  clusters only.
+- **Add N users to {group}.** Preflight: the group read fresh (`not-allowed`
+  unless `OKTA_GROUP`, a missing type included), then its members and the apps it
+  assigns (`GET /api/v1/groups/{id}/apps`, a `group-app` walk). Users who joined
+  since the scan are dropped and counted (`nothing-to-do` when all did); every
+  other app the group assigns is named, or the list is said to be unreadable.
+  Danger confirm: _Their {App} profile does not change yet: the direct assignment
+  still holds it. Convert it in the Admin Console afterwards. This can't be undone
+  from here._ One PUT per user through `runOperation`, one
+  `BULK_ADD_USERS_TO_GROUP` audit entry naming the confirmed users. A write marks
+  the scan stale: the result stays, every add is withheld until a rescan.
+- **What gets compared.** Every app attribute except:
+  - `user-personal` — `scope: SELF`; no group can set it. The only attribute
+    excluded for what it is.
+  - `unknown-scope` — a scope that is neither `SELF` nor `NONE`.
+  - `unsupported-type` — an object, a reference array, or no type.
+  - `expression-not-evaluated` — mapped by an expression the rule evaluator cannot
+    walk (any user type's). A real parser and an allow-list, never `eval`.
+
+  A **mapped** attribute is compared: a mapping is a default an assignment can
+  override. Per user, the stored value is checked against what the user's type's
+  mapping yields from their Okta profile (`expand=user` on the assignment walk —
+  no extra request): `follows-mapping`, `differs-from-mapping` (with the push
+  status), `unmapped`, or unchecked with a cause (`okta-profile-not-read`,
+  `expression-not-evaluated`, `mapping-yields-null`). This applies to `PUSH`
+  mappings as much as `DONT_PUSH`: Okta marks a hand-set value `manual` and
+  neither imports nor mapping updates overwrite it until it is reset (okta-api
+  skill, `apps-and-policies.md` § App user profiles).
+
+- **Cost.** The preflight reads the schema (one `/meta` request) and the mappings
+  (one `/mappings` list page, one read per Okta→App mapping) and spends **no**
+  `/api/v1/apps` request. If nothing is comparable it stops there. Otherwise it
+  reads the assignment counts (cached `cacheKeys.appAssignmentCounts`, else two
+  `limit=1` probes). The scan is one plan, `Scan assignment profiles`:
+  - an `exact` `/api/v1/apps` leg of `ceil(users/200) + ceil(groups/200)` pages,
+    held to **40 a minute** (`maxPerMinute`, ADR 0022) at `low` priority;
+  - a `/api/v1/groups` leg, one member walk per assigned group, raised to
+    `atLeast <groups>` once the groups are read. Every assigned group is walked,
+    not only those that set a compared attribute: `redundant` needs a user's
+    complete assigned-group set.
+
+  The before-scan sentence states pages and pace (`assignmentScanCost`), never a
+  duration.
+
+- **Outcomes**, per direct (`scope: USER`) user: `redundant` (the groups they are
+  already in resolve to exactly their profile), `one-group-away` (joining one
+  named group would, with the group's type so an `APP_GROUP` is refused, not
+  offered), `near` (each match differs on one attribute, both values carried),
+  `no-fit`, or `withheld` naming the attribute and cause. Exact clusters and near
+  clusters (one attribute apart) are always shown.
+- **Withholds.**
+  - **The self-check.** Group resolution is a model: per attribute, the value of
+    the lowest-`priority` group that sets it; the union for an array set to
+    _Combine values across groups_; the mapping default when no group sets it.
+    It is checked against every group-assigned user's observed profile. Any
+    disagreement withholds every alignment verdict for the app, with the count;
+    no group-assigned user to check against withholds them too
+    (`no-group-evidence`). Clusters still stand.
+  - `priority-unknown` — two groups set different values and Okta sent no
+    ordering.
+  - A cancelled or failed scan returns no data at all.
+- **Cache.** In-memory `entityCache` at `TTL_SHORT` only: `appUserSchema`,
+  `appProfileMappings`, `assignmentProfileScan` (user id, scope, comparable values,
+  mapping checks, assigned-group member ids, and for a direct assignment only its
+  login, first and last name and email — never a full profile).
+- **Open facts (live org).** That `expand=user` embeds the user on every page;
+  that a blank in a higher-priority group falls through to a lower one (the
+  self-check withholds if not); whether a create-and-update mapping applies over a
+  group assignment's value.
+- **Conversion stays in the Admin Console.** No documented API converts a `USER`
+  assignment to `GROUP`; the scan hands off, it never writes one.
 
 ---
 

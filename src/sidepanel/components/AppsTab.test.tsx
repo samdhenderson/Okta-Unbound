@@ -21,6 +21,10 @@ import type { OktaAppListItem } from '../../shared/schemas/okta';
 
 const api = vi.hoisted(() => ({
   getAppAssignmentCounts: vi.fn(),
+  listAppGroupAssignments: vi.fn(),
+  getAppSigningKeys: vi.fn(),
+  countAppAssignmentScopes: vi.fn(),
+  getAppActivityPage: vi.fn(),
   isLoading: false,
 }));
 
@@ -73,26 +77,51 @@ function seedApps(apps: OktaAppListItem[], origin = ORIGIN) {
     table.set(`${origin}::${entity.id}`, { origin, id: entity.id, entity, syncedAt: 1 });
   }
   idbTables.set('apps', table);
-  idbTables.set(
-    'syncMeta',
-    new Map([
-      [
-        `${origin}::apps`,
-        {
-          origin,
-          collection: 'apps',
-          complete: true,
-          lastFullWalkAt: 1,
-          lastDeltaAt: null,
-          watermark: null,
-          itemCount: apps.length,
-          cursor: null,
-          walkStartedAt: null,
-          deltaSupported: null,
-        },
-      ],
-    ]),
-  );
+  // Merged, not replaced: a test may have seeded the walk's other collections.
+  const meta = idbTables.get('syncMeta') ?? new Map<string, any>();
+  meta.set(`${origin}::apps`, {
+    origin,
+    collection: 'apps',
+    complete: true,
+    lastFullWalkAt: 1,
+    lastDeltaAt: null,
+    watermark: null,
+    itemCount: apps.length,
+    cursor: null,
+    walkStartedAt: null,
+    deltaSupported: null,
+  });
+  idbTables.set('syncMeta', meta);
+}
+
+/**
+ * Write one more collection into the snapshot, complete, as the same whole-org
+ * walk would. `appGroups` records are keyed `${appId}::${groupId}`.
+ */
+function seedCollection(
+  collection: string,
+  records: Array<{ id: string; entity: unknown }>,
+  origin = ORIGIN,
+) {
+  const table = new Map<string, any>();
+  for (const { id, entity } of records) {
+    table.set(`${origin}::${id}`, { origin, id, entity, syncedAt: 1 });
+  }
+  idbTables.set(collection, table);
+  const meta = idbTables.get('syncMeta') ?? new Map<string, any>();
+  meta.set(`${origin}::${collection}`, {
+    origin,
+    collection,
+    complete: true,
+    lastFullWalkAt: 1,
+    lastDeltaAt: null,
+    watermark: null,
+    itemCount: records.length,
+    cursor: null,
+    walkStartedAt: null,
+    deltaSupported: null,
+  });
+  idbTables.set('syncMeta', meta);
 }
 
 /** The `syncSnapshot` messages the panel sent to the background. */
@@ -128,6 +157,16 @@ beforeEach(() => {
   // made in one test is still banked in the next unless it is emptied here.
   selectionStore.clearAll();
   api.getAppAssignmentCounts.mockResolvedValue({ users: 12, groups: 3 });
+  api.listAppGroupAssignments.mockResolvedValue({ outcome: 'read', value: [] });
+  api.getAppSigningKeys.mockResolvedValue({ outcome: 'read', value: [] });
+  api.countAppAssignmentScopes.mockResolvedValue({
+    outcome: 'read',
+    value: { people: 0, individual: 0 },
+  });
+  api.getAppActivityPage.mockResolvedValue({
+    outcome: 'read',
+    value: { events: [], next: null, since: '2026-08-06T12:00:00.000Z' },
+  });
   // The background's default: a walk that succeeds and fills the store.
   sendMessage.mockImplementation(async (msg: { action?: string; origin?: string }) => {
     if (msg?.action !== 'syncSnapshot') return undefined;
@@ -233,12 +272,19 @@ describe('AppsTab', () => {
 
   it('banners a load failure as a dismissible danger alert', async () => {
     const user = userEvent.setup();
-    sendMessage.mockResolvedValue({ success: false, error: 'Failed to fetch apps' });
+    sendMessage.mockResolvedValue({
+      success: false,
+      error: 'Failed to fetch apps',
+      outcomes: [{ collection: 'apps', status: 503 }],
+    });
 
     render(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} />);
 
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText('Failed to fetch apps')).toBeInTheDocument();
+    expect(within(alert).getByText('The apps did not load.')).toBeInTheDocument();
+    expect(within(alert).getByText('Okta returned a server error (503).')).toBeInTheDocument();
+    // Okta's own text never reaches the banner.
+    expect(within(alert).queryByText('Failed to fetch apps')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Dismiss message' }));
 
@@ -257,7 +303,7 @@ describe('AppsTab', () => {
     expect(syncCalls()).toHaveLength(0);
   });
 
-  it('arrives at a deep-linked app with the list filtered to it, once', async () => {
+  it('opens a deep-linked app on its detail rung, once', async () => {
     const onAppSelected = vi.fn();
     const { rerender } = render(
       <AppsTab
@@ -268,15 +314,14 @@ describe('AppsTab', () => {
       />,
     );
 
-    // The filter is the visible search box, so the reader can see why the list
-    // narrowed and can widen it — an id in a name filter would match nothing.
-    expect(await screen.findByText('Workday HR')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Salesforce')).not.toBeInTheDocument());
-    expect(screen.getByDisplayValue('Workday HR')).toBeInTheDocument();
+    // The rung, not a filtered list: the header names the app and the detail
+    // view is drawn, with the list's search box left as the reader set it.
+    expect(await screen.findByTestId('app-detail-view')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Workday HR');
+    expect(screen.queryByDisplayValue('Workday HR')).not.toBeInTheDocument();
     await waitFor(() => expect(onAppSelected).toHaveBeenCalledTimes(1));
 
-    // One-shot: a re-render with the same id must not re-apply the filter over
-    // whatever the reader has typed since.
+    // One-shot: a re-render with the same id must not push the rung again.
     rerender(
       <AppsTab
         targetTabId={1}
@@ -304,6 +349,7 @@ describe('AppsTab', () => {
     expect(await screen.findByText('Salesforce')).toBeInTheDocument();
     expect(screen.getByText('Workday HR')).toBeInTheDocument();
     await waitFor(() => expect(onAppSelected).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('app-detail-view')).not.toBeInTheDocument();
   });
 
   it('defers the auto-load while the tab is mounted but not the visible one', async () => {
@@ -338,7 +384,7 @@ describe("AppsTab's selection controls", () => {
     await user.type(screen.getByLabelText('Search applications'), 'workday');
     await waitFor(() => expect(screen.queryByText('Salesforce')).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
     expect(checkbox('Workday HR')).toBeChecked();
 
     // Widening the filter shows what the narrowed select-all did *not* take.
@@ -353,19 +399,19 @@ describe("AppsTab's selection controls", () => {
     render(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} />);
     await screen.findByText('Salesforce');
 
-    const selectAll = () => screen.getByRole('button', { name: 'Select all' });
+    const selectAll = () => screen.getByRole('button', { name: 'Select all shown' });
     // Non-vacuity: it is live before the selection, so the disabled state below
     // is the boundary and not the control's resting state.
     expect(selectAll()).toBeEnabled();
     expect(selectAll()).not.toHaveAttribute('aria-disabled');
-    expect(screen.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Deselect shown' })).not.toBeInTheDocument();
 
     await user.click(selectAll());
     expect(checkbox('Salesforce')).toBeChecked();
     expect(checkbox('Workday HR')).toBeChecked();
     await waitFor(() => expect(selectAll()).toHaveAttribute('aria-disabled', 'true'));
 
-    await user.click(screen.getByRole('button', { name: 'Deselect all' }));
+    await user.click(screen.getByRole('button', { name: 'Deselect shown' }));
     expect(checkbox('Salesforce')).not.toBeChecked();
     expect(checkbox('Workday HR')).not.toBeChecked();
     expect(selectAll()).toBeEnabled();
@@ -380,13 +426,91 @@ describe("AppsTab's selection controls", () => {
     const line = () => screen.getByTestId('apps-count-line');
     expect(line().textContent).toBe('Showing 2 of 2');
 
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
     expect(line().textContent).toBe('Showing 2 of 2 \u00b7 2 selected');
 
     // And nowhere else: the controls that act on the selection restate nothing
     // this line already owns, so the two can never disagree.
-    for (const name of ['Select all', 'Deselect all']) {
+    for (const name of ['Select all shown', 'Deselect shown']) {
       expect(screen.getByRole('button', { name }).textContent).toBe(name);
     }
+  });
+});
+
+describe("AppsTab's detail rung", () => {
+  const openRow = async (label: string) => {
+    const user = userEvent.setup();
+    await screen.findByText(label);
+    // Every row's overlay shares one label; the app's name is its description.
+    await user.click(screen.getByRole('button', { name: 'View app details', description: label }));
+    return user;
+  };
+
+  it('opens from a row click, naming the app in the header', async () => {
+    render(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} />);
+    await openRow('Salesforce');
+
+    expect(await screen.findByTestId('app-detail-view')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Salesforce');
+    expect(screen.getByRole('tab', { name: 'Access' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('states Access from the snapshot without a live read when the walk covered the app', async () => {
+    seedCollection('groups', [
+      {
+        id: '00gFAKEsales',
+        entity: {
+          id: '00gFAKEsales',
+          type: 'OKTA_GROUP',
+          profile: { name: 'Sales' },
+          _embedded: { stats: { usersCount: 0 } },
+        },
+      },
+    ]);
+    seedCollection('rules', []);
+    seedCollection('appGroups', [
+      { id: '0oaFAKE0001::00gFAKEsales', entity: { id: '00gFAKEsales', priority: 0 } },
+    ]);
+    render(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} />);
+    await openRow('Salesforce');
+
+    // The empty-group check fires from the snapshot, and the header counts the group.
+    expect(await screen.findByText('Sales has no members')).toBeInTheDocument();
+    // The header's facts land after its swap fade.
+    expect(await screen.findByTitle('Groups this app is assigned to')).toHaveTextContent('1');
+    expect(api.listAppGroupAssignments).not.toHaveBeenCalled();
+  });
+
+  it("reads the app's group assignments live when the snapshot did not walk them", async () => {
+    seedCollection('groups', []);
+    seedCollection('rules', []);
+    seedCollection('appGroups', []);
+    render(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} />);
+    await openRow('Workday HR');
+
+    await waitFor(() => expect(api.listAppGroupAssignments).toHaveBeenCalledTimes(1));
+    expect(api.listAppGroupAssignments).toHaveBeenCalledWith('0oaFAKE0002');
+    expect(await screen.findByText('Workday HR is not assigned to any group')).toBeInTheDocument();
+  });
+
+  it('reads nothing for the rung while the tab is hidden', async () => {
+    seedCollection('groups', []);
+    seedCollection('rules', []);
+    seedCollection('appGroups', []);
+    const { rerender } = render(
+      <AppsTab targetTabId={1} oktaOrigin={ORIGIN} selectedAppId="0oaFAKE0002" />,
+    );
+    expect(await screen.findByTestId('app-detail-view')).toBeInTheDocument();
+    await waitFor(() => expect(api.listAppGroupAssignments).toHaveBeenCalledTimes(1));
+
+    rerender(
+      <AppsTab targetTabId={1} oktaOrigin={ORIGIN} selectedAppId="0oaFAKE0002" isActive={false} />,
+    );
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Activity' }));
+    // Hidden: the Activity pane's first page is owed, not read.
+    expect(api.getAppActivityPage).not.toHaveBeenCalled();
+
+    rerender(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} selectedAppId="0oaFAKE0002" isActive />);
+    await waitFor(() => expect(api.getAppActivityPage).toHaveBeenCalledTimes(1));
   });
 });

@@ -41,7 +41,8 @@ const GroupPickerModal: React.FC<GroupPickerModalProps> = ({ picker, title, hint
       getKey={(group) => group.id}
       renderResult={groupRow}
       hint={hint}
-      error={picker.searchError}
+      failure={picker.searchFailure}
+      onRetry={picker.retrySearch}
     />
   </Modal>
 );

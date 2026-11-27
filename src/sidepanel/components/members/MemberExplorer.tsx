@@ -18,14 +18,14 @@
  * verb that acts on that set. Every other control is in `MemberFilterDrawer`;
  * the composition reports live on the Insights tab.
  *
- * Rows carry a checkbox, backed by the panel-wide basket through
+ * Rows are ticked in Select mode, backed by the panel-wide basket through
  * {@link module:sidepanel/selection/useRungSelection}. Two lists are in play and they
  * are not interchangeable: **resolution** happens against `members`, the full roster, so
- * a pick survives every filter change; **Select-all** acts on `sorted`, the filtered
- * cohort, because narrowing the list is how the reader says who they mean. The basket is
- * keyed by `{kind, id}`, so a tick here is the same entry as the same person ticked on the
- * Users rung — `Deselect all` empties the whole user partition, and Select-all replaces
- * rather than adds. Both controls say so in their `title`.
+ * a pick survives every filter change; *Select all shown* and *Deselect shown* act on
+ * `sorted`, the filtered cohort, because narrowing the list is how the reader says who
+ * they mean. The basket is keyed by `{kind, id}`, so a tick here is the same entry as the
+ * same person ticked on the Users rung — and both controls leave that person alone unless
+ * they are shown here: Select all shown adds, Deselect shown removes only the shown.
  *
  * Every prop beyond the minimum is optional and its absence is a correct rendering, never
  * a degraded one: no `memberSource` ⇒ no meter and no source pills, because labelling an
@@ -39,6 +39,9 @@ import { mfaScanNeedsConfirm } from '../../hooks/useMemberMfaScan';
 import AlertMessage from '../shared/AlertMessage';
 import Button from '../shared/Button';
 import FilterToggle from '../shared/FilterToggle';
+import ListSelectionControls from '../shared/ListSelectionControls';
+import SelectModeScope from '../shared/SelectModeScope';
+import { useSelectMode } from '../shared/selectMode';
 import Modal from '../shared/Modal';
 import { SELECTION_LIMIT } from '../../selection/selectionStore';
 import { useRungSelection } from '../../selection/useRungSelection';
@@ -210,6 +213,7 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
     list the hook resolves against.
   */
   const selection = useRungSelection('user', members, memberName);
+  const selectMode = useSelectMode();
 
   // Distributions are computed over the full member set (stable while faceting).
   const attributes = useMemo(() => discoverAttributeBreakdowns(members), [members]);
@@ -232,22 +236,22 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
   const selectedHere = selection.selectedEntities.length;
   const allFilteredSelected =
     sorted.length > 0 && sorted.every((user) => selection.selectedIds.has(user.id));
+  const anyShownSelected = sorted.some((user) => selection.selectedIds.has(user.id));
 
-  const { replaceSelection, deselectAll } = selection;
+  const { selectShown, deselectShown } = selection;
 
   /*
-    Select-all over the **filtered** cohort — the reader has already narrowed to
-    the people they mean, so the filter is the cohort.
+    *Select all shown* over the **filtered** cohort — the reader has already
+    narrowed to the people they mean, so the filter is the cohort. It adds: a
+    person ticked on another screen stays ticked.
 
-    `replaceSelection` returns an outcome and this must not drop it: a batch that
-    would cross the basket's cap adds *none* of its rows, and it has already
-    emptied the user partition by the time it finds that out. A reader looking at
-    an unchanged control with a selection that has silently gone to nothing has
-    been told a lie by omission, so the refusal gets a sentence naming the count,
-    the cap, and what the selection now holds.
+    `selectShown` returns an outcome and this must not drop it: a batch that
+    would cross the basket's cap adds *none* of its rows. A reader looking at an
+    unchanged count after pressing it has been told a lie by omission, so the
+    refusal gets a sentence naming the count, the cap, and the remedy.
   */
-  const handleSelectAll = useCallback(() => {
-    const outcome = replaceSelection(sorted.map((user) => user.id));
+  const handleSelectShown = useCallback(() => {
+    const outcome = selectShown(sorted.map((user) => user.id));
     setSelectionNotice(
       outcome.refused > 0
         ? `Selecting ${outcome.refused.toLocaleString()} members would take the selection past its ` +
@@ -255,12 +259,12 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
             `and try again.`
         : null,
     );
-  }, [replaceSelection, sorted]);
+  }, [selectShown, sorted]);
 
-  const handleDeselectAll = useCallback(() => {
-    deselectAll();
+  const handleDeselectShown = useCallback(() => {
+    deselectShown(sorted.map((user) => user.id));
     setSelectionNotice(null);
-  }, [deselectAll]);
+  }, [deselectShown, sorted]);
 
   const loadMore = useCallback(() => {
     setVisibleCount((c) => Math.min(c + PAGE, sorted.length));
@@ -289,44 +293,45 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
   );
 
   return (
-    <div className="space-y-(--sp-rung)">
-      {/*
+    <SelectModeScope mode={selectMode}>
+      <div className="space-y-(--sp-rung)">
+        {/*
         The control line — one band, and the only one above the roster: search
         and the drawer trigger, the active filters as chips, then how much of
         the roster survived beside the verb that acts on that set.
       */}
-      <div className="space-y-(--sp-field)">
-        <div className="flex gap-(--sp-field)">
-          <div className="flex-1">
-            <MemberSearchBar value={query} onChange={setQuery} />
+        <div className="space-y-(--sp-field)">
+          <div className="flex gap-(--sp-field)">
+            <div className="flex-1">
+              <MemberSearchBar value={query} onChange={setQuery} />
+            </div>
+            <FilterToggle
+              open={drawerOpen}
+              activeCount={memberFilters.activeCount}
+              onToggle={() => setDrawerOpen((prev) => !prev)}
+              controls={drawerId}
+            />
           </div>
-          <FilterToggle
-            open={drawerOpen}
-            activeCount={memberFilters.activeCount}
-            onToggle={() => setDrawerOpen((prev) => !prev)}
-            controls={drawerId}
+
+          {/* Renders nothing at all when the set is empty. */}
+          <ActiveFilterChips
+            filters={filters}
+            onRemove={memberFilters.remove}
+            onClearAll={memberFilters.clearAll}
           />
-        </div>
 
-        {/* Renders nothing at all when the set is empty. */}
-        <ActiveFilterChips
-          filters={filters}
-          onRemove={memberFilters.remove}
-          onClearAll={memberFilters.clearAll}
-        />
-
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-neutral-900">
-            Members
-            {/*
+          <div className="flex flex-wrap-reverse items-center justify-between gap-x-3 gap-y-1">
+            <h3 className="text-sm font-semibold text-neutral-900">
+              Members
+              {/*
               Both parts from first paint — `250 of 250`, never a bare `250` that
               grows into `47 of 250` and pushes the Copy button beside it in this
               `justify-between` row. `tabular-nums` holds it still as digits change.
             */}
-            <span className="ml-2 text-xs font-normal tabular-nums text-neutral-500">
-              {sorted.length.toLocaleString()} of {members.length.toLocaleString()}
-            </span>
-            {/*
+              <span className="ml-2 text-xs font-normal tabular-nums text-neutral-500">
+                {sorted.length.toLocaleString()} of {members.length.toLocaleString()}
+              </span>
+              {/*
               The one place either number is written as prose, and the reason the
               Select-all control below carries no count of its own. Omitted at
               zero rather than rendered `0 selected` — an empty basket is an
@@ -340,154 +345,146 @@ const MemberExplorer: React.FC<MemberExplorerProps> = ({
               this surface states the same facts in its own markup rather than
               bending the primitive to fit one caller.
             */}
-            {selectedHere > 0 && (
-              <span className="ml-2 text-xs font-normal tabular-nums text-primary-text">
-                · {selectedHere.toLocaleString()} selected
-              </span>
-            )}
-          </h3>
-          {/*
-            Selection furniture, then the verb. `link` at `xs` against the verb's
-            bordered `secondary` at `sm` is the same separation the shared
-            `ActionBar`'s selection register draws (`docs/action-bars.md`) — this
-            surface is a section of the group detail rung, whose one strip is
-            `GroupActionBar`, so the controls live on the section's own control
-            line rather than in a second band.
-
-            `Deselect all` leads the moment anything is ticked: where a control
-            set varies with the selection size, position one must hold something
-            whose worst outcome is another click.
+              {selectedHere > 0 && (
+                <span className="ml-2 text-xs font-normal tabular-nums text-primary-text">
+                  · {selectedHere.toLocaleString()} selected
+                </span>
+              )}
+            </h3>
+            {/*
+            Selection furniture, then the verb. The shared cluster is the same
+            one every list's count row carries — *Deselect shown*, *Select all
+            shown*, **Select** — and *Copy members* follows it as this section's
+            own verb. This surface is a section of the group detail rung, whose
+            one strip is `GroupActionBar`, so the controls live on the section's
+            own control line rather than in a second band.
           */}
-          <div className="flex shrink-0 items-center gap-(--sp-inline)">
-            {selectedHere > 0 && (
-              <Button
-                variant="link"
-                size="xs"
-                onClick={handleDeselectAll}
-                title="Clear every selected user, including any picked on another screen"
-              >
-                Deselect all
-              </Button>
-            )}
-            <Button
-              variant="link"
-              size="xs"
-              onClick={handleSelectAll}
-              disabled={sorted.length === 0 || allFilteredSelected}
-              /*
+            <ListSelectionControls
+              selectMode={selectMode}
+              shown={{
+                boundary:
+                  sorted.length === 0
+                    ? 'none-selectable'
+                    : allFilteredSelected
+                      ? 'all-taken'
+                      : 'available',
+                anyShownSelected,
+                onSelectShown: handleSelectShown,
+                onDeselectShown: handleDeselectShown,
+                /*
                 A disabled control owes the reader the boundary it is standing on,
-                not a restatement of its label. The enabled title says `Replace`
-                because that is what happens: the basket's user partition is
-                cleared first, so members ticked elsewhere go with it.
+                not a restatement of its label.
               */
-              title={
-                sorted.length === 0
-                  ? 'No members match the current search and filters'
-                  : allFilteredSelected
-                    ? `All ${sorted.length.toLocaleString()} members matching the current search and filters are already selected`
-                    : `Replace the user selection with the ${sorted.length.toLocaleString()} members matching the current search and filters`
-              }
+                selectShownTitle:
+                  sorted.length === 0
+                    ? 'No members match the current search and filters'
+                    : allFilteredSelected
+                      ? `All ${sorted.length.toLocaleString()} members matching the current search and filters are already selected`
+                      : `Add the ${sorted.length.toLocaleString()} members matching the current search and filters to the selection; people ticked elsewhere stay ticked`,
+                deselectShownTitle:
+                  'Untick the members matching the current search and filters; people ticked elsewhere stay ticked',
+              }}
             >
-              Select all
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="clipboard"
-              onClick={() => setCopyOpen(true)}
-              disabled={sorted.length === 0}
-              title="Copy the listed members as names or emails"
-            >
-              Copy members
-            </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="clipboard"
+                onClick={() => setCopyOpen(true)}
+                disabled={sorted.length === 0}
+                title="Copy the listed members as names or emails"
+              >
+                Copy members
+              </Button>
+            </ListSelectionControls>
           </div>
+
+          {/* Only ever a refusal — see `handleSelectShown`. */}
+          {selectionNotice && (
+            <AlertMessage
+              message={{ text: selectionNotice, type: 'danger' }}
+              onDismiss={() => setSelectionNotice(null)}
+            />
+          )}
         </div>
 
-        {/* Only ever a refusal — see `handleSelectAll`. */}
-        {selectionNotice && (
-          <AlertMessage
-            message={{ text: selectionNotice, type: 'danger' }}
-            onDismiss={() => setSelectionNotice(null)}
-          />
-        )}
-      </div>
+        <MemberFilterDrawer
+          id={drawerId}
+          open={drawerOpen}
+          memberFilters={memberFilters}
+          memberSource={memberSource}
+          sourceDetail={sourceDetail}
+          statusRows={statusRows}
+          mfaResults={mfaResults}
+          factorLabels={factorLabels}
+          memberCount={members.length}
+          scanStatus={scanStatus}
+          onRunScanClick={handleScanClick}
+          sortBy={sortBy}
+          sortDesc={sortDesc}
+          onToggleSort={toggleSort}
+          attributes={attributes}
+          filteredDimensions={filteredDimensions}
+          onSelectAttribute={setDetailKey}
+          onOpenInsights={onOpenInsights}
+        />
 
-      <MemberFilterDrawer
-        id={drawerId}
-        open={drawerOpen}
-        memberFilters={memberFilters}
-        memberSource={memberSource}
-        sourceDetail={sourceDetail}
-        statusRows={statusRows}
-        mfaResults={mfaResults}
-        factorLabels={factorLabels}
-        memberCount={members.length}
-        scanStatus={scanStatus}
-        onRunScanClick={handleScanClick}
-        sortBy={sortBy}
-        sortDesc={sortDesc}
-        onToggleSort={toggleSort}
-        attributes={attributes}
-        filteredDimensions={filteredDimensions}
-        onSelectAttribute={setDetailKey}
-        onOpenInsights={onOpenInsights}
-      />
+        <MemberList
+          members={sorted}
+          loading={isReloading}
+          mfaResults={mfaResults}
+          mfaScanned={mfaScanned}
+          visibleCount={visibleCount}
+          onLoadMore={loadMore}
+          oktaOrigin={oktaOrigin}
+          onRemoveMember={onRemoveMember}
+          memberSourceIndex={memberSource?.index}
+          proofs={proofs}
+          selectedIds={selection.selectedIds}
+          onToggleSelect={selection.toggleSelect}
+        />
 
-      <MemberList
-        members={sorted}
-        loading={isReloading}
-        mfaResults={mfaResults}
-        mfaScanned={mfaScanned}
-        visibleCount={visibleCount}
-        onLoadMore={loadMore}
-        oktaOrigin={oktaOrigin}
-        onRemoveMember={onRemoveMember}
-        memberSourceIndex={memberSource?.index}
-        proofs={proofs}
-        selectedIds={selection.selectedIds}
-        onToggleSelect={selection.toggleSelect}
-      />
-
-      {/* The value reveal, opened from the drawer's attribute rows. Mounted out
+        {/* The value reveal, opened from the drawer's attribute rows. Mounted out
           here for the same reason the scan gate is: a modal must not live inside
           the region that can collapse under it. */}
-      <BreakdownDetailsModal
-        isOpen={detailKey !== null}
-        onClose={() => setDetailKey(null)}
-        title={detailKey ? dimensionTitle(detailKey) : ''}
-        rows={detailRows}
-        activeValues={detailActiveValues}
-        onRowClick={(row) => detailKey && memberFilters.toggleRow(detailKey, row)}
-      />
+        <BreakdownDetailsModal
+          isOpen={detailKey !== null}
+          onClose={() => setDetailKey(null)}
+          title={detailKey ? dimensionTitle(detailKey) : ''}
+          rows={detailRows}
+          activeValues={detailActiveValues}
+          onRowClick={(row) => detailKey && memberFilters.toggleRow(detailKey, row)}
+        />
 
-      {/* Copy members (name / email / username) modal */}
-      <CopyMembersModal isOpen={copyOpen} onClose={() => setCopyOpen(false)} members={sorted} />
+        {/* Copy members (name / email / username) modal */}
+        <CopyMembersModal isOpen={copyOpen} onClose={() => setCopyOpen(false)} members={sorted} />
 
-      {/* MFA scan confirmation gate for large groups. Triggered from inside the
+        {/* MFA scan confirmation gate for large groups. Triggered from inside the
           drawer, but mounted out here so it is not clipped by the collapsing
           region — and so closing the drawer cannot strand an open dialog. */}
-      <Modal
-        isOpen={scanStatus === 'confirming'}
-        onClose={onCancelConfirm}
-        title="Run MFA scan?"
-        footer={
-          <>
-            <Button variant="secondary" onClick={onCancelConfirm}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={onRunScan}>
-              Scan anyway
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-neutral-600">
-          This group has <strong>{members.length.toLocaleString()}</strong> members. Scanning makes
-          roughly <strong>{members.length.toLocaleString()}</strong> API calls (one per member) and
-          may take a while on large groups. Results are cached until you reload the panel.
-        </p>
-      </Modal>
-    </div>
+        <Modal
+          isOpen={scanStatus === 'confirming'}
+          onClose={onCancelConfirm}
+          title="Run MFA scan?"
+          footer={
+            <>
+              <Button variant="secondary" onClick={onCancelConfirm}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={onRunScan}>
+                Scan anyway
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-neutral-600">
+            This group has <strong>{members.length.toLocaleString()}</strong> members. Scanning
+            makes roughly <strong>{members.length.toLocaleString()}</strong> API calls (one per
+            member) and may take a while on large groups. Results are cached until you reload the
+            panel.
+          </p>
+        </Modal>
+      </div>
+    </SelectModeScope>
   );
 };
 

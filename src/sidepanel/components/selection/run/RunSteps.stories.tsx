@@ -32,9 +32,9 @@ type Story = StoryObj<typeof meta>;
 export const InProgress: Story = {
   args: {
     steps: [
-      { id: 'pause', label: 'Paused 0prFAKE0000000000002', status: 'done' },
+      { id: 'pause', label: 'Deactivated 0prFAKE0000000000002', status: 'done' },
       { id: 'save', label: 'Saving 3 target groups…', status: 'active' },
-      { id: 'resume', label: 'Resume — starts after the save', status: 'waiting' },
+      { id: 'resume', label: 'Activate — starts after the save', status: 'waiting' },
     ],
   },
 };
@@ -43,9 +43,9 @@ export const InProgress: Story = {
 export const EveryStatus: Story = {
   args: {
     steps: [
-      { id: 'pause', label: 'Paused 0prFAKE0000000000002', status: 'done' },
+      { id: 'pause', label: 'Deactivated 0prFAKE0000000000002', status: 'done' },
       { id: 'save', label: 'Saved 3 target groups', status: 'done' },
-      { id: 'resume', label: 'Resume 0prFAKE0000000000002', status: 'unknown' },
+      { id: 'resume', label: 'Activate 0prFAKE0000000000002', status: 'unknown' },
       { id: 'retire', label: 'Retire 0prFAKE0000000000003', status: 'rejected' },
       { id: 'tidy', label: 'Delete 0prFAKE0000000000003', status: 'waiting' },
     ],
@@ -53,7 +53,7 @@ export const EveryStatus: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const steps = canvas.getAllByRole('listitem');
-    await expect(steps[2]).toHaveTextContent('Not confirmed: Resume 0prFAKE0000000000002');
+    await expect(steps[2]).toHaveTextContent('Not confirmed: Activate 0prFAKE0000000000002');
     await expect(steps[3]).toHaveTextContent('Rejected: Retire 0prFAKE0000000000003');
     await expect(steps[4]).toHaveTextContent('Waiting: Delete 0prFAKE0000000000003');
   },

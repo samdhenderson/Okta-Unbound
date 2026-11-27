@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/components/selection/run/VerbRunner
- * @description The one surface every basket verb runs through: measure,
- * confirm, run, report.
+ * @description The one surface every write runs through: measure, confirm,
+ * run, outcome.
  *
  * A `Modal` rather than a pushed rung, because a run is a decision with a
  * consequence and the reader should come back to exactly the pane they left
@@ -13,41 +13,41 @@
  *
  * For a `write` verb the body is the preflight's own `lines` — per-group facts
  * something actually counted — and its structured `sections`, above the exact
- * cost of the run those facts authorise. A verb with no preflight (a report, a converter) states the cost it
- * derived from the basket and nothing else, because that is all it knows.
+ * cost of the run those facts authorise. A verb with no preflight (a report, a
+ * converter) states the cost it derived from the basket and nothing else.
  *
- * ## A verb that needs an answer asks for it as data
+ * ## A failed measurement blocks the write
  *
- * `prepareFields` returns {@link VerbField}s and this renders them with the
- * shared controls — never a hand-rolled input, and never a form built into a
- * verb. The confirm is withheld until every required field is answered, so a
- * verb never has to re-validate its own inputs.
+ * When the preflight (or the inputs before it) cannot be read, the confirm is
+ * withheld, the error is stated, and **Retry** asks for the read again. The
+ * write is never one click away from an unmeasured confirm.
  *
- * ## Tone and reversal are the verb's to declare
+ * ## Tone and reversal follow from the type
  *
- * A `write` confirms in `danger` and says it cannot be undone from here, which
- * is true of the bulk membership writes. A write the results *can* reverse
- * declares `confirmTone: 'primary'` and its own `reversal` sentence, so the
- * confirm never dresses a reversible change as an irreversible one — and the
- * results offer that reversal as a declared follow-up, never a control with
- * nothing behind it.
+ * A `write` verb declares what its write does and which History entry it
+ * records (`write`). The confirm control's tone and the one reversibility
+ * sentence follow from that pair (`selection/verbs/writeConfirm`), from the same
+ * table History reads. No verb chooses its own colour or writes its own "cannot
+ * be undone".
  *
- * ## Closing mid-run does not cancel the run
+ * ## Running: minimise, never discard
  *
- * Escape during `measuring` or `running` closes the dialog; the operation keeps
- * going and stays visible in the `ActivityBar`, which is the panel's one
- * cancel control. The body says so rather than letting the reader infer that
- * dismissing a dialog undoes what it started.
+ * The running dialog offers **Run in background**, and Escape, the overlay and
+ * × do the same: the run goes on, and the activity bar carries it with **Open**.
+ * **Stop run** asks the bar's one stop question, and is withheld when no bar is
+ * mounted to ask it. The outcome waits in the bar until it is opened or
+ * dismissed.
  */
 import React from 'react';
 import { Button, LoadingSpinner, Modal } from '../../shared';
 import ComposeField from './ComposeField';
 import PreflightSections from './PreflightSections';
 import RunSteps from './RunSteps';
+import { RunOutcomeActions, RunOutcomeBody } from './RunOutcome';
+import { requestStop, useCanRequestStop } from './runDock';
 import { costSentence } from '../../../selection/verbs/costSentence';
-import { downloadCSV, generateCSV, sanitizeFilename } from '../../../../shared/utils/csvUtils';
+import { verbConfirmTone, verbReversal } from '../../../selection/verbs/writeConfirm';
 import type { VerbRun } from './useVerbRun';
-import type { VerbDetail } from '../../../selection/verbs/types';
 import type { SelectionBasket } from '../../../selection/selectionStore';
 
 /** Props for {@link VerbRunner}. */
@@ -62,61 +62,49 @@ export interface VerbRunnerProps {
   basket: SelectionBasket;
 }
 
-/** Turn a run's detail table into a CSV and hand it to the browser. */
-function download(detail: VerbDetail): void {
-  const csv = generateCSV(
-    [...detail.headers],
-    detail.rows.map((row) => [...row]),
-  );
-  downloadCSV(csv, `${sanitizeFilename(detail.filenameStem)}.csv`);
+/** The dialog title for each stage. */
+function titleOf(run: VerbRun): string {
+  const { stage, error, failedAt, verb } = run;
+  if (stage === 'results') {
+    if (failedAt === 'measuring' || failedAt === 'preparing') return 'Could not measure';
+    return error ? 'The run stopped' : 'What happened';
+  }
+  if (stage === 'preparing') return 'Loading the options';
+  if (stage === 'measuring') return 'Measuring first';
+  if (stage === 'running') {
+    return verb ? `${run.preflight?.confirm?.label ?? verb.label}: running` : 'Running';
+  }
+  return run.preflight?.confirm?.title ?? verb?.title ?? '';
 }
 
 /**
- * The run surface for whichever verb is in flight. Renders nothing while idle.
+ * The run surface for whichever verb is in flight. Renders nothing while idle,
+ * and a closed dialog while minimised.
  *
  * @param props - See {@link VerbRunnerProps}.
  */
 const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
-  const { verb, stage, preflight, progress, steps, outcome, error, confirm, close } = run;
+  const canStop = useCanRequestStop();
+  const { verb, stage, preflight, progress, steps, outcome, error, failedAt } = run;
+  const { confirm, close, retry, minimise, start } = run;
   const { fields, values, setValue, isComposed, isRefreshing, submitFields } = run;
   if (!verb || stage === 'idle') return null;
 
-  const isWorking = stage === 'preparing' || stage === 'measuring' || stage === 'running';
+  const isReading = stage === 'preparing' || stage === 'measuring';
+  const readFailed = stage === 'results' && (failedAt === 'preparing' || failedAt === 'measuring');
   const refusal = preflight?.refusal;
-  const detail: VerbDetail | undefined = outcome?.detail;
   const cost = preflight?.cost ?? verb.cost(basket);
-  const confirmTone = verb.confirmTone ?? (verb.path === 'write' ? 'danger' : 'primary');
-  // Never "you can undo this" by default: the bulk membership writes are
-  // declared un-undoable in `hooks/useUndoAction`, with reasons. A verb that
-  // can be reversed says so itself.
-  const reversal =
-    verb.reversal ??
-    (verb.path === 'write'
-      ? 'This cannot be undone from here. Putting the members back is a new run with its own cost and confirmation.'
-      : undefined);
-  const followUps = (!error && outcome?.followUps) || [];
-  const followUpLeads = followUps.some((followUp) => followUp.tone === 'primary');
-
-  const title =
-    stage === 'results'
-      ? error
-        ? 'The run stopped'
-        : 'What happened'
-      : stage === 'preparing'
-        ? 'Loading the options'
-        : stage === 'measuring'
-          ? 'Measuring first'
-          : stage === 'running'
-            ? 'Running'
-            : verb.title;
+  const confirmTone = verbConfirmTone(verb);
+  // Withheld rather than guessed for a write that declares nothing.
+  const reversal = verbReversal(verb);
 
   return (
     // A spread needs room to be read; a two-control form does not. The size
     // follows what the verb asked to render rather than being fixed here.
     <Modal
-      isOpen
+      isOpen={!run.minimised}
       onClose={close}
-      title={title}
+      title={titleOf(run)}
       size={fields.some((field) => field.optionLayout === 'list') ? 'md' : 'sm'}
     >
       {stage === 'preparing' && (
@@ -141,9 +129,7 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
           ))}
 
           {/* One answer can decide what the next question is, and while that is
-              being worked out the form below it is not yet the real form. It is
-              said, rather than left to a control that silently changes under the
-              reader. */}
+              being worked out the form below it is not yet the real form. */}
           {isRefreshing && (
             <div className="flex items-center gap-(--sp-inline)">
               <LoadingSpinner size="sm" className="shrink-0" />
@@ -186,8 +172,7 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
 
           {/* A run refused before anything was measured has no cost to quote:
               it is not a run that would be expensive, it is one that is not
-              happening. A refusal that *did* measure — the write and capture
-              caps — still states what it priced. */}
+              happening. */}
           {!(refusal && preflight?.items === 0 && cost.requests === 0 && cost.writes === 0) && (
             <p className="text-sm text-neutral-700">{costSentence(cost)}</p>
           )}
@@ -204,47 +189,35 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
         </div>
       )}
 
-      {stage === 'running' && steps.length > 0 && (
+      {stage === 'running' && (
         <div className="space-y-(--sp-field)">
-          <RunSteps steps={steps} />
-          {progress && <p className="text-xs text-neutral-600">{progress}</p>}
+          {steps.length > 0 ? (
+            <RunSteps steps={steps} />
+          ) : (
+            <div className="flex items-start gap-(--sp-field)">
+              <LoadingSpinner size="sm" className="mt-0.5 shrink-0" />
+              <p className="text-sm text-neutral-700">{progress || 'Sending to Okta…'}</p>
+            </div>
+          )}
+          {steps.length > 0 && progress && <p className="text-xs text-neutral-600">{progress}</p>}
           <p className="text-xs text-neutral-600">
-            Closing this does not stop the run. It stays visible in the activity bar, which is where
-            it can be cancelled.
+            Run in background keeps it going. The outcome waits in the activity bar until you open
+            it.
           </p>
         </div>
       )}
 
-      {stage === 'running' && steps.length === 0 && (
-        <div className="flex items-start gap-(--sp-field)">
-          <LoadingSpinner size="sm" className="mt-0.5 shrink-0" />
-          <div className="space-y-(--sp-inline)">
-            <p className="text-sm text-neutral-700">
-              Closing this does not stop the run. It stays visible in the activity bar, which is
-              where it can be cancelled.
-            </p>
-            {progress && <p className="text-xs text-neutral-600">{progress}</p>}
-          </div>
+      {readFailed && (
+        <div className="space-y-(--sp-inline)">
+          <p className="text-sm text-danger-text">{error}</p>
+          <p className="text-sm text-neutral-700">
+            Nothing has been changed. The write is withheld until what it would change can be
+            measured.
+          </p>
         </div>
       )}
 
-      {stage === 'results' && (
-        <div className="space-y-(--sp-inline)">
-          <p className="text-sm text-neutral-700">{error ?? outcome?.summary}</p>
-          {!error && outcome?.lines && outcome.lines.length > 0 && (
-            <ul className="list-disc space-y-(--sp-inline) pl-(--sp-field) text-sm text-neutral-700">
-              {outcome.lines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          )}
-          {detail && (
-            <p className="text-xs text-neutral-600">
-              {detail.rows.length.toLocaleString()} rows are available as a CSV.
-            </p>
-          )}
-        </div>
-      )}
+      {stage === 'results' && !readFailed && <RunOutcomeBody outcome={outcome} error={error} />}
 
       <div className="mt-(--sp-rung) flex flex-wrap justify-end gap-(--sp-field)">
         {stage === 'compose' && (
@@ -271,47 +244,45 @@ const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
                 is omitted, never shipped disabled (`docs/claims.md`). */}
             {!refusal && (preflight?.items ?? 1) > 0 && (
               <Button variant={confirmTone} size="sm" onClick={confirm}>
-                {verb.label}
+                {preflight?.confirm?.label ?? verb.label}
               </Button>
             )}
           </>
         )}
 
-        {isWorking && (
+        {/* Nothing has been sent while reading: closing simply stops waiting. */}
+        {isReading && (
           <Button variant="secondary" size="sm" onClick={close}>
-            Close
+            Cancel
           </Button>
         )}
 
-        {stage === 'results' && (
+        {stage === 'running' && (
           <>
-            {detail && (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="download"
-                onClick={() => download(detail)}
-              >
-                Download CSV
+            {canStop && (
+              <Button variant="secondary" size="sm" onClick={requestStop}>
+                Stop run
               </Button>
             )}
-            {followUps.map((followUp) => (
-              <Button
-                key={followUp.id}
-                variant={followUp.tone}
-                size="sm"
-                icon={followUp.icon}
-                onClick={followUp.run}
-              >
-                {followUp.label}
-              </Button>
-            ))}
-            {/* One primary per strip: a follow-up the results are asking for
-                outranks Close. */}
-            <Button variant={followUpLeads ? 'secondary' : 'primary'} size="sm" onClick={close}>
-              Close
+            <Button variant="primary" size="sm" onClick={minimise}>
+              Run in background
             </Button>
           </>
+        )}
+
+        {readFailed && (
+          <>
+            <Button variant="secondary" size="sm" onClick={close}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" icon="refresh" onClick={retry}>
+              Retry
+            </Button>
+          </>
+        )}
+
+        {stage === 'results' && !readFailed && (
+          <RunOutcomeActions outcome={outcome} error={error} onStart={start} onClose={close} />
         )}
       </div>
     </Modal>

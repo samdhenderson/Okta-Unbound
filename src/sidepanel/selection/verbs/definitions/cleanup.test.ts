@@ -13,7 +13,8 @@ import { describe, it, expect, vi } from 'vitest';
 import removeInactiveMembers from './cleanup';
 import type { VerbContext } from '../types';
 import type { SelectionBasket, SelectionRef } from '../../selectionStore';
-import type { BulkOperation, BulkOperationResult } from '../../../../shared/types';
+import type { OktaUser } from '../../../../shared/types';
+import { sequentialRunOperation } from '../../../../test/factories/coreApi';
 
 /**
  * The verb's preflight, proved present once rather than asserted at each call —
@@ -65,7 +66,7 @@ function contextOf(
       };
     }),
     getAllGroupMembers: vi.fn(async (groupId: string) => membersByGroup[groupId] ?? []),
-    executeBulkOperation: vi.fn(async () => [] as BulkOperationResult[]),
+    removeUserFromGroup: vi.fn(async () => ({ success: true, status: 204 })),
     ...overrides,
   } as unknown as VerbContext['api'];
 
@@ -110,13 +111,10 @@ describe('preflight', () => {
     const preflight = await measure(context);
 
     expect(preflight.items).toBe(3);
-    // Two group reads plus three removals, and the bulk runner re-walks each
-    // group — quoting only the DELETEs would understate the run.
-    expect(preflight.cost).toEqual({
-      requests: 5,
-      walks: [{ count: 2, kind: 'membership' }],
-      writes: 3,
-    });
+    // Three removals, and nothing else: the run deletes exactly the members this
+    // walk counted rather than walking each group again, so the DELETEs are the
+    // whole cost. (Was 5 requests and 2 walks while the run re-walked.)
+    expect(preflight.cost).toEqual({ requests: 3, writes: 3 });
   });
 
   it('states every group that contributes a removal, and omits the ones that do not', async () => {
@@ -128,8 +126,10 @@ describe('preflight', () => {
     const preflight = await measure(context);
 
     expect(preflight.lines).toHaveLength(1);
+    // Retargeted: same fact, plain-language copy (no internal words, the entity's
+    // name never restyled by a dash joiner).
     expect(preflight.lines[0]).toBe(
-      'Payments — 1 of 2 members are deactivated, suspended or locked out',
+      'Payments: 1 of 2 members is deactivated, suspended or locked out.',
     );
   });
 
@@ -167,63 +167,95 @@ describe('run', () => {
     await expect(removeInactiveMembers.run(context)).rejects.toThrow(/without its preflight/);
   });
 
-  it('spends the bulk runner only on the groups that have something to remove', async () => {
-    const executeBulkOperation = vi.fn(async (operation: BulkOperation) =>
-      operation.targetGroups.map<BulkOperationResult>((groupId) => ({
-        groupId,
-        groupName: groupId,
-        status: 'success',
-        itemsProcessed: 2,
-      })),
+  // Retargeted from `executeBulkOperation` to the per-member run the verb now
+  // performs: same cases, the member as the unit rather than the group.
+  const user = (id: string, status: string) =>
+    ({
+      id,
+      status,
+      profile: {
+        login: `${id}@example.com`,
+        email: `${id}@example.com`,
+        firstName: 'Ash',
+        lastName: id,
+      },
+    }) as unknown as OktaUser;
+
+  it('removes only the members it counted, in the groups that hold them', async () => {
+    const context = contextOf(
+      basketOf(['A', 'B']),
+      {},
+      { runOperation: sequentialRunOperation() as never },
     );
-    const context = contextOf(basketOf(['A', 'B']), {}, { executeBulkOperation });
 
     const outcome = await removeInactiveMembers.run(context, {
-      cost: { requests: 0, writes: 2 },
+      cost: { requests: 2, writes: 2 },
       items: 2,
       lines: [],
       payload: {
         findings: [
-          { id: '00g0', name: 'A', inactive: 2, total: 9 },
-          { id: '00g1', name: 'B', inactive: 0, total: 4 },
+          {
+            id: '00g0',
+            name: 'A',
+            inactive: 2,
+            total: 9,
+            members: [user('00u1', 'DEPROVISIONED'), user('00u2', 'SUSPENDED')],
+          },
+          { id: '00g1', name: 'B', inactive: 0, total: 4, members: [] },
         ],
       },
     });
 
-    expect(executeBulkOperation.mock.calls[0]?.[0].targetGroups).toEqual(['00g0']);
+    const calls = vi.mocked(context.api.removeUserFromGroup).mock.calls;
+    expect(calls.map((call) => [call[0], call[2].id])).toEqual([
+      ['00g0', '00u1'],
+      ['00g0', '00u2'],
+    ]);
     expect(outcome.status).toBe('done');
-    expect(outcome.summary).toBe('Removed 2 members from 1 group.');
+    expect(outcome.summary).toBe('Removed 2 memberships.');
   });
 
-  it('reports a failed group as partly done, and says it kept every member', async () => {
-    const executeBulkOperation = vi.fn(async () => [
-      { groupId: '00g0', groupName: 'A', status: 'success' as const, itemsProcessed: 3 },
-      {
-        groupId: '00g1',
-        groupName: 'B',
-        status: 'failed' as const,
-        itemsProcessed: 0,
-        errors: ['403'],
-      },
-    ]);
-    const context = contextOf(basketOf(['A', 'B']), {}, { executeBulkOperation });
+  it('reports a refused removal as partly done, by reason, with every member in the CSV', async () => {
+    const removeUserFromGroup = vi.fn(async (groupId: string) =>
+      groupId === '00g1'
+        ? { success: false, status: 403, error: 'Forbidden' }
+        : { success: true, status: 204 },
+    );
+    const context = contextOf(
+      basketOf(['A', 'B']),
+      {},
+      { runOperation: sequentialRunOperation() as never, removeUserFromGroup },
+    );
 
     const outcome = await removeInactiveMembers.run(context, {
-      cost: { requests: 0, writes: 4 },
+      cost: { requests: 4, writes: 4 },
       items: 4,
       lines: [],
       payload: {
         findings: [
-          { id: '00g0', name: 'A', inactive: 3, total: 9 },
-          { id: '00g1', name: 'B', inactive: 1, total: 4 },
+          {
+            id: '00g0',
+            name: 'A',
+            inactive: 3,
+            total: 9,
+            members: [
+              user('00u1', 'DEPROVISIONED'),
+              user('00u2', 'DEPROVISIONED'),
+              user('00u3', 'LOCKED_OUT'),
+            ],
+          },
+          { id: '00g1', name: 'B', inactive: 1, total: 4, members: [user('00u4', 'SUSPENDED')] },
         ],
       },
     });
 
     expect(outcome.status).toBe('partly-done');
-    expect(outcome.summary).toBe('Removed 3 members; 1 group failed and kept every member.');
-    // Every group is in the CSV, failures included — the detail is the record.
-    expect(outcome.detail?.rows).toHaveLength(2);
+    expect(outcome.summary).toBe('Removed 3 of 4 memberships.');
+    expect(outcome.misses?.map((miss) => [miss.target?.id, miss.reason])).toEqual([
+      ['00g1', 'forbidden'],
+    ]);
+    // Every member is in the CSV, failures included — the detail is the record.
+    expect(outcome.detail?.rows).toHaveLength(4);
     expect(outcome.detail?.headers).toHaveLength(outcome.detail?.rows[0]?.length ?? 0);
   });
 });

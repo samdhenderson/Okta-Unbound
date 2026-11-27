@@ -6,14 +6,43 @@
  * {@link useAddGroupMember} state machine, which owns all state.
  *
  * A failed *search* and a failed *add* render as two distinct inline alerts. The
- * search error rides `SearchDropdown`'s own `error` slot because it belongs to
- * the field; the add error sits below the picker because it describes the
- * pending action.
+ * search failure rides `SearchDropdown`'s own `failure` slot because it belongs
+ * to the field; the add failure sits below the picker because it describes the
+ * pending action. Both are reason codes (`shared/readFailure`) rendered as fixed
+ * sentences — Okta's own error text never reaches this dialog.
+ *
+ * **Paste a list** is the dialog's second mode, offered when the rung passes
+ * {@link AddGroupMemberModalProps.paste}: the shared `BulkTargetList` — pasted
+ * logins looked up at one request each, misses offered a separately priced
+ * search by email, every unresolved entry flagged. Its footer moves through the
+ * list's phases: *Look up* (with the exact request count), then *Edit list* and
+ * *Add N people*. Adding closes this dialog and opens the house run flow, whose
+ * confirm measures before it writes. The mode resets to *Search* on close, and
+ * the pasted text is dropped with it — nothing is kept.
  */
-import React from 'react';
-import { AlertMessage, Button, Modal, SearchDropdown } from '../../shared';
+import React, { useState } from 'react';
+import { AlertMessage, BulkTargetList, Button, Modal, SearchDropdown, Tabs } from '../../shared';
+import { readFailureText } from '../../shared/readFailureText';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import type { OktaUser } from '../../../../shared/types';
+import { pluralize } from '../../../../shared/utils/plural';
 import { userDisplayName } from '../../../../shared/utils/userDisplay';
+import type { BulkTargetList as BulkTargetListState } from '../../../hooks/useBulkTargetList';
+
+/** The paste mode's state and what *Add* does with the resolved people. */
+export interface AddGroupMemberPaste {
+  /** The paste, from `useBulkTargetList`. */
+  list: BulkTargetListState;
+  /** Close this dialog and open the add's run flow over `list.users`. */
+  onAdd: () => void;
+}
+
+type Mode = 'search' | 'paste';
+
+const MODES = [
+  { key: 'search', label: 'Search' },
+  { key: 'paste', label: 'Paste a list' },
+];
 
 /** Props for {@link AddGroupMemberModal}. */
 interface AddGroupMemberModalProps {
@@ -29,8 +58,10 @@ interface AddGroupMemberModalProps {
   addResults: OktaUser[];
   /** True while a debounced user search is in flight (shows the inline spinner). */
   isSearchingToAdd: boolean;
-  /** Error message from the debounced search, if any. */
-  addSearchError?: string | null;
+  /** Why the debounced search failed, as a reason code; `null`/omitted when it has not. */
+  addSearchFailure?: ReadFailure | null;
+  /** Re-runs the search; offered as Retry when a retry can change the answer. */
+  onRetrySearch?: () => void;
   /** The chosen user, or null when none is selected yet. */
   selectedUser: OktaUser | null;
   /** Choose a user from the dropdown. */
@@ -44,12 +75,18 @@ interface AddGroupMemberModalProps {
   /** Confirm the add of the selected user. */
   onConfirm: () => void;
   /**
-   * Error from a failed add attempt (the mutation, not the search) — distinct
-   * from {@link AddGroupMemberModalProps.addSearchError}, which reports a
-   * failed type-ahead. `null`/omitted when the last attempt succeeded or none
-   * has run yet.
+   * Why a failed add attempt failed (the mutation, not the search) — distinct
+   * from {@link AddGroupMemberModalProps.addSearchFailure}, which reports a
+   * failed type-ahead. A reason code, rendered as its fixed sentence: Okta's own
+   * error text never reaches this dialog. `null`/omitted when the last attempt
+   * succeeded or none has run yet.
    */
-  addMemberError?: string | null;
+  addMemberFailure?: ReadFailure | null;
+  /**
+   * The paste mode. Omitted, the dialog is the one-person search alone — never a
+   * paste tab with nothing behind it.
+   */
+  paste?: AddGroupMemberPaste;
 }
 
 /**
@@ -76,59 +113,145 @@ const AddGroupMemberModal: React.FC<AddGroupMemberModalProps> = ({
   onAddQueryChange,
   addResults,
   isSearchingToAdd,
-  addSearchError,
+  addSearchFailure,
+  onRetrySearch,
   selectedUser,
   onSelectUser,
   onClearSelectedUser,
   isAddingMember,
   onClose,
   onConfirm,
-  addMemberError,
+  addMemberFailure,
+  paste,
 }) => {
+  const [mode, setMode] = useState<Mode>('search');
+  // Back to Search whenever the dialog closes, so the next open starts where
+  // the one-person add always has. Derived during render, not in an effect.
+  if (!isOpen && mode !== 'search') setMode('search');
+  const pasting = paste !== undefined && mode === 'paste';
+  const name = groupName || 'Group';
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Add member to ${groupName || 'Group'}`}
+      title={pasting ? `Add members to ${name}` : `Add member to ${name}`}
       size="md"
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onConfirm}
-            disabled={!selectedUser || isAddingMember}
-            loading={isAddingMember}
-          >
-            Add member
-          </Button>
+          {pasting && paste ? (
+            <PasteFooter paste={paste} onClose={onClose} />
+          ) : (
+            <>
+              <Button variant="secondary" size="sm" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={onConfirm}
+                disabled={!selectedUser || isAddingMember}
+                loading={isAddingMember}
+              >
+                Add member
+              </Button>
+            </>
+          )}
         </div>
       }
     >
       <div className="space-y-4">
-        <SearchDropdown<OktaUser>
-          label="Search for a user"
-          placeholder="Search users..."
-          query={addQuery}
-          onQueryChange={onAddQueryChange}
-          isSearching={isSearchingToAdd}
-          results={addResults}
-          showDropdown={addResults.length > 0}
-          onSelect={onSelectUser}
-          getKey={(user) => user.id}
-          renderResult={userRow}
-          selectedItem={selectedUser}
-          renderSelected={userRow}
-          onClear={onClearSelectedUser}
-          error={addSearchError}
-        />
+        {paste && <Tabs tabs={MODES} activeKey={mode} onChange={(key) => setMode(key as Mode)} />}
+        {pasting && paste ? (
+          <BulkTargetList list={paste.list} />
+        ) : (
+          <SearchDropdown<OktaUser>
+            label="Search for a user"
+            placeholder="Search users..."
+            query={addQuery}
+            onQueryChange={onAddQueryChange}
+            isSearching={isSearchingToAdd}
+            results={addResults}
+            showDropdown={addResults.length > 0}
+            onSelect={onSelectUser}
+            getKey={(user) => user.id}
+            renderResult={userRow}
+            selectedItem={selectedUser}
+            renderSelected={userRow}
+            onClear={onClearSelectedUser}
+            failure={addSearchFailure}
+            onRetry={onRetrySearch}
+          />
+        )}
 
-        {addMemberError && <AlertMessage message={{ text: addMemberError, type: 'danger' }} />}
+        {!pasting && addMemberFailure && (
+          <AlertMessage
+            message={{
+              text: 'Okta did not confirm the add.',
+              detail: readFailureText(addMemberFailure),
+              type: 'danger',
+            }}
+          />
+        )}
       </div>
     </Modal>
+  );
+};
+
+/**
+ * The paste mode's footer, by phase: *Look up* quoting its request count, then
+ * *Edit list* and *Add N people*. An add with nobody to add is omitted, not
+ * disabled.
+ */
+const PasteFooter: React.FC<{ paste: AddGroupMemberPaste; onClose: () => void }> = ({
+  paste,
+  onClose,
+}) => {
+  const { list } = paste;
+  if (list.phase === 'edit') {
+    const nothing = list.loginCost === 0 || list.overCap;
+    return (
+      <>
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => void list.lookUp()}
+          disabled={nothing}
+          title={
+            nothing
+              ? undefined
+              : `Looks up ${pluralize(list.loginCost, 'login')}: ${pluralize(list.loginCost, 'request')}, writes nothing`
+          }
+        >
+          Look up
+        </Button>
+      </>
+    );
+  }
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={list.edit}
+        disabled={list.phase === 'looking-up'}
+      >
+        Edit list
+      </Button>
+      {list.phase === 'resolved' && list.users.length > 0 && (
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={paste.onAdd}
+          title={`Opens the add confirm, which checks the ${pluralize(list.users.length, { one: 'person', other: 'people' })} again — ${pluralize(list.users.length, 'request')} — before anything is written`}
+        >
+          Add {pluralize(list.users.length, { one: 'person', other: 'people' })}
+        </Button>
+      )}
+    </>
   );
 };
 

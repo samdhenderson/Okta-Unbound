@@ -4,7 +4,7 @@
  * component-local state.
  *
  * Every list in this panel already draws its rows against the same small
- * contract — a set of selected ids, a toggle, a replace, a clear — which
+ * contract — a set of selected ids, a toggle, an add, a remove — which
  * {@link module:sidepanel/hooks/useEntitySelection} has served with `useState`.
  * This is the same contract answered by
  * {@link module:sidepanel/selection/selectionStore}, so converting a rung is one
@@ -19,12 +19,20 @@
  * including ones ticked somewhere else. That is deliberate: a row must draw
  * itself ticked if the entity is in the basket, whatever surface put it there.
  *
- * ## The one place the contract had to widen
+ * ## Select all adds, Deselect removes, and both act on what is shown
  *
- * `replaceSelection` returns its {@link AddOutcome} rather than `void`. A
- * Select-all that crosses {@link SELECTION_LIMIT} adds **nothing** and changes
- * nothing — the replace is atomic, so a refusal leaves the partition exactly as
- * it was — and the rung is the only thing that can say so on screen. Swallowing that return would leave a reader looking at an unchanged
+ * `selectShown` **adds** the ids it is handed and `deselectShown` **removes**
+ * them; neither touches an entry it was not handed. A reader who ticked three
+ * people on the Users rung, then opened a group and pressed *Select all shown*,
+ * still has those three: the list's control is about the rows in front of them,
+ * and a Select-all that silently replaced the partition used to throw away a
+ * cohort assembled on another screen. The caller hands the filtered view's ids,
+ * so "shown" means the current search and filters.
+ *
+ * `selectShown` returns its {@link AddOutcome} rather than `void`. A Select-all
+ * that crosses {@link SELECTION_LIMIT} adds **nothing** and changes nothing — the
+ * add is all-or-nothing — and the rung is the only thing that can say so on
+ * screen. Swallowing that return would leave a reader looking at an unchanged
  * count with no explanation, which is the failure the all-or-nothing rule exists
  * to make visible.
  *
@@ -47,14 +55,17 @@ export interface RungSelection<T extends { id: string }> {
   /** Tick or untick one row. */
   toggleSelect: (id: string) => void;
   /**
-   * Replace this kind's whole partition — Select-all over a filtered view, or
-   * loading a saved set.
+   * Tick every id given — *Select all shown*. Additive: entries already held,
+   * including ones ticked on another screen, are kept.
    *
    * @returns What the basket did. A refusal adds nothing and must be reported.
    */
-  replaceSelection: (ids: string[]) => AddOutcome;
-  /** Empty this kind's partition, leaving other kinds alone. */
-  deselectAll: () => void;
+  selectShown: (ids: readonly string[]) => AddOutcome;
+  /**
+   * Untick every id given — *Deselect shown*. Entries of this kind that were not
+   * handed in, including ones ticked on another screen, are kept.
+   */
+  deselectShown: (ids: readonly string[]) => void;
 }
 
 /**
@@ -71,7 +82,7 @@ export function useRungSelection<T extends { id: string }>(
   entities: T[],
   nameOf: (entity: T) => string,
 ): RungSelection<T> {
-  const { basket, isPicked, toggle, remove, replaceKind, clearKind } = useSelection();
+  const { basket, isPicked, toggle, remove, addMany, removeMany } = useSelection();
 
   const selectedIds = useMemo(
     () => new Set(basket.picked.filter((ref) => ref.kind === kind).map((ref) => ref.id)),
@@ -102,26 +113,26 @@ export function useRungSelection<T extends { id: string }>(
     [entities, isPicked, kind, nameOf, remove, toggle],
   );
 
-  const replaceSelection = useCallback(
-    (ids: string[]) => {
+  const selectShown = useCallback(
+    (ids: readonly string[]) => {
       const wanted = new Set(ids);
-      // One atomic replace, never clear-then-add. Clearing first would mean a
-      // batch the cap refuses empties the partition on its way to reporting that
-      // it added nothing — a reader who pressed Select-all on too wide a filter
-      // would lose the cohort they had already assembled.
-      return replaceKind(
-        kind,
+      // Resolved against the full list for the display name, the same reason
+      // `toggleSelect` resolves: a row the caller cannot name was never shown.
+      return addMany(
         entities
           .filter((entity) => wanted.has(entity.id))
           .map((entity) => ({ kind, id: entity.id, name: nameOf(entity) })),
       );
     },
-    [entities, kind, nameOf, replaceKind],
+    [addMany, entities, kind, nameOf],
   );
 
-  const deselectAll = useCallback(() => {
-    clearKind(kind);
-  }, [clearKind, kind]);
+  const deselectShown = useCallback(
+    (ids: readonly string[]) => {
+      removeMany(kind, ids);
+    },
+    [kind, removeMany],
+  );
 
-  return { selectedIds, selectedEntities, toggleSelect, replaceSelection, deselectAll };
+  return { selectedIds, selectedEntities, toggleSelect, selectShown, deselectShown };
 }

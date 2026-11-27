@@ -2,15 +2,21 @@
  * Tests for the group-cleanup operations' member fetch: malformed member rows are
  * dropped leniently by `parseOktaList`, so they can never reach the removal loop
  * (where their missing profile fields would crash the undo/audit bookkeeping).
+ *
+ * Retargeted from `removeDeprovisioned` to the two halves that replaced it —
+ * `measureDeprovisioned` and `removeDeprovisionedMembers` — case by case.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { createGroupCleanupOperations } from './groupCleanup';
+import { logBulkRemoveAction, logFailedMembershipRun } from '../../../shared/undoManager';
 import type { CoreApi } from './core';
 import type { RequestResult } from '@/shared/scheduler/types';
 import { makeFakeCore } from '@/test/factories/coreApi';
 
 vi.mock('../../../shared/undoManager', () => ({
   logBulkRemoveAction: vi.fn().mockResolvedValue(undefined),
+  logFailedMembershipRun: vi.fn().mockResolvedValue(undefined),
+  newRunId: vi.fn(() => 'run_fake'),
 }));
 vi.mock('../../../shared/storage/auditStore', () => ({
   auditStore: { logOperation: vi.fn().mockResolvedValue(undefined) },
@@ -66,7 +72,7 @@ const deprovisionedMember = {
   },
 };
 
-describe('removeDeprovisioned boundary validation', () => {
+describe('deprovisioned removal boundary validation', () => {
   it('drops malformed member rows leniently so only validated members are removed', async () => {
     // DEPROVISIONED but missing the required `profile` — if this row survived
     // validation it would be selected for removal and crash the bookkeeping.
@@ -86,9 +92,20 @@ describe('removeDeprovisioned boundary validation', () => {
     });
     const core = makeCore({ makeApiRequest });
     const removeUserFromGroup = vi.fn().mockResolvedValue({ success: true });
-    const { removeDeprovisioned } = createGroupCleanupOperations(core, removeUserFromGroup);
+    const { measureDeprovisioned, removeDeprovisionedMembers } = createGroupCleanupOperations(
+      core,
+      removeUserFromGroup,
+    );
 
-    await removeDeprovisioned('00gFAKE1');
+    const measured = await measureDeprovisioned('00gFAKE1');
+    if (measured.kind !== 'measured') throw new Error('expected a measured group');
+    expect(measured.users.map((user) => user.id)).toEqual(['00uFAKE1']);
+    await removeDeprovisionedMembers(
+      '00gFAKE1',
+      measured.groupName,
+      measured.users,
+      measured.actor,
+    );
 
     // Only the validated deprovisioned member reached the removal loop.
     expect(removeUserFromGroup).toHaveBeenCalledTimes(1);
@@ -104,6 +121,32 @@ describe('removeDeprovisioned boundary validation', () => {
   });
 });
 
+describe('a deprovisioned removal in which nothing landed', () => {
+  it('still records a failed run under its run id, and no completed entry', async () => {
+    const core = makeCore();
+    const removeUserFromGroup = vi.fn().mockResolvedValue({ success: false, status: 500 });
+    const { removeDeprovisionedMembers } = createGroupCleanupOperations(core, removeUserFromGroup);
+    vi.mocked(logBulkRemoveAction).mockClear();
+    vi.mocked(logFailedMembershipRun).mockClear();
+
+    const result = await removeDeprovisionedMembers(
+      '00gFAKE1',
+      'Fake Group',
+      [deprovisionedMember] as never,
+      { kind: 'unavailable' } as never,
+    );
+
+    expect(result.runId).toBe('run_fake');
+    expect(logBulkRemoveAction).not.toHaveBeenCalled();
+    expect(logFailedMembershipRun).toHaveBeenCalledWith(
+      'remove',
+      [{ id: '00gFAKE1', name: 'Fake Group' }],
+      'run_fake',
+      'deprovisioned',
+    );
+  });
+});
+
 /**
  * An id is untrusted input (D-167): one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
@@ -115,9 +158,9 @@ describe('hostile ids reach the transport as one encoded segment (D-167)', () =>
       return { success: true, data: { type: 'OKTA_GROUP', profile: { name: 'G' } } };
     });
     const core = makeCore({ makeApiRequest });
-    const { removeDeprovisioned } = createGroupCleanupOperations(core, vi.fn());
+    const { measureDeprovisioned } = createGroupCleanupOperations(core, vi.fn());
 
-    await removeDeprovisioned('x/lifecycle/deactivate');
+    await measureDeprovisioned('x/lifecycle/deactivate');
 
     expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
       '/api/v1/groups/x%2Flifecycle%2Fdeactivate',

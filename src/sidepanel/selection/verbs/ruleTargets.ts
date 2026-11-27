@@ -216,8 +216,7 @@ export function editRuleTargetsVerb(draft: TargetEditDraft, host: RuleTargetVerb
     label: 'Save groups',
     title: 'Edit target groups',
     path: 'write',
-    confirmTone: 'primary',
-    reversal: 'You can undo this from the results, or later by editing the groups back.',
+    write: { effect: 'changes', records: 'UPDATE_RULE_TARGETS' },
     needs: ['rule'],
     cost: () => ({ requests: 1, writes: 0 }),
     preflight: (context) =>
@@ -317,8 +316,7 @@ export function undoRuleTargetsVerb(
     label: 'Undo edit',
     title: 'Undo the target-group edit',
     path: 'write',
-    confirmTone: 'primary',
-    reversal: 'The undo is an edit of its own, recorded in the history beside the first.',
+    write: { effect: 'changes', records: 'UPDATE_RULE_TARGETS' },
     needs: ['rule'],
     cost: () => ({ requests: 1, writes: 0 }),
     preflight: (context) =>

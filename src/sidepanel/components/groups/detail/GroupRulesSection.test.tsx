@@ -28,10 +28,10 @@ const rule = (
 const base = {
   assigningRules: [rule({ id: 'r1', name: 'All Engineers' })],
   assigningStatus: 'done' as const,
-  assigningError: null,
+  assigningFailure: null,
   referencingRules: [rule({ id: 'r2', name: 'Contractors gate', status: 'INACTIVE' })],
   referencingStatus: 'done' as const,
-  referencingError: null,
+  referencingFailure: null,
 };
 
 /** The list under a given sub-heading, so the two axes can be asserted apart. */
@@ -106,13 +106,50 @@ describe('GroupRulesSection', () => {
       <GroupRulesSection
         {...base}
         referencingStatus="error"
-        referencingError="Rules listing unavailable"
+        referencingFailure={{ code: 'transport' }}
         referencingRules={[]}
       />,
     );
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Rules listing unavailable');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The rules that reference this group did not load.',
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('The request did not reach Okta.');
     expect(screen.getByText('All Engineers')).toBeInTheDocument();
+  });
+
+  it('wires Retry to the failing axis’s own reload', async () => {
+    const onRetryAssigning = vi.fn();
+    const onRetryReferencing = vi.fn();
+    render(
+      <GroupRulesSection
+        {...base}
+        assigningStatus="error"
+        assigningFailure={{ code: 'server', status: 502 }}
+        assigningRules={[]}
+        onRetryAssigning={onRetryAssigning}
+        onRetryReferencing={onRetryReferencing}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryAssigning).toHaveBeenCalledTimes(1);
+    expect(onRetryReferencing).not.toHaveBeenCalled();
+  });
+
+  it('offers no Retry for a failure a retry cannot change', () => {
+    render(
+      <GroupRulesSection
+        {...base}
+        assigningStatus="error"
+        assigningFailure={{ code: 'forbidden' }}
+        assigningRules={[]}
+        onRetryAssigning={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Your admin role does not allow this.');
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
   /*
@@ -202,13 +239,15 @@ describe('GroupRulesSection', () => {
   it('adds no control alongside the inline condition', () => {
     render(<GroupRulesSection {...base} />);
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // The one control is the section's Select (how its rows are ticked), in the
+    // section header — nothing beside a condition.
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Select' })]);
   });
 
-  it("shows each rule's Okta status verbatim", () => {
+  it("shows each rule's status in the panel's one word for it", () => {
     render(<GroupRulesSection {...base} />);
-    expect(screen.getByText('ACTIVE')).toBeInTheDocument();
-    expect(screen.getByText('INACTIVE')).toBeInTheDocument();
+    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(screen.getByText('Inactive')).toBeInTheDocument();
   });
 
   /*

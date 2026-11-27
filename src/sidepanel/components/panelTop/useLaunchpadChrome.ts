@@ -74,7 +74,7 @@ export interface LaunchpadChrome {
   sessionKind: LaunchpadSessionKind;
   /** The head's session line. */
   sessionLine: string;
-  /** **Go to**: every section but Selection. */
+  /** **Go to**: every section, Selection included. */
   sections: ReadonlyArray<LaunchpadSection>;
   /** Eyebrow over the actions: the entity's name, or the section at its root. */
   actionsLabel: string;

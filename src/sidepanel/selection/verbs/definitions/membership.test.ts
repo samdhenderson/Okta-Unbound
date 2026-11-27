@@ -20,10 +20,15 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getUndoHistory } from '../../../../shared/undoManager';
+import { NOT_UNDOABLE_STATUS } from '../../../../shared/reversibility';
+import { keepOutcome } from '../../../components/selection/run/keepOutcome';
 import verbs, { addUsersToGroups, removeUsersFromGroups } from './membership';
 import type { VerbContext } from '../types';
+import { sequentialRunOperation } from '../../../../test/factories/coreApi';
+import { verbConfirmTone, verbReversal } from '../writeConfirm';
 import type { OktaUser } from '../../../../shared/types';
 import type { SelectionBasket, SelectionRef } from '../../selectionStore';
+import { groupMembersBasket } from '../../cohortBasket';
 
 /**
  * An in-memory `chrome.storage.local`, so the runs below write a real history
@@ -80,22 +85,11 @@ function member(id: string, embed?: { id: string; name: string }[] | 'absent'): 
   return row as unknown as OktaUser;
 }
 
-/** A `runOperation` that runs every task, the way the real one does for a clean batch. */
-function fakeRunOperation() {
-  return vi.fn(async (_name: string, items: unknown[], task: never) => {
-    const run = task as unknown as (item: unknown, index: number, planId?: string) => Promise<void>;
-    for (const [index, item] of items.entries()) await run(item, index, 'plan-1');
-    return {
-      results: [],
-      total: items.length,
-      completed: items.length,
-      failed: 0,
-      skipped: 0,
-      stoppedByError: false,
-      cancelled: false,
-    };
-  });
-}
+/**
+ * A `runOperation` that runs every task in order and reports each item's result,
+ * the way the real one does for a batch nobody stops.
+ */
+const fakeRunOperation = sequentialRunOperation;
 
 /** A context whose client answers from the fixtures given. */
 function contextOf(
@@ -164,7 +158,16 @@ describe('add-users-to-groups', () => {
 
     expect(preflight.items).toBe(6);
     expect(preflight.cost).toEqual({ requests: 6, writes: 6 });
-    expect(preflight.lines[0]).toBe('3 users × 2 groups — 6 memberships to write');
+    // Retargeted: same fact, plain-language copy (no internal words, the entity's
+    // name never restyled by a dash joiner).
+    expect(preflight.lines[0]).toBe(
+      'Adds 3 users to each of 2 groups: 6 memberships. Anyone already a member stays as they are.',
+    );
+    // Several groups: the confirm counts them, from the measurement.
+    expect(preflight.confirm).toEqual({
+      title: 'Add 6 memberships across 2 groups',
+      label: 'Add 6 memberships',
+    });
     expect(preflight.refusal).toBeUndefined();
   });
 
@@ -174,9 +177,9 @@ describe('add-users-to-groups', () => {
 
     // 1 × 2, not 2 × 2: the quote counts the writes the run can actually reach.
     expect(preflight.cost.writes).toBe(2);
-    expect(preflight.lines).toContain(
-      '1 ticked user no longer resolves to an Okta account, and is left out of this run',
-    );
+    // Retargeted: same fact, plain-language copy (no internal words, the entity's
+    // name never restyled by a dash joiner).
+    expect(preflight.lines).toContain('1 selected user no longer exists in Okta, so is left out.');
   });
 
   it('states a write count past the run cap rather than flinching from it', async () => {
@@ -198,11 +201,20 @@ describe('add-users-to-groups', () => {
     expect(preflight.cost.writes).toBe(0);
   });
 
+  // Retargeted: the sentence is the confirm's, derived from the entry the verb
+  // declares it records, and stated once — not repeated in the findings.
   it('never implies the addition can be undone', async () => {
     const basket = basketOf(['00u1'], ['00g1']);
     const preflight = await measureAdd(contextOf(basket, resolving(['00u1'])));
 
-    expect(preflight.lines.at(-1)).toContain('cannot be undone here');
+    expect(verbReversal(addUsersToGroups)).toMatch(/^Not undoable here\./);
+    expect(preflight.lines.join(' ')).not.toMatch(/undo/i);
+  });
+
+  it('confirms an add in primary and a removal in danger', () => {
+    expect(verbConfirmTone(addUsersToGroups)).toBe('primary');
+    expect(verbConfirmTone(removeUsersFromGroups)).toBe('danger');
+    expect(verbReversal(removeUsersFromGroups)).toMatch(/^Not undoable here\./);
   });
 
   it('writes one membership per pair and reports each in the detail', async () => {
@@ -261,14 +273,21 @@ describe('remove-users-from-groups', () => {
 
     const preflight = await measureRemove(context);
 
+    // Retargeted: same fact, plain-language copy (no internal words, the entity's
+    // name never restyled by a dash joiner).
     expect(preflight.lines[0]).toBe(
-      'Group 0 — 3 memberships to remove: 1 fed by a rule, 1 added manually, 1 with no source stated by Okta',
+      'From Group 0: 3 members (1 added by a rule, 1 added directly, 1 whose source Okta does not report).',
     );
     // An absent embed is the absence of an answer, stated as such — never folded
     // into the manual count.
     expect(preflight.lines).toContain(
-      'Okta stated no source for 1 membership, so this run cannot name the exclusion lists those removals would touch.',
+      'Okta does not report how 1 member was added, so whether removing them puts anyone on a rule’s exclusion list cannot be determined here.',
     );
+    // One group: the confirm names it and counts members, from the measurement.
+    expect(preflight.confirm).toEqual({
+      title: 'Remove 3 members from Group 0',
+      label: 'Remove 3 members',
+    });
   });
 
   it('counts the exclusions this run would add, one stated line per rule', async () => {
@@ -287,11 +306,13 @@ describe('remove-users-from-groups', () => {
 
     // A member two rules feed lands on *both* exclusion lists, so 00u2 is
     // counted once against each rule rather than split between them.
+    // Retargeted: same fact, plain-language copy (no internal words, the entity's
+    // name never restyled by a dash joiner).
     expect(preflight.lines).toContain(
-      'Rule “Payroll feed” — this run adds 2 people to its exclusion list',
+      'The rule “Payroll feed” will list 2 people as excluded, so it does not add them back.',
     );
     expect(preflight.lines).toContain(
-      'Rule “Contractor feed” — this run adds 2 people to its exclusion list',
+      'The rule “Contractor feed” will list 2 people as excluded, so it does not add them back.',
     );
   });
 
@@ -306,7 +327,7 @@ describe('remove-users-from-groups', () => {
 
     expect(
       preflight.lines.some((line) =>
-        line.includes('An exclusion list cannot be cleared from here'),
+        line.includes('This panel cannot take anyone off a rule’s exclusion list'),
       ),
     ).toBe(true);
   });
@@ -321,7 +342,9 @@ describe('remove-users-from-groups', () => {
     const preflight = await measureRemove(context);
 
     expect(preflight.lines.some((line) => line.includes('exclusion list'))).toBe(false);
-    expect(preflight.lines[0]).toBe('Group 0 — 2 memberships to remove: 2 added manually');
+    // Retargeted: same fact, plain-language copy (no internal words, the entity's
+    // name never restyled by a dash joiner).
+    expect(preflight.lines[0]).toBe('From Group 0: 2 members (2 added directly).');
   });
 
   it('states a write count past the run cap rather than flinching from it', async () => {
@@ -377,6 +400,135 @@ describe('remove-users-from-groups', () => {
 });
 
 /**
+ * A `runOperation` the reader stops after `sent` items: those settle, the rest
+ * are never started — `skipped`, in a `cancelled` batch — as the real one does.
+ */
+function stoppedAfter(sent: number) {
+  return vi.fn(
+    async (
+      _name: string,
+      items: unknown[],
+      task: (item: unknown, index: number, planId?: string) => Promise<unknown>,
+    ) => {
+      const results = [];
+      for (const [index, item] of items.entries()) {
+        if (index < sent) {
+          results.push({ item, index, status: 'fulfilled', value: await task(item, index, 'p') });
+        } else {
+          results.push({ item, index, status: 'skipped' });
+        }
+      }
+      return {
+        results,
+        total: items.length,
+        completed: sent,
+        failed: 0,
+        skipped: items.length - sent,
+        stoppedByError: false,
+        cancelled: true,
+      };
+    },
+  );
+}
+
+describe('a removal run that does not finish cleanly', () => {
+  const threeMembers = () => {
+    const basket = basketOf(['00u1', '00u2', '00u3'], ['00g1']);
+    const members = ['00u1', '00u2', '00u3'].map((id) => member(id, []));
+    return { basket, members };
+  };
+
+  it('counts what a stop left unsent as not sent, with a CSV row each, and offers them again', async () => {
+    const { basket, members } = threeMembers();
+    const context = contextOf(basket, {
+      ...holding({ '00g1': members }),
+      runOperation: fakeRunOperation(),
+    });
+    const preflight = await measureRemove(context);
+    context.api.runOperation = stoppedAfter(1) as unknown as VerbContext['api']['runOperation'];
+
+    const outcome = await removeUsersFromGroups.run(context, preflight);
+
+    expect(outcome.status).toBe('partly-done');
+    expect(outcome.summary).toBe('Removed 1 of 3 memberships.');
+    expect(outcome.misses?.map((miss) => [miss.subject.id, miss.reason])).toEqual([
+      ['00u2', 'stopped'],
+      ['00u3', 'stopped'],
+    ]);
+    // The count on screen and the file agree: every membership has a row.
+    expect(outcome.detail?.rows).toHaveLength(3);
+    expect(outcome.detail?.rows.map((row) => row[6])).toEqual(['removed', 'not sent', 'not sent']);
+
+    // The retry is the two unsent memberships and nothing else, through its own confirm.
+    const retry = outcome.retryNotSent;
+    if (!retry?.preflight) throw new Error('a stopped run must offer its unsent items again');
+    const again = await retry.preflight(context);
+    expect(again.items).toBe(2);
+    expect(again.cost).toEqual({ requests: 2, writes: 2 });
+  });
+
+  it('lists a 403 by reason and never offers it again', async () => {
+    const { basket, members } = threeMembers();
+    const removeUserFromGroup = vi.fn(async (_g: string, _n: string, user: { id: string }) =>
+      user.id === '00u2'
+        ? { success: false, status: 403, error: 'You do not have permission' }
+        : { success: true, status: 204 },
+    );
+    const context = contextOf(basket, { ...holding({ '00g1': members }), removeUserFromGroup });
+    const preflight = await measureRemove(context);
+
+    const outcome = await removeUsersFromGroups.run(context, preflight);
+
+    expect(outcome.status).toBe('partly-done');
+    expect(outcome.misses).toEqual([
+      expect.objectContaining({
+        subject: expect.objectContaining({ id: '00u2' }),
+        reason: 'forbidden',
+      }),
+    ]);
+    expect(outcome.retryNotSent).toBeUndefined();
+    // The CSV names the reason by code; Okta's own text never leaves the panel.
+    expect(outcome.detail?.rows.flat()).toContain('refused (403)');
+    expect(outcome.detail?.rows.flat()).not.toContain('You do not have permission');
+  });
+
+  it('offers again what the scheduler held at an ended session, never a 401 Okta answered', async () => {
+    const { basket, members } = threeMembers();
+    const removeUserFromGroup = vi.fn(async (_g: string, _n: string, user: { id: string }) =>
+      user.id === '00u2'
+        ? { success: false, status: 401, error: 'held', notSent: true }
+        : user.id === '00u3'
+          ? { success: false, status: 401, error: 'answered' }
+          : { success: true, status: 204 },
+    );
+    const context = contextOf(basket, { ...holding({ '00g1': members }), removeUserFromGroup });
+    const preflight = await measureRemove(context);
+
+    const outcome = await removeUsersFromGroups.run(context, preflight);
+
+    expect(outcome.misses?.map((miss) => [miss.subject.id, miss.reason])).toEqual([
+      ['00u2', 'signed-out'],
+      ['00u3', 'session-expired'],
+    ]);
+    const retry = outcome.retryNotSent;
+    if (!retry?.preflight) throw new Error('a held request must be offered again');
+    // Only the held one: the answered 401 may have been judged by Okta.
+    expect((await retry.preflight(context)).items).toBe(1);
+  });
+
+  it('calls a run in which nothing landed failed, not refused', async () => {
+    const { basket, members } = threeMembers();
+    const removeUserFromGroup = vi.fn(async () => ({ success: false, status: 403, error: 'no' }));
+    const context = contextOf(basket, { ...holding({ '00g1': members }), removeUserFromGroup });
+    const preflight = await measureRemove(context);
+
+    const outcome = await removeUsersFromGroups.run(context, preflight);
+
+    expect(outcome.status).toBe('failed');
+  });
+});
+
+/**
  * D-183: the history gets one bulk entry per group, not one per membership. The
  * real `undoManager` runs here against the in-memory `chrome.storage.local` set
  * up at the top of the file; the mocked membership primitives write nothing
@@ -421,6 +573,86 @@ describe('undo history from a selection run (D-183)', () => {
     const { actions } = await getUndoHistory();
     expect(actions).toHaveLength(1);
     expect(actions[0].description).toBe('Added 1 user to Group 0');
+  });
+
+  it('records an add run in which nothing landed as one failed row that keeps its outcome', async () => {
+    const userIds = ['00u1', '00u2'];
+    const basket = basketOf(userIds, ['00g1', '00g2']);
+    const addUserToGroup = vi.fn(async () => ({ success: false, status: 403, error: 'no' }));
+    const context = contextOf(basket, { ...resolving(userIds), addUserToGroup });
+    const preflight = await measureAdd(context);
+
+    const outcome = await addUsersToGroups.run(context, preflight);
+
+    expect(outcome.status).toBe('failed');
+    const { actions } = await getUndoHistory();
+    expect(actions).toHaveLength(2);
+    for (const action of actions) {
+      expect(action.status).toBe('failed');
+      expect(action.runId).toBe(outcome.runId);
+      expect(action.metadata).toMatchObject({ users: [] });
+    }
+    // Not undoable, from the same table History reads.
+    expect(NOT_UNDOABLE_STATUS[actions[0].status as 'failed']).toBe('write-failed');
+    // And the outcome lands on it: ids and reason codes only.
+    await keepOutcome(outcome);
+    const kept = (await getUndoHistory()).actions.find((action) => action.outcome)?.outcome;
+    expect(kept).toMatchObject({ status: 'failed', total: 4, done: 0 });
+    expect(kept?.misses[0]?.reason).toBe('forbidden');
+  });
+
+  it('records a removal run in which nothing landed as one failed row under the run id', async () => {
+    const basket = basketOf(['00u1', '00u2'], ['00g1']);
+    const members = ['00u1', '00u2'].map((id) => member(id, []));
+    const removeUserFromGroup = vi.fn(async () => ({ success: false, status: 403, error: 'no' }));
+    const context = contextOf(basket, { ...holding({ '00g1': members }), removeUserFromGroup });
+    const preflight = await measureRemove(context);
+
+    const outcome = await removeUsersFromGroups.run(context, preflight);
+
+    const { actions } = await getUndoHistory();
+    expect(actions).toHaveLength(1);
+    expect(actions[0]).toMatchObject({
+      type: 'BULK_REMOVE_USERS_FROM_GROUP',
+      status: 'failed',
+      runId: outcome.runId,
+      metadata: { users: [] },
+    });
+    expect(outcome.runId).toEqual(expect.any(String));
+  });
+
+  it('records a multi-group run as one History run, and names it on the outcome', async () => {
+    const userIds = ['00u1', '00u2'];
+    const basket = basketOf(userIds, ['00g1', '00g2']);
+    const members = userIds.map((id) => member(id, []));
+    const context = contextOf(basket, holding({ '00g1': members, '00g2': members }));
+    const preflight = await measureRemove(context);
+
+    const outcome = await removeUsersFromGroups.run(context, preflight);
+
+    const { actions } = await getUndoHistory();
+    expect(actions).toHaveLength(2);
+    const runIds = new Set(actions.map((action) => action.runId));
+    expect(runIds.size).toBe(1);
+    expect(outcome.runId).toEqual(expect.any(String));
+    expect(actions.every((action) => action.runId === outcome.runId)).toBe(true);
+  });
+
+  it('names the group page’s scoped remove as one History run, the way a multi-group run is', async () => {
+    // The group page's selection bar runs this verb over `groupMembersBasket`:
+    // this group plus the ticked rows, with no wider selection in the basket.
+    const rows = [member('00u1', []), member('00u2', [])];
+    const basket = groupMembersBasket({ id: '00g1', name: 'Group 0' }, rows);
+    const context = contextOf(basket, holding({ '00g1': rows }));
+    const preflight = await measureRemove(context);
+
+    const outcome = await removeUsersFromGroups.run(context, preflight);
+
+    const { actions } = await getUndoHistory();
+    expect(actions).toHaveLength(1);
+    expect(outcome.runId).toEqual(expect.any(String));
+    expect(actions[0].runId).toBe(outcome.runId);
+    expect(outcome.tally).toEqual({ total: 2, done: 2 });
   });
 
   it('lands M entries for an N×M remove run, worded as a selection, not a status filter', async () => {

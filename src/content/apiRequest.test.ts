@@ -18,6 +18,7 @@ import { NO_HTTP_STATUS } from '../shared/scheduler/requestResult';
 import { RateLimitDetector } from '../shared/scheduler/rateLimitDetector';
 import { nextPageUrl } from '../shared/utils/oktaPagination';
 import { readTotalCount } from '../shared/snapshot/syncMeta';
+import { OKTA_ERROR_CAUSES_MAX, OKTA_ERROR_TEXT_MAX } from '../shared/schemas/okta';
 
 const fetchMock = vi.fn();
 
@@ -60,6 +61,39 @@ describe('handleMakeApiRequest failure statuses', () => {
     const result = await handleMakeApiRequest('/api/v1/apps/0oaFAKE1');
 
     expect(result).toMatchObject({ success: false, status: 429 });
+  });
+
+  it('carries Okta’s errorCauses text on a 400, validated and bounded', async () => {
+    fetchMock.mockResolvedValue(
+      res(
+        {
+          errorSummary: 'Invalid search criteria.',
+          errorCauses: [
+            { errorSummary: 'Unsupported attribute: lastLogin' },
+            { errorSummary: 'y'.repeat(1000) },
+            ...Array.from({ length: 10 }, (_, i) => ({ errorSummary: `extra ${i}` })),
+          ],
+        },
+        400,
+      ),
+    );
+
+    const result = await handleMakeApiRequest('/api/v1/users?search=lastLogin%20lt%20%22x%22');
+
+    expect(result).toMatchObject({
+      success: false,
+      status: 400,
+      error: 'Invalid search criteria.',
+    });
+    expect(result.errorCauses?.[0]).toBe('Unsupported attribute: lastLogin');
+    expect(result.errorCauses).toHaveLength(OKTA_ERROR_CAUSES_MAX);
+    expect(result.errorCauses?.[1].length).toBe(OKTA_ERROR_TEXT_MAX);
+  });
+
+  it('omits errorCauses when the body does not carry them in Okta’s shape', async () => {
+    fetchMock.mockResolvedValue(res({ errorSummary: 'Bad', errorCauses: 'not-a-list' }, 400));
+    const result = await handleMakeApiRequest('/api/v1/users');
+    expect(result).not.toHaveProperty('errorCauses');
   });
 
   it('reports 401 as itself, so the session-expiry predicate can see it', async () => {

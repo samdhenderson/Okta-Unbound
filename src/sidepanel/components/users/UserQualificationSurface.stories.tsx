@@ -44,7 +44,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "The user rung's answer to *Check rule* / *Check membership*: a `DetailSection` between the strip and the panes over the rung's own user, with its own Clear. `pending` states the input still loading and never a verdict.",
+          "The user rung's answer to *Check rule* / *Check group*: a `DetailSection` between the strip and the panes over the rung's own user, with its own Clear. `pending` states the input still loading and never a verdict.",
       },
     },
   },
@@ -67,7 +67,7 @@ export const AgainstARule: Story = {
   args: { check: { kind: 'rule', rule: formatted(), verdict: grantsVerdict } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Against rule: Engineers into SecOps')).toBeInTheDocument();
+    await expect(canvas.getByText('Check rule: Engineers into SecOps')).toBeInTheDocument();
     await expect(canvas.getByText('Qualifies')).toBeInTheDocument();
   },
 };
@@ -91,7 +91,7 @@ export const WhyNotInAGroup: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Membership of SecOps')).toBeInTheDocument();
+    await expect(canvas.getByText('Check group: SecOps')).toBeInTheDocument();
     await expect(canvas.getByText(/An active rule qualifies this user/)).toBeInTheDocument();
   },
 };

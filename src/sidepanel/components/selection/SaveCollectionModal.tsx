@@ -328,7 +328,10 @@ const SaveCollectionModal: React.FC<SaveCollectionModalProps> = ({
         )}
 
         {refusal !== null && (
-          <AlertMessage message={{ text: refusalText(refusal), type: 'danger' }} />
+          <AlertMessage
+            message={{ text: refusalText(refusal), type: 'danger' }}
+            onDismiss={() => setRefusal(null)}
+          />
         )}
       </div>
     </Modal>

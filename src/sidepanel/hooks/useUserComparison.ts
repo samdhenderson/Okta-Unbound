@@ -22,6 +22,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useUserSearch } from './useUserSearch';
 import { useComparisonProfileEdit } from './useComparisonProfileEdit';
 import { useUserMemberships } from './useUserMemberships';
+import { useReloadAfterSignIn } from './useReloadAfterSignIn';
 import { useComparisonApps } from './useComparisonApps';
 import { useGroupCopy } from './useGroupCopy';
 import { useOktaApi } from './useOktaApi';
@@ -153,8 +154,10 @@ export interface UseUserComparisonOptions {
  * @returns The comparison view model — see {@link UserComparisonState}. Four
  *   properties of it are contracts rather than data:
  *
- *   - `loadError` is the group side and is blocking: without memberships there is
- *     no comparison, so the view replaces the tabs with it. `appsIncomplete` is the
+ *   - `loadError` (the baseline's list unread) and `comparedGroupsFailure` (the
+ *     compared user's read failed, with `retryComparedGroups` as its recovery) are
+ *     the group side and are blocking: without memberships there is
+ *     no comparison, so the view replaces the tabs with them. `appsIncomplete` is the
  *     app side and is advisory: the view caveats instead of blanking,
  *     `appSimilarity` becomes `null`, and `similarityScope` reports `'groups-only'`.
  *   - `attributeParity` is a value diff over both users' profile attributes, split
@@ -192,7 +195,7 @@ export function useUserComparison({
   const {
     memberships: comparedGroups,
     isLoading: isLoadingGroups,
-    error: groupsError,
+    failure: comparedGroupsFailure,
     // The org rule inventory that load already had in hand — re-exported, never
     // re-fetched. `null` ("we could not obtain it") is threaded through as
     // `null`; see `classifyAccessCauses` below.
@@ -558,11 +561,17 @@ export function useUserComparison({
   // surface makes — the buckets, the similarity figure, the cause worklist — is
   // answered from them. An unread baseline is as fatal as an unread comparison,
   // and saying so beats rendering a diff against nothing.
-  const loadError =
-    groupsError ??
-    (contextGroups
-      ? null
-      : `${userDisplayName(contextUser)}’s groups could not be read, so there is nothing to compare against.`);
+  //
+  // The two are told apart because only one has a recovery here: the compared
+  // user's read is this hook's own, so it carries a reason code and a retry; the
+  // baseline's list belongs to the host, so it is a fixed sentence.
+  const loadError = contextGroups
+    ? null
+    : `${userDisplayName(contextUser)}’s groups could not be read, so there is nothing to compare against.`;
+  const retryComparedGroups = useCallback(() => {
+    if (comparedUser) void loadMemberships(comparedUser, { force: true });
+  }, [comparedUser, loadMemberships]);
+  useReloadAfterSignIn(comparedGroupsFailure, retryComparedGroups, isActive);
 
   return {
     comparedUser,
@@ -589,6 +598,8 @@ export function useUserComparison({
     appsIncomplete,
     isLoading,
     loadError,
+    comparedGroupsFailure,
+    retryComparedGroups,
     addingGroupId,
     addError,
     setAddError,

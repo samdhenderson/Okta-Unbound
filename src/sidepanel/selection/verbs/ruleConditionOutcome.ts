@@ -16,6 +16,7 @@
  * failed. Step labels carry ids and counts only — never a name or an expression.
  */
 import { pluralize, type NounForms } from '@/shared/utils/plural';
+import type { RuleRejection } from '../../hooks/useOktaApi/ruleWrites';
 import { diffGroupIds, type BlockReason, type RuleCreateStep } from '@/shared/rules/ruleEdit';
 import type { RuleEditStep } from '@/shared/rules/ruleEdit';
 import type {
@@ -64,7 +65,7 @@ export const CONDITION_FOLLOW_UP_COPY: Record<
   { label: string; tone: 'primary' | 'secondary'; icon?: 'refresh' | 'bolt' }
 > = {
   undo: { label: 'Undo', tone: 'secondary', icon: 'refresh' },
-  resume: { label: 'Resume rule', tone: 'primary', icon: 'bolt' },
+  resume: { label: 'Activate rule', tone: 'primary', icon: 'bolt' },
   activate: { label: 'Activate rule', tone: 'primary', icon: 'bolt' },
   review: { label: 'Review rule', tone: 'secondary' },
   'back-to-edit': { label: 'Back to edit', tone: 'secondary' },
@@ -89,7 +90,7 @@ export const CONDITION_BLOCK_SENTENCE: Record<BlockReason, string> = {
 
 /** The pause sentence, shown in a confirm whose plan pauses the rule. */
 export const CONDITION_PAUSE_SENTENCE =
-  'This rule pauses while it is saved. Users who are new or changed in that time aren’t evaluated until it resumes.';
+  'This rule is deactivated while it is saved. Users who are new or changed in that time aren’t evaluated until it is active again.';
 
 /** The impact the builder's preview found for one target group. */
 export interface PreviewTargetImpact {
@@ -266,11 +267,11 @@ export function editStepLabel(step: RuleEditStep, status: StepStatus, ruleId: st
   switch (step) {
     case 'pause':
       return {
-        waiting: `Pause ${ruleId}`,
-        active: `Pausing ${ruleId}…`,
-        done: `Paused ${ruleId}`,
-        unknown: `Pausing ${ruleId} — Okta didn’t confirm it`,
-        rejected: `Okta didn’t pause ${ruleId}`,
+        waiting: `Deactivate ${ruleId}`,
+        active: `Deactivating ${ruleId}…`,
+        done: `Deactivated ${ruleId}`,
+        unknown: `Deactivating ${ruleId} — Okta didn’t confirm it`,
+        rejected: `Okta didn’t deactivate ${ruleId}`,
       }[status];
     case 'save':
       return {
@@ -282,11 +283,11 @@ export function editStepLabel(step: RuleEditStep, status: StepStatus, ruleId: st
       }[status];
     case 'resume':
       return {
-        waiting: 'Turn on — starts after the save',
-        active: `Turning ${ruleId} on…`,
-        done: `Turned ${ruleId} on`,
-        unknown: `Turning ${ruleId} on — Okta didn’t confirm it`,
-        rejected: `Okta didn’t turn ${ruleId} on`,
+        waiting: 'Activate — starts after the save',
+        active: `Activating ${ruleId}…`,
+        done: `Activated ${ruleId}`,
+        unknown: `Activating ${ruleId} — Okta didn’t confirm it`,
+        rejected: `Okta didn’t activate ${ruleId}`,
       }[status];
   }
 }
@@ -315,7 +316,7 @@ export function createStepLabel(
     }[status];
   }
   return {
-    waiting: 'Turn on — starts after the create',
+    waiting: 'Activate — starts after the create',
     active: 'Turning the rule on…',
     done: 'Turned the rule on',
     unknown: 'Turning the rule on — Okta didn’t confirm it',
@@ -355,9 +356,16 @@ export function conditionDriftLines(
   return lines;
 }
 
-/** Okta's own words, quoted, when it gave a reason. */
-function reasonLine(error: string | undefined): string[] {
-  return error ? [`Okta’s reason: “${error}”`] : [];
+/**
+ * The line a structured rejection earns, in our words. Never Okta's text: its
+ * `errorCauses` are prose, and a 400 does not say which field failed.
+ */
+function rejectionLines(rejection: RuleRejection | undefined): string[] {
+  return rejection === 'validation'
+    ? [
+        'Okta’s validation refused it (400). Check the rule’s name, its expression and its target groups.',
+      ]
+    : [];
 }
 
 /** The sentence for a rule whose definition was saved and that is not on as asked. */
@@ -366,9 +374,9 @@ function notOnLine(
 ): string {
   switch (state) {
     case 'paused':
-      return 'Okta rejected resuming the rule, so it is paused and adds no one until it is resumed.';
+      return 'Okta rejected activating the rule again, so it is inactive and adds no one until it is activated.';
     case 'unknown':
-      return 'Okta didn’t confirm turning the rule back on. Resume rule turns it on whether or not that landed.';
+      return 'Okta didn’t confirm activating the rule again. Activate rule turns it on whether or not that landed.';
     case 'activation-rejected':
       return 'Okta rejected turning the rule on, so it is Inactive and adds no one until it is activated.';
     case 'activation-unknown':
@@ -504,14 +512,14 @@ export function describeConditionEdit(
       ? {
           status: 'partly-done',
           summary:
-            'Nothing was saved. Okta didn’t confirm pausing the rule, so the edit was not sent. Resume rule turns it back on whether or not the pause landed.',
+            'Nothing was saved. Okta didn’t confirm deactivating the rule, so the edit was not sent. Activate rule turns it back on whether or not the deactivation landed.',
           lines: [],
           followUps: ['resume', 'back-to-edit'],
         }
       : {
           status: 'partly-done',
-          summary: 'Nothing changed. Okta didn’t pause the rule, so the edit was not sent.',
-          lines: reasonLine(pause.error),
+          summary: 'Nothing changed. Okta didn’t deactivate the rule, so the edit was not sent.',
+          lines: [],
           followUps: ['back-to-edit'],
         };
   }
@@ -523,7 +531,7 @@ export function describeConditionEdit(
   return {
     status: 'partly-done',
     summary: `Nothing changed. Okta rejected the edit, and the rule keeps its previous definition${tail}`,
-    lines: reasonLine(save?.error),
+    lines: rejectionLines(save?.rejection),
     followUps: ['back-to-edit', ...resumeFollowUp],
   };
 }
@@ -554,20 +562,19 @@ export function describeRuleCreate(
       followUps: ['back-to-edit'],
     };
   }
-  const create = result.steps.find((s) => s.step === 'create');
   switch (result.created) {
     case 'not-created':
       return {
         status: 'partly-done',
         summary: `Nothing was created. Okta rejected the rule ${ruleName}.`,
-        lines: reasonLine(create?.error),
+        lines: rejectionLines(result.steps.find((s) => s.step === 'create')?.rejection),
         followUps: ['back-to-edit'],
       };
     case 'unknown':
       return {
         status: 'partly-done',
         summary: `Okta didn’t confirm creating ${ruleName}, so whether it exists is not known. Review rule reloads the rules and shows what Okta holds.`,
-        lines: reasonLine(create?.error),
+        lines: [],
         followUps: ['review'],
       };
     case 'created':
@@ -592,7 +599,7 @@ export function describeRuleCreate(
   return {
     status: 'partly-done',
     summary: `Created ${ruleName}. ${notOnLine(result.ruleStatus === 'unknown' ? 'activation-unknown' : 'activation-rejected')}`,
-    lines: reasonLine(result.steps.find((s) => s.step === 'resume')?.error),
+    lines: [],
     followUps: ['activate', 'open-rule'],
   };
 }

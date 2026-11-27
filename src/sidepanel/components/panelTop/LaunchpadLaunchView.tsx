@@ -67,7 +67,7 @@ const Cascade: React.FC<{ i: number; className?: string; children: React.ReactNo
 
 /**
  * One entity action. A verb that opens an Okta tab reports hover and focus, so
- * the panel-top mark turns into the ring while it is pointed at.
+ * the Okta context's ring lifts while it is pointed at.
  */
 const ActionItem: React.FC<{ i: number; action: LaunchpadVerb; onClick: () => void }> = ({
   i,

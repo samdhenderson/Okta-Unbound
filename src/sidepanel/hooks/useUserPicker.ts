@@ -13,6 +13,7 @@ import { useCallback, useState } from 'react';
 import type { OktaUser } from '../../shared/types';
 import { createLogger } from '../../shared/utils/logger';
 import { useDebouncedUserSearch } from './useDebouncedUserSearch';
+import type { ReadFailure } from '../../shared/readFailure';
 
 const log = createLogger('useUserPicker');
 
@@ -39,6 +40,10 @@ export interface UseUserPickerReturn {
   results: OktaUser[];
   isSearching: boolean;
   searchError: string | null;
+  /** Why the last search failed, as a reason code; what the picker renders. */
+  searchFailure: ReadFailure | null;
+  /** Run the query again (the failed search's Retry). */
+  retrySearch: () => void;
   /** Pick a user: closes the modal, clears the query, fires `onPick`. */
   pick: (user: OktaUser) => void;
 }
@@ -51,15 +56,18 @@ export function useUserPicker({
 }: UseUserPickerOptions): UseUserPickerReturn {
   const [isOpen, setIsOpen] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchFailure, setSearchFailure] = useState<ReadFailure | null>(null);
   const {
     searchQuery: query,
     setSearchQuery: setQuery,
     searchResults: results,
     setSearchResults,
     isSearching,
+    retrySearch,
   } = useDebouncedUserSearch({
     targetTabId: targetTabId ?? undefined,
     onError: setSearchError,
+    onFailure: setSearchFailure,
     debounceMs: 400,
     minQueryLength: 2,
     log,
@@ -71,6 +79,7 @@ export function useUserPicker({
     setQuery('');
     setSearchResults([]);
     setSearchError(null);
+    setSearchFailure(null);
   }, [setQuery, setSearchResults]);
 
   const open = useCallback(() => {
@@ -93,5 +102,17 @@ export function useUserPicker({
     [onPick, reset],
   );
 
-  return { isOpen, open, close, query, setQuery, results, isSearching, searchError, pick };
+  return {
+    isOpen,
+    open,
+    close,
+    query,
+    setQuery,
+    results,
+    isSearching,
+    searchError,
+    searchFailure,
+    retrySearch,
+    pick,
+  };
 }

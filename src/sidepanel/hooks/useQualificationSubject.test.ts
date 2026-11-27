@@ -57,7 +57,11 @@ describe('useQualificationSubject', () => {
   });
 
   it('forwards the failure reason and holds no user', async () => {
-    loadQualificationSubject.mockResolvedValue({ ok: false, reason: 'groups-failed' });
+    loadQualificationSubject.mockResolvedValue({
+      ok: false,
+      reason: 'groups-failed',
+      failure: { code: 'server', status: 500 },
+    });
     const { result } = renderHook(() =>
       useQualificationSubject({ targetTabId: 1, scopeKey: 'rule-1' }),
     );
@@ -67,6 +71,7 @@ describe('useQualificationSubject', () => {
       status: 'failed',
       userId: USER_ID,
       reason: 'groups-failed',
+      failure: { code: 'server', status: 500 },
     });
   });
 
@@ -75,7 +80,12 @@ describe('useQualificationSubject', () => {
       useQualificationSubject({ targetTabId: null, scopeKey: 'rule-1' }),
     );
     act(() => result.current.load(USER_ID));
-    expect(result.current.state).toEqual({ status: 'failed', userId: USER_ID, reason: 'no-tab' });
+    expect(result.current.state).toEqual({
+      status: 'failed',
+      userId: USER_ID,
+      reason: 'no-tab',
+      failure: { code: 'no-tab' },
+    });
     expect(loadQualificationSubject).not.toHaveBeenCalled();
   });
 

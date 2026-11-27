@@ -7,9 +7,13 @@
  * measurement that crossed the write cap, is the confidently-wrong claim this
  * whole surface exists to prevent.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { useVerbRun } from './useVerbRun';
+import { RUN_FAILURE_COPY, useVerbRun } from './useVerbRun';
+import { dismissDockedRun, dockedRuns, resetRunDock } from './runDock';
+import { keepOutcome } from './keepOutcome';
+
+vi.mock('./keepOutcome', () => ({ keepOutcome: vi.fn(async () => undefined) }));
 import { RUN_WRITE_CAP, type BasketVerb, type VerbContext } from '../../../selection/verbs/types';
 
 /** A context with nothing live in it — no test here lets a verb reach Okta. */
@@ -41,6 +45,8 @@ function verbOf(overrides: Partial<BasketVerb> & Pick<BasketVerb, 'id'>): Basket
     ...overrides,
   };
 }
+
+beforeEach(() => resetRunDock());
 
 describe('a verb with no preflight', () => {
   it('goes straight to the confirm — its own cost is the whole story', () => {
@@ -147,7 +153,10 @@ describe('a verb with a preflight', () => {
     act(() => result.current.start(verb));
 
     await waitFor(() => expect(result.current.stage).toBe('results'));
-    expect(result.current.error).toBe('the org said no');
+    // Retargeted: stated by a fixed sentence for the stage, never the thrown text
+    // (which can quote an Okta body).
+    expect(result.current.error).toBe(RUN_FAILURE_COPY.measuring);
+    expect(result.current.error).not.toContain('the org said no');
     expect(result.current.outcome).toBeNull();
   });
 });
@@ -400,7 +409,7 @@ describe('the run’s scratch space', () => {
 });
 
 describe('a run that reports its steps', () => {
-  const PAUSED = { id: 'pause', label: 'Paused 0prFAKE1', status: 'done' as const };
+  const PAUSED = { id: 'pause', label: 'Deactivated 0prFAKE1', status: 'done' as const };
   const SAVING = { id: 'save', label: 'Saving 3 target groups…', status: 'active' as const };
 
   it('shows the list as the verb last reported it, and keeps it across a bare progress line', async () => {
@@ -445,5 +454,213 @@ describe('a run that reports its steps', () => {
 
     act(() => result.current.close());
     expect(result.current.steps).toEqual([]);
+  });
+});
+
+describe('a run that settles after the dialog moved on', () => {
+  it('never writes its results into the next verb’s dialog', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const first = verbOf({
+      id: 'first',
+      run: async () => {
+        await gate;
+        return { status: 'done', summary: 'The first run’s outcome.' };
+      },
+    });
+    const second = verbOf({ id: 'second' });
+
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(first));
+    act(() => result.current.confirm());
+    expect(result.current.stage).toBe('running');
+
+    // The reader leaves the first run and opens a second verb before it settles.
+    act(() => result.current.close());
+    act(() => result.current.start(second));
+    expect(result.current.stage).toBe('confirm');
+
+    await act(async () => {
+      release?.();
+      await gate;
+    });
+
+    // The second verb is still on its own confirm: the first run's outcome went
+    // somewhere else, not into this dialog.
+    expect(result.current.verb?.id).toBe('second');
+    expect(result.current.stage).toBe('confirm');
+    expect(result.current.outcome).toBeNull();
+  });
+});
+
+/** A run whose settle the test releases by hand. */
+function gatedVerb(id: string, summary: string) {
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const verb = verbOf({
+    id,
+    run: async (context) => {
+      context.report('Removing memberships (1/2)');
+      await gate;
+      return { status: 'done', summary };
+    },
+  });
+  return { verb, gate, release: () => release?.() };
+}
+
+describe('a confirmed run is never lost', () => {
+  it('keeps the first run’s outcome in the dock when another verb is started over it', async () => {
+    const first = gatedVerb('first', 'The first run’s outcome.');
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(first.verb));
+    act(() => result.current.confirm());
+    act(() => result.current.close());
+    act(() => result.current.start(verbOf({ id: 'second' })));
+
+    await act(async () => {
+      first.release();
+      await first.gate;
+    });
+
+    const [docked] = dockedRuns();
+    expect(docked?.state).toBe('settled');
+    expect(docked?.outcome?.summary).toBe('The first run’s outcome.');
+    // Its dialog has moved on, so the bar shows the outcome itself.
+    expect(docked?.reopen).toBeUndefined();
+  });
+
+  it('minimises rather than closes mid-run, and settles into results out of sight', async () => {
+    const run = gatedVerb('slow', 'Removed 2 memberships.');
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(run.verb));
+    act(() => result.current.confirm());
+    act(() => result.current.close());
+
+    expect(result.current.stage).toBe('running');
+    expect(result.current.minimised).toBe(true);
+    expect(dockedRuns()[0]).toMatchObject({
+      state: 'running',
+      visible: false,
+      progress: 'Removing memberships (1/2)',
+    });
+
+    await act(async () => {
+      run.release();
+      await run.gate;
+    });
+
+    expect(result.current.stage).toBe('results');
+    expect(result.current.minimised).toBe(true);
+    // Settled while minimised: it waits in the bar until opened or dismissed.
+    expect(dockedRuns()[0]).toMatchObject({ state: 'settled', visible: false });
+
+    act(() => dockedRuns()[0]?.reopen?.());
+    expect(result.current.minimised).toBe(false);
+    expect(result.current.outcome?.summary).toBe('Removed 2 memberships.');
+
+    // Closed from its own results: seen, so it leaves the bar.
+    act(() => result.current.close());
+    expect(dockedRuns()).toEqual([]);
+  });
+
+  it('resets the dialog when a settled run is dismissed from the bar', async () => {
+    const run = gatedVerb('slow', 'Done.');
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(run.verb));
+    act(() => result.current.confirm());
+    act(() => result.current.minimise());
+    await act(async () => {
+      run.release();
+      await run.gate;
+    });
+
+    act(() => dismissDockedRun(dockedRuns()[0]?.id ?? ''));
+
+    expect(dockedRuns()).toEqual([]);
+    expect(result.current.stage).toBe('idle');
+  });
+
+  it('hands a run to the bar when its surface unmounts mid-run', async () => {
+    const run = gatedVerb('slow', 'Done after unmount.');
+    const { result, unmount } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(run.verb));
+    act(() => result.current.confirm());
+    unmount();
+
+    await act(async () => {
+      run.release();
+      await run.gate;
+    });
+
+    expect(dockedRuns()[0]).toMatchObject({ state: 'settled', reopen: undefined });
+    expect(dockedRuns()[0]?.outcome?.summary).toBe('Done after unmount.');
+  });
+});
+
+describe('a measurement that fails', () => {
+  it('withholds the confirm and offers the measurement again, never the write', async () => {
+    let attempts = 0;
+    const run = vi.fn<BasketVerb['run']>();
+    const verb = verbOf({
+      id: 'flaky',
+      path: 'write',
+      preflight: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('Failed to fetch group rules');
+        return { cost: { requests: 1, writes: 1 }, items: 1, lines: [] };
+      },
+      run,
+    });
+
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(verb));
+    await waitFor(() => expect(result.current.failedAt).toBe('measuring'));
+    expect(result.current.stage).toBe('results');
+
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.stage).toBe('confirm'));
+    expect(result.current.error).toBeNull();
+    expect(result.current.preflight?.items).toBe(1);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('offers no retry after a run that threw — it may already have written', async () => {
+    const verb = verbOf({
+      id: 'thrower',
+      run: async () => {
+        throw new Error('port closed');
+      },
+    });
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(verb));
+    act(() => result.current.confirm());
+    await waitFor(() => expect(result.current.failedAt).toBe('running'));
+
+    act(() => result.current.retry());
+    expect(result.current.stage).toBe('results');
+    expect(result.current.error).toBe(RUN_FAILURE_COPY.running);
+  });
+});
+
+describe('a settled run’s outcome', () => {
+  it('is handed to History even when the dialog was minimised throughout', async () => {
+    const outcome = {
+      status: 'done' as const,
+      summary: 'Removed 2 memberships.',
+      runId: 'run_1',
+      tally: { total: 2, done: 2 },
+    };
+    const verb = verbOf({ id: 'kept', run: async () => outcome });
+    const { result } = renderHook(() => useVerbRun({ makeContext }));
+    act(() => result.current.start(verb));
+    act(() => result.current.confirm());
+    act(() => result.current.minimise());
+
+    await waitFor(() => expect(result.current.stage).toBe('results'));
+    expect(vi.mocked(keepOutcome)).toHaveBeenCalledWith(outcome);
   });
 });

@@ -99,7 +99,7 @@ const REPORT_SHAPE = {
 export const groupCleanupReportDescriptor: EntityExport<ReportRow> = {
   ...REPORT_SHAPE,
   id: 'report-group-cleanup',
-  displayName: 'Report: Empty groups nothing fills',
+  displayName: 'Empty groups nothing fills',
   icon: 'chart',
   description:
     'Groups with no members that no rule fills and no app is assigned to. Findings, ' +
@@ -116,7 +116,7 @@ export const groupCleanupReportDescriptor: EntityExport<ReportRow> = {
 export const unmaintainedAppAccessReportDescriptor: EntityExport<ReportRow> = {
   ...REPORT_SHAPE,
   id: 'report-unmaintained-app-access',
-  displayName: 'Report: App access no rule maintains',
+  displayName: 'App access no rule maintains',
   icon: 'app',
   description:
     'Groups that hold an app open and that no group rule fills. Findings, not a ' +
@@ -138,7 +138,7 @@ export const unmaintainedAppAccessReportDescriptor: EntityExport<ReportRow> = {
 export const dormantAccessReportDescriptor: EntityExport<ReportRow> = {
   ...REPORT_SHAPE,
   id: 'report-dormant-app-access',
-  displayName: `Report: ${dormantAccessLabel()}`,
+  displayName: dormantAccessLabel(),
   icon: 'clock',
   description:
     'Groups holding an app open into which no membership write has landed since the ' +

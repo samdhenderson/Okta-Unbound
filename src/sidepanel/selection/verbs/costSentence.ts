@@ -16,7 +16,7 @@ import type { VerbCost, WalkKind } from './types';
 
 /** Irregular plurals used in a cost sentence. */
 const REQUEST: NounForms = { one: 'request', other: 'requests' };
-const ENTITY: NounForms = { one: 'entity', other: 'entities' };
+const CHANGE: NounForms = { one: 'change', other: 'changes' };
 
 /**
  * What a walk is a walk *of*, keyed by {@link WalkKind}.
@@ -36,6 +36,7 @@ const WALK_NOUNS: Record<WalkKind, NounForms> = {
     one: 'app group-assignment walk',
     other: 'app group-assignment walks',
   },
+  'group-app': { one: "walk of the group's apps", other: "walks of the groups' apps" },
   'user-search': { one: 'user-search walk', other: 'user-search walks' },
   'group-name-search': {
     one: 'group-name search walk, then one membership walk for each group it finds',
@@ -79,5 +80,5 @@ export function costSentence(cost: VerbCost): string {
   const spend = parts.length === 0 ? 'Takes no requests.' : `Takes ${joinClauses(parts)}.`;
 
   if (cost.writes === 0) return spend;
-  return `${spend} Changes ${pluralize(cost.writes, ENTITY)} in Okta.`;
+  return `${spend} Makes ${pluralize(cost.writes, CHANGE)} in Okta.`;
 }

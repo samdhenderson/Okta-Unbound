@@ -13,12 +13,7 @@ import { OktaIntentProvider, useOktaIntent } from '../../contexts/OktaIntentCont
 import type { TabType } from '../../tabs';
 import type { PanelTopIntroPhase } from './usePanelTopMark';
 import type { SchedulerState } from '../../../shared/scheduler/types';
-import {
-  NAVIGATION_ROLL_MS,
-  TRAFFIC_HOLD_MS,
-  trafficOf,
-  usePanelTopChrome,
-} from './usePanelTopChrome';
+import { TRAFFIC_HOLD_MS, trafficOf, usePanelTopChrome } from './usePanelTopChrome';
 
 const sessionExpiry = vi.hoisted(() => ({ expired: false }));
 vi.mock('../../hooks/useSessionExpiry', () => ({
@@ -38,7 +33,7 @@ vi.mock('../../contexts/OrgEntityIndexContext', () => ({
 
 const IDLE: CollectionFlags = { isSyncing: false, error: null };
 
-/** Only the fields the mark reads; the rest of the scheduler state is irrelevant here. */
+/** Only the fields the Okta context reads; the rest of the scheduler state is irrelevant here. */
 type Traffic = Pick<SchedulerState, 'status' | 'activeRequests' | 'queueLength'>;
 const QUIET: Traffic = { status: 'idle', activeRequests: 0, queueLength: 0 };
 const scheduler = vi.hoisted(() => ({ state: null as unknown }));
@@ -166,24 +161,24 @@ describe('usePanelTopChrome session', () => {
   });
 });
 
-describe('usePanelTopChrome mark', () => {
-  it('shows a dot when there is no Okta tab', () => {
+describe('usePanelTopChrome Okta context and Menu glyph', () => {
+  it('shows the dot when the Okta tab does not answer', () => {
     const { result } = renderChrome({ page: makePage({ connectionStatus: 'error' }) });
-    expect(result.current.mark.formation).toBe('dot');
+    expect(result.current.okta).toMatchObject({ status: 'unreachable', formation: 'dot' });
   });
 
-  it('ripples while the Okta tab is being detected', () => {
+  it('ripples the Okta ring while the Okta tab is being detected', () => {
     const { result } = renderChrome({ page: makePage({ connectionStatus: 'connecting' }) });
-    expect(result.current.mark.formation).toBe('ripple');
+    expect(result.current.okta).toMatchObject({ status: 'connecting', formation: 'ripple' });
   });
 
-  it('rests on the U while connected and idle', () => {
+  it('rests while connected and idle: the glyph is the U, the Okta ring is still', () => {
     const { result } = renderChrome();
-    expect(result.current.mark.formation).toBe('u');
-    expect(result.current.mark.color).toBe('neutral-900');
+    expect(result.current.mark).toMatchObject({ formation: 'u', color: 'neutral-900' });
+    expect(result.current.okta).toMatchObject({ status: 'live', formation: 'logo' });
   });
 
-  it('blooms in primary while the intro spreads, and settles when it is done', () => {
+  it('blooms the glyph in primary while the intro spreads, and settles when it is done', () => {
     const { result, rerender } = renderChrome({ introPhase: 'spread' });
     expect(result.current.mark).toMatchObject({ formation: 'bloom', color: 'primary' });
 
@@ -191,52 +186,57 @@ describe('usePanelTopChrome mark', () => {
     expect(result.current.mark).toMatchObject({ formation: 'u', color: 'neutral-900' });
   });
 
-  it('turns into the ring while an Okta action is pointed at, and back to the U after', () => {
+  it('raises the Okta ring while an Okta action is pointed at, and lowers it after', () => {
     const { result, rerender } = renderChrome();
     rerender({ pointing: true });
-    expect(result.current.mark.formation).toBe('logo');
+    expect(result.current.okta.raised).toBe(true);
     rerender({ pointing: false });
-    expect(result.current.mark.formation).toBe('u');
+    expect(result.current.okta.raised).toBe(false);
   });
 
   it.each(['groups', 'rules', 'apps', 'appGroups'] as const)(
-    'rolls while the %s snapshot is syncing',
+    'rolls the Okta ring while the %s snapshot is syncing',
     (collection) => {
       snapshot.flags = { ...snapshot.flags, [collection]: { isSyncing: true, error: null } };
       const { result } = renderChrome();
-      expect(result.current.mark.formation).toBe('roll');
+      expect(result.current.okta.formation).toBe('roll');
     },
   );
 
   it.each(['groups', 'rules', 'apps', 'appGroups'] as const)(
-    'turns danger when the %s snapshot failed',
+    'says "Sync failed" when the %s snapshot failed, and leaves the glyph at rest',
     (collection) => {
       snapshot.flags = { ...snapshot.flags, [collection]: { isSyncing: false, error: 'boom' } };
       const { result } = renderChrome();
-      expect(result.current.mark.formation).toBe('u');
-      expect(result.current.mark.color).toBe('danger');
+      expect(result.current.okta).toMatchObject({ status: 'sync-failed', tone: 'danger' });
+      expect(result.current.mark).toMatchObject({ formation: 'u', color: 'neutral-900' });
     },
   );
 
-  it('rolls the ring while requests to Okta are in flight', () => {
+  it('rolls the Okta ring while requests to Okta are in flight', () => {
     setTraffic({ status: 'processing', activeRequests: 2 });
     const { result } = renderChrome();
-    expect(result.current.mark.formation).toBe('roll');
-    expect(result.current.mark.color).toBe('neutral-900');
+    expect(result.current.okta).toMatchObject({ status: 'live', formation: 'roll' });
   });
 
-  it('rolls slowly in amber while the scheduler is throttled', () => {
+  it('says "Throttled" and rolls slowly in amber while the scheduler is throttled', () => {
     setTraffic({ status: 'throttled', activeRequests: 1 });
     const { result } = renderChrome();
-    expect(result.current.mark.formation).toBe('roll');
-    expect(result.current.mark.color).toBe('warning');
+    expect(result.current.okta).toMatchObject({
+      status: 'throttled',
+      tone: 'warning',
+      formation: 'roll',
+    });
   });
 
-  it('ripples in amber while the scheduler waits out a cooldown', () => {
+  it('says "Rate limited" and ripples in amber while the scheduler waits out a cooldown', () => {
     setTraffic({ status: 'cooldown' });
     const { result } = renderChrome();
-    expect(result.current.mark.formation).toBe('ripple');
-    expect(result.current.mark.color).toBe('warning');
+    expect(result.current.okta).toMatchObject({
+      status: 'rate-limited',
+      tone: 'warning',
+      formation: 'ripple',
+    });
   });
 
   describe('after a burst of Okta traffic', () => {
@@ -247,45 +247,28 @@ describe('usePanelTopChrome mark', () => {
       vi.useRealTimers();
     });
 
-    it('holds the ring for the hold time, so a quick request is a whole gesture', () => {
+    it('keeps the ring rolling for the hold time, so a quick request is a whole gesture', () => {
       const { result, rerender } = renderChrome();
-      expect(result.current.mark.formation).toBe('u');
+      expect(result.current.okta.formation).toBe('logo');
 
       setTraffic({ status: 'processing', activeRequests: 1 });
       rerender({});
-      expect(result.current.mark.formation).toBe('roll');
+      expect(result.current.okta.formation).toBe('roll');
 
       setTraffic({});
       rerender({});
       act(() => vi.advanceTimersByTime(TRAFFIC_HOLD_MS - 1));
-      expect(result.current.mark.formation).toBe('roll');
+      expect(result.current.okta.formation).toBe('roll');
 
       act(() => vi.advanceTimersByTime(1));
-      expect(result.current.mark.formation).toBe('u');
+      expect(result.current.okta.formation).toBe('logo');
     });
   });
 
-  describe('on an address change', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('rolls for the navigation dwell, then settles back on the U', () => {
-      const { result, rerender } = renderChrome();
-      expect(result.current.mark.formation).toBe('u');
-
-      rerender({ entry: GROUP_ADDRESS });
-      expect(result.current.mark.formation).toBe('roll');
-
-      act(() => vi.advanceTimersByTime(NAVIGATION_ROLL_MS - 1));
-      expect(result.current.mark.formation).toBe('roll');
-
-      act(() => vi.advanceTimersByTime(1));
-      expect(result.current.mark.formation).toBe('u');
-    });
+  it('leaves the glyph at rest on an address change: it reports neither subject', () => {
+    const { result, rerender } = renderChrome();
+    rerender({ entry: GROUP_ADDRESS });
+    expect(result.current.mark).toMatchObject({ formation: 'u', color: 'neutral-900' });
   });
 });
 

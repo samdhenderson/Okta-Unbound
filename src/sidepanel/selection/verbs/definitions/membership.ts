@@ -47,8 +47,9 @@
  * Neither verb is undoable, and `hooks/useUndoAction` already declares as much
  * for both `BULK_ADD_USERS_TO_GROUP` and `BULK_REMOVE_USERS_FROM_GROUP`:
  * putting everyone back is a new run with its own cost and confirmation, not a
- * restore. The preflight lines say so before the reader agrees, and no outcome
- * here implies otherwise.
+ * restore. Each verb declares the entry it records (`write.records`), and the
+ * confirm states the reversibility line for it — once, beside the control — so
+ * the preflight lines never restate it, and no outcome here implies otherwise.
  *
  * Both still write the history: **one bulk entry per group**, listing the users
  * Okta confirmed, rather than one entry per membership. An N×M run would
@@ -58,12 +59,9 @@
  * a hand-rolled write would lose.
  */
 import { pluralize, type NounForms } from '@/shared/utils/plural';
-import { userDisplayName } from '@/shared/utils/userDisplay';
 import { readEmbeddedGroupRules } from '@/shared/membership/memberRuleAttribution';
-import { logBulkAddAction, logBulkRemoveAction } from '@/shared/undoManager';
-import type { BulkUserInfo } from '@/shared/undoTypes';
 import type { OktaUser } from '@/shared/types';
-import type { CellValue } from '../../../export/types';
+import { performAdds, performRemovals, type Removal, type RemovalSource } from '../membershipRuns';
 import type { SelectionBasket, SelectionKind, SelectionRef } from '../../selectionStore';
 import type { BasketVerb, VerbContext, VerbCost, VerbOutcome, VerbPreflight } from '../types';
 
@@ -71,30 +69,12 @@ import type { BasketVerb, VerbContext, VerbCost, VerbOutcome, VerbPreflight } fr
 const MEMBERSHIP: NounForms = { one: 'membership', other: 'memberships' };
 const PERSON: NounForms = { one: 'person', other: 'people' };
 const USER: NounForms = { one: 'user', other: 'users' };
-
-/** The minimal per-user record a bulk history entry keeps. */
-function bulkUserInfo(user: OktaUser): BulkUserInfo {
-  return {
-    userId: user.id,
-    userEmail: user.profile.email,
-    userName: `${user.profile.firstName} ${user.profile.lastName}`,
-  };
-}
+const MEMBER: NounForms = { one: 'member', other: 'members' };
 
 /** The ticked entries of one partition, in pick order. */
 function pickedOfKind(basket: SelectionBasket, kind: SelectionKind): SelectionRef[] {
   return basket.picked.filter((ref) => ref.kind === kind);
 }
-
-/**
- * The sentence both verbs end on: this cannot be taken back from here.
- *
- * Kept as one constant rather than two near-identical strings, because the two
- * `NOT_UNDOABLE` entries it mirrors say the same thing and drifting copy would
- * make one of the pair read as the softer promise.
- */
-const NOT_UNDOABLE_LINE =
-  'This cannot be undone here: putting every membership back is a new run with its own cost and confirmation, not a restore.';
 
 /* ------------------------------------------------------------------------- *
  * Add users to groups
@@ -140,6 +120,7 @@ export const addUsersToGroups: BasketVerb = {
   label: 'Add to groups',
   title: 'Add these users to these groups',
   path: 'write',
+  write: { effect: 'adds', records: 'BULK_ADD_USERS_TO_GROUP' },
   needs: ['user', 'group'],
 
   /**
@@ -177,15 +158,16 @@ export const addUsersToGroups: BasketVerb = {
     const lines: string[] = [];
     if (writes > 0) {
       lines.push(
-        `${pluralize(users.length, USER)} × ${pluralize(groups.length, 'group')} — ${pluralize(writes, MEMBERSHIP)} to write`,
+        groups.length === 1
+          ? `Adds ${pluralize(users.length, USER)} to ${groups[0].name}. Anyone already a member stays as they are.`
+          : `Adds ${pluralize(users.length, USER)} to each of ${pluralize(groups.length, 'group')}: ${pluralize(writes, MEMBERSHIP)}. Anyone already a member stays as they are.`,
       );
     }
     if (unresolved > 0) {
       lines.push(
-        `${pluralize(unresolved, 'ticked user')} no longer ${unresolved === 1 ? 'resolves' : 'resolve'} to an Okta account, and ${unresolved === 1 ? 'is' : 'are'} left out of this run`,
+        `${pluralize(unresolved, 'selected user')} no longer ${unresolved === 1 ? 'exists' : 'exist'} in Okta, so ${unresolved === 1 ? 'is' : 'are'} left out.`,
       );
     }
-    if (writes > 0) lines.push(NOT_UNDOABLE_LINE);
 
     return {
       cost: { requests: writes, writes },
@@ -198,6 +180,18 @@ export const addUsersToGroups: BasketVerb = {
               message: 'No ticked user resolves to an Okta account, so there is nothing to add.',
             }
           : undefined,
+      confirm:
+        writes === 0
+          ? undefined
+          : groups.length === 1
+            ? {
+                title: `Add ${pluralize(users.length, MEMBER)} to ${groups[0].name}`,
+                label: `Add ${pluralize(users.length, MEMBER)}`,
+              }
+            : {
+                title: `Add ${pluralize(writes, MEMBERSHIP)} across ${pluralize(groups.length, 'group')}`,
+                label: `Add ${pluralize(writes, MEMBERSHIP)}`,
+              },
       payload: { users, groups } satisfies AddPayload,
     };
   },
@@ -209,94 +203,16 @@ export const addUsersToGroups: BasketVerb = {
       // rather than a state a reader can reach.
       throw new Error('add-users-to-groups was run without its preflight');
     }
-
     const pairs = payload.groups.flatMap((group) =>
-      payload.users.map((entry) => ({ group, entry })),
+      payload.users.map((entry) => ({ group, user: entry.user })),
     );
-    if (pairs.length === 0) {
-      return { status: 'nothing-to-do', summary: 'There was no membership to add.' };
-    }
-
-    const rows: CellValue[][] = [];
-    let added = 0;
-    const addedByGroup = new Map<string, { name: string; users: BulkUserInfo[] }>();
-
-    await context.api.runOperation(
-      'Add users to groups',
-      pairs,
-      async ({ group, entry }) => {
-        // `skipUndoLog`: the history gets one entry per group below, not one per pair.
-        const result = await context.api.addUserToGroup(group.id, group.name, entry.user, true);
-        if (result.success) {
-          added += 1;
-          const bucket = addedByGroup.get(group.id) ?? { name: group.name, users: [] };
-          bucket.users.push(bulkUserInfo(entry.user));
-          addedByGroup.set(group.id, bucket);
-        }
-        rows.push([
-          group.name,
-          group.id,
-          userDisplayName(entry.user),
-          entry.id,
-          result.success ? 'added' : 'failed',
-          result.error ?? '',
-        ]);
-      },
-      {
-        message: (progress) => `Adding memberships (${progress.completed}/${progress.total})`,
-        // One PUT per pair. `addUserToGroup` issues it itself, so it carries no
-        // planId and this leg is the budget rather than the tally.
-        plan: { endpoint: '/api/v1/groups', method: 'PUT' },
-      },
-    );
-
-    // Only what Okta confirmed, so a cancelled or partly failed run still records
-    // the memberships that did land.
-    for (const [groupId, { name, users }] of addedByGroup) {
-      await logBulkAddAction(groupId, name, users);
-    }
-
-    const failed = pairs.length - added;
-
-    return {
-      status: failed === 0 ? 'done' : added === 0 ? 'refused' : 'partly-done',
-      summary:
-        failed === 0
-          ? `Added ${pluralize(added, MEMBERSHIP)} across ${pluralize(payload.groups.length, 'group')}.`
-          : `Added ${pluralize(added, MEMBERSHIP)}; ${pluralize(failed, MEMBERSHIP)} failed and were left unchanged.`,
-      detail: {
-        filenameStem: 'memberships-added',
-        headers: ['Group', 'Group ID', 'User', 'User ID', 'Outcome', 'Error'],
-        rows,
-      },
-    };
+    return performAdds(context, pairs, payload.groups.length);
   },
 };
 
 /* ------------------------------------------------------------------------- *
  * Remove users from groups
  * ------------------------------------------------------------------------- */
-
-/** What Okta said about the source of one membership this run would remove. */
-type RemovalSource =
-  /** Okta named the rule(s) feeding this membership. Removing it writes an exclusion. */
-  | { kind: 'rule-fed'; rules: { id: string; name: string }[] }
-  /** Okta positively asserted that no rule feeds it — a manual add. */
-  | { kind: 'manual' }
-  /** Okta said nothing about it. Not "manual"; the absence of an answer. */
-  | { kind: 'not-stated' };
-
-/** One membership the remove run will delete. */
-interface Removal {
-  /** The group it is held in. */
-  groupId: string;
-  /** The group's display name, as it read when ticked. */
-  groupName: string;
-  /** The member, as the membership listing returned them. */
-  user: OktaUser;
-  /** What Okta said about where the membership came from. */
-  source: RemovalSource;
-}
 
 /** What the remove preflight measured, handed to `run` so it re-walks nothing. */
 interface RemovePayload {
@@ -352,11 +268,32 @@ function groupLine(name: string, group: readonly Removal[]): string {
   const ruleFed = count('rule-fed');
   const manual = count('manual');
   const notStated = count('not-stated');
-  if (ruleFed > 0) parts.push(`${ruleFed.toLocaleString()} fed by a rule`);
-  if (manual > 0) parts.push(`${manual.toLocaleString()} added manually`);
-  if (notStated > 0) parts.push(`${notStated.toLocaleString()} with no source stated by Okta`);
+  if (ruleFed > 0) parts.push(`${ruleFed.toLocaleString()} added by a rule`);
+  if (manual > 0) parts.push(`${manual.toLocaleString()} added directly`);
+  if (notStated > 0) parts.push(`${notStated.toLocaleString()} whose source Okta does not report`);
 
-  return `${name} — ${pluralize(group.length, MEMBERSHIP)} to remove: ${parts.join(', ')}`;
+  return `From ${name}: ${pluralize(group.length, MEMBER)} (${parts.join(', ')}).`;
+}
+
+/**
+ * The remove confirm's title and label, scoped by what was measured: one group
+ * is named; several are counted.
+ */
+function removalConfirm(
+  ordered: readonly { group: { name: string }; removals: readonly Removal[] }[],
+  count: number,
+): { title: string; label: string } {
+  const touched = ordered.filter((entry) => entry.removals.length > 0);
+  if (touched.length === 1) {
+    return {
+      title: `Remove ${pluralize(count, MEMBER)} from ${touched[0].group.name}`,
+      label: `Remove ${pluralize(count, MEMBER)}`,
+    };
+  }
+  return {
+    title: `Remove ${pluralize(count, MEMBERSHIP)} from ${pluralize(touched.length, 'group')}`,
+    label: `Remove ${pluralize(count, MEMBERSHIP)}`,
+  };
 }
 
 /**
@@ -371,6 +308,7 @@ export const removeUsersFromGroups: BasketVerb = {
   label: 'Remove from groups',
   title: 'Remove these users from these groups',
   path: 'write',
+  write: { effect: 'removes', records: 'BULK_REMOVE_USERS_FROM_GROUP' },
   needs: ['user', 'group'],
 
   /**
@@ -459,7 +397,7 @@ export const removeUsersFromGroups: BasketVerb = {
     const exclusions = exclusionsByRule(removals);
     for (const rule of exclusions) {
       lines.push(
-        `Rule “${rule.name}” — this run adds ${pluralize(rule.count, PERSON)} to its exclusion list`,
+        `The rule “${rule.name}” will list ${pluralize(rule.count, PERSON)} as excluded, so it does not add them back.`,
       );
     }
 
@@ -467,18 +405,16 @@ export const removeUsersFromGroups: BasketVerb = {
     // this sentence, so its presence is itself a fact about the run.
     if (exclusions.length > 0) {
       lines.push(
-        'An exclusion list cannot be cleared from here — this app can create, delete, activate and deactivate a rule, and nothing else. A rule-fed removal is reversible only in the Okta admin console.',
+        'This panel cannot take anyone off a rule’s exclusion list: it can create, delete, turn on and turn off a rule, and nothing else. Reversing a removal a rule made is done in the Okta admin console.',
       );
     }
 
     const notStated = removals.filter((removal) => removal.source.kind === 'not-stated').length;
     if (notStated > 0) {
       lines.push(
-        `Okta stated no source for ${pluralize(notStated, MEMBERSHIP)}, so this run cannot name the exclusion lists those removals would touch.`,
+        `Okta does not report how ${pluralize(notStated, MEMBER)} ${notStated === 1 ? 'was' : 'were'} added, so whether removing them puts anyone on a rule’s exclusion list cannot be determined here.`,
       );
     }
-
-    lines.push(NOT_UNDOABLE_LINE);
 
     return {
       // One DELETE per membership. The run re-walks nothing: the preflight
@@ -486,6 +422,7 @@ export const removeUsersFromGroups: BasketVerb = {
       cost: { requests: removals.length, writes: removals.length },
       items: removals.length,
       lines,
+      confirm: removalConfirm(ordered, removals.length),
       payload: { removals } satisfies RemovePayload,
     };
   },
@@ -495,92 +432,7 @@ export const removeUsersFromGroups: BasketVerb = {
     if (!isRemovePayload(payload)) {
       throw new Error('remove-users-from-groups was run without its preflight');
     }
-
-    const { removals } = payload;
-    if (removals.length === 0) {
-      return { status: 'nothing-to-do', summary: 'There was no membership to remove.' };
-    }
-
-    const rows: CellValue[][] = [];
-    let removed = 0;
-    const removedByGroup = new Map<string, { name: string; users: BulkUserInfo[] }>();
-
-    await context.api.runOperation(
-      'Remove users from groups',
-      removals,
-      async (removal, _index, planId) => {
-        // `skipUndoLog`: the history gets one entry per group below, not one per member.
-        const result = await context.api.removeUserFromGroup(
-          removal.groupId,
-          removal.groupName,
-          removal.user,
-          true,
-          planId,
-        );
-        if (result.success) {
-          removed += 1;
-          const bucket = removedByGroup.get(removal.groupId) ?? {
-            name: removal.groupName,
-            users: [],
-          };
-          bucket.users.push(bulkUserInfo(removal.user));
-          removedByGroup.set(removal.groupId, bucket);
-        }
-        rows.push([
-          removal.groupName,
-          removal.groupId,
-          userDisplayName(removal.user),
-          removal.user.id,
-          removal.source.kind,
-          removal.source.kind === 'rule-fed'
-            ? removal.source.rules.map((rule) => rule.name).join('; ')
-            : '',
-          result.success ? 'removed' : 'failed',
-          result.success ? '' : (result.error ?? ''),
-        ]);
-      },
-      {
-        message: (progress) => `Removing memberships (${progress.completed}/${progress.total})`,
-        // One DELETE per membership, budgeted here and spent by the primitive
-        // under this operation's planId.
-        plan: { endpoint: '/api/v1/groups', method: 'DELETE' },
-      },
-    );
-
-    // Only what Okta confirmed, so a cancelled or partly failed run still records
-    // the memberships that did go.
-    for (const [groupId, { name, users }] of removedByGroup) {
-      await logBulkRemoveAction(groupId, name, users, 'selection');
-    }
-
-    const failed = removals.length - removed;
-    const ruleFed = removals.filter((removal) => removal.source.kind === 'rule-fed').length;
-    const excluded =
-      ruleFed === 0
-        ? ''
-        : ` ${pluralize(ruleFed, MEMBERSHIP)} ${ruleFed === 1 ? 'was' : 'were'} fed by a rule, so those users are now on a rule's exclusion list.`;
-
-    return {
-      status: failed === 0 ? 'done' : removed === 0 ? 'refused' : 'partly-done',
-      summary:
-        failed === 0
-          ? `Removed ${pluralize(removed, MEMBERSHIP)}.${excluded}`
-          : `Removed ${pluralize(removed, MEMBERSHIP)}; ${pluralize(failed, MEMBERSHIP)} failed and were left in place.${excluded}`,
-      detail: {
-        filenameStem: 'memberships-removed',
-        headers: [
-          'Group',
-          'Group ID',
-          'User',
-          'User ID',
-          'Source',
-          'Feeding rules',
-          'Outcome',
-          'Error',
-        ],
-        rows,
-      },
-    };
+    return performRemovals(context, payload.removals);
   },
 };
 

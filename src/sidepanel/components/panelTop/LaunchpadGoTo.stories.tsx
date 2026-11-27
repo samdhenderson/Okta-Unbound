@@ -24,7 +24,7 @@ const meta = {
   },
   decorators: [
     (Story, { parameters }) => (
-      // The launchpad's column: at a 360px panel, the panel less the mark column and padding.
+      // The launchpad's column: at a 360px panel, the panel less the Menu button column and padding.
       <div
         role="menu"
         aria-label="Go to"

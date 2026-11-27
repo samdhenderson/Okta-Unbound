@@ -4,9 +4,10 @@
  *
  * Builds the {@link ExportApiDeps} from `useOktaApi`, assembles the descriptor
  * registry, and drives the flow through {@link useExportTab}. A `pick` phase
- * lists exportable entities; a `configure` phase composes the context picker,
- * filter box, column picker, preset controls, actions, and preview table. No
- * entity-specific code lives here, so a new descriptor needs no tab change.
+ * lists exportable entities grouped by kind ({@link EntityPicker}); a
+ * `configure` phase ({@link ExportConfigure}) composes the scope, filter
+ * builder, columns, presets, preview, and the sticky footer. No entity-specific
+ * code lives here, so a new descriptor needs no tab change.
  *
  * A snapshot-sourced descriptor joins its rows out of the collections the shell
  * already mounts, so the tab projects `useOrgEntityIndex`'s handles onto the
@@ -19,7 +20,7 @@
  * shortfall stated after, when a ticked entity could not be read.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PageHeader, AlertMessage, Button } from '../shared';
+import { PageHeader, AlertMessage, ReadFailureAlert } from '../shared';
 import { useOktaApi } from '../../hooks/useOktaApi';
 import type { OperationResult } from '../../hooks/useOktaApi/types';
 import { useExportTab } from '../../hooks/useExportTab';
@@ -28,11 +29,7 @@ import { buildRegistry } from '../../export/registry';
 import type { OrgSnapshotView } from '../../export/snapshot';
 import type { ExportApiDeps } from '../../export/types.deps';
 import EntityPicker from './EntityPicker';
-import ExportContextBar from './ExportContextBar';
-import ExportFilterBox from './ExportFilterBox';
-import ColumnPicker from './ColumnPicker';
-import PresetControls from './PresetControls';
-import ExportPreviewTable from './ExportPreviewTable';
+import ExportConfigure from './ExportConfigure';
 
 /**
  * A one-shot request to open the Export tab pre-scoped to a descriptor, and
@@ -48,6 +45,14 @@ export interface ExportRequest {
   contextId?: string;
   /** The context entity's display label (folded into the export filename). */
   contextLabel?: string;
+  /**
+   * Scope a whole-org descriptor to exactly these entity ids — the Groups list's
+   * *Export list*, which forwards the rows its filters left. Honoured only by a
+   * descriptor with `rowId`.
+   */
+  ids?: string[];
+  /** Where {@link ExportRequest.ids} came from, completing "the N groups from …". */
+  idsFrom?: string;
 }
 
 /** Props for {@link ExportTab}. */
@@ -66,19 +71,6 @@ interface ExportTabProps {
    * match-count probe is suspended until it is shown again. Defaults to `true`.
    */
   isActive?: boolean;
-}
-
-/**
- * The plural noun a tick count reads with.
- *
- * A descriptor's `label` is plural (`'users'`), which misreads at one. Nothing
- * here is inferred: the count is exact and only the noun agrees with it.
- *
- * @param count - How many entities are ticked.
- * @param label - The descriptor's plural noun.
- */
-function tickedNoun(count: number, label: string): string {
-  return count === 1 ? label.replace(/s$/, '') : label;
 }
 
 /** Renders the Export tab and orchestrates the descriptor-driven export flow. */
@@ -146,7 +138,7 @@ const ExportTab: React.FC<ExportTabProps> = ({
     enabled: isActive,
   });
 
-  const { descriptor, selectEntity, setContext } = tab;
+  const { descriptor, selectEntity, setContext, setIdScope } = tab;
 
   // Fulfil a one-shot deep-link (e.g. Overview's "Export Members"): select the
   // requested descriptor and seed its context so the tab opens pre-scoped.
@@ -156,7 +148,7 @@ const ExportTab: React.FC<ExportTabProps> = ({
       handledExportRef.current = null;
       return;
     }
-    const key = `${exportRequest.descriptorId}:${exportRequest.contextId ?? ''}`;
+    const key = `${exportRequest.descriptorId}:${exportRequest.contextId ?? ''}:${(exportRequest.ids ?? []).join(',')}`;
     if (handledExportRef.current === key) return;
     handledExportRef.current = key;
     selectEntity(exportRequest.descriptorId);
@@ -168,8 +160,12 @@ const ExportTab: React.FC<ExportTabProps> = ({
           }
         : null,
     );
+    // After selecting: choosing a descriptor clears any scope.
+    if (exportRequest.ids) {
+      setIdScope({ ids: exportRequest.ids, from: exportRequest.idsFrom ?? 'the list' });
+    }
     onExportRequestConsumed?.();
-  }, [exportRequest, selectEntity, setContext, onExportRequestConsumed]);
+  }, [exportRequest, selectEntity, setContext, setIdScope, onExportRequestConsumed]);
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
@@ -181,144 +177,32 @@ const ExportTab: React.FC<ExportTabProps> = ({
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
-        {!tab.hasConnectedTab && (
-          <AlertMessage message={{ type: 'danger', text: 'Connect an Okta tab to export.' }} />
-        )}
-
-        {error && (
-          <AlertMessage
-            message={{ type: 'danger', text: error }}
+        {tab.runFailure ? (
+          <ReadFailureAlert
+            subject={
+              tab.runFailure.step === 'preview'
+                ? 'The preview did not load.'
+                : 'The export did not finish.'
+            }
+            failure={tab.runFailure.failure}
+            onRetry={tab.retryRun}
             onDismiss={() => setError(null)}
           />
+        ) : (
+          // A failed run renders above from its reason code; the message that came
+          // with it can be Okta's own text, so it stays unshown.
+          error && (
+            <AlertMessage
+              message={{ type: 'danger', text: error }}
+              onDismiss={() => setError(null)}
+            />
+          )
         )}
 
         {tab.phase === 'pick' || !descriptor ? (
           <EntityPicker descriptors={tab.descriptors} onSelect={tab.selectEntity} />
         ) : (
-          <div className="space-y-(--sp-rung)">
-            <Button variant="secondary" size="sm" icon="minus" onClick={tab.backToPick}>
-              All exports
-            </Button>
-
-            <div>
-              <h2 className="text-lg font-semibold text-neutral-900">{descriptor.displayName}</h2>
-              <p className="mt-0.5 text-sm text-neutral-600">{descriptor.description}</p>
-            </div>
-
-            {/* The cohort, stated before a single request: a from-selection
-                export reads exactly the ticked entities, so its size is known
-                up front and needs no probe. */}
-            {tab.selectionCount !== null && tab.selectionLabel !== null && (
-              <p className="text-sm text-neutral-700">
-                {`This export is exactly the ${tab.selectionCount} ${tickedNoun(
-                  tab.selectionCount,
-                  tab.selectionLabel,
-                )} ticked in the selection basket.`}
-              </p>
-            )}
-
-            {/* The shortfall, stated with its real count. It does not block the
-                download — the rows that were read are rows the reader ticked —
-                and the filename carries the same shortfall, so the file is
-                identifiable before it is opened. */}
-            {tab.selectionShortfall && tab.selectionLabel !== null && (
-              <AlertMessage
-                message={{
-                  type: 'warning',
-                  text: `${tab.selectionShortfall.missing} of the ${tab.selectionShortfall.requested} ticked ${tickedNoun(
-                    tab.selectionShortfall.requested,
-                    tab.selectionLabel,
-                  )} could not be read from Okta and are not in this file. Its name records the shortfall.`,
-                }}
-              />
-            )}
-
-            {descriptor.context.kind === 'search-to-select' && (
-              <ExportContextBar
-                key={descriptor.id}
-                label={descriptor.context.label}
-                placeholder={descriptor.context.placeholder}
-                search={tab.contextSearch}
-                onSelect={tab.setContext}
-                initialSelected={
-                  tab.contextId
-                    ? { id: tab.contextId, label: tab.contextLabel ?? tab.contextId }
-                    : null
-                }
-              />
-            )}
-
-            {descriptor.filter.kind !== 'none' && (
-              <ExportFilterBox
-                value={tab.filterText}
-                onChange={tab.setFilterText}
-                help={descriptor.filter.help}
-                placeholder={descriptor.filter.placeholder}
-                matchCount={tab.matchCount}
-                matchCountLoading={tab.matchCountLoading}
-                disabled={descriptor.context.kind === 'search-to-select' && tab.contextId === null}
-              />
-            )}
-
-            <ColumnPicker
-              catalog={descriptor.columnCatalog}
-              enabled={tab.enabledColumnIds}
-              onToggle={tab.toggleColumn}
-            />
-
-            <PresetControls
-              presets={tab.presets}
-              activePresetId={tab.activePresetId}
-              onApply={tab.applyPreset}
-              onSave={tab.savePreset}
-              onDelete={tab.deletePreset}
-              canSave={tab.enabledCount > 0}
-            />
-
-            {/* A report whose collections cannot support an answer has no
-                export — the controls are omitted, not disabled, and the note
-                says which read is missing. */}
-            {tab.snapshotStatus === 'unavailable' ? (
-              <AlertMessage message={{ type: 'info', text: tab.snapshotNote ?? '' }} />
-            ) : (
-              <div className="space-y-2">
-                {tab.snapshotStatus === 'partial' && tab.snapshotNote && (
-                  <AlertMessage message={{ type: 'warning', text: tab.snapshotNote }} />
-                )}
-                <div className="flex items-center gap-3">
-                  <Button
-                    variant="secondary"
-                    onClick={tab.loadPreview}
-                    disabled={!tab.canExport}
-                    loading={tab.isBusy}
-                  >
-                    Preview
-                  </Button>
-                  <Button
-                    variant="primary"
-                    icon="download"
-                    onClick={tab.download}
-                    disabled={!tab.canExport}
-                    loading={tab.isBusy}
-                  >
-                    Download CSV
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {tab.previewRows !== null && (
-              <ExportPreviewTable
-                columns={tab.enabledColumns}
-                rows={tab.previewRows}
-                fetched={tab.fetched}
-                dropped={tab.dropped}
-                capped={tab.capped}
-                linkify={descriptor.linkify}
-                oktaOrigin={oktaOrigin}
-              />
-            )}
-          </div>
+          <ExportConfigure tab={tab} oktaOrigin={oktaOrigin} isActive={isActive} />
         )}
       </div>
     </div>

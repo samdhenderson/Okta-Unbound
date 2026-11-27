@@ -73,7 +73,7 @@ describe('useAddGroupMember', () => {
         targetTabId: 1,
         group,
         members: [existingMember],
-        onResult: vi.fn(),
+        onFailure: vi.fn(),
         onAdded: vi.fn(),
       }),
     );
@@ -87,7 +87,7 @@ describe('useAddGroupMember', () => {
         targetTabId: 1,
         group,
         members: [],
-        onResult: vi.fn(),
+        onFailure: vi.fn(),
         onAdded: vi.fn(),
       }),
     );
@@ -110,7 +110,7 @@ describe('useAddGroupMember', () => {
         targetTabId: 1,
         group,
         members: [],
-        onResult: vi.fn(),
+        onFailure: vi.fn(),
         onAdded: vi.fn(),
       }),
     );
@@ -128,7 +128,7 @@ describe('useAddGroupMember', () => {
         targetTabId: 1,
         group,
         members: [],
-        onResult: vi.fn(),
+        onFailure: vi.fn(),
         onAdded: vi.fn(),
       }),
     );
@@ -142,13 +142,13 @@ describe('useAddGroupMember', () => {
   it('confirmAddMember adds the selected user, reports it via onAdded, and closes the modal', async () => {
     api.addUserToGroup.mockResolvedValue({ success: true });
     const onAdded = vi.fn();
-    const onResult = vi.fn();
+    const onFailure = vi.fn();
     const { result } = renderHook(() =>
       useAddGroupMember({
         targetTabId: 1,
         group,
         members: [existingMember],
-        onResult,
+        onFailure,
         onAdded,
       }),
     );
@@ -164,21 +164,25 @@ describe('useAddGroupMember', () => {
 
     expect(api.addUserToGroup).toHaveBeenCalledWith(group.id, group.name, candidate);
     expect(onAdded).toHaveBeenCalledWith(candidate);
-    expect(onResult).not.toHaveBeenCalled();
+    expect(onFailure).not.toHaveBeenCalled();
     expect(result.current.isOpen).toBe(false);
     expect(result.current.selectedUser).toBeNull();
   });
 
-  it('confirmAddMember reports a failed add as a danger result and still closes the modal', async () => {
-    api.addUserToGroup.mockResolvedValue({ success: false, error: 'Add failed.' });
+  it('confirmAddMember reports a failed add as a reason code and keeps the modal open for the reason to be read', async () => {
+    api.addUserToGroup.mockResolvedValue({
+      success: false,
+      status: 403,
+      error: 'Add failed.',
+    });
     const onAdded = vi.fn();
-    const onResult = vi.fn();
+    const onFailure = vi.fn();
     const { result } = renderHook(() =>
       useAddGroupMember({
         targetTabId: 1,
         group,
         members: [],
-        onResult,
+        onFailure,
         onAdded,
       }),
     );
@@ -192,8 +196,17 @@ describe('useAddGroupMember', () => {
       await result.current.confirmAddMember();
     });
 
-    expect(onResult).toHaveBeenCalledWith({ text: 'Add failed.', type: 'danger' });
+    expect(onFailure).toHaveBeenCalledWith({ code: 'forbidden' });
     expect(onAdded).not.toHaveBeenCalled();
+    // Open, with the chosen user kept, so the reason is on screen and Add retries.
+    expect(result.current.isOpen).toBe(true);
+    expect(result.current.selectedUser).toEqual(candidate);
+
+    api.addUserToGroup.mockResolvedValue({ success: true });
+    await act(async () => {
+      await result.current.confirmAddMember();
+    });
+    expect(onAdded).toHaveBeenCalledWith(candidate);
     expect(result.current.isOpen).toBe(false);
   });
 
@@ -205,7 +218,7 @@ describe('useAddGroupMember', () => {
         targetTabId: 1,
         group,
         members: [],
-        onResult: vi.fn(),
+        onFailure: vi.fn(),
         onAdded,
       }),
     );
@@ -220,15 +233,15 @@ describe('useAddGroupMember', () => {
     expect(result.current.selectedUser).toBeNull();
   });
 
-  it('surfaces a thrown error from the add request as a danger result', async () => {
+  it('surfaces a thrown error from the add request as a reason code, never its message', async () => {
     api.addUserToGroup.mockRejectedValue(new Error('Network down'));
-    const onResult = vi.fn();
+    const onFailure = vi.fn();
     const { result } = renderHook(() =>
       useAddGroupMember({
         targetTabId: 1,
         group,
         members: [],
-        onResult,
+        onFailure,
         onAdded: vi.fn(),
       }),
     );
@@ -237,6 +250,7 @@ describe('useAddGroupMember', () => {
       await result.current.addMemberDirect(candidate);
     });
 
-    expect(onResult).toHaveBeenCalledWith({ text: 'Network down', type: 'danger' });
+    expect(onFailure).toHaveBeenCalledWith({ code: 'unreported' });
+    expect(JSON.stringify(onFailure.mock.calls)).not.toContain('Network down');
   });
 });

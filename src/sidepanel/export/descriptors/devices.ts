@@ -2,7 +2,7 @@
  * @module sidepanel/export/descriptors/devices
  * @description The Devices export descriptor — a whole-org device inventory export.
  *
- * Exports every device in the org (optionally narrowed by a raw SCIM `search`
+ * Exports every device in the org (optionally narrowed by a built `search`
  * expression) with base lifecycle + profile (platform/model/serial) columns. Uses
  * a local lenient schema so org-specific device profile fields pass through
  * untouched.
@@ -10,7 +10,14 @@
 
 import { z } from 'zod';
 import { formatDateForCSV } from '@/shared/utils/csvUtils';
-import type { EntityExport, ExportColumn } from '../types';
+import type { EntityExport, ExportColumn, FilterField } from '../types';
+import {
+  DEVICES_SEARCH_CONTAINS,
+  DEVICES_SEARCH_LAST_UPDATED_GT,
+  DEVICES_SEARCH_NAME_EQ,
+  DEVICES_SEARCH_PLATFORM_EQ,
+  DEVICES_SEARCH_STATUS_EQ,
+} from '../filter/citations';
 
 /**
  * Lenient device list-item schema. Only the fields the columns read are named;
@@ -113,7 +120,56 @@ const deviceColumns: ExportColumn<Device>[] = [
   },
 ];
 
-/** Whole-org Devices export with a raw `search` filter over the device inventory. */
+/**
+ * The attributes the Devices filter builder offers, each with only the operators
+ * `GET /api/v1/devices` `search` documents for it: `co` on the attributes the
+ * description names, and `eq` / `gt` exactly where its examples show them.
+ */
+export const DEVICE_FILTER_FIELDS: readonly FilterField[] = [
+  {
+    path: 'status',
+    label: 'Status',
+    type: 'enum',
+    operators: { eq: DEVICES_SEARCH_STATUS_EQ },
+    values: [
+      { value: 'ACTIVE', label: 'Active' },
+      { value: 'SUSPENDED', label: 'Suspended' },
+      { value: 'DEACTIVATED', label: 'Deactivated' },
+    ],
+  },
+  {
+    path: 'profile.displayName',
+    label: 'Display name',
+    type: 'string',
+    operators: { eq: DEVICES_SEARCH_NAME_EQ, co: DEVICES_SEARCH_CONTAINS },
+  },
+  {
+    path: 'profile.platform',
+    label: 'Platform',
+    type: 'enum',
+    operators: { eq: DEVICES_SEARCH_PLATFORM_EQ },
+    values: [
+      { value: 'WINDOWS', label: 'Windows' },
+      { value: 'MACOS', label: 'macOS' },
+      { value: 'IOS', label: 'iOS' },
+      { value: 'ANDROID', label: 'Android' },
+    ],
+  },
+  {
+    path: 'profile.serialNumber',
+    label: 'Serial number',
+    type: 'string',
+    operators: { co: DEVICES_SEARCH_CONTAINS },
+  },
+  {
+    path: 'lastUpdated',
+    label: 'Last updated',
+    type: 'date',
+    operators: { gt: DEVICES_SEARCH_LAST_UPDATED_GT },
+  },
+];
+
+/** Whole-org Devices export with a built `search` filter over the device inventory. */
 export const devicesDescriptor: EntityExport<Device> = {
   id: 'devices',
   displayName: 'Devices',
@@ -125,8 +181,8 @@ export const devicesDescriptor: EntityExport<Device> = {
   schema: deviceSchema,
   filter: {
     kind: 'search',
-    help: 'Okta device `search` expression (SCIM).',
     placeholder: 'status eq "ACTIVE"',
+    fields: DEVICE_FILTER_FIELDS,
   },
   columnCatalog: deviceColumns,
 };

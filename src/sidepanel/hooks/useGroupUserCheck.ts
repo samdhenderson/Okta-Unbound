@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/hooks/useGroupUserCheck
- * @description The group rung's "Check membership" verb: a user picker, a
+ * @description The group rung's "Check user" verb: a user picker, a
  * qualification subject scoped to the group, and the verdict of every rule
  * feeding the group against that subject.
  *
@@ -45,9 +45,11 @@ export interface UseGroupUserCheckReturn {
   /** Open the picker. `undefined` with no tab — the verb is omitted, never disabled. */
   openPicker: (() => void) | undefined;
   clear: () => void;
+  /** Load the failed subject again (the status line's Retry). */
+  retry: () => void;
 }
 
-/** Hook behind the group rung's "Check membership" verb and its section. */
+/** Hook behind the group rung's "Check user" verb and its section. */
 export function useGroupUserCheck({
   group,
   feedingRules,
@@ -59,6 +61,7 @@ export function useGroupUserCheck({
     state: subject,
     load,
     clear,
+    retry,
   } = useQualificationSubject({
     targetTabId,
     scopeKey: group.id,
@@ -91,5 +94,6 @@ export function useGroupUserCheck({
     check,
     openPicker: targetTabId === null ? undefined : picker.open,
     clear,
+    retry,
   };
 }

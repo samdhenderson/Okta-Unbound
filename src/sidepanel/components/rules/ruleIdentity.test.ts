@@ -66,20 +66,20 @@ describe('ruleIdentity status', () => {
     });
   });
 
-  it('states a paused rule as one Paused status fact, with no badge', () => {
+  it('states an inactive rule as one Inactive status fact, with no badge', () => {
     // The counts describe what the rule *would* do; this says whether it is
     // doing it.
     const identity = ruleIdentity(rule({ status: 'INACTIVE' }));
 
     expect(identity.badge).toBeUndefined();
     expect(identity.rows.flat().filter((f) => f.kind === 'status')).toEqual([
-      { kind: 'status', label: 'Status', variant: 'warning', text: 'Paused' },
+      { kind: 'status', label: 'Status', variant: 'warning', text: 'Inactive' },
     ]);
   });
 
-  it('marks an INVALID rule Broken, never Paused (D-085)', () => {
+  it('marks an INVALID rule Broken, never Inactive (D-085)', () => {
     // `isPaused = status !== 'ACTIVE'` gave a rule Okta can no longer evaluate
-    // the *Paused* word, asserting a decision no admin made.
+    // the inactive word, asserting a decision no admin made.
     const identity = ruleIdentity(rule({ status: 'INVALID' }));
 
     expect(identity.badge).toBeUndefined();

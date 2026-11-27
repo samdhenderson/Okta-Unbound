@@ -52,6 +52,13 @@ export interface QueuedRequest {
   reject: (error: Error) => void;
   retryCount: number;
   maxRetries: number;
+  /**
+   * Set the moment the request is first handed to the content script, and never
+   * cleared. A request that has been dispatched may have reached Okta, whatever
+   * happens to it afterwards (a retry re-queues it), so it can never be settled
+   * as `notSent`. Absent means it has never left the scheduler.
+   */
+  dispatched?: boolean;
 }
 
 /** Rate-limit information parsed from one Okta response's headers. */
@@ -237,6 +244,21 @@ export interface RequestFailure {
   data?: any;
   /** Response headers, when the failure came with a response. */
   headers?: Record<string, string>;
+  /**
+   * Okta's `errorCauses` text, validated and bounded at the content-script
+   * boundary. Untrusted: re-validate before reading (`readOktaRejection`), render
+   * as text, never log.
+   */
+  errorCauses?: unknown;
+  /**
+   * `true` when the scheduler settled this request **without sending it**,
+   * because the tab's Okta session had ended (queued behind the 401, or arriving
+   * while the session was suspended). Okta never saw it, so it is safe to count
+   * as "not sent" and to offer again once the session is back. Absent on every
+   * request that reached Okta, a 401 included: its outcome is Okta's to report.
+   * Read it with `wasNotSent` (`shared/scheduler/requestResult`).
+   */
+  notSent?: true;
 }
 
 /**

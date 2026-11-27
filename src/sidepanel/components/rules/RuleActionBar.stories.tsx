@@ -38,7 +38,7 @@ const meta = {
           'is no Delete and no Edit condition because neither has a live handler, and no ' +
           '*Edit groups*: its object is the target-groups card, so it lives in that card’s ' +
           'header (`RuleTargetsEditor`).\n\n' +
-          '*Evaluate user* is read-only too, so it sits in the row — but it fetches a subject ' +
+          '*Check user* is read-only too, so it sits in the row — but it fetches a subject ' +
           '(two requests), so it is never `primary` and names its cost in its tooltip. With no ' +
           'Okta tab it is omitted, never disabled (ADR-0010).',
       },
@@ -121,11 +121,11 @@ export const TierWithoutAddTargetGroup: Story = {
   },
 };
 
-/** *Evaluate user* is in the row, not `primary`, and states its cost. */
+/** *Check user* is in the row, not `primary`, and states its cost. */
 export const CheckAUserInTheRow: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const check = canvas.getByRole('button', { name: 'Evaluate user' });
+    const check = canvas.getByRole('button', { name: 'Check user' });
     await expect(check).toHaveAttribute('title', expect.stringMatching(/two requests/));
     await userEvent.click(check);
     await expect(args.onCheckUser).toHaveBeenCalledTimes(1);
@@ -137,7 +137,7 @@ export const NoTabToCheckFrom: Story = {
   args: { onCheckUser: undefined },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('button', { name: 'Evaluate user' })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'Check user' })).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: 'Preview impact' })).toBeInTheDocument();
   },
 };

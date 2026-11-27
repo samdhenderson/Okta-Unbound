@@ -266,6 +266,12 @@ export function useRulesTabNav({
   // A requested rule — a cross-tab deep-link, or a "View" press inside an analysis
   // panel — opens its rung. The rung does not care what the list is filtered to, so no
   // filter clearing or scroll-to-row is needed to make the target reachable.
+  //
+  // A cross-tab deep link targets the rule's *rung*, as Groups' and Users' do: it pops
+  // whatever rung is open first, so the arrival is one level deep. The panel's Back,
+  // not this tab's trail, is the way to where the reader came from. A "View" inside
+  // the tab is a step further down, so it pushes over the rung it was pressed on.
+  const { reset: resetNav } = nav;
   useEffect(() => {
     if (!activeRuleId) return;
     const target = rules.find((r) => r.id === activeRuleId);
@@ -273,10 +279,20 @@ export function useRulesTabNav({
     if (openRule?.id === activeRuleId) return; // already showing it
     log.debug('Opening rule rung:', activeRuleId);
     captureListScroll();
+    if (selectedRuleId) resetNav();
     pushRule(target);
     onRuleSelected?.();
     setFocusRuleId(null);
-  }, [activeRuleId, rules, openRule, captureListScroll, pushRule, onRuleSelected]);
+  }, [
+    activeRuleId,
+    selectedRuleId,
+    rules,
+    openRule,
+    captureListScroll,
+    resetNav,
+    pushRule,
+    onRuleSelected,
+  ]);
 
   return {
     nav,

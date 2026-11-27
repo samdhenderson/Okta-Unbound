@@ -276,6 +276,28 @@ export function applyRemove(
 }
 
 /**
+ * Untick many entities of one kind at once — a list's *Deselect shown*.
+ *
+ * Scoped to the ids given and to one kind, never the partition: a reader who
+ * narrowed a list and pressed Deselect meant the rows in front of them, not the
+ * people they ticked on another screen.
+ *
+ * @param basket - The current basket.
+ * @param kind - Which partition the ids belong to.
+ * @param ids - The entities to drop. Ids not held are ignored.
+ * @returns A new basket, or the same one when none of the ids was held.
+ */
+export function applyRemoveMany(
+  basket: SelectionBasket,
+  kind: SelectionKind,
+  ids: readonly string[],
+): SelectionBasket {
+  const dropping = new Set(ids);
+  const picked = basket.picked.filter((ref) => ref.kind !== kind || !dropping.has(ref.id));
+  return picked.length === basket.picked.length ? basket : { picked };
+}
+
+/**
  * Empty one partition, leaving the others alone.
  *
  * @param basket - The current basket.
@@ -393,6 +415,17 @@ export class SelectionStore {
    */
   remove(ref: { kind: SelectionKind; id: string }): SelectionBasket {
     return this.commit(applyRemove(this.basket, ref));
+  }
+
+  /**
+   * Untick many entities of one kind.
+   *
+   * @param kind - Which partition the ids belong to.
+   * @param ids - The entities to drop.
+   * @returns The resulting basket.
+   */
+  removeMany(kind: SelectionKind, ids: readonly string[]): SelectionBasket {
+    return this.commit(applyRemoveMany(this.basket, kind, ids));
   }
 
   /**

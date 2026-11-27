@@ -33,7 +33,16 @@
  * Select-all: this pane has no banner of its own to report a refused batch.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { EmptyState, FilterPill, IconButton, Input, Skeleton } from '../shared';
+import {
+  EmptyState,
+  FilterPill,
+  IconButton,
+  Input,
+  ListSelectionControls,
+  SelectModeScope,
+  Skeleton,
+  useSelectMode,
+} from '../shared';
 import Icon from '../shared/Icon';
 import GroupMembershipRow from './GroupMembershipRow';
 import { useRungSelection } from '../../selection/useRungSelection';
@@ -153,6 +162,7 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
     [memberships],
   );
   const selection = useRungSelection('group', groupEntities, (g) => g.name);
+  const selectMode = useSelectMode();
 
   // The pane's contract is "tell me a group id"; the hook takes a whole
   // membership. This adapter is the seam, memoised so `prove` stays stable.
@@ -251,105 +261,111 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
   return (
     // Chromeless, like its two sibling panes: the rung's `UserDetailPanel` owns
     // the one card the three panes share.
-    <section aria-label="Group memberships">
-      {hasMemberships && !isLoading && (
-        // No band chrome: like Apps and Profile, this zone sits on the shared
-        // card's plain white and is grouped by spacing alone.
-        <div className="space-y-(--sp-field) p-(--sp-card) pb-0">
-          {/* Every bucket with rows is named; one with none is omitted, not zeroed. */}
-          <p className="text-xs text-neutral-600">{summary}</p>
+    <SelectModeScope mode={selectMode}>
+      <section aria-label="Group memberships">
+        {hasMemberships && !isLoading && (
+          // No band chrome: like Apps and Profile, this zone sits on the shared
+          // card's plain white and is grouped by spacing alone.
+          <div className="space-y-(--sp-field) p-(--sp-card) pb-0">
+            {/* Every bucket with rows is named; one with none is omitted, not zeroed.
+              Select trails it, as it trails every list's count line. */}
+            <div className="flex flex-wrap-reverse items-center justify-between gap-x-(--sp-inline) gap-y-1">
+              <p className="text-xs text-neutral-600">{summary}</p>
+              <ListSelectionControls selectMode={selectMode} />
+            </div>
 
-          <Input
-            size="sm"
-            type="search"
-            value={query}
-            onChange={setQuery}
-            ariaLabel="Filter group memberships"
-            placeholder="Filter groups or rules…"
-            icon={<Icon type="search" size="sm" />}
-            trailingInteractive
-            trailing={
-              query ? (
-                <IconButton
-                  label="Clear the group filter"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setQuery('')}
-                >
-                  <Icon type="close" size="sm" />
-                </IconButton>
-              ) : undefined
-            }
-          />
+            <Input
+              size="sm"
+              type="search"
+              value={query}
+              onChange={setQuery}
+              ariaLabel="Filter group memberships"
+              placeholder="Filter groups or rules…"
+              icon={<Icon type="search" size="sm" />}
+              trailingInteractive
+              trailing={
+                query ? (
+                  <IconButton
+                    label="Clear the group filter"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setQuery('')}
+                  >
+                    <Icon type="close" size="sm" />
+                  </IconButton>
+                ) : undefined
+              }
+            />
 
-          <div className="flex flex-wrap gap-(--sp-inline)">
-            <FilterPill active={bucket === 'all'} onClick={() => setBucket('all')}>
-              All
-            </FilterPill>
-            {BUCKET_ORDER.map((value) => (
-              <FilterPill
-                key={value}
-                active={bucket === value}
-                onClick={() => setBucket(value)}
-                title={`Show only ${BUCKET_PILL_LABELS[value].toLowerCase()} memberships`}
-              >
-                {BUCKET_PILL_LABELS[value]}
+            <div className="flex flex-wrap gap-(--sp-inline)">
+              <FilterPill active={bucket === 'all'} onClick={() => setBucket('all')}>
+                All
               </FilterPill>
-            ))}
+              {BUCKET_ORDER.map((value) => (
+                <FilterPill
+                  key={value}
+                  active={bucket === value}
+                  onClick={() => setBucket(value)}
+                  title={`Show only ${BUCKET_PILL_LABELS[value].toLowerCase()} memberships`}
+                >
+                  {BUCKET_PILL_LABELS[value]}
+                </FilterPill>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {isLoading ? (
-        // The rows are a known height, so nothing shifts when they land.
-        <div className="space-y-(--sp-rung) p-(--sp-card)">
-          <Skeleton variant="row" size="lg" count={4} label="Loading group memberships..." />
-        </div>
-      ) : notRead ? (
-        /*
+        {isLoading ? (
+          // The rows are a known height, so nothing shifts when they land.
+          <div className="space-y-(--sp-rung) p-(--sp-card)">
+            <Skeleton variant="row" size="lg" count={4} label="Loading group memberships..." />
+          </div>
+        ) : notRead ? (
+          /*
           The read failed, so the pane has nothing to say — and says that, rather
           than "not a member of any groups", which is a finding it does not hold.
           The failure itself is already on screen: the tab banners it above.
         */
-        <div className="flex flex-col items-center justify-center py-12">
-          <p className="text-sm text-neutral-500">This user’s groups could not be read</p>
-        </div>
-      ) : !hasMemberships ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <p className="text-sm text-neutral-500">This user is not a member of any groups</p>
-        </div>
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon="users"
-          title="No memberships match"
-          description="No group matches this filter, either by name or by the rule that granted it."
-          actions={[{ label: 'Clear filters', onClick: clearFilters, variant: 'secondary' }]}
-        />
-      ) : (
-        <div className="space-y-(--sp-rung) p-(--sp-card)">
-          {visible.map((membership) => (
-            <GroupMembershipRow
-              key={membership.group.id}
-              membership={membership}
-              user={user}
-              groupContext={groupContext}
-              resolveGroupName={resolveGroupName}
-              isCurrentGroup={membership.group.id === currentGroupId}
-              expanded={openGroupIds.has(membership.group.id)}
-              onToggle={toggleRow}
-              oktaOrigin={oktaOrigin}
-              flash={membership.group.id === recentlyAddedGroupId}
-              appNames={appsByGroupId?.[membership.group.id]}
-              proofEnabled={proofs.enabled}
-              proofOutcome={proofs.outcomeFor(membership.group.id)}
-              onProve={proofs.prove}
-              selected={selection.selectedIds.has(membership.group.id)}
-              onToggleSelect={selection.toggleSelect}
-            />
-          ))}
-        </div>
-      )}
-    </section>
+          <div className="flex flex-col items-center justify-center py-12">
+            <p className="text-sm text-neutral-500">This user’s groups could not be read</p>
+          </div>
+        ) : !hasMemberships ? (
+          <div className="flex flex-col items-center justify-center py-12">
+            <p className="text-sm text-neutral-500">This user is not a member of any groups</p>
+          </div>
+        ) : visible.length === 0 ? (
+          <EmptyState
+            icon="users"
+            title="No memberships match"
+            description="No group matches this filter, either by name or by the rule that granted it."
+            actions={[{ label: 'Clear filters', onClick: clearFilters, variant: 'secondary' }]}
+          />
+        ) : (
+          <div className="space-y-(--sp-rung) p-(--sp-card)">
+            {visible.map((membership) => (
+              <GroupMembershipRow
+                key={membership.group.id}
+                membership={membership}
+                user={user}
+                groupContext={groupContext}
+                resolveGroupName={resolveGroupName}
+                isCurrentGroup={membership.group.id === currentGroupId}
+                expanded={openGroupIds.has(membership.group.id)}
+                onToggle={toggleRow}
+                oktaOrigin={oktaOrigin}
+                flash={membership.group.id === recentlyAddedGroupId}
+                appNames={appsByGroupId?.[membership.group.id]}
+                proofEnabled={proofs.enabled}
+                proofOutcome={proofs.outcomeFor(membership.group.id)}
+                onProve={proofs.prove}
+                selected={selection.selectedIds.has(membership.group.id)}
+                onToggleSelect={selection.toggleSelect}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </SelectModeScope>
   );
 };
 

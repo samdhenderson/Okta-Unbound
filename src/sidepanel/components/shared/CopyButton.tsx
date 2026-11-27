@@ -24,6 +24,11 @@ interface CopyButtonProps {
   /** Button size passed through to {@link Button}. Defaults to `sm`. */
   size?: ButtonSize;
   className?: string;
+  /**
+   * Called once a copy has landed on the clipboard — not on a refused one. Lets
+   * a surface holding a one-time value know it is safe to let go of.
+   */
+  onCopied?: () => void;
 }
 
 /**
@@ -39,11 +44,14 @@ const CopyButton: React.FC<CopyButtonProps> = ({
   variant = 'secondary',
   size = 'sm',
   className,
+  onCopied,
 }) => {
   const { copied, copy } = useCopyToClipboard();
 
   const handleCopy = () => {
-    copy(getText());
+    void copy(getText()).then((landed) => {
+      if (landed) onCopied?.();
+    });
   };
 
   return (

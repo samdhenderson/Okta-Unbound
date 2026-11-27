@@ -40,7 +40,7 @@
  *
  * - `useGroupSource` — the feeding-rules read and the member walk, both
  *   cache-backed plain reads. It passes no `onResult`; its outcome is its own
- *   `rulesStatus`/`memberStatus`/`rulesError`/`memberError`.
+ *   `rulesStatus`/`memberStatus`/`rulesFailure`/`memberFailure`.
  * - `useGroupRuleReferences` — one org-wide rules listing through
  *   `ensureGroupRulesLoaded`, read-only, reported through its own `status`.
  * - `useGroupAccessGrants` — the app-assignment and admin-role reads through
@@ -76,14 +76,17 @@ import type { MemberFilter } from '../../members/memberAnalytics';
 import { useMemberCohort } from '../../members/useMemberCohort';
 import { toMemberSourceContext } from '../../members/memberSourceContext';
 import VerbRunner from '../../selection/run/VerbRunner';
+import { EMPTY_BASKET } from '../../../selection/selectionStore';
 import { useGroupCohortVerb } from './useGroupCohortVerb';
+import { useGroupPasteAdd } from './useGroupPasteAdd';
+import { useGroupSelectionActions } from './useGroupSelectionActions';
+import { useBulkTargetList } from '../../../hooks/useBulkTargetList';
 import GroupActionBar from './GroupActionBar';
 import GroupUserCheckSection from './GroupUserCheckSection';
 import UserPickerModal from '../../qualification/UserPickerModal';
 import { useGroupUserCheck } from '../../../hooks/useGroupUserCheck';
 import AddGroupMemberModal from './AddGroupMemberModal';
 import CompareGroupModal from './CompareGroupModal';
-import GroupComparisonModal from '../GroupComparisonModal';
 import { Tabs, type TabItem } from '../../shared';
 import { useGroupSource } from '../../../hooks/useGroupSource';
 import { useOktaApi } from '../../../hooks/useOktaApi';
@@ -101,10 +104,12 @@ import { useAddGroupMember } from '../../../hooks/useAddGroupMember';
 import { useFeedingRuleHandoff } from './useFeedingRuleHandoff';
 import { useWorkingSetEntry } from '../../../hooks/useWorkingSetEntry';
 import { useRefreshSubject } from '../../../hooks/useRefreshSubject';
+import { useReloadAfterSignIn } from '../../../hooks/useReloadAfterSignIn';
 import { invalidate } from '../../../cache/entityCache';
 import { cacheKeys } from '../../../cache/keys';
 import { invalidateGroupDetail } from '../../../cache/rungInvalidation';
 import { OKTA_PAGE_SIZE } from '../../../../shared/utils/oktaPagination';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import type { GroupSummary } from '../../../../shared/types';
 import type { GroupDetailTab } from './groupDetailTab';
 
@@ -167,6 +172,11 @@ interface GroupDetailViewProps {
    * disabled.
    */
   onExportGroup?: (groupId: string, groupName: string) => void;
+  /**
+   * Push the comparison rung for these groups — this one and the one its picker
+   * chose. The tab owns the rung (ADR-0024); this view only names the operands.
+   */
+  onCompareGroups: (groups: GroupSummary[]) => void;
 }
 
 /**
@@ -177,8 +187,8 @@ interface GroupDetailViewProps {
  * (Insights tab). Its identity is the header's job. Export and membership
  * writes (the action bar's Add-member modal, and per-member add/remove) are
  * its only mutations; everything else here still just reads — including the
- * group comparison, which reuses the Groups list's `GroupComparisonModal`
- * behind a picker for the second operand ({@link useGroupComparison}).
+ * group comparison: a picker names the second operand ({@link useGroupComparison})
+ * and the tab pushes the same comparison rung the list's Compare does.
  */
 const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   group,
@@ -189,6 +199,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   initialMemberFilter,
   isActive = true,
   onExportGroup,
+  onCompareGroups,
 }) => {
   // The initializer runs once, so a later `initialPane` change does not
   // retroactively move a reader who is already looking at a tab.
@@ -342,13 +353,15 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   // tab, which may be on a different entity, so "Refresh this group" would be
   // ambiguous. The name reaches the tooltip and accessible name only.
   useRefreshSubject(group.name, refreshRung, isActive);
-  // The bulk cleanup reports its outcomes only through `onResult`, so it reads
-  // them off the rung's channel — subscribing for the length of its own run, so
-  // another operation's failure is never shown as this verb's.
+  // Reads the 401 interrupted reload once when the session is back (ADR-0028).
+  useReloadAfterSignIn(source.rulesFailure, source.refreshRules, isActive);
+  useReloadAfterSignIn(source.memberFailure, source.analyzeMembers, isActive);
+  // The bulk cleanup runs on the shared write flow: measure, confirm, running,
+  // outcome — its own `VerbRunner` below, driven by the rung's one client.
   const removeDeprovisioned = useRemoveDeprovisioned({
-    groupId: group.id,
+    group,
     api,
-    subscribeToResults: results.subscribe,
+    oktaOrigin,
     onDone: onCleanupDone,
   });
 
@@ -356,7 +369,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   // behind a click on an already-open row — nothing is issued on mount. Most
   // rows never offer it, because the roster read already carries Okta's own
   // attribution via `expand=group-rules`.
-  const { getMembershipRuleProof, compareGroups } = api;
+  const { getMembershipRuleProof } = api;
   const proveMemberSource = useMemo(
     () =>
       targetTabId !== null
@@ -394,25 +407,64 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
     enabled: activeTab === 'members' && membersSection.members !== null && targetTabId !== null,
   });
 
+  /*
+    The strip's selection bar: the rows ticked in this group's Members list, and
+    Set attribute / Remove from this group over exactly those, on the shared
+    write flow. Shown only while the Members pane is on screen with a tab
+    connected; a run's outcome re-reads the roster rather than filtering it.
+  */
+  const selectionActions = useGroupSelectionActions({
+    group,
+    api,
+    oktaOrigin,
+    roster: membersSection.members,
+    enabled: activeTab === 'members' && targetTabId !== null,
+    onDone: onCleanupDone,
+  });
+
   // The action bar's Add-member modal — the rung's one `useAddGroupMember`
   // instance. `onAdded` routes through `membersSection.onMemberAdded` so the
   // roster, the cache entry and the source meter all move together.
-  const [addMemberError, setAddMemberError] = useState<string | null>(null);
+  const [addMemberFailure, setAddMemberFailure] = useState<ReadFailure | null>(null);
   const addMember = useAddGroupMember({
     targetTabId,
     group,
     members: membersSection.members,
-    onResult: (result) => setAddMemberError(result.text),
+    onFailure: setAddMemberFailure,
     onAdded: membersSection.onMemberAdded,
     enabled: isActive,
   });
+  /*
+    The Add dialog's second mode: a pasted list, looked up through the rung's one
+    client and added through the house run flow over a basket of this group and
+    the resolved people. "Already in the group" is stated only once the roster
+    has loaded.
+  */
+  const memberIds = useMemo(
+    () => (membersSection.members ? new Set(membersSection.members.map((m) => m.id)) : null),
+    [membersSection.members],
+  );
+  const pastedList = useBulkTargetList({ api, memberIds });
+  const pasteAdd = useGroupPasteAdd({
+    group,
+    api,
+    oktaOrigin,
+    onMembersAdded: membersSection.onMembersAdded,
+  });
+
   const openAddMemberModal = (): void => {
-    setAddMemberError(null);
+    setAddMemberFailure(null);
     addMember.openModal();
   };
   const closeAddMemberModal = (): void => {
-    setAddMemberError(null);
+    setAddMemberFailure(null);
+    pastedList.reset();
     addMember.closeModal();
+  };
+  const addPastedMembers = (): void => {
+    const people = pastedList.users;
+    closeAddMemberModal();
+    pasteAdd.start(people);
   };
 
   // The strip's disclosure tier: a hand-off to the Rules tab's builder, seeded with
@@ -423,10 +475,15 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
     refreshRules: source.refreshRules,
   });
 
-  // Compare with another group: a picker supplies the second operand, then the
-  // same `GroupComparisonModal` the Groups list opens from a multi-select. This
-  // rung owns no second implementation of overlap analysis.
-  const comparison = useGroupComparison({ group, targetTabId, enabled: isActive });
+  // Compare with another group: a picker supplies the second operand, then the tab
+  // pushes the comparison rung the Groups list's multi-select opens. This rung owns
+  // no second implementation of overlap analysis.
+  const comparison = useGroupComparison({
+    group,
+    targetTabId,
+    enabled: isActive,
+    onConfirm: (other) => onCompareGroups([group, other]),
+  });
 
   // Runs once per group. While the Groups tab is hidden the open is *owed*
   // rather than run: it reaches Okta, and re-running it on every return to the
@@ -474,12 +531,18 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
           onCompare={comparison.openPicker}
           onWhyNotMember={userCheck.openPicker}
           deprovisionedCount={deprovisionedCount}
-          onRemoveDeprovisioned={removeDeprovisioned.run}
-          isRemoving={removeDeprovisioned.isRemoving}
-          removeError={removeDeprovisioned.error}
+          onRemoveDeprovisioned={removeDeprovisioned.start}
           filteredMemberCount={cohortVerb.count}
           onSetProfileAttribute={cohortVerb.start}
           onCreateFeedingRule={createFeedingRule}
+          selection={{
+            active: selectionActions.active,
+            count: selectionActions.here.length,
+            elsewhere: selectionActions.elsewhere,
+            onClear: selectionActions.untickHere,
+            onSetAttribute: selectionActions.setAttribute,
+            onRemove: selectionActions.remove,
+          }}
         />
 
         {/* Between the strip and the tabs: the panes are conditionally rendered,
@@ -491,6 +554,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
             groupName={group.name}
             resolveGroupName={resolveRuleGroupName}
             onClear={userCheck.clear}
+            onRetry={userCheck.retry}
           />
         )}
 
@@ -509,11 +573,12 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                 <GroupMembersSection
                   oktaOrigin={oktaOrigin}
                   groupType={group.type}
+                  groupName={group.name}
                   memberCount={group.memberCount}
                   members={membersSection.members}
                   provisional={source.provisionalRoster}
                   status={source.memberStatus}
-                  error={source.memberError}
+                  failure={source.memberFailure}
                   onAnalyze={source.analyzeMembers}
                   canAnalyze={targetTabId !== null}
                   breakdown={source.breakdown}
@@ -530,7 +595,8 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                   onCancelRemove={membersSection.cancelRemove}
                   onConfirmRemove={membersSection.confirmRemove}
                   removeStatus={membersSection.removeStatus}
-                  removeError={membersSection.removeError}
+                  removeFailure={membersSection.removeFailure}
+                  onDismissRemoveFailure={membersSection.dismissRemoveFailure}
                   onOpenInsights={openInsights}
                   cohort={memberCohort}
                 />
@@ -543,7 +609,8 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                   oktaOrigin={oktaOrigin}
                   apps={accessGrants.apps}
                   appsStatus={accessGrants.appsStatus}
-                  appsError={accessGrants.appsError}
+                  appsFailure={accessGrants.appsFailure}
+                  onRetry={accessGrants.reload}
                   roles={accessGrants.roles}
                   rolesStatus={accessGrants.rolesStatus}
                   pushMappings={group.pushMappings}
@@ -558,10 +625,12 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                 <GroupRulesSection
                   assigningRules={source.feedingRules}
                   assigningStatus={source.rulesStatus}
-                  assigningError={source.rulesError}
+                  assigningFailure={source.rulesFailure}
+                  onRetryAssigning={source.refreshRules}
                   referencingRules={references.rules}
                   referencingStatus={references.status}
-                  referencingError={references.error}
+                  referencingFailure={references.failure}
+                  onRetryReferencing={references.reload}
                   onNavigateToRule={onNavigateToRule}
                   resolveGroupName={resolveRuleGroupName}
                 />
@@ -576,13 +645,14 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                   memberCount={group.memberCount}
                   members={membersSection.members}
                   memberStatus={source.memberStatus}
-                  error={source.memberError}
+                  failure={source.memberFailure}
                   onAnalyzeMembers={source.analyzeMembers}
                   canAnalyze={targetTabId !== null}
                   feedingRules={source.feedingRules}
                   onNavigateToRule={onNavigateToRule}
                   mfaResults={mfaScan.mfaResults}
                   scanStatus={mfaScan.scanStatus}
+                  scanFailure={mfaScan.scanFailure}
                   onRunScan={mfaScan.runScan}
                   onRequestConfirm={mfaScan.requestConfirm}
                   onCancelConfirm={mfaScan.cancelConfirm}
@@ -604,14 +674,20 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
         onAddQueryChange={addMember.setAddQuery}
         addResults={addMember.addResults}
         isSearchingToAdd={addMember.isSearchingToAdd}
-        addSearchError={addMember.addSearchError}
+        addSearchFailure={addMember.addSearchFailure}
+        onRetrySearch={addMember.retrySearch}
         selectedUser={addMember.selectedUser}
         onSelectUser={addMember.selectUser}
         onClearSelectedUser={addMember.clearSelectedUser}
         isAddingMember={addMember.isAddingMember}
         onClose={closeAddMemberModal}
-        onConfirm={addMember.confirmAddMember}
-        addMemberError={addMemberError}
+        onConfirm={() => {
+          // A retry starts clean: the last attempt's reason is not this one's.
+          setAddMemberFailure(null);
+          void addMember.confirmAddMember();
+        }}
+        addMemberFailure={addMemberFailure}
+        {...(targetTabId !== null ? { paste: { list: pastedList, onAdd: addPastedMembers } } : {})}
       />
 
       <CompareGroupModal
@@ -621,7 +697,8 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
         onQueryChange={comparison.setQuery}
         results={comparison.results}
         isSearching={comparison.isSearching}
-        searchError={comparison.searchError}
+        searchFailure={comparison.searchFailure}
+        onRetrySearch={comparison.retrySearch}
         selected={comparison.selected}
         onSelect={comparison.select}
         onClearSelected={comparison.clearSelected}
@@ -634,19 +711,17 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
           while idle, and is a page-level overlay for the same reason the
           Add-member modal is. */}
       <VerbRunner run={cohortVerb.run} basket={cohortVerb.basket} />
+      {/* The selection bar's run: Set attribute or Remove over the ticked members. */}
+      <VerbRunner run={selectionActions.run} basket={selectionActions.basket} />
+      {/* The pasted-list add's run: the add verb's own measure and confirm. */}
+      <VerbRunner run={pasteAdd.run} basket={pasteAdd.basket} />
+      {/* The bulk deprovisioned cleanup's run surface — the same write flow. */}
+      <VerbRunner run={removeDeprovisioned.run} basket={EMPTY_BASKET} />
 
       <UserPickerModal
         picker={userCheck.picker}
-        title="Check membership"
+        title="Check user"
         hint="Reads the user and their groups — two requests, writes nothing."
-      />
-
-      <GroupComparisonModal
-        isOpen={comparison.comparedWith !== null}
-        onClose={comparison.closeComparison}
-        groups={comparison.comparedWith ? [group, comparison.comparedWith] : []}
-        compareGroups={compareGroups}
-        memberCache={comparison.memberCache}
       />
     </>
   );

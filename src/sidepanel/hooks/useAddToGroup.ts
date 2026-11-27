@@ -5,14 +5,25 @@
  * Owns the modal's open state, a 300ms-debounced group type-ahead (via `useOktaApi`
  * → the rate-limited scheduler), the chosen group, and the add-in-flight flag. On a
  * successful add it closes the modal and asks the caller to refresh memberships so
- * the new group appears immediately; failures surface as a `danger` result message.
+ * the new group appears immediately; failures surface as a `danger` result message
+ * built from a reason code (`shared/readFailure`), never Okta's own error text.
  * The caller owns the selected user and the result banner.
  */
 
 import { useState, useEffect, useCallback } from 'react';
 import type { OktaUser } from '../../shared/types';
 import { useDebouncedValue } from './useDebouncedValue';
+import { readFailureOf } from '../../shared/readFailure';
+import { readFailureText } from '../components/shared/readFailureText';
 import { useOktaApi } from './useOktaApi';
+
+/**
+ * The sentence for an add that did not land, from the failure's reason code.
+ * Never `result.error` or a thrown message: either can carry Okta's own text.
+ */
+function addFailureText(failure: unknown): string {
+  return `The user was not added to the group. ${readFailureText(readFailureOf(failure))}`;
+}
 
 /** Shape returned by `searchGroups` in `groupDiscovery.ts` for the Add-to-Group flow. */
 export interface GroupSearchResult {
@@ -159,15 +170,11 @@ export function useAddToGroup({
         // Refresh memberships so the new group appears immediately.
         await onAdded(selectedUser);
       } else {
-        onResult({
-          text: result.error || 'Failed to add user to group. Please try again.',
-          type: 'danger',
-        });
+        onResult({ text: addFailureText(result), type: 'danger' });
         closeModal();
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'An unexpected error occurred.';
-      onResult({ text: message, type: 'danger' });
+      onResult({ text: addFailureText(err), type: 'danger' });
       closeModal();
     } finally {
       setIsAddingToGroup(false);

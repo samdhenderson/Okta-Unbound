@@ -12,6 +12,7 @@
  * 3. Local kinds cost nothing. Rules never reach Okta; apps only do so when the
  *    snapshot cannot be trusted to be complete.
  */
+import { OktaRequestError } from '../../shared/scheduler/requestResult';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -179,7 +180,11 @@ describe('useEntitySearchSources', () => {
     });
 
     it('reports a failed policy read as a failed note', async () => {
-      api.listPolicies.mockResolvedValueOnce({ outcome: 'failed', message: 'boom' });
+      api.listPolicies.mockResolvedValueOnce({
+        outcome: 'failed',
+        message: 'boom',
+        failure: { code: 'transport' },
+      });
       const { result } = renderSources({});
 
       await act(() => result.current.searchers.policy!('two'));
@@ -190,9 +195,11 @@ describe('useEntitySearchSources', () => {
     });
 
     it('tags a note with the query it was searched for, and a later read replaces it', async () => {
-      api.listPolicies
-        .mockResolvedValueOnce({ outcome: 'forbidden' })
-        .mockResolvedValueOnce({ outcome: 'failed', message: 'boom' });
+      api.listPolicies.mockResolvedValueOnce({ outcome: 'forbidden' }).mockResolvedValueOnce({
+        outcome: 'failed',
+        message: 'boom',
+        failure: { code: 'transport' },
+      });
       const { result } = renderSources({});
 
       await act(() => result.current.searchers.policy!('two'));
@@ -230,7 +237,15 @@ describe('useEntitySearchSources', () => {
       await expect(result.current.fetchers.app!('0oaFAKE1')).rejects.toThrow();
 
       api.getAppById.mockResolvedValueOnce({ kind: 'session-expired' } as never);
-      await expect(result.current.fetchers.app!('0oaFAKE1')).rejects.toThrow(/session has expired/);
+      // Retargeted (Recovery PR): typed as a 401, so the lookup reads
+      // `session-expired` and the connection banner carries the sentence.
+      await expect(result.current.fetchers.app?.('0oaFAKE1')).rejects.toBeInstanceOf(
+        OktaRequestError,
+      );
+      api.getAppById.mockResolvedValueOnce({ kind: 'session-expired' } as never);
+      await expect(result.current.fetchers.app?.('0oaFAKE1')).rejects.toMatchObject({
+        status: 401,
+      });
     });
     it('reports an INVALID rule as broken, not as active (D-085)', async () => {
       const { result } = renderSources({});

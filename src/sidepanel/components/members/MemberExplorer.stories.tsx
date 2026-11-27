@@ -29,7 +29,7 @@ const meta = {
       description: {
         component:
           'Orchestrator for in-group member search, faceting, MFA, and listing. One control band carries search, the filter-drawer trigger, the active filters as chips, and how much of the roster survived them; every other control lives in `MemberFilterDrawer`.\n\n' +
-          "It owns the client-side state (debounced search, sort, the paged window), but MFA scan results belong to the caller, so the scan lifecycle is driven by props. Row checkboxes write to the panel-wide selection basket, and *Select all* replaces the basket's user partition with the **filtered** cohort — ids resolve against the full roster, and a batch the cap refuses adds nothing and says so.",
+          "It owns the client-side state (debounced search, sort, the paged window), but MFA scan results belong to the caller, so the scan lifecycle is driven by props. Row checkboxes write to the panel-wide selection basket, and *Select all shown* adds the **filtered** cohort to the basket's user partition — ids resolve against the full roster, and a batch the cap refuses adds nothing and says so.",
       },
     },
   },
@@ -173,10 +173,10 @@ export const ClosedDrawerIsInert: Story = {
 };
 
 /**
- * Select-all acts on the **filtered** cohort, and the pick then outlives the
+ * *Select all shown* acts on the **filtered** cohort, and the pick then outlives the
  * filter that produced it.
  *
- * The two lists are deliberately different: `Select all` is handed the ids the
+ * The two lists are deliberately different: `Select all shown` is handed the ids the
  * filters left on screen, while `useRungSelection` resolves those ids against the
  * group's full roster. Widening the filter back out therefore leaves the pick
  * standing — which is the whole reason the basket is keyed by entity rather than
@@ -188,7 +188,7 @@ export const SelectAllTakesTheFilteredSet: Story = {
     await userEvent.type(canvas.getByRole('searchbox'), 'spread7@');
     await expect(await canvas.findByText('1 of 30')).toBeVisible();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Select all' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Select all shown' }));
     await expect(canvas.getByRole('checkbox', { name: 'Select First7 Last7' })).toBeChecked();
 
     // Widen the filter all the way back out: the pick is still there, and it is
@@ -201,25 +201,25 @@ export const SelectAllTakesTheFilteredSet: Story = {
 };
 
 /**
- * `Deselect all` appears only once something is ticked — a verb with nothing to
- * act on is not a verb yet — and it empties the basket's whole user partition,
- * which its `title` says out loud because members ticked on another screen go
- * with it.
+ * `Deselect shown` appears only once a shown member is ticked — a verb with
+ * nothing to act on is not a verb yet — and it unticks only the members the
+ * search and filters show, which its `title` says out loud because people ticked
+ * elsewhere stay ticked.
  */
 export const DeselectAllAppearsWithTheSelection: Story = {
   args: { members: spreadMembers },
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole('button', { name: 'Deselect all' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Deselect shown' })).toBeNull();
 
     await userEvent.click(canvas.getByRole('checkbox', { name: 'Select First1 Last1' }));
-    const deselect = await canvas.findByRole('button', { name: 'Deselect all' });
+    const deselect = await canvas.findByRole('button', { name: 'Deselect shown' });
     await expect(deselect).toHaveAttribute(
       'title',
-      'Clear every selected user, including any picked on another screen',
+      'Untick the members matching the current search and filters; people ticked elsewhere stay ticked',
     );
 
     await userEvent.click(deselect);
     await expect(canvas.getByRole('checkbox', { name: 'Select First1 Last1' })).not.toBeChecked();
-    await expect(canvas.queryByRole('button', { name: 'Deselect all' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Deselect shown' })).toBeNull();
   },
 };

@@ -16,9 +16,16 @@
  *   differently, so a guess never reads as a fact.
  * - **Estimates are refined.** {@link PlanRegistry.refine} raises an `atLeast`
  *   as `Link` headers promise more pages, and settles it to `exact`.
- * - **The ledger is advisory.** Nothing here gates a request. An undeclared
+ * - **Estimates are advisory.** No estimate gates a request. An undeclared
  *   request still runs and still counts in its bucket; it has no operation row.
  *   A wrong estimate degrades the display, never a feature.
+ *
+ * One declared field does gate: a leg's {@link PlanLeg.maxPerMinute} pace cap.
+ * It only ever holds back the declaring plan's own requests, and only in the
+ * leg's bucket — a courtesy an operation extends to everyone else sharing a
+ * low org-wide budget (`/api/v1/apps`). The scheduler records each dispatch
+ * ({@link PlanRegistry.recordDispatch}) and asks {@link PlanRegistry.pacedUntil}
+ * before dispatching the next.
  *
  * @see `ApiScheduler` — owns the single registry instance and feeds it on settle.
  */
@@ -53,6 +60,12 @@ export interface PlanLeg {
   estimate: PlanEstimate;
   /** Settled requests attributed to this leg so far. */
   spent: number;
+  /**
+   * Most requests this plan may dispatch in the leg's bucket per rolling
+   * {@link PACE_WINDOW_MS}, or `null` when the leg is unpaced. A leg appended
+   * by {@link PlanRegistry.attribute} is never paced: nobody declared a cap.
+   */
+  maxPerMinute: number | null;
 }
 
 /** Lifecycle of a plan. Only `active` plans are published to the UI. */
@@ -86,6 +99,13 @@ export interface PlanLegSummary {
   remaining: number | null;
   /** Whether {@link estimated} is a floor rather than a final number. */
   approximate: boolean;
+  /** The leg's declared pace cap, or `null` when unpaced. */
+  maxPerMinute: number | null;
+  /**
+   * When the leg may next dispatch, while it is holding at its cap; `null`
+   * when it is unpaced or has headroom.
+   */
+  pacedUntil: number | null;
 }
 
 /** An active plan, flattened for the Activity Bar. */
@@ -102,6 +122,11 @@ export interface PlanSummary {
   remaining: number | null;
   /** True when any leg is `atLeast` or `unknown`, i.e. the total is a floor. */
   approximate: boolean;
+  /**
+   * The soonest a held leg frees a slot, while any leg is holding at its pace
+   * cap; `null` when nothing is held.
+   */
+  pacedUntil: number | null;
 }
 
 /**
@@ -116,6 +141,15 @@ export const MAX_TRACKED_PLANS = 32;
 /** Upper bound on legs in one plan. */
 export const MAX_LEGS_PER_PLAN = 16;
 
+/** The rolling window a leg's {@link PlanLeg.maxPerMinute} counts dispatches over. */
+export const PACE_WINDOW_MS = 60 * 1000;
+
+/**
+ * Largest pace cap a leg may declare. Far above any Okta bucket, so it only
+ * bounds the per-leg dispatch log, never a real cap.
+ */
+export const MAX_PACE_PER_MINUTE = 1_000;
+
 /** A leg as declared by a caller, before the registry assigns it an id. */
 export interface PlanLegInput {
   /**
@@ -125,6 +159,11 @@ export interface PlanLegInput {
   endpoint: string;
   method?: string;
   estimate: PlanEstimate;
+  /**
+   * Hold this plan to at most this many dispatches per rolling minute in the
+   * leg's bucket. Omit for an unpaced leg.
+   */
+  maxPerMinute?: number;
 }
 
 /** Everything needed to open a plan. */
@@ -144,6 +183,37 @@ function normalizeEstimate(estimate: PlanEstimate): PlanEstimate {
   return { kind: estimate.kind, requests: Math.floor(estimate.requests) };
 }
 
+/** Normalize a pace cap: a whole number in `[1, MAX_PACE_PER_MINUTE]`, or unpaced. */
+function normalizePace(maxPerMinute: number | undefined): number | null {
+  if (maxPerMinute === undefined || !Number.isFinite(maxPerMinute)) return null;
+  const whole = Math.floor(maxPerMinute);
+  if (whole < 1) return null;
+  return Math.min(whole, MAX_PACE_PER_MINUTE);
+}
+
+/**
+ * Give every leg in a bucket the strictest pace any of them declared.
+ *
+ * The ledger finds a leg by bucket and takes the first match (pacing, refine
+ * and attribute alike), so a cap declared only on a later leg in the same
+ * bucket would otherwise be ignored. Legs sharing a bucket share one cap: the
+ * lowest declared, never a rejection.
+ *
+ * @param legs - A plan's freshly normalized legs; mutated in place.
+ */
+function shareStrictestPace(legs: PlanLeg[]): void {
+  const strictest = new Map<string, number>();
+  for (const leg of legs) {
+    if (leg.maxPerMinute === null) continue;
+    const current = strictest.get(leg.bucket);
+    strictest.set(
+      leg.bucket,
+      current === undefined ? leg.maxPerMinute : Math.min(current, leg.maxPerMinute),
+    );
+  }
+  for (const leg of legs) leg.maxPerMinute = strictest.get(leg.bucket) ?? null;
+}
+
 /**
  * The scheduler's plan ledger.
  *
@@ -156,6 +226,11 @@ export class PlanRegistry {
   private plans: Map<string, OperationPlan> = new Map();
   /** Last time each plan saw any activity, for {@link reap}. */
   private touchedAt: Map<string, number> = new Map();
+  /**
+   * Dispatch times of each paced leg inside the current {@link PACE_WINDOW_MS},
+   * oldest first, keyed by leg id. Never longer than the leg's cap.
+   */
+  private dispatches: Map<string, number[]> = new Map();
   private legSeq = 0;
 
   /**
@@ -188,9 +263,11 @@ export class PlanRegistry {
       method: (input.method ?? 'GET').toUpperCase(),
       estimate: normalizeEstimate(input.estimate),
       spent: 0,
+      maxPerMinute: normalizePace(input.maxPerMinute),
     }));
 
     if (legs.length === 0) return null;
+    shareStrictestPace(legs);
 
     const plan: OperationPlan = {
       id: declaration.id,
@@ -261,12 +338,74 @@ export class PlanRegistry {
         method: 'GET',
         estimate: { kind: 'unknown' },
         spent: 0,
+        maxPerMinute: null,
       };
       plan.legs.push(leg);
     }
 
     leg.spent++;
     this.touchedAt.set(planId, Date.now());
+  }
+
+  /**
+   * When this request's plan may next dispatch in its bucket, if the plan's
+   * leg there is holding at its pace cap.
+   *
+   * @param planId - Plan the request declared itself part of.
+   * @param endpoint - The request's endpoint.
+   * @param now - Clock reading, injectable for tests.
+   * @returns The time the oldest dispatch in the window ages out, or `null`
+   * when the request may go: no such plan, no paced leg, or headroom left.
+   */
+  pacedUntil(planId: string, endpoint: string, now: number = Date.now()): number | null {
+    const leg = this.pacedLeg(planId, endpoint);
+    if (!leg) return null;
+    return this.holdUntil(leg, now);
+  }
+
+  /**
+   * Record that one of this plan's requests has just been dispatched — at
+   * dispatch rather than settle, so requests already in flight count against
+   * the cap and cannot overshoot it. A retried request dispatches again and
+   * counts again, as Okta counts it.
+   *
+   * @param planId - Plan the request declared itself part of.
+   * @param endpoint - The dispatched endpoint.
+   * @param now - Clock reading, injectable for tests.
+   */
+  recordDispatch(planId: string, endpoint: string, now: number = Date.now()): void {
+    const leg = this.pacedLeg(planId, endpoint);
+    if (!leg) return;
+    this.windowFor(leg, now).push(now);
+    this.touchedAt.set(planId, now);
+  }
+
+  /** The active plan's paced leg for this endpoint's bucket, if any. */
+  private pacedLeg(planId: string, endpoint: string): PlanLeg | null {
+    const plan = this.plans.get(planId);
+    if (!plan || plan.status !== 'active') return null;
+    const bucket = this.bucketFor(endpoint);
+    const leg = plan.legs.find((candidate) => candidate.bucket === bucket);
+    return leg && leg.maxPerMinute !== null ? leg : null;
+  }
+
+  /** A paced leg's dispatch log, pruned to the window ending at `now`. */
+  private windowFor(leg: PlanLeg, now: number): number[] {
+    let times = this.dispatches.get(leg.id);
+    if (!times) {
+      times = [];
+      this.dispatches.set(leg.id, times);
+    }
+    while (times.length > 0 && times[0] <= now - PACE_WINDOW_MS) times.shift();
+    return times;
+  }
+
+  /** When a paced leg frees a slot, or `null` while it has headroom. */
+  private holdUntil(leg: PlanLeg, now: number): number | null {
+    if (leg.maxPerMinute === null) return null;
+    const times = this.windowFor(leg, now);
+    if (times.length < leg.maxPerMinute) return null;
+    return times[0] + PACE_WINDOW_MS;
   }
 
   /** Close a plan normally. Unknown ids are ignored. */
@@ -283,8 +422,7 @@ export class PlanRegistry {
     const plan = this.plans.get(planId);
     if (!plan) return;
     plan.status = status;
-    this.plans.delete(planId);
-    this.touchedAt.delete(planId);
+    this.forget(plan);
     log.debug('Plan settled', { name: plan.name, status, spent: totalSpent(plan) });
   }
 
@@ -324,14 +462,15 @@ export class PlanRegistry {
    * Active plans, flattened for the UI. Oldest first, so the bar's row order is
    * stable as plans come and go rather than reshuffling on every push.
    */
-  summarize(): PlanSummary[] {
-    this.reap();
+  summarize(now: number = Date.now()): PlanSummary[] {
+    this.reap(now);
 
     return [...this.plans.values()]
       .filter((plan) => plan.status === 'active')
       .sort((a, b) => a.startedAt - b.startedAt)
       .map((plan) => {
-        const legs = plan.legs.map(summarizeLeg);
+        const legs = plan.legs.map((leg) => summarizeLeg(leg, this.holdUntil(leg, now)));
+        const held = legs.flatMap((leg) => (leg.pacedUntil === null ? [] : [leg.pacedUntil]));
         const sized = legs.filter((leg) => leg.estimated !== null);
         const estimated = sized.length > 0 ? sized.reduce((n, leg) => n + leg.estimated!, 0) : null;
         const spent = totalSpent(plan);
@@ -345,6 +484,7 @@ export class PlanRegistry {
           estimated,
           remaining: estimated === null ? null : Math.max(0, estimated - spent),
           approximate: legs.some((leg) => leg.approximate || leg.estimated === null),
+          pacedUntil: held.length > 0 ? Math.min(...held) : null,
         };
       });
   }
@@ -358,15 +498,24 @@ export class PlanRegistry {
       if (now - touched < PLAN_STALE_MS) continue;
       const plan = this.plans.get(planId);
       log.debug('Reaping stale plan', { name: plan?.name });
+      if (plan) this.forget(plan);
       this.plans.delete(planId);
       this.touchedAt.delete(planId);
     }
+  }
+
+  /** Drop a plan and every record keyed off it. */
+  private forget(plan: OperationPlan): void {
+    for (const leg of plan.legs) this.dispatches.delete(leg.id);
+    this.plans.delete(plan.id);
+    this.touchedAt.delete(plan.id);
   }
 
   /** Forget everything. Used by the scheduler's own reset paths and by tests. */
   reset(): void {
     this.plans.clear();
     this.touchedAt.clear();
+    this.dispatches.clear();
   }
 }
 
@@ -376,7 +525,7 @@ function remainingFor(leg: PlanLeg): number | null {
   return Math.max(0, leg.estimate.requests - leg.spent);
 }
 
-function summarizeLeg(leg: PlanLeg): PlanLegSummary {
+function summarizeLeg(leg: PlanLeg, pacedUntil: number | null): PlanLegSummary {
   const estimated = leg.estimate.kind === 'unknown' ? null : leg.estimate.requests;
   return {
     id: leg.id,
@@ -386,6 +535,8 @@ function summarizeLeg(leg: PlanLeg): PlanLegSummary {
     spent: leg.spent,
     remaining: remainingFor(leg),
     approximate: leg.estimate.kind !== 'exact',
+    maxPerMinute: leg.maxPerMinute,
+    pacedUntil,
   };
 }
 

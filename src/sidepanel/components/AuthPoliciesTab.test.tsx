@@ -6,7 +6,8 @@
  * `useOktaApi`, pinning the contract that matters for this feature:
  *   - the policy list loads on arrival and renders,
  *   - the search box filters by name and description,
- *   - expanding a policy lazily fetches its rules exactly once (cached on re-expand),
+ *   - opening a policy pushes its rung, which fetches its rules exactly once (cached
+ *     on a return visit) and never while the tab is hidden,
  *   - a failing rules fetch shows an inline danger state, not a crash,
  *   - an empty result carries the admin-role caveat, and
  *   - nothing anywhere offers a mutation affordance.
@@ -67,7 +68,19 @@ const api = vi.hoisted(() => ({
 vi.mock('../hooks/useOktaApi', () => ({ useOktaApi: () => api }));
 
 import AuthPoliciesTab from './AuthPoliciesTab';
+import { withAddressBar } from '../../test/harness/addressBar';
+
+/** The row's open control for the named policy (its overlay names it by description). */
+const openRow = (name: string) =>
+  screen
+    .getAllByRole('button', { name: 'Open policy' })
+    .find(
+      (button) =>
+        button.getAttribute('aria-describedby') !== null &&
+        within(button.closest('[data-testid^="policy-"]') as HTMLElement).queryByText(name),
+    ) as HTMLElement;
 import { resetEntityCache } from '../cache/entityCache';
+import { OktaRequestError } from '../../shared/scheduler/requestResult';
 import { selectionStore } from '../selection/selectionStore';
 
 beforeEach(() => {
@@ -93,9 +106,9 @@ describe('AuthPoliciesTab', () => {
     expect(api.listPolicies).toHaveBeenCalledWith('ACCESS_POLICY');
     // The count is the list's own count row now — the header carries no badge.
     expect(screen.getByTestId('policies-count-line')).toHaveTextContent('Showing 2 of 2');
-    // Status + system metadata from the validated scalars.
-    expect(screen.getByText('ACTIVE')).toBeInTheDocument();
-    expect(screen.getByText('INACTIVE')).toBeInTheDocument();
+    // Status + system metadata from the validated scalars, in the panel's words.
+    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(screen.getByText('Inactive')).toBeInTheDocument();
     expect(screen.getByText('System')).toBeInTheDocument();
   });
 
@@ -122,49 +135,71 @@ describe('AuthPoliciesTab', () => {
     expect(await screen.findByText('No Matching Policies')).toBeInTheDocument();
   });
 
-  it('lazily fetches a policy’s rules on expand and caches them for re-expansion', async () => {
+  /*
+    Retargeted from "lazily fetches a policy's rules on expand and caches them for
+    re-expansion" (ADR-0024): a row no longer expands, it opens the policy's rung.
+    The same three facts hold against the rung — nothing read until it opens, one
+    read when it does, and a return visit served from the entity cache. The
+    disclosure's inert-while-closed assertion pinned the removed disclosure itself.
+  */
+  it('reads a policy’s rules when its rung opens, and serves a return visit from the cache', async () => {
     const user = userEvent.setup();
-    render(<AuthPoliciesTab targetTabId={1} />);
+    render(withAddressBar('policies', <AuthPoliciesTab targetTabId={1} />));
     await screen.findByText('Any two factors');
 
-    // Nothing fetched until a card is expanded.
+    // Nothing fetched until a rung is opened.
     expect(api.getPolicyRules).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Show rules for Any two factors' }));
+    await user.click(openRow('Any two factors'));
 
     const rulesList = await screen.findByTestId('policy-rules-list');
     expect(within(rulesList).getByText('Catch-all Rule')).toBeInTheDocument();
     expect(within(rulesList).getByText('Contractors')).toBeInTheDocument();
     expect(api.getPolicyRules).toHaveBeenCalledTimes(1);
     expect(api.getPolicyRules).toHaveBeenCalledWith('rstFAKE000000000001');
+    // The header names the policy; the list is hidden behind the rung.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Any two factors');
+    expect(screen.getByTestId('policy-detail-view')).toBeInTheDocument();
 
-    // Collapse and re-expand — served from the entity cache, no second request.
-    await user.click(screen.getByRole('button', { name: 'Hide rules for Any two factors' }));
-    // The disclosure animates its height (`.disclose`), so the body stays mounted
-    // while closed and is held out of the accessible tree with `inert` rather than
-    // unmounting. Assert the closed state, not the absence of the node.
-    const disclosure = within(screen.getByTestId('policy-rstFAKE000000000001')).getByTestId(
-      'policy-rules-disclosure',
-    );
-    expect(disclosure).toHaveAttribute('data-open', 'false');
-    expect(disclosure).toHaveAttribute('inert');
-
-    await user.click(screen.getByRole('button', { name: 'Show rules for Any two factors' }));
+    // Back, then open it again — served from the entity cache, no second request.
+    await user.click(screen.getByRole('button', { name: 'Policies' }));
+    expect(screen.queryByTestId('policy-detail-view')).not.toBeInTheDocument();
+    await user.click(openRow('Any two factors'));
     expect(await screen.findByTestId('policy-rules-list')).toBeInTheDocument();
     expect(api.getPolicyRules).toHaveBeenCalledTimes(1);
   });
 
-  it('shows an inline danger state when a policy’s rules fail to load', async () => {
+  it('reads no rules on an open rung while the tab is hidden', async () => {
     const user = userEvent.setup();
-    api.getPolicyRules.mockRejectedValue(new Error('Policy rules unavailable'));
-
-    render(<AuthPoliciesTab targetTabId={1} />);
+    const { rerender } = render(<AuthPoliciesTab targetTabId={1} />);
     await screen.findByText('Any two factors');
 
-    await user.click(screen.getByRole('button', { name: 'Show rules for Any two factors' }));
+    // Hide the tab in the same commit the rung opens on, then show it again.
+    rerender(<AuthPoliciesTab targetTabId={1} isActive={false} />);
+    await user.click(openRow('Any two factors'));
+    expect(api.getPolicyRules).not.toHaveBeenCalled();
 
-    expect(await screen.findByText(/Could not load rules: Policy rules unavailable/)).toBeVisible();
-    // The rest of the list survives the per-policy failure.
+    rerender(<AuthPoliciesTab targetTabId={1} isActive />);
+    await waitFor(() => expect(api.getPolicyRules).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows an inline danger state when a policy’s rules fail to load', async () => {
+    const user = userEvent.setup();
+    api.getPolicyRules.mockRejectedValue(new OktaRequestError(503, 'Policy rules unavailable'));
+
+    render(withAddressBar('policies', <AuthPoliciesTab targetTabId={1} />));
+    await screen.findByText('Any two factors');
+
+    await user.click(openRow('Any two factors'));
+
+    expect(await screen.findByText('This policy’s rules did not load.')).toBeVisible();
+    expect(screen.getByText('Okta returned a server error (503).')).toBeVisible();
+    // Retry is the rung's query refetch, which reads the rules again.
+    api.getPolicyRules.mockResolvedValue(policyRules);
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByTestId('policy-rules-list')).toBeInTheDocument();
+    // The rest of the list survives the per-policy failure, behind the rung.
+    await user.click(screen.getByRole('button', { name: 'Policies' }));
     expect(screen.getByText('Default Policy')).toBeInTheDocument();
   });
 
@@ -207,7 +242,7 @@ describe('AuthPoliciesTab', () => {
     render(<AuthPoliciesTab targetTabId={1} />);
     await screen.findByText('Any two factors');
 
-    await user.click(screen.getByRole('button', { name: 'Show rules for Any two factors' }));
+    await user.click(openRow('Any two factors'));
     await screen.findByTestId('policy-rules-list');
 
     const forbidden =
@@ -231,7 +266,11 @@ describe('AuthPoliciesTab', () => {
     expect(api.listPolicies).not.toHaveBeenCalled();
   });
 
-  it('arrives at a deep-linked policy with the list filtered to it, once', async () => {
+  /*
+    Retargeted (ADR-0024): a deep link used to arrive with the list filtered to the
+    policy, because the tab had no rung. It now pushes that policy's rung, once.
+  */
+  it('arrives at a deep-linked policy on its rung, once', async () => {
     const onPolicySelected = vi.fn();
     const { rerender } = render(
       <AuthPoliciesTab
@@ -241,15 +280,13 @@ describe('AuthPoliciesTab', () => {
       />,
     );
 
-    // The filter is the visible search box, keyed on the policy's name so the
-    // reader can widen it by pressing backspace.
-    expect(await screen.findByText('Default Policy')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Any two factors')).not.toBeInTheDocument());
-    expect(screen.getByDisplayValue('Default Policy')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Default Policy'),
+    );
+    expect(screen.getByTestId('policy-detail-view')).toBeInTheDocument();
     await waitFor(() => expect(onPolicySelected).toHaveBeenCalledTimes(1));
 
-    // One-shot: the same id arriving again must not re-apply the filter over
-    // whatever the reader has typed since.
+    // One-shot: the same id arriving again must not push the rung a second time.
     rerender(
       <AuthPoliciesTab
         targetTabId={1}
@@ -285,9 +322,8 @@ describe('AuthPoliciesTab', () => {
       />,
     );
 
-    expect(await screen.findByText('Default Policy')).toBeInTheDocument();
     await waitFor(() => expect(onPolicySelected).toHaveBeenCalledTimes(1));
-    expect(screen.getByDisplayValue('Default Policy')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Default Policy');
   });
 
   it('defers the arrival load while the tab is mounted but not the visible one', async () => {
@@ -320,7 +356,7 @@ describe("AuthPoliciesTab's selection controls", () => {
     await user.type(screen.getByLabelText('Search auth policies'), 'default');
     expect(screen.queryByText('Any two factors')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
     expect(checkbox('Default Policy')).toBeChecked();
 
     // Widening the search shows what the narrowed select-all did *not* take.
@@ -335,19 +371,19 @@ describe("AuthPoliciesTab's selection controls", () => {
     render(<AuthPoliciesTab targetTabId={1} />);
     await screen.findByText('Any two factors');
 
-    const selectAll = () => screen.getByRole('button', { name: 'Select all' });
+    const selectAll = () => screen.getByRole('button', { name: 'Select all shown' });
     // Non-vacuity: live before the selection, so the disabled state below is the
     // boundary rather than the control's resting state.
     expect(selectAll()).toBeEnabled();
     expect(selectAll()).not.toHaveAttribute('aria-disabled');
-    expect(screen.queryByRole('button', { name: 'Deselect all' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Deselect shown' })).not.toBeInTheDocument();
 
     await user.click(selectAll());
     expect(checkbox('Any two factors')).toBeChecked();
     expect(checkbox('Default Policy')).toBeChecked();
     await waitFor(() => expect(selectAll()).toHaveAttribute('aria-disabled', 'true'));
 
-    await user.click(screen.getByRole('button', { name: 'Deselect all' }));
+    await user.click(screen.getByRole('button', { name: 'Deselect shown' }));
     expect(checkbox('Any two factors')).not.toBeChecked();
     expect(checkbox('Default Policy')).not.toBeChecked();
     expect(selectAll()).toBeEnabled();
@@ -362,12 +398,12 @@ describe("AuthPoliciesTab's selection controls", () => {
     const line = () => screen.getByTestId('policies-count-line');
     expect(line().textContent).toBe('Showing 2 of 2');
 
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
     expect(line().textContent).toBe('Showing 2 of 2 \u00b7 2 selected');
 
     // And nowhere else: the controls that act on the selection restate nothing
     // this line already owns, so the two can never disagree.
-    for (const name of ['Select all', 'Deselect all']) {
+    for (const name of ['Select all shown', 'Deselect shown']) {
       expect(screen.getByRole('button', { name }).textContent).toBe(name);
     }
   });

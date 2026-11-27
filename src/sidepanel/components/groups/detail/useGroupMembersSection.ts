@@ -30,6 +30,7 @@ import { peekEntry, setEntry } from '../../../cache/entityCache';
 import { cacheKeys } from '../../../cache/keys';
 import type { SourceStatus } from '../../../hooks/useGroupSource';
 import { createLogger } from '../../../../shared/utils/logger';
+import { readFailureOf, type ReadFailure } from '../../../../shared/readFailure';
 
 const log = createLogger('useGroupMembersSection');
 
@@ -50,7 +51,10 @@ export interface UseGroupMembersSectionReturn {
   /** Run the armed removal. */
   confirmRemove: () => void;
   removeStatus: MemberWriteStatus;
-  removeError: string | null;
+  /** Why the last removal was not confirmed, or `null`. Never Okta's own text. */
+  removeFailure: ReadFailure | null;
+  /** Clear {@link removeFailure} without retrying the write. */
+  dismissRemoveFailure: () => void;
 
   /**
    * Folds a member added through the action bar's Add-member modal (a separate
@@ -58,6 +62,13 @@ export interface UseGroupMembersSectionReturn {
    * module doc. Wire it as that instance's `onAdded`.
    */
   onMemberAdded: (user: OktaUser) => void;
+  /**
+   * Folds a batch of members a bulk add confirmed into the roster at once — the
+   * pasted-list add, whose run reports each membership Okta accepted. One write,
+   * so no added member is lost to a stale roster between calls. Members already
+   * in the roster are not added twice.
+   */
+  onMembersAdded: (users: readonly OktaUser[]) => void;
 }
 
 /**
@@ -124,32 +135,33 @@ export function useGroupMembersSection(
   // --- Remove ------------------------------------------------------------
   const [removeTarget, setRemoveTarget] = useState<OktaUser | null>(null);
   const [removeStatus, setRemoveStatus] = useState<MemberWriteStatus>('idle');
-  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [removeFailure, setRemoveFailure] = useState<ReadFailure | null>(null);
+  const dismissRemoveFailure = useCallback(() => setRemoveFailure(null), []);
 
   const requestRemove = useCallback((user: OktaUser) => {
     setRemoveTarget(user);
     setRemoveStatus('idle');
-    setRemoveError(null);
+    setRemoveFailure(null);
   }, []);
 
   const cancelRemove = useCallback(() => {
     setRemoveTarget(null);
     setRemoveStatus('idle');
-    setRemoveError(null);
+    setRemoveFailure(null);
   }, []);
 
   const confirmRemove = useCallback(() => {
     if (!removeTarget || !members) return;
     const target = removeTarget;
     setRemoveStatus('loading');
-    setRemoveError(null);
+    setRemoveFailure(null);
 
     // Default `skipUndoLog` (false): a per-user undo entry is written.
     removeUserFromGroup(group.id, group.name, target)
       .then((result) => {
         if (!result.success) {
           setRemoveStatus('error');
-          setRemoveError(result.error || 'Failed to remove member.');
+          setRemoveFailure(readFailureOf(result));
           return;
         }
         writeBack(members.filter((m) => m.id !== target.id));
@@ -160,7 +172,7 @@ export function useGroupMembersSection(
         // Throws: removeUserFromGroup's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
         log.error('Failed to remove member');
         setRemoveStatus('error');
-        setRemoveError(err instanceof Error ? err.message : 'Failed to remove member.');
+        setRemoveFailure(readFailureOf(err));
       });
   }, [removeTarget, members, removeUserFromGroup, group.id, group.name, writeBack]);
 
@@ -175,6 +187,15 @@ export function useGroupMembersSection(
     [members, writeBack],
   );
 
+  const onMembersAdded = useCallback(
+    (users: readonly OktaUser[]) => {
+      if (!members || users.length === 0) return;
+      const held = new Set(members.map((member) => member.id));
+      writeBack([...members, ...users.filter((user) => !held.has(user.id))]);
+    },
+    [members, writeBack],
+  );
+
   return {
     members,
     removeTarget,
@@ -182,7 +203,9 @@ export function useGroupMembersSection(
     cancelRemove,
     confirmRemove,
     removeStatus,
-    removeError,
+    removeFailure,
+    dismissRemoveFailure,
     onMemberAdded,
+    onMembersAdded,
   };
 }

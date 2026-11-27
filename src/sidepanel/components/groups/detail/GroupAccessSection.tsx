@@ -24,7 +24,8 @@
  * carries no admin role", which renders as explicit text.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { AlertMessage, Badge, DetailSection, EmptyState, LoadingSpinner } from '../../shared';
+import { Badge, DetailSection, EmptyState, LoadingSpinner, ReadFailureAlert } from '../../shared';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import GroupAppRow from './GroupAppRow';
 import { toGroupAppRows } from '../groupAppSource';
 import type { AppGrant, RoleGrant, RolesReadStatus } from '../../../hooks/useGroupAccessGrants';
@@ -37,8 +38,10 @@ interface GroupAccessSectionProps {
   apps: AppGrant[];
   /** Status of the app-assignment read. */
   appsStatus: SourceStatus;
-  /** Error message when the app-assignment read failed. */
-  appsError: string | null;
+  /** Why the app-assignment read failed, or `null`. */
+  appsFailure: ReadFailure | null;
+  /** The section's own reload, offered as Retry when the failure is retryable. */
+  onRetry?: () => void;
   /** Admin roles granted to every member of this group. */
   roles: RoleGrant[];
   /**
@@ -78,7 +81,8 @@ const RoleRow: React.FC<{ role: RoleGrant }> = ({ role }) => (
 const GroupAccessSection: React.FC<GroupAccessSectionProps> = ({
   apps,
   appsStatus,
-  appsError,
+  appsFailure,
+  onRetry,
   roles,
   rolesStatus,
   pushMappings,
@@ -111,8 +115,10 @@ const GroupAccessSection: React.FC<GroupAccessSectionProps> = ({
       {loading ? (
         <LoadingSpinner size="sm" message="Loading access grants…" centered />
       ) : appsStatus === 'error' ? (
-        <AlertMessage
-          message={{ text: appsError || 'Failed to load app assignments.', type: 'danger' }}
+        <ReadFailureAlert
+          subject="The app assignments did not load."
+          failure={appsFailure ?? { code: 'unreported' }}
+          onRetry={onRetry}
         />
       ) : genuinelyEmpty ? (
         <EmptyState

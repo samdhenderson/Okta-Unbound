@@ -105,6 +105,9 @@ export const Interactive: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // Closed by default: the summary names what is on, and opening shows the chips.
+    await expect(canvas.getByTestId('collapsible-summary')).toHaveTextContent(/^4 of \d+ on: /);
+    await userEvent.click(canvas.getByRole('button', { name: /^Columns/ }));
     const created = canvas.getByRole('button', { name: 'Created' });
     await expect(created).toHaveAttribute('aria-pressed', 'false');
 

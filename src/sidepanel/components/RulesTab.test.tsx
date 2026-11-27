@@ -427,14 +427,14 @@ describe('RulesTab characterization', () => {
     await waitFor(() => expect(screen.getByTestId('rule-r2')).toBeInTheDocument());
 
     await openFilters();
-    await userEvent.click(screen.getByRole('button', { name: 'Active Only' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Active' }));
     expect(screen.getByTestId('rule-r1')).toBeInTheDocument();
     expect(screen.queryByTestId('rule-r2')).not.toBeInTheDocument();
   });
 
   it('keeps a broken rule reachable — it is neither active nor hidden (D-085)', async () => {
     // An INVALID rule is one Okta can no longer evaluate. It is not active, so it
-    // must be reachable through the chip for the rules that are not running.
+    // must be reachable through its own Status pill, Broken (ADR-0024).
     rulesFetchResponse = () => ({
       success: true,
       data: [...DEFAULT_RAW_RULES, rawRule({ id: 'r3', name: 'Broken Rule', status: 'INVALID' })],
@@ -444,23 +444,42 @@ describe('RulesTab characterization', () => {
     await waitFor(() => expect(screen.getByTestId('rule-r3')).toBeInTheDocument());
 
     await openFilters();
-    await userEvent.click(screen.getByRole('button', { name: 'Active Only' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Active' }));
     expect(screen.queryByTestId('rule-r3')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Paused' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Broken' }));
     expect(screen.getByTestId('rule-r3')).toBeInTheDocument();
     expect(screen.queryByTestId('rule-r1')).not.toBeInTheDocument();
+
+    // Inactive and Broken are different facts, so neither pill admits the other's rule.
+    await userEvent.click(screen.getByRole('button', { name: 'Inactive' }));
+    expect(screen.getByTestId('rule-r2')).toBeInTheDocument();
+    expect(screen.queryByTestId('rule-r3')).not.toBeInTheDocument();
   });
 
   it('surfaces a load failure in the error banner', async () => {
     // The rules read fails at the scheduler; the helper returns the error verbatim.
-    rulesFetchResponse = () => ({ success: false, error: 'Okta said no' });
+    rulesFetchResponse = () => ({ success: false, status: 503, error: 'Okta said no' });
     renderTab();
     // No `rulesLoaded()` wait: the on-open fetch is what fails here, so the
     // empty state stays put and the error banner is the thing to wait for.
-    await waitFor(() => expect(screen.getByText('Okta said no')).toBeInTheDocument());
+    // Retargeted (Recovery PR): the banner states the reason code, never Okta's text.
+    await waitFor(() => expect(screen.getByText('The rules did not load.')).toBeInTheDocument());
+    expect(screen.getByText('Okta returned a server error (503).')).toBeInTheDocument();
+    expect(screen.queryByText('Okta said no')).not.toBeInTheDocument();
     // And the rung is not a dead end — its own load prompt is still offered.
     expect(screen.getAllByRole('button', { name: 'Load Rules' }).length).toBeGreaterThan(0);
+  });
+
+  it('dismisses a load failure banner', async () => {
+    rulesFetchResponse = () => ({ success: false, status: 503, error: 'SENTINEL-errorSummary' });
+    renderTab();
+    await waitFor(() => expect(screen.getByText('The rules did not load.')).toBeInTheDocument());
+    expect(screen.queryByText(/SENTINEL/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss message' }));
+
+    expect(screen.queryByText('The rules did not load.')).not.toBeInTheDocument();
   });
 
   /*
@@ -530,7 +549,7 @@ describe('RulesTab characterization', () => {
 });
 
 /**
- * The "Current Group" chip: the relation is derived at filter time from each rule's
+ * The "Current group" pill: the relation is derived at filter time from each rule's
  * `groupIds`, never from the `affectsCurrentGroup` flag. That flag is not
  * trustworthy — the org-wide rules payload is formatted without a current group,
  * and persisted TabState freezes whatever flag was current.
@@ -559,7 +578,7 @@ describe('RulesTab current-group filter', () => {
     await waitFor(() => expect(screen.getByTestId('rule-r1')).toBeInTheDocument());
 
     await openFilters();
-    await userEvent.click(screen.getByRole('button', { name: 'Current Group' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Current group' }));
 
     expect(screen.getByTestId('rule-r1')).toBeInTheDocument();
     expect(screen.queryByTestId('rule-r2')).not.toBeInTheDocument();
@@ -583,7 +602,7 @@ describe('RulesTab current-group filter', () => {
     await waitFor(() => expect(screen.getByTestId('rule-r2')).toBeInTheDocument());
 
     await openFilters();
-    await userEvent.click(screen.getByRole('button', { name: 'Current Group' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Current group' }));
 
     expect(screen.getByTestId('rule-r1')).toBeInTheDocument();
     expect(screen.queryByTestId('rule-r2')).not.toBeInTheDocument();
@@ -611,8 +630,9 @@ describe('RulesTab current-group filter', () => {
     // No group detected → no chip to toggle it back off. Asserted with the filter
     // panel open, or the absence would hold vacuously.
     await openFilters();
-    expect(screen.getByRole('button', { name: 'All Rules' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Current Group' })).not.toBeInTheDocument();
+    const show = screen.getByRole('group', { name: 'Show' });
+    expect(within(show).getByRole('button', { name: 'All' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Current group' })).not.toBeInTheDocument();
   });
 });
 
@@ -682,7 +702,7 @@ describe('RulesTab rung navigation', () => {
     await openMoreTier();
     expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('aria-expanded', 'true');
 
-    // A deep link while a rung is up pushes the requested rule over it.
+    // A deep link while a rung is up opens the requested rule in its place.
     rerender(
       <ProgressProvider>
         <RulesTab targetTabId={1} selectedRuleId="r2" />
@@ -693,6 +713,26 @@ describe('RulesTab rung navigation', () => {
     expect(screen.queryByRole('button', { name: 'Done editing' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit groups' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a cross-tab deep link resets the stack, so the rule it opens is one level deep', async () => {
+    const tab = (props: Partial<React.ComponentProps<typeof RulesTab>> = {}) => (
+      <ProgressProvider>
+        {withAddressBar('rules', <RulesTab targetTabId={1} {...props} />)}
+      </ProgressProvider>
+    );
+    const { rerender } = render(tab());
+    await openRuleRung('r1');
+
+    rerender(tab({ selectedRuleId: 'r2' }));
+
+    await screen.findByLabelText('Actions for Sales Rule');
+    const address = within(screen.getByRole('navigation', { name: 'Address' }));
+    // The rung that was open is not left behind as a crumb: the trail is the
+    // section, then the deep-linked rule.
+    expect(address.queryByRole('button', { name: 'Engineering Rule' })).not.toBeInTheDocument();
+    expect(address.getByRole('button', { name: 'Rules' })).toBeInTheDocument();
+    expect(address.getByText('Sales Rule')).toHaveAttribute('aria-current', 'page');
   });
 
   it("looks up the groups an open rule's condition names, and only once it is open", async () => {

@@ -1,108 +1,90 @@
 /**
  * @module sidepanel/components/groups/detail/useRemoveDeprovisioned
- * @description Run state for the group-detail rung's bulk *Remove deprovisioned*
- * verb, wrapping the rung's `removeDeprovisioned` operation.
+ * @description The group-detail rung's bulk *Remove deprovisioned* on the shared
+ * write flow: one {@link useVerbRun} machine running
+ * {@link module:sidepanel/selection/verbs/groupCleanupVerb.removeDeprovisionedVerb},
+ * rendered by the rung's `VerbRunner`.
  *
- * The operation itself lives in
- * {@link module:hooks/useOktaApi/groupCleanup.createGroupCleanupOperations}: it
- * refuses `APP_GROUP`s, paces every DELETE through the scheduler via
- * `runOperation`, halts on the first 403, and writes one aggregate undo entry.
- * It resolves to `void` and reports outcomes only through `onResult`, so the
- * error surface here is the last `type: 'error'` message.
+ * So the removal gets the same screens as every other write — it measures before
+ * it confirms, its dialog stays through the run, it can be sent to the activity
+ * bar and reopened, and its outcome lists every member it did not remove by
+ * reason — instead of a confirm that closed before its own spinner and error
+ * could render.
  *
- * The operation is handed in rather than mounted here. The rung owns one
- * `useOktaApi` client — a second would be a second `wrapOperation` island, and
- * the ActivityBar's one cancel control could then target the wrong operation —
- * and one client takes one `onResult`, so results arrive through the rung's
- * {@link module:sidepanel/hooks/useOperationResultBus.useOperationResultBus}
- * instead. That channel carries every operation the rung runs, so this hook
- * subscribes for the length of its own run only: exactly the window the private
- * client it used to mount gave it for free.
+ * The operation is reached through the rung's one Okta client. A second would be
+ * a second `wrapOperation` island, and the activity bar's one stop control could
+ * then target the wrong operation.
  */
-import { useCallback, useState } from 'react';
-import { createLogger } from '../../../../shared/utils/logger';
-import type { VerbApi } from '../../../selection/verbs/types';
-import type { OperationResultListener } from '../../../hooks/useOperationResultBus';
-
-const log = createLogger('useRemoveDeprovisioned');
+import { useCallback, useMemo } from 'react';
+import { EMPTY_BASKET } from '../../../selection/selectionStore';
+import { useSelection } from '../../../selection/useSelection';
+import { removeDeprovisionedVerb } from '../../../selection/verbs/groupCleanupVerb';
+import type { VerbApi, VerbContext, VerbReport } from '../../../selection/verbs/types';
+import { useVerbRun, type VerbRun } from '../../selection/run/useVerbRun';
 
 /** Options for {@link useRemoveDeprovisioned}. */
 export interface UseRemoveDeprovisionedOptions {
   /** The group to clean up. */
-  groupId: string;
+  group: { id: string; name: string };
+  /** The rung's one Okta client. */
+  api: VerbApi;
+  /** The connected org's origin, or `null`/absent with no tab connected. */
+  oktaOrigin?: string | null;
   /**
-   * The rung's one Okta client, narrowed to the operation this hook runs. The
-   * tab id is already baked into it, so none is passed here; the operation
-   * no-ops when no tab is connected.
-   */
-  api: Pick<VerbApi, 'removeDeprovisioned'>;
-  /**
-   * The rung's operation-result channel. Subscribed only while this hook's run
-   * is in flight — see the module doc.
-   */
-  subscribeToResults: (listener: OperationResultListener) => () => void;
-  /**
-   * Called once the run settles, success or failure. Wire it to the page's
-   * roster refresh; the removal drops `cacheKeys.groupMembers` on every
-   * successful DELETE. Never hand-filter the roster instead — a run that stops
-   * at a 403 wall would make a local filter lie about who is still a member.
+   * Called once a run has an outcome, whatever it is. Wire it to the page's
+   * roster refresh — never hand-filter the roster instead: a run that stops at a
+   * 403 wall would make a local filter lie about who is still a member.
    */
   onDone: () => void;
 }
 
-/** Return shape of {@link useRemoveDeprovisioned}. */
+/** What {@link useRemoveDeprovisioned} hands the rung. */
 export interface UseRemoveDeprovisionedReturn {
-  /** Runs the removal. Safe to call with no connected tab — the facade no-ops. */
-  run: () => void;
-  /** True while the removal is in flight. */
-  isRemoving: boolean;
-  /** The last error the operation reported, or `null`. Cleared at the start of each run. */
-  error: string | null;
+  /** The run machine, for the rung's `VerbRunner`. */
+  run: VerbRun;
+  /** Open the write flow on this group. */
+  start: () => void;
 }
 
 /**
- * Owns the in-flight/error state of one group's deprovisioned-member cleanup.
+ * Wire the group's deprovisioned-member removal to the shared write flow.
  *
- * @param options - The group, the rung's client and result channel, and the
- *   settle callback.
- * @returns The run trigger, the in-flight flag, and the last error line.
+ * @param options - The group, the rung's client, and the settle callback.
+ * @returns The run machine and its opener.
  */
 export function useRemoveDeprovisioned(
   options: UseRemoveDeprovisionedOptions,
 ): UseRemoveDeprovisionedReturn {
-  const { groupId, subscribeToResults, onDone } = options;
-  const { removeDeprovisioned } = options.api;
+  const { group, api, oktaOrigin, onDone } = options;
+  // The real one: this verb never calls it, but a no-op stub would be a lie
+  // told in the type (`docs/selection-verbs.md`).
+  const { addMany } = useSelection();
 
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const makeContext = useCallback(
+    (
+      report: VerbReport,
+      values: Record<string, string>,
+      memo: Map<string, unknown>,
+    ): VerbContext => ({
+      basket: EMPTY_BASKET,
+      counts: {},
+      addMany,
+      report,
+      api,
+      oktaOrigin: oktaOrigin ?? null,
+      values,
+      memo,
+    }),
+    [addMany, api, oktaOrigin],
+  );
 
-  const run = useCallback(() => {
-    setError(null);
-    setIsRemoving(true);
+  const run = useVerbRun({ makeContext });
+  const { start: startRun } = run;
+  const verb = useMemo(
+    () => removeDeprovisionedVerb({ id: group.id, name: group.name }, { settled: onDone }),
+    [group.id, group.name, onDone],
+  );
+  const start = useCallback(() => startRun(verb), [startRun, verb]);
 
-    // Subscribed here rather than in an effect so the window is the run, not
-    // the hook's lifetime: the shared channel also carries the bulk profile
-    // verb's failures and the membership proof's, and none of those is "the
-    // removal failed".
-    const unsubscribe = subscribeToResults(({ message, type }) => {
-      if (type === 'error') setError(message);
-    });
-
-    // Caught, not just `void`-ed: the operation's own failures arrive through
-    // the result channel, so this branch is for the ones that never got that
-    // far (a dead port, a thrown cancellation).
-    void removeDeprovisioned(groupId)
-      .catch(() => {
-        // Throws: removeDeprovisioned's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
-        log.error('Bulk deprovisioned-member removal failed');
-        setError((current) => current ?? 'Removal failed. See the activity log for detail.');
-      })
-      .finally(() => {
-        unsubscribe();
-        setIsRemoving(false);
-        onDone();
-      });
-  }, [removeDeprovisioned, groupId, subscribeToResults, onDone]);
-
-  return { run, isRemoving, error };
+  return { run, start };
 }

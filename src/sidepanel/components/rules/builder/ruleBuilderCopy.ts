@@ -106,12 +106,13 @@ export function parseFailureText(
 }
 
 /**
- * The one sentence the rung says when no Okta tab is connected: what still works,
- * what does not, and how to fix it. Shown once, as the rung's top alert; no field
- * repeats it. The gate reads `builderSaveGate`'s `not-connected` code, never this text.
+ * The rung's own consequence of a missing connection: what still works and what
+ * does not. The connection itself, and how to fix it, is the panel's connection
+ * banner's to say, once (`docs/page-shell.md`). The gate reads `builderSaveGate`'s
+ * `not-connected` code, never this text.
  */
 export const DISCONNECTED_NOTICE =
-  'No Okta tab is connected. You can edit and copy this condition, but it cannot be saved, and groups and the preview cannot be read. Open an Okta admin tab to connect.';
+  'You can edit and copy this condition, but it cannot be saved, and groups and the preview cannot be read, until the panel connects to an Okta tab.';
 
 /**
  * The note for a parse outcome: `null` when the text parses or is empty.

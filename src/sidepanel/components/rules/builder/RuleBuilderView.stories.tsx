@@ -171,15 +171,16 @@ export const UnparseableText: Story = {
 };
 
 /**
- * No Okta tab: the disconnected state is said once, as one warning at the top of the
- * rung with the way to fix it. The Condition description, the groups field and the
+ * No Okta tab: the rung states its own consequence once, at the top — what still
+ * works and what does not. The connection and how to fix it are the panel's
+ * connection banner's to say. The Condition description, the groups field and the
  * preview do not repeat it.
  */
 export const DisconnectedRung: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByText(/No Okta tab is connected/)).toHaveLength(1);
-    await expect(canvas.getByText(/Open an Okta admin tab to connect/)).toBeInTheDocument();
+    await expect(canvas.getAllByText(/You can edit and copy this condition/)).toHaveLength(1);
+    await expect(canvas.queryByText(/Open an Okta admin tab to connect/)).toBeNull();
     await expect(canvas.getByRole('button', { name: 'Copy expression' })).toBeEnabled();
     await expect(canvas.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   },

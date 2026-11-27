@@ -19,15 +19,15 @@ signed-in administrator, only against that administrator's own Okta tenant, only
 life of the browser session**. It has no backend, stores no credentials, and opens no
 external message surface.
 
-| Domain           | Posture                                                                                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Authentication   | Reuses the existing Okta session; no credentials requested, stored, or transmitted                                                                                       |
-| Secret handling  | XSRF token read from the page DOM per request, never persisted/logged/messaged                                                                                           |
-| Trust boundary   | Same-origin + method allow-list enforced **independently** at the background entry and the content-script fetch site                                                     |
-| Code execution   | No `eval`/`new Function`/`innerHTML`/`dangerouslySetInnerHTML` in production; rule expressions use a real parser; explicit pinned CSP                                    |
-| Response data    | Every Okta response validated with zod at the content-script/handler boundary; only five allow-listed response headers cross the message boundary                        |
-| Data at rest     | No credentials in storage; TTL'd caches, capped undo history (now holds prior profile values — risk #10), capped/redacted request log, user-configurable audit retention |
-| External surface | No `externally_connectable`, no `onMessageExternal`; host access scoped to three Okta domains                                                                            |
+| Domain           | Posture                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication   | Reuses the existing Okta session; no credentials requested, stored, or transmitted                                                                                        |
+| Secret handling  | XSRF token read from the page DOM per request, never persisted/logged/messaged                                                                                            |
+| Trust boundary   | Same-origin + method allow-list enforced **independently** at the background entry and the content-script fetch site                                                      |
+| Code execution   | No `eval`/`new Function`/`innerHTML`/`dangerouslySetInnerHTML` in production; rule expressions use a real parser; explicit pinned CSP                                     |
+| Response data    | Every Okta response validated with zod at the content-script/handler boundary; only five allow-listed response headers cross the message boundary                         |
+| Data at rest     | No credentials in storage; TTL'd caches, capped undo history (now holds prior profile values — risk #10), capped/redacted request log, 90-day audit retention, no control |
+| External surface | No `externally_connectable`, no `onMessageExternal`; host access scoped to three Okta domains                                                                             |
 
 Substantive gaps a reviewer should weigh are collected in
 [§8 Residual risks & known gaps](./security-risks.md); none are credential- or
@@ -139,11 +139,16 @@ All controls below are in [`background/index.ts`](../src/background/index.ts) un
   same cap is re-applied inside `shared/requestLog.ts` because background-internal callers
   never pass through this handler. `logQuery: false` only ever narrows what the request
   log stores (see the request-log bullet below); it changes nothing about the fetch.
-- **`updateOperationPlan` is advisory, and validated anyway.** `isValidPlanUpdate` caps the
+- **`updateOperationPlan` gates only a declared pace, and is validated.** `isValidPlanUpdate` caps the
   plan id (64), the plan name (80) and the leg count (16), and holds every leg `endpoint`
-  to the same same-origin single-`/` shape a real request must satisfy. The ledger cannot
-  gate, reserve, or redirect a request — the risk it guards is unbounded strings and arrays
-  reaching the state broadcast, not privilege.
+  to the same same-origin single-`/` shape a real request must satisfy, and a leg's
+  `maxPerMinute` to an integer from 1 to `MAX_PACE_PER_MINUTE`. The ledger cannot reserve or
+  redirect a request. The one thing it gates is a declared pace (ADR 0022), which only
+  ever holds requests that name the declaring plan's id. `scheduleApiRequest` takes that id
+  from the message, so any side-panel request naming plan X is held by X's cap; plan ids are
+  minted in the side panel and never exposed to tabs. The
+  risk the validator guards is unbounded strings and arrays reaching the state broadcast, not
+  privilege.
 - **`syncSnapshot` validates the origin by parsing it.** `isValidSyncSnapshotRequest`
   requires `isOktaUrl(origin)` (a parsed hostname, never a substring match) and an integer
   `tabId`. Both are load-bearing: the origin keys the IndexedDB rows, so an arbitrary
@@ -210,6 +215,17 @@ Enforced at the single fetch choke point,
   `-remaining` are the only authoritative statement of when the scheduler may resume.
   Pinned by `content/apiRequest.test.ts` ("forwarded response headers", "rate-limit headers
   on a failure").
+- **Okta's error causes (outbound, failure arm only).** A failed response carries
+  `errorCauses: string[]` when Okta named one: `oktaErrorCauses`
+  (`shared/schemas/okta.ts`) parses the body with `oktaErrorBodySchema` and keeps at most
+  `OKTA_ERROR_CAUSES_MAX` (5) `errorCauses[].errorSummary` strings of at most
+  `OKTA_ERROR_TEXT_MAX` (300) characters each; anything off-shape yields none. The side
+  panel re-validates it after the message boundary (`readOktaRejection`, which also bounds
+  the summary) before the Export filter renders it. The text is untrusted — Okta can echo
+  the admin's filter back in it — so it is rendered as React-escaped text only and **never
+  logged** (the probe logs the entity id alone). This is a field on the existing response,
+  not a new message action. Pinned by `content/apiRequest.test.ts` ("errorCauses") and
+  `exportEngine.test.ts` ("Okta's 400").
 - **XSRF token isolation.** `getXsrfToken()` reads `#_xsrfToken` from the page DOM at fetch
   time and spreads it into the `X-Okta-Xsrftoken` header only when present. It is **never**
   written to `chrome.storage`/IndexedDB/`localStorage`, **never** returned across a
@@ -371,7 +387,8 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   rather than a deletion, so it is **separately bounded** at `MAX_ENTRIES` (500) with
   eviction on write — expired entries first, then least-recently-read, and never a key
   with a live subscriber or an in-flight fetch, since dropping those would force the
-  refetch the cache exists to avoid. Undo history is capped at 50 entries
+  refetch the cache exists to avoid. Undo history is capped at 50 runs, at most
+  `MAX_RUN_ENTRIES` (100) entries a run and `MAX_UNDO_ENTRIES` (200) in all
   ([`shared/undoManager.ts`](../src/shared/undoManager.ts)) and its
   profile-update entries carry the **prior and new values** of the attributes a write
   touched — bounded inside that same module at `MAX_CAPTURED_ATTRIBUTES` (25) and
@@ -382,11 +399,16 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   ([`shared/undoTypes.ts`](../src/shared/undoTypes.ts)); the audit trail's
   `update_rule_condition` and `create_rule` rows have no expression field (their
   error messages are Okta's error summaries as returned). Unlike the audit trail, the undo
-  history has **no time-based retention** — the 50-entry cap is the only bound;
+  history has **no time-based retention** — the same three bounds (an entry without a
+  `runId` is its own run; only membership entries share one; the stored `maxSize` is
+  clamped to 50 on read) are the only ones, and every profile entry is its own run, so at most 50 are held;
   see [risk #10](./security-risks.md). The audit trail
   ([`shared/storage/auditStore.ts`](../src/shared/storage/auditStore.ts)) has a
-  user-configurable retention (default 90 days), can be disabled, and supports a full
-  GDPR-style purge. Security-sensitive profile fields (password, credentials, recovery
+  90-day retention (the default `getSettings` returns, and no surface writes another), pruned
+  by the daily `auditRetentionCleanup` alarm in
+  [`background/index.ts`](../src/background/index.ts). The store also supports disabling the
+  trail (`updateSettings`) and a full purge (`clearAllLogs`), but no surface calls either,
+  and no surface displays the trail (`D-211`). Security-sensitive profile fields (password, credentials, recovery
   Q/A) are excluded from rendering via `EXCLUDED_PROFILE_FIELDS`
   ([`shared/utils/profileFields.ts`](../src/shared/utils/profileFields.ts)) — and the
   **same set is refused at the write boundary**: `assertNoExcludedKeys`
@@ -433,16 +455,17 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   attribute values from them on screen, each cut at `VARIANT_VALUE_MAX_CHARS` (60) so a
   long tenant value cannot flood the lint list. React escapes them; they are never
   logged, stored, or exported.
-- **Verbose API request log (bounded and redacted).**
+- **API request log (bounded and redacted).**
   [`shared/requestLog.ts`](../src/shared/requestLog.ts) persists a rolling log of
   every settled Okta request to `chrome.storage.local` under `apiRequestLog`. Capture is
   unconditional (it happens in the scheduler, the one place that sees both side-panel and
-  background traffic); only the History tab's display of it is opt-in. Three bounds
+  background traffic); the History tab shows it in its own Requests view. Three bounds
   matter to a reviewer: endpoint strings are run through
   [`shared/utils/redact.ts`](../src/shared/utils/redact.ts) **before they reach storage**
   (an admin-typed `q=`/`search=` value can carry PII, and Okta-id-shaped and email-shaped
-  substrings are swapped for placeholders); the history is capped at 50 entries, with a
-  batch of any size occupying one slot; and per-entry distinct endpoints are capped at
+  substrings are swapped for placeholders); the history is capped at 50 entries by
+  default (`MAX_REQUEST_LOG_SIZE`), with a batch of any size occupying one slot — the
+  stored `maxSize` is read back unvalidated (`D-195`); and per-entry distinct endpoints are capped at
   `MAX_LOGGED_ENDPOINTS` (20), with truncation declared rather than hidden. Redaction is
   pattern-based, not field-name-based, so it catches identifiers wherever they appear but
   cannot catch unstructured PII with no matching shape — an accepted limitation, itemised

@@ -41,6 +41,8 @@ function leg(bucket: string, estimated: number | null, spent = 0) {
     spent,
     remaining: estimated === null ? null : Math.max(0, estimated - spent),
     approximate: false,
+    maxPerMinute: null as number | null,
+    pacedUntil: null as number | null,
   };
 }
 
@@ -52,6 +54,7 @@ function plan(overrides: Partial<PlanSummary> & { id: string; name: string }): P
     estimated: 50,
     remaining: 50,
     approximate: false,
+    pacedUntil: null,
     ...overrides,
   };
 }
@@ -110,6 +113,29 @@ export const Unsized: Story = {
       remaining: null,
       approximate: true,
     }),
+  },
+};
+
+/**
+ * A walk paced to 40 requests a minute against the apps budget, holding at its
+ * cap: the row says so, so a slow operation does not read as a stalled one.
+ */
+export const Paced: Story = {
+  args: {
+    operation: plan({
+      id: 'profiles',
+      name: 'Scan assignment profiles',
+      legs: [{ ...leg('/api/v1/apps', 127, 40), maxPerMinute: 40 }],
+      spent: 40,
+      estimated: 127,
+      remaining: 87,
+      pacedUntil: STARTED_AT + 60_000,
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByTestId('activity-operation-pace-profiles'),
+    ).toHaveTextContent('holding at 40/min');
   },
 };
 

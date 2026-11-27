@@ -16,6 +16,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import type { OktaUser } from '../../shared/types';
 import type { Logger } from '../../shared/utils/logger';
 import { useOktaApi } from './useOktaApi';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 import { searchUsersRequest } from './searchUsersRequest';
 
 /** Options for {@link useDebouncedUserSearch}. */
@@ -28,6 +29,12 @@ export interface UseDebouncedUserSearchOptions {
    * fixed identity.
    */
   onError: (message: string | null) => void;
+  /**
+   * Optional, and what a surface renders: receives `null` on search start/success
+   * and the failure's reason code (`shared/readFailure`) on failure. `onError`'s
+   * message can be Okta's own text. Must be stable.
+   */
+  onFailure?: (failure: ReadFailure | null) => void;
   /**
    * Optional: fired at the start of each committed search (after the error channel
    * is cleared, before the request). Must be stable (`useCallback`).
@@ -66,6 +73,8 @@ export interface UseDebouncedUserSearchReturn {
    * successful search sets this `false`, so it can never outlive its rows.
    */
   resultsTruncated: boolean;
+  /** Run the query in the box again now (a failed search's Retry). */
+  retrySearch: () => void;
 }
 
 /**
@@ -79,6 +88,7 @@ export interface UseDebouncedUserSearchReturn {
 export function useDebouncedUserSearch({
   targetTabId,
   onError,
+  onFailure,
   onSearchStart,
   debounceMs,
   minQueryLength,
@@ -109,6 +119,7 @@ export function useDebouncedUserSearch({
     async (query: string) => {
       if (!targetTabId) {
         onError('No Okta tab connected');
+        onFailure?.({ code: 'no-tab' });
         return;
       }
 
@@ -119,6 +130,7 @@ export function useDebouncedUserSearch({
 
       setIsSearching(true);
       onError(null);
+      onFailure?.(null);
       onSearchStart?.();
 
       try {
@@ -132,11 +144,13 @@ export function useDebouncedUserSearch({
           log.debug('Found users:', response.data?.length);
         } else {
           onError(response.error || 'Failed to search users');
+          onFailure?.(readFailureOf(response));
           setSearchResults([]);
         }
       } catch (err: unknown) {
         const error = err as Error;
         onError(error.message || 'Failed to communicate with Okta tab');
+        onFailure?.(readFailureOf(err));
         setSearchResults([]);
         // Throws: a chrome.tabs.sendMessage round trip; the message can be Okta's errorSummary (the onError line above still shows it). Fixed string only (D-187).
         log.error('Search error');
@@ -144,7 +158,7 @@ export function useDebouncedUserSearch({
         setIsSearching(false);
       }
     },
-    [targetTabId, onError, onSearchStart, makeApiRequest, log, setSearchResults],
+    [targetTabId, onError, onFailure, onSearchStart, makeApiRequest, log, setSearchResults],
   );
 
   // Debounced search effect — trigger the search as the user types.
@@ -162,6 +176,7 @@ export function useDebouncedUserSearch({
     if (searchQuery.trim().length === 0) {
       setSearchResults([]);
       onError(null);
+      onFailure?.(null);
       return;
     }
 
@@ -182,7 +197,20 @@ export function useDebouncedUserSearch({
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [enabled, searchQuery, debounceMs, minQueryLength, performSearch, onError, setSearchResults]);
+  }, [
+    enabled,
+    searchQuery,
+    debounceMs,
+    minQueryLength,
+    performSearch,
+    onError,
+    onFailure,
+    setSearchResults,
+  ]);
+
+  const retrySearch = useCallback(() => {
+    if (searchQuery.trim().length >= minQueryLength) void performSearch(searchQuery);
+  }, [searchQuery, minQueryLength, performSearch]);
 
   return {
     searchQuery,
@@ -191,5 +219,6 @@ export function useDebouncedUserSearch({
     setSearchResults,
     isSearching,
     resultsTruncated,
+    retrySearch,
   };
 }

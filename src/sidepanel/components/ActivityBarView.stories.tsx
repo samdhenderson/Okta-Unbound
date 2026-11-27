@@ -106,6 +106,78 @@ export const OperationInProgress: Story = {
   },
 };
 
+/**
+ * Two writes out of their dialogs: one sent to the background mid-run, one that
+ * settled there and waits to be read. Each offers **Open**; the settled one can
+ * also be dismissed. Stop is offered because something is running.
+ */
+export const DockedRuns: Story = {
+  args: {
+    view: {
+      ...idleView,
+      statusLabel: 'Processing',
+      statusColorVar: 'var(--color-info)',
+      busy: true,
+      operationActive: true,
+      operationName: 'Remove users from groups',
+      current: 12,
+      total: 40,
+      percentage: 30,
+      queueLength: 3,
+      activeRequests: 2,
+      canCancel: true,
+    },
+    collapsed: true,
+    docked: [
+      {
+        id: 'run-1',
+        label: 'Remove from groups',
+        state: 'running',
+        progress: 'Removing memberships (12/40)',
+        outcome: null,
+        threw: false,
+        visible: false,
+      },
+      {
+        id: 'run-2',
+        label: 'Add to groups',
+        state: 'settled',
+        progress: '',
+        outcome: {
+          status: 'partly-done',
+          summary: 'Added 34 of 40 memberships.',
+          misses: Array.from({ length: 6 }, (_, index) => ({
+            subject: { id: `00uFAKE000${index}` },
+            reason: 'forbidden' as const,
+          })),
+        },
+        threw: false,
+        visible: false,
+      },
+    ],
+    onOpenRun: fn(),
+    onDismissRun: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Open Remove from groups' }));
+    await expect(args.onOpenRun).toHaveBeenCalledWith('run-1');
+    await expect(canvas.getByText(/partly done, 6 not done/)).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Dismiss Add to groups' }));
+    await expect(args.onDismissRun).toHaveBeenCalledWith('run-2');
+    await expect(canvas.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+  },
+};
+
+/** Idle: nothing to stop, so no Stop control at all — the action slot keeps its width. */
+export const IdleWithholdsStop: Story = {
+  args: { view: idleView, collapsed: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('button', { name: /stop/i })).not.toBeInTheDocument();
+  },
+};
+
 /** A running operation with some failed items in the batch breakdown. */
 export const OperationWithFailures: Story = {
   args: {
@@ -468,10 +540,12 @@ function leg(bucket: string, estimated: number | null, spent = 0) {
     spent,
     remaining: estimated === null ? null : Math.max(0, estimated - spent),
     approximate: false,
+    maxPerMinute: null as number | null,
+    pacedUntil: null as number | null,
   };
 }
 
-/** Two operations at once: each row carries its own stop control and the queue-wide button becomes "Cancel all". */
+/** Two operations at once: each row carries its own stop control and the queue-wide button becomes "Stop all". */
 export const ConcurrentOperations: Story = {
   args: {
     view: {
@@ -504,6 +578,7 @@ export const ConcurrentOperations: Story = {
           estimated: 812,
           remaining: 470,
           approximate: false,
+          pacedUntil: null,
         },
         {
           id: 'search',
@@ -514,6 +589,7 @@ export const ConcurrentOperations: Story = {
           estimated: 3,
           remaining: 2,
           approximate: true,
+          pacedUntil: null,
         },
       ],
     },
@@ -563,6 +639,7 @@ export const GatedWithLedger: Story = {
           estimated: 812,
           remaining: 470,
           approximate: false,
+          pacedUntil: null,
         },
         {
           id: 'assignments',
@@ -573,6 +650,7 @@ export const GatedWithLedger: Story = {
           estimated: 402,
           remaining: 402,
           approximate: true,
+          pacedUntil: null,
         },
       ],
     },
@@ -632,7 +710,7 @@ export const ToggleCollapse: Story = {
   },
 };
 
-/** The queue-wide cancel button reports the confirmed cancellation to its handler. */
+/** The queue-wide Stop button hands the press to its handler, which puts the stop question. */
 export const CancelRunningWork: Story = {
   args: {
     view: {
@@ -652,7 +730,7 @@ export const CancelRunningWork: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Stop' }));
     await expect(args.onCancel).toHaveBeenCalled();
   },
 };

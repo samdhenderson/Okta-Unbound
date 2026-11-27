@@ -28,7 +28,6 @@ const MODULES = [
   'src/shared/storage/profileDisplayStore.ts',
   'src/shared/storage/welcomeStore.ts',
   'src/shared/tabState/tabStateManager.ts',
-  'src/sidepanel/components/groups/GroupExportModal.tsx',
   'src/sidepanel/components/groups/detail/useGroupMembersSection.ts',
   'src/sidepanel/components/groups/detail/useRemoveDeprovisioned.ts',
   'src/sidepanel/components/rules/useRulesListState.ts',

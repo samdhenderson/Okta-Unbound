@@ -9,7 +9,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import OperationList from './OperationList';
-import { budgetLabel, operationBuckets } from './OperationRow';
+import { budgetLabel, operationBuckets, paceLabel } from './OperationRow';
 import type { PlanSummary } from '@/shared/scheduler/plan';
 
 function leg(bucket: string, estimated: number | null, spent = 0) {
@@ -21,6 +21,8 @@ function leg(bucket: string, estimated: number | null, spent = 0) {
     spent,
     remaining: estimated === null ? null : Math.max(0, estimated - spent),
     approximate: false,
+    maxPerMinute: null as number | null,
+    pacedUntil: null as number | null,
   };
 }
 
@@ -32,9 +34,32 @@ function plan(overrides: Partial<PlanSummary> & { id: string; name: string }): P
     estimated: 50,
     remaining: 50,
     approximate: false,
+    pacedUntil: null,
     ...overrides,
   };
 }
+
+describe('paceLabel', () => {
+  const paced = (maxPerMinute: number) => ({ ...leg('/api/v1/apps', 127), maxPerMinute });
+
+  it('reads nothing for an unpaced operation', () => {
+    expect(paceLabel(plan({ id: 'p', name: 'Export' }))).toBeNull();
+  });
+
+  it('states the cap while the operation has headroom', () => {
+    expect(paceLabel(plan({ id: 'p', name: 'Scan', legs: [paced(40)] }))).toBe('40/min');
+  });
+
+  it('says it is holding while a leg sits at its cap', () => {
+    expect(
+      paceLabel(plan({ id: 'p', name: 'Scan', legs: [paced(40)], pacedUntil: 1_760_000_060_000 })),
+    ).toBe('holding at 40/min');
+  });
+
+  it('reports the tightest cap when several legs are paced', () => {
+    expect(paceLabel(plan({ id: 'p', name: 'Scan', legs: [paced(40), paced(25)] }))).toBe('25/min');
+  });
+});
 
 describe('budgetLabel', () => {
   it('states the declared total plainly when the plan calls it a floor', () => {

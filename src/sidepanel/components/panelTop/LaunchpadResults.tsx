@@ -8,7 +8,9 @@
  * offset, computed here rather than carried on the row.
  */
 import React, { useId } from 'react';
-import { AlertMessage, Button, Eyebrow, LoadingSpinner } from '../shared';
+import ReadFailureAlert from '../shared/ReadFailureAlert';
+import type { ReadFailure } from '../../../shared/readFailure';
+import { Button, Eyebrow, LoadingSpinner } from '../shared';
 import { LaunchpadCommandRow, LaunchpadEntityRow } from './LaunchpadRow';
 import type { SearchSourceNote } from '../../hooks/useEntitySearchSources';
 import type {
@@ -30,8 +32,12 @@ export interface LaunchpadResultsProps {
   highlightIndex: number;
   /** Where search stands. */
   status: LaunchpadSearchStatus;
-  /** The failure to show when `status` is `error`. */
+  /** What failed, when `status` is `error`. */
   error?: string | null;
+  /** Why it failed — the reason line, and whether Retry is offered. */
+  failure?: ReadFailure | null;
+  /** Run the failed search again. */
+  onRetry?: () => void;
   /**
    * Sources that were refused or failed, each named in one quiet line under the
    * results. Omitted or empty, no line shows; a source that answered has no note.
@@ -135,9 +141,17 @@ const SourceNotes: React.FC<{ notes: ReadonlyArray<SearchSourceNote> }> = ({ not
 
 /** What the status line says, or `null` when the rows speak for themselves. */
 function statusContent(props: LaunchpadResultsProps): React.ReactNode {
-  const { status, groups, query, minChars, error, onSearchOkta, pick } = props;
+  const { status, groups, query, minChars, error, failure, onRetry, onSearchOkta, pick } = props;
   if (status === 'error' && error) {
-    return <AlertMessage message={{ text: error, type: 'danger' }} />;
+    // A missing tab or an ended session renders nothing here: the connection
+    // banner under the panel top says it once.
+    return (
+      <ReadFailureAlert
+        subject={error}
+        failure={failure ?? { code: 'unreported' }}
+        onRetry={onRetry}
+      />
+    );
   }
   if (status === 'below-floor') {
     return (

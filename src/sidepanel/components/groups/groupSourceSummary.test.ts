@@ -30,14 +30,14 @@ const breakdown = (over: Partial<MemberSourceBreakdown> = {}): MemberSourceBreak
 });
 
 describe('groupTypeBadge', () => {
-  it('maps each Okta group type to its short badge', () => {
-    expect(groupTypeBadge('OKTA_GROUP').label).toBe('OKTA');
-    expect(groupTypeBadge('APP_GROUP').label).toBe('APP');
-    expect(groupTypeBadge('BUILT_IN').label).toBe('BUILT-IN');
+  it('maps each Okta group type to its one word', () => {
+    expect(groupTypeBadge('OKTA_GROUP').label).toBe('Okta');
+    expect(groupTypeBadge('APP_GROUP').label).toBe('App');
+    expect(groupTypeBadge('BUILT_IN').label).toBe('Built-in');
   });
 
   it('falls back to the built-in badge for an unrecognized type', () => {
-    expect(groupTypeBadge('SOMETHING_NEW' as GroupSummary['type']).label).toBe('BUILT-IN');
+    expect(groupTypeBadge('SOMETHING_NEW' as GroupSummary['type']).label).toBe('Built-in');
   });
 
   it('carries token classes only — never a raw colour', () => {
@@ -196,7 +196,7 @@ describe('summarizeGroupRow', () => {
       memberNoun: 'members',
       sourceApp: null,
     });
-    expect(model.typeBadge.label).toBe('OKTA');
+    expect(model.typeBadge.label).toBe('Okta');
     expect(model.identity.kind).toBe('description');
     expect(model.facts.map((f) => f.key)).toEqual(['fedBy']);
     expect(model.source.kind).toBe('unknown');

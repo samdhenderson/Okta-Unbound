@@ -23,6 +23,8 @@ export interface GroupUserCheckSectionProps {
   groupName: string;
   resolveGroupName?: GroupNameResolver;
   onClear: () => void;
+  /** Loads the failed subject again; the status line offers it as Retry. */
+  onRetry?: () => void;
 }
 
 /** The subject's name and login, or the id being read while nothing else is known yet. */
@@ -41,9 +43,10 @@ const GroupUserCheckSection: React.FC<GroupUserCheckSectionProps> = ({
   groupName,
   resolveGroupName,
   onClear,
+  onRetry,
 }) => (
   <DetailSection
-    title="Membership check"
+    title="Check user"
     description={describe(subject)}
     actions={
       <Button variant="ghost" size="sm" onClick={onClear}>
@@ -52,7 +55,7 @@ const GroupUserCheckSection: React.FC<GroupUserCheckSectionProps> = ({
     }
   >
     {subject.status !== 'loaded' ? (
-      <QualificationSubjectStatus state={subject} />
+      <QualificationSubjectStatus state={subject} onRetry={onRetry} />
     ) : check.kind === 'verdict' ? (
       <GroupUserReport
         verdict={check.verdict}

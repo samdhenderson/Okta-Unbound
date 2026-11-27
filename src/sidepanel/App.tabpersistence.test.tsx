@@ -192,9 +192,9 @@ const renderApp = () =>
 
 /** Open a top-level section from the launchpad's Go to grid, as a reader does. */
 async function openTab(uev: ReturnType<typeof userEvent.setup>, label: string) {
-  // Sections are reached through the mark's launchpad menu. `findByRole`, not
+  // Sections are reached through the Menu button's launchpad. `findByRole`, not
   // `getByRole`, so the click waits out the mount-time reads.
-  await uev.click(await screen.findByRole('button', { name: 'Open the menu' }));
+  await uev.click(await screen.findByRole('button', { name: 'Menu' }));
   await uev.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: label }));
 }
 
@@ -222,10 +222,9 @@ const groupRow = (name: string) =>
 const tabHeading = (name: string) =>
   screen.findByRole('heading', { name }, { timeout: TAB_MOUNT_TIMEOUT });
 
-/** Drill into a group row: expand it, then open its detail view. */
+/** Drill into a group row: open its detail view, the row's one action (ADR-0024). */
 async function drillInto(uev: ReturnType<typeof userEvent.setup>, name: string) {
   const row = screen.getByLabelText(`Select ${name}`).closest('[data-group-id]') as HTMLElement;
-  await uev.click(within(row).getByRole('button', { name: `Expand ${name}` }));
   await uev.click(within(row).getByRole('button', { name: 'View group details' }));
 }
 
@@ -380,6 +379,32 @@ describe('App tab lifetime', { timeout: CASE_TIMEOUT }, () => {
     await uev.click(backToGroups);
     expect(screen.getByPlaceholderText('Search groups...')).toHaveValue('Engin');
     expect(screen.getByLabelText('Select Engineering')).toBeChecked();
+  });
+
+  it('Back returns across sections to the rung the reader left, then up through the way they came', async () => {
+    const uev = userEvent.setup();
+    renderApp();
+
+    // Nowhere to go back to yet: Back is omitted, not disabled.
+    await screen.findByRole('button', { name: 'Menu' });
+    expect(screen.queryByRole('button', { name: /^Back to/ })).not.toBeInTheDocument();
+
+    await openTab(uev, 'Groups');
+    await groupRow('Engineering');
+    await drillInto(uev, 'Engineering');
+    await openTab(uev, 'Rules');
+    await tabHeading('Group Rules');
+
+    // Back is named for where it goes, and goes there: another section, the same rung.
+    await uev.click(await screen.findByRole('button', { name: 'Back to Engineering' }));
+    expect(screen.getByTestId('group-detail-view')).toBeVisible();
+    const address = within(screen.getByRole('navigation', { name: 'Address' }));
+    expect(await address.findByText('Engineering')).toHaveAttribute('aria-current', 'page');
+
+    // The place before it was the Groups list.
+    await uev.click(screen.getByRole('button', { name: 'Back to Groups' }));
+    expect(await groupRow('Engineering')).toBeVisible();
+    expect(screen.queryByTestId('group-detail-view')).not.toBeInTheDocument();
   });
 
   /**

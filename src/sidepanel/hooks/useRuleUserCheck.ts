@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/hooks/useRuleUserCheck
- * @description The rule rung's "Evaluate user" verb: a user picker, a
+ * @description The rule rung's "Check user" verb: a user picker, a
  * qualification subject scoped to the rule, and the verdict of that rule
  * against that subject.
  *
@@ -35,9 +35,11 @@ export interface UseRuleUserCheckReturn {
   openPicker: (() => void) | undefined;
   /** Drop the subject and its verdict. */
   clear: () => void;
+  /** Load the failed subject again (the status line's Retry). */
+  retry: () => void;
 }
 
-/** Hook behind the rule rung's "Evaluate user" verb and its section. */
+/** Hook behind the rule rung's "Check user" verb and its section. */
 export function useRuleUserCheck({
   rule,
   targetTabId,
@@ -47,6 +49,7 @@ export function useRuleUserCheck({
     state: subject,
     load,
     clear,
+    retry,
   } = useQualificationSubject({
     targetTabId,
     scopeKey: rule.id,
@@ -77,5 +80,6 @@ export function useRuleUserCheck({
     verdict,
     openPicker: targetTabId === null ? undefined : picker.open,
     clear,
+    retry,
   };
 }

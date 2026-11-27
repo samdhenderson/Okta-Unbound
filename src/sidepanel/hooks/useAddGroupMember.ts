@@ -6,8 +6,9 @@
  * is searched for. Owns the modal's open state, the chosen user, and the
  * add-in-flight flag on top of {@link useDebouncedUserSearch}, filtered to exclude
  * the group's current roster. A successful add clears the search and calls
- * `onAdded`; failures surface through `onResult` as a `danger` result message. The
- * caller owns the result banner and the roster.
+ * `onAdded`; a failed add or search surfaces as a {@link ReadFailure} reason code
+ * (`shared/readFailure`), never as Okta's own error text — the caller renders the
+ * code's fixed sentence. The caller owns the failure banner and the roster.
  *
  * {@link UseAddGroupMemberReturn.addMemberDirect} runs the same mutation for an
  * explicit user with no modal or selection state, so the inline add-on-select flow
@@ -19,8 +20,12 @@ import type { GroupSummary, OktaUser } from '../../shared/types';
 import { useOktaApi } from './useOktaApi';
 import { useDebouncedUserSearch } from './useDebouncedUserSearch';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 
 const log = createLogger('useAddGroupMember');
+
+/** The search's message channel, unread here: the reason code is what renders. */
+const IGNORE_MESSAGE = (): void => undefined;
 
 /** Options for {@link useAddGroupMember}. */
 export interface UseAddGroupMemberOptions {
@@ -34,8 +39,8 @@ export interface UseAddGroupMemberOptions {
    * without an exclusion set yet.
    */
   members: OktaUser[] | null;
-  /** Reports an add failure as a `danger` result message. */
-  onResult: (result: { text: string; type: 'danger' }) => void;
+  /** Reports why an add failed, as a reason code. Never Okta's error text. */
+  onFailure: (failure: ReadFailure) => void;
   /** Called with the added user after a successful add, so the caller can fold them into its roster. */
   onAdded: (user: OktaUser) => Promise<void> | void;
   /**
@@ -54,7 +59,10 @@ export interface UseAddGroupMemberReturn {
   /** Debounced search results with the group's current members already excluded. */
   addResults: OktaUser[];
   isSearchingToAdd: boolean;
-  addSearchError: string | null;
+  /** Why the type-ahead failed, as a reason code; `null` while it has not. */
+  addSearchFailure: ReadFailure | null;
+  /** Run the query in the box again now (a failed search's Retry). */
+  retrySearch: () => void;
   /** The chosen user, or `null` when none is selected yet. */
   selectedUser: OktaUser | null;
   /** Choose a user from the dropdown: selects it, clears the query. */
@@ -64,13 +72,13 @@ export interface UseAddGroupMemberReturn {
   isAddingMember: boolean;
   openModal: () => void;
   closeModal: () => void;
-  /** Add the currently selected user; no-ops with no selection. */
+  /** Add the currently selected user; closes the modal only when the add succeeded. No-ops with no selection. */
   confirmAddMember: () => Promise<void>;
   /**
    * Runs the same add mutation as `confirmAddMember` for an explicit user, with
    * no modal or selection state involved — see the module doc.
    */
-  addMemberDirect: (user: OktaUser) => Promise<void>;
+  addMemberDirect: (user: OktaUser) => Promise<boolean>;
 }
 
 /**
@@ -85,7 +93,7 @@ export function useAddGroupMember({
   targetTabId,
   group,
   members,
-  onResult,
+  onFailure,
   onAdded,
   enabled = true,
 }: UseAddGroupMemberOptions): UseAddGroupMemberReturn {
@@ -95,16 +103,19 @@ export function useAddGroupMember({
 
   const { addUserToGroup } = useOktaApi({ targetTabId });
 
-  const [addSearchError, setAddSearchError] = useState<string | null>(null);
+  const [addSearchFailure, setAddSearchFailure] = useState<ReadFailure | null>(null);
   const {
     searchQuery: addQuery,
     setSearchQuery: setAddQuery,
     searchResults,
     setSearchResults,
     isSearching: isSearchingToAdd,
+    retrySearch,
   } = useDebouncedUserSearch({
     targetTabId: targetTabId ?? undefined,
-    onError: setAddSearchError,
+    // The message channel can carry Okta's text; this surface renders the code.
+    onError: IGNORE_MESSAGE,
+    onFailure: setAddSearchFailure,
     debounceMs: 400,
     minQueryLength: 2,
     log,
@@ -119,27 +130,29 @@ export function useAddGroupMember({
   );
 
   const addMemberDirect = useCallback(
-    async (user: OktaUser) => {
+    async (user: OktaUser): Promise<boolean> => {
       setIsAddingMember(true);
       try {
         const result = await addUserToGroup(group.id, group.name, user);
         if (!result.success) {
-          onResult({ text: result.error || 'Failed to add member.', type: 'danger' });
-          return;
+          onFailure(readFailureOf(result));
+          return false;
         }
         setAddQuery('');
         setSearchResults([]);
         await onAdded(user);
+        return true;
       } catch (err: unknown) {
-        // Throws: addUserToGroup's scheduler path; its message can be Okta's errorSummary (the UI line below still shows it). Fixed string only (D-187).
+        // Throws: addUserToGroup's scheduler path; its message can be Okta's
+        // errorSummary, so only the error's type reaches the reason code.
         log.error('Failed to add member');
-        const message = err instanceof Error ? err.message : 'Failed to add member.';
-        onResult({ text: message, type: 'danger' });
+        onFailure(readFailureOf(err));
+        return false;
       } finally {
         setIsAddingMember(false);
       }
     },
-    [addUserToGroup, group.id, group.name, onAdded, onResult, setAddQuery, setSearchResults],
+    [addUserToGroup, group.id, group.name, onAdded, onFailure, setAddQuery, setSearchResults],
   );
 
   const openModal = useCallback(() => {
@@ -172,8 +185,9 @@ export function useAddGroupMember({
 
   const confirmAddMember = useCallback(async () => {
     if (!selectedUser) return;
-    await addMemberDirect(selectedUser);
-    closeModal();
+    // Only an add that landed closes the dialog: a failed one stays open so the
+    // reason it reports is on screen, with the chosen user kept for a retry.
+    if (await addMemberDirect(selectedUser)) closeModal();
   }, [selectedUser, addMemberDirect, closeModal]);
 
   return {
@@ -182,7 +196,8 @@ export function useAddGroupMember({
     setAddQuery,
     addResults,
     isSearchingToAdd,
-    addSearchError,
+    addSearchFailure,
+    retrySearch,
     selectedUser,
     selectUser,
     clearSelectedUser,

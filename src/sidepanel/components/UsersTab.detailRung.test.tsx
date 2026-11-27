@@ -38,6 +38,7 @@ vi.mock('../hooks/useUserContext', () => ({
 vi.mock('../../shared/undoManager', () => ({
   logAction: vi.fn(),
   logBulkRemoveAction: vi.fn(),
+  logFailedMembershipRun: vi.fn(),
   logBulkAddAction: vi.fn(),
 }));
 
@@ -712,13 +713,13 @@ describe('detail rung: qualification checks', () => {
     expect(detail().queryByText('Qualifies')).not.toBeInTheDocument();
   });
 
-  it('Check membership fetches only the group search and reports the feeding rule', async () => {
+  it('Check group fetches only the group search and reports the feeding rule', async () => {
     const uev = userEvent.setup();
     route(/^\/api\/v1\/groups\?q=/, () => ({ success: true, data: [gRuleFed] }));
     render(<UsersTab targetTabId={1} selectedUserId={ADA_ID} />);
     await loadDetectedUser();
 
-    await uev.click(await detail().findByRole('button', { name: 'Check membership' }));
+    await uev.click(await detail().findByRole('button', { name: 'Check group' }));
     const before = schedulerEndpoints().length;
     await uev.type(screen.getByPlaceholderText('Search groups...'), 'eng');
     await uev.click(await screen.findByText('Engineering Staff', { selector: 'div' }));

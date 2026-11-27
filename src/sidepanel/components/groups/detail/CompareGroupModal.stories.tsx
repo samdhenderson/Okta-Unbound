@@ -39,7 +39,7 @@ const meta = {
         component:
           "The second-operand picker behind the Group Detail rung's *Compare* action: a detail " +
           'page has no rows to tick, so this modal supplies the missing group and hands both to ' +
-          '`GroupComparisonModal`. Each hit carries its member count, which the overlap split is ' +
+          'the comparison rung (`GroupComparisonView`). Each hit carries its member count, which the overlap split is ' +
           'computed against.\n\n' +
           '*Compare* stays disabled until a group is chosen, and the group being viewed is never ' +
           'among the hits.',
@@ -53,7 +53,8 @@ const meta = {
     onQueryChange: fn(),
     results: [],
     isSearching: false,
-    searchError: null,
+    searchFailure: null,
+    onRetrySearch: fn(),
     selected: null,
     onSelect: fn(),
     onClearSelected: fn(),
@@ -107,5 +108,5 @@ export const NoConnectedTab: Story = {
 
 /** The search itself failed — reported as a `danger` alert, not an empty result list. */
 export const SearchFailed: Story = {
-  args: { query: 'eng', searchError: 'Failed to search groups' },
+  args: { query: 'eng', searchFailure: { code: 'server', status: 500 } },
 };

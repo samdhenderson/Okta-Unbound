@@ -56,7 +56,7 @@ const meta = {
     memberCount: members.length,
     members,
     memberStatus: 'done',
-    error: null,
+    failure: null,
     onAnalyzeMembers: fn(),
     feedingRules,
     onNavigateToRule: fn(),
@@ -127,7 +127,7 @@ export const Loading: Story = {
 
 /** The roster load failed, and the same call is offered as a retry. */
 export const LoadFailed: Story = {
-  args: { members: null, memberStatus: 'error', error: 'Okta returned 429.' },
+  args: { members: null, memberStatus: 'error', failure: { code: 'rate-limited' } },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
     await expect(args.onAnalyzeMembers).toHaveBeenCalled();

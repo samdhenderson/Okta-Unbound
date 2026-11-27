@@ -399,7 +399,7 @@ const CheckedRule: React.FC<{
   open?: boolean;
 }> = ({ rule, verdict, user, titled = false, actions, open = true }) => {
   const headingId = useId();
-  const title = `Against rule: ${rule.name}`;
+  const title = `Check rule: ${rule.name}`;
   return (
     <section
       className={`${CARD} px-4 py-3`}
@@ -494,7 +494,7 @@ export const CheckRulesScene: React.FC = () => {
           ),
         },
       ]}
-      outro="Check membership asks the same question the other way round: pick a group, and the panel runs every rule that feeds it. If she is already in the group, or the group is owned by an app, it says that first."
+      outro="Check group asks the same question the other way round: pick a group, and the panel runs every rule that feeds it. If she is already in the group, or the group is owned by an app, it says that first."
     >
       <div className={RUNG}>
         <Marker n={1} align="top">

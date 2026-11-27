@@ -16,12 +16,14 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useOwedLoad } from './useOwedLoad';
+import { useReloadAfterSignIn } from './useReloadAfterSignIn';
 import { useOktaApi } from './useOktaApi';
 import { readGroupAdminRoles, type RoleGrant } from './groupAdminRoles';
 import { fetchAllPages, OKTA_PAGE_SIZE } from '../../shared/utils/oktaPagination';
 import { oktaAppListItemSchema } from '../../shared/schemas/okta';
 import { createLogger } from '../../shared/utils/logger';
 import type { SourceStatus } from './useGroupSource';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 
 export type { RoleGrant } from './groupAdminRoles';
 
@@ -74,8 +76,8 @@ export interface UseGroupAccessGrantsReturn {
   apps: AppGrant[];
   /** Status of the app-assignment read. */
   appsStatus: SourceStatus;
-  /** Error message when the app-assignment read failed. */
-  appsError: string | null;
+  /** Why the app-assignment read failed, or `null` when it has not. */
+  appsFailure: ReadFailure | null;
   /** Admin roles granted to every member of this group. */
   roles: RoleGrant[];
   /** Whether the admin-roles read could be completed. See {@link RolesReadStatus}. */
@@ -134,7 +136,7 @@ export function useGroupAccessGrants(
 
   const [apps, setApps] = useState<AppGrant[]>([]);
   const [appsStatus, setAppsStatus] = useState<SourceStatus>('loading');
-  const [appsError, setAppsError] = useState<string | null>(null);
+  const [appsFailure, setAppsFailure] = useState<ReadFailure | null>(null);
 
   const [roles, setRoles] = useState<RoleGrant[]>([]);
   const [rolesStatus, setRolesStatus] = useState<RolesReadStatus>('loading');
@@ -151,7 +153,7 @@ export function useGroupAccessGrants(
     setLastGroupId(groupId);
     setApps([]);
     setAppsStatus('loading');
-    setAppsError(null);
+    setAppsFailure(null);
     setRoles([]);
     setRolesStatus('loading');
   }
@@ -164,7 +166,7 @@ export function useGroupAccessGrants(
   const load = useCallback(() => {
     const runId = ++runIdRef.current;
     setAppsStatus('loading');
-    setAppsError(null);
+    setAppsFailure(null);
     setRolesStatus('loading');
 
     fetchAllPages(
@@ -182,9 +184,10 @@ export function useGroupAccessGrants(
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
-        // Throws: the paginated app-assignments read; its message can be Okta's errorSummary (the error state below still shows it). Fixed string only (D-187).
+        // Throws: the paginated app-assignments read; its message can be Okta's errorSummary,
+        // so the pane renders the reason code and never the message. Fixed string only (D-187).
         log.error('Failed to load group app assignments');
-        setAppsError(err instanceof Error ? err.message : 'Failed to load app assignments');
+        setAppsFailure(readFailureOf(err));
         setAppsStatus('error');
       });
 
@@ -209,6 +212,8 @@ export function useGroupAccessGrants(
   // A load is owed whenever the group or the API target changes, and is paid the
   // next time the view is visible.
   useOwedLoad(targetTabId == null ? groupId : `${targetTabId}:${groupId}`, enabled, load);
+  // A read the 401 interrupted reloads once when the session is back (ADR-0028).
+  useReloadAfterSignIn(appsFailure, load, enabled);
 
-  return { apps, appsStatus, appsError, roles, rolesStatus, reload: load };
+  return { apps, appsStatus, appsFailure, roles, rolesStatus, reload: load };
 }

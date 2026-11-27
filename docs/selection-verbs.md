@@ -19,8 +19,7 @@ interface BasketVerb {
   label: string; // what fits a control at 400px
   title: string; // the full sentence; also the accessible name
   path: 'convert' | 'write' | 'read';
-  confirmTone?: 'primary' | 'danger'; // defaults from path
-  reversal?: string; // replaces the default "cannot be undone" line
+  write?: { effect: WriteEffect; records: ReversibleAs }; // every `write` declares it
   needs: readonly SelectionKind[];
   isAvailable?(basket): boolean;
   unavailableReason?: string;
@@ -129,14 +128,22 @@ kind. The kind is a code; `costSentence` owns the words.
 Counts, never durations. How many requests a run issues is a fact this app can
 state; how long they will take is one it would be guessing at.
 
-## The run surface
+## The run surface — one flow for every write
 
 `components/selection/run/useVerbRun.ts` drives every verb through the same
 stages, and `VerbRunner.tsx` renders them:
 
 ```
 idle → [preparing → compose] → [measuring] → confirm → running → results
+                                     ↓                    ↕
+                          read failed: Retry       minimised to the bar
 ```
+
+Every write in the panel runs this flow — the Selection tab's verbs, the rule
+rung's, the Duplicates merge, the group page's filter-scoped profile write and
+its **Remove deprovisioned** (`selection/verbs/groupCleanupVerb`). A surface does
+not grow its own confirm-then-close modal for a bulk write. The reasoning is
+`docs/adr/0026-one-write-flow.md`.
 
 - **preparing / compose** — only for a verb declaring `prepareFields`. The
   options come from the org (which profile attributes exist is a schema read,
@@ -186,10 +193,24 @@ idle → [preparing → compose] → [measuring] → confirm → running → res
   limits or an entity's state forbids the run as stated: a rule's 100 target
   groups, a 50-character name, a Broken rule).
 
-- **measuring** — the preflight. Nothing is offered while it is out.
+- **measuring** — the preflight. Nothing is offered while it is out. A
+  preflight that **throws** blocks the write: the error is stated, the confirm
+  control is absent, and **Retry** asks for the measurement again (`retry()`;
+  `failedAt` is `measuring`, or `preparing` for the inputs). A run that throws
+  offers no retry — it may already have written.
 - **confirm** — the preflight's own `lines` and `sections` above the exact cost
   of the run those lines authorise, or, for a verb with no preflight, the cost it
   derived from the basket. Nothing else.
+
+  **The title and the control are scoped by the measurement.** A preflight may
+  return `confirm: { title, label }`: one group in scope is named (_Remove 2
+  members from Engineering - All_ / _Remove 2 members_), several are counted
+  (_Remove 6 memberships from 3 groups_). The counts are measured, never guessed;
+  before a measurement the verb's static `title` and `label` stand, and no count
+  is shown. Confirm copy is plain admin language — what will be removed, what
+  cannot be determined and why, what it sends — with no internal words ("run",
+  "entities", "walk" in a body line), and an entity's name is never restyled: a
+  line starts `Engineering - All:`, never `Engineering — All —`.
 
   `sections` (`PreflightSection[]`: `id`, `heading`, `rows`, `note?`) carry what a
   sentence list cannot: a titled list of named entities and the change each one
@@ -200,27 +221,47 @@ idle → [preparing → compose] → [measuring] → confirm → running → res
   confirm lists the kept rule's target groups this way, with the new ones marked
   `New`, and then the rules it retires. `PreflightSections` renders them.
 
-- **running** — progress lines only, identifiers and counts. Closing the dialog
-  does **not** cancel the run; it stays in the `ActivityBar`, which is the
-  panel's one cancel control, and the body says so.
+- **running** — progress lines only, identifiers and counts. The footer offers
+  **Run in background** and **Stop run**, never a Close that would discard the
+  run; Escape, the overlay and × minimise too. Every confirmed run is registered
+  with the run dock (`components/selection/run/runDock.ts`) under its own id, and
+  every async continuation checks the run token it started under, so a run whose
+  dialog moved on reports to the dock and never into the next verb's dialog.
+  **Stop run** asks the activity bar's one stop question; with no bar mounted it
+  is withheld.
 - **results** — the outcome, plus the CSV when the run produced rows, plus any
-  follow-ups the outcome declares.
+  follow-ups the outcome declares. A run that settled while minimised stays in
+  the activity bar, with **Open**, until it is opened or dismissed; one whose
+  dialog has since moved on is shown by the bar itself, without follow-ups.
+
+### The outcome is kept with its History run
+
+A write that records membership entries records them under one `runId`, so
+History shows the run as one row, and returns it as `VerbOutcome.runId` with a
+`tally`. When the run settles — dialog open, minimised, or detached —
+`keepOutcome` stores it on that run's newest entry as ids and reason codes only,
+bounded, validated on write and read (`shared/undoTypes` `keptOutcomeSchema`,
+`shared/undoManager` `attachRunOutcome`). The History row's **Outcome** reopens
+it (`history/KeptOutcomeModal`). See `docs/adr/0026-one-write-flow.md`.
 
 ### Tone, reversal, steps and follow-ups
 
-Four optional fields, all off by default, so a verb that declares none renders
-exactly as before.
-
-- **`confirmTone`** — the confirm control's `Button` variant. Defaults to
-  `danger` for a `write` and `primary` otherwise. A write the results can undo
-  sets `primary`: a reversible change dressed as an irreversible one teaches the
-  reader to skim the `danger` that matters.
-- **`reversal`** — the confirm's one sentence on whether, and how, the run can
-  be reversed. A `write` that omits it gets _This cannot be undone from here.
-  Putting the members back is a new run with its own cost and confirmation._ —
-  true of the bulk membership writes, and false of an undoable one. It is
-  painted in the confirm's tone: `danger-text` beside a `danger` confirm,
-  neutral beside a `primary` one.
+- **Tone and reversal follow from the type.** Every `write` verb declares
+  `write: { effect, records }` — what the write does (`adds`, `changes`,
+  `removes`, `stops`) and the History entry it records (an `ActionType`, or
+  `CREATE_RULE` for the one write History does not record). The confirm control
+  is `writeTone(effect, records)` and its one reversibility sentence is
+  `reversibilityLine(records)`, both from `shared/reversibility`, beside the
+  `NOT_UNDOABLE_TYPE` codes History reads. `danger` marks the press that writes
+  something away — a removal, a stop, a write with nothing to put back (a
+  password, a merge) — and nothing else. A verb never chooses its own colour or
+  writes its own "cannot be undone", and its preflight `lines` never restate
+  reversibility: the confirm says it once. `registry.test.ts` fails a write verb
+  that declares nothing; `selection/verbs/writeConfirm` is what the dialog and
+  the tests both read.
+- **Every list button is `secondary`.** A `VerbList` row's control opens a
+  confirm and writes nothing, so it is never red; the same holds for a strip
+  descriptor that opens a write flow (`docs/action-bars.md`).
 - **Step lines** — `context.report(message, steps?)`. A run that is a short
   fixed sequence (pause, save, resume) reports its `StepLine[]` — `id`, `label`,
   `status: 'waiting' | 'active' | 'done' | 'unknown' | 'rejected'` — and the
@@ -230,6 +271,20 @@ exactly as before.
   not `rejected`: a write Okta did not confirm is not a write Okta refused. Each
   line speaks its status, because the glyph is paint. A run with no steps keeps
   the plain progress readout.
+- **`VerbOutcome.misses` and `retryNotSent`** — every item the run did not
+  change, as `{ subject, target?, reason }` with a typed `MissReason`
+  (`forbidden`, `not-found`, `session-expired`, `rate-limited`, `okta-error`,
+  `no-answer`, `stopped`, `halted`), decided from the status code and the batch's
+  `cancelled` flag in `selection/verbs/misses` — never from Okta's sentence. The
+  results group them by reason (`OutcomeMisses`), and the CSV has one row per
+  item, so the count and the file agree. `retryNotSent` is the run again over
+  only the items the reader's own stop left unsent; the dialog offers it as
+  **Retry N not sent**, through its own preflight and confirm — items the
+  reader's stop left unstarted (`stopped`) or the scheduler held because the
+  session had ended (`signed-out`, `wasNotSent`). It is the only
+  retry: a 403 or 404 would get the same answer, and an item with no answer may
+  already have landed. `status: 'failed'` is a run that tried and changed
+  nothing; `refused` stays a run that chose not to try.
 - **`VerbOutcome.lines` and `followUps`** — `lines` are further past-tense facts
   listed under the summary. `followUps` (`id`, `label`, `tone`, `icon?`, `run`)
   are the next steps the results offer — Undo, Retry retiring, Retry removal,
@@ -300,6 +355,27 @@ create. The edit's preflight refuses as `changed-since` when the rule's name, gr
 moved — the condition compared byte for byte. Its _Undo_ follow-up opens the History tab's
 `AuditLogUndoModal` over the recorded entry rather than a second undo verb (`docs/rule-builder.md`).
 
+The app rung's Profiles pane runs one more factory the same way:
+**Add N users to {group}** (`selection/verbs/addFitUsersToGroup`, wired in
+`apps/profiles/useProfileAddRun`), over `EMPTY_BASKET`, built from the users one
+completed assignment scan found to fit that group. Its preflight reads the group
+first and refuses `not-allowed` unless its type code is `OKTA_GROUP` (a type Okta
+did not send refuses too), then walks its members — dropping, and counting, anyone
+who joined since the scan — and the apps it assigns (a `group-app` walk), naming
+every other one because joining grants it. It declares `{ effect: 'adds', records: 'BULK_ADD_USERS_TO_GROUP' }`, so its
+tone and reversibility sentence come from the type, and its preflight states that the
+app profile does not move until the Admin Console's Convert.
+Why an app rung may write to a group: ADR-0023.
+
+The group page does it twice more. The Add dialog's **Paste a list** runs
+`add-users-to-groups` over a basket of the group and the people the paste resolved
+(`groups/detail/useGroupPasteAdd`), and the selection bar's verbs run over the group and
+the rows ticked in its Members list (`selection/useRosterTicks` +
+`cohortBasket.groupMembersBasket`). Either way, a person ticked on another page is never
+in the basket, and the reader's selection is not written to. The paste's roster fold-in
+follows the membership writes Okta confirmed, recorded from the client the verb is
+handed — never from the outcome's sentences.
+
 The contract, if you add a second one:
 
 - **Build the basket as a value** — `selection/cohortBasket.userCohortBasket`. Never
@@ -316,9 +392,14 @@ The contract, if you add a second one:
 - **A one-off verb needs no basket at all.** The Duplicates rung's merge
   (`hooks/useRuleMerge`) builds a `BasketVerb` per set and runs it against
   `EMPTY_BASKET`: the set is in the verb's closure, not in a selection. Its
-  preflight re-reads the rules, its confirm is `danger` with a `reversal`, and a
-  partial result's **Retry retiring** follow-up starts a second one-off verb over
-  only the rules that did not retire.
+  preflight re-reads the rules, it records `CONSOLIDATE_RULE` (so its confirm is
+  `danger`), and a partial result's **Retry retiring** follow-up starts a second
+  one-off verb over only the rules that did not retire. The group page's
+  **Remove deprovisioned** is the same shape (`selection/verbs/groupCleanupVerb`,
+  wired by `groups/detail/useRemoveDeprovisioned`): it refuses an `APP_GROUP`,
+  quotes what its measurement counted, stops at the first 403 and lists the
+  members after it as not sent — without a retry, since they would hit the same
+  wall.
 - **Let the verb's own refusals speak.** A surface does not re-derive
   `MAX_CAPTURED_COHORT` or `RUN_WRITE_CAP` to pre-empt a refusal: it would collapse
   several distinct facts into one absence and drop the remedy the refusal carries. It
@@ -326,8 +407,9 @@ The contract, if you add a second one:
 
 ## Undo, and what a confirm may not say
 
-Most of these writes are **audited, not undoable**, and `NOT_UNDOABLE` in
-`hooks/useUndoAction.ts` says so with reasons. `BULK_ADD_USERS_TO_GROUP`,
+Most of these writes are **audited, not undoable**, and `NOT_UNDOABLE_TYPE` in
+`shared/reversibility.ts` (read by `hooks/useUndoAction.ts` and the History rows)
+says so with a typed reason code and its sentences. `BULK_ADD_USERS_TO_GROUP`,
 `BULK_REMOVE_USERS_FROM_GROUP`, `ACTIVATE_RULE` and `DEACTIVATE_RULE` all sit
 there: _"Removing every user again is a new bulk operation with its own cost and
 confirmation, not a restore."_ No confirm may imply otherwise.

@@ -119,3 +119,13 @@ row that is still arriving is two motions competing for one surface.
 The intro's phase clock (`usePanelTopIntro`) is a set of timers, so its offsets
 are named constants; everything that moves inside a phase is CSS keyed on
 `data-intro` and timed by the motion tokens.
+
+## Amendment (2026-11-25): the intro gathers into the Menu button
+
+The panel top became two lines ([ADR-0029](0029-the-panel-top-is-two-lines.md)), and
+the mark that opened the launchpad became the Menu button — the same Unbound mark,
+on a bordered button with a chevron, that no longer reports the Okta tab. The intro's
+sections now fan out of the Menu button across the chrome bar and gather back into
+it; the reveal brings in the Okta context, the path line and Refresh. Nothing else in
+the licence changes: once, skippable, silent to assistive tech, off under reduced
+motion, replayable only on request, and the launchpad stays shut until it is done.

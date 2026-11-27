@@ -16,6 +16,7 @@ import type {
   LaunchpadVerb,
 } from '../../../sidepanel/components/panelTop/launchpadModel';
 import type { PanelTopMarkInput } from '../../../sidepanel/components/panelTop/usePanelTopMark';
+import type { OktaContextInput } from '../../../sidepanel/components/panelTop/resolveOktaContext';
 import type { JumpKind, JumpResult } from '../../../sidepanel/hooks/useJumpResolver';
 import { TAB_DEFS, type TabType } from '../../../sidepanel/tabs';
 import { DEMO_COMPARISON_PAIR, demoUsersById } from '../../../sidepanel/demo/users';
@@ -149,17 +150,16 @@ export function actionsFor(entity: LaunchpadEntity | undefined): LaunchpadVerb[]
   return verbs;
 }
 
-/** The mark at rest on a connected tab; only `menuOpen` changes in a frame. */
-export const MARK_AT_REST: PanelTopMarkInput = {
-  oktaTab: 'connected',
-  navigating: false,
+/** The Menu glyph at rest; only `menuOpen` changes in a frame. */
+export const MARK_AT_REST: PanelTopMarkInput = { menuOpen: false, introPhase: 'done' };
+
+/** The Okta tab live and quiet, as every guide frame shows it. */
+export const OKTA_LIVE: OktaContextInput = {
+  session: 'live',
+  traffic: 'idle',
   syncing: false,
   syncFailed: false,
-  traffic: 'idle',
-  menuOpen: false,
-  offerOpen: false,
-  offerRemaining: 1,
-  introPhase: 'done',
+  introRunning: false,
   pointingAtOkta: false,
 };
 

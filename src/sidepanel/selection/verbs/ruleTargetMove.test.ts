@@ -129,7 +129,7 @@ describe('moveRuleTargetVerb — the confirm', () => {
     expect(preflight.cost).toEqual({ requests: 8, writes: 2 });
     expect(preflight.lines).toEqual([
       'Adds to EMEA contractors first, then removes from Engineering by department, so nobody is left out of both.',
-      'Both rules pause while they are saved. Users who are new or changed in that time aren’t evaluated until each resumes.',
+      'Both rules are deactivated while they are saved. Users who are new or changed in that time aren’t evaluated until each is active again.',
     ]);
     expect(preflight.sections?.map((s) => [s.heading, s.rows[0].tone, s.rows[0].badge])).toEqual([
       ['EMEA contractors', 'added', 'Added'],
@@ -146,7 +146,9 @@ describe('moveRuleTargetVerb — the confirm', () => {
       contextWith({ ...fresh, [DEST]: rawRule(DEST, [VPN], 'INACTIVE') }),
     )) as VerbPreflight;
     expect(preflight.cost.requests).toBe(6);
-    expect(preflight.lines[1]).toMatch(/^Engineering by department pauses while it is saved/);
+    expect(preflight.lines[1]).toMatch(
+      /^Engineering by department is deactivated while it is saved/,
+    );
   });
 
   it('refuses as changed-since when a rule’s groups moved after the view loaded them', async () => {
@@ -226,7 +228,7 @@ describe('moveRuleTargetVerb — the run', () => {
     const { outcome } = await measureAndRun(moveRuleTargetVerb(draft, host), contextWith(fresh));
 
     expect(outcome.status).toBe('partly-done');
-    expect(outcome.followUps?.map((f) => f.label)).toEqual(['Resume EMEA contractors']);
+    expect(outcome.followUps?.map((f) => f.label)).toEqual(['Activate EMEA contractors']);
     expect(host.settled).toHaveBeenCalledWith({ stale: true, pausedRuleIds: [DEST] });
   });
 

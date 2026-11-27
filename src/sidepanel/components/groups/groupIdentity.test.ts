@@ -41,8 +41,8 @@ describe('groupIdentity', () => {
   });
 
   it.each([
-    ['OKTA_GROUP', 'Okta group', 'primary'],
-    ['APP_GROUP', 'App group', 'warning'],
+    ['OKTA_GROUP', 'Okta', 'primary'],
+    ['APP_GROUP', 'App', 'warning'],
     ['BUILT_IN', 'Built-in', 'neutral'],
   ] as const)('states a %s as a "%s" Type fact rather than a badge', (type, text, variant) => {
     // The header renders facts and no badge, so the type is a labelled fact.
@@ -68,7 +68,7 @@ describe('groupIdentity', () => {
 
   it('opens with the type status fact, then the copyable group id', () => {
     expect(rowsOf(makeGroup()).identity).toEqual([
-      { kind: 'status', label: 'Type', variant: 'primary', text: 'Okta group' },
+      { kind: 'status', label: 'Type', variant: 'primary', text: 'Okta' },
       { kind: 'id', value: '00gFAKE1a2b3c4d5e6', copyLabel: 'Copy group id' },
     ]);
   });

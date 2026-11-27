@@ -61,3 +61,54 @@ export function userCohortBasket(users: readonly OktaUser[]): SelectionBasket {
     })),
   };
 }
+
+/**
+ * A basket of one group and the users a group-page action changes — the shape
+ * `add-users-to-groups` and `remove-users-from-groups` read. The group page
+ * builds it as a value and hands it to the run; the reader's selection is never
+ * written to, consumed or cleared by the run.
+ *
+ * With no users it holds the group alone, so the empty `user` partition stays
+ * absent under `countsByKind` rather than reading as `0`.
+ *
+ * @param group - The group on screen.
+ * @param users - Who the action changes, in the order the reader sees them.
+ * @returns A basket holding one `group` entry, then one `user` entry per user.
+ */
+export function groupMembersBasket(
+  group: { id: string; name: string },
+  users: readonly OktaUser[],
+): SelectionBasket {
+  const pickedAt = Date.now();
+  return {
+    picked: [
+      { kind: 'group', id: group.id, name: group.name, pickedAt },
+      ...userCohortBasket(users).picked.map((ref) => ({ ...ref, pickedAt })),
+    ],
+  };
+}
+
+/** The reader's user ticks, split by whether this roster holds them. */
+export interface RosterTicks {
+  /** Ticked users who are in the roster, in roster order — what a group-page action acts on. */
+  here: OktaUser[];
+  /**
+   * Ticked users who are not in the roster — ticked on another page. Counted so
+   * the page can say they are not included; never acted on.
+   */
+  elsewhere: number;
+}
+
+/**
+ * Split the reader's user ticks against one group's loaded roster.
+ *
+ * @param basket - The reader's selection.
+ * @param roster - The group's full loaded roster, not a filtered view: a tick
+ *   the filter hides is still a tick in this group.
+ * @returns The ticked members, and how many ticked users are elsewhere.
+ */
+export function rosterTicks(basket: SelectionBasket, roster: readonly OktaUser[]): RosterTicks {
+  const ticked = new Set(basket.picked.filter((ref) => ref.kind === 'user').map((ref) => ref.id));
+  const here = roster.filter((user) => ticked.has(user.id));
+  return { here, elsewhere: ticked.size - here.length };
+}

@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import type { ComponentProps, FC } from 'react';
 import AddGroupMemberModal from './AddGroupMemberModal';
+import { useBulkTargetList } from '../../../hooks/useBulkTargetList';
+import type { TargetLookupApi } from '../../../hooks/bulkTargets';
 import type { OktaUser } from '../../../../shared/types';
 
 function makeUser(id: string, firstName: string, lastName: string): OktaUser {
@@ -44,14 +47,14 @@ const meta = {
     onAddQueryChange: fn(),
     addResults: [],
     isSearchingToAdd: false,
-    addSearchError: null,
+    addSearchFailure: null,
     selectedUser: null,
     onSelectUser: fn(),
     onClearSelectedUser: fn(),
     isAddingMember: false,
     onClose: fn(),
     onConfirm: fn(),
-    addMemberError: null,
+    addMemberFailure: null,
   },
   argTypes: {
     isOpen: { description: 'Whether the modal is open.' },
@@ -70,7 +73,9 @@ const meta = {
     isSearchingToAdd: {
       description: 'True while a debounced user search is in flight (shows the inline spinner).',
     },
-    addSearchError: { description: 'Error message from the debounced search, if any.' },
+    addSearchFailure: {
+      description: 'Why the debounced search failed, as a reason code, if it did.',
+    },
     selectedUser: { description: 'The chosen user, or null when none is selected yet.' },
     onSelectUser: { description: 'Choose a user from the dropdown.' },
     onClearSelectedUser: {
@@ -81,8 +86,9 @@ const meta = {
     },
     onClose: { description: 'Close the modal (Cancel, Escape, overlay click, or header close).' },
     onConfirm: { description: 'Confirm the add of the selected user.' },
-    addMemberError: {
-      description: 'Error from a failed add attempt (the mutation, not the search).',
+    addMemberFailure: {
+      description:
+        'Why a failed add attempt failed, as a reason code (the mutation, not the search).',
     },
   },
 } satisfies Meta<typeof AddGroupMemberModal>;
@@ -136,7 +142,7 @@ export const Adding: Story = {
 export const SearchError: Story = {
   args: {
     addQuery: 'ada',
-    addSearchError: 'Failed to search users. Please try again.',
+    addSearchFailure: { code: 'transport' },
   },
 };
 
@@ -144,6 +150,76 @@ export const SearchError: Story = {
 export const AddError: Story = {
   args: {
     selectedUser: users[0],
-    addMemberError: 'Failed to add member.',
+    addMemberFailure: { code: 'forbidden' },
   },
+};
+
+/** Canned `search=` answers for the paste stories — placeholders only. */
+const PASTE_ANSWERS: Record<string, OktaUser[]> = {
+  'profile.login eq "ada@example.com"': [makeUser('00uFAKEP1', 'Ada', 'Lovelace')],
+  'profile.login eq "grace@example.com"': [makeUser('00uFAKEP2', 'Grace', 'Hopper')],
+  'profile.email eq "shared@example.com"': [
+    makeUser('00uFAKEP3', 'Twin', 'One'),
+    makeUser('00uFAKEP4', 'Twin', 'Two'),
+  ],
+};
+
+/** A fake scheduler client: one answer per request, nothing leaves the story. */
+const pasteApi: TargetLookupApi = {
+  makeApiRequest: (async (endpoint: string) => {
+    const expression = decodeURIComponent(endpoint.split('search=')[1].split('&')[0]);
+    return { success: true, data: PASTE_ANSWERS[expression] ?? [] };
+  }) as unknown as TargetLookupApi['makeApiRequest'],
+  runOperation: (async (
+    _name: string,
+    items: unknown[],
+    task: (item: unknown, index: number) => Promise<unknown>,
+  ) => {
+    for (let index = 0; index < items.length; index += 1) await task(items[index], index);
+    return {
+      results: [],
+      total: items.length,
+      completed: items.length,
+      failed: 0,
+      skipped: 0,
+      stoppedByError: false,
+      cancelled: false,
+    };
+  }) as unknown as TargetLookupApi['runOperation'],
+};
+
+/** The dialog with its paste mode wired to a live `useBulkTargetList`. */
+const PasteHarness: FC<ComponentProps<typeof AddGroupMemberModal>> = (args) => {
+  const list = useBulkTargetList({ api: pasteApi, memberIds: new Set() });
+  return <AddGroupMemberModal {...args} paste={{ list, onAdd: fn() }} />;
+};
+
+/**
+ * Paste a list: logins looked up at one request each; the misses offered a
+ * separately priced search by email, which finds two people sharing one —
+ * flagged, never picked.
+ */
+export const PasteAList: Story = {
+  render: (args) => <PasteHarness {...args} />,
+  play: async () => {
+    const body = within(document.body);
+    await userEvent.click(body.getByRole('tab', { name: 'Paste a list' }));
+    await userEvent.type(
+      body.getByLabelText('Logins or emails, one per line'),
+      'ada@example.com{enter}grace@example.com{enter}shared@example.com{enter}j.doe@example.com',
+    );
+    await expect(body.getByText(/Looking them up by login takes 4 requests\./)).toBeInTheDocument();
+    await userEvent.click(body.getByRole('button', { name: 'Look up' }));
+    await expect(await body.findByText('To add · 2')).toBeInTheDocument();
+    await userEvent.click(body.getByRole('button', { name: 'Search 2 emails' }));
+    await expect(
+      await body.findByText('Email shared by more than one person · 1'),
+    ).toBeInTheDocument();
+  },
+};
+
+/** The same, at the 360px floor. */
+export const PasteAListAt360: Story = {
+  ...PasteAList,
+  parameters: { viewport: { value: 'sidepanelCompact' } },
 };

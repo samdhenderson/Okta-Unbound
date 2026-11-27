@@ -3,6 +3,7 @@
  * (`CoreApi`) is fully mocked, and every paginating loop is fed a terminating
  * sequence (a page with a `rel="next"` link, then one without).
  */
+import { OktaRequestError } from '../../../shared/scheduler/requestResult';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createGroupDiscoveryOperations } from './groupDiscovery';
 import type { CoreApi } from './core';
@@ -397,20 +398,28 @@ describe('getGroupRulesForGroup', () => {
     expect(await createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1')).toEqual([]);
   });
 
-  it('returns [] when the rules fetch is unsuccessful', async () => {
+  // Inverted (Recovery PR): a failed read is not "no rule feeds this group";
+  // it throws with the failing status so the rung can say why.
+  it('throws with the status when the rules fetch is unsuccessful', async () => {
     const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({ success: false }),
+      makeApiRequest: vi.fn().mockResolvedValue({ success: false, status: 503 }),
     });
 
-    expect(await createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1')).toEqual([]);
+    const read = createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1');
+    await expect(read).rejects.toBeInstanceOf(OktaRequestError);
+    await expect(read).rejects.toMatchObject({ status: 503 });
   });
 
-  it('returns [] when the transport throws', async () => {
+  it('rethrows when the transport throws', async () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockRejectedValue(new Error('offline')),
     });
 
-    expect(await createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1')).toEqual([]);
+    // Retargeted (security review): the thrown error keeps the status, never Okta's text.
+    // The walk reports the transport failure with no status.
+    await expect(
+      createGroupDiscoveryOperations(core).getGroupRulesForGroup('g1'),
+    ).rejects.toMatchObject({ status: undefined });
   });
 });
 

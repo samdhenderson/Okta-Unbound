@@ -31,6 +31,22 @@ describe('ColumnPicker', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
+  it('starts closed with a summary naming the columns that are on', () => {
+    render(
+      <ColumnPicker catalog={catalog} enabled={new Set(['id', 'email'])} onToggle={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: /^Columns/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.getByText('2 of 3 on: User ID, Email')).toBeInTheDocument();
+  });
+
+  it('says so when no column is on, rather than summarising nothing', () => {
+    render(<ColumnPicker catalog={catalog} enabled={new Set()} onToggle={vi.fn()} />);
+    expect(screen.getByText('No columns are on: turn at least one on.')).toBeInTheDocument();
+  });
+
   it('calls onToggle with the column id when a chip is clicked', () => {
     const onToggle = vi.fn();
     render(<ColumnPicker catalog={catalog} enabled={new Set(['id'])} onToggle={onToggle} />);

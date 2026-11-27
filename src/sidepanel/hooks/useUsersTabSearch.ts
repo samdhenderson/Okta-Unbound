@@ -14,6 +14,7 @@
 import type { OktaUser } from '../../shared/types';
 import { createLogger } from '../../shared/utils/logger';
 import { useDebouncedUserSearch } from './useDebouncedUserSearch';
+import type { ReadFailure } from '../../shared/readFailure';
 
 const log = createLogger('useUsersTabSearch');
 
@@ -27,6 +28,8 @@ interface UseUsersTabSearchOptions {
    * setter or `useCallback`) so the debounce effect keeps a fixed identity.
    */
   onError: (message: string | null) => void;
+  /** The failure's reason code, `null` on start/success; what the tab renders. Stable. */
+  onFailure?: (failure: ReadFailure | null) => void;
   /**
    * Fired at the start of each committed search so the orchestrator can clear the
    * selected user and its memberships. Must be stable (`useCallback`).
@@ -60,6 +63,8 @@ interface UseUsersTabSearchReturn {
    * a page rather than publishing it as a total.
    */
   resultsTruncated: boolean;
+  /** Run the query in the box again now (a failed search's Retry). */
+  retrySearch: () => void;
 }
 
 /**
@@ -69,6 +74,7 @@ interface UseUsersTabSearchReturn {
 export function useUsersTabSearch({
   targetTabId,
   onError,
+  onFailure,
   onSearchStart,
   debounceMs = 600,
   minQueryLength = 2,
@@ -77,6 +83,7 @@ export function useUsersTabSearch({
   return useDebouncedUserSearch({
     targetTabId,
     onError,
+    onFailure,
     onSearchStart,
     debounceMs,
     minQueryLength,

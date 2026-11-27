@@ -3,10 +3,16 @@
  * @description The History tab: what the extension has done, and — for a profile
  * write — the way back.
  *
- * The viewer owns three things and delegates everything else: the history it reads
- * from `chrome.storage`, which row is open, and which destructive action is awaiting
- * confirmation. A row is {@link AuditLogRow}; an undo confirmation is
- * {@link AuditLogUndoModal}; the undo itself is `useUndoAction`.
+ * The viewer owns what it reads from `chrome.storage`, which view is showing
+ * (**Actions** or **Requests** — the request log is its own view, never mixed into
+ * the actions), the search + filter over the actions, which row is open, and which
+ * destructive action is awaiting confirmation. Actions are grouped into runs
+ * (`history/historyRuns`): a run of one entry is an {@link AuditLogRow}, a run of
+ * several is an {@link AuditLogRunRow} with its entries inside. An undo
+ * confirmation is {@link AuditLogUndoModal}; the undo itself is `useUndoAction`.
+ *
+ * The history keeps the 50 most recent **runs** (`shared/undoManager`), and says
+ * so above the list.
  *
  * Security: every string in this history — user names, emails, group and rule names,
  * attribute names and values — is tenant PII, rendered through React's escaping.
@@ -22,12 +28,25 @@ import { useUndoConfirm, type SettledUndoOutcome } from '../hooks/useUndoConfirm
 import AuditLogRow from './AuditLogRow';
 import AuditLogUndoModal from './AuditLogUndoModal';
 import RequestLogRow from './RequestLogRow';
-import { AlertMessage, Button, Checkbox, EmptyState, Modal, type AlertMessageData } from './shared';
+import AuditLogRunRow from './history/AuditLogRunRow';
+import KeptOutcomeModal from './history/KeptOutcomeModal';
+import HistoryFilterRow from './history/HistoryFilterRow';
+import { filterRuns, groupRuns, type HistoryFilter } from './history/historyRuns';
+import {
+  AlertMessage,
+  Button,
+  EmptyState,
+  FilterPill,
+  Modal,
+  type AlertMessageData,
+} from './shared';
 
-/** One row in the merged, timestamp-ordered history list. */
-type HistoryItem =
-  | { kind: 'action'; timestamp: number; action: UndoAction }
-  | { kind: 'request'; timestamp: number; entry: RequestLogEntry };
+/** Which of the two logs the tab is showing. */
+type HistoryView = 'actions' | 'requests';
+
+/** `1 action`, `2 actions`. */
+const plural = (count: number, noun: string, plural = `${noun}s`) =>
+  `${count} ${count === 1 ? noun : plural}`;
 
 /** Props for {@link AuditLogViewer}. */
 export interface AuditLogViewerProps {
@@ -67,9 +86,9 @@ function noticeOf(outcome: SettledUndoOutcome): AlertMessageData {
   // running as it was found says so: the groups are back, the rule is not.
   const ruleNote =
     outcome.ruleStatus === 'paused'
-      ? ' Resuming the rule was rejected, so it is paused and adds no one until it is resumed.'
+      ? ' Activating the rule again was rejected, so it is inactive and adds no one until it is activated.'
       : outcome.ruleStatus === 'unknown'
-        ? ' Resuming the rule was not confirmed. Reload the rule to check whether it is active.'
+        ? ' Activating the rule again was not confirmed. Reload the rule to check whether it is active.'
         : '';
   return {
     type: outcome.ruleStatus === undefined ? 'success' : 'warning',
@@ -89,11 +108,15 @@ function noticeOf(outcome: SettledUndoOutcome): AlertMessageData {
 const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive = true }) => {
   const [actions, setActions] = useState<UndoAction[]>([]);
   const [requestEntries, setRequestEntries] = useState<RequestLogEntry[]>([]);
-  const [verbose, setVerbose] = useState(false);
+  const [view, setView] = useState<HistoryView>('actions');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<HistoryFilter>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isClearOpen, setIsClearOpen] = useState(false);
 
   const { undo, undoingActionId, undoability } = useUndoAction({ targetTabId });
+  // The run whose kept outcome is open, by its entries (newest first).
+  const [outcomeRun, setOutcomeRun] = useState<readonly UndoAction[] | null>(null);
 
   const refresh = useCallback(async () => {
     const [history, requestLog] = await Promise.all([getUndoHistory(), getRequestLog()]);
@@ -114,8 +137,8 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
   });
 
   // One effect for both the read and the subscription: a tab that is not listening
-  // must re-read when it becomes active. Both storage keys are watched regardless of
-  // `verbose`, so toggling it on shows current data with no extra fetch.
+  // must re-read when it becomes active. Both storage keys are watched whichever view
+  // is showing, so switching views shows current data with no extra fetch.
   useEffect(() => {
     if (!isActive) return;
     refresh();
@@ -126,19 +149,24 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
     return () => chrome.storage.onChanged.removeListener(handler);
   }, [isActive, refresh]);
 
-  const historyItems = useMemo((): HistoryItem[] => {
-    const items: HistoryItem[] = actions.map((action) => ({
-      kind: 'action',
-      timestamp: action.timestamp,
-      action,
-    }));
-    if (verbose) {
-      for (const entry of requestEntries) {
-        items.push({ kind: 'request', timestamp: entry.timestamp, entry });
-      }
-    }
-    return items.sort((a, b) => b.timestamp - a.timestamp);
-  }, [actions, requestEntries, verbose]);
+  const runs = useMemo(() => groupRuns(actions), [actions]);
+  const shownRuns = useMemo(
+    () => filterRuns(runs, query, filter, undoability),
+    [runs, query, filter, undoability],
+  );
+  const requests = useMemo(
+    () => [...requestEntries].sort((a, b) => b.timestamp - a.timestamp),
+    [requestEntries],
+  );
+  const toggle = useCallback(
+    (id: string) => setExpandedId((open) => (open === id ? null : id)),
+    [],
+  );
+  const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
+  const toggleEntry = useCallback(
+    (id: string) => setExpandedEntryId((open) => (open === id ? null : id)),
+    [],
+  );
 
   const confirmClear = useCallback(async () => {
     await Promise.all([clearUndoHistory(), clearRequestLog()]);
@@ -150,28 +178,47 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
   }, [dismissNotice]);
 
   const historyCountLabel =
-    verbose && requestEntries.length > 0
-      ? `${actions.length} action${actions.length === 1 ? '' : 's'}, ${requestEntries.length} request batch${requestEntries.length === 1 ? '' : 'es'} logged`
-      : `${actions.length} action${actions.length === 1 ? '' : 's'} logged`;
+    view === 'requests'
+      ? `${plural(requestEntries.length, 'request batch', 'request batches')} logged`
+      : runs.length === actions.length
+        ? `${plural(actions.length, 'action')} logged`
+        : `${plural(actions.length, 'action')} logged in ${plural(runs.length, 'run')}`;
+  const isEmpty = view === 'requests' ? requests.length === 0 : actions.length === 0;
 
   return (
     <div className="space-y-(--sp-rung)">
       {notice && <AlertMessage message={notice} onDismiss={dismissNotice} />}
 
-      <Checkbox
-        checked={verbose}
-        onChange={setVerbose}
-        label="Verbose"
-        description="Also show every Okta API request made, grouped by why it was made"
-      />
+      <div className="flex items-center gap-(--sp-inline)" role="group" aria-label="History view">
+        <FilterPill active={view === 'actions'} onClick={() => setView('actions')}>
+          Actions
+        </FilterPill>
+        <FilterPill active={view === 'requests'} onClick={() => setView('requests')}>
+          Requests
+        </FilterPill>
+      </div>
 
-      {historyItems.length === 0 ? (
+      {view === 'actions' && (
+        <>
+          <HistoryFilterRow
+            query={query}
+            onQueryChange={setQuery}
+            filter={filter}
+            onFilterChange={setFilter}
+          />
+          <p className="text-xs text-neutral-600">
+            Holds the 50 most recent runs in this browser. The oldest run drops first.
+          </p>
+        </>
+      )}
+
+      {isEmpty ? (
         <EmptyState
           icon="list"
-          title="No audit history"
+          title={view === 'requests' ? 'No requests logged' : 'No audit history'}
           description={
-            verbose
-              ? 'Actions you perform, and the API requests behind them, will be logged here'
+            view === 'requests'
+              ? 'Every Okta API request the panel makes is logged here, grouped by why it was made'
               : 'Actions you perform (user removals, profile edits, rule changes) will be logged here'
           }
         />
@@ -190,30 +237,50 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
           </div>
 
           <div className="space-y-(--sp-rung)">
-            {historyItems.map((item) =>
-              item.kind === 'action' ? (
-                <AuditLogRow
-                  key={item.action.id}
-                  action={item.action}
-                  isExpanded={expandedId === item.action.id}
-                  onToggle={(id) => setExpandedId((open) => (open === id ? null : id))}
-                  onUndo={openUndo}
-                  undoability={undoability}
-                />
-              ) : (
+            {view === 'requests' ? (
+              requests.map((entry) => (
                 <RequestLogRow
-                  key={item.entry.id}
-                  entry={item.entry}
-                  isExpanded={expandedId === item.entry.id}
-                  onToggle={(id) => setExpandedId((open) => (open === id ? null : id))}
+                  key={entry.id}
+                  entry={entry}
+                  isExpanded={expandedId === entry.id}
+                  onToggle={toggle}
                 />
-              ),
+              ))
+            ) : shownRuns.length === 0 ? (
+              <p className="text-sm text-neutral-600">No entry matches the search and filter.</p>
+            ) : (
+              shownRuns.map((run) =>
+                run.actions.length === 1 ? (
+                  <AuditLogRow
+                    key={run.key}
+                    action={run.actions[0]}
+                    isExpanded={expandedId === run.actions[0].id}
+                    onToggle={toggle}
+                    onUndo={openUndo}
+                    undoability={undoability}
+                    onOpenOutcome={() => setOutcomeRun(run.actions)}
+                  />
+                ) : (
+                  <AuditLogRunRow
+                    key={run.key}
+                    run={run}
+                    isExpanded={expandedId === run.key}
+                    onToggle={toggle}
+                    expandedEntryId={expandedEntryId}
+                    onToggleEntry={toggleEntry}
+                    onUndo={openUndo}
+                    undoability={undoability}
+                    onOpenOutcome={() => setOutcomeRun(run.actions)}
+                  />
+                ),
+              )
             )}
           </div>
         </>
       )}
 
       <AuditLogUndoModal {...undoModal} />
+      <KeptOutcomeModal actions={outcomeRun} onClose={() => setOutcomeRun(null)} />
 
       <Modal
         isOpen={isClearOpen}

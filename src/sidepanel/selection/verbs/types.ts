@@ -39,6 +39,8 @@ import type { CellValue } from '../../export/types';
 import type { BreakdownRow } from '../../components/members/memberAnalytics';
 import type { IconType } from '../../components/shared/Icon';
 import type { AddOutcome, SelectionBasket, SelectionKind, SelectionRef } from '../selectionStore';
+import type { ReversibleAs, WriteEffect } from '../../../shared/reversibility';
+import type { MissReasonCode } from '../../../shared/undoTypes';
 
 /**
  * Which surface a verb belongs to, and what it is allowed to touch.
@@ -64,6 +66,8 @@ export type WalkKind =
   | 'user-membership'
   /** One app's group assignments. Ask's Access reads it. */
   | 'app-group-assignment'
+  /** The apps one group is assigned to. The Profiles pane's *Add N users* reads it. */
+  | 'group-app'
   /** A user search across the org. Ask's Find and Build read it. */
   | 'user-search'
   /**
@@ -307,6 +311,13 @@ export interface VerbPreflight {
    */
   sections?: readonly PreflightSection[];
   /**
+   * The confirm's title and its control's label, as the measurement scoped them
+   * — *Remove 2 members from Engineering - All* / *Remove 2 members*. Counts
+   * here are measured, never guessed; a verb that has not measured leaves this
+   * absent and the confirm uses {@link BasketVerb.title} / {@link BasketVerb.label}.
+   */
+  confirm?: { title: string; label: string };
+  /**
    * Set when the run may not proceed. The `code` is the gate; `message` is the
    * sentence shown beside it (`docs/claims.md`).
    */
@@ -353,6 +364,11 @@ export type VerbStatus =
   | 'done'
   /** Some items failed; the outcome says how many, and the detail names them. */
   | 'partly-done'
+  /**
+   * The run tried and nothing landed — every item is a miss. Distinct from
+   * `refused`, which is a run that chose not to try.
+   */
+  | 'failed'
   /** Nothing was done, on purpose — the run refused whole rather than truncating. */
   | 'refused'
   /** Nothing was done because there was nothing to do. Not a failure. */
@@ -376,6 +392,42 @@ export interface VerbDetail {
 }
 
 /**
+ * Why one item a run set out to change was not changed. A **code**: the run
+ * surface groups by it, and whether a retry is offered is decided from it
+ * (`selection/verbs/misses`), never from Okta's error sentence.
+ *
+ * - `forbidden` — Okta answered 403. A retry gets the same answer.
+ * - `not-found` — Okta answered 404/410.
+ * - `session-expired` — Okta answered 401: refused before acting.
+ * - `rate-limited` — Okta answered 429: refused before acting.
+ * - `okta-error` — any other answer Okta gave.
+ * - `no-answer` — no HTTP answer at all, so whether it landed is unknown.
+ * - `signed-out` — never sent: the scheduler held it because the Okta session
+ *   had ended (`wasNotSent`, ADR-0028). Offered again once the admin signs in.
+ * - `stopped` — never sent: the reader stopped the run.
+ * - `halted` — never sent: the run halted itself (at a permissions wall).
+ */
+export type MissReason = MissReasonCode;
+
+/** One side of a {@link VerbMiss}: an entity's id, and its name when the run had one. */
+export interface MissRef {
+  /** The entity's id. Shown, in mono, only when {@link MissRef.label} is absent. */
+  id: string;
+  /** Its name, as the run read it. Absent rather than the id restated. */
+  label?: string;
+}
+
+/** One item a run did not change, and why — *this user, in this group, 403*. */
+export interface VerbMiss {
+  /** What was to change — the user. */
+  subject: MissRef;
+  /** Where — the group — when the item is a pair. */
+  target?: MissRef;
+  /** Why it did not change. */
+  reason: MissReason;
+}
+
+/**
  * What a run did, in terms a pane can render without knowing which verb ran.
  *
  * `status` is the gate and `summary` is the copy; nothing branches on the
@@ -393,6 +445,30 @@ export interface VerbOutcome {
   lines?: readonly string[];
   /** Optional CSV-shaped detail — the rows behind the sentence. */
   detail?: VerbDetail;
+  /**
+   * Every item the run did not change, with its typed reason, in run order.
+   * The results list them grouped by reason; the CSV carries one row per item,
+   * so the two always agree. Omitted by a verb that does not itemise.
+   */
+  misses?: readonly VerbMiss[];
+  /**
+   * How many items the run set out to change, and how many Okta confirmed.
+   * Kept with the History run alongside {@link VerbOutcome.misses}. Omitted by a
+   * verb that does not itemise.
+   */
+  tally?: { total: number; done: number };
+  /**
+   * The History run its entries were recorded under (`shared/undoManager`'s
+   * `newRunId`), so its outcome can be kept with that run's row. Absent for a
+   * verb that records no membership entry.
+   */
+  runId?: string;
+  /**
+   * The run again over only the items it never sent — offered as **Retry N not
+   * sent**, which goes through its own preflight and confirm. Absent when no
+   * miss is retryable: a retry never re-sends a write Okta may have applied.
+   */
+  retryNotSent?: BasketVerb;
   /**
    * What the reader can do next from the results, in strip order. Omitted or
    * empty means nothing — the results offer `Close` and, with `detail`, the CSV.
@@ -436,10 +512,25 @@ export interface StepLine {
 export type VerbReport = (message: string, steps?: readonly StepLine[]) => void;
 
 /**
- * Which tone a verb's confirm control takes. `danger` for a change with no
- * symmetric undo, `primary` for one the results can reverse.
+ * What a `write` verb declares about the write it performs, so the confirm's
+ * colour and its reversibility sentence follow from codes rather than being
+ * chosen per verb (`shared/reversibility`).
+ *
+ * - `effect` — what the write does to its object. {@link WriteEffect}.
+ * - `records` — the History entry it writes, or the unrecorded write it is.
+ *   The confirm states `reversibilityLine` of it — one sentence, once —
+ *   and the confirm control takes `writeTone` of the pair.
+ *
+ * A verb's preflight lines never restate reversibility: the confirm already
+ * does, from this, and two near-identical sentences in one dialog read as two
+ * different promises.
  */
-export type VerbConfirmTone = 'primary' | 'danger';
+export interface WriteDeclaration {
+  /** What the write does. */
+  effect: WriteEffect;
+  /** What it records. */
+  records: ReversibleAs;
+}
 
 /**
  * One next step offered from the results — *Undo*, *Retry retiring X*,
@@ -567,18 +658,11 @@ export interface BasketVerb {
   /** Which pane the verb renders in, and what it is allowed to touch. */
   path: VerbPath;
   /**
-   * The confirm control's tone. Defaults to `danger` for a `write` verb and
-   * `primary` otherwise — set `primary` on a write the results can undo, so the
-   * confirm does not dress a reversible change as an irreversible one.
+   * What a `write` verb's write is, as codes — see {@link WriteDeclaration}.
+   * Every `write` verb declares one (`registry.test.ts` fails the build
+   * otherwise); `read` and `convert` verbs write nothing to Okta and omit it.
    */
-  confirmTone?: VerbConfirmTone;
-  /**
-   * The confirm's one sentence on whether, and how, this run can be reversed.
-   * Replaces the default a `write` verb gets — *This cannot be undone from
-   * here…* — which is true of the bulk membership writes and false of an
-   * undoable one. Painted in the confirm's tone.
-   */
-  reversal?: string;
+  write?: WriteDeclaration;
   /**
    * Every partition that must be non-empty for this verb to appear at all.
    *

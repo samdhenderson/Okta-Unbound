@@ -167,7 +167,7 @@ work or an armed gate is never evicted. A remembered-idle bucket reports:
 - `lastActiveAt` is when a request last settled here, or `null` if none has, so
   the UI can say "at rest · 40s ago".
 
-## The plan ledger is advisory
+## The plan ledger is advisory, except for a declared pace
 
 An operation may declare a request budget before spending it: an `OperationPlan`
 with one `PlanLeg` per bucket, each carrying a `PlanEstimate` typed by
@@ -182,6 +182,23 @@ GET is charged once, to the leader.
 bucket's counts; a request whose bucket no leg declared is charged to an
 appended `unknown` leg; an overrun floors `remaining` at zero rather than going
 negative.
+
+**A declared pace does gate, and only its own plan.** A `PlanLegInput` may carry
+`maxPerMinute` (an integer from 1 to `MAX_PACE_PER_MINUTE`). `gateFor` holds that
+plan's requests in the leg's bucket to the cap per rolling `PACE_WINDOW_MS`
+(60s), checked after the seat cap and before the interactive bypass. Legs in
+the same bucket share one cap, the lowest any of them declared (`declare`
+applies it to all of them), since the ledger addresses a leg by bucket. A held
+request is `'gated'`: the scan moves on and no cooldown is armed.
+`PlanRegistry.recordDispatch` records at dispatch, not settle, so in-flight
+requests count. Coalesced joiners never dispatch; retries dispatch again. The
+fallback interval keeps ticking while anything is queued, so a held plan wakes
+when its oldest dispatch ages out. `PlanSummary.pacedUntil` and the legs'
+`maxPerMinute` drive the operation row's `40/min` / `holding at 40/min` label.
+Use it for an operation that would otherwise spend most of a low org-wide
+budget (`/api/v1/apps`). It is a courtesy per operation, not a per-bucket
+ceiling: two paced plans add up, unplanned requests are uncapped, an untracked
+plan runs unpaced, and the bucket cooldown stays the backstop (ADR 0022).
 
 The ledger is authoritative on one question only, _whether an operation is still
 running_, never _how much it may spend_: `cancelPlan(planId)` closes the plan,
@@ -206,16 +223,36 @@ backoff, and a missing status is a transport failure. `isSessionExpired`
 (`shared/scheduler/requestResult.ts`) is the one definition. On the first result
 for which it holds the scheduler suspends, **keyed by `tabId`** — a request
 carries a tab, and one tab is one org's session. Everything already queued for
-that tab settles at once with the same session-expired failure, unsent;
-in-flight requests are left to land, since cancelling a write that may have
-reached Okta is worse. **Nothing is auto-retried**: interrupted work is
-reported, not resumed.
+that tab settles at once with the same session-expired failure. One that was
+never dispatched is marked so: `notSent: true` on the `RequestFailure`, read with
+`wasNotSent` (`shared/scheduler/requestResult`); one that was dispatched before
+and re-queued by a retry (`QueuedRequest.dispatched`) is not, because its first
+attempt may have reached Okta. In-flight requests are left to land, since
+cancelling a write that may have reached Okta is worse; their 401 is Okta's
+answer and carries no mark.
+
+**Interrupted work is resumable, never re-sent on its own**
+([ADR-0028](adr/0028-interrupted-work-can-be-resumed.md)). The scheduler itself
+retries nothing. Above it, two things may resume, both only once the session is
+back:
+
+- **A read** that failed on the 401 reloads once, on its own:
+  `useReloadAfterSignIn(failure, reload, enabled)` fires the pane's own reload
+  when `expiredSessionTabIds` empties, once per failure, only after it saw the
+  suspension that failure came from, and only while the pane is on screen (a
+  hidden tab owes it). The reload is the pane's ordinary path — the scheduler,
+  and `runOperation` where the pane runs one.
+- **A write run** may offer an explicit, confirmed _Run again for N not sent_,
+  counting exactly the rows whose result is `wasNotSent`. A write left in flight
+  at the 401 is _outcome unknown_ and is never offered again.
 
 The panel renders it **once**, globally: `useSessionExpiry(targetTabId)` reads
 `SchedulerState.expiredSessionTabIds` and the panel top's session segment
 reads **Sign in**, and a `null` tab is never expired. Per-surface
-error states are wrong here — they multiply one fact into nine. It clears on
-evidence, never on a timer, and carries no Retry control: while a tab is
+error states are wrong here — they multiply one fact into nine: a pane whose read
+failed on the 401 shows only _Waits for sign-in._ (`ReadFailureAlert`,
+`docs/ux-guidelines.md`). It clears on evidence, never on a timer, and carries no
+Retry control: while a tab is
 suspended the scheduler lets **one** request per settled round through as a
 probe, and a success unpublishes the tab on the broadcast that resumes
 scheduling. A 403 or 404 does not clear it.

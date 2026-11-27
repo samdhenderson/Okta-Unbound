@@ -1,5 +1,5 @@
 /**
- * The rule rung's "Evaluate user" verb (ADR-0010), mocked at the `useOktaApi`
+ * The rule rung's "Check user" verb (ADR-0010), mocked at the `useOktaApi`
  * facade: the search rides `makeApiRequest`, the subject rides
  * `loadQualificationSubject`. What these pin is the rung's contract — the verb
  * is omitted without a tab, the section shows no verdict while the subject
@@ -86,7 +86,7 @@ function deferredSubject() {
 
 /** Open the picker, type, and pick the one search row. */
 async function pickSubject(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Evaluate user' }));
+  await user.click(screen.getByRole('button', { name: 'Check user' }));
   await user.type(screen.getByPlaceholderText('Search users...'), 'ada');
   await user.click(await screen.findByText('Ada Lovelace'));
 }
@@ -98,11 +98,11 @@ beforeEach(() => {
   api.makeApiRequest.mockResolvedValue({ success: true, data: [subjectUser], headers: {} });
 });
 
-describe('RuleDetailView — Evaluate user', () => {
+describe('RuleDetailView — Check user', () => {
   it('omits the verb when there is no tab to read from — never disabled', () => {
     render(view(rule(), null));
-    expect(screen.queryByRole('button', { name: 'Evaluate user' })).not.toBeInTheDocument();
-    expect(screen.queryByText('For one user')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check user' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Check user' })).not.toBeInTheDocument();
   });
 
   it('shows no verdict while the subject loads, then the headline and ledger once it has', async () => {
@@ -113,7 +113,7 @@ describe('RuleDetailView — Evaluate user', () => {
     await pickSubject(user);
 
     expect(api.loadQualificationSubject).toHaveBeenCalledWith(subjectUser.id);
-    expect(screen.getByText('For one user')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Check user' })).toBeInTheDocument();
     expect(screen.getByText(/Reading the user and their groups/)).toBeInTheDocument();
     // The picker's row is never evaluated: no headline until the whole user lands.
     expect(screen.queryByText('Qualifies')).not.toBeInTheDocument();
@@ -131,13 +131,23 @@ describe('RuleDetailView — Evaluate user', () => {
 
   it('states a failed load and shows no verdict', async () => {
     const user = userEvent.setup();
-    api.loadQualificationSubject.mockResolvedValue({ ok: false, reason: 'user-not-found' });
+    api.loadQualificationSubject.mockResolvedValue({
+      ok: false,
+      reason: 'user-not-found',
+      failure: { code: 'transport' },
+    });
     render(view(rule(), 1));
 
     await pickSubject(user);
 
-    expect(await screen.findByText(/The user could not be loaded/)).toBeInTheDocument();
+    expect(await screen.findByText('The user did not load.')).toBeInTheDocument();
+    expect(screen.getByText('The request did not reach Okta.')).toBeInTheDocument();
     expect(screen.queryByText('Qualifies')).not.toBeInTheDocument();
+
+    // Retry reads the same user again.
+    api.loadQualificationSubject.mockResolvedValue({ ok: true, user: subjectUser, groups: [] });
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Qualifies')).toBeInTheDocument();
   });
 
   it('Clear drops the section', async () => {
@@ -149,7 +159,7 @@ describe('RuleDetailView — Evaluate user', () => {
     expect(await screen.findByText('Qualifies')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Clear' }));
-    expect(screen.queryByText('For one user')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Check user' })).not.toBeInTheDocument();
   });
 
   it('retracts the subject when the rule changes, without another load', async () => {
@@ -162,7 +172,7 @@ describe('RuleDetailView — Evaluate user', () => {
 
     rerender(view(rule({ id: '0prFAKE0000000002', name: 'Another rule' }), 1));
 
-    expect(screen.queryByText('For one user')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Check user' })).not.toBeInTheDocument();
     expect(api.loadQualificationSubject).toHaveBeenCalledTimes(1);
   });
 });

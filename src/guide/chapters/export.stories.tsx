@@ -14,6 +14,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/**
+ * The "Columns and Run" scene. Two scenes draw the export footer, so a query for
+ * its Preview button is scoped to the one whose Preview is wired.
+ */
+function runScene(canvasElement: HTMLElement): ReturnType<typeof within> {
+  return within(readerCanvas(canvasElement).getByRole('region', { name: 'Columns and Run' }));
+}
+
 /** The chapter as a reader sees it. */
 export const Default: Story = {};
 
@@ -32,10 +40,11 @@ export const Show: Story = {
     await expect(
       show.getByText('Preview lays out the first rows in the columns you left on.'),
     ).toBeInTheDocument();
-    await expect(show.getByRole('searchbox', { name: 'Filter' })).toHaveValue(
-      'profile.department eq "Legal"',
+    await expect(show.getByRole('textbox', { name: 'Value, condition 1' })).toHaveValue('Legal');
+    await expect(show.getByTestId('export-filter-compiled')).toHaveTextContent(
+      'search=profile.department eq "Legal"',
     );
-    await expect(show.getByText('7 matching')).toBeInTheDocument();
+    await expect(show.getByRole('status')).toHaveTextContent('7 rows match.');
     await expect(show.getByRole('button', { name: 'Department' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -49,10 +58,11 @@ export const Show: Story = {
   },
 };
 
-/** A column chip toggles on click and the picker's count follows. */
+/** Columns open from their summary, a chip toggles on click and the picker's count follows. */
 export const ColumnToggled: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: /^Columns/ }));
     const department = await canvas.findByRole('button', { name: 'Department' });
     await expect(department).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(department);
@@ -63,7 +73,7 @@ export const ColumnToggled: Story = {
 /** Preview reads the rows again; the table comes back and nothing is downloaded. */
 export const PreviewOpened: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = readerCanvas(canvasElement);
+    const canvas = runScene(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Preview' }));
     const table = await canvas.findByRole('table');
     await expect(within(table).getByRole('columnheader', { name: 'Email' })).toBeVisible();
@@ -79,6 +89,7 @@ export const ColumnReachesPreview: Story = {
     const canvas = readerCanvas(canvasElement);
     const table = await canvas.findByRole('table');
     await expect(within(table).queryByRole('columnheader', { name: 'Department' })).toBeNull();
+    await userEvent.click(await canvas.findByRole('button', { name: /^Columns/ }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Department' }));
     await expect(
       within(await canvas.findByRole('table')).getByRole('columnheader', { name: 'Department' }),
@@ -93,7 +104,7 @@ export const ColumnReachesPreview: Story = {
 export const PreviewRevealed: Story = {
   parameters: { motion: 'on' },
   play: async ({ canvasElement }) => {
-    const canvas = readerCanvas(canvasElement);
+    const canvas = runScene(canvasElement);
     const preview = await canvas.findByRole('button', { name: 'Preview' });
     await userEvent.click(preview);
     const table = await canvas.findByRole('table');
@@ -128,14 +139,16 @@ export const LegendLinked: Story = {
 
 /**
  * The selection export lives behind the strip's tier, as it does on the Groups
- * tab: More opens it, and Export opens the modal inside the frame.
+ * tab: More reveals Export, which opens Selected Groups on this tab rather than
+ * a dialog over the list.
  */
-export const ModalOpened: Story = {
+export const SelectionExportInTier: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'More' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Export' }));
-    const dialog = await canvas.findByRole('dialog');
-    await expect(dialog).toHaveAccessibleName(/Export Groups/);
+    const exportVerb = await canvas.findByRole('button', { name: 'Export' });
+    await expect(exportVerb).toBeVisible();
+    await userEvent.click(exportVerb);
+    await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument();
   },
 };

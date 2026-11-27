@@ -62,6 +62,22 @@ describe('SortPill', () => {
     expect(screen.getByRole('button', { name: 'Name, sorted descending' })).toBeInTheDocument();
   });
 
+  it('states no direction for an order that has none', () => {
+    render(
+      <SortPill
+        field="similarity"
+        label="Group similar"
+        activeField="similarity"
+        onToggle={vi.fn()}
+      />,
+    );
+    // Active, but neither direction is claimed — the accessible name is the bare label.
+    expect(screen.getByRole('button', { name: 'Group similar' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
   it('fires onToggle with its field when clicked', async () => {
     const onToggle = vi.fn();
     render(

@@ -35,13 +35,14 @@ import { useOktaApi } from '../hooks/useOktaApi';
 import type { OperationResult } from '../hooks/useOktaApi/types';
 import { useOwedLoad } from '../hooks/useOwedLoad';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
+import { useReloadAfterSignIn } from '../hooks/useReloadAfterSignIn';
 import { useRulesData } from '../hooks/useRulesData';
 import { useRuleLifecycle } from '../hooks/useRuleLifecycle';
 
 interface RulesTabProps {
   /** Chrome tab id of the connected Okta tab; required to fetch or mutate rules. */
   targetTabId?: number;
-  /** Id of the currently detected group; enables the "Current Group" filter. */
+  /** Id of the currently detected group; enables the "Current group" filter. */
   currentGroupId?: string;
   /** Okta org origin passed to each {@link RuleCard} for its "View in Okta" link. */
   oktaOrigin?: string | null;
@@ -95,6 +96,9 @@ const RulesTab: React.FC<RulesTabProps> = ({
   pageUser = null,
 }) => {
   const [error, setError] = useState<string | null>(null);
+  // A dismissed load failure stays hidden until a different one arrives. Keyed by
+  // value, because the hook may hand back a fresh object for the same reason.
+  const [dismissedFailureKey, setDismissedFailureKey] = useState<string | null>(null);
 
   // Single error channel; '' clears it. Stable so the hooks below keep their
   // memoized identities (useOktaApi in particular memoizes on this callback).
@@ -206,6 +210,10 @@ const RulesTab: React.FC<RulesTabProps> = ({
     void loadRules(true);
   }, [loadRules]);
   useRefreshSubject('the rules list', reloadRules, isActive);
+  useReloadAfterSignIn(data.loadFailure, reloadRules, isActive);
+  const failureKey = data.loadFailure === null ? null : JSON.stringify(data.loadFailure);
+  // A load that succeeds forgets the dismissal, so the next failure shows.
+  if (failureKey === null && dismissedFailureKey !== null) setDismissedFailureKey(null);
 
   // After a write this panel made. Not forced: the write already invalidated the
   // org-rules source, so a plain read reflects it, and a forced one would turn a
@@ -237,7 +245,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
         tabId="rules"
         isActive={isActive}
         descriptor={identity ?? undefined}
-        trail={nav.isRoot ? undefined : nav.trail}
+        trail={nav.trail}
       />
 
       <RulesListRung
@@ -258,7 +266,14 @@ const RulesTab: React.FC<RulesTabProps> = ({
         onFocusRule={rulesNav.focusRule}
         activeRuleId={rulesNav.activeRuleId}
         error={error}
-        onDismissError={() => setError(null)}
+        onDismissError={() => {
+          setError(null);
+          setDismissedFailureKey(failureKey);
+        }}
+        loadFailure={
+          failureKey !== null && failureKey === dismissedFailureKey ? null : data.loadFailure
+        }
+        onRetryLoad={reloadRules}
         actorNotice={lifecycle.actorNotice}
         onDismissActorNotice={lifecycle.dismissActorNotice}
       />

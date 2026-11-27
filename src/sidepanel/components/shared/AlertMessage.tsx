@@ -4,6 +4,11 @@
  *
  * Colour and icon are driven by the {@link StatusType} vocabulary. Renders with
  * `role="alert"`.
+ *
+ * A failed read takes three parts (`docs/ux-guidelines.md`): `text` names what
+ * failed, `detail` states why, and `action` is the one recovery. Most callers
+ * reach this through {@link sidepanel/components/shared/ReadFailureAlert}, which
+ * derives the second line and the action from a reason code.
  */
 import React from 'react';
 import Icon from '../shared/Icon';
@@ -16,6 +21,8 @@ export interface AlertMessageData {
   text: string;
   /** Severity — selects icon and colours. */
   type: StatusType;
+  /** Optional second line under `text`: why it happened. */
+  detail?: string;
 }
 
 /** An optional inline call-to-action button rendered next to the message text. */
@@ -113,18 +120,23 @@ const AlertMessage: React.FC<AlertMessageProps> = ({
           )}
         </svg>
 
-        <span className={`text-sm ${styles.text}`}>{message.text}</span>
+        {/* `flex-wrap` lets the action drop under the two lines at the 360px floor. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2">
+          <div className={`min-w-0 flex-1 text-sm ${styles.text}`}>
+            <span>{message.text}</span>
+            {message.detail !== undefined && <p className="mt-0.5">{message.detail}</p>}
+          </div>
 
-        {action && (
-          <Button
-            variant={action.variant === 'danger' || status === 'danger' ? 'danger' : 'primary'}
-            size="sm"
-            onClick={action.onClick}
-            className="ml-3"
-          >
-            {action.label}
-          </Button>
-        )}
+          {action && (
+            <Button
+              variant={action.variant === 'danger' || status === 'danger' ? 'danger' : 'primary'}
+              size="sm"
+              onClick={action.onClick}
+            >
+              {action.label}
+            </Button>
+          )}
+        </div>
       </div>
 
       {onDismiss && (

@@ -291,10 +291,13 @@ const RulesTabRungs: React.FC<RulesTabRungsProps> = ({
         mode={impact.mode}
         status={impact.status}
         summary={impact.summary}
-        error={impact.error}
+        failure={impact.failure}
         progress={impact.progress}
         onClose={impact.close}
         onConfirmDeactivate={handleConfirmDeactivate}
+        onRetry={
+          impact.rule ? () => impact.rule && impact.open(impact.rule, impact.mode) : undefined
+        }
         onNavigateToGroup={
           onNavigateToGroup
             ? (groupId) => {

@@ -340,6 +340,10 @@ export interface RuleStatusBadge {
 /**
  * Mark a rule's lifecycle status.
  *
+ * The words are the panel's one vocabulary for rule state — Active, Inactive,
+ * Broken — on the row badge, the header fact, the filter pill and in prose
+ * (`docs/claims.md`, ADR-0024). Never `Paused`, never Okta's all-caps code.
+ *
  * The switch is exhaustive over {@link GroupRuleStatus} so a fourth status is a
  * compile error, not a silent default. `INVALID` ("no longer evaluates") gets
  * its own `danger` mark rather than reading as an admin-applied pause.
@@ -350,10 +354,10 @@ export interface RuleStatusBadge {
 export function ruleStatusBadge(status: GroupRuleStatus): RuleStatusBadge {
   switch (status) {
     case 'ACTIVE':
-      return { text: 'ACTIVE', variant: 'success', title: 'This rule is in force.' };
+      return { text: 'Active', variant: 'success', title: 'This rule is in force.' };
     case 'INACTIVE':
       return {
-        text: 'INACTIVE',
+        text: 'Inactive',
         variant: 'neutral',
         title:
           'This rule is deactivated, so it places nobody. Members it placed before remain in the group.',

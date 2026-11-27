@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import RuleImpactModal from './RuleImpactModal';
 import type { RuleImpactSummary, TargetGroupImpact } from '../../shared/membership/ruleImpact';
 import { mockUsers } from '../../test/mocks/fixtures';
@@ -118,7 +118,9 @@ const meta = {
     mode: { description: 'Preview vs deactivation-confirmation intent.' },
     status: { description: 'Async status of the capture.' },
     summary: { description: 'The captured summary once available.' },
-    error: { description: "Error message when `status === 'error'`." },
+    failure: {
+      description: "Why the analysis failed, as a typed code, when `status === 'error'`.",
+    },
     progress: { description: 'Load progress while capturing.' },
     onClose: { description: 'Close/cancel the modal.' },
     onConfirmDeactivate: {
@@ -132,7 +134,7 @@ const meta = {
     mode: 'preview',
     status: 'done',
     summary: mockSummary,
-    error: null,
+    failure: null,
     progress: null,
     onClose: fn(),
     onConfirmDeactivate: fn(),
@@ -162,7 +164,27 @@ export const Loading: Story = {
 
 /** The impact capture failed. */
 export const ErrorState: Story = {
-  args: { status: 'error', summary: null, error: 'Failed to load group members.' },
+  args: { status: 'error', summary: null, failure: { code: 'forbidden' } },
+};
+
+/**
+ * Deactivation gated on an analysis that failed: Deactivate is absent, not
+ * disabled, and Retry analysis asks again.
+ */
+export const DeactivateAnalysisFailed: Story = {
+  args: {
+    mode: 'deactivate',
+    status: 'error',
+    summary: null,
+    failure: { code: 'server', status: 503 },
+    onRetry: fn(),
+  },
+  play: async ({ args }) => {
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    await expect(dialog.queryByRole('button', { name: 'Deactivate rule' })).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Retry analysis' }));
+    await expect(args.onRetry).toHaveBeenCalled();
+  },
 };
 
 /** A rule with no target groups — nothing would change. */

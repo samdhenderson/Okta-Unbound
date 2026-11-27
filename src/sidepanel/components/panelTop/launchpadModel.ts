@@ -10,7 +10,7 @@
 import type { IconType } from '../shared/Icon';
 import type { JumpKind } from '../../hooks/useJumpResolver';
 import { TAB_DEFS, type TabType } from '../../tabs';
-import type { SessionSegmentState } from './SessionSegment';
+import type { OktaSession } from './resolveOktaContext';
 
 /** One section in the launchpad's **Go to** grid. `TabDef` satisfies it. */
 export interface LaunchpadSection {
@@ -37,7 +37,7 @@ export interface LaunchpadVerb {
   run: () => void;
   /**
    * The verb opens (or is about) an Okta tab: it wears the `okta-ring` glyph,
-   * and pointing at it turns the panel-top mark into the ring.
+   * and pointing at it lifts the ring in the panel top's Okta context.
    */
   opensOkta?: boolean;
 }
@@ -121,17 +121,16 @@ export type LaunchpadSearchStatus =
 export type LaunchpadSessionKind = 'live' | 'readonly' | 'expiring' | 'lost' | 'none';
 
 /**
- * **Go to**: every section, minus Selection, which the selection count in the
- * panel top reaches. Read by the panel and by the user guide's frames, so the
- * two list the same sections.
+ * **Go to**: every section, Selection included. The selection count reaches
+ * Selection only while something is ticked; Go to is how saved Collections are
+ * reached with nothing ticked (an empty selection opens on Collections). Read by
+ * the panel and by the user guide's frames, so the two list the same sections.
  */
-export const LAUNCHPAD_SECTIONS: ReadonlyArray<LaunchpadSection> = TAB_DEFS.filter(
-  (def) => def.id !== 'selection',
-);
+export const LAUNCHPAD_SECTIONS: ReadonlyArray<LaunchpadSection> = TAB_DEFS;
 
 /** The head's session line and its ink, per session state. */
 export const LAUNCHPAD_SESSION_LINE: Readonly<
-  Record<SessionSegmentState, { kind: LaunchpadSessionKind; line: string }>
+  Record<OktaSession, { kind: LaunchpadSessionKind; line: string }>
 > = {
   live: { kind: 'live', line: 'Connected to the Okta tab' },
   connecting: { kind: 'none', line: 'Connecting to the Okta tab' },

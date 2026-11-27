@@ -62,6 +62,17 @@ export interface PanelAddress {
   onUp?: () => void;
   /** Pops straight to the section root; absent at the root. */
   popToRoot?: () => void;
+  /**
+   * The rung's identity inside its tab — the view stack's crumb keys, root first.
+   * Absent for a tab with no stack, whose one place is the section. With {@link PanelAddress.tabId} it names the
+   * place the panel is at, which is what the panel's history records.
+   */
+  place?: string;
+  /**
+   * Puts this exact rung back from anywhere — the panel's Back. Absent for a tab
+   * with no stack, where going back is going to the section.
+   */
+  restore?: () => void;
 }
 
 /** The entry on screen, tagged with the publisher that wrote it. */
@@ -93,6 +104,8 @@ function sameAddress(a: PanelAddress, b: PanelAddress): boolean {
     a.blurb === b.blurb &&
     a.onUp === b.onUp &&
     a.popToRoot === b.popToRoot &&
+    a.place === b.place &&
+    a.restore === b.restore &&
     a.link?.type === b.link?.type &&
     a.link?.id === b.link?.id &&
     (a.link?.type === 'app' && b.link?.type === 'app' ? a.link.name === b.link.name : true) &&

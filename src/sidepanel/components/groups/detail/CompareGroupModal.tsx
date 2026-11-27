@@ -4,16 +4,18 @@
  * Group Detail rung.
  *
  * A detail page has no rows to tick, so this modal supplies the second operand
- * and hands both groups to `GroupComparisonModal`, which does the overlap
+ * and hands both groups to the comparison rung (`GroupComparisonView`), which does the overlap
  * analysis. The comparison is not reimplemented here.
  *
  * A pure view over {@link sidepanel/hooks/useGroupComparison.useGroupComparison}:
  * the query, the debounced search and the chosen group all live in the hook.
  */
 import React from 'react';
-import { AlertMessage, Button, Modal, SearchDropdown } from '../../shared';
+import { Button, Modal, ReadFailureAlert, SearchDropdown } from '../../shared';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import type { GroupSummary } from '../../../../shared/types';
 import { pluralNoun } from '../../../../shared/utils/plural';
+import { groupTypeWord } from '../groupIdentity';
 
 /** Props for {@link CompareGroupModal}. */
 export interface CompareGroupModalProps {
@@ -29,8 +31,10 @@ export interface CompareGroupModalProps {
   results: GroupSummary[];
   /** True while a debounced search is in flight. */
   isSearching: boolean;
-  /** Message from a failed search, if any. */
-  searchError?: string | null;
+  /** Why the last search failed, as a reason code, if it did. */
+  searchFailure?: ReadFailure | null;
+  /** Runs the search again; offered as Retry for a retryable failure. */
+  onRetrySearch?: () => void;
   /** The chosen second operand, or `null`. */
   selected: GroupSummary | null;
   /** Choose a hit from the dropdown. */
@@ -50,7 +54,7 @@ const groupRow = (hit: GroupSummary): React.ReactNode => (
   <span className="flex min-w-0 flex-col items-start text-left">
     <span className="truncate text-sm text-neutral-900">{hit.name}</span>
     <span className="text-xs text-neutral-600">
-      {hit.type}
+      {groupTypeWord(hit.type)}
       {hit.memberCount !== null &&
         ` · ${hit.memberCount.toLocaleString()} ${pluralNoun(hit.memberCount, 'member')}`}
     </span>
@@ -70,7 +74,8 @@ const CompareGroupModal: React.FC<CompareGroupModalProps> = ({
   onQueryChange,
   results,
   isSearching,
-  searchError,
+  searchFailure,
+  onRetrySearch,
   selected,
   onSelect,
   onClearSelected,
@@ -116,7 +121,13 @@ const CompareGroupModal: React.FC<CompareGroupModalProps> = ({
         hint={canSearch ? undefined : 'Connect an Okta tab to search groups.'}
       />
 
-      {searchError && <AlertMessage message={{ text: searchError, type: 'danger' }} />}
+      {searchFailure && (
+        <ReadFailureAlert
+          subject="The group search did not finish."
+          failure={searchFailure}
+          onRetry={onRetrySearch}
+        />
+      )}
     </div>
   </Modal>
 );

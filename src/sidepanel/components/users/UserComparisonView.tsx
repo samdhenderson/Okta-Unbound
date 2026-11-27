@@ -30,6 +30,7 @@ import React from 'react';
 import Button from '../shared/Button';
 import LoadingSpinner from '../shared/LoadingSpinner';
 import AlertMessage from '../shared/AlertMessage';
+import ReadFailureAlert from '../shared/ReadFailureAlert';
 import OpenInOktaLink from '../shared/OpenInOktaLink';
 import ComparisonSearchPhase from './comparison/ComparisonSearchPhase';
 import ComparisonHero from './comparison/ComparisonHero';
@@ -91,6 +92,8 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
     appsIncomplete,
     isLoading,
     loadError,
+    comparedGroupsFailure,
+    retryComparedGroups,
     addingGroupId,
     addError,
     setAddError,
@@ -149,7 +152,15 @@ const UserComparisonView: React.FC<UserComparisonViewProps> = ({
             <AlertMessage message={{ text: loadError, type: 'danger' }} />
           )}
 
-          {!isLoading && !loadError && (
+          {!isLoading && !loadError && comparedGroupsFailure && (
+            <ReadFailureAlert
+              subject={`${comparedName}’s groups did not load, so there is nothing to compare.`}
+              failure={comparedGroupsFailure}
+              onRetry={retryComparedGroups}
+            />
+          )}
+
+          {!isLoading && !loadError && !comparedGroupsFailure && (
             <>
               {addError && (
                 <AlertMessage

@@ -22,6 +22,7 @@ import {
   type MemberSourceBucket,
 } from './memberSourceBuckets';
 import { pluralNoun } from '../../../shared/utils/plural';
+import { groupTypeWord } from './groupIdentity';
 
 /**
  * How many rules the compact row meter names before the tail aggregates into
@@ -33,7 +34,7 @@ export const COMPACT_RULE_SEGMENTS = 3;
 
 /** A short badge with its Odyssey token classes. */
 export interface GroupTypeBadge {
-  /** Badge text (`OKTA` / `APP` / `BUILT-IN`). */
+  /** Badge text: the type's one word (`Okta` / `App` / `Built-in`), from `groupTypeWord`. */
   label: string;
   /** Background/text/border token classes for the badge. */
   className: string;
@@ -42,15 +43,15 @@ export interface GroupTypeBadge {
 /** Per-type badge presentation, keyed by Okta's group type. */
 const TYPE_BADGES: Record<GroupType, GroupTypeBadge> = {
   OKTA_GROUP: {
-    label: 'OKTA',
+    label: groupTypeWord('OKTA_GROUP'),
     className: 'bg-primary-light text-primary-text border-primary-highlight',
   },
   APP_GROUP: {
-    label: 'APP',
+    label: groupTypeWord('APP_GROUP'),
     className: 'bg-warning-light text-warning-text border-warning-light',
   },
   BUILT_IN: {
-    label: 'BUILT-IN',
+    label: groupTypeWord('BUILT_IN'),
     className: 'bg-neutral-50 text-neutral-700 border-neutral-200',
   },
 };

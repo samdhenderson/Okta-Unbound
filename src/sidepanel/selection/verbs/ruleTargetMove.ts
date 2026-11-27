@@ -136,9 +136,9 @@ function followUpCopy(
     case 'retry-removal':
       return { label: 'Retry removal', tone: 'primary', icon: 'refresh' };
     case 'resume-destination':
-      return { label: `Resume ${names.destination}`, tone: 'primary', icon: 'bolt' };
+      return { label: `Activate ${names.destination}`, tone: 'primary', icon: 'bolt' };
     case 'resume-source':
-      return { label: `Resume ${names.source}`, tone: 'primary', icon: 'bolt' };
+      return { label: `Activate ${names.source}`, tone: 'primary', icon: 'bolt' };
     case 'move-back':
       return { label: 'Move it back', tone: 'secondary' };
   }
@@ -294,9 +294,7 @@ export function moveRuleTargetVerb(draft: TargetMoveDraft, host: RuleMoveHost): 
     label: 'Move group',
     title: `Move ${names.group}`,
     path: 'write',
-    confirmTone: 'primary',
-    reversal:
-      'You can move it back from the results. That is a move of its own, with its own confirm.',
+    write: { effect: 'changes', records: 'UPDATE_RULE_TARGETS' },
     needs: ['rule'],
     // The preflight's two reads.
     cost: () => ({ requests: 2, writes: 0 }),
@@ -419,8 +417,7 @@ export function retryMoveRemovalVerb(draft: TargetMoveDraft, host: RuleMoveHost)
     label: 'Remove group',
     title: `Remove ${names.group} from ${source.name}`,
     path: 'write',
-    confirmTone: 'primary',
-    reversal: `You can add it back by editing ${source.name}’s groups.`,
+    write: { effect: 'changes', records: 'UPDATE_RULE_TARGETS' },
     needs: ['rule'],
     cost: () => ({ requests: 1, writes: 0 }),
     preflight: async (context) => {

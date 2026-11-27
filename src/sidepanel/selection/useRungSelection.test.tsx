@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useRungSelection } from './useRungSelection';
-import { selectionStore } from './selectionStore';
+import { SELECTION_LIMIT, selectionStore } from './selectionStore';
 
 interface FakeEntity {
   id: string;
@@ -79,8 +79,8 @@ describe('useRungSelection', () => {
     expect(groupHook.result.current.selectedEntities).toEqual([]);
   });
 
-  it('deselectAll on the group partition leaves a previously-ticked user entry untouched', () => {
-    // A "Deselect all" on the Groups rung silently wiping a 1,200-person cohort
+  it('deselectShown on the group partition leaves a previously-ticked user entry untouched', () => {
+    // A "Deselect shown" on the Groups rung silently wiping a 1,200-person cohort
     // ticked on the Users rung would be a serious bug, not a UX nit.
     const users: FakeEntity[] = [{ id: '00uFAKE0001', name: 'user@example.com' }];
     const userHook = renderHook(() => useRungSelection('user', users, nameOf));
@@ -94,7 +94,7 @@ describe('useRungSelection', () => {
     expect(groupHook.result.current.selectedIds.size).toBe(1);
 
     act(() => {
-      groupHook.result.current.deselectAll();
+      groupHook.result.current.deselectShown(fullGroupList.map((g) => g.id));
     });
 
     expect(groupHook.result.current.selectedIds.size).toBe(0);
@@ -132,19 +132,19 @@ describe('useRungSelection', () => {
     expect(result.current.selectedIds.has('00gFAKE0002')).toBe(false);
   });
 
-  it('replaceSelection returns the AddOutcome with the added count on a Select-all', () => {
+  it('selectShown returns the AddOutcome with the added count on a Select-all', () => {
     const { result } = renderHook(() => useRungSelection('group', fullGroupList, nameOf));
 
     let outcome;
     act(() => {
-      outcome = result.current.replaceSelection(fullGroupList.map((g) => g.id));
+      outcome = result.current.selectShown(fullGroupList.map((g) => g.id));
     });
 
     expect(outcome).toMatchObject({ added: 3, alreadyPicked: 0, refused: 0 });
     expect(result.current.selectedIds.size).toBe(3);
   });
 
-  it('replaceSelection replaces the partition rather than unioning with it — ids no longer in the new list are gone', () => {
+  it('selectShown adds to the partition rather than replacing it — a row ticked elsewhere stays ticked', () => {
     const { result } = renderHook(() => useRungSelection('group', fullGroupList, nameOf));
 
     act(() => {
@@ -152,11 +152,48 @@ describe('useRungSelection', () => {
     });
     expect(result.current.selectedIds.has('00gFAKE0003')).toBe(true);
 
+    let outcome;
     act(() => {
-      result.current.replaceSelection(['00gFAKE0001', '00gFAKE0002']);
+      outcome = result.current.selectShown(['00gFAKE0001', '00gFAKE0002']);
     });
 
-    expect(result.current.selectedIds).toEqual(new Set(['00gFAKE0001', '00gFAKE0002']));
-    expect(result.current.selectedIds.has('00gFAKE0003')).toBe(false);
+    expect(result.current.selectedIds).toEqual(
+      new Set(['00gFAKE0001', '00gFAKE0002', '00gFAKE0003']),
+    );
+    expect(outcome).toMatchObject({ added: 2, alreadyPicked: 0, refused: 0 });
+  });
+
+  it('deselectShown removes only the ids it is handed — a row ticked elsewhere stays ticked', () => {
+    const { result } = renderHook(() => useRungSelection('group', fullGroupList, nameOf));
+
+    act(() => {
+      result.current.selectShown(fullGroupList.map((g) => g.id));
+    });
+
+    act(() => {
+      result.current.deselectShown(['00gFAKE0001', '00gFAKE0002']);
+    });
+
+    expect(result.current.selectedIds).toEqual(new Set(['00gFAKE0003']));
+  });
+
+  it('selectShown over the cap adds nothing and leaves the ticks already held', () => {
+    const many = Array.from({ length: SELECTION_LIMIT + 1 }, (_, index) => ({
+      id: `00gFAKECAP${index}`,
+      name: `Group ${index}`,
+    }));
+    const { result } = renderHook(() => useRungSelection('group', many, nameOf));
+
+    act(() => {
+      result.current.toggleSelect(many[0].id);
+    });
+
+    let outcome;
+    act(() => {
+      outcome = result.current.selectShown(many.map((g) => g.id));
+    });
+
+    expect(outcome).toMatchObject({ added: 0, refused: SELECTION_LIMIT });
+    expect(result.current.selectedIds).toEqual(new Set([many[0].id]));
   });
 });

@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/components/selection/SelectionTab
- * @description The `selection` section's body (reached from the panel top's count, not Go to) — the surface that
+ * @description The `selection` section's body (reached from the panel top's count, or from Go to) — the surface that
  * reviews the entity-selection basket (ADR-0005), keeps a cohort worth keeping,
  * and spends it.
  *
@@ -130,7 +130,21 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
   );
   const run = useVerbRun({ makeContext });
 
-  const [pane, setPane] = useState<SelectionPaneKey>('selection');
+  /*
+    An empty selection opens on Collections: with nothing ticked, the roster
+    pane has nothing to show, and a saved cohort is the one thing here the
+    reader can act on — this is how Go to reaches a collection with nothing
+    ticked. Decided on each arrival (the tab stays mounted), never while the
+    reader is already here. Derived during render, not in an effect.
+  */
+  const [pane, setPane] = useState<SelectionPaneKey>(() =>
+    isActive && total === 0 ? 'collections' : 'selection',
+  );
+  const [wasActive, setWasActive] = useState(isActive);
+  if (isActive !== wasActive) {
+    setWasActive(isActive);
+    if (isActive) setPane(total === 0 ? 'collections' : 'selection');
+  }
   const [saveOpen, setSaveOpen] = useState(false);
   const [query, setQuery] = useState('');
 

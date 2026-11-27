@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import CollapsibleSection from './CollapsibleSection';
 import { Checkbox } from './index';
 
@@ -78,6 +78,33 @@ export const WithItemCount: Story = {
 /** Zero count badge. */
 export const WithZeroCount: Story = {
   args: { itemCount: 0 },
+};
+
+/**
+ * Closed, with a summary line saying what the body holds; opening hides the
+ * summary, because the body now says it.
+ */
+export const ClosedWithSummary: Story = {
+  args: { defaultOpen: false, summary: '2 of 3 on: Option A, Option B' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('2 of 3 on: Option A, Option B')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: /Advanced Filters/ }));
+    await expect(canvas.queryByText('2 of 3 on: Option A, Option B')).toBeNull();
+  },
+};
+
+/** Controlled: `open` decides, and the header reports the request through `onOpenChange`. */
+export const Controlled: Story = {
+  args: { open: false, onOpenChange: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const header = canvas.getByRole('button', { name: /Advanced Filters/ });
+    await userEvent.click(header);
+    await expect(args.onOpenChange).toHaveBeenCalledWith(true);
+    // Controlled: nothing changes until the owner passes `open`.
+    await expect(header).toHaveAttribute('aria-expanded', 'false');
+  },
 };
 
 /**

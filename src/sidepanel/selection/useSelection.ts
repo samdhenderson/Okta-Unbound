@@ -51,6 +51,8 @@ export interface Selection {
   replaceKind: (kind: SelectionKind, refs: Omit<SelectionRef, 'pickedAt'>[]) => AddOutcome;
   /** Untick one entity. */
   remove: (ref: { kind: SelectionKind; id: string }) => void;
+  /** Untick many entities of one kind — a list's *Deselect shown*. */
+  removeMany: (kind: SelectionKind, ids: readonly string[]) => void;
   /** Empty one partition, leaving the others alone. */
   clearKind: (kind: SelectionKind) => void;
   /** Empty the whole basket. */
@@ -93,6 +95,9 @@ export function useSelection(): Selection {
   const remove = useCallback((ref: { kind: SelectionKind; id: string }) => {
     selectionStore.remove(ref);
   }, []);
+  const removeMany = useCallback((kind: SelectionKind, ids: readonly string[]) => {
+    selectionStore.removeMany(kind, ids);
+  }, []);
   const clearKind = useCallback((kind: SelectionKind) => {
     selectionStore.clearKind(kind);
   }, []);
@@ -109,6 +114,7 @@ export function useSelection(): Selection {
     addMany,
     replaceKind,
     remove,
+    removeMany,
     clearKind,
     clearAll,
   };

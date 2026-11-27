@@ -155,6 +155,15 @@ export const SearchType: Story = {
   },
 };
 
+/** Date type: the browser's own date picker; the value is `YYYY-MM-DD`. */
+export const DateType: Story = {
+  args: {
+    type: 'date',
+    label: 'Created before',
+    value: '2026-08-27',
+  },
+};
+
 /** Not full width. */
 export const NotFullWidth: Story = {
   args: {

@@ -111,9 +111,11 @@ export class ApiScheduler {
   > = new Map();
   private rateLimitDetector: RateLimitDetector;
   /**
-   * Declared-but-unspent work (`shared/scheduler/plan`). Advisory by
-   * construction: nothing here gates a dispatch. It feeds the Activity Bar's
-   * view of what an operation intends to spend.
+   * Declared-but-unspent work (`shared/scheduler/plan`). Its estimates are
+   * advisory and gate nothing; they feed the Activity Bar's view of what an
+   * operation intends to spend. The one thing it gates is a leg's declared
+   * pace cap, which holds back only that plan's own requests (see
+   * {@link gateFor}).
    */
   private plans: PlanRegistry;
   private config: SchedulerConfig;
@@ -501,6 +503,15 @@ export class ApiScheduler {
     // rate-limit gate, and it admits no exemption.
     if (inFlightHere >= this.config.maxConcurrentPerBucket) return 'gated';
 
+    // A plan that declared a pace cap on this bucket holds its own requests to
+    // it. Also ahead of the interactive bypass: the cap is the declaring
+    // operation's promise to everyone else sharing the bucket. It never arms a
+    // cooldown — this plan is waiting on itself, not on Okta — and the queue
+    // scan moves on to other plans' requests.
+    if (request.planId && this.plans.pacedUntil(request.planId, request.endpoint) !== null) {
+      return 'gated';
+    }
+
     if (request.priority === 'interactive' && !this.rateLimitDetector.isLimitExceeded(bucket)) {
       return 'go';
     }
@@ -568,6 +579,7 @@ export class ApiScheduler {
       }
 
       const [request] = this.queue.splice(index, 1);
+      if (request.planId) this.plans.recordDispatch(request.planId, request.endpoint);
 
       // Registers itself in activeRequests synchronously, so the loop condition
       // above stays accurate for the next iteration.
@@ -596,6 +608,9 @@ export class ApiScheduler {
   /** Execute a single request, handling rate-limit headers, retries and settle. */
   private async executeRequest(request: QueuedRequest): Promise<void> {
     this.activeRequests.set(request.id, request);
+    // From here the request may reach Okta, so it is never "not sent" again,
+    // even once a retry puts it back in the queue (ADR-0028).
+    request.dispatched = true;
     const startTime = Date.now();
 
     try {
@@ -732,7 +747,7 @@ export class ApiScheduler {
     for (const queued of stranded) {
       // The coalescing-aware wrapper for a GET: joined waiters settle too, and
       // the coalescing slot is cleared.
-      queued.resolve(this.sessionExpiredFailure(failure));
+      queued.resolve(this.sessionExpiredFailure(failure, queued.dispatched === true));
     }
 
     this.notifyStateChange();
@@ -762,9 +777,19 @@ export class ApiScheduler {
    * the status carries over, so `isSessionExpired` stays the single definition.
    *
    * @param observed - The 401 that proved the session had ended.
+   * @param attempted - The request was dispatched at least once before this
+   * settle (a retry re-queued it). It may have reached Okta, so it settles as an
+   * ordinary session-expired failure without `notSent`.
    */
-  private sessionExpiredFailure(observed: RequestFailure): RequestFailure {
-    return { success: false, status: observed.status, error: 'Okta session expired' };
+  private sessionExpiredFailure(observed: RequestFailure, attempted = false): RequestFailure {
+    // `notSent` means never dispatched (`wasNotSent`, ADR-0028): a run counts
+    // exactly what Okta did not see, so an attempted request never carries it.
+    return {
+      success: false,
+      status: observed.status,
+      error: 'Okta session expired',
+      ...(attempted ? {} : { notSent: true }),
+    };
   }
 
   /**
@@ -1156,8 +1181,9 @@ export class ApiScheduler {
   }
 
   /**
-   * Declare an operation's request budget. Advisory: nothing is reserved and no
-   * request is gated on it.
+   * Declare an operation's request budget. The estimates are advisory: nothing
+   * is reserved and no request is gated on them. A leg's `maxPerMinute`, when
+   * declared, does hold this plan's own requests to that pace.
    *
    * @param declaration - The plan and its legs.
    * @returns Whether the plan is now tracked.

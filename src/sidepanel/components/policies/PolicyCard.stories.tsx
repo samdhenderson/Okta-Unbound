@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import SelectModeScope from '../shared/SelectModeScope';
 import PolicyCard from './PolicyCard';
-import { resetEntityCache } from '../../cache/entityCache';
-import type { OktaPolicyListItem, OktaPolicyRule } from '../../../shared/schemas/okta';
+import type { OktaPolicyListItem } from '../../../shared/schemas/okta';
 
 /** An obviously-fake app authentication policy. */
 const samplePolicy = {
@@ -15,20 +15,8 @@ const samplePolicy = {
   system: false,
 } as OktaPolicyListItem;
 
-/** Rules returned when the card is expanded. */
-const sampleRules = [
-  { id: '0prFAKE000000000001', name: 'Trusted device, no prompt', status: 'ACTIVE', priority: 1 },
-  {
-    id: '0prFAKE000000000002',
-    name: 'Catch-all Rule',
-    status: 'ACTIVE',
-    priority: 2,
-    system: true,
-  },
-] as OktaPolicyRule[];
-
 /**
- * Expandable, strictly read-only card for a single app authentication policy.
+ * One app authentication policy as a list row; a click opens the policy's rung.
  */
 const meta = {
   title: 'Policies/PolicyCard',
@@ -39,16 +27,16 @@ const meta = {
     docs: {
       description: {
         component:
-          'Collapsed it shows the policy name, status pill, evaluation priority, a `System` ' +
-          "badge for Okta-managed policies and the description. Expanding fetches the policy's " +
-          'rules through the entity cache, so re-expanding costs no second request. The card ' +
-          'is strictly read-only — it renders no mutation affordance at all.',
+          'The policy name, its status (Active or Inactive), evaluation priority, a `System` ' +
+          'badge for Okta-managed policies and the description. The row has one action: a ' +
+          "click opens the policy's rung, where its rules are read (ADR-0024). Nothing expands " +
+          'in place, and the card renders no mutation affordance at all.',
       },
     },
   },
   argTypes: {
     policy: { description: 'The validated policy to display.' },
-    loadRules: { description: "Fetches a policy's rules (the tab passes `api.getPolicyRules`)." },
+    onOpen: { description: "Open the policy's rung, called with its id." },
     selected: {
       description:
         "Whether this policy is in the selection basket; a ticked card paints ListRow's selected state.",
@@ -59,19 +47,21 @@ const meta = {
   },
   args: {
     policy: samplePolicy,
-    loadRules: fn(async () => sampleRules),
-  },
-  beforeEach: () => {
-    // Rules are cached per policy id in a module-level cache that outlives a story.
-    resetEntityCache();
+    onOpen: fn(),
   },
 } satisfies Meta<typeof PolicyCard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Collapsed — nothing has been fetched yet. */
-export const Default: Story = {};
+/** At rest — a row, with no disclosure and no chevron. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Active')).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: /Show rules/ })).not.toBeInTheDocument();
+  },
+};
 
 /** An Okta-managed catch-all policy: `System` badge, no description. */
 export const SystemPolicy: Story = {
@@ -87,7 +77,7 @@ export const SystemPolicy: Story = {
   },
 };
 
-/** A deactivated policy — neutral status pill. */
+/** A deactivated policy — neutral status pill, in the panel's word. */
 export const Inactive: Story = {
   args: {
     policy: {
@@ -96,65 +86,43 @@ export const Inactive: Story = {
       status: 'INACTIVE',
     } as OktaPolicyListItem,
   },
-};
-
-/** Expanded, with the lazily-fetched rules and the policy's copyable id. */
-export const Expanded: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Show rules for Any two factors' }));
-    await waitFor(() => expect(canvas.getByText('Trusted device, no prompt')).toBeInTheDocument());
-    await expect(
-      canvas.getByRole('button', {
-        name: `Copy policy id for Any two factors (${samplePolicy.id})`,
-      }),
-    ).toBeInTheDocument();
+    await expect(within(canvasElement).getByText('Inactive')).toBeInTheDocument();
   },
 };
 
-/**
- * Clicking anywhere in the header toggles the disclosure, not just the trailing
- * `IconButton`. The overlay's accessible name is the shorter `Show rules`, so the
- * two controls do not announce as one message doubled.
- */
-export const HeaderClickToggles: Story = {
+/** A status Okta did not report is withheld, never printed as a code. */
+export const StatusNotReported: Story = {
+  args: { policy: { ...samplePolicy, status: undefined } as OktaPolicyListItem },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Show rules' }));
-    await waitFor(() => expect(canvas.getByText('Trusted device, no prompt')).toBeInTheDocument());
-    await expect(canvas.getByRole('button', { name: 'Hide rules' })).toBeInTheDocument();
+    await expect(canvas.queryByText('UNKNOWN')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Active')).not.toBeInTheDocument();
   },
 };
 
-/** The keyboard path: the trailing `IconButton` carries `aria-expanded` and opens on Enter. */
-export const KeyboardToggles: Story = {
-  play: async ({ canvasElement }) => {
+/** A click anywhere on the row opens the policy's rung. */
+export const ClickOpens: Story = {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    const toggle = canvas.getByRole('button', { name: 'Show rules for Any two factors' });
-    toggle.focus();
+    await userEvent.click(canvas.getByRole('button', { name: 'Open policy' }));
+    await expect(args.onOpen).toHaveBeenCalledWith(samplePolicy.id);
+  },
+};
+
+/** Enter on the focused row opens it too: the overlay is a real button. */
+export const KeyboardOpens: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole('button', { name: 'Open policy' }).focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(canvas.getByText('Trusted device, no prompt')).toBeInTheDocument());
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  },
-};
-
-/** Expanded when the rules fetch fails — the inline `danger` state. */
-export const RulesLoadFailure: Story = {
-  args: {
-    loadRules: fn(async () => {
-      throw new Error('Policy rules unavailable');
-    }),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Show rules for Any two factors' }));
-    await waitFor(() => expect(canvas.getByText(/Could not load rules/)).toBeInTheDocument());
+    await expect(args.onOpen).toHaveBeenCalledWith(samplePolicy.id);
   },
 };
 
 /**
- * Two policies sharing a display name, different ids. The copy controls fold the id
- * into their accessible names and stay distinguishable; the disclosure controls do not.
+ * Two policies sharing a display name, different ids: each row opens its own
+ * policy, and its description names which one it is.
  */
 export const DuplicateNamesStayDistinguishable: Story = {
   render: (args) => (
@@ -163,23 +131,13 @@ export const DuplicateNamesStayDistinguishable: Story = {
       <PolicyCard {...args} policy={{ ...samplePolicy, id: 'rstFAKE000000000004' }} />
     </div>
   ),
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    const toggles = canvas.getAllByRole('button', { name: 'Show rules for Any two factors' });
-    expect(toggles).toHaveLength(2);
-    await userEvent.click(toggles[0]);
-    await userEvent.click(toggles[1]);
-
-    await expect(
-      canvas.getByRole('button', {
-        name: 'Copy policy id for Any two factors (rstFAKE000000000001)',
-      }),
-    ).toBeInTheDocument();
-    await expect(
-      canvas.getByRole('button', {
-        name: 'Copy policy id for Any two factors (rstFAKE000000000004)',
-      }),
-    ).toBeInTheDocument();
+    const rows = canvas.getAllByRole('button', { name: 'Open policy' });
+    await expect(rows).toHaveLength(2);
+    await expect(rows[0]).toHaveAccessibleDescription('Any two factors');
+    await userEvent.click(rows[1]);
+    await expect(args.onOpen).toHaveBeenCalledWith('rstFAKE000000000004');
   },
 };
 
@@ -189,6 +147,14 @@ export const DuplicateNamesStayDistinguishable: Story = {
  * without it the checkbox would sit under the overlay and be unclickable.
  */
 export const Selectable: Story = {
+  // Rows are ticked in their list's Select mode; this pins that mode on.
+  decorators: [
+    (Story) => (
+      <SelectModeScope mode={{ active: true, exit: () => undefined }}>
+        <Story />
+      </SelectModeScope>
+    ),
+  ],
   args: { onToggleSelect: fn() },
   play: async ({ args, canvas }) => {
     const box = canvas.getByRole('checkbox', { name: 'Select Any two factors' });
@@ -200,8 +166,8 @@ export const Selectable: Story = {
 };
 
 /**
- * Ticked. The checkbox is drawn unconditionally — `REVEAL_ON_HOVER` exempts an
- * active control, or a selection would vanish while scrolling — and the card
+ * Ticked, at rest. The selection mark stays drawn outside Select mode — or a
+ * pick would vanish while scrolling — and the card
  * takes `ListRow`'s `selected` state.
  */
 export const Selected: Story = {

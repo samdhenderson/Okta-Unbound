@@ -18,6 +18,7 @@ import { useOwedLoad } from './useOwedLoad';
 import { useOrgSnapshot } from '../cache/useOrgSnapshot';
 import type { OktaAppListItem } from '../../shared/schemas/okta';
 import { createLogger } from '../../shared/utils/logger';
+import type { ReadFailure } from '../../shared/readFailure';
 
 const log = createLogger('useAppsData');
 
@@ -59,6 +60,8 @@ export interface UseAppsDataReturn {
   complete: boolean;
   /** Load the inventory; `force` walks in full (the header's Refresh). */
   loadApps: (force?: boolean) => Promise<void>;
+  /** Why the last load failed, as a reason code, or `null`. What the tab renders. */
+  loadFailure: ReadFailure | null;
 }
 
 /**
@@ -72,7 +75,15 @@ export function useAppsData({
   enabled = true,
 }: UseAppsDataOptions): UseAppsDataReturn {
   const snapshot = useOrgSnapshot<OktaAppListItem>('apps', oktaOrigin, targetTabId, { enabled });
-  const { rows: apps, sync, isSyncing, isReading, complete, lastFullWalkAt } = snapshot;
+  const {
+    rows: apps,
+    sync,
+    isSyncing,
+    isReading,
+    complete,
+    lastFullWalkAt,
+    failure: loadFailure,
+  } = snapshot;
 
   const loadApps = useCallback(
     async (force: boolean = false) => {
@@ -114,5 +125,6 @@ export function useAppsData({
     lastFetchTime: lastFullWalkAt === null ? null : new Date(lastFullWalkAt).toISOString(),
     complete,
     loadApps,
+    loadFailure,
   };
 }

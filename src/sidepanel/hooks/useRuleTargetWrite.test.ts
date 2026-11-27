@@ -269,7 +269,7 @@ describe('three-state steps', () => {
 
     expect(result.groups).toBe('saved');
     expect(result.ruleStatus).toBe('unknown');
-    expect(result.steps[2]).toEqual({ step: 'resume', status: 'unknown', error: 'not confirmed' });
+    expect(result.steps[2]).toEqual({ step: 'resume', status: 'unknown', error: 'no answer' });
     // The groups write was confirmed, so the entry is undoable.
     expect(mockedLog.mock.calls[0][2]).toBe('completed');
     expect(onlyAuditEntry().result).toBe('partial');
@@ -286,7 +286,11 @@ describe('three-state steps', () => {
   });
 
   it('halts when the pause is rejected: nothing saved, nothing resumed, nothing recorded as history', async () => {
-    api.deactivateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Forbidden' });
+    api.deactivateGroupRule.mockResolvedValue({
+      kind: 'failed',
+      error: 'SENTINEL-errorSummary',
+      status: 403,
+    });
 
     const result = ran(await executeRuleTargetWrite(typedApi, EDIT));
 
@@ -299,7 +303,8 @@ describe('three-state steps', () => {
     expect(mockedLog).not.toHaveBeenCalled();
     const audit = onlyAuditEntry();
     expect(audit.result).toBe('failed');
-    expect(audit.details.errorMessages).toEqual(['Forbidden']);
+    // Retargeted: the audit entry stores the step's reason code, never Okta's text.
+    expect(audit.details.errorMessages).toEqual(['pause: refused (403)']);
     expect(audit.details.apiRequestCount).toBe(2);
   });
 

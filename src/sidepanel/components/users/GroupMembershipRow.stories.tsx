@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import SelectModeScope from '../shared/SelectModeScope';
 import GroupMembershipRow from './GroupMembershipRow';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import type { GroupMembership, MembershipRule, OktaUser } from '../../../shared/types';
@@ -404,6 +405,14 @@ export const LongGroupName: Story = {
  * (`Select Engineering Staff`).
  */
 export const Selectable: Story = {
+  // Rows are ticked in their list's Select mode; this pins that mode on.
+  decorators: [
+    (Story) => (
+      <SelectModeScope mode={{ active: true, exit: () => undefined }}>
+        <Story />
+      </SelectModeScope>
+    ),
+  ],
   args: { onToggleSelect: fn() },
   play: async ({ args, canvas }) => {
     const box = canvas.getByRole('checkbox', { name: 'Select Engineering Staff' });
@@ -415,8 +424,8 @@ export const Selectable: Story = {
 };
 
 /**
- * Ticked. The checkbox is drawn unconditionally — `REVEAL_ON_HOVER` exempts an
- * active control, or a selection would vanish while scrolling — and the row
+ * Ticked, at rest. The selection mark stays drawn outside Select mode — or a
+ * pick would vanish while scrolling — and the row
  * takes `ListRow`'s `selected` state.
  */
 export const Selected: Story = {

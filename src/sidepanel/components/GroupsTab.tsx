@@ -6,11 +6,15 @@
  * cached search mode, filter/panel visibility) and composes the group hooks
  * (`useGroupsLoader`, `useGroupLiveSearch`, `useGroupFilters`, `useGroupSelection`,
  * `useGroupMembersCache`) with presentational subcomponents (search bar, filter
- * panel, selection bar, list panel) plus the export and comparison modals.
+ * panel, selection bar, list panel). Both list exports forward to the Export tab
+ * (ADR-0024's single export path): *Export list* hands over the filtered ids, and
+ * *Export* opens on the ticked groups, which the selection basket already holds.
  *
  * **Sub-navigation.** The tab owns a
- * {@link sidepanel/hooks/useViewStack.useViewStack} stack whose one pushed view is
- * {@link GroupDetailView}. The browse body is hidden rather than unmounted while a
+ * {@link sidepanel/hooks/useViewStack.useViewStack} stack of two rung kinds:
+ * {@link GroupDetailView}, and the comparison rung {@link GroupComparisonView} —
+ * pushed from a 2–5 tick on the list or from a group rung's picker, never a modal
+ * (ADR-0024). The browse body is hidden rather than unmounted while a
  * detail view is open, so filters, selection, the loaded window and per-row
  * expansion survive a push→pop round trip; scroll offset is DOM state that
  * `display: none` destroys, so it is captured before the push and restored after the
@@ -27,6 +31,8 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import PageHeader from './shared/PageHeader';
 import AlertMessage from './shared/AlertMessage';
+import ReadFailureAlert from './shared/ReadFailureAlert';
+import type { ReadFailure } from '../../shared/readFailure';
 import Button from './shared/Button';
 import FilterToggle from './shared/FilterToggle';
 import { groupIdentity } from './groups/groupIdentity';
@@ -40,9 +46,10 @@ import { useGroupMembersCache } from '../hooks/useGroupMembersCache';
 import { useViewStack } from '../hooks/useViewStack';
 import { useScrollPreservation } from '../hooks/useScrollPreservation';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
+import { useReloadAfterSignIn } from '../hooks/useReloadAfterSignIn';
 import type { GroupSummary } from '../../shared/types';
-import GroupExportModal from './groups/GroupExportModal';
-import GroupComparisonModal from './groups/GroupComparisonModal';
+import type { ExportRequest } from './export/ExportTab';
+import GroupComparisonView from './groups/compare/GroupComparisonView';
 import GroupSearchBar from './groups/GroupSearchBar';
 import GroupFilterPanel from './groups/GroupFilterPanel';
 import GroupsListActionBar from './groups/GroupsListActionBar';
@@ -50,8 +57,7 @@ import GroupsListPanel from './groups/GroupsListPanel';
 import GroupDetailView from './groups/detail/GroupDetailView';
 import type { GroupDetailTab } from './groups/detail/groupDetailTab';
 import type { MemberFilter } from './members/memberAnalytics';
-import { downloadCSV, getDateForFilename } from '../../shared/utils/csvUtils';
-import { buildGroupsListCsv } from './groups/groupsListCsv';
+import { countDisclosedGroupAxes } from './groups/groupFilters';
 import { DRIFT_CHECK_INTERVAL_MS } from '../../shared/snapshot/syncMeta';
 
 interface GroupsTabProps {
@@ -84,6 +90,13 @@ interface GroupsTabProps {
    */
   onExportGroup?: (groupId: string, groupName: string) => void;
   /**
+   * Opens the Export tab with a request — the list's *Export list* (scoped to the
+   * filtered ids) and *Export* (the ticked groups). Optional only so a story or a
+   * test can mount this tab without an Export route; omitting it **omits both
+   * verbs** rather than disabling them.
+   */
+  onNavigateToExport?: (request: ExportRequest) => void;
+  /**
    * Whether this is the selected top-level tab. The tab stays mounted while
    * hidden, so background work that could reach Okta (the live-search debounce)
    * is gated on it. Defaults to `true` for standalone use.
@@ -97,16 +110,21 @@ interface GroupsTabProps {
   scrollRootRef?: React.RefObject<HTMLElement | null>;
 }
 
-/** Breadcrumb label for a group pushed onto the view stack. */
-const groupCrumbLabel = (group: GroupSummary): string => group.name;
+/** A rung on the Groups tab's view stack: one group, or a comparison of 2–5. */
+type GroupsRung =
+  { kind: 'group'; group: GroupSummary } | { kind: 'compare'; groups: GroupSummary[] };
 
-/** Stable breadcrumb key for a group pushed onto the view stack. */
-const groupCrumbKey = (group: GroupSummary): string => group.id;
+/** Breadcrumb label for a rung pushed onto the view stack. */
+const groupCrumbLabel = (rung: GroupsRung): string =>
+  rung.kind === 'group' ? rung.group.name : 'Compare';
+
+/** Stable breadcrumb key for a rung pushed onto the view stack. */
+const groupCrumbKey = (rung: GroupsRung): string =>
+  rung.kind === 'group' ? rung.group.id : `compare:${rung.groups.map((g) => g.id).join(',')}`;
 
 /**
  * Renders the Groups tab and orchestrates the group loading/search/selection hooks
- * and their presentational panels. Also implements CSV export of the selected or
- * filtered groups and the show/hide toggling of the bulk/cross-search panels.
+ * and their presentational panels. Its two list exports forward to the Export tab.
  */
 const GroupsTab: React.FC<GroupsTabProps> = ({
   targetTabId,
@@ -119,19 +137,13 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   isActive = true,
   scrollRootRef,
   onExportGroup,
+  onNavigateToExport,
 }) => {
   // Shell-owned: `error` has three producers (loader, live search, `useOktaApi`
   // onResult); `searchMode` is read by three hooks; the rest is pure UI state.
   const [error, setError] = useState<string | null>(null);
   const [searchMode, setSearchMode] = useState<'live' | 'cached'>('live');
   const [showFilters, setShowFilters] = useState(false);
-
-  // Read once here, not inside the deep-link effect below, so that effect's pruned
-  // dependency list does not have to grow to consume it.
-
-  const [showExportModal, setShowExportModal] = useState(false);
-  const [exportGroups, setExportGroups] = useState<GroupSummary[]>([]);
-  const [showComparisonModal, setShowComparisonModal] = useState(false);
 
   // Must be stable: useOktaApi memoizes its operations on this callback's identity.
   const handleResult = useCallback(({ message, type }: OperationResult) => {
@@ -140,7 +152,14 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
 
   const api = useOktaApi({ targetTabId, onResult: handleResult });
 
-  const liveSearch = useGroupLiveSearch({ targetTabId, searchMode, setError, enabled: isActive });
+  const [searchFailure, setSearchFailure] = useState<ReadFailure | null>(null);
+  const liveSearch = useGroupLiveSearch({
+    targetTabId,
+    searchMode,
+    setError,
+    onFailure: setSearchFailure,
+    enabled: isActive,
+  });
   const loader = useGroupsLoader({
     targetTabId,
     oktaOrigin,
@@ -172,7 +191,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     pane: GroupDetailTab;
     memberFilter?: MemberFilter;
   } | null>(null);
-  const nav = useViewStack<GroupSummary>({
+  const nav = useViewStack<GroupsRung>({
     rootLabel: 'Groups',
     getLabel: groupCrumbLabel,
     getKey: groupCrumbKey,
@@ -201,6 +220,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   // only the forced re-walk lives here. Gated on `isActive` like every other fetch:
   // a hidden tab must not own the refresh.
   useRefreshSubject('the groups list', reloadGroups, isActive);
+  useReloadAfterSignIn(loader.loadFailure, reloadGroups, isActive);
 
   // Activation top-up. The background syncs on an Okta page load and on its alarm,
   // but a panel left open across an idle stretch comes back to a list older than the
@@ -230,10 +250,12 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
 
   // Re-resolve the pushed group against the live list so a refresh while drilled in
   // updates the detail view instead of stranding it on the snapshot that was pushed.
-  const pushedGroup = nav.currentEntry;
+  const pushedRung = nav.currentEntry;
+  const pushedGroup = pushedRung?.kind === 'group' ? pushedRung.group : undefined;
   const detailGroup = pushedGroup
     ? (groups.find((g) => g.id === pushedGroup.id) ?? pushedGroup)
     : undefined;
+  const comparedGroups = pushedRung?.kind === 'compare' ? pushedRung.groups : undefined;
 
   // The group's whole description — name, type, member count and deep link — from
   // one pure builder, so the header's facts and the address bar never disagree.
@@ -245,7 +267,18 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
       // `display: none` destroys the scroll box, so bank scrollTop before the push.
       captureListScroll();
       setPanePush(null);
-      pushView(group);
+      pushView({ kind: 'group', group });
+    },
+    [captureListScroll, pushView],
+  );
+
+  // Compare pushes a rung, from the list's 2–5 tick or a group rung's picker. The
+  // groups are the ones named at the press; the list keeps its ticks underneath.
+  const handleCompare = useCallback(
+    (picked: GroupSummary[]) => {
+      if (picked.length < 2 || picked.length > 5) return;
+      captureListScroll();
+      pushView({ kind: 'compare', groups: picked });
     },
     [captureListScroll, pushView],
   );
@@ -257,7 +290,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     (group: GroupSummary) => {
       captureListScroll();
       setPanePush({ groupId: group.id, pane: 'members' });
-      pushView(group);
+      pushView({ kind: 'group', group });
     },
     [captureListScroll, pushView],
   );
@@ -295,30 +328,29 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
         ? { groupId: target.id, pane: selectedGroupPane, memberFilter: selectedGroupMemberFilter }
         : null,
     );
-    pushView(target);
+    pushView({ kind: 'group', group: target });
     onGroupSelected?.();
     // Re-running only on id/groups/loading avoids churn from `nav`'s unstable
     // identity while still reacting when a load completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGroupId, selectedGroupPane, selectedGroupMemberFilter, groups, loading]);
 
+  // The ticked groups are already in the selection basket, which is what the
+  // Selected Groups export reads — every tick, including any the filter hides.
+  // The Export tab's hub offers the per-membership file beside it.
   const handleExportSelection = useCallback(() => {
-    if (selectedGroupIds.size === 0) {
-      setError('Please select at least one group');
-      return;
-    }
-    setExportGroups(groups.filter((g) => selectedGroupIds.has(g.id)));
-    setShowExportModal(true);
-  }, [selectedGroupIds, groups]);
+    onNavigateToExport?.({ descriptorId: 'groups-selected' });
+  }, [onNavigateToExport]);
 
+  // The list's ids, in the order shown: the Groups export walks the org and keeps
+  // exactly these, so the file is the same escaped engine output as every export.
   const handleExportGroupsList = useCallback(() => {
-    // Plain `text/csv` (no charset) preserves this export's long-standing blob type.
-    downloadCSV(
-      buildGroupsListCsv(filteredGroups),
-      `okta_groups_${getDateForFilename()}.csv`,
-      'text/csv',
-    );
-  }, [filteredGroups]);
+    onNavigateToExport?.({
+      descriptorId: 'groups',
+      ids: filteredGroups.map((g) => g.id),
+      idsFrom: 'the Groups list',
+    });
+  }, [onNavigateToExport, filteredGroups]);
 
   // The search field and its filter toggle, built once because they render in two
   // places: inside the strip's `subRow` in cached mode, and on their own in live
@@ -337,7 +369,8 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
       {searchMode === 'cached' && (
         <FilterToggle
           open={showFilters}
-          activeCount={activeFilterCount}
+          // Counts the sort too, as Apps and Rules do (`docs/list-controls.md`).
+          activeCount={countDisclosedGroupAxes(filters)}
           onToggle={() => setShowFilters((prev) => !prev)}
           size="lg"
         />
@@ -353,14 +386,20 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
           bar the name and id, so the body below opens on the membership source
           rather than on a card repeating them. */}
       <PageHeader
-        title={identity ? identity.name : 'Groups'}
-        subtitle={identity ? undefined : 'Browse, search, and manage groups'}
-        onBack={detailGroup ? nav.pop : undefined}
+        title={identity ? identity.name : comparedGroups ? 'Compare groups' : 'Groups'}
+        subtitle={
+          identity
+            ? undefined
+            : comparedGroups
+              ? `${comparedGroups.length} groups: ${comparedGroups.map((g) => g.name).join(', ')}`
+              : 'Browse, search, and manage groups'
+        }
+        onBack={nav.isRoot ? undefined : nav.pop}
         sticky={isActive}
         tabId="groups"
         isActive={isActive}
         descriptor={identity}
-        trail={detailGroup ? nav.trail : undefined}
+        trail={nav.trail}
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
@@ -389,9 +428,9 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
               search={searchRow}
               selectedCount={selectedGroupIds.size}
               filteredCount={filteredGroups.length}
-              onCompare={() => setShowComparisonModal(true)}
-              onExportSelection={handleExportSelection}
-              onExportGroupsList={handleExportGroupsList}
+              onCompare={() => handleCompare(selectedGroups)}
+              onExportSelection={onNavigateToExport ? handleExportSelection : undefined}
+              onExportGroupsList={onNavigateToExport ? handleExportGroupsList : undefined}
             />
           ) : (
             // Live mode has no selection and so no verbs to strip; the search field
@@ -434,11 +473,28 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
               />
             )}
 
-            {error && (
-              <AlertMessage
-                message={{ text: error, type: 'danger' }}
-                onDismiss={() => setError(null)}
+            {loader.loadFailure ? (
+              <ReadFailureAlert
+                subject="The groups did not load."
+                failure={loader.loadFailure}
+                onRetry={reloadGroups}
               />
+            ) : searchFailure && searchFailure.code !== 'no-tab' ? (
+              <ReadFailureAlert
+                subject="The group search did not finish."
+                failure={searchFailure}
+                onRetry={liveSearch.retryLiveSearch}
+                onDismiss={() => setSearchFailure(null)}
+              />
+            ) : (
+              // A failed load or search renders above from its reason code; the
+              // message that came with it can be Okta's own text, so it stays unshown.
+              error && (
+                <AlertMessage
+                  message={{ text: error, type: 'danger' }}
+                  onDismiss={() => setError(null)}
+                />
+              )
             )}
           </div>
 
@@ -457,19 +513,19 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
             selectedGroupIds={selectedGroupIds}
             selectedCount={selectedGroupIds.size}
             onToggleSelect={selection.toggleSelect}
-            onSelectAll={() => {
+            onSelectShown={() => {
               // The basket refuses a batch that would cross its cap rather than
               // truncating it, so the count can never quietly under-report what
               // was banked. Nothing else can say that on screen, so this is the
               // one caller that must not drop the outcome.
-              const outcome = selection.replaceSelection(filteredGroups.map((g) => g.id));
+              const outcome = selection.selectShown(filteredGroups.map((g) => g.id));
               if (outcome.refused > 0) {
                 setError(
                   `Selecting ${outcome.refused} groups would take the selection past its limit, so nothing changed. Narrow the filter and try again.`,
                 );
               }
             }}
-            onDeselectAll={selection.deselectAll}
+            onDeselectShown={() => selection.deselectShown(filteredGroups.map((g) => g.id))}
             oktaOrigin={oktaOrigin}
             onLoadAllGroups={() => void loadAllGroups()}
             onClearFilters={filters.clearFilters}
@@ -501,30 +557,30 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
               }
               isActive={isActive}
               onExportGroup={onExportGroup}
+              onCompareGroups={handleCompare}
+            />
+          </div>
+        )}
+
+        {/* The pushed comparison rung — a sibling of the list, like the group rung. */}
+        {comparedGroups && (
+          <div
+            ref={detailViewRef}
+            tabIndex={-1}
+            data-testid="group-comparison-view"
+            className={`focus:outline-none ${
+              nav.transition === 'pop' ? 'animate-pop-in' : 'animate-push-in'
+            }`}
+          >
+            <GroupComparisonView
+              groups={comparedGroups}
+              compareGroups={api.compareGroups}
+              memberCache={membersCache.groupMembersCache}
+              isActive={isActive}
             />
           </div>
         )}
       </div>
-
-      {/* Export Modal */}
-      <GroupExportModal
-        isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        groups={exportGroups}
-        targetTabId={targetTabId}
-        exportType="selection"
-        collectionName=""
-        onFetchMembers={membersCache.fetchMembers}
-      />
-
-      {/* Comparison Modal */}
-      <GroupComparisonModal
-        isOpen={showComparisonModal}
-        onClose={() => setShowComparisonModal(false)}
-        groups={selectedGroups}
-        compareGroups={api.compareGroups}
-        memberCache={membersCache.groupMembersCache}
-      />
     </div>
   );
 };

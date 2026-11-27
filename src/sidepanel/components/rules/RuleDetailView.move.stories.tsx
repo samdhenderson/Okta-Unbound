@@ -174,9 +174,7 @@ export const Confirm: Story = {
     ]);
     await expect(within(sections[0]).getByText('Added')).toBeInTheDocument();
     await expect(within(sections[1]).getByText('Removed')).toBeInTheDocument();
-    await expect(
-      body.getByText('Takes 8 requests. Changes 2 entities in Okta.'),
-    ).toBeInTheDocument();
+    await expect(body.getByText('Takes 8 requests. Makes 2 changes in Okta.')).toBeInTheDocument();
   },
 };
 

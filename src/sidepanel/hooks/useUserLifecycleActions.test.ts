@@ -12,12 +12,14 @@ import { renderHook, act } from '@testing-library/react';
 import type { OktaUser } from '../../shared/types';
 
 const expirePasswordWithTempPassword = vi.fn();
+const suspendUser = vi.fn();
+const resetPassword = vi.fn();
 
 vi.mock('./useOktaApi', () => ({
   useOktaApi: () => ({
-    suspendUser: vi.fn(),
+    suspendUser,
     unsuspendUser: vi.fn(),
-    resetPassword: vi.fn(),
+    resetPassword,
     setUserPassword: vi.fn(),
     expirePassword: vi.fn(),
     expirePasswordWithTempPassword,
@@ -37,13 +39,13 @@ const user = (id: string): OktaUser =>
     profile: { login: `${id}@example.com`, firstName: 'Ada', lastName: 'Lovelace' },
   }) as OktaUser;
 
-const renderForUser = (selectedUser: OktaUser | null) =>
+const renderForUser = (selectedUser: OktaUser | null, onResult = vi.fn()) =>
   renderHook(
     ({ selected }: { selected: OktaUser | null }) =>
       useUserLifecycleActions({
         targetTabId: 1,
         selectedUser: selected,
-        onResult: vi.fn(),
+        onResult,
         onUserStatusRefresh: vi.fn(),
       }),
     { initialProps: { selected: selectedUser } },
@@ -97,5 +99,55 @@ describe('useUserLifecycleActions', () => {
     rerender({ selected: { ...selected, status: 'PASSWORD_EXPIRED' } as OktaUser });
 
     expect(result.current.tempPassword).toBe('FAKE-TEMP-VALUE');
+  });
+
+  describe('a failed action never shows Okta\u2019s own text', () => {
+    const SENTINEL = 'SENTINEL-errorSummary';
+
+    it('states a rejected suspend by its status', async () => {
+      suspendUser.mockResolvedValue({ success: false, status: 403, error: SENTINEL });
+      const onResult = vi.fn();
+      const { result } = renderForUser(user('00uFAKE000000000001'), onResult);
+
+      act(() => result.current.setPendingLifecycleAction('suspend'));
+      await act(async () => {
+        await result.current.confirmLifecycleAction();
+      });
+
+      expect(onResult).toHaveBeenCalledWith({
+        text: 'The operation failed. Your admin role does not allow this.',
+        type: 'danger',
+      });
+    });
+
+    it('states a rejected reset email by its status', async () => {
+      resetPassword.mockResolvedValue({ success: false, status: 500, error: SENTINEL });
+      const onResult = vi.fn();
+      const { result } = renderForUser(user('00uFAKE000000000001'), onResult);
+
+      act(() => result.current.setPendingLifecycleAction('resetPassword'));
+      await act(async () => {
+        await result.current.confirmLifecycleAction({ mode: 'email-reset' });
+      });
+
+      const text = (onResult.mock.calls[0]?.[0] as { text: string }).text;
+      expect(text).toBe('The operation failed. Okta returned a server error (500).');
+      expect(text).not.toContain(SENTINEL);
+    });
+
+    it('does not surface a thrown message', async () => {
+      suspendUser.mockRejectedValue(new Error(SENTINEL));
+      const onResult = vi.fn();
+      const { result } = renderForUser(user('00uFAKE000000000001'), onResult);
+
+      act(() => result.current.setPendingLifecycleAction('suspend'));
+      await act(async () => {
+        await result.current.confirmLifecycleAction();
+      });
+
+      const text = (onResult.mock.calls[0]?.[0] as { text: string }).text;
+      expect(text).toBe('The operation failed. No reason was reported.');
+      expect(text).not.toContain(SENTINEL);
+    });
   });
 });

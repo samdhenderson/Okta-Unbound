@@ -1,14 +1,14 @@
 /**
  * @module guide/chapters/parts/panelTop
  * @description The top of the panel as the guide shows it: the real `PanelTop`,
- * its key mark and the `Launchpad`, fed the demo org's fixtures.
+ * its Menu button, its Okta context and the `Launchpad`, fed the demo org's fixtures.
  *
  * Two shapes. `PanelTopFrame` is presentational: every pose is a prop, so a
  * show beat can hold the launchpad shut, open, mid search or settled.
  * `GuidePanelTop` is the poke-able one: the panel's own `useLaunchpad` owns
  * opening, closing, the query and the highlight, and the frame keeps where the
- * panel is, so choosing a section or a row moves the address the way the panel
- * does. The one thing it leaves out is the close on pointer leave: in a page a
+ * panel is, so choosing a section or a row moves the path line the way the panel
+ * does, and Back returns along the way the reader came. The one thing it leaves out is the close on pointer leave: in a page a
  * reader moves the pointer away to read the legend, and a frame that shut every
  * time they did could not be read.
  *
@@ -24,8 +24,10 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PanelTop from '../../../sidepanel/components/panelTop/PanelTop';
-import PanelTopMark from '../../../sidepanel/components/panelTop/PanelTopMark';
-import SessionSegment from '../../../sidepanel/components/panelTop/SessionSegment';
+import MenuTrigger from '../../../sidepanel/components/panelTop/MenuTrigger';
+import OktaContext from '../../../sidepanel/components/panelTop/OktaContext';
+import { resolveOktaContext } from '../../../sidepanel/components/panelTop/resolveOktaContext';
+import type { PathBack } from '../../../sidepanel/components/panelTop/PathLine';
 import Launchpad from '../../../sidepanel/components/panelTop/Launchpad';
 import { useLaunchpad } from '../../../sidepanel/components/panelTop/useLaunchpad';
 import { resolvePanelTopMark } from '../../../sidepanel/components/panelTop/usePanelTopMark';
@@ -48,6 +50,7 @@ import {
   COMMANDS,
   GUIDE_ORG,
   MARK_AT_REST,
+  OKTA_LIVE,
   RECENTS,
   SEARCH_HITS,
   SEARCH_MIN_CHARS,
@@ -60,6 +63,9 @@ import {
 } from './panelTopFixtures';
 
 const noop = () => {};
+
+/** A place's identity, so choosing where you already are records nothing. */
+const placeKey = (place: GuidePlace) => place.entity?.id ?? place.section;
 
 /* ------------------------------------------------------------------------ */
 /* The presentational frame                                                  */
@@ -85,6 +91,8 @@ export interface PanelTopFrameProps {
   selection?: React.ReactNode;
   /** The address landmark's name, when one page draws several frames. */
   addressLabel?: string;
+  /** The panel's Back, when the frame has somewhere to go back to. */
+  back?: PathBack | null;
   /** Wiring from `useLaunchpad`, for the poke-able frame. Omitted, every verb is a no-op. */
   wiring?: Partial<FrameWiring>;
 }
@@ -120,6 +128,7 @@ export const PanelTopFrame: React.FC<PanelTopFrameProps> = ({
   highlightIndex = 0,
   selection,
   addressLabel,
+  back = null,
   wiring = {},
 }) => {
   const { section, entity } = place;
@@ -130,12 +139,11 @@ export const PanelTopFrame: React.FC<PanelTopFrameProps> = ({
 
   return (
     <PanelTop
-      mark={
-        <PanelTopMark
+      trigger={
+        <MenuTrigger
           mark={resolvePanelTopMark({ ...MARK_AT_REST, menuOpen: open })}
-          label="Open the menu"
           expanded={open}
-          markRef={wiring.markRef}
+          triggerRef={wiring.markRef}
           handlers={{
             onClick: wiring.onMark ?? noop,
             onKeyDown: wiring.markKeyDown ?? noop,
@@ -154,7 +162,8 @@ export const PanelTopFrame: React.FC<PanelTopFrameProps> = ({
           : { section: label, label: addressLabel }
       }
       addressKey={entity?.id ?? section}
-      session={<SessionSegment state="live" onSignIn={noop} />}
+      back={back}
+      context={<OktaContext state={resolveOktaContext(OKTA_LIVE)} />}
       selection={selection}
       onRefresh={noop}
       menuOpen={open}
@@ -288,6 +297,9 @@ export const GuidePanelTop: React.FC<GuidePanelTopProps> = ({
   onPlaceChange,
 }) => {
   const [place, setPlace] = useState<GuidePlace>(initial);
+  // The places left, oldest first: the frame's own Back, as the panel's history
+  // keeps it (memory only, popped and never pushed by Back).
+  const [left, setLeft] = useState<ReadonlyArray<GuidePlace>>([]);
   const {
     isOpen,
     query,
@@ -324,9 +336,22 @@ export const GuidePanelTop: React.FC<GuidePanelTopProps> = ({
   }, [openOnMount, initialQuery, open, handleQuery]);
 
   const go = (next: GuidePlace) => {
+    if (placeKey(next) === placeKey(place)) return;
+    setLeft((prev) => [...prev, place]);
     setPlace(next);
     onPlaceChange?.(next);
   };
+  const previous = left.at(-1);
+  const back: PathBack | null = previous
+    ? {
+        label: previous.entity?.name ?? sectionLabel(previous.section),
+        onBack: () => {
+          setLeft((prev) => prev.slice(0, -1));
+          setPlace(previous);
+          onPlaceChange?.(previous);
+        },
+      }
+    : null;
 
   const flatCount = flattenGroups(search.groups).length;
 
@@ -340,6 +365,7 @@ export const GuidePanelTop: React.FC<GuidePanelTopProps> = ({
       status={search.status}
       highlightIndex={highlightFor(flatCount)}
       selection={selection}
+      back={back}
       wiring={{
         onMark: markHandlers.onClick,
         markKeyDown: markHandlers.onKeyDown,

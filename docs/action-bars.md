@@ -45,6 +45,12 @@ most likely to grow a second verb, and the wrapper is where that verb goes — a
 inline call site does not get upgraded when the second arrives; someone has to
 notice it was skipped.
 
+**The Export configure view is not a page with a strip.** It describes no entity —
+it builds a file — so its Preview and Download CSV sit in `ExportFooter`, a sticky
+band at the bottom edge beside the count or the one reason both are off
+([page-shell.md](./page-shell.md)). It renders no `ActionBar` and needs no
+`<Entity>ActionBar` wrapper.
+
 ## Verbs are data, never children
 
 `ActionBar` takes `actions={ActionDescriptor[]}` — `id`, `label`, `icon`, `variant`,
@@ -141,6 +147,22 @@ instead.
 
 Then decide the fill separately, below.
 
+## A press that opens a confirm is never red
+
+`danger` marks the press that writes something away, and only that press — the
+confirm control inside the dialog. A descriptor or list button that _opens_ a
+confirm writes nothing, so it takes the default or `secondary` fill however
+destructive the write behind it. The confirm's own tone is derived, not chosen:
+`writeTone(effect, records)` from `shared/reversibility`
+(`docs/selection-verbs.md`). _Remove deprovisioned_ on the group strip is the
+reference: a plain `tier` descriptor that opens the shared write flow, where the
+confirm is red.
+
+A bulk write behind a descriptor does not get its own confirm-then-close modal.
+It runs the shared write flow — measure, confirm, running, outcome — through
+`VerbRunner`, so its error and its per-item outcome are always on screen
+(`docs/adr/0026-one-write-flow.md`).
+
 ## `primary` is a verb that acts
 
 At most one `primary` per strip. Two questions, both of which must answer **yes**:
@@ -156,11 +178,17 @@ a modal that writes, and adding a member is reversible, so it stays in the row.
 a read-only panel: revealing something to read is not acting.
 
 **A read-only _check_ that fetches a subject sits in the row and is never
-`primary`** — `RuleActionBar`'s _Evaluate user_, `GroupActionBar`'s _Check
-membership_. It reads and writes nothing, so it belongs beside the other read-only
-verbs; it costs requests, so its `title` names them; and with no Okta tab to serve
-them it is **omitted, never disabled**. Its answer is a `DetailSection` under the
-strip with its own Clear, not a modal and not a new rung (ADR-0010).
+`primary`** — `RuleActionBar`'s and `GroupActionBar`'s _Check user_. It reads and
+writes nothing, so it belongs beside the other read-only verbs; it costs requests,
+so its `title` names them; and with no Okta tab to serve them it is **omitted, never
+disabled**. Its answer is a `DetailSection` under the strip with its own Clear, not a
+modal and not a new rung (ADR-0010).
+
+**A check is named _Check_ plus its counterpart** — the thing its picker asks for:
+_Check user_ on the rule, group and app rungs, _Check rule_ and _Check group_ on the
+user rung. Never the relation (_Check membership_) and never another verb
+(_Evaluate user_). The table is in [claims.md](./claims.md); the reasoning, including
+why the app rung's check is not _Check assignment_, is ADR-0024.
 
 Where that leaves an export is a **ranking**, not a ban:
 
@@ -179,7 +207,9 @@ Where that leaves an export is a **ranking**, not a ban:
    `ActionBar` draws **no action row** rather than a band of padding above nothing
    — an empty row is not a row. `AppsListActionBar` and `PoliciesListActionBar` are
    both this shape, and they pass **no `register`** either: the band is the search
-   `subRow` and nothing else. The enumeration below is still owed, and is the only
+   `subRow` and nothing else. `AppActionBar`, the app detail rung's wrapper, goes one
+   step further: with no verb and no search row it renders nothing at all, and still
+   exists so the rung's first verb has exactly one place to land. The enumeration below is still owed, and is the only
    thing separating "this rung has no page verb" from "nobody wired one".
 
 Rule 2 needs policing, because "this rung has no acting verb" is the easy thing to
@@ -196,6 +226,35 @@ loses the fallback in the same change that adds it.
 The `primary` is **constant** — it does not move with a selection size or a panel's
 open state.
 
+## Every detail strip has the same slots
+
+A detail rung's strip is filled in one order, so a verb is found in the same place on
+every entity (ADR-0024):
+
+| Slot         | Holds                                                              |
+| ------------ | ------------------------------------------------------------------ |
+| Row, primary | The one reversible acting verb, if the rung has one (_Add_)        |
+| Row          | Read-only verbs: _Compare_, then the check (_Check user_)          |
+| More         | Scoped exports (they open the Export tab), then verbs with no undo |
+| Under strip  | A check's answer, a `DetailSection` with its own Clear             |
+
+A read-only rung fills only the row's read-only slot, or nothing (rule 4 above).
+
+## An entity export opens the Export tab; only an answer downloads
+
+There are two kinds of CSV, and they live in different places.
+
+- **An entity export always opens the Export tab, pre-scoped.** The list verb
+  _Export list_ forwards the filtered set, the selection's _Export_ forwards the ticked
+  set, and a rung's _Export members_ forwards its scope — all through the same
+  `ExportRequest` route _Export rules_ uses. Columns, preview, escaping, absent cells and
+  the scheduler path come from one engine, so no strip writes an entity file itself.
+- **Only a computed answer downloads in place** — a table the panel worked out and the
+  engine cannot fetch again: a run's report, a group comparison. It is labelled
+  **Download CSV** and goes through `csvUtils.generateCSV`, so every cell passes
+  `escapeCSV`. A cell the answer does not know is blank, never `0` and never an error
+  message.
+
 ## Emphasis is not ordering, and position one is a safety property
 
 `primary` is emphasis. Position is ordering. Promoting a verb changes its fill and
@@ -208,16 +267,16 @@ under the pixel that a moment earlier was _Select all_. The rule binds both
 surfaces a selection touches, and each keeps its own half of it:
 
 - **On the rung's count row** — where the two selection controls now live — it is
-  what makes `Deselect all` the first control declared. It appears the moment
+  what makes `Deselect shown` the first control declared. It appears the moment
   anything is ticked, and because the cluster is trailing it grows leftward, so
-  `Select all` does not move under the pointer that just ticked a row. See
+  `Select all shown` does not move under the pointer that just ticked a row. See
   `ListCountRow` in [list-controls.md](./list-controls.md).
 - **In the register** it is why a verb that changes state with no symmetric undo
   starts in the tier rather than being appended to the row. Groups' leading
-  selection verb is _Compare_, which opens a modal; a verb added later has to be
+  selection verb is _Compare_, which pushes the comparison rung; a verb added later has to be
   placed rather than appended.
 
-`Select all` is **disabled rather than omitted** once everything is taken, for the
+`Select all shown` is **disabled rather than omitted** once everything is taken, for the
 same reason. It is furniture, not a verb, and it holds a position of its own; a
 control that vanished at its boundary would hand that position to whatever came
 next. The `title` names which boundary it is sitting on.
@@ -255,8 +314,8 @@ the reader has ticked — and for nothing else. It renders on the band's own whi
 surface, at the band's own `px-2`, one button size down (`xs` against the action
 row's `sm`) — no border, no rule, no divider, no wash.
 
-**Selection furniture is not a selection verb, and does not live here.** `Select
-all` and `Deselect all` say how to start and stop ticking rather than doing anything
+**Selection furniture is not a selection verb, and does not live here.** `Select all
+shown`, `Deselect shown` and **Select** say how to start and stop ticking rather than doing anything
 to what was ticked, and they stand on the rung's own count row — shared
 `ListCountRow`, directly above the rows, beside the figures they act on
 ([list-controls.md](./list-controls.md)). That puts the control next
@@ -315,6 +374,40 @@ above sends those to the tier — that is a row materialising under the pointer
 that just ticked a checkbox. The register alone cannot prevent it, because the
 register overflows _into_ that region. **More** is still absent while the tier is
 empty: a control that opens onto nothing is worse than no control.
+
+## The selection bar
+
+A page whose own list can be ticked may give its strip a `selectionBar`. While rows
+ticked **on that page's list** exist, the action row crossfades into a selection bar in
+the same grid cell — **×** · _N selected_ (with the caller's one sentence of scope under
+it, _3 more elsewhere, not included_) · the selection's verbs · **More** — and
+crossfades back when the last row is unticked or **×** is pressed. The cell keeps its
+height, so nothing below moves. Motion is the `.bar-swap` recipe in
+[motion.md](./motion.md#the-action-strips-row-swap).
+
+- **The bar is the page's strip in a mode, not a second home for verbs.** Product rule 2
+  holds: removing members from a group mutates the group, and the bar is the group's
+  `ActionBar`. Pass `selectionBar` through the `<Entity>ActionBar` wrapper, never from the
+  page. ADR-0027.
+- **Its verbs act on the rows ticked in this list only.** Rows ticked elsewhere are
+  counted in the note and never acted on; the run gets a basket built as a value
+  (`cohortBasket.groupMembersBasket`, `useRosterTicks`), so the reader's wider selection
+  is neither consumed nor altered. **×** unticks only the rows ticked here.
+- **Placement follows the same questions.** A reversible or read-only verb may sit in
+  the bar (`flex`, moved behind the bar's **More** below 400px); a verb with no symmetric
+  undo starts in the bar's tier, behind the shared write flow's confirm, with its
+  consequence stated beside the control (`expansion`). The group page is the reference:
+  _Set attribute_ in the bar; _Remove from this group_ behind **More** as a `secondary`
+  button — the press opens a confirm, so it is not red; the confirm is — beside the
+  recorded write's own reversibility line in the danger text tone (`GroupRemoveTicked`,
+  `shared/reversibility`). Both run over this group plus its ticked rows
+  (`useGroupSelectionActions`), and the note reads _N more elsewhere, not included_.
+- **The title is the one count.** No verb label in the bar carries a number.
+- **While the bar shows, the page row is out of sight** — so a filter-scoped verb that
+  lives there (the carve-out above) is never on screen beside a ticked-rows verb of the
+  same name.
+- The page's tier closes while the bar shows; the bar's own tier closes when it leaves;
+  focus inside the leaving row moves to the first control of the arriving one.
 
 ## Refresh is app chrome
 

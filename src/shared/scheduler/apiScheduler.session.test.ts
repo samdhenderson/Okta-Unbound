@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ApiScheduler } from './apiScheduler';
+import { wasNotSent } from './requestResult';
 
 let scheduler: ApiScheduler;
 const sendMessage = vi.fn();
@@ -133,6 +134,26 @@ describe('ApiScheduler · a 401 suspends the session (D-007b)', () => {
     expect(scheduler.getState().expiredSessionTabIds).toEqual([1]);
   });
 
+  it('marks exactly the requests it never sent, so a run can count them (ADR-0028)', async () => {
+    sendMessage.mockResolvedValue({ success: false, status: 401, error: 'Unauthorized' });
+    scheduler = new ApiScheduler({ maxConcurrent: 3, maxRetries: 2, retryDelay: 1000 });
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        scheduler.scheduleRequest(`/api/v1/users/u${i}`, 'GET', undefined, 1),
+      ),
+    );
+    await settle(10_000);
+
+    const sent = apiCallCount();
+    const notSent = results.filter(wasNotSent).length;
+    // Every request is either one Okta answered or one the scheduler held back.
+    expect(sent + notSent).toBe(10);
+    expect(notSent).toBeGreaterThan(0);
+    // A 401 Okta actually returned is not "not sent".
+    expect(results.filter((result) => !wasNotSent(result))).toHaveLength(sent);
+  });
+
   it('never retries a 401 — an expired session is not a transient failure', async () => {
     sendMessage.mockResolvedValue({ success: false, status: 401, error: 'Unauthorized' });
     scheduler = new ApiScheduler({ maxConcurrent: 1, maxRetries: 2, retryDelay: 1000 });
@@ -209,5 +230,79 @@ describe('ApiScheduler · a 401 suspends the session (D-007b)', () => {
       expect(result).not.toHaveProperty('data');
       expect(result).not.toHaveProperty('headers');
     }
+  });
+});
+
+describe('ApiScheduler · notSent means never dispatched (ADR-0028)', () => {
+  const unauthorized = { success: false, status: 401, error: 'Unauthorized' };
+
+  it('does not mark a write that was attempted, re-queued for retry, then stranded by a 401', async () => {
+    let releaseProbe: (value: unknown) => void = () => {};
+    let writeAttempts = 0;
+    sendMessage.mockImplementation((_tab: number, message: { endpoint: string }) => {
+      if (message.endpoint === '/api/v1/groups/g1') {
+        writeAttempts++;
+        return Promise.reject(new Error('transport'));
+      }
+      return new Promise((resolve) => {
+        releaseProbe = resolve;
+      });
+    });
+    scheduler = new ApiScheduler({ maxConcurrent: 2, maxRetries: 2, retryDelay: 1000 });
+
+    // The write's first attempt throws at transport and it sleeps in backoff.
+    const write = scheduler.scheduleRequest('/api/v1/groups/g1', 'POST', { a: 1 }, 1);
+    void scheduler.scheduleRequest('/api/v1/users/probe', 'GET', undefined, 1).catch(() => {});
+    await settle();
+    expect(writeAttempts).toBe(1);
+
+    // Hold dispatch so the retried write waits in the queue, then let the other
+    // request's 401 land while it is there.
+    scheduler.pause();
+    await settle(1000);
+    releaseProbe(unauthorized);
+    const result = await write;
+
+    expect(writeAttempts).toBe(1);
+    expect(result).toMatchObject({ success: false, status: 401 });
+    expect(wasNotSent(result)).toBe(false);
+  });
+
+  it('marks a queued request that was never dispatched when a 401 strands it', async () => {
+    let releaseFirst: (value: unknown) => void = () => {};
+    sendMessage.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        }),
+    );
+    scheduler = new ApiScheduler({ maxConcurrent: 1, maxRetries: 2, retryDelay: 1000 });
+
+    void scheduler.scheduleRequest('/api/v1/users/first', 'GET', undefined, 1);
+    const queuedWrite = scheduler.scheduleRequest('/api/v1/groups/g1', 'POST', { a: 1 }, 1);
+    await settle();
+    releaseFirst(unauthorized);
+    const result = await queuedWrite;
+
+    expect(apiCallCount()).toBe(1);
+    expect(result).toMatchObject({ success: false, status: 401 });
+    expect(wasNotSent(result)).toBe(true);
+  });
+
+  it('marks a request that arrives while the tab is already suspended', async () => {
+    sendMessage.mockResolvedValue(unauthorized);
+    scheduler = new ApiScheduler({ maxConcurrent: 5 });
+    await scheduler.scheduleRequest('/api/v1/users/u1', 'GET', undefined, 1);
+    await settle();
+
+    // Hold the probe in flight so the next request is settled, not sent.
+    sendMessage.mockImplementation(() => new Promise(() => {}));
+    void scheduler.scheduleRequest('/api/v1/users/probe', 'GET', undefined, 1).catch(() => {});
+    await settle();
+    const sentBefore = apiCallCount();
+    const arriving = await scheduler.scheduleRequest('/api/v1/groups/g1', 'POST', { a: 1 }, 1);
+
+    expect(apiCallCount()).toBe(sentBefore);
+    expect(wasNotSent(arriving)).toBe(true);
   });
 });

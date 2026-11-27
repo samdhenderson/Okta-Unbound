@@ -18,7 +18,8 @@
  * The row's click target is a full-bleed
  * {@link sidepanel/components/shared/StretchedButton}, not `as="button"`: a
  * `<button>` cannot legally contain the checkbox, which axe reports as
- * `nested-interactive`. The checkbox sits above the overlay on `relative z-10`.
+ * `nested-interactive`. The row is ticked through `ListRow`'s `selection`, whose
+ * mark sits above the overlay; in the list's Select mode a tap anywhere ticks.
  * The overlay's name is {@link UserSearchResultsProps.actionLabel} because what
  * the row does differs by host.
  *
@@ -34,11 +35,12 @@ import type { OktaUser } from '../../../shared/types';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
 import {
   Badge,
-  Checkbox,
   Eyebrow,
   ListRow,
-  REVEAL_ON_HOVER,
+  ListSelectionControls,
+  SelectModeScope,
   StretchedButton,
+  useSelectMode,
   userStatusVariant,
 } from '../shared';
 
@@ -90,79 +92,87 @@ const UserSearchResults: React.FC<UserSearchResultsProps> = ({
   actionLabel = 'View user details',
 }) => {
   const setStaggerRef = useStaggerReveal();
+  // Called before the early return: a hook may not be skipped on an empty page.
+  const selectMode = useSelectMode();
 
   if (results.length === 0) {
     return null;
   }
 
   return (
-    <div className="space-y-2 animate-rise-in">
-      <Eyebrow as="div">
-        {/*
+    <SelectModeScope mode={selectMode}>
+      <div className="space-y-2 animate-rise-in">
+        {/* `flex-wrap-reverse`, as on every list's count row: at 360px the Select
+          control wraps to a line above the count rather than squeezing it. */}
+        <div className="flex flex-wrap-reverse items-center justify-between gap-x-(--sp-inline) gap-y-1">
+          <Eyebrow as="div">
+            {/*
           Two statements, never a hedged one. Untruncated, the count is the whole
           truth. Truncated, the only honest facts are how many rows are here and
           that there are more — so both are said and no total is invented.
         */}
-        {truncated
-          ? `Showing the first ${results.length} matches — narrow the search to see the rest`
-          : `${results.length} ${results.length === 1 ? 'match' : 'matches'}`}
-      </Eyebrow>
-      <div ref={setStaggerRef} className="space-y-(--sp-rung) rise-in-stagger">
-        {results.map((user) => {
-          const name = userDisplayName(user);
-          const selected = selectedIds?.has(user.id) ?? false;
-          const nameId = `user-result-name-${user.id}`;
+            {truncated
+              ? `Showing the first ${results.length} matches — narrow the search to see the rest`
+              : `${results.length} ${results.length === 1 ? 'match' : 'matches'}`}
+          </Eyebrow>
+          {/* No Select-all here: one capped page of matches is not a set to take. */}
+          {onToggleSelect && <ListSelectionControls selectMode={selectMode} />}
+        </div>
+        <div ref={setStaggerRef} className="space-y-(--sp-rung) rise-in-stagger">
+          {results.map((user) => {
+            const name = userDisplayName(user);
+            const selected = selectedIds?.has(user.id) ?? false;
+            const nameId = `user-result-name-${user.id}`;
 
-          return (
-            // `relative` scopes the stretched overlay to this card, and
-            // `group/row` is the marker `REVEAL_ON_HOVER` is written against —
-            // `ListRow` owns every other piece of the chrome.
-            <ListRow
-              key={user.id}
-              density="compact"
-              state={selected ? 'selected' : 'default'}
-              className="group/row relative"
-            >
-              <StretchedButton
-                label={actionLabel}
-                describedBy={nameId}
-                onClick={() => onSelectUser(user)}
-              />
+            return (
+              // `relative` scopes the stretched overlay to the interior beside the
+              // selection mark, and `group/row` is this row's hover marker for its
+              // name colour — `ListRow` owns every other piece of the chrome.
+              <ListRow
+                key={user.id}
+                density="compact"
+                state={selected ? 'selected' : 'default'}
+                className="group/row relative"
+                headerClassName="relative"
+                selection={
+                  onToggleSelect
+                    ? {
+                        checked: selected,
+                        onToggle: () => onToggleSelect(user.id),
+                        // Named, because a column of bare "Select" boxes tells a
+                        // screen-reader user nothing about which row they are on.
+                        label: `Select ${name}`,
+                      }
+                    : undefined
+                }
+              >
+                <StretchedButton
+                  label={actionLabel}
+                  describedBy={nameId}
+                  onClick={() => onSelectUser(user)}
+                />
 
-              <div className="flex items-center gap-(--sp-inline)">
-                {onToggleSelect && (
-                  <div
-                    className={`relative z-10 flex items-center ${selected ? '' : REVEAL_ON_HOVER}`}
-                  >
-                    <Checkbox
-                      checked={selected}
-                      onChange={() => onToggleSelect(user.id)}
-                      // Named, because a column of bare "Select" boxes tells a
-                      // screen-reader user nothing about which row they are on.
-                      aria-label={`Select ${name}`}
-                    />
+                <div className="flex items-center gap-(--sp-inline)">
+                  <div className="flex-1 min-w-0 text-left">
+                    <h4
+                      id={nameId}
+                      className="truncate text-sm font-semibold text-neutral-900 group-hover/row:text-primary-text transition-colors duration-(--dur-instant)"
+                    >
+                      {name}
+                    </h4>
+                    <div className="truncate text-xs text-neutral-600">{user.profile.email}</div>
                   </div>
-                )}
 
-                <div className="flex-1 min-w-0 text-left">
-                  <h4
-                    id={nameId}
-                    className="truncate text-sm font-semibold text-neutral-900 group-hover/row:text-primary-text transition-colors duration-(--dur-instant)"
-                  >
-                    {name}
-                  </h4>
-                  <div className="truncate text-xs text-neutral-600">{user.profile.email}</div>
+                  <Badge variant={userStatusVariant(user.status)} className="shrink-0">
+                    {user.status}
+                  </Badge>
                 </div>
-
-                <Badge variant={userStatusVariant(user.status)} className="shrink-0">
-                  {user.status}
-                </Badge>
-              </div>
-            </ListRow>
-          );
-        })}
+              </ListRow>
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </SelectModeScope>
   );
 };
 

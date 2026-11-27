@@ -151,6 +151,7 @@ const setProfileAttribute = verb({
   id: 'bulk-update-user-profile',
   label: 'Set a profile attribute',
   title: 'Set one profile attribute on these users',
+  write: { effect: 'changes', records: 'BULK_UPDATE_USER_PROFILE' },
   needs: ['user'],
   cost: (basket) => ({ requests: partition(basket, 'user'), writes: partition(basket, 'user') }),
 });
@@ -214,6 +215,8 @@ const profileConfirm = (close: () => void): VerbRun => ({
   steps: [],
   outcome: null,
   error: null,
+  failedAt: null,
+  minimised: false,
   fields: [],
   values: {},
   setValue: noop,
@@ -222,6 +225,9 @@ const profileConfirm = (close: () => void): VerbRun => ({
   submitFields: noop,
   start: noop,
   confirm: close,
+  retry: noop,
+  minimise: noop,
+  reopen: noop,
   close,
 });
 
@@ -557,7 +563,7 @@ const SelectionChapter: React.FC = () => {
     <ChapterPage id="selection" show={SHOW}>
       <Scene
         title="The Basket"
-        intro="Some changes are about a cohort, not a person. Tick rows wherever you find them, in Users results, in a group's members, in a rule's list, and every tick lands in one basket. The count sits beside Refresh at the top of the panel. Click it and the Selection pane lists what you ticked. This frame is live: untick a row and the count drops with it."
+        intro="Some changes are about a cohort, not a person. Press Select above any list and tap the rows you want: in Select mode a tap ticks a row instead of opening it, and Done puts the list back. Every tick, in Users results, in a group's members, in a rule's list, lands in one basket. Select all shown adds the rows the list is showing, and Deselect shown takes only those away. The count sits beside Refresh at the top of the panel. Click it and the Selection pane lists what you ticked. This frame is live: untick a row and the count drops with it."
         outro="The basket keeps users, groups, apps, rules and policies apart, because a verb acts on a kind. Ticking a group does not tick its members; the Selection pane offers to add them when you want that."
         legend={[
           {
@@ -687,7 +693,7 @@ const SelectionChapter: React.FC = () => {
             ),
           },
         ]}
-        outro="The confirm quotes what was measured, never a projection: how many users will change, what values get overwritten, who already holds the value and costs no write, and which group rule reads that attribute and would move people out of a group. Then the exact cost, and a plain statement that the change cannot be undone from here. Escape closes the dialog; a run already going keeps going, and the activity bar is where you stop it."
+        outro="The confirm quotes what was measured, never a projection: how many users will change, what values get overwritten, who already holds the value and costs no write, and which group rule reads that attribute and would move people out of a group. Then the exact cost, and one sentence on whether the change can be undone: here, from History. Once confirmed, the dialog stays with the run: Run in background sends it to the activity bar, which offers Open to bring it back and Stop to end it. The outcome lists everything that did not change, grouped by why, and offers Retry only for what a stop left unsent."
         minHeight={440}
       >
         <Marker n={1} align="top">

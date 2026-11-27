@@ -41,6 +41,26 @@ describe('isOktaUrl', () => {
 describe('oktaAdminEntityUrl', () => {
   const origin = 'https://acme.okta.com';
 
+  it("opens an app's Assignments tab only from a validated origin, id and type key", () => {
+    const app = { type: 'app' as const, id: '0oaFAKE0000000000001', name: 'acme_crm' };
+    expect(oktaAdminEntityUrl(origin, { ...app, tab: 'assignments' })).toBe(
+      `${origin}/admin/app/acme_crm/instance/0oaFAKE0000000000001/#tab-assignments`,
+    );
+    // A malformed id, a type key carrying a path, or a non-Okta origin builds nothing.
+    expect(oktaAdminEntityUrl(origin, { ...app, id: '0oa1/../x', tab: 'assignments' })).toBeNull();
+    expect(
+      oktaAdminEntityUrl(origin, { ...app, id: ' 0oaFAKE0000000000001\n', tab: 'assignments' }),
+    ).toBeNull();
+    expect(
+      oktaAdminEntityUrl(origin, { ...app, id: '00gFAKE0000000000001', tab: 'assignments' }),
+    ).toBeNull();
+    expect(oktaAdminEntityUrl(origin, { ...app, name: 'a/../b', tab: 'assignments' })).toBeNull();
+    expect(
+      oktaAdminEntityUrl('https://okta.com.evil.example', { ...app, tab: 'assignments' }),
+    ).toBeNull();
+    expect(oktaAdminEntityUrl(`${origin}/admin`, { ...app, tab: 'assignments' })).toBeNull();
+  });
+
   it('builds the per-entity admin deep links', () => {
     expect(oktaAdminEntityUrl(origin, { type: 'group', id: '00g1' })).toBe(
       `${origin}/admin/group/00g1`,

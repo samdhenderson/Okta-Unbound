@@ -18,7 +18,7 @@ export { default as CopyableId } from './CopyableId';
 export { default as CopyIconButton } from './CopyIconButton';
 export { default as OpenInOktaLink } from './OpenInOktaLink';
 export { default as TextLink } from './TextLink';
-export { default as Modal } from './Modal';
+export { default as Modal, type GuardClose } from './Modal';
 export { default as Input } from './Input';
 export { default as Checkbox } from './Checkbox';
 export { default as Select } from './Select';
@@ -38,12 +38,17 @@ export { default as FilterToggle } from './FilterToggle';
 export { default as Eyebrow } from './Eyebrow';
 export { default as StableWidth } from './StableWidth';
 export { default as AlertMessage } from './AlertMessage';
+export { default as ReadFailureAlert } from './ReadFailureAlert';
 export { default as EmptyState } from './EmptyState';
 export { default as LoadingSpinner } from './LoadingSpinner';
 export { default as Skeleton } from './Skeleton';
 export { default as ListRow } from './ListRow';
 export { default as ListCountLine } from './ListCountLine';
 export { default as ListCountRow } from './ListCountRow';
+export { default as ListSelectionControls } from './ListSelectionControls';
+export { default as BulkTargetList } from './BulkTargetList';
+export { default as SelectModeScope } from './SelectModeScope';
+export { useSelectMode, useSelectModeScope } from './selectMode';
 export { default as ScrollableList } from './ScrollableList';
 export { default as SearchDropdown } from './SearchDropdown';
 export { default as Popover } from './Popover';
@@ -71,18 +76,35 @@ export type { TextLinkTone, TextLinkSize, TextLinkWeight } from './TextLink';
 export type { InputSize, InputComboboxProps } from './Input';
 export type { SpinnerSize } from './LoadingSpinner';
 export type { SkeletonVariant, SkeletonSize } from './Skeleton';
-export type { ListRowDensity, ListRowState, ListRowTone, ListRowAs, ListRowProps } from './ListRow';
+export type {
+  ListRowDensity,
+  ListRowState,
+  ListRowTone,
+  ListRowAs,
+  ListRowProps,
+  ListRowSelection,
+} from './ListRow';
 export type { AlertMessageData, AlertAction } from './AlertMessage';
+export type { ReadFailureAlertProps } from './ReadFailureAlert';
 export type { DetailSectionProps } from './DetailSection';
 export type { InsightCardProps } from './InsightCard';
 export type { SpreadBarProps, SpreadBarSegment } from './SpreadBar';
-export type { ActionBarProps, ActionDescriptor, ActionPriority, ActionRegister } from './ActionBar';
+export type {
+  ActionBarProps,
+  ActionDescriptor,
+  ActionPriority,
+  ActionRegister,
+  ActionSelectionBar,
+} from './ActionBar';
 export type { BadgeVariant, BadgeProps } from './Badge';
 export type { EntityLinkProps } from './EntityLink';
 export type { FilterToggleProps } from './FilterToggle';
 export type { EyebrowProps } from './Eyebrow';
 export type { ListCountLineProps } from './ListCountLine';
 export type { ListCountRowProps, ListCountRowSelection, SelectAllBoundary } from './ListCountRow';
+export type { ListSelectionControlsProps, ListShownSelection } from './ListSelectionControls';
+export type { SelectMode, SelectModeScopeValue } from './selectMode';
+export type { SelectModeScopeProps } from './SelectModeScope';
 export type {
   RuleExpressionTextProps,
   RuleExpressionTone,

@@ -17,8 +17,11 @@ const COPIED_RESET_MS = 1500;
 export interface UseCopyToClipboardResult {
   /** True for ~1.5 s after a successful copy; drives "Copied!" affordances. */
   copied: boolean;
-  /** Write `text` to the clipboard; failures are swallowed and leave `copied` false. */
-  copy: (text: string) => void;
+  /**
+   * Write `text` to the clipboard; failures are swallowed and leave `copied`
+   * false. Resolves `true` once the write landed, `false` when it was refused.
+   */
+  copy: (text: string) => Promise<boolean>;
 }
 
 /**
@@ -42,18 +45,22 @@ export function useCopyToClipboard(): UseCopyToClipboardResult {
     [],
   );
 
-  const copy = useCallback((text: string) => {
-    navigator.clipboard.writeText(text).then(
-      () => {
-        setCopied(true);
-        if (timerRef.current !== null) clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(() => setCopied(false), COPIED_RESET_MS);
-      },
-      () => {
-        // Clipboard can be blocked (permissions / insecure context); fail quietly.
-      },
-    );
-  }, []);
+  const copy = useCallback(
+    (text: string): Promise<boolean> =>
+      navigator.clipboard.writeText(text).then(
+        () => {
+          setCopied(true);
+          if (timerRef.current !== null) clearTimeout(timerRef.current);
+          timerRef.current = setTimeout(() => setCopied(false), COPIED_RESET_MS);
+          return true;
+        },
+        () => {
+          // Clipboard can be blocked (permissions / insecure context); fail quietly.
+          return false;
+        },
+      ),
+    [],
+  );
 
   return { copied, copy };
 }

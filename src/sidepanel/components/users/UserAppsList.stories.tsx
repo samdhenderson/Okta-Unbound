@@ -300,7 +300,7 @@ export const FilteredToUnknown: Story = {
 
 /**
  * Every row carries a checkbox, backed by the panel-wide selection basket. Select all
- * replaces the app partition with the currently filtered rows.
+ * shown adds the currently filtered rows to the app partition.
  */
 export const Selectable: Story = {
   play: async ({ canvasElement }) => {
@@ -312,7 +312,7 @@ export const Selectable: Story = {
     await expect(box).toBeChecked();
     await expect(canvas.getByText(/1 selected/)).toBeInTheDocument();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Select all' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Select all shown' }));
     await expect(canvas.getByRole('checkbox', { name: 'Select Slack' })).toBeChecked();
   },
 };

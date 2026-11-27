@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import QualificationSubjectStatus from './QualificationSubjectStatus';
 
 const meta = {
@@ -31,18 +31,53 @@ export const Loading: Story = {
 };
 
 export const UserNotFound: Story = {
-  args: { state: { status: 'failed', userId: '00uFAKEQUAL001', reason: 'user-not-found' } },
+  args: {
+    state: {
+      status: 'failed',
+      userId: '00uFAKEQUAL001',
+      reason: 'user-not-found',
+      failure: { code: 'not-found' },
+    },
+  },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/could not be loaded/)).toBeInTheDocument();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('The user did not load.')).toBeInTheDocument();
+    await expect(canvas.getByText('Okta has no record with this id.')).toBeInTheDocument();
+    // A 404 is the same answer twice: no Retry.
+    await expect(canvas.queryByRole('button', { name: 'Retry' })).toBeNull();
   },
 };
 
 export const GroupsFailed: Story = {
-  args: { state: { status: 'failed', userId: '00uFAKEQUAL001', reason: 'groups-failed' } },
+  args: {
+    state: {
+      status: 'failed',
+      userId: '00uFAKEQUAL001',
+      reason: 'groups-failed',
+      failure: { code: 'rate-limited' },
+    },
+    onRetry: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.onRetry).toHaveBeenCalledTimes(1);
+  },
 };
 
 export const NoTab: Story = {
-  args: { state: { status: 'failed', userId: '00uFAKEQUAL001', reason: 'no-tab' } },
+  args: {
+    state: {
+      status: 'failed',
+      userId: '00uFAKEQUAL001',
+      reason: 'no-tab',
+      failure: { code: 'no-tab' },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    // The shell states a missing tab once; the section adds nothing.
+    await expect(within(canvasElement).queryByRole('alert')).toBeNull();
+  },
 };
 
 /** Idle and loaded render nothing here — the report owns the loaded state. */

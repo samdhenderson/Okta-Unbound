@@ -54,14 +54,13 @@ describe('TAB_DEFS', () => {
 });
 
 describe('LAUNCHPAD_SECTIONS', () => {
-  it('lists every section but Selection, in registry order', () => {
-    // Named, not counted: Selection is the one section Go to leaves out, because
-    // the selection count in the panel top reaches it. A count would let a future
-    // section quietly drop out of Go to.
+  it('lists every section, Selection included, in registry order', () => {
+    // Selection joined Go to (ADR-0027): the selection count reaches it only
+    // while something is ticked, and Go to is how saved Collections are reached
+    // with nothing ticked. Compared whole, not counted, so a future section
+    // cannot quietly drop out of Go to.
     const sectionIds = TAB_DEFS.map((def) => def.id);
-    expect(LAUNCHPAD_SECTIONS.map((def) => def.id)).toEqual(
-      sectionIds.filter((id) => id !== 'selection'),
-    );
-    expect(sectionIds).toContain('selection');
+    expect(LAUNCHPAD_SECTIONS.map((def) => def.id)).toEqual(sectionIds);
+    expect(LAUNCHPAD_SECTIONS.map((def) => def.id)).toContain('selection');
   });
 });

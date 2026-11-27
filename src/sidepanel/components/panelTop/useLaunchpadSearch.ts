@@ -20,6 +20,7 @@ import {
   useJumpResolver,
   type JumpResult,
 } from '../../hooks/useJumpResolver';
+import type { ReadFailure } from '../../../shared/readFailure';
 import { useEntityNavigation } from '../../contexts/NavigationContext';
 import { useOrgEntityIndex } from '../../contexts/OrgEntityIndexContext';
 import { navigationTarget } from '../home/jumpDestinations';
@@ -65,8 +66,12 @@ export interface UseLaunchpadSearchResult {
   groups: LaunchpadResultGroup[];
   /** Where search stands. */
   status: LaunchpadSearchStatus;
-  /** The failure to show when `status` is `error`. */
+  /** What failed, when `status` is `error`: a fixed sentence, never an error's message. */
   error: string | null;
+  /** Why it failed, when `status` is `error`: the alert's reason line and its Retry gate. */
+  failure: ReadFailure | null;
+  /** Run the failed search or lookup again. */
+  retry: () => void;
   /** Sources that were refused or failed, named once the search settles; else empty. */
   sourceNotes: ReadonlyArray<SearchSourceNote>;
   /** Shortest name query the org search acts on. */
@@ -175,6 +180,8 @@ export function useLaunchpadSearch({
     groups,
     status,
     error: status === 'error' ? jump.error : null,
+    failure: status === 'error' ? jump.failure : null,
+    retry: jump.retry,
     sourceNotes: settledNotes,
     minChars: JUMP_SEARCH_MIN_CHARS,
     submitId,

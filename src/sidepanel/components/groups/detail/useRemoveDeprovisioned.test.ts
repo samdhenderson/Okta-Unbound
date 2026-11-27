@@ -1,157 +1,161 @@
 /**
  * @module sidepanel/components/groups/detail/useRemoveDeprovisioned.test
- * @description Tests for the group-detail rung's bulk-cleanup run state.
+ * @description Tests for the group-detail rung's bulk cleanup on the shared
+ * write flow.
  *
- * The removal itself belongs to `useOktaApi/groupCleanup` and has its own suite,
- * and is passed in here as a stub operation — the hook no longer mounts a client
- * of its own, it is handed the rung's one. Under test are this hook's three
- * jobs: the in-flight flag, the error captured off the rung's result channel,
- * and `onDone` running on the failure path too — that last is the roster
- * refresh, without which a half-failed run leaves members Okta has already
- * dropped on screen.
+ * Retargeted from the hook it replaced (an in-flight flag plus an error line
+ * read off the rung's result bus) case by case:
  *
- * The rung's channel carries every operation the shared client runs, so the
- * fourth job is the subscription window: results are this verb's error only
- * while this verb's run is in flight.
+ * - "calls the facade operation with the group id and clears the flag" → the
+ *   flow measures, confirms, runs the removal for this group, and settles.
+ * - "still refreshes the roster when the operation rejects, and says so" →
+ *   unchanged in substance: `onDone` runs and the error is stated.
+ * - "keeps the operation's error line, and ignores its non-error chatter" → a
+ *   refusal is a typed miss on the outcome; successes are not misses.
+ * - "ignores results reported while its own run is not in flight" → removed:
+ *   its subject, the result-bus subscription, no longer exists; the outcome is
+ *   the verb's own return value, so no other operation can be read as it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useRemoveDeprovisioned } from './useRemoveDeprovisioned';
-import type { OperationResult } from '../../../hooks/useOktaApi/types';
-import type { OperationResultListener } from '../../../hooks/useOperationResultBus';
+import { resetRunDock } from '../../selection/run/runDock';
+import { RUN_FAILURE_COPY } from '../../selection/run/useVerbRun';
+import { RemovalRefused } from '../../../hooks/useOktaApi/groupCleanup';
+import type { VerbApi } from '../../../selection/verbs/types';
+import type { OktaUser } from '../../../../shared/types';
 
-const removeDeprovisioned = vi.fn<(groupId: string) => Promise<void>>();
+const GROUP = { id: '00gFAKEgroup00001', name: 'Engineering - All' };
+const ACTOR = { kind: 'resolved' as const, email: 'admin@example.com' };
 
-/**
- * A stand-in for the rung's result bus, so a test can play a line back down the
- * channel the shared client reports on.
- */
-const listeners = new Set<OperationResultListener>();
-const subscribeToResults = (listener: OperationResultListener): (() => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-const emit = (result: OperationResult): void => {
-  for (const listener of [...listeners]) listener(result);
-};
+const user = (id: string): OktaUser =>
+  ({
+    id,
+    status: 'DEPROVISIONED',
+    profile: {
+      login: `${id}@example.com`,
+      email: `${id}@example.com`,
+      firstName: 'U',
+      lastName: id,
+    },
+  }) as OktaUser;
 
-const GROUP_ID = '00gFAKEgroup00001';
+const measureDeprovisioned = vi.fn();
+const removeDeprovisionedMembers = vi.fn();
 
 function mount(onDone: () => void = vi.fn()) {
-  return renderHook(() =>
-    useRemoveDeprovisioned({
-      groupId: GROUP_ID,
-      api: { removeDeprovisioned },
-      subscribeToResults,
-      onDone,
-    }),
-  );
+  const api = { measureDeprovisioned, removeDeprovisionedMembers } as unknown as VerbApi;
+  return renderHook(() => useRemoveDeprovisioned({ group: GROUP, api, onDone }));
 }
 
-describe('useRemoveDeprovisioned', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    listeners.clear();
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetRunDock();
+  measureDeprovisioned.mockResolvedValue({
+    kind: 'measured',
+    groupName: GROUP.name,
+    users: [user('00u1'), user('00u2'), user('00u3')],
+    actor: ACTOR,
   });
+});
 
-  it('calls the facade operation with the group id and clears the flag when it settles', async () => {
-    let release!: () => void;
-    removeDeprovisioned.mockReturnValue(
-      new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-    );
+describe('useRemoveDeprovisioned', () => {
+  it('measures, confirms, removes for this group, and refreshes the roster once', async () => {
+    removeDeprovisionedMembers.mockResolvedValue({
+      results: ['00u1', '00u2', '00u3'].map((id, index) => ({
+        item: user(id),
+        index,
+        status: 'fulfilled',
+        value: user(id),
+      })),
+      cancelled: false,
+      stoppedByError: false,
+    });
     const onDone = vi.fn();
     const { result } = mount(onDone);
 
-    expect(result.current.isRemoving).toBe(false);
+    act(() => result.current.start());
+    await waitFor(() => expect(result.current.run.stage).toBe('confirm'));
+    // The confirm quotes what the measurement counted.
+    expect(result.current.run.preflight?.cost).toEqual({ requests: 3, writes: 3 });
+    expect(removeDeprovisionedMembers).not.toHaveBeenCalled();
 
-    act(() => result.current.run());
-    expect(removeDeprovisioned).toHaveBeenCalledWith(GROUP_ID);
-    expect(result.current.isRemoving).toBe(true);
-    expect(onDone).not.toHaveBeenCalled();
+    act(() => result.current.run.confirm());
+    await waitFor(() => expect(result.current.run.stage).toBe('results'));
 
-    await act(async () => {
-      release();
-    });
-
-    expect(result.current.isRemoving).toBe(false);
+    expect(removeDeprovisionedMembers.mock.calls[0]?.[0]).toBe(GROUP.id);
+    expect(result.current.run.outcome?.status).toBe('done');
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  /*
-    A rejection has to be caught, not merely `void`-ed: `.finally()` re-raises,
-    so leaving it uncaught is an unhandled rejection in the panel. And since a
-    throw never reached the result channel, the confirm modal would otherwise
-    show no reason at all — hence the fallback line.
-  */
   it('still refreshes the roster when the operation rejects, and says so', async () => {
-    removeDeprovisioned.mockRejectedValue(new Error('network died'));
+    removeDeprovisionedMembers.mockRejectedValue(new Error('network died'));
     const onDone = vi.fn();
     const { result } = mount(onDone);
 
-    act(() => result.current.run());
+    act(() => result.current.start());
+    await waitFor(() => expect(result.current.run.stage).toBe('confirm'));
+    act(() => result.current.run.confirm());
+    await waitFor(() => expect(result.current.run.stage).toBe('results'));
 
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    expect(result.current.isRemoving).toBe(false);
-    expect(result.current.error).toMatch(/Removal failed/);
+    // A fixed sentence for the stage, never the thrown text.
+    expect(result.current.run.error).toBe(RUN_FAILURE_COPY.running);
+    expect(result.current.run.failedAt).toBe('running');
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the operation's error line, and ignores its non-error chatter", async () => {
-    let release!: () => void;
-    removeDeprovisioned.mockReturnValue(
-      new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-    );
+  it('lists a 403 by reason, the members after it as not sent, and offers no retry', async () => {
+    removeDeprovisionedMembers.mockResolvedValue({
+      results: [
+        { item: user('00u1'), index: 0, status: 'fulfilled', value: user('00u1') },
+        {
+          item: user('00u2'),
+          index: 1,
+          status: 'rejected',
+          error: new RemovalRefused({ success: false, status: 403, error: 'Forbidden' }),
+        },
+        { item: user('00u3'), index: 2, status: 'skipped' },
+      ],
+      cancelled: false,
+      stoppedByError: true,
+    });
     const { result } = mount();
 
-    act(() => result.current.run());
+    act(() => result.current.start());
+    await waitFor(() => expect(result.current.run.stage).toBe('confirm'));
+    act(() => result.current.run.confirm());
+    await waitFor(() => expect(result.current.run.stage).toBe('results'));
 
-    act(() => {
-      emit({ message: 'Found 3 deprovisioned users', type: 'warning' });
-      emit({ message: 'Removed: ada@example.com', type: 'success' });
-    });
-    expect(result.current.error).toBeNull();
-
-    act(() => {
-      emit({ message: '403 Forbidden: grace@example.com', type: 'error' });
-    });
-    expect(result.current.error).toBe('403 Forbidden: grace@example.com');
-
-    await act(async () => {
-      release();
-    });
-
-    // A fresh run starts from a clean slate rather than showing the last one's failure.
-    await act(async () => {
-      result.current.run();
-    });
-    expect(result.current.error).toBeNull();
+    const outcome = result.current.run.outcome;
+    expect(outcome?.summary).toBe('Removed 1 of 3. Stopped at a 403, so 1 was not sent.');
+    expect(outcome?.misses?.map((miss) => [miss.subject.id, miss.reason])).toEqual([
+      ['00u2', 'forbidden'],
+      ['00u3', 'halted'],
+    ]);
+    // Past a permissions wall a retry hits the same wall.
+    expect(outcome?.retryNotSent).toBeUndefined();
+    expect(outcome?.detail?.rows).toHaveLength(3);
   });
 
-  /*
-    The rung has one client, so this channel also carries the bulk profile
-    verb's failures, the membership proof's, and the comparison's. Listening
-    outside its own run would let one of those be reported as "the removal
-    failed" — which the private client this hook used to mount made impossible.
-  */
-  it('ignores results reported while its own run is not in flight', async () => {
-    removeDeprovisioned.mockResolvedValue(undefined);
+  it('refuses an app group at the confirm, offering nothing to run', async () => {
+    measureDeprovisioned.mockResolvedValue({ kind: 'app-group', groupName: 'Salesforce Users' });
     const { result } = mount();
 
-    act(() => {
-      emit({ message: 'A different operation failed', type: 'error' });
-    });
-    expect(result.current.error).toBeNull();
+    act(() => result.current.start());
+    await waitFor(() => expect(result.current.run.stage).toBe('confirm'));
 
-    await act(async () => {
-      result.current.run();
-    });
+    expect(result.current.run.preflight?.refusal?.code).toBe('not-allowed');
+    expect(result.current.run.preflight?.items).toBe(0);
+  });
 
-    act(() => {
-      emit({ message: 'A later, unrelated failure', type: 'error' });
-    });
-    expect(result.current.error).toBeNull();
+  it('blocks the write and offers a retry when the measurement fails', async () => {
+    measureDeprovisioned.mockRejectedValueOnce(new Error('Failed to fetch group members'));
+    const { result } = mount();
+
+    act(() => result.current.start());
+    await waitFor(() => expect(result.current.run.failedAt).toBe('measuring'));
+    act(() => result.current.run.retry());
+    await waitFor(() => expect(result.current.run.stage).toBe('confirm'));
+    expect(removeDeprovisionedMembers).not.toHaveBeenCalled();
   });
 });

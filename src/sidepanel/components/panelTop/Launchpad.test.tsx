@@ -14,7 +14,8 @@ vi.mock('../../theme/motion', () => ({
 }));
 vi.mock('../../hooks/useReducedMotion', () => ({ useReducedMotion: () => motion.reduced }));
 
-const SECTIONS = TAB_DEFS.filter((def) => def.id !== 'selection');
+// Go to lists every section, Selection included (ADR-0027).
+const SECTIONS = TAB_DEFS;
 
 const resultGroups: LaunchpadResultGroup[] = [
   {

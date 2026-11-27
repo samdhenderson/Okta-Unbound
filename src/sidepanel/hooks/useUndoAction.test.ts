@@ -22,6 +22,7 @@
  * The Okta API is mocked at the `useOktaApi` facade, and the undo manager is mocked
  * so history writes are observable without storage.
  */
+import { NOT_UNDOABLE_TEXT, NOT_UNDOABLE_TYPE } from '../../shared/reversibility';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useUndoAction, type UndoOutcome } from './useUndoAction';
@@ -296,9 +297,19 @@ describe('undoability — only profile writes and rule-target edits have an undo
 
     const verdict = result.current.undoability(action);
     expect(verdict.undoable).toBe(false);
-    expect(verdict.undoable === false && verdict.reason.length).toBeGreaterThan(20);
+    // Retargeted to the reason code: the type's own code, with a full sentence behind it.
+    expect(verdict.undoable === false && verdict.code).toBe(
+      NOT_UNDOABLE_TYPE[type as keyof typeof NOT_UNDOABLE_TYPE],
+    );
+    expect(
+      verdict.undoable === false && NOT_UNDOABLE_TEXT[verdict.code].long.length,
+    ).toBeGreaterThan(20);
 
-    expect(await runUndo(action)).toEqual({ kind: 'not-undoable', reason: expect.any(String) });
+    expect(await runUndo(action)).toEqual({
+      kind: 'not-undoable',
+      code: NOT_UNDOABLE_TYPE[type as keyof typeof NOT_UNDOABLE_TYPE],
+      reason: expect.any(String),
+    });
     expect(api.getUserRaw).not.toHaveBeenCalled();
     expect(api.updateUserProfile).not.toHaveBeenCalled();
   });
@@ -310,6 +321,7 @@ describe('undoability — only profile writes and rule-target edits have an undo
     expect(result.current.undoability(action).undoable).toBe(false);
     expect(await runUndo(action)).toEqual({
       kind: 'not-undoable',
+      code: 'outcome-unknown',
       reason: expect.stringContaining('never confirmed'),
     });
     expect(api.updateUserProfile).not.toHaveBeenCalled();
@@ -325,7 +337,7 @@ describe('undoability — only profile writes and rule-target edits have an undo
     const verdict = renderUndo().current.undoability(action);
 
     expect(verdict.undoable).toBe(false);
-    expect(verdict.undoable === false && verdict.reason).toContain('nothing to restore');
+    expect(verdict.undoable === false && verdict.code).toBe('nothing-captured');
   });
 
   it('counts restorable against total for a mixed entry', () => {
@@ -496,12 +508,16 @@ describe('the restoring write', () => {
 
   it('does not mark the original undone when Okta rejects the write', async () => {
     api.getUserRaw.mockResolvedValue(liveUser({ department: 'Engineering' }));
-    api.updateUserProfile.mockResolvedValue({ kind: 'failed', error: 'Okta said no' });
+    api.updateUserProfile.mockResolvedValue({ kind: 'failed', error: 'Okta said no', status: 400 });
     const action = profileAction([captured('department', 'Platform', 'Engineering')]);
 
     const outcome = await runUndo(action);
 
-    expect(outcome).toEqual({ kind: 'failed', error: 'Okta said no' });
+    // Retargeted (Recovery PR): the reason is the status's code, never Okta's text.
+    expect(outcome).toEqual({
+      kind: 'failed',
+      error: 'Okta rejected the previous values. Okta refused the request (400).',
+    });
     expect(mockedMark).not.toHaveBeenCalled();
     expect(mockedLog).not.toHaveBeenCalled();
   });
@@ -648,7 +664,7 @@ describe('every ActionType is accounted for', () => {
     const verdict = renderUndo().current.undoability(action);
 
     expect(verdict.undoable).toBe(undoable.includes(type as ActionType));
-    if (!verdict.undoable) expect(verdict.reason.length).toBeGreaterThan(20);
+    if (!verdict.undoable) expect(NOT_UNDOABLE_TEXT[verdict.code].long.length).toBeGreaterThan(20);
   });
 });
 
@@ -787,7 +803,7 @@ describe('undoing a bulk profile run', () => {
     const verdict = renderUndo().current.undoability(action);
 
     expect(verdict.undoable).toBe(false);
-    expect(verdict.undoable === false && verdict.reason).toContain('no single value');
+    expect(verdict.undoable === false && verdict.code).toBe('restore-has-no-undo');
     expect(await runUndo(action)).toMatchObject({ kind: 'not-undoable' });
     expect(api.getUserRaw).not.toHaveBeenCalled();
   });
@@ -944,14 +960,39 @@ describe('undoing a rule-target edit', () => {
   });
 
   it('never marks the original undone when Okta rejects the save', async () => {
-    api.updateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Invalid group' });
+    api.updateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Invalid group', status: 400 });
 
     const outcome = await runUndo(ruleAction());
 
     expect(outcome.kind).toBe('failed');
-    expect(outcome.kind === 'failed' && outcome.error).toContain('Invalid group');
+    // Retargeted (Recovery PR): the status's reason, never Okta's text.
+    expect(outcome.kind === 'failed' && outcome.error).toContain('Okta refused the request (400).');
+    expect(outcome.kind === 'failed' && outcome.error).not.toContain('Invalid group');
     expect(mockedLogAction).not.toHaveBeenCalled();
     expect(mockedMark).not.toHaveBeenCalled();
+  });
+
+  it('only ever shows fixed copy on a failed undo — Okta text in any step never reaches `error`', async () => {
+    // `describeTargetUndo` renders `outcome.error` as the summary, so this is the
+    // boundary: every failing step carries a sentinel that must not come out.
+    const sentinel = 'OKTA-RAW-TEXT-SENTINEL';
+    const failures: Array<() => void> = [
+      () => api.updateGroupRule.mockResolvedValue({ kind: 'failed', error: sentinel, status: 400 }),
+      () => api.updateGroupRule.mockResolvedValue({ kind: 'unknown', error: sentinel }),
+      () =>
+        api.deactivateGroupRule.mockResolvedValue({ kind: 'failed', error: sentinel, status: 403 }),
+      () => api.deactivateGroupRule.mockResolvedValue({ kind: 'unknown', error: sentinel }),
+    ];
+    for (const arrange of failures) {
+      api.getRawGroupRule.mockResolvedValue(
+        liveRule(['00gFAKE1', '00gFAKE2'], { status: 'ACTIVE' }),
+      );
+      arrange();
+      const outcome = await runUndo(ruleAction());
+      expect(outcome.kind).toBe('failed');
+      expect(outcome.kind === 'failed' && outcome.error).not.toContain(sentinel);
+      vi.clearAllMocks();
+    }
   });
 });
 
@@ -1115,11 +1156,17 @@ describe('undoing a rule-condition edit', () => {
   });
 
   it('never marks the original undone when Okta rejects the save', async () => {
-    api.updateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Invalid expression' });
+    api.updateGroupRule.mockResolvedValue({
+      kind: 'failed',
+      error: 'Invalid expression',
+      status: 400,
+    });
 
     const outcome = await runUndo(conditionAction());
 
-    expect(outcome.kind === 'failed' && outcome.error).toContain('Invalid expression');
+    // Retargeted (Recovery PR): the status's reason, never Okta's text.
+    expect(outcome.kind === 'failed' && outcome.error).toContain('Okta refused the request (400).');
+    expect(outcome.kind === 'failed' && outcome.error).not.toContain('Invalid expression');
     expect(calls).toEqual(['pause', 'resume']);
     expect(mockedMark).not.toHaveBeenCalled();
   });

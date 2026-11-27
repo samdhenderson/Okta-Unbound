@@ -115,7 +115,7 @@ export const ForwardScenes: Story = {
     await expect(
       canvas.getByRole('heading', { level: 3, name: 'Check Rules' }),
     ).toBeInTheDocument();
-    await expect(canvas.getAllByRole('heading', { level: 4, name: /^Against rule:/ })).toHaveLength(
+    await expect(canvas.getAllByRole('heading', { level: 4, name: /^Check rule:/ })).toHaveLength(
       2,
     );
     // The pane opens read-only, the way the rung opens it, and its strip states

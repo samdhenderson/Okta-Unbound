@@ -6,6 +6,13 @@
  * panel, focus restoration on close, and Escape / overlay-click to dismiss. See
  * docs/ux-guidelines.md.
  *
+ * **A guarded close.** A dialog holding something that cannot be recovered once
+ * it closes — a one-time password Okta shows once — passes {@link GuardClose}.
+ * While its `active` is true, the first Escape, overlay click, × or guarded
+ * footer press does not close: it asks, in the dialog, with two labelled verbs.
+ * A second Escape (or overlay click) closes, so the dialog is still closable by
+ * keyboard — a guarded Escape, never a trapped one.
+ *
  * Closing is animated: the panel is held in the DOM for one exit animation after
  * `isOpen` flips false, but is `aria-hidden` + `inert` for that whole window, so
  * nothing on a modal on its way out can be queried, focused, or clicked.
@@ -19,8 +26,24 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../shared/Icon';
+import Button from './Button';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useFocusReturn } from './useFocusReturn';
+
+/**
+ * A question put before a close discards something the reader cannot get back.
+ * See the module doc.
+ */
+export interface GuardClose {
+  /** Whether a close now would discard it. `false` closes at once, as usual. */
+  active: boolean;
+  /** The question, naming what is lost and how to get it again. */
+  message: string;
+  /** The control that returns to the dialog — named for what it returns to. */
+  keepLabel: string;
+  /** The control that closes anyway — named for what it gives up. */
+  discardLabel: string;
+}
 
 interface ModalProps {
   /**
@@ -35,8 +58,14 @@ interface ModalProps {
   title: string;
   /** Body content. */
   children: React.ReactNode;
-  /** Optional footer node (typically action buttons), shown in a styled footer bar. */
-  footer?: React.ReactNode;
+  /**
+   * Optional footer (typically action buttons), shown in a styled footer bar. A
+   * function receives the dialog's own close request, so a footer control can
+   * route through {@link ModalProps.guardClose} the way Escape does.
+   */
+  footer?: React.ReactNode | ((requestClose: () => void) => React.ReactNode);
+  /** Ask before a close that would discard something. See {@link GuardClose}. */
+  guardClose?: GuardClose;
   /** Max-width preset for the panel. Defaults to `md`. */
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
@@ -90,8 +119,18 @@ const EXIT_MS = 140;
  * </Modal>
  * ```
  */
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer, size = 'md' }) => {
+const Modal: React.FC<ModalProps> = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+  footer,
+  size = 'md',
+  guardClose,
+}) => {
   const panelRef = useRef<HTMLDivElement>(null);
+  const guardRef = useRef<HTMLDivElement>(null);
+  const [guarding, setGuarding] = useState(false);
   const titleId = useId();
   const reduced = useReducedMotion();
 
@@ -107,6 +146,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
 
   if (prevOpen !== isOpen) {
     setPrevOpen(isOpen);
+    setGuarding(false);
     if (isOpen) {
       // Re-opening mid-exit is a legal transition: cancel the hold.
       setPresent(true);
@@ -143,10 +183,29 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
 
   // A modal on its way out must not be re-closable — a second Escape or overlay
   // click during the exit would fire `onClose` again on an already-closed modal.
+  //
+  // A guarded close asks first; a close requested while the question is up
+  // closes — so a second Escape still gets the reader out.
+  const guardActive = guardClose?.active === true;
   const requestClose = useCallback(() => {
     if (closing) return;
+    if (guardActive && !guarding) {
+      setGuarding(true);
+      return;
+    }
+    setGuarding(false);
     onClose();
-  }, [closing, onClose]);
+  }, [closing, onClose, guardActive, guarding]);
+
+  // The question takes focus, on its keep control, so Enter returns rather than
+  // discards.
+  useEffect(() => {
+    if (guarding) guardRef.current?.querySelector<HTMLElement>('button:last-of-type')?.focus();
+  }, [guarding]);
+
+  // Nothing left to lose — a copy landed while the question was up — so the
+  // question goes with it.
+  if (guarding && !guardActive) setGuarding(false);
 
   // Remember the trigger, autofocus into the modal, and restore focus on close.
   // Keyed on `isOpen`, not `present`: focus returns to the trigger the instant the
@@ -229,12 +288,36 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer,
           </button>
         </div>
 
-        <div className="px-6 py-4 flex-1 min-h-0 overflow-y-auto scrollable-list">{children}</div>
+        <div className="px-6 py-4 flex-1 min-h-0 overflow-y-auto scrollable-list">
+          {children}
+          {guarding && guardClose && (
+            <p
+              role="alert"
+              className="mt-(--sp-field) rounded-md border border-warning-light bg-warning-light px-3 py-2 text-sm text-warning-text"
+            >
+              {guardClose.message}
+            </p>
+          )}
+        </div>
 
-        {footer && (
-          <div className="flex items-center justify-end gap-3 px-6 py-4 bg-neutral-50 rounded-b-md border-t border-neutral-200 shrink-0">
-            {footer}
+        {guarding && guardClose ? (
+          <div
+            ref={guardRef}
+            className="flex flex-wrap items-center justify-end gap-3 px-6 py-4 bg-neutral-50 rounded-b-md border-t border-neutral-200 shrink-0"
+          >
+            <Button variant="secondary" size="sm" onClick={requestClose}>
+              {guardClose.discardLabel}
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setGuarding(false)}>
+              {guardClose.keepLabel}
+            </Button>
           </div>
+        ) : (
+          footer && (
+            <div className="flex items-center justify-end gap-3 px-6 py-4 bg-neutral-50 rounded-b-md border-t border-neutral-200 shrink-0">
+              {typeof footer === 'function' ? footer(requestClose) : footer}
+            </div>
+          )
         )}
       </div>
     </div>

@@ -15,6 +15,8 @@
  */
 import React, { useRef } from 'react';
 import AlertMessage from './AlertMessage';
+import ReadFailureAlert from './ReadFailureAlert';
+import type { ReadFailure } from '../../../shared/readFailure';
 import Input from './Input';
 import IconButton from './IconButton';
 import LoadingSpinner from './LoadingSpinner';
@@ -64,6 +66,14 @@ interface SearchDropdownProps<T> {
    * save) is the caller's to render — this slot describes the type-ahead only.
    */
   error?: string | null;
+  /**
+   * Why the search failed, as a reason code. Rendered through `ReadFailureAlert`
+   * (what failed, why, and Retry when retrying can help) and preferred over
+   * `error`, whose text a caller may have taken from Okta.
+   */
+  failure?: ReadFailure | null;
+  /** Re-runs the search; offered as Retry for a retryable {@link failure}. */
+  onRetry?: () => void;
 }
 
 /**
@@ -116,6 +126,8 @@ function SearchDropdown<T>({
   ariaLabel,
   hint,
   error,
+  failure,
+  onRetry,
 }: SearchDropdownProps<T>) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -168,7 +180,15 @@ function SearchDropdown<T>({
         trailingInteractive={!isSearching && !!query && !!onClear}
       />
 
-      {error && <AlertMessage message={{ text: error, type: 'danger' }} />}
+      {failure ? (
+        <ReadFailureAlert
+          subject="The search did not finish."
+          failure={failure}
+          onRetry={onRetry}
+        />
+      ) : (
+        error && <AlertMessage message={{ text: error, type: 'danger' }} />
+      )}
 
       {/* Results, in flow. The panel keeps its own bounded height and scroller so a
           200-hit search cannot outgrow its host. */}

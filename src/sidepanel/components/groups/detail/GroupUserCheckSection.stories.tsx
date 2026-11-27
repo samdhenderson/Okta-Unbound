@@ -82,7 +82,12 @@ export const Verdict: Story = {
 
 export const Failed: Story = {
   args: {
-    subject: { status: 'failed', userId: user.id, reason: 'user-not-found' },
+    subject: {
+      status: 'failed',
+      userId: user.id,
+      reason: 'user-not-found',
+      failure: { code: 'forbidden' },
+    },
     check: { kind: 'none' },
   },
 };

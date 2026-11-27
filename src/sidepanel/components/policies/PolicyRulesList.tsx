@@ -2,7 +2,7 @@
  * @module sidepanel/components/policies/PolicyRulesList
  * @description Read-only list of one auth policy's rules, plus its own load states.
  *
- * Rendered inside an expanded {@link PolicyCard}. Shows a compact row per rule —
+ * Rendered as the body of a policy's rung, {@link PolicyDetailView}. Shows a compact row per rule —
  * evaluation priority, name, status and a system badge — and owns the small
  * per-policy loading / error / empty states so the surrounding card stays simple.
  *
@@ -12,7 +12,8 @@
  * end-user-controlled Okta data, rendered as text through React's escaping.
  */
 import React from 'react';
-import { ListRow } from '../shared';
+import { ListRow, ReadFailureAlert } from '../shared';
+import type { ReadFailure } from '../../../shared/readFailure';
 import {
   extractPolicyRuleCustomExpression,
   type AccessPolicyKind,
@@ -20,7 +21,6 @@ import {
 import PolicyRuleExpression from './PolicyRuleExpression';
 import type { CustomExpressionSchema } from './customExpressionTypes';
 import LoadingSpinner from '../shared/LoadingSpinner';
-import AlertMessage from '../shared/AlertMessage';
 import type { OktaPolicyRule } from '../../../shared/schemas/okta';
 import { policyStatusClasses, policyStatusLabel } from './policyStatus';
 
@@ -29,8 +29,10 @@ interface PolicyRulesListProps {
   rules: OktaPolicyRule[] | null;
   /** Whether the rules fetch is in flight with nothing yet to show. */
   isLoading: boolean;
-  /** Message from a failed rules fetch, or `null`. */
-  error: string | null;
+  /** Why the rules fetch failed, or `null`. */
+  failure: ReadFailure | null;
+  /** Re-reads the rules; offered as Retry when the failure is retryable. */
+  onRetry?: () => void;
   /** The profile schema the rules' custom expressions read by, once loaded. */
   expressionSchema?: CustomExpressionSchema;
   /** The policy's kind, which decides how its rules' custom expressions read. */
@@ -41,7 +43,8 @@ interface PolicyRulesListProps {
 const PolicyRulesList: React.FC<PolicyRulesListProps> = ({
   rules,
   isLoading,
-  error,
+  failure,
+  onRetry,
   expressionSchema,
   policyKind,
 }) => {
@@ -49,8 +52,14 @@ const PolicyRulesList: React.FC<PolicyRulesListProps> = ({
     return <LoadingSpinner size="sm" message="Loading rules…" centered />;
   }
 
-  if (error) {
-    return <AlertMessage message={{ text: `Could not load rules: ${error}`, type: 'danger' }} />;
+  if (failure) {
+    return (
+      <ReadFailureAlert
+        subject="This policy’s rules did not load."
+        failure={failure}
+        onRetry={onRetry}
+      />
+    );
   }
 
   if (!rules || rules.length === 0) {
@@ -76,11 +85,13 @@ const PolicyRulesList: React.FC<PolicyRulesListProps> = ({
                 System
               </span>
             )}
-            <span
-              className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold ${policyStatusClasses(rule.status)}`}
-            >
-              {policyStatusLabel(rule.status)}
-            </span>
+            {policyStatusLabel(rule.status) && (
+              <span
+                className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold ${policyStatusClasses(rule.status)}`}
+              >
+                {policyStatusLabel(rule.status)}
+              </span>
+            )}
           </div>
           <div className="empty:hidden mt-2">
             <PolicyRuleExpression

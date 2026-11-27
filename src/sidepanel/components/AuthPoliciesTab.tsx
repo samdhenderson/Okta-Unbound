@@ -6,6 +6,12 @@
  * cache-first load, this component owns the shell state (search text, the error
  * banner, the one-shot load on arrival) and composes {@link PoliciesListPanel}.
  *
+ * **Sub-navigation.** A row opens the policy's rung ({@link PolicyDetailView}) on a
+ * {@link sidepanel/hooks/useViewStack.useViewStack} stack, as Groups and Rules do
+ * (ADR-0024): the list is hidden, never unmounted, so its search and ticks survive
+ * the round trip, and the one `PageHeader` states the policy from
+ * {@link policyIdentity}. A deep link pushes the same rung.
+ *
  * **Read-only by design.** This tab renders no activate/deactivate or any other
  * mutation affordance, and the underlying `useOktaApi` policy operations are reads
  * only. Policy names and descriptions are end-user-controlled Okta data, rendered
@@ -22,9 +28,15 @@
  * selection verb.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PolicyDetailView from './policies/PolicyDetailView';
+import { policyIdentity } from './policies/policyIdentity';
+import { useViewStack } from '../hooks/useViewStack';
+import type { OktaPolicyListItem } from '../../shared/schemas/okta';
 import PageHeader from './shared/PageHeader';
 import Input from './shared/Input';
 import AlertMessage from './shared/AlertMessage';
+import ReadFailureAlert from './shared/ReadFailureAlert';
+import type { ReadFailure } from '../../shared/readFailure';
 import PoliciesListPanel from './policies/PoliciesListPanel';
 import PoliciesListActionBar from './policies/PoliciesListActionBar';
 import Icon from './shared/Icon';
@@ -33,6 +45,7 @@ import type { OperationResult } from '../hooks/useOktaApi/types';
 import { useOwedLoad } from '../hooks/useOwedLoad';
 import { usePoliciesData } from '../hooks/usePoliciesData';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
+import { useReloadAfterSignIn } from '../hooks/useReloadAfterSignIn';
 import { useRungSelection } from '../selection/useRungSelection';
 import { filterPolicies } from './policies/policyFilters';
 import {
@@ -59,18 +72,24 @@ interface AuthPoliciesTabProps {
    */
   isActive?: boolean;
   /**
-   * A single policy to arrive at, deep-linked from elsewhere in the panel. This tab
-   * has no detail rung, so arriving at a policy means arriving with the list filtered
-   * to it. Applied once, then cleared via {@link onPolicySelected}.
+   * A single policy to arrive at, deep-linked from elsewhere in the panel: its rung
+   * is pushed once the list has loaded. Applied once, then cleared via
+   * {@link onPolicySelected}.
    */
   selectedPolicyId?: string | null;
   /** Invoked once {@link selectedPolicyId} has been applied. */
   onPolicySelected?: () => void;
 }
 
+/** Breadcrumb label for a policy pushed onto the view stack. */
+const policyCrumbLabel = (policy: OktaPolicyListItem): string => policyName(policy);
+
+/** Stable breadcrumb key for a policy pushed onto the view stack. */
+const policyCrumbKey = (policy: OktaPolicyListItem): string => policy.id;
+
 /**
- * Renders the Auth Policies tab: the app authentication policy list with search
- * and lazily expandable per-policy rules.
+ * Renders the Auth Policies tab: the app authentication policy list with search,
+ * and each policy's rung with its rules.
  */
 const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   targetTabId,
@@ -85,6 +104,8 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   // Single error channel; '' clears it. Stable so useOktaApi keeps its memoized
   // identities (an unstable callback would defeat the facade's memoization).
   const handleError = useCallback((message: string) => setError(message || null), []);
+  // Dismissing hides this failure only; the next failed load is a new object and shows.
+  const [dismissedFailure, setDismissedFailure] = useState<ReadFailure | null>(null);
 
   // Must be stable: useOktaApi memoizes its operations on this callback's identity.
   const handleResult = useCallback(({ message, type }: OperationResult) => {
@@ -92,11 +113,12 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   }, []);
 
   const api = useOktaApi({ targetTabId: targetTabId ?? null, onResult: handleResult });
-  const { policies, readState, isLoading, lastFetchTime, loadPolicies } = usePoliciesData({
-    targetTabId,
-    oktaOrigin,
-    onError: handleError,
-  });
+  const { policies, readState, isLoading, lastFetchTime, loadPolicies, loadFailure } =
+    usePoliciesData({
+      targetTabId,
+      oktaOrigin,
+      onError: handleError,
+    });
 
   // Load once per connected tab on arrival. Gated on visibility: the tab stays
   // mounted once visited and the auto-load re-arms on every new `targetTabId`, so
@@ -113,7 +135,7 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   // Resolution runs against `policies`, the full loaded list, never
   // `filteredPolicies` — a pick must survive a search change.
   const selection = useRungSelection('policy', policies, policyName);
-  const { replaceSelection } = selection;
+  const { selectShown, deselectShown } = selection;
 
   /*
     Evidence, not arithmetic: the basket spans screens, so a partition the same
@@ -123,22 +145,47 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   const allFilteredSelected =
     filteredPolicies.length > 0 &&
     filteredPolicies.every((policy) => selection.selectedIds.has(policy.id));
+  const anyShownSelected = filteredPolicies.some((policy) => selection.selectedIds.has(policy.id));
 
-  const handleSelectAll = useCallback(() => {
+  const handleSelectShown = useCallback(() => {
     // The basket refuses an over-cap batch rather than truncating it, so the
     // count can never quietly under-report what was banked.
-    const outcome = replaceSelection(filteredPolicies.map((policy) => policy.id));
+    const outcome = selectShown(filteredPolicies.map((policy) => policy.id));
     if (outcome.refused > 0) {
       setError(
         `Selecting ${outcome.refused} policies would take the selection past its limit, so nothing changed. Narrow the search and try again.`,
       );
     }
-  }, [replaceSelection, filteredPolicies]);
+  }, [selectShown, filteredPolicies]);
 
-  // Arriving at one policy: filter the list down to it, keyed on the policy's name
-  // rather than its id so the reader can widen the filter by pressing backspace.
-  // Waits for a non-empty list before consuming: a jump into a cold tab arrives
-  // before the policies do, and consuming against an empty list drops the request.
+  const handleDeselectShown = useCallback(() => {
+    deselectShown(filteredPolicies.map((policy) => policy.id));
+  }, [deselectShown, filteredPolicies]);
+
+  const detailViewRef = useRef<HTMLDivElement>(null);
+  const nav = useViewStack<OktaPolicyListItem>({
+    rootLabel: 'Policies',
+    getLabel: policyCrumbLabel,
+    getKey: policyCrumbKey,
+    viewRef: detailViewRef,
+  });
+  const { push: pushView, reset: resetView } = nav;
+  // Re-resolved against the live list, so a refresh while drilled in updates the rung.
+  const pushed = nav.currentEntry;
+  const detailPolicy = pushed ? (policies.find((p) => p.id === pushed.id) ?? pushed) : undefined;
+  const identity = detailPolicy ? policyIdentity(detailPolicy) : undefined;
+
+  const handleOpen = useCallback(
+    (policyId: string) => {
+      const policy = policies.find((p) => p.id === policyId);
+      if (policy) pushView(policy);
+    },
+    [policies, pushView],
+  );
+
+  // Arriving at one policy: push its rung. Waits for a non-empty list before
+  // consuming: a jump into a cold tab arrives before the policies do, and consuming
+  // against an empty list drops the request.
   const selectedPolicyHandledRef = useRef<string | null>(null);
   useEffect(() => {
     if (!selectedPolicyId) {
@@ -149,11 +196,13 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
     if (policies.length === 0) return;
     selectedPolicyHandledRef.current = selectedPolicyId;
     const match = policies.find((policy) => policy.id === selectedPolicyId);
-    // An unmatched id leaves the list as it is rather than filtering it to empty:
-    // showing nothing is a claim this tab cannot support.
-    if (match?.name) setSearchQuery(match.name);
+    // An unmatched id leaves the list as it is: there is no rung to open.
+    if (match) {
+      resetView();
+      pushView(match);
+    }
     onPolicySelected?.();
-  }, [selectedPolicyId, policies, onPolicySelected]);
+  }, [selectedPolicyId, policies, onPolicySelected, pushView, resetView]);
 
   const hasPolicies = policies.length > 0;
   const lastUpdatedLabel = lastFetchTime ? getRelativeTime(lastFetchTime) : null;
@@ -166,6 +215,7 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   // state, and the empty state below keeps its own initial-load prompt. Gated on
   // `isActive` like every other fetch here.
   useRefreshSubject('the auth policies list', handleLoad, isActive);
+  useReloadAfterSignIn(loadFailure, handleLoad, isActive);
 
   // The profile schema a rule's custom expression reads by (`x.contains(y)` is
   // text or list by the attribute's type) — fetched only once one is on screen.
@@ -177,59 +227,105 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
       <PageHeader
-        title="Auth Policies"
-        subtitle="Browse the app authentication (sign-on) policies that govern how users authenticate into apps"
+        title={identity ? identity.name : 'Auth Policies'}
+        subtitle={
+          identity
+            ? undefined
+            : 'Browse the app authentication (sign-on) policies that govern how users authenticate into apps'
+        }
+        onBack={detailPolicy ? nav.pop : undefined}
+        sticky={isActive}
         tabId="policies"
         isActive={isActive}
+        descriptor={identity}
+        trail={detailPolicy ? nav.trail : undefined}
       />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
-        {error && (
-          <AlertMessage
-            message={{ text: error, type: 'danger' }}
-            onDismiss={() => setError(null)}
-          />
-        )}
+        <CustomExpressionSchemaContext.Provider value={expressionSchema}>
+          {/* Hidden, never unmounted: the search, the ticks and the focus target the
+            view stack restores to all live in this subtree. */}
+          <div
+            className={
+              nav.isRoot
+                ? `space-y-(--sp-rung) ${nav.transition === 'pop' ? 'animate-pop-in' : ''}`
+                : 'hidden'
+            }
+          >
+            {loadFailure && loadFailure !== dismissedFailure && (
+              <ReadFailureAlert
+                subject="The auth policies did not load."
+                failure={loadFailure}
+                onRetry={handleLoad}
+                onDismiss={() => setDismissedFailure(loadFailure)}
+              />
+            )}
+            {/* A failed load renders above from its reason code; the message that came
+                 with it can be Okta's own text, so it is not shown beside it. */}
+            {error && !loadFailure && (
+              <AlertMessage
+                message={{ text: error, type: 'danger' }}
+                onDismiss={() => setError(null)}
+              />
+            )}
 
-        {hasPolicies && (
-          <div className="space-y-(--sp-toolbar)">
-            {/* The rung's strip: no page verbs (this tab is read-only — see the
+            {hasPolicies && (
+              <div className="space-y-(--sp-toolbar)">
+                {/* The rung's strip: no page verbs (this tab is read-only — see the
                 strip's own enumeration) and no selection register, so the
                 search is all it carries. The selection furniture stands on the
                 list panel's count row, beside the numbers it acts on. */}
-            <PoliciesListActionBar
-              search={
-                <Input
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                  type="search"
-                  icon={<Icon type="search" size="md" />}
-                  ariaLabel="Search auth policies"
-                  placeholder="Search policies by name or description…"
+                <PoliciesListActionBar
+                  search={
+                    <Input
+                      value={searchQuery}
+                      onChange={setSearchQuery}
+                      type="search"
+                      icon={<Icon type="search" size="md" />}
+                      ariaLabel="Search auth policies"
+                      placeholder="Search policies by name or description…"
+                    />
+                  }
                 />
-              }
-            />
-            {lastUpdatedLabel && (
-              <p className="text-xs text-neutral-600">Last updated {lastUpdatedLabel}</p>
+                {lastUpdatedLabel && (
+                  <p className="text-xs text-neutral-600">Last updated {lastUpdatedLabel}</p>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        <CustomExpressionSchemaContext.Provider value={expressionSchema}>
-          <PoliciesListPanel
-            isLoading={isLoading}
-            policies={filteredPolicies}
-            totalCount={policies.length}
-            hasPolicies={hasPolicies}
-            readState={readState}
-            onLoad={handleLoad}
-            loadRules={api.getPolicyRules}
-            selectedIds={selection.selectedIds}
-            onToggleSelect={selection.toggleSelect}
-            allFilteredSelected={allFilteredSelected}
-            onSelectAll={handleSelectAll}
-            onDeselectAll={selection.deselectAll}
-          />
+            <PoliciesListPanel
+              isLoading={isLoading}
+              policies={filteredPolicies}
+              totalCount={policies.length}
+              hasPolicies={hasPolicies}
+              readState={readState}
+              onLoad={handleLoad}
+              onOpen={handleOpen}
+              selectedIds={selection.selectedIds}
+              onToggleSelect={selection.toggleSelect}
+              allFilteredSelected={allFilteredSelected}
+              anyShownSelected={anyShownSelected}
+              onSelectShown={handleSelectShown}
+              onDeselectShown={handleDeselectShown}
+            />
+          </div>
+
+          {/* The pushed rung — a sibling of the list, never a replacement for it. */}
+          {detailPolicy && (
+            <div
+              ref={detailViewRef}
+              tabIndex={-1}
+              className={`focus:outline-none ${
+                nav.transition === 'pop' ? 'animate-pop-in' : 'animate-push-in'
+              }`}
+            >
+              <PolicyDetailView
+                policy={detailPolicy}
+                loadRules={api.getPolicyRules}
+                isActive={isActive}
+              />
+            </div>
+          )}
         </CustomExpressionSchemaContext.Provider>
       </div>
     </div>

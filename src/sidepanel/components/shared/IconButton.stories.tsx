@@ -29,7 +29,7 @@ const meta = {
     },
     variant: {
       description:
-        'Low-emphasis treatment: `ghost` and `subtle` differ in hover intensity; `danger` hovers red; `bare` adds only the focus ring; `glyph` adds no ring and the glyph shows focus itself.',
+        'Low-emphasis treatment: `ghost` and `subtle` differ in hover intensity; `danger` hovers red; `bare` adds only the focus ring.',
     },
     size: { description: '`sm` (p-1) or `md` (p-1.5) padding around the glyph.' },
     disabled: { description: 'Disables the button and dims it.' },
@@ -96,22 +96,6 @@ export const Bare: Story = {
     variant: 'bare',
     label: 'Open in Okta',
     children: <Icon type="external-link" size="lg" />,
-  },
-};
-
-/**
- * Glyph variant — no box at all, not even a focus ring. The glyph shows
- * keyboard focus itself via `group-focus-visible:`; here it turns primary.
- */
-export const Glyph: Story = {
-  args: {
-    variant: 'glyph',
-    label: 'Open the menu',
-    children: (
-      <span className="text-neutral-900 group-focus-visible:text-primary">
-        <Icon type="home" size="lg" />
-      </span>
-    ),
   },
 };
 

@@ -43,7 +43,8 @@ const UserPickerModal: React.FC<UserPickerModalProps> = ({ picker, title, hint }
       getKey={(user) => user.id}
       renderResult={userRow}
       hint={hint}
-      error={picker.searchError}
+      failure={picker.searchFailure}
+      onRetry={picker.retrySearch}
     />
   </Modal>
 );

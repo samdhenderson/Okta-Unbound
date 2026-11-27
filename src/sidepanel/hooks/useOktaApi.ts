@@ -11,7 +11,7 @@
  * `ProgressContext` so a single control can stop the running operation).
  */
 
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import type { UseOktaApiOptions } from './useOktaApi/types';
 import { useProgressOptional } from '../contexts/ProgressContext';
 import { createCancellation } from '../../shared/scheduler/cancellation';
@@ -26,6 +26,8 @@ import { createUserOperations } from './useOktaApi/userOperations';
 import { createProfileOperations } from './useOktaApi/profileOperations';
 import { createPasswordOperations } from './useOktaApi/passwordOperations';
 import { createAppOperations } from './useOktaApi/appOperations';
+import { createAppDetailOperations } from './useOktaApi/appDetailOperations';
+import { createAppProfileOperations } from './useOktaApi/appProfileOperations';
 import { createSamlOperations } from './useOktaApi/samlOperations';
 import { createPolicyOperations } from './useOktaApi/policyOperations';
 import { createExportEngineOperations } from './useOktaApi/exportEngine';
@@ -40,8 +42,8 @@ import { createRuleWriteOperations } from './useOktaApi/ruleWrites';
  * Each returned function ultimately posts a message to the background
  * `ApiScheduler`, which rate-limits and forwards it to the content script that
  * performs the actual authenticated `fetch` — the side panel never calls Okta
- * directly. Long-running operations (`removeDeprovisioned`) are
- * wrapped so they toggle `isLoading` and can be aborted via `cancelOperation`.
+ * directly. Every multi-call operation runs through `runOperation`, which is what
+ * the activity bar's Stop reaches.
  *
  * @remarks
  * The options (see `UseOktaApiOptions`) scope every operation to `targetTabId`'s
@@ -54,7 +56,7 @@ import { createRuleWriteOperations } from './useOktaApi/ruleWrites';
  * stable (`useCallback`): they are memo dependencies, and an unstable value gives
  * every returned function a new identity each render.
  *
- * @returns A memoized object of run state (`isLoading`, `isCancelled`,
+ * @returns A memoized object of run state (`isCancelled`,
  *   `cancelOperation`) plus the core, group, user, export, push-group and
  *   group-analysis operations.
  *
@@ -65,8 +67,6 @@ import { createRuleWriteOperations } from './useOktaApi/ruleWrites';
  * ```
  */
 export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: UseOktaApiOptions) {
-  const [isLoading, setIsLoading] = useState(false);
-
   // Cancellation is shared through ProgressContext so a single global control (the
   // Activity Bar) can stop whichever operation is running. Outside a provider
   // (some unit tests) we fall back to a local token. Ref-indirection keeps
@@ -80,10 +80,17 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
     cancel: () => {},
     reset: () => {},
   });
+  // The React compiler now analyses this hook (it skipped it while the retired
+  // `wrapOperation` helper was here), and flags these refs. They are re-pointed
+  // during render on purpose, as `useGroupMembersCache` does: an effect would lag
+  // by a commit, and the memoised `coreApi` must always reach the live token.
+  // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
   cancelFns.current.check = progressCtx
     ? progressCtx.throwIfCancelled
     : () => localToken.current.throwIfCancelled();
+  // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
   cancelFns.current.cancel = progressCtx ? progressCtx.cancel : () => localToken.current.cancel();
+  // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
   cancelFns.current.reset = progressCtx
     ? progressCtx.resetCancellation
     : () => localToken.current.reset();
@@ -114,10 +121,13 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
     ) => {},
     complete: () => {},
   });
+  // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
   progressFns.current.start = progressCtx
     ? (name, total) => progressCtx.startProgress(name, `${name}…`, total)
     : () => {};
+  // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
   progressFns.current.reportBatch = progressCtx ? progressCtx.updateBatch : () => {};
+  // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
   progressFns.current.complete = progressCtx ? progressCtx.completeProgress : () => {};
 
   const progressBridge = useMemo(
@@ -137,6 +147,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
   // Callers must pass stable onResult/onProgress or these memos are defeated.
   const coreApi = useMemo(
     () =>
+      // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
       createCoreApi(targetTabId, checkCancelled, resetCancellation, progressBridge, {
         onResult,
         onProgress,
@@ -176,12 +187,21 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
   const profileOps = useMemo(() => createProfileOperations(coreApi), [coreApi]);
   const passwordOps = useMemo(() => createPasswordOperations(coreApi), [coreApi]);
   const appOps = useMemo(() => createAppOperations(coreApi), [coreApi]);
+  const appDetailOps = useMemo(() => createAppDetailOperations(coreApi), [coreApi]);
+  const appProfileOps = useMemo(
+    () =>
+      createAppProfileOperations(coreApi, {
+        getAllGroupMembers: groupMemberOps.getAllGroupMembers,
+        getAppAssignmentCounts: appOps.getAppAssignmentCounts,
+      }),
+    [coreApi, groupMemberOps, appOps],
+  );
   const samlOps = useMemo(() => createSamlOperations(coreApi), [coreApi]);
   const policyOps = useMemo(() => createPolicyOperations(coreApi), [coreApi]);
   const exportEngineOps = useMemo(() => createExportEngineOperations(coreApi), [coreApi]);
   const groupAnalysisOps = useMemo(
-    () => createGroupAnalysisOperations(groupMemberOps.getAllGroupMembers),
-    [groupMemberOps],
+    () => createGroupAnalysisOperations(coreApi, groupMemberOps.getAllGroupMembers),
+    [coreApi, groupMemberOps],
   );
   const ruleImpactOps = useMemo(
     () => createRuleImpactOperations(coreApi, groupMemberOps.getAllGroupMembers, oktaOrigin),
@@ -196,26 +216,11 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
     [coreApi, profileOps],
   );
 
-  const wrapOperation = useCallback(<A extends unknown[]>(fn: (...args: A) => Promise<void>) => {
-    return async (...args: A) => {
-      cancelFns.current.reset();
-      setIsLoading(true);
-      try {
-        await fn(...args);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-  }, []);
-
-  const removeDeprovisioned = useMemo(
-    () => wrapOperation(groupCleanupOps.removeDeprovisioned),
-    [wrapOperation, groupCleanupOps],
-  );
+  // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
   return useMemo(
     () => ({
       // State
-      isLoading,
+      // eslint-disable-next-line react-hooks/refs -- see the note above `cancelFns`
       isCancelled,
       cancelOperation,
 
@@ -244,10 +249,14 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       removeUserFromGroup: groupMemberOps.removeUserFromGroup,
       removeUserFromGroups: groupMemberOps.removeUserFromGroups,
       addUserToGroup: groupMemberOps.addUserToGroup,
-      removeDeprovisioned,
+      // The group page's deprovisioned-member removal, as the write flow's two
+      // halves: a read the confirm quotes, and the write that removes exactly it.
+      measureDeprovisioned: groupCleanupOps.measureDeprovisioned,
+      removeDeprovisionedMembers: groupCleanupOps.removeDeprovisionedMembers,
       getAllGroups: groupDiscoveryOps.getAllGroups,
       getGroupMemberCount: groupDiscoveryOps.getGroupMemberCount,
       ensureGroupRulesLoaded: groupDiscoveryOps.ensureGroupRulesLoaded,
+      getOrgGroupRules: groupDiscoveryOps.getOrgGroupRules,
       getGroupRulesForGroup: groupDiscoveryOps.getGroupRulesForGroup,
       executeBulkOperation: groupBulkOps.executeBulkOperation,
       searchGroups: groupDiscoveryOps.searchGroups,
@@ -293,6 +302,26 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // `expand=user/{userId}` embed named none. Linear in app count, so gate it
       // behind an explicit per-row action, never a list load.
       getAppGroupAssignments: appOps.getAppGroupAssignments,
+      // The app detail rung's reads. Each answers read / forbidden / failed, and
+      // none caches: the rung's hooks cache a `read`, never a refusal.
+      listAppGroupAssignments: appDetailOps.listAppGroupAssignments,
+      getAppSigningKeys: appDetailOps.getAppSigningKeys,
+      // A walk of the app's users, one request per 200 — only on an explicit
+      // "Count people", never on open.
+      countAppAssignmentScopes: appDetailOps.countAppAssignmentScopes,
+      getAppActivityPage: appDetailOps.getAppActivityPage,
+      // App user schema and Okta→App mappings — shared with the Mappings pane
+      // (features-plan K). Cached by app id, in memory.
+      getAppUserSchema: appProfileOps.getAppUserSchema,
+      getOktaToAppMappings: appProfileOps.getOktaToAppMappings,
+      // The assignment-profile scan: a preflight that spends no /api/v1/apps
+      // request, then the walk paced at 40 apps requests a minute.
+      prepareAssignmentScan: appProfileOps.prepareAssignmentScan,
+      scanAssignmentProfiles: appProfileOps.scanAssignmentProfiles,
+      // The Profiles pane's *Add N users* preflight: the group read fresh with its
+      // type, and every app it assigns. One request, then one walk.
+      getGroupForAdd: appProfileOps.getGroupForAdd,
+      listGroupApps: appProfileOps.listGroupApps,
 
       // SAML trace (Explorer's SAML pane). Not a read: following an app's
       // sign-on link mints a real assertion and records an app sign-on in the
@@ -330,7 +359,6 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       deactivateGroupRule: ruleWriteOps.deactivateGroupRule,
     }),
     [
-      isLoading,
       isCancelled,
       cancelOperation,
       coreApi,
@@ -341,6 +369,8 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       profileOps,
       passwordOps,
       appOps,
+      appDetailOps,
+      appProfileOps,
       samlOps,
       policyOps,
       exportEngineOps,
@@ -348,7 +378,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       ruleImpactOps,
       ruleWriteOps,
       qualificationSubjectOps,
-      removeDeprovisioned,
+      groupCleanupOps,
     ],
   );
 }

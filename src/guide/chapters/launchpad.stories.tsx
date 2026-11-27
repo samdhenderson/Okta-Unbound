@@ -43,7 +43,7 @@ export const Show: Story = {
     await expect(stage.getByTestId('guide-caption')).toHaveTextContent(
       'Rows from your org, grouped by kind, each heading counting its matches.',
     );
-    await expect(stage.getByRole('button', { name: 'Open the menu' })).toHaveAttribute(
+    await expect(stage.getByRole('button', { name: 'Menu' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
@@ -74,7 +74,7 @@ export const SectionChosen: Story = {
         within(scene.getByRole('navigation', { name: 'Address' })).getByText('Users'),
       ).toHaveAttribute('aria-current', 'page'),
     );
-    await expect(scene.getByRole('button', { name: 'Open the menu' })).toHaveAttribute(
+    await expect(scene.getByRole('button', { name: 'Menu' })).toHaveAttribute(
       'aria-expanded',
       'false',
     );
@@ -125,6 +125,6 @@ export const LegendTied: Story = {
     await userEvent.keyboard('{ArrowDown}');
     await expect(scene.getByRole('menuitem', { name: 'Home' })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
-    await expect(scene.getByRole('button', { name: 'Open the menu' })).toHaveFocus();
+    await expect(scene.getByRole('button', { name: 'Menu' })).toHaveFocus();
   },
 };

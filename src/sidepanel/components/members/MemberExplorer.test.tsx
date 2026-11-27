@@ -467,10 +467,35 @@ describe('selecting the filtered cohort', () => {
     await user.type(screen.getByRole('searchbox'), 'grace');
     await waitFor(() => expect(shownOfTotal()).toBe('1 of 6'));
 
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
 
     expect(screen.getByRole('checkbox', { name: 'Select Grace Lovelace 4' })).toBeChecked();
     expect(selectedReadout()).toHaveTextContent('1 selected');
+  });
+
+  it('adds to people ticked on another screen rather than replacing them', async () => {
+    const user = userEvent.setup();
+    selectionStore.toggle({ kind: 'user', id: '00uELSEWHERE', name: 'Ticked on the Users tab' });
+    render(<MemberExplorer {...base} />);
+
+    await user.type(screen.getByRole('searchbox'), 'grace');
+    await waitFor(() => expect(shownOfTotal()).toBe('1 of 6'));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
+
+    const ids = selectionStore.getSnapshot().picked.map((ref) => ref.id);
+    expect(ids).toContain('00uELSEWHERE');
+    expect(ids).toHaveLength(2);
+  });
+
+  it('Deselect shown unticks only the members shown, never one ticked elsewhere', async () => {
+    const user = userEvent.setup();
+    selectionStore.toggle({ kind: 'user', id: '00uELSEWHERE', name: 'Ticked on the Users tab' });
+    render(<MemberExplorer {...base} />);
+
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
+    await user.click(screen.getByRole('button', { name: 'Deselect shown' }));
+
+    expect(selectionStore.getSnapshot().picked.map((ref) => ref.id)).toEqual(['00uELSEWHERE']);
   });
 
   it('keeps a pick that the filters have since hidden', async () => {
@@ -479,7 +504,7 @@ describe('selecting the filtered cohort', () => {
 
     await user.type(screen.getByRole('searchbox'), 'grace');
     await waitFor(() => expect(shownOfTotal()).toBe('1 of 6'));
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
 
     // Widen the filter right back out: ids resolve against the full roster, so
     // the one pick survives and the other five rows stay untouched.
@@ -495,6 +520,8 @@ describe('selecting the filtered cohort', () => {
     const user = userEvent.setup();
     render(<MemberExplorer {...base} />);
 
+    // A row is ticked in Select mode — the list's one way to tick.
+    await user.click(screen.getByRole('button', { name: 'Select' }));
     const box = screen.getByRole('checkbox', { name: 'Select Ada Lovelace 1' });
     await user.click(box);
     expect(screen.getByRole('checkbox', { name: 'Select Ada Lovelace 1' })).toBeChecked();
@@ -510,24 +537,26 @@ describe('selecting the filtered cohort', () => {
     const user = userEvent.setup();
     render(<MemberExplorer {...base} />);
 
-    expect(screen.queryByRole('button', { name: 'Deselect all' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deselect shown' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
-    await user.click(screen.getByRole('button', { name: 'Deselect all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
+    await user.click(screen.getByRole('button', { name: 'Deselect shown' }));
 
     expect(screen.getByRole('checkbox', { name: 'Select Ada Lovelace 1' })).not.toBeChecked();
     expect(selectedReadout()).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Deselect all' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deselect shown' })).toBeNull();
   });
 
-  it('says which boundary Select all is standing on once everyone is taken', async () => {
+  it('says which boundary Select all shown is standing on once everyone is taken', async () => {
     const user = userEvent.setup();
     render(<MemberExplorer {...base} />);
 
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
 
-    const selectAll = screen.getByRole('button', { name: 'Select all' });
-    expect(selectAll).toBeDisabled();
+    const selectAll = screen.getByRole('button', { name: 'Select all shown' });
+    // Stood down as `aria-disabled` (the shared cluster's contract), so the reason
+    // stays reachable by Tab rather than the native `disabled` that skips it.
+    expect(selectAll).toHaveAttribute('aria-disabled', 'true');
     expect(selectAll).toHaveAttribute(
       'title',
       'All 6 members matching the current search and filters are already selected',
@@ -541,7 +570,7 @@ describe('selecting the filtered cohort', () => {
     );
     render(<MemberExplorer {...base} members={crowd} />);
 
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(`${(SELECTION_LIMIT + 1).toLocaleString()} members`);
@@ -551,9 +580,8 @@ describe('selecting the filtered cohort', () => {
   });
 
   it('leaves an existing selection intact when a Select-all is refused', async () => {
-    // The replace is atomic. Spelled the obvious way — clear the partition, then
-    // add — a refused batch would empty it on the way to reporting that it added
-    // nothing, so pressing Select-all on too wide a filter would destroy the
+    // The add is all-or-nothing. A refused batch must leave the partition as it
+    // was — pressing Select all shown on too wide a filter must not disturb the
     // cohort already assembled. That is the regression this pins.
     const user = userEvent.setup();
     const crowd = Array.from({ length: SELECTION_LIMIT + 1 }, (_, i) =>
@@ -562,7 +590,7 @@ describe('selecting the filtered cohort', () => {
     selectionStore.toggle({ kind: 'user', id: crowd[0].id, name: 'Already picked' });
 
     render(<MemberExplorer {...base} members={crowd} />);
-    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    await user.click(screen.getByRole('button', { name: 'Select all shown' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('nothing changed');
     expect(selectionStore.getSnapshot().picked).toHaveLength(1);

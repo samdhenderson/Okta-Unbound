@@ -109,7 +109,9 @@ export const ConfirmOpened: Story = {
     await expect(
       dialog.getByText('3 of 4 users will have Department set to Advertising'),
     ).toBeInTheDocument();
-    await expect(dialog.getByText(/cannot be undone from here/)).toBeInTheDocument();
+    // Inverted: this write is undoable (BULK_UPDATE_USER_PROFILE), and the confirm
+    // used to say it was not. The sentence is now derived from that entry.
+    await expect(dialog.getByText(/^Undoable: History keeps/)).toBeInTheDocument();
     await expect(
       dialog.getByRole('button', { name: 'Set a profile attribute' }),
     ).toBeInTheDocument();

@@ -12,7 +12,8 @@
  * flagged** rule — a label on the *order*, not a second card shape.
  */
 import React, { useId, useMemo } from 'react';
-import { AlertMessage, Button, DetailSection, Eyebrow, LoadingSpinner } from '../../shared';
+import { Button, DetailSection, Eyebrow, LoadingSpinner, ReadFailureAlert } from '../../shared';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import AttributeHealthCard from './AttributeHealthCard';
 import {
   discoverAttributeBreakdowns,
@@ -39,8 +40,8 @@ export interface AttributeSpreadSectionProps {
   members: OktaUser[] | null;
   /** Status of the gated member analysis (shared with the Members tab). */
   memberStatus: SourceStatus;
-  /** Error message when the member analysis failed. */
-  error: string | null;
+  /** Why the member analysis failed, or `null`. */
+  failure: ReadFailure | null;
   /** Runs the gated member-source analysis — the exact function the Members tab calls. */
   onAnalyzeMembers: () => void;
   /** `false` when no Okta tab is connected, which disables the gate button. */
@@ -77,7 +78,7 @@ const AttributeSpreadSection: React.FC<AttributeSpreadSectionProps> = ({
   memberCount,
   members,
   memberStatus,
-  error,
+  failure,
   onAnalyzeMembers,
   canAnalyze = true,
   feedingRules,
@@ -177,9 +178,10 @@ const AttributeSpreadSection: React.FC<AttributeSpreadSectionProps> = ({
       ) : memberStatus === 'loading' ? (
         <LoadingSpinner size="sm" message="Analyzing members…" centered />
       ) : memberStatus === 'error' ? (
-        <AlertMessage
-          message={{ text: error || 'Failed to analyze members.', type: 'danger' }}
-          action={{ label: 'Retry', onClick: onAnalyzeMembers }}
+        <ReadFailureAlert
+          subject="The member analysis did not finish."
+          failure={failure ?? { code: 'unreported' }}
+          onRetry={onAnalyzeMembers}
         />
       ) : ranked.length === 0 ? (
         <p className="text-sm text-neutral-500">

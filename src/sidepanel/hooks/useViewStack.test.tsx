@@ -10,7 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, act, renderHook } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useViewStack } from './useViewStack';
 
 interface Entry {
@@ -354,6 +354,80 @@ describe('useViewStack', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 
       expect(screen.getByRole('button', { name: 'Open Engineering' })).toBeInTheDocument();
+    });
+  });
+  describe('restore (the panel’s Back)', () => {
+    it('only the current crumb carries a restore', () => {
+      const { result } = renderStack();
+      act(() => result.current.push(ENGINEERING));
+
+      expect(result.current.trail[0].restore).toBeUndefined();
+      expect(typeof result.current.trail[1].restore).toBe('function');
+    });
+
+    it('puts the stack back exactly as it was, from wherever it moved to', () => {
+      const { result } = renderStack();
+      act(() => result.current.push(ENGINEERING));
+      act(() => result.current.push(PLATFORM));
+      const restore = result.current.trail[2].restore;
+
+      act(() => result.current.reset());
+      act(() => result.current.push(ON_CALL));
+      act(() => restore?.());
+
+      expect(result.current.entries).toEqual([ENGINEERING, PLATFORM]);
+      expect(result.current.trail.map((crumb) => crumb.label)).toEqual([
+        'Groups',
+        'Engineering',
+        'Platform',
+      ]);
+    });
+
+    it('restores the root too', () => {
+      const { result } = renderStack();
+      const restoreRoot = result.current.trail[0].restore;
+      act(() => result.current.push(ENGINEERING));
+
+      act(() => restoreRoot?.());
+
+      expect(result.current.isRoot).toBe(true);
+    });
+
+    it('moves no focus: it stays on the control that asked', async () => {
+      function RestoreHarness() {
+        const viewRef = useRef<HTMLDivElement>(null);
+        const nav = useViewStack<Entry>({ ...OPTIONS, viewRef });
+        const [snapshot, setSnapshot] = useState<(() => void) | undefined>(undefined);
+        return (
+          <>
+            <button type="button" onClick={() => setSnapshot(() => nav.trail.at(-1)?.restore)}>
+              Remember
+            </button>
+            <button type="button" onClick={() => snapshot?.()}>
+              Restore
+            </button>
+            <button type="button" onClick={() => nav.push(ENGINEERING)}>
+              Open Engineering
+            </button>
+            {nav.currentEntry && (
+              <div ref={viewRef} tabIndex={-1} data-testid="detail">
+                <button type="button">Inside</button>
+              </div>
+            )}
+          </>
+        );
+      }
+      render(<RestoreHarness />);
+
+      // Remember the root, open a rung (focus moves into it), then restore the root.
+      // A pop would hand focus back to "Open Engineering"; a restore leaves it alone.
+      await userEvent.click(screen.getByRole('button', { name: 'Remember' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Open Engineering' }));
+      expect(screen.getByRole('button', { name: 'Inside' })).toHaveFocus();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+      expect(screen.queryByTestId('detail')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Restore' })).toHaveFocus();
     });
   });
 });

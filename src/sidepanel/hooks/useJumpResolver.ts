@@ -26,6 +26,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { oktaIdKind, type OktaIdKind } from '../../shared/utils/oktaId';
 import { useDebouncedValue } from './useDebouncedValue';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf, readFailureOfStatus, type ReadFailure } from '../../shared/readFailure';
+import { EntityReadError } from '../entityFacts/entityFacts';
 import type { OrgEntityIndex } from './useOrgEntityIndex';
 
 const log = createLogger('useJumpResolver');
@@ -91,8 +93,15 @@ export interface UseJumpResolverResult {
   mode: JumpMode;
   /** Rows to render; empty unless `mode === 'results'`. */
   results: JumpResult[];
-  /** Failure message, or `null`. */
+  /**
+   * A fixed sentence naming what failed, or `null`. Never an error's message,
+   * which can carry Okta's own text.
+   */
   error: string | null;
+  /** Why it failed, as a reason code, or `null`. What a surface renders beside `error`. */
+  failure: ReadFailure | null;
+  /** Run the last search or resolve again (a failure's Retry). */
+  retry: () => void;
   /**
    * Whether the current input is a well-formed id. The UI uses this to explain
    * that Enter will resolve it, and to suppress the "no results" state for an
@@ -136,6 +145,25 @@ export interface UseJumpResolverOptions {
   enabled?: boolean;
 }
 
+/** What failed, when every search leg did. A fixed sentence: never an error's message. */
+const SEARCH_FAILED_TEXT = 'The search did not finish.';
+/** What failed, when an id lookup did. */
+const RESOLVE_FAILED_TEXT = 'That id did not resolve.';
+
+/**
+ * The reason code for a failed jump. A pin read throws `EntityReadError`, whose
+ * `reason` and `status` are the evidence; anything else goes through
+ * `readFailureOf`.
+ */
+function jumpFailureOf(err: unknown): ReadFailure {
+  if (err instanceof EntityReadError) {
+    if (err.reason === 'session-expired') return { code: 'session-expired' };
+    if (err.reason === 'unreadable') return { code: 'unreadable' };
+    return err.status === undefined ? { code: 'unreported' } : readFailureOfStatus(err.status);
+  }
+  return readFailureOf(err);
+}
+
 /**
  * Drive the Home tab's jump bar.
  *
@@ -152,6 +180,7 @@ export function useJumpResolver({
   const [mode, setMode] = useState<JumpMode>('idle');
   const [results, setResults] = useState<JumpResult[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ReadFailure | null>(null);
   const [resolution, setResolution] = useState<JumpResolution | null>(null);
 
   const trimmed = query.trim();
@@ -170,6 +199,7 @@ export function useJumpResolver({
       const runId = ++runIdRef.current;
       setMode('searching');
       setError(null);
+      setFailure(null);
       setResolution(null);
 
       // Only the kinds the caller supplied a searcher for — which is how the
@@ -182,9 +212,13 @@ export function useJumpResolver({
 
       const rows: JumpResult[] = [];
       let failures = 0;
+      let firstFailure: unknown = null;
       for (const outcome of settled) {
         if (outcome.status === 'fulfilled') rows.push(...outcome.value);
-        else failures += 1;
+        else {
+          if (failures === 0) firstFailure = outcome.reason;
+          failures += 1;
+        }
       }
 
       if (failures === kinds.length && kinds.length > 0) {
@@ -192,7 +226,8 @@ export function useJumpResolver({
         // than rendering an empty list that reads as "nothing matched".
         log.error('Jump search failed on every kind', { code: 'jump_search_failed' });
         setResults([]);
-        setError('Search failed. Check the connection to Okta and try again.');
+        setError(SEARCH_FAILED_TEXT);
+        setFailure(jumpFailureOf(firstFailure));
         setMode('error');
         return;
       }
@@ -208,6 +243,7 @@ export function useJumpResolver({
       const runId = ++runIdRef.current;
       setMode('resolving');
       setError(null);
+      setFailure(null);
 
       const local = index.lookup(kind, id);
       if (local.status === 'hit') {
@@ -251,7 +287,8 @@ export function useJumpResolver({
         log.error('Jump resolve failed', { code: 'jump_resolve_failed', kind });
         setResults([]);
         setResolution({ cost: 1 });
-        setError(err instanceof Error ? err.message : 'Could not resolve that id.');
+        setError(RESOLVE_FAILED_TEXT);
+        setFailure(jumpFailureOf(err));
         setMode('error');
       }
     },
@@ -272,6 +309,7 @@ export function useJumpResolver({
       setResults([]);
       setResolution(null);
       setError(null);
+      setFailure(null);
       setMode('idle');
       return;
     }
@@ -292,9 +330,12 @@ export function useJumpResolver({
     setQuery('');
     setResults([]);
     setError(null);
+    setFailure(null);
     setResolution(null);
     setMode('idle');
   }, []);
+
+  const retry = submit;
 
   return {
     query,
@@ -302,6 +343,8 @@ export function useJumpResolver({
     mode,
     results,
     error,
+    failure,
+    retry,
     isIdQuery,
     resolution,
     submit,

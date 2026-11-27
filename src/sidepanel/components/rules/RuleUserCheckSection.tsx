@@ -21,6 +21,8 @@ export interface RuleUserCheckSectionProps {
   verdict: RuleUserVerdict | null;
   resolveGroupName?: GroupNameResolver;
   onClear: () => void;
+  /** Loads the failed subject again; the status line offers it as Retry. */
+  onRetry?: () => void;
 }
 
 /** The subject's name and login, or the id being read while nothing else is known yet. */
@@ -38,9 +40,10 @@ const RuleUserCheckSection: React.FC<RuleUserCheckSectionProps> = ({
   verdict,
   resolveGroupName,
   onClear,
+  onRetry,
 }) => (
   <DetailSection
-    title="For one user"
+    title="Check user"
     description={describe(subject)}
     actions={
       <Button variant="ghost" size="sm" onClick={onClear}>
@@ -56,7 +59,7 @@ const RuleUserCheckSection: React.FC<RuleUserCheckSectionProps> = ({
         resolveGroupName={resolveGroupName}
       />
     ) : (
-      <QualificationSubjectStatus state={subject} />
+      <QualificationSubjectStatus state={subject} onRetry={onRetry} />
     )}
   </DetailSection>
 );

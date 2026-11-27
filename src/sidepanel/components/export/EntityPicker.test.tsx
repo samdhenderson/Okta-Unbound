@@ -1,5 +1,13 @@
+/**
+ * @module sidepanel/components/export/EntityPicker.test
+ * @description Selection behaviour of the Export hub: click and keyboard
+ * activation report the descriptor id, and an empty registry is an empty state.
+ * Grouping is pinned in `registry.test.ts` (`groupDescriptors`); the rendered
+ * sections are asserted by the `Grouped` story.
+ */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import EntityPicker from './EntityPicker';
 import type { EntityExport } from '../../export/types';
 import { z } from 'zod';
@@ -26,17 +34,18 @@ describe('EntityPicker', () => {
     expect(screen.getByText('All users in the org.')).toBeInTheDocument();
   });
 
-  it('reports the chosen descriptor id on click', () => {
+  it('reports the chosen descriptor id on click', async () => {
     const onSelect = vi.fn();
     render(<EntityPicker descriptors={descriptors} onSelect={onSelect} />);
-    fireEvent.click(screen.getByRole('button', { name: /Users/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Users' }));
     expect(onSelect).toHaveBeenCalledWith('users');
   });
 
-  it('reports selection on keyboard activation', () => {
+  it('reports selection on keyboard activation', async () => {
     const onSelect = vi.fn();
     render(<EntityPicker descriptors={descriptors} onSelect={onSelect} />);
-    fireEvent.keyDown(screen.getByRole('button', { name: /Users/ }), { key: 'Enter' });
+    screen.getByRole('button', { name: 'Users' }).focus();
+    await userEvent.keyboard('{Enter}');
     expect(onSelect).toHaveBeenCalledWith('users');
   });
 

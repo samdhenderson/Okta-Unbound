@@ -17,13 +17,15 @@
  * renders overflow descriptors first and {@link ActionBarProps.expansion} after
  * them, so the declaration order below is the reading order.
  *
- * **Remove deprovisioned** is a `tier` descriptor with a confirm `Modal` naming
- * the count and the group. It is absent, not disabled, whenever it cannot
- * honestly run: no wire, an `APP_GROUP` (the operation refuses those —
- * membership is mastered by the app), or a `deprovisionedCount` of `0` or
- * `undefined`. `undefined` is the pre-analysis state and must not render as
- * zero. Its modal is a sibling of `ActionBar`, not part of `expansion`, which is
- * held `inert` while closed.
+ * **Remove deprovisioned** is a `tier` descriptor that opens the shared write
+ * flow (`VerbRunner`, mounted by the rung): it measures, confirms with the
+ * derived reversibility line, stays open through the run, and reports every
+ * member it did not remove by reason. The strip owns no modal of its own. The
+ * descriptor is absent, not disabled, whenever it cannot honestly run: no wire,
+ * an `APP_GROUP` (the verb refuses those — membership is mastered by the app),
+ * or a `deprovisionedCount` of `0` or `undefined`. `undefined` is the
+ * pre-analysis state and must not render as zero. It is `secondary`: pressing it
+ * opens a confirm and writes nothing, and red is spent on the confirm alone.
  *
  * **Set attribute on N members** is the rung's one *filter-scoped* verb, and the
  * documented exception to the rule that a verb whose object is not the whole page
@@ -54,16 +56,19 @@
  *
  * The tier's open state is left to `ActionBar`, which owns every disclosure
  * mechanic; this component only decides what sits on each side of it.
+ *
+ * **The selection bar.** While members are ticked in this group's Members list
+ * ({@link GroupActionBarProps.selection}), the row crossfades into the strip's
+ * selection bar (`groupSelectionBar`): *× · N selected*, a note counting people
+ * ticked elsewhere (never acted on), *Set attribute* over the ticked members, and
+ * *Remove from this group* behind the bar's **More**. While it shows, the
+ * filter-scoped *Set attribute on N members* is omitted outright — it lives in
+ * the row the bar replaces, and two *Set attribute* verbs over two different
+ * sets of people must never be reachable at once (ADR-0027).
  */
-import React, { useState } from 'react';
-import {
-  ActionBar,
-  AlertMessage,
-  Button,
-  Eyebrow,
-  Modal,
-  type ActionDescriptor,
-} from '../../shared';
+import React from 'react';
+import { ActionBar, Button, Eyebrow, type ActionDescriptor } from '../../shared';
+import { groupSelectionBar, type GroupSelectionState } from './groupSelectionBar';
 import type { GroupSummary } from '../../../../shared/types';
 import { MAX_CAPTURED_COHORT } from '../../../../shared/undoManager';
 import { pluralNoun } from '../../../../shared/utils/plural';
@@ -95,14 +100,10 @@ export interface GroupActionBarProps {
    */
   deprovisionedCount?: number;
   /**
-   * Runs the bulk removal once the confirm modal is accepted. Without it the
-   * action is omitted entirely rather than shipped disabled.
+   * Opens the shared write flow on the bulk removal. Without it the action is
+   * omitted entirely rather than shipped disabled.
    */
   onRemoveDeprovisioned?: () => void;
-  /** True while that removal is in flight; holds the confirm button in its loading state. */
-  isRemoving?: boolean;
-  /** The last error the removal reported, shown inside the confirm modal. */
-  removeError?: string | null;
   /**
    * How many members survive the Members tab's current search and filters,
    * counted from the already-loaded roster — never projected from
@@ -126,6 +127,12 @@ export interface GroupActionBarProps {
    */
   onCreateFeedingRule?: () => void;
   /**
+   * The members ticked in this group's list, and what the selection bar does
+   * with them. Omit on a surface with no tickable roster; pass it in every state
+   * otherwise — `active` decides which row the strip shows.
+   */
+  selection?: GroupSelectionState;
+  /**
    * Pin the strip below the header while the page scrolls under it. Defaults to
    * `true`; pass `false` in a story, where there is nothing to scroll.
    */
@@ -134,8 +141,8 @@ export interface GroupActionBarProps {
 
 /**
  * The group-detail rung's action strip: *Add* and *Compare* in the row, and —
- * behind **More** — *Export members*, *Remove deprovisioned* with its confirm
- * modal, and *Create feeding rule*.
+ * behind **More** — *Export members*, *Remove deprovisioned* (which opens the
+ * write flow), and *Create feeding rule*.
  *
  * @example
  * ```tsx
@@ -146,9 +153,7 @@ export interface GroupActionBarProps {
  *   onAddMember={addMember.openModal}
  *   onCompare={openComparePicker}
  *   deprovisionedCount={deprovisionedCount}
- *   onRemoveDeprovisioned={removeDeprovisioned.run}
- *   isRemoving={removeDeprovisioned.isRemoving}
- *   removeError={removeDeprovisioned.error}
+ *   onRemoveDeprovisioned={removeDeprovisioned.start}
  *   onCreateFeedingRule={createFeedingRule}
  * />
  * ```
@@ -162,15 +167,13 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
   onWhyNotMember,
   deprovisionedCount,
   onRemoveDeprovisioned,
-  isRemoving = false,
-  removeError = null,
   filteredMemberCount,
   onSetProfileAttribute,
   onCreateFeedingRule,
+  selection,
   sticky = true,
 }) => {
-  const [confirmingRemove, setConfirmingRemove] = useState(false);
-
+  const selecting = selection?.active ?? false;
   // Every condition under which the verb cannot honestly run collapses to one
   // boolean, and its falsity omits the descriptor rather than disabling it.
   const canRemoveDeprovisioned =
@@ -182,6 +185,9 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
   // exist at all, so `targetTabId` is a falsifier here rather than a `disabled`.
   const canSetProfileAttribute =
     onSetProfileAttribute !== undefined &&
+    // Hidden while the selection bar shows: never two *Set attribute* verbs over
+    // two different sets of people at once.
+    !selecting &&
     targetTabId !== null &&
     filteredMemberCount !== undefined &&
     filteredMemberCount > 0;
@@ -211,7 +217,7 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
       ? [
           {
             id: 'why-not-member',
-            label: 'Check membership',
+            label: 'Check user',
             icon: 'search',
             priority: 'flex',
             onClick: onWhyNotMember,
@@ -239,9 +245,8 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
             id: 'remove-deprovisioned',
             label: `Remove ${deprovisionedCount} deprovisioned`,
             icon: 'trash',
-            variant: 'danger',
             priority: 'tier',
-            onClick: () => setConfirmingRemove(true),
+            onClick: onRemoveDeprovisioned,
             disabled: targetTabId === null,
             title: 'Remove every deprovisioned member from this group',
           } satisfies ActionDescriptor,
@@ -264,99 +269,63 @@ const GroupActionBar: React.FC<GroupActionBarProps> = ({
   ];
 
   return (
-    <>
-      <ActionBar
-        ariaLabel={`Actions for ${group.name}`}
-        sticky={sticky}
-        actions={actions}
-        expansion={
-          /* The tier — mounted whether or not it is open, held `inert` by
+    <ActionBar
+      ariaLabel={`Actions for ${group.name}`}
+      sticky={sticky}
+      actions={actions}
+      {...(selection ? { selectionBar: groupSelectionBar(group, selection) } : {})}
+      expansion={
+        /* The tier — mounted whether or not it is open, held `inert` by
              `ActionBar` while closed. Absent when it would hold nothing. */
-          canSetProfileAttribute || onCreateFeedingRule ? (
-            <div className="space-y-(--sp-rung)">
-              {/* First, because the strip renders overflow descriptors before
+        canSetProfileAttribute || onCreateFeedingRule ? (
+          <div className="space-y-(--sp-rung)">
+            {/* First, because the strip renders overflow descriptors before
                 `expansion` — so this lands directly under its own button. */}
-              {canSetProfileAttribute && (
-                <div className="space-y-(--sp-field)">
-                  <div className="flex items-center justify-between gap-2">
-                    <Eyebrow>Filtered cohort</Eyebrow>
-                    <span className="text-xs text-neutral-600">Asks what to set</span>
-                  </div>
-                  <span className="block text-xs text-neutral-600">
-                    Acts on the members matching the Members tab’s search and filters, not on the
-                    selected users. Previous values are recorded for up to{' '}
-                    {MAX_CAPTURED_COHORT.toLocaleString()}, so a larger cohort is refused whole.
+            {canSetProfileAttribute && (
+              <div className="space-y-(--sp-field)">
+                <div className="flex items-center justify-between gap-2">
+                  <Eyebrow>Filtered cohort</Eyebrow>
+                  <span className="text-xs text-neutral-600">Asks what to set</span>
+                </div>
+                <span className="block text-xs text-neutral-600">
+                  Acts on the members matching the Members tab’s search and filters, not on the
+                  selected users. Previous values are recorded for up to{' '}
+                  {MAX_CAPTURED_COHORT.toLocaleString()}, so a larger cohort is refused whole.
+                </span>
+              </div>
+            )}
+            {onCreateFeedingRule && (
+              <div className="space-y-(--sp-field)">
+                <div className="flex items-center justify-between gap-2">
+                  <Eyebrow>Automated intake</Eyebrow>
+                  <span className="text-xs text-neutral-600">Asks to confirm</span>
+                </div>
+                {/* The consequence beside the control, not only inside the dialog. */}
+                <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
+                  <span className="text-xs text-danger-text">
+                    Memberships a rule grants outlive the rule
                   </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="plus"
+                    onClick={onCreateFeedingRule}
+                    disabled={targetTabId === null}
+                    title={
+                      targetTabId === null
+                        ? 'Connect an Okta tab to create a rule'
+                        : 'Draft a rule that assigns users to this group, in the rule builder'
+                    }
+                  >
+                    Create feeding rule
+                  </Button>
                 </div>
-              )}
-              {onCreateFeedingRule && (
-                <div className="space-y-(--sp-field)">
-                  <div className="flex items-center justify-between gap-2">
-                    <Eyebrow>Automated intake</Eyebrow>
-                    <span className="text-xs text-neutral-600">Asks to confirm</span>
-                  </div>
-                  {/* The consequence beside the control, not only inside the dialog. */}
-                  <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
-                    <span className="text-xs text-danger-text">
-                      Memberships a rule grants outlive the rule
-                    </span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      icon="plus"
-                      onClick={onCreateFeedingRule}
-                      disabled={targetTabId === null}
-                      title={
-                        targetTabId === null
-                          ? 'Connect an Okta tab to create a rule'
-                          : 'Draft a rule that assigns users to this group, in the rule builder'
-                      }
-                    >
-                      Create feeding rule
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : undefined
-        }
-      />
-
-      {/* A sibling of the strip, not part of its tier: a closed tier is `inert`,
-          which would hide the dialog too. */}
-      <Modal
-        isOpen={confirmingRemove}
-        onClose={() => setConfirmingRemove(false)}
-        title="Remove deprovisioned members"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmingRemove(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setConfirmingRemove(false);
-                onRemoveDeprovisioned?.();
-              }}
-              loading={isRemoving}
-              disabled={isRemoving}
-            >
-              Remove {deprovisionedCount}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-neutral-600">
-          This will remove <strong>{deprovisionedCount}</strong> deprovisioned{' '}
-          {pluralNoun(deprovisionedCount ?? 0, 'member')} from <strong>{group.name}</strong>. This
-          action cannot be undone.
-        </p>
-        {removeError && (
-          <AlertMessage message={{ text: removeError, type: 'danger' }} className="mt-3" />
-        )}
-      </Modal>
-    </>
+              </div>
+            )}
+          </div>
+        ) : undefined
+      }
+    />
   );
 };
 

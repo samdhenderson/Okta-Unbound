@@ -49,7 +49,15 @@ export const Loading: Story = {
 };
 
 export const Failed: Story = {
-  args: { subject: { status: 'failed', userId: user.id, reason: 'groups-failed' }, verdict: null },
+  args: {
+    subject: {
+      status: 'failed',
+      userId: user.id,
+      reason: 'groups-failed',
+      failure: { code: 'transport' },
+    },
+    verdict: null,
+  },
 };
 
 export const Qualifies: Story = {

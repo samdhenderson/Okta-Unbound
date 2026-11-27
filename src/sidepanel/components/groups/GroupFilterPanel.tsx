@@ -4,12 +4,26 @@
  *
  * A controlled component: all filter/sort state lives in the parent hook and is passed
  * down with its setters. See `filterAndSortGroups` for how these axes are applied.
+ *
+ * The pills and the applied-filter chips render from the same option lists in
+ * `groupFilters`, so a chip says what its pill said — `Type: Okta`, `Size: 1-50`,
+ * `Push: Not pushed` — and never the stored value (`docs/list-controls.md`).
  */
 import React from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { FilterPill, SortPill } from '../shared';
 import Icon from '../shared/Icon';
-import type { SortField, PushFilter, RuleFilter } from './groupFilters';
+import {
+  GROUP_PUSH_OPTIONS,
+  GROUP_RULE_OPTIONS,
+  GROUP_SIZE_OPTIONS,
+  GROUP_TYPE_OPTIONS,
+  groupFilterChips,
+  type GroupChipAxis,
+  type PushFilter,
+  type RuleFilter,
+  type SortField,
+} from './groupFilters';
 
 interface GroupFilterPanelProps {
   /** Number of active filters (drives the active-chips row). */
@@ -64,187 +78,162 @@ const GroupFilterPanel: React.FC<GroupFilterPanelProps> = ({
   sortDesc,
   toggleSort,
   clearFilters,
-}) => (
-  <div className="p-(--sp-card) bg-white rounded-md border border-neutral-200 space-y-(--sp-field) animate-rise-in">
-    {/* Active Filters Chips */}
-    {activeFilterCount > 0 && (
-      <div className="flex flex-wrap items-center gap-(--sp-inline)">
-        <span className="text-xs font-medium text-neutral-500">Active:</span>
-        {typeFilter && (
-          <FilterChip
-            label={`Type: ${typeFilter.replace('_', ' ')}`}
-            onRemove={() => setTypeFilter('')}
-          />
-        )}
-        {sizeFilter && (
-          <FilterChip label={`Size: ${sizeFilter}`} onRemove={() => setSizeFilter('')} />
-        )}
-        {pushFilter && (
-          <FilterChip label={`Push: ${pushFilter}`} onRemove={() => setPushFilter('')} />
-        )}
-        {ruleFilter && (
-          <FilterChip
-            label={ruleFilter === 'unruled' ? 'No rules' : 'Fed by a rule'}
-            onRemove={() => setRuleFilter('')}
-          />
-        )}
-        {pushAppFilter.size > 0 && (
-          <FilterChip
-            label={`Apps: ${Array.from(pushAppFilter)
-              .map((id) => availablePushApps.find((a) => a.id === id)?.name || id)
-              .join(', ')}`}
-            onRemove={() => setPushAppFilter(new Set())}
-          />
-        )}
-        {/* §3 exception: chromeless text-link — no shared text-link primitive. */}
-        <button
-          type="button"
-          onClick={clearFilters}
-          className="press text-xs text-primary-text hover:underline ml-1"
-        >
-          Clear all
-        </button>
-      </div>
-    )}
-
-    {/* Filter Grid */}
-    <div className="grid grid-cols-2 gap-(--sp-field)">
-      {/* Type Filter */}
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 mb-1.5">Group Type</label>
-        <div className="flex flex-wrap gap-(--sp-inline)">
-          {[
-            { value: '', label: 'All' },
-            { value: 'OKTA_GROUP', label: 'Okta' },
-            { value: 'APP_GROUP', label: 'App' },
-            { value: 'BUILT_IN', label: 'Built-in' },
-          ].map((opt) => (
-            <FilterPill
-              key={opt.value}
-              active={typeFilter === opt.value}
-              onClick={() => setTypeFilter(opt.value)}
-            >
-              {opt.label}
-            </FilterPill>
+}) => {
+  const clearAxis: Record<GroupChipAxis, () => void> = {
+    type: () => setTypeFilter(''),
+    size: () => setSizeFilter(''),
+    push: () => setPushFilter(''),
+    rule: () => setRuleFilter(''),
+    pushApps: () => setPushAppFilter(new Set()),
+  };
+  const chips = groupFilterChips(
+    { typeFilter, sizeFilter, pushFilter, pushAppFilter, ruleFilter },
+    availablePushApps,
+  );
+  return (
+    <div className="p-(--sp-card) bg-white rounded-md border border-neutral-200 space-y-(--sp-field) animate-rise-in">
+      {/* Active Filters Chips */}
+      {activeFilterCount > 0 && (
+        <div className="flex flex-wrap items-center gap-(--sp-inline)">
+          <span className="text-xs font-medium text-neutral-500">Active:</span>
+          {chips.map((chip) => (
+            <FilterChip key={chip.axis} label={chip.label} onRemove={clearAxis[chip.axis]} />
           ))}
+          {/* §3 exception: chromeless text-link — no shared text-link primitive. */}
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="press text-xs text-primary-text hover:underline ml-1"
+          >
+            Clear all
+          </button>
+        </div>
+      )}
+
+      {/* Filter Grid */}
+      <div className="grid grid-cols-2 gap-(--sp-field)">
+        {/* Type Filter */}
+        <div>
+          <label className="block text-xs font-medium text-neutral-600 mb-1.5">Group Type</label>
+          <div className="flex flex-wrap gap-(--sp-inline)">
+            {GROUP_TYPE_OPTIONS.map((opt) => (
+              <FilterPill
+                key={opt.value}
+                active={typeFilter === opt.value}
+                onClick={() => setTypeFilter(opt.value)}
+              >
+                {opt.label}
+              </FilterPill>
+            ))}
+          </div>
+        </div>
+
+        {/* Size Filter */}
+        <div>
+          <label className="block text-xs font-medium text-neutral-600 mb-1.5">Group Size</label>
+          <div className="flex flex-wrap gap-(--sp-inline)">
+            {GROUP_SIZE_OPTIONS.map((opt) => (
+              <FilterPill
+                key={opt.value}
+                active={sizeFilter === opt.value}
+                onClick={() => setSizeFilter(opt.value)}
+              >
+                {opt.label}
+              </FilterPill>
+            ))}
+          </div>
+        </div>
+
+        {/* Rule Filter */}
+        <div>
+          <label className="block text-xs font-medium text-neutral-600 mb-1.5">Rules</label>
+          <div className="flex flex-wrap gap-(--sp-inline)">
+            {GROUP_RULE_OPTIONS.map((opt) => (
+              <FilterPill
+                key={opt.value}
+                active={ruleFilter === opt.value}
+                onClick={() => setRuleFilter(opt.value)}
+              >
+                {opt.label}
+              </FilterPill>
+            ))}
+          </div>
+        </div>
+
+        {/* Push Status Filter */}
+        <div>
+          <label className="block text-xs font-medium text-neutral-600 mb-1.5">Push Status</label>
+          <div className="flex flex-wrap gap-(--sp-inline)">
+            {GROUP_PUSH_OPTIONS.map((opt) => (
+              <FilterPill
+                key={opt.value}
+                active={pushFilter === opt.value}
+                onClick={() => setPushFilter(opt.value)}
+              >
+                {opt.label}
+              </FilterPill>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Size Filter */}
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 mb-1.5">Group Size</label>
-        <div className="flex flex-wrap gap-(--sp-inline)">
-          {[
-            { value: '', label: 'All' },
-            { value: 'empty', label: 'Empty' },
-            { value: 'small', label: '1-50' },
-            { value: 'medium', label: '50-200' },
-            { value: 'large', label: '200-1K' },
-            { value: 'xlarge', label: '1K+' },
-          ].map((opt) => (
+      {/* Push Target App Filter */}
+      {availablePushApps.length > 0 && (
+        <div>
+          <label className="block text-xs font-medium text-neutral-600 mb-1.5">
+            Push Target App
+          </label>
+          <div className="flex flex-wrap gap-(--sp-inline)">
             <FilterPill
-              key={opt.value}
-              active={sizeFilter === opt.value}
-              onClick={() => setSizeFilter(opt.value)}
+              active={pushAppFilter.size === 0}
+              onClick={() => setPushAppFilter(new Set())}
             >
-              {opt.label}
+              All
             </FilterPill>
-          ))}
+            {availablePushApps.map((app) => (
+              <FilterPill
+                key={app.id}
+                active={pushAppFilter.has(app.id)}
+                onClick={() => {
+                  setPushAppFilter((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(app.id)) next.delete(app.id);
+                    else next.add(app.id);
+                    return next;
+                  });
+                }}
+              >
+                {app.name}
+              </FilterPill>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Rule Filter */}
+      {/* Sort Controls */}
       <div>
-        <label className="block text-xs font-medium text-neutral-600 mb-1.5">Rules</label>
+        <label className="block text-xs font-medium text-neutral-600 mb-1.5">Sort by</label>
         <div className="flex flex-wrap gap-(--sp-inline)">
           {[
-            { value: '' as RuleFilter, label: 'All' },
-            { value: 'ruled' as RuleFilter, label: 'Fed by a rule' },
-            { value: 'unruled' as RuleFilter, label: 'No rules' },
+            { value: 'name' as SortField, label: 'Name' },
+            { value: 'memberCount' as SortField, label: 'Size' },
+            { value: 'lastUpdated' as SortField, label: 'Profile Updated' },
+            { value: 'lastMembershipUpdated' as SortField, label: 'Membership Changed' },
           ].map((opt) => (
-            <FilterPill
+            <SortPill
               key={opt.value}
-              active={ruleFilter === opt.value}
-              onClick={() => setRuleFilter(opt.value)}
-            >
-              {opt.label}
-            </FilterPill>
-          ))}
-        </div>
-      </div>
-
-      {/* Push Status Filter */}
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 mb-1.5">Push Status</label>
-        <div className="flex flex-wrap gap-(--sp-inline)">
-          {[
-            { value: '' as PushFilter, label: 'All' },
-            { value: 'pushed' as PushFilter, label: 'Pushed' },
-            { value: 'not_pushed' as PushFilter, label: 'Not Pushed' },
-          ].map((opt) => (
-            <FilterPill
-              key={opt.value}
-              active={pushFilter === opt.value}
-              onClick={() => setPushFilter(opt.value)}
-            >
-              {opt.label}
-            </FilterPill>
+              field={opt.value}
+              label={opt.label}
+              activeField={sortBy}
+              descending={sortDesc}
+              onToggle={toggleSort}
+            />
           ))}
         </div>
       </div>
     </div>
-
-    {/* Push Target App Filter */}
-    {availablePushApps.length > 0 && (
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 mb-1.5">Push Target App</label>
-        <div className="flex flex-wrap gap-(--sp-inline)">
-          <FilterPill active={pushAppFilter.size === 0} onClick={() => setPushAppFilter(new Set())}>
-            All
-          </FilterPill>
-          {availablePushApps.map((app) => (
-            <FilterPill
-              key={app.id}
-              active={pushAppFilter.has(app.id)}
-              onClick={() => {
-                setPushAppFilter((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(app.id)) next.delete(app.id);
-                  else next.add(app.id);
-                  return next;
-                });
-              }}
-            >
-              {app.name}
-            </FilterPill>
-          ))}
-        </div>
-      </div>
-    )}
-
-    {/* Sort Controls */}
-    <div>
-      <label className="block text-xs font-medium text-neutral-600 mb-1.5">Sort by</label>
-      <div className="flex flex-wrap gap-(--sp-inline)">
-        {[
-          { value: 'name' as SortField, label: 'Name' },
-          { value: 'memberCount' as SortField, label: 'Size' },
-          { value: 'lastUpdated' as SortField, label: 'Profile Updated' },
-          { value: 'lastMembershipUpdated' as SortField, label: 'Membership Changed' },
-        ].map((opt) => (
-          <SortPill
-            key={opt.value}
-            field={opt.value}
-            label={opt.label}
-            activeField={sortBy}
-            descending={sortDesc}
-            onToggle={toggleSort}
-          />
-        ))}
-      </div>
-    </div>
-  </div>
-);
+  );
+};
 
 /**
  * Small chip for showing an active filter, with a remove button. A documented

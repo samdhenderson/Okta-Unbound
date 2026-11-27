@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react';
 import { Badge, Input, ListRow, Modal } from '../shared';
 import type { MembershipRule } from '../../../shared/types';
+import { ruleStatusBadge } from '../../../shared/ruleUtils';
 
 /** Props for {@link RulePickerModal}. */
 export interface RulePickerModalProps<T extends MembershipRule = MembershipRule> {
@@ -63,9 +64,7 @@ function RulePickerModal<T extends MembershipRule>({
                       {rule.name}
                     </span>
                     {rule.status !== 'ACTIVE' && (
-                      <Badge variant="warning">
-                        {rule.status === 'INVALID' ? 'Invalid' : 'Inactive'}
-                      </Badge>
+                      <Badge variant="warning">{ruleStatusBadge(rule.status).text}</Badge>
                     )}
                   </span>
                 </ListRow>

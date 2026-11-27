@@ -38,8 +38,8 @@ const groupSource = vi.hoisted(() => ({
   rulesStatus: 'idle' as const,
   breakdown: null as unknown,
   memberStatus: 'idle' as const,
-  rulesError: null as string | null,
-  memberError: null as string | null,
+  rulesFailure: null,
+  memberFailure: null,
 }));
 
 vi.mock('../../../hooks/useGroupSource', () => ({
@@ -50,7 +50,7 @@ vi.mock('../../../hooks/useGroupRuleReferences', () => ({
   useGroupRuleReferences: () => ({
     rules: [],
     status: 'idle',
-    error: null,
+    failure: null,
   }),
 }));
 
@@ -58,7 +58,7 @@ vi.mock('../../../hooks/useGroupAccessGrants', () => ({
   useGroupAccessGrants: () => ({
     apps: [],
     appsStatus: 'idle',
-    appsError: null,
+    appsFailure: null,
     roles: [],
     rolesStatus: 'available',
   }),
@@ -83,7 +83,8 @@ const membersSectionState = vi.hoisted(() => ({
   cancelRemove: vi.fn(),
   confirmRemove: vi.fn(),
   removeStatus: 'idle' as const,
-  removeError: null as string | null,
+  removeFailure: null,
+  dismissRemoveFailure: vi.fn(),
   addQuery: '',
   setAddQuery: vi.fn(),
   addResults: [] as unknown[],
@@ -105,7 +106,8 @@ const addMember = vi.hoisted(() => ({
   setAddQuery: vi.fn(),
   addResults: [] as unknown[],
   isSearchingToAdd: false,
-  addSearchError: null as string | null,
+  addSearchFailure: null,
+  retrySearch: vi.fn(),
   selectedUser: null,
   selectUser: vi.fn(),
   clearSelectedUser: vi.fn(),
@@ -251,7 +253,7 @@ describe('GroupDetailView', () => {
   });
 
   it('defaults to the Members tab, rendering the members pane and hiding every other pane', () => {
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
 
     expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('stub-members')).toBeInTheDocument();
@@ -263,7 +265,7 @@ describe('GroupDetailView', () => {
 
   it('carries an Insights row click to the Members pane with its filter applied', async () => {
     const user = userEvent.setup();
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
 
     await user.click(screen.getByRole('tab', { name: 'Insights' }));
     await user.click(screen.getByRole('button', { name: 'Filter Members' }));
@@ -277,6 +279,7 @@ describe('GroupDetailView', () => {
   it('arrives on the Members pane with a forwarded filter applied, as the Insights jump does', () => {
     render(
       <GroupDetailView
+        onCompareGroups={vi.fn()}
         group={makeGroup()}
         targetTabId={1}
         initialPane="members"
@@ -296,7 +299,7 @@ describe('GroupDetailView', () => {
 
   it('switches back to the Members tab, rendering its one section and unmounting the other pane', async () => {
     const user = userEvent.setup();
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
 
     await user.click(screen.getByRole('tab', { name: 'Access' }));
     await user.click(screen.getByRole('tab', { name: 'Members' }));
@@ -311,7 +314,7 @@ describe('GroupDetailView', () => {
 
   it('switches to the Access tab, rendering Access + Push and unmounting Members', async () => {
     const user = userEvent.setup();
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
 
     await user.click(screen.getByRole('tab', { name: 'Access' }));
 
@@ -325,7 +328,7 @@ describe('GroupDetailView', () => {
 
   it('switches to the Rules tab, rendering Rules and unmounting everything else', async () => {
     const user = userEvent.setup();
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
 
     await user.click(screen.getByRole('tab', { name: 'Rules' }));
 
@@ -339,7 +342,7 @@ describe('GroupDetailView', () => {
 
   it('switches to the Insights tab, rendering GroupInsightsPane and unmounting everything else', async () => {
     const user = userEvent.setup();
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
 
     await user.click(screen.getByRole('tab', { name: 'Insights' }));
 
@@ -352,7 +355,7 @@ describe('GroupDetailView', () => {
   });
 
   it('exposes exactly the four tabs, in order', () => {
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Members',
       'Access',
@@ -362,7 +365,7 @@ describe('GroupDetailView', () => {
   });
 
   it('omits Export members from the action bar when onExportGroup is not provided', () => {
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
     expect(screen.queryByRole('button', { name: /export members/i })).not.toBeInTheDocument();
   });
 
@@ -370,7 +373,14 @@ describe('GroupDetailView', () => {
     const user = userEvent.setup();
     const onExportGroup = vi.fn();
     const group = makeGroup();
-    render(<GroupDetailView group={group} targetTabId={1} onExportGroup={onExportGroup} />);
+    render(
+      <GroupDetailView
+        onCompareGroups={vi.fn()}
+        group={group}
+        targetTabId={1}
+        onExportGroup={onExportGroup}
+      />,
+    );
 
     await user.click(screen.getByRole('button', { name: /export members/i }));
     expect(onExportGroup).toHaveBeenCalledWith(group.id, group.name);
@@ -383,7 +393,14 @@ describe('GroupDetailView', () => {
     visible" would pass either way.
   */
   it('keeps Export members in the disclosure tier, not the action row', () => {
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} onExportGroup={vi.fn()} />);
+    render(
+      <GroupDetailView
+        onCompareGroups={vi.fn()}
+        group={makeGroup()}
+        targetTabId={1}
+        onExportGroup={vi.fn()}
+      />,
+    );
 
     const more = screen.getByRole('button', { name: /More/ });
     const tierId = more.getAttribute('aria-controls');
@@ -398,7 +415,7 @@ describe('GroupDetailView', () => {
 
   it("wires the action bar's Add button to the Add-member modal", async () => {
     const user = userEvent.setup();
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
 
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(addMember.openModal).toHaveBeenCalledTimes(1);
@@ -412,7 +429,7 @@ describe('GroupDetailView', () => {
   it('keeps Create feeding rule in the disclosure tier, not the action row', () => {
     render(
       <NavigationProvider handlers={{ ruleDraft: vi.fn() }}>
-        <GroupDetailView group={makeGroup()} targetTabId={1} />
+        <GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />
       </NavigationProvider>,
     );
 
@@ -435,7 +452,7 @@ describe('GroupDetailView', () => {
     const ruleDraft = vi.fn();
     render(
       <NavigationProvider handlers={{ ruleDraft }}>
-        <GroupDetailView group={makeGroup()} targetTabId={1} />
+        <GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />
       </NavigationProvider>,
     );
 
@@ -445,7 +462,7 @@ describe('GroupDetailView', () => {
   });
 
   it('omits Create feeding rule when this build has no builder route', () => {
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
     expect(screen.queryByRole('button', { name: 'Create feeding rule' })).not.toBeInTheDocument();
   });
 
@@ -454,7 +471,12 @@ describe('GroupDetailView', () => {
     const group = makeGroup();
     const view = (isActive: boolean) => (
       <NavigationProvider handlers={{ ruleDraft: vi.fn() }}>
-        <GroupDetailView group={group} targetTabId={1} isActive={isActive} />
+        <GroupDetailView
+          onCompareGroups={vi.fn()}
+          group={group}
+          targetTabId={1}
+          isActive={isActive}
+        />
       </NavigationProvider>
     );
     const { rerender } = render(view(true));
@@ -476,30 +498,34 @@ describe('GroupDetailView', () => {
   });
 
   /*
-    The comparison belongs to `GroupComparisonModal` and has its own coverage.
+    The comparison belongs to the pushed `GroupComparisonView` and has its own coverage.
     Pinned here is the container's job: the verb opens the picker, and no
     comparison runs until a group has been chosen.
   */
-  it("wires the action bar's Check membership to the user picker, and omits it without a tab", async () => {
+  it("wires the action bar's Check user to the user picker, and omits it without a tab", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    const { unmount } = render(
+      <GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />,
+    );
 
-    await user.click(screen.getByRole('button', { name: 'Check membership' }));
+    await user.click(screen.getByRole('button', { name: 'Check user' }));
     expect(userCheck.picker.open).toHaveBeenCalledTimes(1);
     unmount();
 
-    render(<GroupDetailView group={makeGroup()} targetTabId={null} />);
-    expect(screen.queryByRole('button', { name: 'Check membership' })).not.toBeInTheDocument();
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={null} />);
+    expect(screen.queryByRole('button', { name: 'Check user' })).not.toBeInTheDocument();
   });
 
   it('mounts the user-check section above the tabs only while a subject is in scope, and keeps it across a tab switch', async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    const { unmount } = render(
+      <GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />,
+    );
     expect(screen.queryByTestId('stub-user-check')).not.toBeInTheDocument();
     unmount();
 
     userCheck.subject = { status: 'loading', userId: '00uFAKEsubject' };
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
     const section = screen.getByTestId('stub-user-check');
     const tablist = screen.getByRole('tablist');
     expect(
@@ -513,7 +539,7 @@ describe('GroupDetailView', () => {
 
   it("wires the action bar's Compare button to the group picker", async () => {
     const user = userEvent.setup();
-    render(<GroupDetailView group={makeGroup()} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
 
     expect(screen.queryByRole('dialog', { name: /Compare with another group/ })).toBeNull();
 
@@ -529,16 +555,36 @@ describe('GroupDetailView', () => {
     groupSource.group = { id: group.id };
 
     const { rerender } = render(
-      <GroupDetailView group={group} targetTabId={1} initialPane="members" isActive />,
+      <GroupDetailView
+        onCompareGroups={vi.fn()}
+        group={group}
+        targetTabId={1}
+        initialPane="members"
+        isActive
+      />,
     );
     expect(groupSource.analyzeMembers).toHaveBeenCalledTimes(1);
 
     // A re-render with the same group identity — including a visibility
     // round trip — must not re-fire the once-per-group latch.
     rerender(
-      <GroupDetailView group={group} targetTabId={1} initialPane="members" isActive={false} />,
+      <GroupDetailView
+        onCompareGroups={vi.fn()}
+        group={group}
+        targetTabId={1}
+        initialPane="members"
+        isActive={false}
+      />,
     );
-    rerender(<GroupDetailView group={group} targetTabId={1} initialPane="members" isActive />);
+    rerender(
+      <GroupDetailView
+        onCompareGroups={vi.fn()}
+        group={group}
+        targetTabId={1}
+        initialPane="members"
+        isActive
+      />,
+    );
     expect(groupSource.analyzeMembers).toHaveBeenCalledTimes(1);
 
     // It lands where the result is visible: the Members pane.
@@ -548,7 +594,7 @@ describe('GroupDetailView', () => {
   it('auto-analyzes a plain drill-in (initialPane unset) when the group is within the auto-load budget, and lands on Members', () => {
     const group = makeGroup(); // memberCount: 10 — well under AUTO_LOAD_MEMBER_CAP
     groupSource.group = { id: group.id };
-    render(<GroupDetailView group={group} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={group} targetTabId={1} />);
     expect(groupSource.analyzeMembers).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -556,7 +602,7 @@ describe('GroupDetailView', () => {
   it('never auto-analyzes a plain drill-in on a group over the auto-load budget, though it lands on Members', () => {
     const group = makeGroup({ memberCount: 5000 });
     groupSource.group = { id: group.id };
-    render(<GroupDetailView group={group} targetTabId={1} />);
+    render(<GroupDetailView onCompareGroups={vi.fn()} group={group} targetTabId={1} />);
     expect(groupSource.analyzeMembers).not.toHaveBeenCalled();
     expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -605,7 +651,12 @@ describe('GroupDetailView', () => {
       const user = userEvent.setup();
       membersSectionState.members = members;
       renderWithBuilderRoute(
-        <GroupDetailView group={makeGroup()} targetTabId={1} initialPane="members" />,
+        <GroupDetailView
+          onCompareGroups={vi.fn()}
+          group={makeGroup()}
+          targetTabId={1}
+          initialPane="members"
+        />,
       );
       await user.click(screen.getByRole('tab', { name: 'Members' }));
     }
@@ -635,7 +686,12 @@ describe('GroupDetailView', () => {
     it('is absent while another pane is on screen, not offered against an unseen filter', async () => {
       membersSectionState.members = roster(3);
       renderWithBuilderRoute(
-        <GroupDetailView group={makeGroup()} targetTabId={1} initialPane="access" />,
+        <GroupDetailView
+          onCompareGroups={vi.fn()}
+          group={makeGroup()}
+          targetTabId={1}
+          initialPane="access"
+        />,
       );
 
       const tier = await openTier();
@@ -655,7 +711,12 @@ describe('GroupDetailView', () => {
       const user = userEvent.setup();
       membersSectionState.members = roster(3);
       renderWithBuilderRoute(
-        <GroupDetailView group={makeGroup()} targetTabId={null} initialPane="members" />,
+        <GroupDetailView
+          onCompareGroups={vi.fn()}
+          group={makeGroup()}
+          targetTabId={null}
+          initialPane="members"
+        />,
       );
       await user.click(screen.getByRole('tab', { name: 'Members' }));
 

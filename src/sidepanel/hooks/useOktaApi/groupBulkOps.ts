@@ -4,6 +4,7 @@
  */
 
 import type { CoreApi } from './core';
+import { newRunId } from '@/shared/undoManager';
 import type { OktaUser } from './types';
 import type { BulkOperation, BulkOperationResult } from '../../../shared/types';
 import type { RequestResult } from '../../../shared/scheduler/types';
@@ -31,6 +32,7 @@ export function createGroupBulkOperations(
     user: OktaUser,
     skipUndoLog?: boolean,
     planId?: string,
+    runId?: string,
   ) => Promise<RequestResult>,
   getAllGroupMembers: (groupId: string) => Promise<OktaUser[]>,
 ) {
@@ -56,6 +58,8 @@ export function createGroupBulkOperations(
     // Clear any prior cancel so this run starts clean (this path doesn't drive the
     // global progress bar, which would otherwise have reset it).
     coreApi.resetCancellation();
+    // One press, one run: every History entry this operation writes shares it.
+    const runId = newRunId();
 
     const results: BulkGroupResult[] = [];
     const totalGroups = operation.targetGroups.length;
@@ -99,7 +103,7 @@ export function createGroupBulkOperations(
               'Remove inactive members',
               inactiveUsers,
               async (user, _index, planId) => {
-                await removeUserFromGroup(groupId, groupName, user, false, planId);
+                await removeUserFromGroup(groupId, groupName, user, false, planId, runId);
               },
               {
                 stopOnError: () => true,

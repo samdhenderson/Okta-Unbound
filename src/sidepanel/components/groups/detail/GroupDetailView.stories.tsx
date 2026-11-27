@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import GroupDetailView from './GroupDetailView';
 import type { GroupSummary } from '../../../../shared/types';
+import { useOktaApi, makeUseOktaApiValue } from '../../../../../.storybook/mocks/useOktaApi.mock';
 
 /** An obviously fake group — no real org data ever ships in a story. */
 const group: GroupSummary = {
@@ -63,6 +64,7 @@ const meta = {
     oktaOrigin: 'https://example.okta.com',
     onNavigateToRule: fn(),
     onExportGroup: fn(),
+    onCompareGroups: fn(),
     isActive: true,
   },
 } satisfies Meta<typeof GroupDetailView>;
@@ -76,6 +78,31 @@ export const Default: Story = {};
 /** Asked for Members — the one pane whose request also runs its analysis, over any budget. */
 export const MembersPane: Story = {
   args: { initialPane: 'members' },
+};
+
+/** Placeholder members for the selection-bar story — never a real org's. */
+const roster = ['Amara Okonkwo', 'Diego Fernández', 'Mei Tanaka', 'Priya Raman', 'Tomás Novak'].map(
+  (name, index) => {
+    const [firstName, lastName] = name.split(' ');
+    const login = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`;
+    return {
+      id: `00uFAKEROSTER00000${index}`,
+      status: 'ACTIVE',
+      profile: { firstName, lastName, email: login, login },
+    };
+  },
+);
+
+/**
+ * Members with a roster: press **Select**, tick rows, and the strip crossfades into
+ * the selection bar — Set attribute, and Remove from this group behind its More,
+ * both on the shared write flow over exactly the ticked rows.
+ */
+export const MembersWithSelectionBar: Story = {
+  args: { initialPane: 'members', group: { ...group, memberCount: roster.length } },
+  beforeEach: () => {
+    useOktaApi.mockReturnValue(makeUseOktaApiValue({ getAllGroupMembers: fn(async () => roster) }));
+  },
 };
 
 /** Landed on Access: what membership grants, plus app push. */

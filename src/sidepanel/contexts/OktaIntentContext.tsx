@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/contexts/OktaIntentContext
  * @description Whether the reader is pointing at an action that opens an Okta
- * tab — the signal that morphs the panel-top mark from the U into the ring.
+ * tab — the signal that lifts the ring in the panel top's Okta context.
  *
  * An Okta action spreads {@link useOktaIntent}'s handlers on its control (or a
  * wrapper around it). Hover or focus marks it active; leave, blur or unmount

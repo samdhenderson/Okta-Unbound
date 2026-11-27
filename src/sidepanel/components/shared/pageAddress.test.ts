@@ -115,3 +115,26 @@ describe('pageAddress below the root', () => {
     expect(address?.popToRoot).toBeUndefined();
   });
 });
+
+describe('pageAddress place', () => {
+  it('names the rung by its crumb keys, root first, and carries the current crumb’s restore', () => {
+    const restore = vi.fn();
+    const address = pageAddress({
+      tabId: 'groups',
+      trail: [
+        { label: 'Groups', key: 'view-stack-root', onSelect: vi.fn() },
+        { label: 'Engineering', key: '00gFAKE1', restore },
+      ],
+    });
+
+    expect(address?.place).toBe('view-stack-root/00gFAKE1');
+    expect(address?.restore).toBe(restore);
+  });
+
+  it('has no place and no restore for a tab with no view stack', () => {
+    const address = pageAddress({ tabId: 'apps', subtitle: 'Browse the inventory' });
+
+    expect(address?.place).toBeUndefined();
+    expect(address?.restore).toBeUndefined();
+  });
+});

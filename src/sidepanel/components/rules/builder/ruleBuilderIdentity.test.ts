@@ -30,7 +30,7 @@ describe('ruleBuilderIdentity', () => {
     expect(identity.name).toBe('Engineering intake');
     expect(identity.key).toBe(`builder:rule:${rule.id}`);
     expect(identity.key).not.toBe(rule.id);
-    expect(facts).toContainEqual(expect.objectContaining({ kind: 'status', text: 'Paused' }));
+    expect(facts).toContainEqual(expect.objectContaining({ kind: 'status', text: 'Inactive' }));
     expect(facts).toContainEqual(expect.objectContaining({ kind: 'id', value: rule.id }));
     expect(identity.link).toBeUndefined();
   });

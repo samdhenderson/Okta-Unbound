@@ -172,29 +172,31 @@ export const ErrorState: Story = {
         listPolicies: fn(async () => ({
           outcome: 'failed' as const,
           message: 'Failed to fetch auth policies',
+          failure: { code: 'server' as const, status: 503 },
         })),
       }),
     );
   },
 };
 
-/** A policy expanded to reveal its lazily-fetched rules. */
-export const ExpandedRules: Story = {
+/** A policy row opened: its rung, with the rules read once it is on screen. */
+export const OpenedRung: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const toggle = await canvas.findByRole('button', { name: 'Show rules for Any two factors' });
-    await userEvent.click(toggle);
+    const [first] = await canvas.findAllByRole('button', { name: 'Open policy' });
+    await userEvent.click(first);
     await waitFor(() => expect(canvas.getByText('Trusted device, no prompt')).toBeInTheDocument());
+    await expect(canvas.getByTestId('policy-detail-view')).toBeInTheDocument();
   },
 };
 
-/** A policy whose rules fail to load — the inline per-policy `danger` state on expand. */
+/** A policy whose rules fail to load — the rung's inline `danger` state. */
 export const RulesLoadFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const toggle = await canvas.findByRole('button', { name: 'Show rules for Any two factors' });
-    await userEvent.click(toggle);
-    await waitFor(() => expect(canvas.getByText(/Could not load rules/)).toBeInTheDocument());
+    const [first] = await canvas.findAllByRole('button', { name: 'Open policy' });
+    await userEvent.click(first);
+    await waitFor(() => expect(canvas.getByText(/rules did not load/)).toBeInTheDocument());
   },
   beforeEach: () => {
     resetEntityCache();

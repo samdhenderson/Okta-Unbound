@@ -53,7 +53,86 @@ export interface UndoAction {
    * by the history cap.
    */
   undoneByActionId?: string;
+  /**
+   * The run this entry belongs to: one verb pressed once, writing to several
+   * groups, shares one `runId` across the entries it records. Absent on an entry
+   * that is a run of its own — every entry written before runs existed, and every
+   * single write — so an absent id is read as "this entry is its own run", never
+   * migrated. The history cap counts runs, not entries (`shared/undoManager`).
+   *
+   * Only the membership types carry one ({@link RUN_GROUPABLE_TYPES}); a writer
+   * passing it for another type has it dropped, which keeps the profile-value
+   * capture bounded by the run cap exactly as it was by the entry cap.
+   */
+  runId?: string;
+  /**
+   * What the run this entry belongs to did, kept for History to reopen
+   * (`docs/adr/0026-one-write-flow.md`). Set on the run's newest entry only.
+   * **Ids and typed reason codes only** — no names, no emails, no Okta text — so
+   * a kept outcome holds nothing a History entry does not already hold. Bounded
+   * by {@link MAX_KEPT_MISSES}, and evicted with its run by the run cap.
+   */
+  outcome?: KeptOutcome;
 }
+
+/**
+ * Why an item a run set out to change was not changed — the stored half of the
+ * run surface's `MissReason` (`selection/verbs/types`), which is this type.
+ */
+export const MISS_REASONS = [
+  'forbidden',
+  'not-found',
+  'session-expired',
+  'rate-limited',
+  'okta-error',
+  'no-answer',
+  'signed-out',
+  'stopped',
+  'halted',
+] as const;
+
+/** One of {@link MISS_REASONS}. */
+export type MissReasonCode = (typeof MISS_REASONS)[number];
+
+/** The most misses one kept outcome holds; the rest are counted in `notKept`. */
+export const MAX_KEPT_MISSES = 100;
+
+/** One item a kept run did not change: two ids and a code. */
+export interface KeptMiss {
+  /** The entity that was to change — a user id. */
+  subject: string;
+  /** Where — a group id — when the item was a pair. */
+  target?: string;
+  /** Why it did not change. */
+  reason: MissReasonCode;
+}
+
+/** A finished run's outcome as History keeps it. See {@link UndoAction.outcome}. */
+export interface KeptOutcome {
+  /** How the run ended. */
+  status: 'done' | 'partly-done' | 'failed';
+  /** Items the run set out to change. */
+  total: number;
+  /** Items Okta confirmed. */
+  done: number;
+  /** Items not changed, at most {@link MAX_KEPT_MISSES}, in run order. */
+  misses: KeptMiss[];
+  /** Misses beyond the cap: counted, not kept. */
+  notKept: number;
+}
+
+/**
+ * The action types whose entries may share a {@link UndoAction.runId}: the
+ * membership writes, which are small (ids and names) and which a multi-group verb
+ * writes one entry per group for. Profile, password and rule entries are each
+ * their own run.
+ */
+export const RUN_GROUPABLE_TYPES: ReadonlySet<ActionType> = new Set<ActionType>([
+  'REMOVE_USER_FROM_GROUP',
+  'ADD_USER_TO_GROUP',
+  'BULK_REMOVE_USERS_FROM_GROUP',
+  'BULK_ADD_USERS_TO_GROUP',
+]);
 
 /** Discriminated union of per-action metadata, keyed on `type`. */
 export type UndoActionMetadata =
@@ -461,6 +540,7 @@ export interface BulkUpdateUserProfileMetadata {
 /** The persisted history container: recent actions plus its size cap. */
 export interface UndoHistory {
   actions: UndoAction[];
+  /** How many **runs** the history keeps (an entry without a `runId` is one run). */
   maxSize: number;
 }
 
@@ -613,6 +693,33 @@ const metadataSchemas: {
   }),
 };
 
+/**
+ * An Okta id as a kept outcome may hold it. Letters, digits, `_` and `-` only —
+ * which is also what keeps a name or an email (with its spaces, `@` and `.`) out.
+ */
+const keptIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+/** A {@link KeptOutcome}, validated on write and on read. */
+export const keptOutcomeSchema: z.ZodType<KeptOutcome> = z
+  .object({
+    status: z.enum(['done', 'partly-done', 'failed']),
+    total: z.number().int().min(0),
+    done: z.number().int().min(0),
+    misses: z
+      .array(
+        z
+          .object({
+            subject: keptIdSchema,
+            target: keptIdSchema.optional(),
+            reason: z.enum(MISS_REASONS),
+          })
+          .strict(),
+      )
+      .max(MAX_KEPT_MISSES),
+    notKept: z.number().int().min(0),
+  })
+  .strict();
+
 /** An entry's envelope, validated before its `metadata` is looked at. */
 const undoActionEnvelopeSchema = z.object({
   id: z.string(),
@@ -622,6 +729,12 @@ const undoActionEnvelopeSchema = z.object({
   metadata: z.unknown(),
   status: z.enum(['completed', 'undone', 'failed', 'partial']),
   undoneByActionId: z.string().optional(),
+  // Opaque, minted by `newRunId`; bounded so a hand-edited entry cannot carry a
+  // payload in it. An entry without one is its own run.
+  runId: z.string().min(1).max(64).optional(),
+  // A kept outcome that fails its schema is dropped on its own; the entry it
+  // rides on still reads.
+  outcome: keptOutcomeSchema.optional().catch(undefined),
 });
 
 /**

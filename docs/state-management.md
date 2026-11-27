@@ -6,13 +6,15 @@
 - **Custom hook** (`src/sidepanel/hooks/`) — reusable logic, data fetching, or any
   cluster of related state + effects. This is the default home for logic.
 - **Context** (`src/sidepanel/contexts/`) — genuinely global, cross-tree state.
-  There are exactly six: `SchedulerContext`, `ProgressContext`,
+  There are exactly seven: `SchedulerContext`, `ProgressContext`,
   `NavigationContext` (cross-entity jumps), `OrgEntityIndexContext`
   (the panel's single mount of the org snapshot index), `OktaIntentContext`
-  (whether the reader is pointing at an action that opens an Okta tab) and
-  `PanelAddressContext` (the active tab's address, published for the panel top).
+  (whether the reader is pointing at an action that opens an Okta tab),
+  `PanelAddressContext` (the active tab's address, published for the panel top) and
+  `PanelHistoryContext` (the panel's memory-only Back history, fed by that address
+  and read by the panel top's path line).
   `scripts/check-cited-paths.mjs` fails when this list and
-  `src/sidepanel/contexts/*Context.tsx` disagree. Add a seventh only when
+  `src/sidepanel/contexts/*Context.tsx` disagree. Add an eighth only when
   state is needed by distant, unrelated parts of the tree — or, as with the
   index, when a _cost_ must be paid once for parts of the tree that cannot share
   a parent below the shell — Home and the launchpad's search are siblings, and a copy of

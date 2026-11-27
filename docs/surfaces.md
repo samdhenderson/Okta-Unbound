@@ -96,13 +96,14 @@ and its interior follows one contract. **The chrome is `ListRow`**
 resting border, hover border and transition are fixed there on purpose, and a row
 wanting a different hover colour is the drift the component exists to stop.
 
-| Prop      | Values                                                              |
-| --------- | ------------------------------------------------------------------- |
-| `density` | `compact` (`--sp-row-y`/`--sp-row-x`) · `comfortable` (`--sp-card`) |
-| `state`   | `default` · `selected` · `highlighted`                              |
-| `tone`    | `added` · `removed` — a staged change; overrides `state`'s paint    |
-| `as`      | `div` · `li` · `a` · `button`                                       |
-| `body`    | expandable region below the header                                  |
+| Prop        | Values                                                              |
+| ----------- | ------------------------------------------------------------------- |
+| `density`   | `compact` (`--sp-row-y`/`--sp-row-x`) · `comfortable` (`--sp-card`) |
+| `state`     | `default` · `selected` · `highlighted`                              |
+| `tone`      | `added` · `removed` — a staged change; overrides `state`'s paint    |
+| `as`        | `div` · `li` · `a` · `button`                                       |
+| `body`      | expandable region below the header                                  |
+| `selection` | makes the row tickable: `checked`, `onToggle`, `label`              |
 
 Hover repaints the border on `default` rows only: a `selected` or `highlighted` row
 already carries `border-primary`, and hovering it must not make it look _less_
@@ -117,6 +118,21 @@ an Undo control stay legible. The row cannot know which element is the name, whi
 why the marker is the interior's job. A toned row keeps its border on hover. The tone
 is paint only — a strikethrough is not spoken — so a changed row also **says** its
 change, normally a `Badge` reading _Added_ or _Removed_.
+
+**An entity row never expands.** A row in the Users, Groups, Apps, Rules or Policies
+list opens its entity's rung on click and carries no `body`
+([list-controls.md](./list-controls.md), ADR-0024). The slot is for rows that are not
+entities to open — a staged change, a run's result.
+**A tickable row passes `selection`, and the row draws the mark** — no row hand-rolls a
+checkbox. The mark is the shared `Checkbox`'s `mark` appearance (a round tick over a real,
+transparent `<input type="checkbox">` named by `label`), leading the header in a column
+that animates `grid-template-columns` 0fr → 1fr (`.select-mark`): collapsed and `inert` on
+an unticked row at rest, open in the list's Select mode, and always open while ticked. In
+the mode the row's interior is `inert` and a `<label>` for the checkbox covers the card, so
+a tap anywhere ticks; the card draws the focus ring while its checkbox holds focus. A
+ticked row paints `selected` (a deep-link `highlighted` still wins). With `selection`,
+`headerClassName` lays out the interior beside the mark, with or without `body`. See
+[list-controls.md](./list-controls.md#select-mode).
 
 **Expandable rows use the `body` slot**, not a hand-built wrapper. The border belongs
 to the card, the padding belongs to the header, and a `.disclose` body sets its own —

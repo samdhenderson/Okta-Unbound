@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/components/users/UserQualificationSurface
- * @description The user rung's answer to *Check rule* / *Check membership*: a
+ * @description The user rung's answer to *Check rule* / *Check group*: a
  * `DetailSection` between the strip and the panes, holding a
  * {@link RuleUserReport} or {@link GroupUserReport} over the rung's own user,
  * with its own Clear. A rung-level verb's answer sits at rung level — a group
@@ -34,8 +34,9 @@ const PENDING_TEXT = {
 } as const;
 
 function titleOf(check: UserQualificationCheck): string {
-  if (check.kind === 'rule') return `Against rule: ${check.rule.name}`;
-  if (check.kind === 'group') return `Membership of ${check.group.name}`;
+  // The section is titled with the verb that opened it (`docs/claims.md`).
+  if (check.kind === 'rule') return `Check rule: ${check.rule.name}`;
+  if (check.kind === 'group') return `Check group: ${check.group.name}`;
   return 'Checking';
 }
 

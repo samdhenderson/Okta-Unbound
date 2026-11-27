@@ -16,6 +16,7 @@ import type { OktaGroupRule } from '../../../shared/types';
 import type { UndoAction, UpdateRuleTargetsMetadata } from '../../../shared/undoTypes';
 import type { RuleTargetWriteResult } from '../../hooks/useRuleTargetWrite';
 import type { UndoOutcome } from '../../hooks/useUndoAction';
+import { verbConfirmTone, verbReversal } from './writeConfirm';
 
 const RULE = '00rFAKE0000000000001';
 const ENG = '00gFAKE00000000ENG01';
@@ -119,10 +120,10 @@ const saved: RuleTargetWriteResult = {
 };
 
 describe('editRuleTargetsVerb — preflight', () => {
-  it('confirms in primary, with its own reversal line', () => {
+  it('confirms in primary, with the reversal line its declared entry gives it', () => {
     const verb = editRuleTargetsVerb(draft, hostWith(saved));
-    expect(verb.confirmTone).toBe('primary');
-    expect(verb.reversal).toMatch(/undo this from the results/);
+    expect(verbConfirmTone(verb)).toBe('primary');
+    expect(verbReversal(verb)).toMatch(/^Undoable: History keeps/);
   });
 
   it('quotes four requests for an active rule: the run’s re-read, pause, save, resume', async () => {
@@ -134,7 +135,7 @@ describe('editRuleTargetsVerb — preflight', () => {
     expect(preflight.lines).toEqual([
       'Engineering Managers — Everyone this rule matches will be added to Engineering Managers.',
       'Contractors — People this rule added to Contractors are removed from Contractors.',
-      expect.stringMatching(/^This rule pauses while its groups are saved/),
+      expect.stringMatching(/^This rule is deactivated while its groups are saved/),
     ]);
   });
 
@@ -143,7 +144,7 @@ describe('editRuleTargetsVerb — preflight', () => {
     const preflight = await preflightOf(verb)(contextWith(rawRule('INACTIVE', [ENG, CON])).context);
 
     expect(preflight.cost).toEqual({ requests: 2, writes: 1 });
-    expect(preflight.lines.some((line) => line.startsWith('This rule pauses'))).toBe(false);
+    expect(preflight.lines.some((line) => line.startsWith('This rule is deactivated'))).toBe(false);
   });
 
   it('refuses when the rule’s groups moved since the card loaded them, and says how', async () => {
@@ -201,9 +202,9 @@ describe('editRuleTargetsVerb — run', () => {
       ['resume', 'waiting'],
     ]);
     expect(reports.at(-1)).toEqual([
-      { id: 'pause', label: `Paused ${RULE}`, status: 'done' },
+      { id: 'pause', label: `Deactivated ${RULE}`, status: 'done' },
       { id: 'save', label: 'Saving 2 target groups…', status: 'active' },
-      { id: 'resume', label: 'Resume — starts after the save', status: 'waiting' },
+      { id: 'resume', label: 'Activate — starts after the save', status: 'waiting' },
     ]);
   });
 
@@ -223,7 +224,7 @@ describe('editRuleTargetsVerb — run', () => {
     expect(host.act).toHaveBeenCalledWith('undo', entry);
   });
 
-  it('settles left paused when the resume was rejected, and offers Resume rule first', async () => {
+  it('settles left paused when the resume was rejected, and offers Activate rule first', async () => {
     const { host, outcome } = await runWith({
       ...saved,
       steps: [
@@ -236,10 +237,12 @@ describe('editRuleTargetsVerb — run', () => {
 
     expect(host.settled).toHaveBeenCalledWith({ saved: true, stale: true, leftPaused: true });
     expect(outcome.status).toBe('partly-done');
-    expect(outcome.followUps?.map((f) => [f.label, f.tone])).toEqual([['Resume rule', 'primary']]);
+    expect(outcome.followUps?.map((f) => [f.label, f.tone])).toEqual([
+      ['Activate rule', 'primary'],
+    ]);
   });
 
-  it('keeps the draft on a rejected save, and quotes Okta’s reason', async () => {
+  it('keeps the draft on a rejected save, and quotes none of Okta’s text', async () => {
     const { host, outcome } = await runWith({
       ...saved,
       steps: [
@@ -256,7 +259,9 @@ describe('editRuleTargetsVerb — run', () => {
     expect(outcome.summary).toBe(
       'Nothing changed. Okta rejected the edit, and the rule still has its 2 previous groups and is Active.',
     );
-    expect(outcome.lines).toEqual(['Okta’s reason: “Group is managed by an app”']);
+    // Inverted: Okta's own error text no longer reaches the screen (it can quote
+    // tenant data); the summary states the outcome.
+    expect(outcome.lines).toEqual([]);
     expect(outcome.followUps?.map((f) => f.label)).toEqual(['Back to edit']);
   });
 
@@ -286,7 +291,7 @@ describe('undoRuleTargetsVerb', () => {
     const verb = undoRuleTargetsVerb(subject, hostWith(saved));
     const preflight = await preflightOf(verb)(contextWith(rawRule('ACTIVE', [ENG, MGR])).context);
 
-    expect(verb.confirmTone).toBe('primary');
+    expect(verbConfirmTone(verb)).toBe('primary');
     expect(preflight.cost).toEqual({ requests: 4, writes: 1 });
     expect(preflight.lines.slice(0, 2)).toEqual([
       'Contractors — Everyone this rule matches will be added to Contractors.',

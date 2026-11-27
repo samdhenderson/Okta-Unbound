@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { renderHook, act } from '@testing-library/react';
 import { useOktaApi } from './useOktaApi';
 import type { OktaUser, MessageResponse } from '../../shared/types';
+import type { DeprovisionedMeasure, DeprovisionedRemoval } from './useOktaApi/groupCleanup';
 
 // Mock chrome APIs
 const mockRuntimeSendMessage = vi.fn();
@@ -26,7 +27,9 @@ globalThis.chrome = {
 vi.mock('../../shared/undoManager', () => ({
   logAction: vi.fn(),
   logBulkRemoveAction: vi.fn(),
+  logFailedMembershipRun: vi.fn(),
   logBulkAddAction: vi.fn(),
+  newRunId: vi.fn(() => 'run_fake'),
 }));
 
 describe('useOktaApi', () => {
@@ -437,124 +440,72 @@ describe('useOktaApi', () => {
     });
   });
 
-  describe('removeDeprovisioned', () => {
+  // Retargeted from `removeDeprovisioned` to the two halves that replaced it on
+  // the shared write flow — `measureDeprovisioned` (read) and
+  // `removeDeprovisionedMembers` (write). Each old case is kept; its
+  // `onResult` chatter assertions become assertions on the typed results the
+  // operation now returns, since the run dialog reads those instead.
+  describe('deprovisioned-member removal', () => {
+    const admin = {
+      success: true,
+      data: { email: 'admin@example.com', id: 'admin1', profile: { email: 'admin@example.com' } },
+    };
+    const okGroup = {
+      success: true,
+      data: { type: 'OKTA_GROUP', profile: { name: 'Test Group' } },
+    };
+    const deprovisioned = (id: string): OktaUser => ({
+      id,
+      status: 'DEPROVISIONED',
+      profile: {
+        login: `${id}@example.com`,
+        email: `${id}@example.com`,
+        firstName: 'User',
+        lastName: id,
+      },
+    });
+
     it('should remove all deprovisioned users', async () => {
-      const mockUsers: OktaUser[] = [
-        {
-          id: 'user1',
-          status: 'DEPROVISIONED',
-          profile: {
-            login: 'deprovisioned@example.com',
-            email: 'deprovisioned@example.com',
-            firstName: 'Deprovisioned',
-            lastName: 'User',
-          },
-        },
-        {
-          id: 'user2',
-          status: 'ACTIVE',
-          profile: {
-            login: 'active@example.com',
-            email: 'active@example.com',
-            firstName: 'Active',
-            lastName: 'User',
-          },
-        },
-      ];
-
-      // Mock getCurrentUser
+      const active: OktaUser = { ...deprovisioned('user2'), status: 'ACTIVE' };
+      mockRuntimeSendMessage.mockResolvedValueOnce(admin);
+      mockRuntimeSendMessage.mockResolvedValueOnce(okGroup);
       mockRuntimeSendMessage.mockResolvedValueOnce({
         success: true,
-        data: { email: 'admin@example.com', id: 'admin1', profile: { email: 'admin@example.com' } },
-      });
-
-      // Mock group details
-      mockRuntimeSendMessage.mockResolvedValueOnce({
-        success: true,
-        data: { type: 'OKTA_GROUP', profile: { name: 'Test Group' } },
-      });
-
-      // Mock getAllGroupMembers (single page)
-      mockRuntimeSendMessage.mockResolvedValueOnce({
-        success: true,
-        data: mockUsers,
+        data: [deprovisioned('user1'), active],
         headers: {},
       });
-
-      // Mock remove user
-      mockRuntimeSendMessage.mockResolvedValueOnce({
-        success: true,
-      });
+      mockRuntimeSendMessage.mockResolvedValueOnce({ success: true });
 
       const { result } = renderHook(() =>
         useOktaApi({ targetTabId, onResult: mockOnResult, onProgress: mockOnProgress }),
       );
 
+      const out: { removal?: DeprovisionedRemoval } = {};
       await act(async () => {
-        await result.current.removeDeprovisioned('group1');
+        const measured = await result.current.measureDeprovisioned('group1');
+        if (measured.kind !== 'measured') throw new Error('expected a measured group');
+        // Was "Found 1 deprovisioned users".
+        expect(measured.users.map((user) => user.id)).toEqual(['user1']);
+        out.removal = await result.current.removeDeprovisionedMembers(
+          'group1',
+          measured.groupName,
+          measured.users,
+          measured.actor,
+        );
       });
 
-      await waitFor(() => {
-        expect(mockOnResult).toHaveBeenCalledWith({
-          message: 'Found 1 deprovisioned users',
-          type: 'warning',
-        });
-        // The removal now runs through the shared operation runner; assert the
-        // user-facing outcome rather than the (now context-routed) progress ticks.
-        expect(mockOnResult).toHaveBeenCalledWith({
-          message: expect.stringContaining('Removed:'),
-          type: 'success',
-        });
-        expect(mockOnResult).toHaveBeenCalledWith({
-          message: 'Complete: 1 removed, 0 failed',
-          type: 'success',
-        });
-      });
+      // Was "Removed: …" and "Complete: 1 removed, 0 failed".
+      expect(out.removal?.results.map((item) => item.status)).toEqual(['fulfilled']);
     });
 
     it('should stop on 403 error', async () => {
-      const mockUsers: OktaUser[] = [
-        {
-          id: 'user1',
-          status: 'DEPROVISIONED',
-          profile: {
-            login: 'dep1@example.com',
-            email: 'dep1@example.com',
-            firstName: 'User',
-            lastName: '1',
-          },
-        },
-        {
-          id: 'user2',
-          status: 'DEPROVISIONED',
-          profile: {
-            login: 'dep2@example.com',
-            email: 'dep2@example.com',
-            firstName: 'User',
-            lastName: '2',
-          },
-        },
-      ];
-
-      // Mock getCurrentUser
+      mockRuntimeSendMessage.mockResolvedValueOnce(admin);
+      mockRuntimeSendMessage.mockResolvedValueOnce(okGroup);
       mockRuntimeSendMessage.mockResolvedValueOnce({
         success: true,
-        data: { email: 'admin@example.com', id: 'admin1', profile: { email: 'admin@example.com' } },
-      });
-
-      // Mock group details
-      mockRuntimeSendMessage.mockResolvedValueOnce({
-        success: true,
-        data: { type: 'OKTA_GROUP', profile: { name: 'Test Group' } },
-      });
-
-      // Mock getAllGroupMembers (single page)
-      mockRuntimeSendMessage.mockResolvedValueOnce({
-        success: true,
-        data: mockUsers,
+        data: [deprovisioned('user1'), deprovisioned('user2')],
         headers: {},
       });
-
       // Both removes return 403 (a blanket permissions wall). Under the concurrent
       // runner both in-flight removes settle, then stop-on-403 halts any further work.
       mockRuntimeSendMessage
@@ -565,35 +516,26 @@ describe('useOktaApi', () => {
         useOktaApi({ targetTabId, onResult: mockOnResult, onProgress: mockOnProgress }),
       );
 
+      const out: { removal?: DeprovisionedRemoval } = {};
       await act(async () => {
-        await result.current.removeDeprovisioned('group1');
+        const measured = await result.current.measureDeprovisioned('group1');
+        if (measured.kind !== 'measured') throw new Error('expected a measured group');
+        out.removal = await result.current.removeDeprovisionedMembers(
+          'group1',
+          measured.groupName,
+          measured.users,
+          measured.actor,
+        );
       });
 
-      await waitFor(() => {
-        expect(mockOnResult).toHaveBeenCalledWith({
-          message: expect.stringContaining('403 Forbidden'),
-          type: 'error',
-        });
-        expect(mockOnResult).toHaveBeenCalledWith({
-          message: 'Stopping after first 403 error',
-          type: 'warning',
-        });
-        // Nothing was removed; the halt is reported in the completion tally.
-        expect(mockOnResult).toHaveBeenCalledWith({
-          message: 'Complete: 0 removed, 2 failed',
-          type: 'warning',
-        });
-      });
+      // Was "403 Forbidden: …", "Stopping after first 403 error" and
+      // "Complete: 0 removed, 2 failed".
+      expect(out.removal?.stoppedByError).toBe(true);
+      expect(out.removal?.results.every((item) => item.status === 'rejected')).toBe(true);
     });
 
     it('should not allow modification of APP_GROUP', async () => {
-      // Mock getCurrentUser
-      mockRuntimeSendMessage.mockResolvedValueOnce({
-        success: true,
-        data: { email: 'admin@example.com', id: 'admin1', profile: { email: 'admin@example.com' } },
-      });
-
-      // Mock APP_GROUP
+      mockRuntimeSendMessage.mockResolvedValueOnce(admin);
       mockRuntimeSendMessage.mockResolvedValueOnce({
         success: true,
         data: { type: 'APP_GROUP', profile: { name: 'App Group' } },
@@ -603,52 +545,26 @@ describe('useOktaApi', () => {
         useOktaApi({ targetTabId, onResult: mockOnResult, onProgress: mockOnProgress }),
       );
 
+      const out: { measured?: DeprovisionedMeasure } = {};
       await act(async () => {
-        await result.current.removeDeprovisioned('group1');
+        out.measured = await result.current.measureDeprovisioned('group1');
       });
 
-      await waitFor(() => {
-        expect(mockOnResult).toHaveBeenCalledWith({
-          message: 'ERROR: Cannot modify APP_GROUP',
-          type: 'error',
-        });
-      });
+      // Was "ERROR: Cannot modify APP_GROUP". Refused before the roster is read.
+      expect(out.measured).toEqual({ kind: 'app-group', groupName: 'App Group' });
+      expect(mockRuntimeSendMessage).toHaveBeenCalledTimes(2);
     });
 
     it('should handle rate limiting with 100ms delays', async () => {
       vi.useFakeTimers();
 
-      const mockUsers: OktaUser[] = Array.from({ length: 3 }, (_, i) => ({
-        id: `user${i + 1}`,
-        status: 'DEPROVISIONED',
-        profile: {
-          login: `user${i + 1}@example.com`,
-          email: `user${i + 1}@example.com`,
-          firstName: `User`,
-          lastName: `${i + 1}`,
-        },
-      }));
-
-      // Mock getCurrentUser
+      mockRuntimeSendMessage.mockResolvedValueOnce(admin);
+      mockRuntimeSendMessage.mockResolvedValueOnce(okGroup);
       mockRuntimeSendMessage.mockResolvedValueOnce({
         success: true,
-        data: { email: 'admin@example.com', id: 'admin1', profile: { email: 'admin@example.com' } },
-      });
-
-      // Mock group details
-      mockRuntimeSendMessage.mockResolvedValueOnce({
-        success: true,
-        data: { type: 'OKTA_GROUP', profile: { name: 'Test Group' } },
-      });
-
-      // Mock getAllGroupMembers (single page)
-      mockRuntimeSendMessage.mockResolvedValueOnce({
-        success: true,
-        data: mockUsers,
+        data: [deprovisioned('user1'), deprovisioned('user2'), deprovisioned('user3')],
         headers: {},
       });
-
-      // Mock successful removes
       mockRuntimeSendMessage.mockResolvedValue({ success: true });
 
       const { result } = renderHook(() =>
@@ -656,10 +572,16 @@ describe('useOktaApi', () => {
       );
 
       const removePromise = act(async () => {
-        return result.current.removeDeprovisioned('group1');
+        const measured = await result.current.measureDeprovisioned('group1');
+        if (measured.kind !== 'measured') throw new Error('expected a measured group');
+        await result.current.removeDeprovisionedMembers(
+          'group1',
+          measured.groupName,
+          measured.users,
+          measured.actor,
+        );
       });
 
-      // Advance timers to trigger rate limiting delays
       await act(async () => {
         await vi.advanceTimersByTimeAsync(100);
         await vi.advanceTimersByTimeAsync(100);

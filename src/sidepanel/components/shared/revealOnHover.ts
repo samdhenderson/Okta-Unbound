@@ -3,16 +3,17 @@
  * @description The class string for row furniture that appears on hover or
  * keyboard focus.
  *
- * A dense list cannot afford to draw every row's controls at rest — a selection
- * checkbox, an overflow button and a deep link on two hundred rows is visual
- * noise that competes with the thing the reader came to read. So the furniture
- * fades in for the row under the pointer, or the row holding focus.
+ * A dense list cannot afford to draw every row's secondary controls at rest — an
+ * overflow button and a deep link on two hundred rows is visual noise that
+ * competes with the thing the reader came to read. So the furniture fades in for
+ * the row under the pointer, or the row holding focus.
  *
- * Extracted from `GroupListItem`, which proved the pattern, because every list
- * that grows a checkbox needs exactly this and a second hand-written copy would
- * drift from the first. A row using it must carry the `group/row` marker its
- * variants are scoped to, and a control that is **currently active** — a ticked
- * checkbox — must be exempted, or selection would vanish while scrolling.
+ * **Not for ticking a row.** A row's selection mark is `ListRow`'s `selection`,
+ * shown in the list's Select mode and while ticked — one mechanism for every
+ * list, which is why the selection checkbox no longer uses this string. What is
+ * left here is read-only or navigational furniture (`GroupListItem`'s *Analyze*
+ * and *Open in Okta*). A row using it must carry the `group/row` marker its
+ * variants are scoped to.
  */
 
 /**
@@ -25,9 +26,8 @@
  *
  * @example
  * ```tsx
- * // Selected rows keep the checkbox regardless, or a pick disappears on scroll.
- * <span className={selected ? '' : REVEAL_ON_HOVER}>
- *   <Checkbox checked={selected} … />
+ * <span className={REVEAL_ON_HOVER}>
+ *   <IconButton label="Open in Okta" … />
  * </span>
  * ```
  */

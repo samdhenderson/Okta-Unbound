@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import GroupPickerModal from './GroupPickerModal';
 import type { GroupSearchResult } from '../../hooks/useAddToGroup';
 import type { UseGroupPickerReturn } from '../../hooks/useGroupPicker';
@@ -18,6 +18,8 @@ const picker = (over: Partial<UseGroupPickerReturn> = {}): UseGroupPickerReturn 
   results: [],
   isSearching: false,
   searchError: null,
+  searchFailure: null,
+  retrySearch: fn(),
   pick: fn(),
   ...over,
 });
@@ -36,7 +38,7 @@ const meta = {
     },
   },
   args: {
-    title: 'Check membership',
+    title: 'Check group',
     hint: 'Pick a group; every rule feeding it is assessed against this user.',
   },
 } satisfies Meta<typeof GroupPickerModal>;
@@ -48,7 +50,7 @@ export const Empty: Story = {
   args: { picker: picker() },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body);
-    await expect(canvas.getByRole('dialog', { name: 'Check membership' })).toBeInTheDocument();
+    await expect(canvas.getByRole('dialog', { name: 'Check group' })).toBeInTheDocument();
   },
 };
 
@@ -61,5 +63,10 @@ export const WithResults: Story = {
 };
 
 export const SearchFailed: Story = {
-  args: { picker: picker({ query: 'eng', searchError: 'Group search failed.' }) },
+  args: { picker: picker({ query: 'eng', searchFailure: { code: 'transport' } }) },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.picker.retrySearch).toHaveBeenCalledTimes(1);
+  },
 };

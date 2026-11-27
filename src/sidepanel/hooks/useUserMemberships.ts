@@ -45,7 +45,8 @@ import { cacheKeys } from '../cache/keys';
 import { analyzeMemberships, unclassifiedMemberships } from '../../shared/utils/membershipAnalysis';
 import { groupContextOfGroups } from '../../shared/membership/groupContext';
 import { createLogger } from '../../shared/utils/logger';
-import { oktaGroupSchema, parseOktaList } from '../../shared/schemas/okta';
+import { failedRequestError, readFailureOf, type ReadFailure } from '../../shared/readFailure';
+import { oktaGroupSchema, OktaResponseShapeError, parseOktaList } from '../../shared/schemas/okta';
 import { useOktaApi } from './useOktaApi';
 import { getUserGroupsRequest } from './getUserGroupsRequest';
 import { loadOrgRules, snapshotRulesCurrent } from './fetchGroupRulesRequest';
@@ -106,6 +107,11 @@ interface UseUserMembershipsReturn {
   isLoading: boolean;
   error: string | null;
   /**
+   * Why the last load failed, as a reason code, or `null`. What a surface renders:
+   * `error` can hold Okta's own text and is kept for the `onError` channel only.
+   */
+  failure: ReadFailure | null;
+  /**
    * The org-wide group-rule inventory this hook classifies against, re-exported so
    * callers answering "why does this user not have that group" ask the same
    * question of the same rules.
@@ -154,6 +160,7 @@ export function useUserMemberships({
   const [memberships, setMemberships] = useState<GroupMembership[] | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ReadFailure | null>(null);
   // Starts `unresolved` — "nobody has tried yet" — which is a different claim
   // from the `unavailable` an attempt writes when it fails. Only ever written
   // with what an attempt actually saw. See `UseUserMembershipsReturn.rules`.
@@ -181,6 +188,7 @@ export function useUserMemberships({
 
   const reportError = useCallback((message: string | null) => {
     setError(message);
+    if (message === null) setFailure(null);
     callbacksRef.current.onError?.(message);
   }, []);
   const reportLoading = useCallback((loading: boolean) => {
@@ -300,6 +308,7 @@ export function useUserMemberships({
     async (user: OktaUser, options?: { force?: boolean }) => {
       if (!targetTabId) {
         reportError('No Okta tab connected');
+        setFailure({ code: 'no-tab' });
         return;
       }
 
@@ -351,7 +360,7 @@ export function useUserMemberships({
             ]);
 
             if (!groupsResponse.success) {
-              throw new Error(groupsResponse.error || 'Failed to fetch user groups');
+              throw failedRequestError(groupsResponse, 'Failed to fetch user groups');
             }
 
             // `groupsResponse.data` is `{ group, membershipType, addedDate }[]`.
@@ -369,7 +378,7 @@ export function useUserMemberships({
               'GET /api/v1/users/{id}/groups',
             ) as OktaGroup[];
             if (rawGroups.length !== unparsed.length) {
-              throw new Error(
+              throw new OktaResponseShapeError(
                 'Okta returned a group this panel could not read, so this user’s group list is incomplete.',
               );
             }
@@ -404,6 +413,7 @@ export function useUserMemberships({
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to load user memberships';
         reportError(message);
+        setFailure(readFailureOf(err));
         // Back to "not read". Blanking to `[]` here is what let a failed load be
         // rendered — and reasoned from — as "this user is in no groups".
         setMemberships(undefined);
@@ -437,6 +447,7 @@ export function useUserMemberships({
     memberships,
     isLoading,
     error,
+    failure,
     rules: ruleInventory,
     loadMemberships,
     clearMemberships,

@@ -13,8 +13,13 @@
  * place that branch lives. The snapshot path issues nothing — it reads handles that
  * expose no `sync` — and never probes for a match-count. Its source returns a
  * `CountResolution`, and an `unavailable` verdict means there is no export:
- * {@link UseExportTab.canExport} is false and the tab renders
- * {@link UseExportTab.snapshotNote} instead of a Download control.
+ * {@link UseExportTab.block} is `snapshot-unavailable` and the tab renders
+ * {@link UseExportTab.snapshotNote} instead of the footer.
+ *
+ * The filter (builder rows, hand-typed text or a `q` value) is `useExportFilter`;
+ * its expression drives a debounced first-page probe whose answer is a count,
+ * Okta's 400 (`rejection`), or a failure. Every reason Preview and Download are
+ * off is one typed {@link UseExportTab.block}; no gate reads copy.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -30,16 +35,28 @@ import type { EntityExport, ExportColumn, EntityContextOption } from '../export/
 import type { ExportApiDeps } from '../export/types.deps';
 import type { OrgSnapshotView } from '../export/snapshot';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 import { type CountResolution, type OrgFigureStatus } from '../export/countResolution';
+import type { OktaUserProfileSchema } from '../../shared/schemas/okta';
+import type { CountOutcome, ExportCountState } from '../export/exportCount';
+import { exportBlockOf, type ExportBlock } from '../export/exportBlock';
+import type { FilterCondition, FilterJoin } from '../export/filter/compile';
+import { useExportFilter, type UseExportFilter } from './useExportFilter';
+import { useExportProfileFields, type ProfileFieldsState } from './useExportProfileFields';
 
 const log = createLogger('useExportTab');
 
-/** First-page probe result used to drive the filter box match-count. */
-export interface ExportMatchCount {
-  /** Rows on the first page (0 reveals a filter typo). */
-  count: number;
-  /** Whether more pages exist beyond the first (true total is larger). */
-  hasMore: boolean;
+/** How long typing must pause before the filter is probed. */
+const PROBE_DEBOUNCE_MS = 400;
+
+/** No custom fields: the stable empty list. */
+const NO_CUSTOM_FIELDS: never[] = [];
+
+/** The last probe's answer, and the expression it answered. */
+interface ProbeResult {
+  /** The resolved endpoint the probe read; a stale answer is ignored. */
+  endpoint: string;
+  outcome: CountOutcome;
 }
 
 /** Result of a paginated export read. */
@@ -81,11 +98,16 @@ export interface ExportTabApi {
     basket: SelectionBasket,
     onProgress?: (rowsSoFar: number) => void,
   ) => Promise<SelectionFetchResult<Row>>;
-  /** Probe the first page for the live match-count. */
+  /** Probe the first page for the live match-count, or Okta's 400. */
   countExportRows: <Row>(
     descriptor: EntityExport<Row>,
     resolvedEndpoint: string,
-  ) => Promise<ExportMatchCount>;
+  ) => Promise<CountOutcome>;
+  /**
+   * Read the org's user-profile schema, for an export that lists custom user
+   * attributes. Omitted when no Okta tab is connected.
+   */
+  getUserProfileSchema?: () => Promise<OktaUserProfileSchema | null>;
   /** Project the fetched rows to CSV and download them. */
   runExport: <Row>(args: {
     descriptor: EntityExport<Row>;
@@ -125,6 +147,14 @@ export interface UseExportTabOptions {
   enabled?: boolean;
 }
 
+/** An id-scoped export: exactly these entities, from where the reader picked them. */
+export interface ExportIdScope {
+  /** The Okta ids, in the order the list showed them. */
+  ids: string[];
+  /** Where they came from, completing "the N groups from …" (e.g. `the Groups list`). */
+  from: string;
+}
+
 /** The `pick` (entity hub) or `configure` (build the export) phase. */
 export type ExportPhase = 'pick' | 'configure';
 
@@ -159,14 +189,34 @@ export interface UseExportTab {
   /** Search for context entities for the active descriptor. */
   contextSearch: (query: string) => Promise<EntityContextOption[]>;
 
-  /** Raw filter expression from the filter box. */
-  filterText: string;
-  /** Update the raw filter expression (invalidates any loaded preview). */
-  setFilterText: (text: string) => void;
-  /** Debounced first-page match-count, or `null` while unknown. */
-  matchCount: ExportMatchCount | null;
-  /** Whether a match-count probe is in flight. */
-  matchCountLoading: boolean;
+  /**
+   * The id scope an arrival handed over (the Groups list's *Export list*): the
+   * export is exactly these entities, kept out of the descriptor's whole-org walk
+   * by {@link EntityExport.rowId}. `null` when the export is not id-scoped.
+   */
+  idScope: ExportIdScope | null;
+  /** Scope the active descriptor to these ids, or clear the scope with `null`. */
+  setIdScope: (scope: ExportIdScope | null) => void;
+  /** How many of the scoped ids the walk did not find, or `null` before a read. */
+  idScopeMissing: number | null;
+
+  /** The filter: builder rows, hand-typed text, or a `q` value, and what is sent. */
+  filter: UseExportFilter;
+  /** Whether the org's custom user attributes are listed, or `null` when not applicable. */
+  profileFields: ProfileFieldsState | null;
+  /** Okta's 400 for the current filter, or `null`. */
+  rejection: { summary: string; causes: string[] } | null;
+  /** Whether the Advanced disclosure is open. */
+  advancedOpen: boolean;
+  setAdvancedOpen: (open: boolean) => void;
+  /** Builder edits; each invalidates any loaded preview and the active preset. */
+  addCondition: () => void;
+  updateCondition: (id: string, patch: Partial<Omit<FilterCondition, 'id'>>) => void;
+  removeCondition: (id: string) => void;
+  setJoin: (join: FilterJoin) => void;
+  setRawText: (text: string) => void;
+  restoreConditions: () => void;
+  setQText: (text: string) => void;
 
   /** Saved presets for the active entity, newest first. */
   presets: ReturnType<typeof useExportPresets>['presets'];
@@ -189,13 +239,22 @@ export interface UseExportTab {
   capped: boolean;
   /** Fetch rows and populate the preview. */
   loadPreview: () => Promise<void>;
+  /**
+   * The last preview or download that failed, with its reason code, or `null`.
+   * What the tab renders: the `onError` message can be Okta's own text.
+   */
+  runFailure: { readonly step: 'preview' | 'download'; readonly failure: ReadFailure } | null;
+  /** Run the failed step again (the alert's Retry). */
+  retryRun: () => void;
   /** Download the CSV, reusing preview rows when present. */
   download: () => Promise<void>;
   /** Whether a fetch/export is in flight (disables the action buttons). */
   isBusy: boolean;
 
-  /** Whether Preview/Download are allowed. */
-  canExport: boolean;
+  /** The one reason Preview and Download are off, or `null` when they are on. */
+  block: ExportBlock | null;
+  /** What the footer can state about how many rows the export holds. */
+  count: ExportCountState;
   /** Whether an Okta tab is connected. */
   hasConnectedTab: boolean;
 
@@ -254,7 +313,7 @@ export function useExportTab({
   registry,
   deps,
   snapshot,
-  oktaOrigin: _oktaOrigin,
+  oktaOrigin,
   hasConnectedTab,
   onError,
   enabled = true,
@@ -266,9 +325,10 @@ export function useExportTab({
   const [enabledColumnIds, setEnabledColumnIds] = useState<Set<string>>(new Set());
   const [contextId, setContextId] = useState<string | null>(null);
   const [contextLabel, setContextLabel] = useState<string | null>(null);
-  const [filterText, setFilterTextState] = useState('');
-  const [matchCount, setMatchCount] = useState<ExportMatchCount | null>(null);
-  const [matchCountLoading, setMatchCountLoading] = useState(false);
+  const [idScope, setIdScope] = useState<ExportIdScope | null>(null);
+  const [idScopeMissing, setIdScopeMissing] = useState<number | null>(null);
+  const [probe, setProbe] = useState<ProbeResult | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [previewRows, setPreviewRows] = useState<unknown[] | null>(null);
   const [fetched, setFetched] = useState(0);
   const [dropped, setDropped] = useState(0);
@@ -294,6 +354,27 @@ export function useExportTab({
   );
 
   const snapshotSource = descriptor?.source?.kind === 'snapshot' ? descriptor.source : null;
+
+  const filterSupport = descriptor?.filter ?? null;
+  const declaredFields =
+    filterSupport?.kind === 'search' || filterSupport?.kind === 'filter'
+      ? filterSupport.fields
+      : NO_CUSTOM_FIELDS;
+  const profileFields = useExportProfileFields({
+    wanted:
+      (filterSupport?.kind === 'search' || filterSupport?.kind === 'filter') &&
+      filterSupport.profileSchema === 'user',
+    declared: declaredFields,
+    getUserProfileSchema: hasConnectedTab ? api.getUserProfileSchema : undefined,
+    oktaOrigin,
+    isActive: enabled,
+  });
+  const filter = useExportFilter({
+    filter: filterSupport,
+    customFields: profileFields?.status === 'ready' ? profileFields.fields : NO_CUSTOM_FIELDS,
+  });
+  const filterExpression = filter.expression;
+  const filterReset = filter.reset;
 
   // Run eagerly rather than on Preview: its verdict decides whether a Download
   // control may be rendered at all. Pure, synchronous, and zero requests.
@@ -329,19 +410,22 @@ export function useExportTab({
       setEnabledColumnIds(
         new Set(next.columnCatalog.filter((column) => column.defaultEnabled).map((c) => c.id)),
       );
-      setFilterTextState('');
+      filterReset();
+      setAdvancedOpen(false);
       setContextId(null);
       setContextLabel(null);
+      setIdScope(null);
+      setIdScopeMissing(null);
       setPreviewRows(null);
       setFetched(0);
       setDropped(0);
       setCapped(false);
       setActivePresetId(null);
-      setMatchCount(null);
+      setProbe(null);
       setSelectionShortfall(null);
       onError(null);
     },
-    [registry, onError],
+    [registry, onError, filterReset],
   );
 
   // Hydrate the last-used selection once per entity, overriding the seeded
@@ -357,10 +441,10 @@ export function useExportTab({
         setEnabledColumnIds(new Set(last.enabledColumnIds));
         // The filter is deliberately NOT restored from last-used — a raw filter
         // may carry PII, so it is only persisted in explicit, deletable presets.
-        setFilterTextState('');
+        filterReset();
       }
     })();
-  }, [descriptor, loadLastUsed]);
+  }, [descriptor, loadLastUsed, filterReset]);
 
   const backToPick = useCallback(() => {
     setPhase('pick');
@@ -368,7 +452,7 @@ export function useExportTab({
     hydratedRef.current = null;
     setPreviewRows(null);
     setActivePresetId(null);
-    setMatchCount(null);
+    setProbe(null);
     setSelectionShortfall(null);
     onError(null);
   }, [onError]);
@@ -393,10 +477,70 @@ export function useExportTab({
     setActivePresetId(null);
   }, []);
 
-  const setFilterText = useCallback((text: string) => {
-    setFilterTextState(text);
+  // Every filter edit invalidates the loaded preview and the active preset: the
+  // rows on screen and the preset's name no longer describe what Download sends.
+  const filterEdited = useCallback(() => {
     setPreviewRows(null);
     setActivePresetId(null);
+  }, []);
+  const {
+    addCondition: addFilterCondition,
+    updateCondition: updateFilterCondition,
+    removeCondition: removeFilterCondition,
+    setJoin: setFilterJoin,
+    setRawText: setFilterRawText,
+    restoreConditions: restoreFilterConditions,
+    setQText: setFilterQText,
+    load: loadFilter,
+  } = filter;
+  const addCondition = useCallback(() => {
+    addFilterCondition();
+    filterEdited();
+  }, [addFilterCondition, filterEdited]);
+  const updateCondition = useCallback(
+    (id: string, patch: Partial<Omit<FilterCondition, 'id'>>) => {
+      updateFilterCondition(id, patch);
+      filterEdited();
+    },
+    [updateFilterCondition, filterEdited],
+  );
+  const removeCondition = useCallback(
+    (id: string) => {
+      removeFilterCondition(id);
+      filterEdited();
+    },
+    [removeFilterCondition, filterEdited],
+  );
+  const setJoin = useCallback(
+    (join: FilterJoin) => {
+      setFilterJoin(join);
+      filterEdited();
+    },
+    [setFilterJoin, filterEdited],
+  );
+  const setRawText = useCallback(
+    (text: string) => {
+      setFilterRawText(text);
+      filterEdited();
+    },
+    [setFilterRawText, filterEdited],
+  );
+  const restoreConditions = useCallback(() => {
+    restoreFilterConditions();
+    filterEdited();
+  }, [restoreFilterConditions, filterEdited]);
+  const setQText = useCallback(
+    (text: string) => {
+      setFilterQText(text);
+      filterEdited();
+    },
+    [setFilterQText, filterEdited],
+  );
+
+  const applyIdScope = useCallback((scope: ExportIdScope | null) => {
+    setIdScope(scope);
+    setIdScopeMissing(null);
+    setPreviewRows(null);
   }, []);
 
   const setContext = useCallback((option: EntityContextOption | null) => {
@@ -418,77 +562,123 @@ export function useExportTab({
     [descriptor, deps],
   );
 
-  // Debounced live match-count. Ignores stale responses via a monotonic request
-  // id and only probes once an endpoint can actually be built.
-  const matchReqRef = useRef(0);
+  // The endpoint the live probe reads, or `null` when no probe applies:
+  // - a snapshot source has no endpoint (guarded on the source, not on
+  //   `filter.kind`, so a filtered snapshot descriptor cannot reach the wire);
+  // - a from-selection export's only honest figure is its tick count, known
+  //   without a request;
+  // - an export with no filter is not probed;
+  // - a search-to-select export has nothing to read until its scope is chosen;
+  // - an unfinished builder row is not sent.
+  const probeEndpoint = useMemo(() => {
+    if (snapshotSource || !descriptor) return null;
+    if (descriptor.context.kind === 'from-selection') return null;
+    if (descriptor.filter.kind === 'none') return null;
+    if (descriptor.context.kind === 'search-to-select' && !contextId) return null;
+    if (filter.firstIssue) return null;
+    return buildExportEndpoint(descriptor, {
+      contextId: contextId ?? undefined,
+      filterText: filterExpression,
+    });
+  }, [snapshotSource, descriptor, contextId, filter.firstIssue, filterExpression]);
+
+  // Debounced first-page probe. A stale answer is ignored by comparing the
+  // endpoint it answered with the endpoint now wanted.
+  const wantedEndpointRef = useRef<string | null>(null);
   useEffect(() => {
-    // Never probe from a hidden tab: the count is a live hint for a filter box
-    // nobody can see, and the effect re-fires on a `targetTabId` change.
-    if (!enabled) return;
-    // A snapshot-sourced descriptor has no endpoint to probe. Guarded on the source
-    // rather than on `filter.kind`, so a filtered snapshot descriptor cannot reach
-    // the wire from here either.
-    if (snapshotSource) {
-      setMatchCount(null);
-      return;
-    }
-    // A from-selection export has no filter box and no whole-org endpoint to
-    // probe: the only honest pre-download figure is the tick count, which is
-    // already known without a request.
-    if (!descriptor || descriptor.context.kind === 'from-selection') {
-      setMatchCount(null);
-      return;
-    }
-    if (descriptor.filter.kind === 'none') {
-      setMatchCount(null);
-      return;
-    }
-    if (descriptor.context.kind === 'search-to-select' && !contextId) {
-      setMatchCount(null);
-      return;
-    }
-    const reqId = ++matchReqRef.current;
-    setMatchCountLoading(true);
+    wantedEndpointRef.current = probeEndpoint;
+    // Never probe from a hidden tab: the count is a live hint nobody can see,
+    // and the effect re-fires on a new `api` identity.
+    if (!enabled || !descriptor || probeEndpoint === null) return;
+    const endpoint = probeEndpoint;
     const timer = setTimeout(async () => {
+      let outcome: CountOutcome;
       try {
-        const endpoint = buildExportEndpoint(descriptor, {
-          contextId: contextId ?? undefined,
-          filterText,
-        });
-        const result = await api.countExportRows(descriptor, endpoint);
-        if (matchReqRef.current === reqId) setMatchCount(result);
+        outcome = await api.countExportRows(descriptor, endpoint);
       } catch {
-        // Redacted: the error can echo the admin's raw filter (which may carry
-        // PII) back from Okta's error body. Log the entity only — never the error.
+        // Redacted: the error can echo the admin's filter (which may carry PII)
+        // back from Okta's error body. The entity only — never the error.
         log.warn('Match-count probe failed', { entity: descriptor.id });
-        if (matchReqRef.current === reqId) setMatchCount(null);
-      } finally {
-        if (matchReqRef.current === reqId) setMatchCountLoading(false);
+        outcome = { kind: 'failed' };
       }
-    }, 400);
+      if (wantedEndpointRef.current === endpoint) setProbe({ endpoint, outcome });
+    }, PROBE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [enabled, descriptor, snapshotSource, contextId, filterText, api]);
+  }, [enabled, descriptor, probeEndpoint, api]);
+
+  const settled = probe !== null && probe.endpoint === probeEndpoint ? probe.outcome : null;
+  const rejection =
+    settled?.kind === 'rejected' ? { summary: settled.summary, causes: settled.causes } : null;
+  // Only a non-empty filter waits on its probe: an unfiltered list has nothing
+  // Okta could reject, so its count is a hint, not a gate.
+  const checking = probeEndpoint !== null && settled === null;
+
+  // A snapshot-sourced descriptor's answer must be publishable before either
+  // control is offered. `value === null` covers both `reading` and `unavailable`.
+  const snapshotState: 'ready' | 'reading' | 'unavailable' =
+    snapshotSource === null || (snapshotResult?.resolution.value ?? null) !== null
+      ? 'ready'
+      : snapshotResult?.resolution.status === 'reading'
+        ? 'reading'
+        : 'unavailable';
+  const block = exportBlockOf({
+    hasConnectedTab,
+    contextReady: descriptor?.context.kind !== 'search-to-select' || contextId !== null,
+    firstIssue: filter.firstIssue,
+    filterRejected: rejection !== null,
+    filterChecking: checking && filterExpression !== '',
+    enabledColumnCount: enabledColumns.length,
+    snapshot: snapshotState,
+  });
+
+  let count: ExportCountState;
+  if (snapshotResult) count = { kind: 'snapshot', count: snapshotResult.rows.length };
+  else if (idScope && descriptor?.rowId) {
+    const n = idScope.ids.length;
+    const noun = descriptor.displayName.toLowerCase();
+    count = {
+      kind: 'scoped',
+      count: n,
+      noun: n === 1 ? noun.replace(/s$/, '') : noun,
+      from: idScope.from,
+    };
+  } else if (selectionContext) {
+    count = {
+      kind: 'cohort',
+      count: selectionRefs.length,
+      noun:
+        selectionRefs.length === 1
+          ? selectionContext.label.replace(/s$/, '')
+          : selectionContext.label,
+    };
+  } else if (probeEndpoint === null) count = { kind: 'unprobed' };
+  else if (settled === null) count = { kind: 'checking' };
+  else if (settled.kind === 'counted') {
+    count = { ...settled, raw: filter.handTyped };
+  } else count = { kind: 'unread' };
 
   const applyPreset = useCallback(
     (id: string) => {
       const preset = presets.find((p) => p.id === id);
       if (!preset) return;
       setEnabledColumnIds(new Set(reconcile(preset.enabledColumnIds)));
-      setFilterTextState(preset.filterText ?? '');
+      // Presets store the expression as text; rows when it parses, Advanced
+      // (verbatim, with the reason) when it does not.
+      if (loadFilter(preset.filterText ?? '') === 'advanced') setAdvancedOpen(true);
       setPreviewRows(null);
       setActivePresetId(id);
     },
-    [presets, reconcile],
+    [presets, reconcile, loadFilter],
   );
 
   const savePreset = useCallback(
     async (name: string) => {
       const trimmed = name.trim();
       if (!trimmed) return;
-      const preset = await save(trimmed, orderedEnabledIds, filterText || undefined);
+      const preset = await save(trimmed, orderedEnabledIds, filterExpression || undefined);
       if (preset) setActivePresetId(preset.id);
     },
-    [save, orderedEnabledIds, filterText],
+    [save, orderedEnabledIds, filterExpression],
   );
 
   const deletePreset = useCallback(
@@ -539,16 +729,26 @@ export function useExportTab({
       lastSelectionRef.current = null;
       const endpoint = buildExportEndpoint(descriptor as EntityExport, {
         contextId: contextId ?? undefined,
-        filterText,
+        filterText: filterExpression,
       });
       startProgress(`Export: ${target.displayName}`, 'Fetching…', 0, true);
       try {
         const result = await api.fetchExportRows(target, endpoint, (n) => updateProgress(n));
-        setPreviewRows(result.rows);
+        // An id-scoped export keeps exactly the scoped entities the walk found, and
+        // states how many it did not: a group deleted since the list was read is
+        // a shortfall to name, never a row to invent.
+        const rowId = target.rowId;
+        let rows = result.rows;
+        if (idScope && rowId) {
+          const wanted = new Set(idScope.ids);
+          rows = rows.filter((row) => wanted.has(rowId(row)));
+          setIdScopeMissing(wanted.size - rows.length);
+        }
+        setPreviewRows(rows);
         setFetched(result.fetched);
         setDropped(result.dropped);
         setCapped(result.capped);
-        return result.rows;
+        return rows;
       } finally {
         completeProgress();
       }
@@ -558,7 +758,8 @@ export function useExportTab({
       snapshotResult,
       basket,
       contextId,
-      filterText,
+      idScope,
+      filterExpression,
       api,
       startProgress,
       updateProgress,
@@ -566,23 +767,30 @@ export function useExportTab({
     ],
   );
 
+  const [runFailure, setRunFailure] = useState<UseExportTab['runFailure']>(null);
+
   const loadPreview = useCallback(async () => {
-    if (!descriptor) return;
+    // The footer disables both verbs while a block applies; this is the same
+    // gate for any other caller.
+    if (!descriptor || block) return;
     setIsBusy(true);
     onError(null);
+    setRunFailure(null);
     try {
       await fetchRows(descriptor);
     } catch (error) {
       onError(toMessage(error));
+      setRunFailure({ step: 'preview', failure: readFailureOf(error) });
     } finally {
       setIsBusy(false);
     }
-  }, [descriptor, fetchRows, onError]);
+  }, [descriptor, block, fetchRows, onError]);
 
   const download = useCallback(async () => {
-    if (!descriptor) return;
+    if (!descriptor || block) return;
     setIsBusy(true);
     onError(null);
+    setRunFailure(null);
     try {
       const rows = previewRows ?? (await fetchRows(descriptor));
       await api.runExport({
@@ -600,6 +808,7 @@ export function useExportTab({
       await saveLastUsed(orderedEnabledIds);
     } catch (error) {
       onError(toMessage(error));
+      setRunFailure({ step: 'download', failure: readFailureOf(error) });
     } finally {
       setIsBusy(false);
     }
@@ -611,18 +820,15 @@ export function useExportTab({
     orderedEnabledIds,
     contextLabel,
     saveLastUsed,
-    filterText,
+    block,
     snapshotResult,
     onError,
   ]);
 
-  const contextReady = descriptor?.context.kind !== 'search-to-select' || contextId !== null;
-  // A snapshot-sourced descriptor's answer must be publishable before either control
-  // is offered. `value === null` covers both `reading` and `unavailable`.
-  const snapshotReady =
-    snapshotSource === null || (snapshotResult?.resolution.value ?? null) !== null;
-  const canExport =
-    enabledColumns.length > 0 && hasConnectedTab && contextReady && snapshotReady && !isBusy;
+  const retryRun = useCallback(() => {
+    if (runFailure?.step === 'preview') void loadPreview();
+    else if (runFailure?.step === 'download') void download();
+  }, [runFailure, loadPreview, download]);
 
   return {
     phase,
@@ -641,10 +847,22 @@ export function useExportTab({
     setContext,
     contextSearch,
 
-    filterText,
-    setFilterText,
-    matchCount,
-    matchCountLoading,
+    idScope,
+    setIdScope: applyIdScope,
+    idScopeMissing,
+
+    filter,
+    profileFields,
+    rejection,
+    advancedOpen,
+    setAdvancedOpen,
+    addCondition,
+    updateCondition,
+    removeCondition,
+    setJoin,
+    setRawText,
+    restoreConditions,
+    setQText,
 
     presets,
     activePresetId,
@@ -658,9 +876,12 @@ export function useExportTab({
     capped,
     loadPreview,
     download,
+    runFailure,
+    retryRun,
     isBusy,
 
-    canExport,
+    block,
+    count,
     hasConnectedTab,
 
     selectionCount: selectionContext ? selectionRefs.length : null,

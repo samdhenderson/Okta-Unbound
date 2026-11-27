@@ -214,7 +214,11 @@ describe('usePoliciesData', () => {
     });
 
     it('stays unread on a non-403 failure, which does reach the error banner', async () => {
-      api.listPolicies.mockResolvedValue({ outcome: 'failed', message: 'Bad gateway' });
+      api.listPolicies.mockResolvedValue({
+        outcome: 'failed',
+        message: 'Bad gateway',
+        failure: { code: 'server', status: 502 },
+      });
       const { result } = renderHook(() =>
         usePoliciesData({ targetTabId: 1, oktaOrigin: ORIGIN, onError }),
       );
@@ -225,6 +229,7 @@ describe('usePoliciesData', () => {
 
       expect(result.current.readState).toBe('unread');
       expect(onError).toHaveBeenCalledWith('Bad gateway');
+      expect(result.current.loadFailure).toEqual({ code: 'server', status: 502 });
     });
   });
 });

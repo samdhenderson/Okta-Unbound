@@ -121,30 +121,18 @@ type Impact =
 /** The line stating what one rule was measured to hold up. */
 function impactLine(name: string, impact: Impact): string {
   if (impact.kind === 'no-targets') {
-    return `${name} — assigns nobody to a group, so it holds no membership up`;
+    return `${name}: assigns nobody to a group, so it holds no membership up.`;
   }
   if (impact.kind === 'unanswered') {
-    return `${name} — what it holds up is unanswered: ${impact.reason}`;
+    return `${name}: what it holds up cannot be determined, because ${impact.reason}.`;
   }
   const { totalHeldSolely, distinctMemberCount, targetGroups } = impact.summary;
   return (
-    `${name} — ${totalHeldSolely.toLocaleString()} of ` +
+    `${name}: ${totalHeldSolely.toLocaleString()} of ` +
     `${distinctMemberCount.toLocaleString()} ${pluralNoun(distinctMemberCount, MEMBER)} across ` +
     `${pluralize(targetGroups.length, TARGET_GROUP)} ` +
-    `${pluralNoun(totalHeldSolely, IS)} held by this rule alone`
+    `${pluralNoun(totalHeldSolely, IS)} held by this rule alone.`
   );
-}
-
-/**
- * The sentence naming what turning a rule this way cannot take back.
- *
- * Two different facts, not one symmetric one — the wording follows
- * `NOT_UNDOABLE`'s reasoning for each direction.
- */
-function irreversibilityLine(state: TargetState): string {
-  return state === 'ACTIVE'
-    ? 'Turning a rule on cannot be undone from here: turning it off again does not recall the memberships it granted while it was on.'
-    : 'Turning a rule off cannot be undone from here: turning it back on re-evaluates it against every user, which is a new run with its own cost and confirmation, not a restore.';
 }
 
 /** Read every ticked rule's raw definition, in basket order. `null` when cancelled. */
@@ -265,7 +253,7 @@ async function measure(context: VerbContext, state: TargetState): Promise<VerbPr
     ),
     ...unreadable.map(
       (entry) =>
-        `${entry.ref.name} — could not be read, so its current state and what it holds up are both unanswered; it will be left alone`,
+        `${entry.ref.name}: could not be read, so its current state and what it holds up cannot be determined. It is left alone.`,
     ),
   ];
 
@@ -274,8 +262,6 @@ async function measure(context: VerbContext, state: TargetState): Promise<VerbPr
       `${pluralize(already.length, RULE)} of the ${rules.length} selected ${pluralNoun(already.length, IS)} already ${stateWord(state)}, so nothing is written for ${pluralNoun(already.length, { one: 'it', other: 'them' })}.`,
     );
   }
-
-  lines.push(irreversibilityLine(state));
 
   const targets: RuleRef[] = writable.map((entry) => ({
     id: entry.ref.id,
@@ -302,6 +288,16 @@ async function measure(context: VerbContext, state: TargetState): Promise<VerbPr
     cost: { requests: targets.length, writes: targets.length },
     items: targets.length,
     lines,
+    confirm:
+      targets.length === 1
+        ? {
+            title: `Turn ${stateWord(state)} ${targets[0].name}`,
+            label: `Turn rule ${stateWord(state)}`,
+          }
+        : {
+            title: `Turn ${pluralize(targets.length, RULE)} ${stateWord(state)}`,
+            label: `Turn ${pluralize(targets.length, RULE)} ${stateWord(state)}`,
+          },
     payload: { targets } satisfies RulesPayload,
   };
 }
@@ -352,18 +348,22 @@ async function perform(
     const ok = written?.kind === 'done';
     if (ok) changed += 1;
     else failed += 1;
-    const error =
-      written !== undefined
-        ? written.kind === 'done'
-          ? null
-          : written.error
-        : result.status === 'rejected' && result.error instanceof Error
-          ? result.error.message
-          : 'The request did not complete';
-    rows.push([target.id, target.name, ok ? 'success' : 'failed', ok ? null : error]);
+    // A code, never Okta's free-form text: `refused` (Okta answered no),
+    // `unconfirmed` (no confirmation, so it may have applied), `no answer`
+    // (the request threw) or `not sent` (the run stopped first).
+    const reason = ok
+      ? null
+      : written !== undefined
+        ? written.kind === 'failed'
+          ? 'refused'
+          : 'unconfirmed'
+        : result.status === 'rejected'
+          ? 'no answer'
+          : 'not sent';
+    rows.push([target.id, target.name, ok ? 'success' : 'failed', reason]);
   }
 
-  const status: VerbStatus = failed === 0 ? 'done' : changed === 0 ? 'refused' : 'partly-done';
+  const status: VerbStatus = failed === 0 ? 'done' : changed === 0 ? 'failed' : 'partly-done';
 
   return {
     status,
@@ -373,7 +373,7 @@ async function perform(
         : `Turned ${pluralize(changed, RULE)} ${stateWord(state)}; ${pluralize(failed, RULE)} could not be changed and ${pluralNoun(failed, { one: 'stays', other: 'stay' })} as ${pluralNoun(failed, { one: 'it was', other: 'they were' })}.`,
     detail: {
       filenameStem: state === 'ACTIVE' ? 'rules-turned-on' : 'rules-turned-off',
-      headers: ['Rule ID', 'Rule name', 'Outcome', 'Error'],
+      headers: ['Rule ID', 'Rule name', 'Outcome', 'Reason'],
       rows,
     },
   };
@@ -407,6 +407,7 @@ export const activateRulesVerb: BasketVerb = {
   label: 'Turn rules on',
   title: 'Turn these group rules on',
   path: 'write',
+  write: { effect: 'adds', records: 'ACTIVATE_RULE' },
   needs: ['rule'],
   cost: preflightCost,
 
@@ -431,6 +432,7 @@ export const deactivateRulesVerb: BasketVerb = {
   label: 'Turn rules off',
   title: 'Turn these group rules off',
   path: 'write',
+  write: { effect: 'stops', records: 'DEACTIVATE_RULE' },
   needs: ['rule'],
   cost: preflightCost,
 

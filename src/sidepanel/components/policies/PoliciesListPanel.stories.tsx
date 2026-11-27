@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import PoliciesListPanel from './PoliciesListPanel';
 import { resetEntityCache } from '../../cache/entityCache';
-import type { OktaPolicyListItem, OktaPolicyRule } from '../../../shared/schemas/okta';
+import type { OktaPolicyListItem } from '../../../shared/schemas/okta';
 
 /** Obviously-fake app authentication policies. */
 const samplePolicies = [
@@ -32,16 +32,6 @@ const samplePolicies = [
   },
 ] as OktaPolicyListItem[];
 
-const sampleRules = [
-  {
-    id: '0prFAKE000000000001',
-    name: 'Catch-all Rule',
-    status: 'ACTIVE',
-    priority: 1,
-    system: true,
-  },
-] as OktaPolicyRule[];
-
 /** The Auth Policies tab's list region: loading, empty, and populated states. */
 const meta = {
   title: 'Policies/PoliciesListPanel',
@@ -64,7 +54,7 @@ const meta = {
     policies: { description: 'Policies after the search filter — what actually renders.' },
     hasPolicies: { description: 'Whether any policies are loaded (picks the empty state).' },
     onLoad: { description: "Load the policy list (the empty state's action)." },
-    loadRules: { description: "Fetches a policy's rules for the expanded card." },
+    onOpen: { description: "Open a policy's rung, called with its id." },
     selectedIds: {
       description: "Every basket id of kind 'policy', including ones ticked elsewhere.",
     },
@@ -73,8 +63,16 @@ const meta = {
       description:
         'Whether every searched policy is already picked — passed as a fact, never derived from the two counts.',
     },
-    onSelectAll: { description: 'Replaces the policy selection with every searched policy.' },
-    onDeselectAll: { description: 'Empties the policy partition.' },
+    anyShownSelected: {
+      description: 'Whether any searched policy is ticked — what *Deselect shown* would release.',
+    },
+    onSelectShown: {
+      description:
+        'Adds every searched policy to the selection, keeping policies ticked elsewhere.',
+    },
+    onDeselectShown: {
+      description: 'Unticks every searched policy, keeping policies ticked elsewhere.',
+    },
   },
   args: {
     isLoading: false,
@@ -82,14 +80,15 @@ const meta = {
     hasPolicies: true,
     readState: 'listed',
     onLoad: fn(),
-    loadRules: fn(async () => sampleRules),
+    onOpen: fn(),
     // The unfiltered listing size — the `of` in `Showing 3 of 3`.
     totalCount: 3,
     selectedIds: new Set<string>(),
     onToggleSelect: fn(),
     allFilteredSelected: false,
-    onSelectAll: fn(),
-    onDeselectAll: fn(),
+    anyShownSelected: false,
+    onSelectShown: fn(),
+    onDeselectShown: fn(),
   },
   beforeEach: () => {
     resetEntityCache();
@@ -102,13 +101,14 @@ type Story = StoryObj<typeof meta>;
 /** Three policies. */
 export const Default: Story = {};
 
-/** Expanding a card fetches that policy's rules through `loadRules` and lists them. */
-export const ExpandingACard: Story = {
+/** A row opens its policy's rung; the list itself reads no rules. */
+export const OpeningARow: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Show rules for Any two factors' }));
-    await expect(await canvas.findByText('Catch-all Rule')).toBeInTheDocument();
-    await expect(args.loadRules).toHaveBeenCalledWith('rstFAKE000000000001');
+    const [first] = canvas.getAllByRole('button', { name: 'Open policy' });
+    await expect(first).toHaveAccessibleDescription(samplePolicies[0].name ?? '');
+    await userEvent.click(first);
+    await expect(args.onOpen).toHaveBeenCalledWith(samplePolicies[0].id);
   },
 };
 
@@ -169,11 +169,11 @@ export const NoSearchMatches: Story = {
 
 /** One policy already ticked — the card shows it, and the control line reports the count. */
 export const WithSelection: Story = {
-  args: { selectedIds: new Set([samplePolicies[0].id]) },
+  args: { selectedIds: new Set([samplePolicies[0].id]), anyShownSelected: true },
 };
 
 /**
- * Every searched policy ticked. *Select all* is disabled rather than omitted —
+ * Every searched policy ticked. *Select all shown* is disabled rather than omitted —
  * it is furniture, not a verb — and its description names the boundary it is
  * standing on.
  */
@@ -181,23 +181,24 @@ export const AllSearchedPoliciesSelected: Story = {
   args: {
     selectedIds: new Set(samplePolicies.map((policy) => policy.id)),
     allFilteredSelected: true,
+    anyShownSelected: true,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const selectAll = canvas.getByRole('button', { name: 'Select all' });
+    const selectAll = canvas.getByRole('button', { name: 'Select all shown' });
 
     await expect(selectAll).toHaveAttribute('aria-disabled', 'true');
     await expect(selectAll).toHaveAccessibleDescription(
       'All 3 policies matching the current search are already selected',
     );
-    await expect(canvas.getByRole('button', { name: 'Deselect all' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Deselect shown' })).toBeEnabled();
   },
 };
 
 /**
  * A basket the same size as the search result, holding different policies: the
  * search shows two cards, and of the two picks one was made on another screen.
- * The sizes agree and the sets do not, so *Select all* stays live — the boundary
+ * The sizes agree and the sets do not, so *Select all shown* stays live — the boundary
  * stands on `allFilteredSelected`, asked of the searched list, never on
  * arithmetic over two counts that describe different sets.
  */
@@ -206,6 +207,7 @@ export const SameSizeDifferentPolicies: Story = {
     policies: [samplePolicies[0], samplePolicies[2]],
     selectedIds: new Set([samplePolicies[1].id, samplePolicies[2].id]),
     allFilteredSelected: false,
+    anyShownSelected: true,
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
@@ -214,16 +216,16 @@ export const SameSizeDifferentPolicies: Story = {
       'Showing 2 of 3 · 2 selected',
     );
 
-    const selectAll = canvas.getByRole('button', { name: 'Select all' });
+    const selectAll = canvas.getByRole('button', { name: 'Select all shown' });
     await expect(selectAll).toBeEnabled();
     await expect(selectAll).toHaveAccessibleDescription(
-      'Replace the policy selection with the 2 policies matching the current search',
+      'Add the 2 policies matching the current search to the selection; policies ticked elsewhere stay ticked',
     );
 
     await userEvent.click(selectAll);
-    await expect(args.onSelectAll).toHaveBeenCalledTimes(1);
+    await expect(args.onSelectShown).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Deselect all' }));
-    await expect(args.onDeselectAll).toHaveBeenCalledTimes(1);
+    await userEvent.click(canvas.getByRole('button', { name: 'Deselect shown' }));
+    await expect(args.onDeselectShown).toHaveBeenCalledTimes(1);
   },
 };

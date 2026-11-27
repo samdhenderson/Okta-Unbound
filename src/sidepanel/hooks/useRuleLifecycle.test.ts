@@ -182,14 +182,22 @@ describe('useRuleLifecycle current-user attribution', () => {
 
 describe('useRuleLifecycle failed mutation response', () => {
   it("surfaces the API error and records a 'failed' audit entry without reloading", async () => {
-    api.activateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Rule is already active' });
+    api.activateGroupRule.mockResolvedValue({
+      kind: 'failed',
+      error: 'SENTINEL-errorSummary',
+      status: 403,
+    });
     const { result, reload, onError } = setup();
 
     await act(async () => {
       await result.current.activateRule(RULE_ID);
     });
 
-    expect(onError).toHaveBeenCalledWith('Rule is already active');
+    // Deliberate behaviour change: the banner and the audit entry carry the typed
+    // outcome, never Okta's text.
+    expect(onError).toHaveBeenCalledWith(
+      'Failed to activate rule. Your admin role does not allow this.',
+    );
     expect(reload).not.toHaveBeenCalled();
 
     const entry = onlyAuditEntry();
@@ -197,7 +205,7 @@ describe('useRuleLifecycle failed mutation response', () => {
     expect(entry.result).toBe('failed');
     expect(entry.performedBy).toBe('admin@example.com');
     expect(entry.groupId).toBe('00gFAKEGROUP01');
-    expect(entry.details.errorMessages).toEqual(['Rule is already active']);
+    expect(entry.details.errorMessages).toEqual(['refused (403)']);
   });
 
   it('falls back to the deactivate-specific message when the failed response carries no error', async () => {
@@ -208,16 +216,20 @@ describe('useRuleLifecycle failed mutation response', () => {
       await result.current.deactivateRule(RULE_ID);
     });
 
-    expect(onError).toHaveBeenCalledWith('Failed to deactivate rule');
+    expect(onError).toHaveBeenCalledWith('Failed to deactivate rule. No reason was reported.');
 
     const entry = onlyAuditEntry();
     expect(entry.action).toBe('deactivate_rule');
     expect(entry.result).toBe('failed');
-    expect(entry.details.errorMessages).toEqual(['Unknown error']);
+    expect(entry.details.errorMessages).toEqual(['failed']);
   });
 
   it('still surfaces the error to the user when the failure audit write itself rejects', async () => {
-    api.activateGroupRule.mockResolvedValue({ kind: 'failed', error: 'Rule is already active' });
+    api.activateGroupRule.mockResolvedValue({
+      kind: 'failed',
+      error: 'Rule is already active',
+      status: 400,
+    });
     mockedAuditStore.logOperation.mockRejectedValue(new Error('idb unavailable'));
     const { result, onError } = setup();
 
@@ -225,7 +237,9 @@ describe('useRuleLifecycle failed mutation response', () => {
       await result.current.activateRule(RULE_ID);
     });
 
-    expect(onError).toHaveBeenCalledWith('Rule is already active');
+    expect(onError).toHaveBeenCalledWith(
+      'Failed to activate rule. Okta refused the request (400).',
+    );
   });
 
   it("records 'multiple' as the group id when the rule is not in the loaded list", async () => {
@@ -244,14 +258,14 @@ describe('useRuleLifecycle failed mutation response', () => {
 
 describe('useRuleLifecycle thrown error', () => {
   it("surfaces the thrown message and records a 'failed' audit entry without reloading", async () => {
-    api.activateGroupRule.mockRejectedValue(new Error('Network unreachable'));
+    api.activateGroupRule.mockRejectedValue(new Error('SENTINEL-thrown'));
     const { result, reload, onError } = setup();
 
     await act(async () => {
       await result.current.activateRule(RULE_ID);
     });
 
-    expect(onError).toHaveBeenCalledWith('Network unreachable');
+    expect(onError).toHaveBeenCalledWith('Failed to activate rule');
     expect(reload).not.toHaveBeenCalled();
 
     const entry = onlyAuditEntry();
@@ -260,7 +274,7 @@ describe('useRuleLifecycle thrown error', () => {
     expect(entry.performedBy).toBe('admin@example.com');
     expect(entry.groupId).toBe('00gFAKEGROUP01');
     expect(entry.groupName).toBe('Engineering');
-    expect(entry.details.errorMessages).toEqual(['Network unreachable']);
+    expect(entry.details.errorMessages).toEqual(['no answer']);
   });
 
   it("records 'Unknown error' when a non-Error value is thrown during deactivation", async () => {
@@ -271,11 +285,11 @@ describe('useRuleLifecycle thrown error', () => {
       await result.current.deactivateRule(RULE_ID);
     });
 
-    expect(onError).toHaveBeenCalledWith('Unknown error');
+    expect(onError).toHaveBeenCalledWith('Failed to deactivate rule');
 
     const entry = onlyAuditEntry();
     expect(entry.action).toBe('deactivate_rule');
-    expect(entry.details.errorMessages).toEqual(['Unknown error']);
+    expect(entry.details.errorMessages).toEqual(['no answer']);
   });
 
   it('still surfaces the thrown message when the failure audit write itself rejects', async () => {
@@ -287,7 +301,7 @@ describe('useRuleLifecycle thrown error', () => {
       await result.current.activateRule(RULE_ID);
     });
 
-    expect(onError).toHaveBeenCalledWith('Network unreachable');
+    expect(onError).toHaveBeenCalledWith('Failed to activate rule');
   });
 
   it("records 'unknown' group identifiers when the throwing rule is not in the loaded list", async () => {
@@ -312,7 +326,7 @@ describe('useRuleLifecycle thrown error', () => {
       await result.current.activateRule(RULE_ID);
     });
 
-    expect(onError).toHaveBeenCalledWith('boom');
+    expect(onError).toHaveBeenCalledWith('Failed to activate rule');
     const entry = onlyAuditEntry();
     expect(entry.performedBy).toBeNull();
     expect(entry.actorResolution).toBe('unavailable');

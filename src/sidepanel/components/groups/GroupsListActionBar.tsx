@@ -65,10 +65,16 @@ interface GroupsListActionBarProps {
   filteredCount: number;
   /** Opens the comparison modal (offered only for 2–5 selections). */
   onCompare: () => void;
-  /** Exports the selected groups. */
-  onExportSelection: () => void;
-  /** Exports the current (filtered) groups list. */
-  onExportGroupsList: () => void;
+  /**
+   * Opens the Export tab on the ticked groups. Omitted, *Export* is omitted
+   * rather than shipped disabled.
+   */
+  onExportSelection?: () => void;
+  /**
+   * Opens the Export tab scoped to exactly the groups the filter left on screen.
+   * Omitted, *Export list* is omitted rather than shipped disabled.
+   */
+  onExportGroupsList?: () => void;
 }
 
 /**
@@ -110,24 +116,29 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
     which is why the export holds `primary` here and nowhere else. A future
     *Create group* would take it, and `Export list` would move to `tier`.
   */
-  const actions: ActionDescriptor[] = [
-    {
-      // The rung's `primary` — see the component doc. `primary` implies `pinned`,
-      // so it never leaves the row.
-      id: 'export-list',
-      label: 'Export list',
-      icon: 'download',
-      variant: 'primary',
-      onClick: onExportGroupsList,
-      ...(filteredCount === 0
-        ? { unavailableReason: 'No groups match the current filter, so there is nothing to export' }
-        : {}),
-      title:
-        filteredCount === 0
-          ? 'No groups match the current filter, so there is nothing to export'
-          : 'Export the current groups list as CSV',
-    },
-  ];
+  const actions: ActionDescriptor[] = onExportGroupsList
+    ? [
+        {
+          // The rung's `primary` — see the component doc. `primary` implies
+          // `pinned`, so it never leaves the row.
+          id: 'export-list',
+          label: 'Export list',
+          icon: 'download',
+          variant: 'primary',
+          onClick: onExportGroupsList,
+          ...(filteredCount === 0
+            ? {
+                unavailableReason:
+                  'No groups match the current filter, so there is nothing to export',
+              }
+            : {}),
+          title:
+            filteredCount === 0
+              ? 'No groups match the current filter, so there is nothing to export'
+              : 'Export the current groups list as CSV',
+        },
+      ]
+    : [];
 
   /*
     The selection register: verbs whose object is the ticked rows. The two
@@ -160,7 +171,7 @@ const GroupsListActionBar: React.FC<GroupsListActionBarProps> = ({
       that changes membership with no symmetric undo starts here, never in the
       row.
     */
-    ...(selectedCount > 0
+    ...(selectedCount > 0 && onExportSelection
       ? [
           {
             id: 'export-selection',

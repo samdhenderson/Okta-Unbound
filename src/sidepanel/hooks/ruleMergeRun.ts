@@ -45,6 +45,7 @@ import { logAction } from '../../shared/undoManager';
 import { auditStore } from '../../shared/storage/auditStore';
 import { createLogger } from '../../shared/utils/logger';
 import type { BatchOutcome } from '../../shared/scheduler/runBatch';
+import { stepOutcomeText } from '../selection/verbs/misses';
 import type { useOktaApi } from './useOktaApi';
 
 const log = createLogger('ruleMergeRun');
@@ -85,7 +86,7 @@ export type MergeStepStatus = 'done' | 'rejected' | 'unknown' | 'not-run';
 export interface MergeStepReport {
   step: MergeStep;
   status: MergeStepStatus;
-  /** Okta's reason, for `rejected`; the unconfirmed-write sentence, for `unknown`. */
+  /** The outcome as a code (`refused (403)`, `no answer`), never Okta's own text. */
   error?: string;
 }
 
@@ -150,10 +151,10 @@ export type RuleMergeResult =
 /** The step label, for the running stage. Identifiers and counts only. */
 export function stepLabel(step: MergeStep, plan: RuleMergePlan): string {
   if (step.kind === 'retire') {
-    return step.step === 'deactivate' ? `Pause ${step.ruleId}` : `Retire ${step.ruleId}`;
+    return step.step === 'deactivate' ? `Deactivate ${step.ruleId}` : `Retire ${step.ruleId}`;
   }
-  if (step.step === 'pause') return `Pause ${plan.kept.id}`;
-  if (step.step === 'resume') return `Resume ${plan.kept.id}`;
+  if (step.step === 'pause') return `Deactivate ${plan.kept.id}`;
+  if (step.step === 'resume') return `Activate ${plan.kept.id}`;
   const groups = `${plan.union.length} target group${plan.union.length === 1 ? '' : 's'}`;
   return plan.edit?.renamed
     ? `Save ${groups} and the new name on ${plan.kept.id}`
@@ -222,7 +223,7 @@ function stepReports(
       step,
       // A throw that is not a classified miss is a write nobody confirmed.
       status: miss?.kind === 'failed' ? 'rejected' : 'unknown',
-      error: miss?.error,
+      error: stepOutcomeText(miss),
     };
   });
 }

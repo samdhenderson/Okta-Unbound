@@ -19,10 +19,10 @@
  * group*, not "Add to Group": at the 360px floor both verbs plus **More** only
  * seat if the first is short, and the header already names the object.
  *
- * *Check rule* and *Check membership* are read-only checks over the user the
+ * *Check rule* and *Check group* are read-only checks over the user the
  * rung already holds — zero evaluation requests — so they sit in the row after
  * *Compare*, `flex`, and disable with it while memberships load. Each is offered
- * only when wired: *Check rule* needs the rule inventory, *Check membership*
+ * only when wired: *Check rule* needs the rule inventory, *Check group*
  * needs a tab for the group search (ADR-0010).
  *
  * Not here: **Export**, because the Export tab has no user-scoped descriptor, and
@@ -136,7 +136,7 @@ const UserActionBar: React.FC<UserActionBarProps> = ({
       ? [
           {
             id: 'why-not-member',
-            label: 'Check membership',
+            label: 'Check group',
             icon: 'users',
             priority: 'flex',
             onClick: onWhyNotMember,

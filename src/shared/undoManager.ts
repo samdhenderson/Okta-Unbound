@@ -3,7 +3,10 @@
  * @description Persists a rolling history of mutating actions for audit/undo.
  *
  * Records each action (with typed {@link UndoActionMetadata}) in
- * `chrome.storage.local`, newest-first, capped at 50 entries. Provides helpers to
+ * `chrome.storage.local`, newest-first, capped at 50 **runs** — an entry with no
+ * `runId` is a run of its own, so a history written before runs existed reads,
+ * and trims, exactly as it did — with {@link MAX_UNDO_ENTRIES} as a backstop on
+ * the entry count. Provides helpers to
  * log generic, bulk-remove and profile-update actions, mark an entry undone,
  * clear history, and format timestamps for display. Type definitions live in
  * `shared/undoTypes`.
@@ -14,7 +17,8 @@
  */
 
 import { createLogger } from './utils/logger';
-import { parseUndoAction } from './undoTypes';
+import { keptOutcomeSchema, parseUndoAction, RUN_GROUPABLE_TYPES } from './undoTypes';
+import type { KeptOutcome } from './undoTypes';
 import type {
   UndoAction,
   UndoActionMetadata,
@@ -33,7 +37,27 @@ import type {
 const log = createLogger('UndoManager');
 
 const UNDO_STORAGE_KEY = 'undoHistory';
+/** How many runs the history keeps. */
 const MAX_UNDO_SIZE = 50;
+
+/**
+ * Most entries the history keeps, whatever the run count.
+ *
+ * A backstop, not the cap a reader sees: only the membership types share a run
+ * (`RUN_GROUPABLE_TYPES`), so every profile, password and rule entry is a run of
+ * its own and stays bounded by {@link MAX_UNDO_SIZE} exactly as before. This bound
+ * is for multi-group membership runs, whose entries are ids and names.
+ */
+export const MAX_UNDO_ENTRIES = 200;
+
+/**
+ * Most entries one run holds. Enforced at write time by {@link logAction}: once a
+ * run holds this many, a further entry from the same writer is stored without the
+ * `runId` — a run of its own, as every entry was before runs existed. Half the
+ * {@link MAX_UNDO_ENTRIES} backstop, so trimming never has to cut a run the panel
+ * wrote; a real run can reach it (`cleanup_inactive` writes one entry per member).
+ */
+export const MAX_RUN_ENTRIES = 100;
 
 /**
  * Longest previous value, in characters, captured for a profile undo.
@@ -68,8 +92,9 @@ export const MAX_CAPTURED_BULK_VALUE_CHARS = 256;
  *
  * Derived, not chosen by feel. `chrome.storage.local` is a shared quota this
  * extension does not raise (there is no `unlimitedStorage` permission), and the
- * history holds up to 50 entries, every one of which could be
- * a full bulk run. At worst a captured user costs an id plus a value bounded by
+ * history holds up to 50 runs. A bulk profile run writes exactly one entry and
+ * never shares a `runId` (`RUN_GROUPABLE_TYPES` excludes it), so at most 50 of
+ * these entries are held — the same bound the entry cap gave before runs. At worst a captured user costs an id plus a value bounded by
  * {@link MAX_CAPTURED_BULK_VALUE_CHARS} plus JSON overhead — about 360 bytes —
  * so 50 entries x 100 users is roughly 1.8 MB, a share of the quota this feature
  * can take without evicting the caches that sit beside it.
@@ -113,7 +138,11 @@ export async function getUndoHistory(): Promise<UndoHistory> {
         }
         return {
           actions: valid,
-          maxSize: typeof maxSize === 'number' && maxSize > 0 ? maxSize : MAX_UNDO_SIZE,
+          // Clamped, not trusted: a stored value can only narrow the cap, never widen it.
+          maxSize:
+            typeof maxSize === 'number' && Number.isInteger(maxSize) && maxSize > 0
+              ? Math.min(maxSize, MAX_UNDO_SIZE)
+              : MAX_UNDO_SIZE,
         };
       }
     }
@@ -125,13 +154,31 @@ export async function getUndoHistory(): Promise<UndoHistory> {
   }
 }
 
-/** Persist the action history. */
-async function saveUndoHistory(history: UndoHistory): Promise<void> {
+/** Persist the action history; `false` when nothing was stored. */
+async function saveUndoHistory(history: UndoHistory): Promise<boolean> {
   try {
     await chrome.storage.local.set({ [UNDO_STORAGE_KEY]: history });
+    return true;
   } catch (error) {
     log.error('Failed to save history:', error);
+    return false;
   }
+}
+
+/** Tail of the history write queue. Never rejects. */
+let historyQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Run one history read-modify-write after every earlier one has finished.
+ *
+ * `chrome.storage.local` has no transaction, so two writers that each read, edit
+ * and write back would drop one another's change. Every writer of the history key
+ * goes through here, so they run one at a time, in call order.
+ */
+function serializeHistoryWrite<T>(task: () => Promise<T>): Promise<T> {
+  const run = historyQueue.then(task);
+  historyQueue = run.catch(() => undefined);
+  return run;
 }
 
 /**
@@ -142,24 +189,108 @@ function generateActionId(): string {
 }
 
 /**
- * Append an action to the history (trimming to the 50-entry cap).
+ * Mint a run id for one verb press that writes several entries. Opaque: only ever
+ * compared, never parsed.
+ */
+export function newRunId(): string {
+  return `run_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+}
+
+/**
+ * Keep a finished run's outcome with its History row: on the run's newest entry.
+ *
+ * Validated before it is written — ids and codes only, bounded — so a caller that
+ * hands it a name, an email or Okta text gets `false` and nothing is stored. A run
+ * no longer in the history (evicted, or one that recorded no entry) keeps nothing.
+ *
+ * @param runId - The run, from {@link newRunId}.
+ * @param outcome - What it did. See {@link KeptOutcome}.
+ * @returns Whether the outcome was kept: `false` when it was refused, the run is
+ * gone, or the write to storage failed.
+ */
+export async function attachRunOutcome(runId: string, outcome: KeptOutcome): Promise<boolean> {
+  const valid = keptOutcomeSchema.safeParse(outcome);
+  if (!valid.success) return false;
+  return serializeHistoryWrite(async () => {
+    const history = await getUndoHistory();
+    const index = history.actions.findIndex((action) => action.runId === runId);
+    if (index === -1) return false;
+    history.actions[index] = { ...history.actions[index], outcome: valid.data };
+    return saveUndoHistory(history);
+  });
+}
+
+/** The run an entry belongs to: its `runId`, or the entry itself when it has none. */
+export function runKeyOf(action: Pick<UndoAction, 'id' | 'runId'>): string {
+  return action.runId ?? action.id;
+}
+
+/**
+ * Trim a newest-first history to its newest `maxRuns` runs, then to
+ * {@link MAX_UNDO_ENTRIES} entries, dropping whole runs oldest-first.
+ *
+ * A run's recency is its newest entry. Pure, so the eviction rule is testable on
+ * its own and the stored order is never re-sorted.
+ *
+ * @param actions - Entries, newest first.
+ * @param maxRuns - How many runs to keep.
+ * @returns The kept entries, in their original order.
+ */
+export function trimToRuns(actions: UndoAction[], maxRuns: number): UndoAction[] {
+  const order: string[] = [];
+  const sizes = new Map<string, number>();
+  for (const action of actions) {
+    const key = runKeyOf(action);
+    if (!sizes.has(key)) order.push(key);
+    sizes.set(key, (sizes.get(key) ?? 0) + 1);
+  }
+
+  const kept = new Set<string>();
+  let entries = 0;
+  for (const key of order.slice(0, Math.max(0, maxRuns))) {
+    const size = sizes.get(key) ?? 0;
+    // The newest run is always kept; an older run that would cross the backstop
+    // goes whole, never as a partial run.
+    if (kept.size > 0 && entries + size > MAX_UNDO_ENTRIES) break;
+    kept.add(key);
+    entries += size;
+  }
+
+  const result = actions.filter((action) => kept.has(runKeyOf(action)));
+  // Reachable only from a store edited outside the panel: `logAction` holds every
+  // run it writes to `MAX_RUN_ENTRIES`, below this backstop. Such a run keeps its
+  // newest entries, so the store stays bounded whatever was written into it.
+  return result.length > MAX_UNDO_ENTRIES ? result.slice(0, MAX_UNDO_ENTRIES) : result;
+}
+
+/** Options every logger accepts. */
+export interface LogActionOptions {
+  /**
+   * The run this entry belongs to, from {@link newRunId}. Kept only for the
+   * membership types (`RUN_GROUPABLE_TYPES`); dropped for any other.
+   */
+  runId?: string;
+}
+
+/**
+ * Append an action to the history (trimming to the 50-run cap).
  *
  * @param description - Human-readable summary shown in the history UI.
  * @param metadata - Typed, action-specific payload used for later inspection.
  * @param status - Lifecycle outcome; defaults to `'completed'`.
+ * @param options - See {@link LogActionOptions}.
  * @returns The stored {@link UndoAction}, including its generated id.
  * @remarks Pass `'partial'` when the outcome is genuinely unconfirmed — a write
  * whose transport threw may or may not have applied, and `'completed'` would
- * assert what we do not know. This is the only writer of the history key.
+ * assert what we do not know. Every writer of the history key goes through the serialized write queue.
  */
 export async function logAction(
   description: string,
   metadata: UndoActionMetadata,
   status: UndoAction['status'] = 'completed',
+  options: LogActionOptions = {},
 ): Promise<UndoAction> {
-  const history = await getUndoHistory();
-
-  const action: UndoAction = {
+  const base: UndoAction = {
     id: generateActionId(),
     type: metadata.type,
     timestamp: Date.now(),
@@ -168,14 +299,20 @@ export async function logAction(
     status,
   };
 
-  history.actions.unshift(action);
-
-  if (history.actions.length > history.maxSize) {
-    history.actions = history.actions.slice(0, history.maxSize);
-  }
-
-  await saveUndoHistory(history);
-  return action;
+  return serializeHistoryWrite(async () => {
+    const history = await getUndoHistory();
+    // The run's entry cap is read inside the queue, so two writers of one run
+    // cannot both see room for the last slot.
+    const joinsRun =
+      options.runId !== undefined &&
+      RUN_GROUPABLE_TYPES.has(metadata.type) &&
+      history.actions.filter((entry) => entry.runId === options.runId).length < MAX_RUN_ENTRIES;
+    const action: UndoAction = joinsRun ? { ...base, runId: options.runId } : base;
+    history.actions.unshift(action);
+    history.actions = trimToRuns(history.actions, history.maxSize);
+    await saveUndoHistory(history);
+    return action;
+  });
 }
 
 /**
@@ -187,6 +324,7 @@ export async function logAction(
  * @param users - The removed users.
  * @param operationType - What drove the removal (e.g. deprovisioned, inactive).
  * @param targetStatus - Status filter used, for custom/multi-status operations.
+ * @param options - Pass a `runId` when one verb removes from several groups.
  * @returns The stored {@link UndoAction}.
  */
 export async function logBulkRemoveAction(
@@ -195,6 +333,7 @@ export async function logBulkRemoveAction(
   users: BulkUserInfo[],
   operationType: BulkRemoveUsersMetadata['operationType'],
   targetStatus?: string,
+  options: LogActionOptions = {},
 ): Promise<UndoAction> {
   let description: string;
   if (operationType === 'selection') {
@@ -220,7 +359,7 @@ export async function logBulkRemoveAction(
     targetStatus,
   };
 
-  return logAction(description, metadata);
+  return logAction(description, metadata, 'completed', options);
 }
 
 /**
@@ -230,12 +369,15 @@ export async function logBulkRemoveAction(
  * @param groupId - The group users were added to.
  * @param groupName - The group's display name (used in the description).
  * @param users - The users Okta confirmed added.
+ * @param options - Pass a `runId` when one verb adds to several groups, so the
+ *   history shows the run as one row with its groups inside.
  * @returns The stored {@link UndoAction}.
  */
 export async function logBulkAddAction(
   groupId: string,
   groupName: string,
   users: BulkUserInfo[],
+  options: LogActionOptions = {},
 ): Promise<UndoAction> {
   const metadata: BulkAddUsersMetadata = {
     type: 'BULK_ADD_USERS_TO_GROUP',
@@ -247,7 +389,55 @@ export async function logBulkAddAction(
   return logAction(
     `Added ${users.length} user${users.length !== 1 ? 's' : ''} to ${groupName}`,
     metadata,
+    'completed',
+    options,
   );
+}
+
+/**
+ * Record a membership run in which nothing succeeded, so its kept outcome has a
+ * History row to hang on: one `failed` entry per group the run tried, all under
+ * the run's `runId`.
+ *
+ * The entries carry no user (`users` is empty): nobody was changed, so nothing
+ * about a person is stored, and the run's {@link KeptOutcome} holds the ids and
+ * reason codes. A `failed` entry is never offered an Undo — its status maps to
+ * `write-failed` in `shared/reversibility`, and its type has no undo path either.
+ *
+ * @param kind - Whether the run added or removed memberships.
+ * @param groups - The groups the run tried, in run order. Repeats are collapsed.
+ * @param runId - The run, from {@link newRunId}.
+ * @param removalKind - For a removal, what History records it as.
+ */
+export async function logFailedMembershipRun(
+  kind: 'add' | 'remove',
+  groups: ReadonlyArray<{ id: string; name: string }>,
+  runId: string,
+  removalKind: BulkRemoveUsersMetadata['operationType'] = 'selection',
+): Promise<void> {
+  const seen = new Set<string>();
+  for (const group of groups) {
+    if (seen.has(group.id)) continue;
+    seen.add(group.id);
+    if (kind === 'add') {
+      const metadata: BulkAddUsersMetadata = {
+        type: 'BULK_ADD_USERS_TO_GROUP',
+        users: [],
+        groupId: group.id,
+        groupName: group.name,
+      };
+      await logAction(`No users were added to ${group.name}`, metadata, 'failed', { runId });
+    } else {
+      const metadata: BulkRemoveUsersMetadata = {
+        type: 'BULK_REMOVE_USERS_FROM_GROUP',
+        users: [],
+        groupId: group.id,
+        groupName: group.name,
+        operationType: removalKind,
+      };
+      await logAction(`No users were removed from ${group.name}`, metadata, 'failed', { runId });
+    }
+  }
 }
 
 /**
@@ -572,26 +762,28 @@ export async function markActionUndone(
   actionId: string,
   undoneByActionId: string,
 ): Promise<boolean> {
-  const history = await getUndoHistory();
-  const action = history.actions.find((entry) => entry.id === actionId);
+  return serializeHistoryWrite(async () => {
+    const history = await getUndoHistory();
+    const action = history.actions.find((entry) => entry.id === actionId);
 
-  if (!action) {
-    // Identifiers and outcomes only.
-    log.debug('Undone action no longer in history', { actionId, undoneByActionId });
-    return false;
-  }
+    if (!action) {
+      // Identifiers and outcomes only.
+      log.debug('Undone action no longer in history', { actionId, undoneByActionId });
+      return false;
+    }
 
-  action.status = 'undone';
-  action.undoneByActionId = undoneByActionId;
-  await saveUndoHistory(history);
-  return true;
+    action.status = 'undone';
+    action.undoneByActionId = undoneByActionId;
+    await saveUndoHistory(history);
+    return true;
+  });
 }
 
 /**
  * Clear the entire action history.
  */
 export async function clearUndoHistory(): Promise<void> {
-  await saveUndoHistory({ actions: [], maxSize: MAX_UNDO_SIZE });
+  await serializeHistoryWrite(() => saveUndoHistory({ actions: [], maxSize: MAX_UNDO_SIZE }));
 }
 
 /**

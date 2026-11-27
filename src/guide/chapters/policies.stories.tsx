@@ -50,22 +50,21 @@ export const Show: Story = {
 };
 
 /**
- * Opening a second card closes the first; the frame holds both. An open card
- * carries the policy id and its copy control, the way the panel's card does.
+ * Clicking a row opens that policy's page in the scene below: its rules, and the
+ * header facts the panel's rung states. Retargeted from "opening a second card
+ * closes the first" when a row stopped expanding in place (ADR-0024).
  */
-export const CardOpened: Story = {
+export const RowOpensRung: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
-    const first = await canvas.findByRole('button', { name: 'Hide rules for Any two factors' });
-    const toggle = canvas.getByRole('button', { name: 'Show rules for Default Policy' });
-    await userEvent.click(toggle);
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(first).toHaveAttribute('aria-expanded', 'false');
-    await expect(
-      canvas.getByRole('button', {
-        name: 'Copy policy id for Default Policy (rstFAKE000000000003)',
-      }),
-    ).toBeVisible();
+    await canvas.findAllByRole('button', { name: 'Open policy' });
+    const rows = canvas.getAllByRole('button', { name: 'Open policy' });
+    await expect(rows[2]).toHaveAccessibleDescription('Default Policy');
+    await userEvent.click(rows[2]);
+    await expect(canvas.getByText(/here for Default Policy/)).toBeVisible();
+    await expect(canvas.getAllByTestId('policy-rules-list').length).toBeGreaterThan(0);
+    // Nothing on the list expands in place.
+    await expect(canvas.queryByRole('button', { expanded: true })).toBeNull();
   },
 };
 
@@ -97,24 +96,23 @@ export const LegendLit: Story = {
 
     // React hears `focusin`, and a headless window may not be focused, so
     // `.focus()` alone is not enough to reach the handler.
-    await fireEvent.focusIn(canvas.getByRole('button', { name: 'Show rules for Legacy VPN' }));
+    await fireEvent.focusIn(canvas.getAllByRole('button', { name: 'Open policy' })[1]);
     await expect(line).toHaveAttribute('data-lit');
     await expect(target).toHaveAttribute('data-lit');
   },
 };
 
 /**
- * The choreography, with motion on: the shell's arrival sequence, then a card
- * pressed open so its rules rise in behind the disclosure. Watch it in the
- * browser; the assertions only pin the end state.
+ * The choreography, with motion on: the shell's arrival sequence, then a row
+ * pressed so its policy's page fills the scene below. Watch it in the browser;
+ * the assertions only pin the end state.
  */
 export const Choreography: Story = {
   parameters: { ...CHAPTER_PARAMETERS, motion: 'on' },
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
-    const toggle = await canvas.findByRole('button', { name: 'Show rules for Legacy VPN' });
-    await userEvent.click(toggle);
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getAllByTestId('policy-rules-list').length).toBeGreaterThan(0);
+    const rows = await canvas.findAllByRole('button', { name: 'Open policy' });
+    await userEvent.click(rows[1]);
+    await expect(canvas.getByText(/here for Legacy VPN/)).toBeVisible();
   },
 };

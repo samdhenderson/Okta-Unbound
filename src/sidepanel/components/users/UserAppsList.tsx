@@ -21,14 +21,24 @@
  * is derived by {@link module:sidepanel/components/users/appSourceSummary}, which
  * has no I/O.
  *
- * Rows carry a checkbox backed by the panel-wide basket through
+ * Rows are ticked in Select mode, backed by the panel-wide basket through
  * {@link module:sidepanel/selection/useRungSelection}. Resolution runs against
  * `apps`, the complete assignment list, never the filtered `visible` rows, so a
- * pick survives a filter change; select-all acts on `visible`, and a batch the
- * basket refuses is reported through a dismissible `AlertMessage`.
+ * pick survives a filter change; *Select all shown* adds `visible` and
+ * *Deselect shown* removes only `visible`, and a batch the basket refuses is
+ * reported through a dismissible `AlertMessage`.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { AlertMessage, Button, EmptyState, FilterPill, Input, Skeleton } from '../shared';
+import {
+  AlertMessage,
+  EmptyState,
+  FilterPill,
+  Input,
+  ListSelectionControls,
+  SelectModeScope,
+  Skeleton,
+  useSelectMode,
+} from '../shared';
 import Icon from '../shared/Icon';
 import UserAppRow from './UserAppRow';
 import { summarizeAppSources, type AppSourceBucket } from './appSourceSummary';
@@ -114,13 +124,15 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
     drop a pick the moment a filter or bucket pill hid its row.
   */
   const selection = useRungSelection('app', apps, (app) => app.label);
-  const { replaceSelection, deselectAll } = selection;
+  const { selectShown, deselectShown } = selection;
+  const selectMode = useSelectMode();
   const selectedHere = selection.selectedEntities.length;
   const allFilteredSelected =
     visible.length > 0 && visible.every((row) => selection.selectedIds.has(row.id));
+  const anyShownSelected = visible.some((row) => selection.selectedIds.has(row.id));
 
-  const handleSelectAll = useCallback(() => {
-    const outcome = replaceSelection(visible.map((row) => row.id));
+  const handleSelectShown = useCallback(() => {
+    const outcome = selectShown(visible.map((row) => row.id));
     setSelectionNotice(
       outcome.refused > 0
         ? `Selecting ${outcome.refused.toLocaleString()} apps would take the selection past its ` +
@@ -128,12 +140,12 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
             `and try again.`
         : null,
     );
-  }, [replaceSelection, visible]);
+  }, [selectShown, visible]);
 
-  const handleDeselectAll = useCallback(() => {
-    deselectAll();
+  const handleDeselectShown = useCallback(() => {
+    deselectShown(visible.map((row) => row.id));
     setSelectionNotice(null);
-  }, [deselectAll]);
+  }, [deselectShown, visible]);
 
   const clearFilters = () => {
     setQuery('');
@@ -149,123 +161,120 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
   }
 
   return (
-    <div className="space-y-(--sp-rung)">
-      {!complete && (
-        // Not dismissible: the caveat describes the list itself.
-        <AlertMessage
-          message={{
-            type: 'warning',
-            text: 'This list may be incomplete — the walk of this user’s app assignments did not finish, so it is short by an unknown number of apps. Treat any count or “not assigned” conclusion drawn from it as unavailable rather than as zero.',
-          }}
-        />
-      )}
+    <SelectModeScope mode={selectMode}>
+      <div className="space-y-(--sp-rung)">
+        {!complete && (
+          // Not dismissible: the caveat describes the list itself.
+          <AlertMessage
+            message={{
+              type: 'warning',
+              text: 'This list may be incomplete — the walk of this user’s app assignments did not finish, so it is short by an unknown number of apps. Treat any count or “not assigned” conclusion drawn from it as unavailable rather than as zero.',
+            }}
+          />
+        )}
 
-      {rows.length > 0 && (
-        <div className="flex items-center justify-between gap-3">
-          {summary ? (
-            <p className="text-xs text-neutral-600">
-              {summary}
-              {/* Omitted at zero rather than rendered `0 selected` — an empty
+        {rows.length > 0 && (
+          <div className="flex flex-wrap-reverse items-center justify-between gap-x-3 gap-y-1">
+            {summary ? (
+              <p className="text-xs text-neutral-600">
+                {summary}
+                {/* Omitted at zero rather than rendered `0 selected` — an empty
                   basket is an absence, not a figure the reader asked for. */}
-              {selectedHere > 0 && (
-                <span className="ml-2 text-xs font-normal tabular-nums text-primary-text">
-                  · {selectedHere.toLocaleString()} selected
-                </span>
-              )}
-            </p>
-          ) : (
-            <span />
-          )}
-          <div className="flex shrink-0 items-center gap-(--sp-inline)">
-            {selectedHere > 0 && (
-              <Button
-                variant="link"
-                size="xs"
-                onClick={handleDeselectAll}
-                title="Clear every selected app, including any picked on another screen"
-              >
-                Deselect all
-              </Button>
+                {selectedHere > 0 && (
+                  <span className="ml-2 text-xs font-normal tabular-nums text-primary-text">
+                    · {selectedHere.toLocaleString()} selected
+                  </span>
+                )}
+              </p>
+            ) : (
+              <span />
             )}
-            <Button
-              variant="link"
-              size="xs"
-              onClick={handleSelectAll}
-              disabled={visible.length === 0 || allFilteredSelected}
-              title={
-                visible.length === 0
-                  ? 'No apps match the current search and filters'
-                  : allFilteredSelected
-                    ? `All ${visible.length.toLocaleString()} apps matching the current search and filters are already selected`
-                    : `Replace the app selection with the ${visible.length.toLocaleString()} apps matching the current search and filters`
-              }
-            >
-              Select all
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Only ever a refusal — see `handleSelectAll`. */}
-      {selectionNotice && (
-        <AlertMessage
-          message={{ text: selectionNotice, type: 'danger' }}
-          onDismiss={() => setSelectionNotice(null)}
-        />
-      )}
-
-      <Input
-        size="sm"
-        value={query}
-        onChange={setQuery}
-        type="search"
-        ariaLabel="Filter apps or granting group"
-        placeholder="Filter apps or granting group…"
-        icon={<Icon type="search" size="sm" className="text-neutral-400" />}
-      />
-
-      <div className="flex flex-wrap gap-(--sp-inline)">
-        {FILTER_ORDER.map((key) => (
-          <FilterPill
-            key={key}
-            active={filter === key}
-            onClick={() => setFilter(key)}
-            // The count is on the pill so an empty bucket reads as empty rather
-            // than as a broken filter.
-            title={key === 'all' ? `${rows.length} apps` : `${counts[key]} apps`}
-          >
-            {FILTER_LABELS[key]} {key === 'all' ? rows.length : counts[key]}
-          </FilterPill>
-        ))}
-      </div>
-
-      {rows.length === 0 ? (
-        <EmptyState
-          icon="app"
-          title="No apps assigned"
-          description="Okta reports no application assignments for this user."
-        />
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon="app"
-          title="No apps match"
-          description="No app matches this filter. Clearing it brings the whole list back."
-          actions={[{ label: 'Clear filters', onClick: clearFilters, variant: 'secondary' }]}
-        />
-      ) : (
-        <ul className="space-y-(--sp-rung)">
-          {visible.map((row) => (
-            <UserAppRow
-              key={row.id}
-              row={row}
-              oktaOrigin={oktaOrigin}
-              selected={selection.selectedIds.has(row.id)}
-              onToggleSelect={selection.toggleSelect}
+            <ListSelectionControls
+              selectMode={selectMode}
+              shown={{
+                boundary:
+                  visible.length === 0
+                    ? 'none-selectable'
+                    : allFilteredSelected
+                      ? 'all-taken'
+                      : 'available',
+                anyShownSelected,
+                onSelectShown: handleSelectShown,
+                onDeselectShown: handleDeselectShown,
+                selectShownTitle:
+                  visible.length === 0
+                    ? 'No apps match the current search and filters'
+                    : allFilteredSelected
+                      ? `All ${visible.length.toLocaleString()} apps matching the current search and filters are already selected`
+                      : `Add the ${visible.length.toLocaleString()} apps matching the current search and filters to the selection; apps ticked elsewhere stay ticked`,
+                deselectShownTitle:
+                  'Untick the apps matching the current search and filters; apps ticked elsewhere stay ticked',
+              }}
             />
+          </div>
+        )}
+
+        {/* Only ever a refusal — see `handleSelectShown`. */}
+        {selectionNotice && (
+          <AlertMessage
+            message={{ text: selectionNotice, type: 'danger' }}
+            onDismiss={() => setSelectionNotice(null)}
+          />
+        )}
+
+        <Input
+          size="sm"
+          value={query}
+          onChange={setQuery}
+          type="search"
+          ariaLabel="Filter apps or granting group"
+          placeholder="Filter apps or granting group…"
+          icon={<Icon type="search" size="sm" className="text-neutral-400" />}
+        />
+
+        <div className="flex flex-wrap gap-(--sp-inline)">
+          {FILTER_ORDER.map((key) => (
+            <FilterPill
+              key={key}
+              active={filter === key}
+              onClick={() => setFilter(key)}
+              // The count is on the pill so an empty bucket reads as empty rather
+              // than as a broken filter.
+              title={key === 'all' ? `${rows.length} apps` : `${counts[key]} apps`}
+            >
+              {FILTER_LABELS[key]} {key === 'all' ? rows.length : counts[key]}
+            </FilterPill>
           ))}
-        </ul>
-      )}
-    </div>
+        </div>
+
+        {rows.length === 0 ? (
+          <EmptyState
+            icon="app"
+            title="No apps assigned"
+            description="Okta reports no application assignments for this user."
+          />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            icon="app"
+            title="No apps match"
+            description="No app matches this filter. Clearing it brings the whole list back."
+            actions={[{ label: 'Clear filters', onClick: clearFilters, variant: 'secondary' }]}
+          />
+        ) : (
+          <ul className="space-y-(--sp-rung)">
+            {visible.map((row) => (
+              <UserAppRow
+                key={row.id}
+                row={row}
+                oktaOrigin={oktaOrigin}
+                selected={selection.selectedIds.has(row.id)}
+                onToggleSelect={selection.toggleSelect}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    </SelectModeScope>
   );
 };
 

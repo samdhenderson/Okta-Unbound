@@ -88,20 +88,20 @@ export const NamesTheRuleItOpens: Story = {
 export const Inactive: Story = {
   args: { rule: { ...baseRule, status: 'INACTIVE' } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('INACTIVE')).toBeInTheDocument();
+    await expect(within(canvasElement).getByText('Inactive')).toBeInTheDocument();
   },
 };
 
 /**
  * `INVALID` — the rule can no longer be evaluated, so it takes a `danger` mark reading
- * **Broken** rather than the neutral `INACTIVE` pill a deliberately paused rule gets.
+ * **Broken** rather than the neutral `Inactive` pill a deliberately deactivated rule gets.
  */
 export const Broken: Story = {
   args: { rule: { ...baseRule, status: 'INVALID' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Broken')).toBeInTheDocument();
-    await expect(canvas.queryByText('INACTIVE')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Inactive')).not.toBeInTheDocument();
   },
 };
 

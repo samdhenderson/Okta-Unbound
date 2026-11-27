@@ -16,20 +16,12 @@
  * Group names, rule names and condition text are untrusted Okta data: rendered as
  * escaped React text, never logged, and parsed by the shared rule parser only.
  *
- * The selection checkbox uses {@link module:sidepanel/components/shared/revealOnHover}
- * — hidden at rest, revealed on hover or `:focus-within`, drawn unconditionally
- * while ticked. No `onToggleSelect`, no checkbox.
+ * The row is ticked through `ListRow`'s `selection` — the mark is shown in the
+ * list's Select mode and whenever the group is ticked. No `onToggleSelect`, no
+ * mark.
  */
 import React, { useId } from 'react';
-import {
-  Badge,
-  Checkbox,
-  IconButton,
-  ListRow,
-  OpenInOktaLink,
-  REVEAL_ON_HOVER,
-  type GroupNameResolver,
-} from '../shared';
+import { Badge, IconButton, ListRow, OpenInOktaLink, type GroupNameResolver } from '../shared';
 import Icon from '../shared/Icon';
 import MembershipRuleEvidence from './MembershipRuleEvidence';
 import MembershipProofAction, { type MembershipProofOutcome } from './GroupMembershipsListProof';
@@ -127,9 +119,15 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
       density="compact"
       state={isCurrentGroup ? 'highlighted' : selected ? 'selected' : 'default'}
       flash={flash}
-      // The marker `REVEAL_ON_HOVER`'s `group-hover/row` / `group-focus-within/row`
-      // variants are scoped to. Without it the checkbox would never fade in.
-      className="group/row"
+      selection={
+        onToggleSelect
+          ? {
+              checked: selected,
+              onToggle: () => onToggleSelect(group.id),
+              label: `Select ${groupName}`,
+            }
+          : undefined
+      }
       dataAttributes={{ 'data-group-id': group.id }}
       body={
         /* `.disclose` animates `grid-template-rows` 0fr→1fr, so the panel
@@ -185,20 +183,6 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
       }
     >
       <div className="flex items-center gap-(--sp-inline)">
-        {/*
-          Hidden at rest and revealed on hover or keyboard focus — except while
-          ticked, when it stays drawn unconditionally, or a pick would vanish out
-          from under the reader as they scrolled.
-        */}
-        {onToggleSelect && (
-          <div className={`flex items-center ${selected ? '' : REVEAL_ON_HOVER}`}>
-            <Checkbox
-              checked={selected}
-              onChange={() => onToggleSelect(group.id)}
-              aria-label={`Select ${groupName}`}
-            />
-          </div>
-        )}
         <div className="min-w-0 flex-1">
           {/*
             Name, then verdict, then "On page" — the order `GroupListItem` and

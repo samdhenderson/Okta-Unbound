@@ -20,14 +20,33 @@ import type { BadgeVariant } from '../shared/Badge';
 import { formatDateShort, getRelativeTime } from '../../../shared/utils/dateFormat';
 
 /**
+ * The panel's one word for each Okta group type — on the row badge, the header
+ * fact, the filter pill and its chip (`docs/claims.md`). Never the raw enum.
+ */
+const TYPE_WORDS: Record<GroupType, string> = {
+  OKTA_GROUP: 'Okta',
+  APP_GROUP: 'App',
+  BUILT_IN: 'Built-in',
+};
+
+/**
+ * A group type's word. An unrecognised type (a new Okta type widening the union
+ * before this map knows it) reads as Built-in, the same fallback the mark uses.
+ *
+ * @param type - The group's type as Okta reported it.
+ * @returns The type's word.
+ */
+export const groupTypeWord = (type: GroupType): string => TYPE_WORDS[type] ?? TYPE_WORDS.BUILT_IN;
+
+/**
  * Badge label and treatment per Okta group type. `warning` on an app group reads as
  * a *category*, not a severity — it is the token that stays legible next to
  * `primary` without claiming something is wrong.
  */
 const TYPE_BADGES: Record<GroupType, { text: string; variant: BadgeVariant }> = {
-  OKTA_GROUP: { text: 'Okta group', variant: 'primary' },
-  APP_GROUP: { text: 'App group', variant: 'warning' },
-  BUILT_IN: { text: 'Built-in', variant: 'neutral' },
+  OKTA_GROUP: { text: TYPE_WORDS.OKTA_GROUP, variant: 'primary' },
+  APP_GROUP: { text: TYPE_WORDS.APP_GROUP, variant: 'warning' },
+  BUILT_IN: { text: TYPE_WORDS.BUILT_IN, variant: 'neutral' },
 };
 
 /** A counted fact, with its label pluralised to match. */
@@ -70,7 +89,7 @@ export const groupTypeMark = (type: GroupType): { text: string; variant: BadgeVa
  * @example
  * ```ts
  * const identity = groupIdentity(group);
- * // rows → [[Type ● Okta group · id], [1,284 members · 2 rules], [Created 12 Mar 2021 · Profile 4 days ago]]
+ * // rows → [[Type ● Okta · id], [1,284 members · 2 rules], [Created 12 Mar 2021 · Profile 4 days ago]]
  * ```
  */
 export function groupIdentity(group: GroupSummary): EntityIdentityDescriptor {

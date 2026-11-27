@@ -16,12 +16,10 @@ import React from 'react';
  * Low-emphasis treatments: `ghost` and `subtle` differ in hover intensity; `danger` hovers red.
  * `bare` adds nothing but the focus ring: no padding, colour, hover wash or press scale. It is for
  * a glyph that owns its own interaction feedback (the clickable `BrandMark`, which recolours on
- * hover), so the button only contributes semantics and focus.
- * `glyph` is `bare` with no focus ring either — never a box around the glyph. The button is a
- * Tailwind `group`, and the glyph must show keyboard focus itself through `group-focus-visible:`
- * (the panel-top mark lifts and turns primary).
+ * hover, and the panel top's Menu button, which draws its own bordered face), so the button only
+ * contributes semantics and focus.
  */
-export type IconButtonVariant = 'ghost' | 'subtle' | 'danger' | 'bare' | 'glyph';
+export type IconButtonVariant = 'ghost' | 'subtle' | 'danger' | 'bare';
 /** `sm` (p-1) or `md` (p-1.5) padding around the glyph. */
 export type IconButtonSize = 'sm' | 'md';
 
@@ -89,7 +87,6 @@ const variantClasses: Record<IconButtonVariant, string> = {
   subtle: 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100',
   danger: 'text-neutral-400 hover:text-danger hover:bg-danger-light',
   bare: '',
-  glyph: '',
 };
 
 const sizeClasses: Record<IconButtonSize, string> = {
@@ -124,7 +121,7 @@ const IconButton: React.FC<IconButtonProps> = ({
   buttonRef,
   className = '',
 }) => {
-  const unstyled = variant === 'bare' || variant === 'glyph';
+  const unstyled = variant === 'bare';
   const chrome = unstyled
     ? ''
     : `press active:brightness-90 disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]}`;
@@ -147,7 +144,7 @@ const IconButton: React.FC<IconButtonProps> = ({
       aria-haspopup={hasPopup}
       aria-describedby={describedBy}
       title={title ?? label}
-      className={`inline-flex items-center justify-center rounded-md disabled:cursor-not-allowed ${variant === 'glyph' ? 'group outline-none' : 'focus:outline-2 focus:outline-offset-2 focus:outline-primary'} ${chrome} ${className}`}
+      className={`inline-flex items-center justify-center rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-primary disabled:cursor-not-allowed ${chrome} ${className}`}
     >
       {children}
     </button>

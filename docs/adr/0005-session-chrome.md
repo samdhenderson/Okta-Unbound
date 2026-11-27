@@ -1,6 +1,7 @@
 # 0005 — `ContextBar` carries session chrome, and that is a closed list of two
 
 Status: Accepted — 2026-09-12 · Amended — 2026-10-02 (see the end: `ContextBar` is gone)
+· Amended — 2026-11-25 (the panel top is two lines; ADR-0029)
 
 ## Context
 
@@ -117,3 +118,27 @@ row: `[mark] [address bar] [Selection] [Refresh]`.
 The fixed-chrome figure in §"The forced choice" (~91px across `ContextBar` and the
 rail) describes the shell as it was; the panel top's designed height is in
 `docs/page-shell.md`.
+
+## Amendment — 2026-11-25
+
+The panel top is two lines ([ADR-0029](0029-the-panel-top-is-two-lines.md)): the
+chrome bar `[Menu] [Okta context] [Selection] [Refresh]` over the path line
+`[Back] [section › crumbs › entity] [id]`.
+
+- **The session chrome moved again, unchanged.** Selection and Refresh end the chrome
+  bar, in that order, Refresh last. The admission test now reads: fits on the chrome
+  bar at 360px without displacing the Okta context.
+- **The session state left the address.** It is the chrome bar's Okta context, stated
+  in words beside the offer it shares a subject with, and it gained the states the
+  mark used to carry in colour: `Rate limited`, `Throttled`, `Sync failed`. It is a
+  statement about the Okta tab, not a control whose object is the session.
+- **Back is not session chrome.** It acts on what the panel is browsing, so it lives
+  on the path line. The closed list stays at two.
+
+## Amendment — 2026-11-25 (Selection in Go to)
+
+Selection is listed in **Go to** as well as reached from its count
+([ADR-0027](0027-ticked-rows-act-from-the-page-in-select-mode.md)). The count appears
+only while something is ticked, so before this a saved collection was unreachable with
+nothing ticked; an empty selection now opens on Collections. The session chrome is
+unchanged and the closed list stays at two: Go to is navigation, not session chrome.

@@ -98,6 +98,15 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
   const hasDestructive = user.status === 'ACTIVE' || isSuspended;
 
   const [passwordMode, setPasswordMode] = React.useState<PasswordChangeMode>('email-reset');
+  // Whether the one-time password has reached the clipboard. Until it has, a
+  // close asks first — it is the only copy there will ever be. Reset whenever a
+  // new value arrives.
+  const [tempCopied, setTempCopied] = React.useState(false);
+  const [shownTemp, setShownTemp] = React.useState(tempPassword);
+  if (shownTemp !== tempPassword) {
+    setShownTemp(tempPassword);
+    setTempCopied(false);
+  }
   const [password, setPassword] = React.useState('');
 
   // The value is a credential: it is dropped whenever the modal leaves, whichever
@@ -252,29 +261,41 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
         Okta returns the temporary password once and never again, so this is the
         only chance to read it. It is deliberately a second modal rather than a
         banner: a value that cannot be recovered should not be dismissible by
-        scrolling past it.
+        scrolling past it — and, until it has been copied, Escape, the overlay,
+        × and Done all ask first (`guardClose`). A second Escape still closes.
       */}
       <Modal
         isOpen={tempPassword !== null}
         onClose={() => onDismissTempPassword?.()}
         title="Temporary password"
         size="sm"
-        footer={
-          <Button variant="primary" size="sm" onClick={() => onDismissTempPassword?.()}>
+        guardClose={{
+          active: !tempCopied,
+          message:
+            'Not copied yet. Close without it? Getting a new one means resetting the password again.',
+          keepLabel: 'Back to password',
+          discardLabel: 'Close without copying',
+        }}
+        footer={(requestClose) => (
+          <Button variant="primary" size="sm" onClick={requestClose}>
             Done
           </Button>
-        }
+        )}
       >
         <div className="space-y-(--sp-field)">
           <AlertMessage
             message={{
-              text: 'Okta showed this once. Closing this dialog is the last you will see of it.',
+              text: 'Okta returns this password once. Copy it before you close; it cannot be shown again.',
               type: 'warning',
             }}
           />
           <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
             <code className="font-mono text-sm break-all text-neutral-900">{tempPassword}</code>
-            <CopyButton getText={() => tempPassword ?? ''} label="Copy" />
+            <CopyButton
+              getText={() => tempPassword ?? ''}
+              label="Copy"
+              onCopied={() => setTempCopied(true)}
+            />
           </div>
           <p className="text-sm text-neutral-700">
             <strong className="text-neutral-900">

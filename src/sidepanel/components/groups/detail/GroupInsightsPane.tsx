@@ -29,6 +29,7 @@
  *    the five tabs.
  */
 import React, { useCallback, useMemo, useState } from 'react';
+import type { ReadFailure } from '../../../../shared/readFailure';
 import { Button, DetailSection } from '../../shared';
 import GroupMetadataSection from './GroupMetadataSection';
 import AttributeSpreadSection from './AttributeSpreadSection';
@@ -55,8 +56,8 @@ interface GroupInsightsPaneProps {
   members: OktaUser[] | null;
   /** Status of the gated member analysis (shared with the Members tab). */
   memberStatus: SourceStatus;
-  /** Error message when the member analysis failed. */
-  error: string | null;
+  /** Why the member analysis failed, or `null`. */
+  failure: ReadFailure | null;
   /** Runs the gated member-source analysis — the exact function the Members tab calls. */
   onAnalyzeMembers: () => void;
   /** `false` when no Okta tab is connected, which disables both gate buttons. */
@@ -80,6 +81,8 @@ interface GroupInsightsPaneProps {
   mfaResults: Map<string, MemberMfaResult> | null;
   /** Current MFA scan lifecycle status. */
   scanStatus: MfaScanStatus;
+  /** Why the last scan failed, while `scanStatus` is `'error'`. */
+  scanFailure?: ReadFailure | null;
   /** Run the MFA scan now. */
   onRunScan: () => void;
   /** Move the MFA scan to its confirmation gate (large groups). */
@@ -109,7 +112,7 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
   memberCount,
   members,
   memberStatus,
-  error,
+  failure,
   onAnalyzeMembers,
   canAnalyze = true,
   feedingRules,
@@ -117,6 +120,7 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
   onFilterMembers,
   mfaResults,
   scanStatus,
+  scanFailure,
   onRunScan,
   onRequestConfirm,
   onCancelConfirm,
@@ -174,7 +178,7 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
         memberCount={memberCount}
         members={members}
         memberStatus={memberStatus}
-        error={error}
+        failure={failure}
         onAnalyzeMembers={onAnalyzeMembers}
         canAnalyze={canAnalyze}
         feedingRules={feedingRules}
@@ -212,6 +216,7 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
             members={members}
             mfaResults={mfaResults}
             scanStatus={scanStatus}
+            scanFailure={scanFailure}
             onRunScan={onRunScan}
             onRequestConfirm={onRequestConfirm}
             onCancelConfirm={onCancelConfirm}

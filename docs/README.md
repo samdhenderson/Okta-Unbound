@@ -22,25 +22,25 @@ the same routing `CLAUDE.md` enforces, to keep context lean.
 
 ## Interface
 
-| Doc                                                  | Read it when you are…                                                          |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [design-system.md](./design-system.md)               | Touching colors, typography, spacing roles, or density                         |
-| [surfaces.md](./surfaces.md)                         | Touching card chrome, elevation, or a list row                                 |
-| [components.md](./components.md)                     | Building or using a shared/feature component                                   |
-| [component-primitives.md](./component-primitives.md) | Looking up one primitive's prop contract                                       |
-| [action-bars.md](./action-bars.md)                   | Placing a verb, ranking `primary`, or touching a strip                         |
-| [list-controls.md](./list-controls.md)               | Touching a list's count row or its filter row (search + `FilterToggle`)        |
-| [selection-verbs.md](./selection-verbs.md)           | Adding a basket verb, or reading what a run's confirm quotes                   |
-| [page-shell.md](./page-shell.md)                     | Working on the shell, the panel top, sticky bands, or the view stack           |
-| [api-explorer.md](./api-explorer.md)                 | Touching the Explorer's endpoint catalog, its path field, or hole filling      |
-| [access-trace.md](./access-trace.md)                 | Building or changing Access Trace, or resolving an app's sign-in policy        |
-| [rule-builder.md](./rule-builder.md)                 | Building or changing the rule builder, or running its pending Okta fact checks |
-| [rule-preview.md](./rule-preview.md)                 | Changing how the rule preview narrows, reads, or scopes to a group             |
-| [rule-expression.md](./rule-expression.md)           | Touching the Okta EL function catalog, its surfaces, or the expression tree    |
-| [ux-guidelines.md](./ux-guidelines.md)               | Working on modals, a11y, or loading/empty/error states                         |
-| [motion.md](./motion.md)                             | Touching durations, easings, primitives, or reduced motion                     |
-| [motion-recipes.md](./motion-recipes.md)             | Building a scroll-driven or multi-band choreography                            |
-| [guide.md](./guide.md)                               | Adding or changing a user-guide chapter, the hosted build, or first-run        |
+| Doc                                                  | Read it when you are…                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [design-system.md](./design-system.md)               | Touching colors, typography, spacing roles, or density                               |
+| [surfaces.md](./surfaces.md)                         | Touching card chrome, elevation, or a list row                                       |
+| [components.md](./components.md)                     | Building or using a shared/feature component                                         |
+| [component-primitives.md](./component-primitives.md) | Looking up one primitive's prop contract                                             |
+| [action-bars.md](./action-bars.md)                   | Placing a verb, ranking `primary`, or touching a strip                               |
+| [list-controls.md](./list-controls.md)               | Touching a list's rows, its count row, or its filter row (search + chips)            |
+| [selection-verbs.md](./selection-verbs.md)           | Adding a basket verb or any bulk write: the one write flow, its confirm, its outcome |
+| [page-shell.md](./page-shell.md)                     | Working on the shell, the panel top, Back, sticky bands, or the view stack           |
+| [api-explorer.md](./api-explorer.md)                 | Touching the Explorer's endpoint catalog, its path field, or hole filling            |
+| [access-trace.md](./access-trace.md)                 | Building or changing Access Trace, or resolving an app's sign-in policy              |
+| [rule-builder.md](./rule-builder.md)                 | Building or changing the rule builder, or running its pending Okta fact checks       |
+| [rule-preview.md](./rule-preview.md)                 | Changing how the rule preview narrows, reads, or scopes to a group                   |
+| [rule-expression.md](./rule-expression.md)           | Touching the Okta EL function catalog, its surfaces, or the expression tree          |
+| [ux-guidelines.md](./ux-guidelines.md)               | Working on modals, a11y, or loading/empty/error states                               |
+| [motion.md](./motion.md)                             | Touching durations, easings, primitives, or reduced motion                           |
+| [motion-recipes.md](./motion-recipes.md)             | Building a scroll-driven or multi-band choreography                                  |
+| [guide.md](./guide.md)                               | Adding or changing a user-guide chapter, the hosted build, or first-run              |
 
 ## Working on the repo
 

@@ -159,9 +159,11 @@ export function parseSelectionEntity<Row>(
 /**
  * Fold the per-tick outcomes into the rows to publish.
  *
- * De-duplication uses the context's `identity`, so a user who is in two ticked
- * groups yields one row rather than two identical ones; without an `identity`
- * every fetched row is kept.
+ * Each row is first shaped by the context's `withParent`, when it has one, so a
+ * member row can carry the group it was read under. De-duplication then uses the
+ * context's `identity`, so a user who is in two ticked groups yields one row
+ * rather than two identical ones (or two rows, one per membership, when the
+ * identity includes the group); without an `identity` every fetched row is kept.
  *
  * @param descriptor - The export descriptor.
  * @param outcomes - One outcome per issued request, in request order.
@@ -171,7 +173,8 @@ export function collectSelectionRows<Row>(
   descriptor: EntityExport<Row>,
   outcomes: readonly SelectionOutcome<Row>[],
 ): SelectionRowsResult<Row> {
-  const identity = selectionContextOf(descriptor)?.identity;
+  const context = selectionContextOf(descriptor);
+  const identity = context?.identity;
   const rows: Row[] = [];
   const missing: SelectionTarget[] = [];
   const seen = new Set<string>();
@@ -182,7 +185,14 @@ export function collectSelectionRows<Row>(
       missing.push({ kind: outcome.ref.kind, id: outcome.ref.id });
       continue;
     }
-    for (const row of outcome.rows) {
+    for (const fetchedRow of outcome.rows) {
+      const row = context?.withParent
+        ? context.withParent(fetchedRow, {
+            kind: outcome.ref.kind,
+            id: outcome.ref.id,
+            name: outcome.ref.name,
+          })
+        : fetchedRow;
       if (identity) {
         const key = identity(row);
         if (seen.has(key)) {

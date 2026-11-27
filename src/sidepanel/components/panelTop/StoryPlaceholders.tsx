@@ -1,41 +1,34 @@
 /**
  * @module sidepanel/components/panelTop/StoryPlaceholders
- * @description The marks the panel-top stories fill their slots with: the
- * panel-top mark at rest (the U), and the chip's still ring.
+ * @description What the panel-top stories fill their slots with: the Menu button
+ * at rest and the Okta context in a given state.
  *
- * Real components with inert handlers, so a story shows the mark it ships with
- * without wiring the launchpad.
+ * Real components with inert handlers, so a story shows what it ships with without
+ * wiring the launchpad or the page context.
  */
 import React from 'react';
-import { BrandMark } from '../shared';
-import PanelTopMark from './PanelTopMark';
+import MenuTrigger from './MenuTrigger';
+import OktaContext, { type OktaOffer } from './OktaContext';
 import { resolvePanelTopMark } from './usePanelTopMark';
+import { resolveOktaContext, type OktaContextInput } from './resolveOktaContext';
+import { OKTA_AT_REST } from './storyFixtures';
 
 const noop = () => {};
 const INERT = { onClick: noop, onKeyDown: noop };
 
-/** The 48px panel-top mark resting as the U, `pointingAtOkta` turning it into the ring. */
-export const StoryMark: React.FC<{ pointingAtOkta?: boolean }> = ({ pointingAtOkta = false }) => (
-  <PanelTopMark
-    mark={resolvePanelTopMark({
-      oktaTab: 'connected',
-      navigating: false,
-      syncing: false,
-      syncFailed: false,
-      traffic: 'idle',
-      menuOpen: false,
-      offerOpen: false,
-      offerRemaining: 1,
-      introPhase: 'done',
-      pointingAtOkta,
-    })}
-    label="Open the menu"
-    expanded={false}
+/** The Menu button at rest, or open. */
+export const StoryTrigger: React.FC<{ expanded?: boolean }> = ({ expanded = false }) => (
+  <MenuTrigger
+    mark={resolvePanelTopMark({ menuOpen: expanded, introPhase: 'done' })}
+    expanded={expanded}
     handlers={INERT}
   />
 );
 
-/** The chip's 16px still ring. */
-export const StoryChipMark: React.FC = () => (
-  <BrandMark shape="ring" size="icon" colorway="primary" decorative />
+/** The Okta context resolved from `input` over {@link OKTA_AT_REST}, with an optional offer. */
+export const StoryContext: React.FC<{
+  input?: Partial<OktaContextInput>;
+  offer?: OktaOffer | null;
+}> = ({ input = {}, offer = null }) => (
+  <OktaContext state={resolveOktaContext({ ...OKTA_AT_REST, ...input })} offer={offer} />
 );

@@ -43,13 +43,13 @@ function noticeOf(outcome: SettledUndoOutcome): AlertMessageData {
       if (outcome.ruleStatus === 'paused') {
         return {
           type: 'warning',
-          text: 'The previous definition is back. Resuming the rule was rejected, so it is paused and adds no one until it is resumed.',
+          text: 'The previous definition is back. Activating the rule again was rejected, so it is inactive and adds no one until it is activated.',
         };
       }
       if (outcome.ruleStatus === 'unknown') {
         return {
           type: 'warning',
-          text: 'The previous definition is back. Resuming the rule was not confirmed. Reload the rule to check whether it is active.',
+          text: 'The previous definition is back. Activating the rule again was not confirmed. Reload the rule to check whether it is active.',
         };
       }
       return { type: 'success', text: 'The previous definition is back.' };

@@ -1,44 +1,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { z } from 'zod';
 import EntityPicker from './EntityPicker';
 import type { EntityExport } from '../../export/types';
+import { usersDescriptor, selectedUsersDescriptor } from '../../export/descriptors/users';
+import { groupMembershipsDescriptor } from '../../export/descriptors/groupMemberships';
+import {
+  groupCleanupReportDescriptor,
+  unmaintainedAppAccessReportDescriptor,
+} from '../../export/descriptors/orgReports';
 
-/** Fake descriptors spanning a whole-org and a search-to-select entity. */
+/** Real descriptors spanning whole-org, one-entity and report exports. */
 const descriptors: EntityExport[] = [
-  {
-    id: 'users',
-    displayName: 'Users',
-    icon: 'user',
-    description: 'All users in the org with identity and profile attributes.',
-    context: { kind: 'whole-org' },
-    endpoint: '/api/v1/users',
-    defaultQuery: {},
-    schema: z.unknown(),
-    columnCatalog: [],
-    filter: { kind: 'none' },
-  },
-  {
-    id: 'group-memberships',
-    displayName: 'Group Memberships',
-    icon: 'users',
-    description: 'Members of a specific group you choose.',
-    context: {
-      kind: 'search-to-select',
-      label: 'Group',
-      placeholder: 'Search groups…',
-      endpoint: (id) => `/api/v1/groups/${id}/users`,
-    },
-    defaultQuery: {},
-    schema: z.unknown(),
-    columnCatalog: [],
-    filter: { kind: 'none' },
-  },
-];
+  unmaintainedAppAccessReportDescriptor,
+  groupCleanupReportDescriptor,
+  groupMembershipsDescriptor,
+  usersDescriptor,
+] as EntityExport[];
 
 /**
- * The Export tab's entity hub — a scrollable list of selectable entity cards
- * (icon + name + description), one per registered descriptor.
+ * The Export tab's entity hub: every exportable entity as a compact row, grouped
+ * by kind under a section heading.
  */
 const meta = {
   title: 'Export/EntityPicker',
@@ -49,14 +30,16 @@ const meta = {
     docs: {
       description: {
         component:
-          "The Export tab's entity hub: one selectable card (icon + name + description) per " +
-          'registered entity descriptor. Selecting a card hands its id back to the tab, which ' +
-          'enters the `configure` phase; with no descriptors it renders the shared `EmptyState`.',
+          "The Export tab's entity hub: one compact row (icon + name + description) per " +
+          'registered entity descriptor, grouped under From your selection, Whole org, Inside ' +
+          'one group or app, and Reports. The section comes from the descriptor’s context and ' +
+          'source, never its name. Selecting a row hands its id back to the tab, which enters ' +
+          'the `configure` phase; with no descriptors it renders the shared `EmptyState`.',
       },
     },
   },
   argTypes: {
-    descriptors: { description: 'Ordered descriptors to offer, one selectable row each.' },
+    descriptors: { description: 'Descriptors to offer, in display-name order.' },
     onSelect: { description: 'Invoked with the chosen descriptor id when a row is clicked.' },
   },
   args: {
@@ -68,14 +51,34 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The populated hub. */
-export const Default: Story = {};
+/** The populated hub, grouped: whole org, one group or app, then reports. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const headings = canvas.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    await expect(headings).toEqual(['Whole org', 'Inside one group or app', 'Reports']);
+    const reports = canvas.getByRole('region', { name: 'Reports' });
+    await expect(
+      within(reports).getByRole('button', { name: 'Empty groups nothing fills' }),
+    ).toBeInTheDocument();
+  },
+};
+
+/** With users ticked in the basket, "From your selection" leads the hub. */
+export const WithSelection: Story = {
+  args: { descriptors: [selectedUsersDescriptor as EntityExport, ...descriptors] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = canvas.getAllByRole('heading', { level: 2 })[0];
+    await expect(first).toHaveTextContent('From your selection');
+  },
+};
 
 /** Choosing an entity reports its descriptor id — the tab's cue to start configuring. */
 export const Selecting: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getAllByRole('button')[0]);
+    await userEvent.click(canvas.getByRole('button', { name: 'Users' }));
     await expect(args.onSelect).toHaveBeenCalledWith('users');
   },
 };

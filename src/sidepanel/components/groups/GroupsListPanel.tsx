@@ -24,6 +24,8 @@ import ScrollableList from '../shared/ScrollableList';
 import Skeleton from '../shared/Skeleton';
 import Button from '../shared/Button';
 import ListCountRow from '../shared/ListCountRow';
+import SelectModeScope from '../shared/SelectModeScope';
+import { useSelectMode } from '../shared/selectMode';
 import GroupListItem from './GroupListItem';
 import type { GroupSummary } from '../../../shared/types';
 
@@ -55,13 +57,14 @@ interface GroupsListPanelProps {
   /** Toggles selection for a group id. */
   onToggleSelect: (groupId: string) => void;
   /**
-   * Ticks every group the current filter matches. Wired to the `Select all`
-   * control on the count row above the rows — the control sits beside the figure
-   * it acts on rather than in the strip's selection register.
+   * Ticks every group the current filter matches, adding to what is ticked
+   * elsewhere. Wired to *Select all shown* on the count row above the rows — the
+   * control sits beside the figure it acts on rather than in the strip's
+   * selection register.
    */
-  onSelectAll: () => void;
-  /** Clears the whole selection, including groups picked on another screen. */
-  onDeselectAll: () => void;
+  onSelectShown: () => void;
+  /** Unticks the groups the current filter matches; groups ticked elsewhere stay. */
+  onDeselectShown: () => void;
   /** Okta origin passed to each row for deep-linking. */
   oktaOrigin?: string;
   /** Switches to cached mode by loading all groups (live empty-state action). */
@@ -122,8 +125,8 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
   selectedGroupIds,
   selectedCount,
   onToggleSelect,
-  onSelectAll,
-  onDeselectAll,
+  onSelectShown,
+  onDeselectShown,
   oktaOrigin,
   onLoadAllGroups,
   onClearFilters,
@@ -132,6 +135,8 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
   scrollRef,
 }) => {
   const setStaggerRef = useStaggerReveal();
+  // Live and cached alike: every row can be ticked, so every state offers Select.
+  const selectMode = useSelectMode();
 
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -157,6 +162,7 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
     it holds the same groups (`docs/claims.md`).
   */
   const allFilteredSelected = filteredGroups.every((group) => selectedGroupIds.has(group.id));
+  const anyShownSelected = filteredGroups.some((group) => selectedGroupIds.has(group.id));
 
   const hasMore = visibleCount < filteredGroups.length;
   const visibleGroups = hasMore ? filteredGroups.slice(0, visibleCount) : filteredGroups;
@@ -185,8 +191,9 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
        each collected the tab stack's own `space-y`, which is how this rung ended up
        with twice the gap the others had. */
     <div>
-      {visibleGroups.length > 0 && (
-        /*
+      <SelectModeScope mode={selectMode}>
+        {visibleGroups.length > 0 && (
+          /*
           The rung's one line of prose about itself, above the rows it counts,
           with the two selection controls trailing on the same row. Rendered
           whenever there are rows, not only when there are more to load: the
@@ -209,14 +216,14 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
           is never rendered in — that case is the rung's empty state, not a dead
           `Select all` with a sentence explaining itself.
         */
-        <ListCountRow
-          shown={visibleGroups.length}
-          of={filteredGroups.length}
-          selected={selectedCount}
-          selection={
-            searchMode === 'cached'
-              ? {
-                  /* One fact drives both the disabled state and the sentence, so
+          <ListCountRow
+            shown={visibleGroups.length}
+            of={filteredGroups.length}
+            selected={selectedCount}
+            selection={
+              searchMode === 'cached'
+                ? {
+                    /* One fact drives both the disabled state and the sentence, so
                      the two cannot disagree. It is a set comparison, not a count
                      comparison: `selectedCount` is the whole group partition of
                      the basket — including groups ticked under another filter —
@@ -224,91 +231,96 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
                      `Select all` while a *different* group of the same number is
                      ticked. `none-selectable` is unreachable: the row is gated on
                      having rows. */
-                  boundary: allFilteredSelected ? 'all-taken' : 'available',
-                  onSelectAll,
-                  onDeselectAll,
-                  selectAllTitle: allFilteredSelected
-                    ? `All ${filteredGroups.length} groups matching the filter are already selected`
-                    : 'Select every group the current filter matches',
-                  deselectAllTitle:
-                    'Clear every selected group, including any picked on another screen',
-                }
-              : undefined
+                    boundary: allFilteredSelected ? 'all-taken' : 'available',
+                    anyShownSelected,
+                    onSelectShown,
+                    onDeselectShown,
+                    selectShownTitle: allFilteredSelected
+                      ? `All ${filteredGroups.length} groups matching the filter are already selected`
+                      : 'Add every group the current filter matches to the selection; groups ticked elsewhere stay ticked',
+                    deselectShownTitle:
+                      'Untick the groups the current filter matches; groups ticked elsewhere stay ticked',
+                  }
+                : undefined
+            }
+            selectMode={selectMode}
+            className="shrink-0"
+            testId="groups-count-line"
+          />
+        )}
+        <ScrollableList
+          loading={loading}
+          loadingMessage="Loading groups from Okta..."
+          // `size="sm"` matches the compact `GroupListItem` header; the `lg` Apps
+          // and Rules use would draw a taller row than the one it replaces.
+          skeleton={
+            <Skeleton variant="row" size="sm" count={6} label="Loading groups from Okta..." />
           }
-          className="shrink-0"
-          testId="groups-count-line"
-        />
-      )}
-      <ScrollableList
-        loading={loading}
-        loadingMessage="Loading groups from Okta..."
-        // `size="sm"` matches the compact `GroupListItem` header; the `lg` Apps
-        // and Rules use would draw a taller row than the one it replaces.
-        skeleton={
-          <Skeleton variant="row" size="sm" count={6} label="Loading groups from Okta..." />
-        }
-        /* Not a scroll box of its own: the rung scrolls the panel's one
+          /* Not a scroll box of its own: the rung scrolls the panel's one
            scroller, which is what lets the strip above it dock. */
-        scrolls={false}
-        fillAvailable={false}
-        scrollRef={scrollRef}
-        emptyState={
-          searchMode === 'live' && liveSearchQuery.trim() && !isLiveSearching ? (
-            <EmptyState
-              icon="users"
-              title={`No groups found matching "${liveSearchQuery}"`}
-              description="Try a different search term or load all groups for advanced filtering"
-              actions={[{ label: 'Load All Groups', onClick: onLoadAllGroups, variant: 'primary' }]}
-            />
-          ) : searchMode === 'cached' && hasGroups ? (
-            <EmptyState
-              icon="users"
-              title="No groups match your filters"
-              description="Try adjusting your search or filter criteria"
-              actions={
-                activeFilterCount > 0
-                  ? [{ label: 'Clear Filters', onClick: onClearFilters, variant: 'secondary' }]
-                  : undefined
-              }
-            />
-          ) : undefined
-        }
-      >
-        {/*
+          scrolls={false}
+          fillAvailable={false}
+          scrollRef={scrollRef}
+          emptyState={
+            searchMode === 'live' && liveSearchQuery.trim() && !isLiveSearching ? (
+              <EmptyState
+                icon="users"
+                title={`No groups found matching "${liveSearchQuery}"`}
+                description="Try a different search term or load all groups for advanced filtering"
+                actions={[
+                  { label: 'Load All Groups', onClick: onLoadAllGroups, variant: 'primary' },
+                ]}
+              />
+            ) : searchMode === 'cached' && hasGroups ? (
+              <EmptyState
+                icon="users"
+                title="No groups match your filters"
+                description="Try adjusting your search or filter criteria"
+                actions={
+                  activeFilterCount > 0
+                    ? [{ label: 'Clear Filters', onClick: onClearFilters, variant: 'secondary' }]
+                    : undefined
+                }
+              />
+            ) : undefined
+          }
+        >
+          {/*
           Rows are keyed by `group.id`, so a "Load more" page only appends nodes
           and the rows above never replay. A filter change resets the window and
           swaps most keys, so that case re-enters as a fresh rise-in.
         */}
-        {visibleGroups.length > 0 && (
-          <div ref={setStaggerRef} className="rise-in-stagger space-y-(--sp-rung)">
-            {visibleGroups.map((group) => (
-              <GroupListItem
-                key={group.id}
-                group={group}
-                selected={selectedGroupIds.has(group.id)}
-                onToggleSelect={onToggleSelect}
-                oktaOrigin={oktaOrigin}
-                onOpenDetail={onOpenDetail}
-                onAnalyzeSource={onAnalyzeSource}
-              />
-            ))}
-          </div>
-        )}
-        {hasMore && <div ref={sentinelRef} className="h-px" aria-hidden="true" />}
-      </ScrollableList>
+          {visibleGroups.length > 0 && (
+            <div ref={setStaggerRef} className="rise-in-stagger space-y-(--sp-rung)">
+              {visibleGroups.map((group) => (
+                <GroupListItem
+                  key={group.id}
+                  group={group}
+                  selected={selectedGroupIds.has(group.id)}
+                  onToggleSelect={onToggleSelect}
+                  oktaOrigin={oktaOrigin}
+                  onOpenDetail={onOpenDetail}
+                  onAnalyzeSource={onAnalyzeSource}
+                />
+              ))}
+            </div>
+          )}
+          {hasMore && <div ref={sentinelRef} className="h-px" aria-hidden="true" />}
+        </ScrollableList>
 
-      {hasMore && (
-        /*
+        {hasMore && (
+          /*
           The pager, alone on its row now that the count line has moved above the
           list. It keeps `justify-end`: a full-width button would read as the
           rung's primary verb, which it is not.
         */
-        <div className="flex shrink-0 justify-end pt-(--sp-rung)">
-          <Button variant="secondary" size="sm" onClick={loadMore}>
-            Load more (+{Math.min(PAGE, filteredGroups.length - visibleCount)})
-          </Button>
-        </div>
-      )}
+          <div className="flex shrink-0 justify-end pt-(--sp-rung)">
+            <Button variant="secondary" size="sm" onClick={loadMore}>
+              Load more (+{Math.min(PAGE, filteredGroups.length - visibleCount)})
+            </Button>
+          </div>
+        )}
+      </SelectModeScope>
     </div>
   );
 };

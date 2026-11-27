@@ -197,3 +197,13 @@ export const useScheduler = (): SchedulerContextType => {
   }
   return context;
 };
+
+/**
+ * The scheduler's published state, or `null` outside a {@link SchedulerProvider}.
+ *
+ * For a leaf hook that only *reacts* to scheduler state (the after-sign-in reload)
+ * and must not make every surface that hosts it — a story, a test, the guide —
+ * mount a provider. A caller that drives the scheduler uses {@link useScheduler}.
+ */
+export const useSchedulerStateIfMounted = (): SchedulerState | null =>
+  useContext(SchedulerContext)?.state ?? null;

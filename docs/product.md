@@ -73,6 +73,13 @@ There is no backend and no telemetry, so these are task-shaped, not dashboards.
 > nowhere else.** A verb reachable only from a context-detected surface is a
 > bug, not a shortcut.
 
+One stated exception ([ADR-0023](adr/0023-the-app-rung-may-add-people-to-a-group.md)):
+a rung may run a write on another entity when its object is a result **that rung
+computed**, from the section that computed it, through the house verb contract with
+a preflight that re-reads the entity it mutates. The app rung's Profiles pane adds
+the people its scan found to the one group that fits them; the button names the
+group. A selection or a detected page is never such an object.
+
 ### The tab map
 
 | Tab      | Its one question                          | State                       |
@@ -80,12 +87,22 @@ There is no backend and no telemetry, so these are task-shaped, not dashboards.
 | Home     | What can I learn about where I am?        | Shipped — replaced Overview |
 | Users    | Why does this person have what they have? | Has a detail rung           |
 | Groups   | Who is in this and why?                   | Has a detail rung           |
-| Apps     | Who can reach this, through what?         | Needs a detail rung         |
-| Rules    | What does this do, and what breaks?       | Needs a detail rung         |
+| Apps     | Who can reach this, through what?         | Has a detail rung           |
+| Rules    | What does this do, and what breaks?       | Has a detail rung           |
 | Export   | Give me the evidence                      | Done; capped                |
 | History  | What changed, and can I undo it?          | Needs widening              |
-| Policies | (unresolved — deepen or dissolve)         | Read-only cards today       |
+| Policies | How do people sign in to these apps?      | Has a detail rung           |
 | Explorer | (developer tool)                          | Demote behind advanced      |
+
+**Policies deepened rather than dissolved.** One policy serves many apps, so its
+rules belong on its own rung, not repeated under every app it governs. The rung
+is read-only: header facts, then the policy's rules (ADR-0024).
+
+**The five entity tabs share one grammar** — one list rung, one detail rung, one
+word per concept, one export path (ADR-0024). The list's half is
+[list-controls.md](./list-controls.md), the rung's half is
+[page-shell.md](./page-shell.md) and [action-bars.md](./action-bars.md), and the
+words are in [claims.md](./claims.md).
 
 **Overview is dissolved, not restyled.** A second, weaker rendering of entities that
 already have detail rungs is not a tab. Home holds what a detail rung structurally

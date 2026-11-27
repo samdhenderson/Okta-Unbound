@@ -11,7 +11,6 @@ import { planRuleMerge, type RuleMergePlan } from '../../../shared/rules/ruleMer
 import { MAX_RULE_NAME_LENGTH } from '../../../shared/rules/ruleTargets';
 import type { FormattedRule } from '../../../shared/types';
 import {
-  MERGE_REVERSAL,
   mergePreflight,
   mergeVerbLabel,
   mergeVerbTitle,
@@ -109,8 +108,7 @@ const MERGE: BasketVerb = {
   title: mergeVerbTitle(US.name, 3),
   path: 'write',
   needs: [],
-  confirmTone: 'danger',
-  reversal: MERGE_REVERSAL,
+  write: { effect: 'changes', records: 'CONSOLIDATE_RULE' },
   cost: () => ({ requests: 0, writes: 0 }),
   run: async () => ({ status: 'done', summary: 'Done.' }),
 };
@@ -124,6 +122,8 @@ const runAt = (overrides: Partial<VerbRun>): VerbRun => ({
   steps: [],
   outcome: null,
   error: null,
+  failedAt: null,
+  minimised: false,
   fields: [],
   values: {},
   setValue: fn(),
@@ -132,6 +132,9 @@ const runAt = (overrides: Partial<VerbRun>): VerbRun => ({
   submitFields: fn(),
   start: fn(),
   confirm: fn(),
+  retry: fn(),
+  minimise: fn(),
+  reopen: fn(),
   close: fn(),
   ...overrides,
 });

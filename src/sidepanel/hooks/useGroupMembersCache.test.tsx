@@ -112,6 +112,45 @@ describe('useGroupMembersCache', () => {
     }
   });
 
+  /*
+    Retargeted from GroupsTab.test's "prop brokering" and "groupMembersCache" cases,
+    which reached fetchMembers through GroupExportModal's `onFetchMembers` prop. The
+    modal is gone (ADR-0024's single export path), so the two contracts those cases
+    pinned are pinned on the hook that owns them.
+  */
+  it('replaces the Map on a fetch rather than mutating the one already handed out', async () => {
+    const { result } = renderHook(() => useGroupMembersCache(makeApi()));
+    const before = result.current.groupMembersCache;
+    expect(before.size).toBe(0);
+
+    await act(async () => {
+      await result.current.fetchMembers('00gFAKE7');
+    });
+
+    const after = result.current.groupMembersCache;
+    expect(Object.is(after, before)).toBe(false);
+    expect(before.size).toBe(0);
+    expect([...after.keys()]).toEqual(['00gFAKE7']);
+  });
+
+  it('a fetchMembers captured before a re-render still calls the current api', async () => {
+    const first = vi.fn().mockResolvedValue([member]);
+    const second = vi.fn().mockResolvedValue([member]);
+    const { result, rerender } = renderHook(({ api }) => useGroupMembersCache(api), {
+      initialProps: { api: makeApi({ getAllGroupMembers: first }) },
+    });
+    // Captured on the first render, as a memoized consumer would hold it.
+    const fetchMembers = result.current.fetchMembers;
+
+    rerender({ api: makeApi({ getAllGroupMembers: second }) });
+
+    await act(async () => {
+      await fetchMembers('00gFAKE6');
+    });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith('00gFAKE6', expect.anything());
+  });
+
   it('publishes each page as a partial entry while the caller waits for the whole set', async () => {
     let publish!: (soFar: OktaUser[]) => void;
     let finish!: (members: OktaUser[]) => void;

@@ -2,17 +2,25 @@
  * @module sidepanel/components/shared/CollapsibleSection
  * @description Bordered card whose header toggles the body open/closed.
  *
- * Uncontrolled, seeded by `defaultOpen`. The body height animates via the shared
- * `.disclose` grid wrapper, so children stay mounted while collapsed — held out of
- * the tab order and the accessible tree with `inert` rather than unmounted.
+ * Uncontrolled by default, seeded by `defaultOpen`; pass `open` with
+ * `onOpenChange` to control it (a caller that must open it on its own, as the
+ * Export filter does when a preset lands in Advanced). The body height animates
+ * via the shared `.disclose` grid wrapper, so children stay mounted while
+ * collapsed — held out of the tab order and the accessible tree with `inert`
+ * rather than unmounted. A `summary` line under the header says what the closed
+ * body holds, so collapsing it does not hide the answer.
  */
 import React, { useId, useState } from 'react';
 
 interface CollapsibleSectionProps {
   /** Header label. */
   title: string;
-  /** Whether the section starts expanded. Defaults to `true`. */
+  /** Whether the section starts expanded (uncontrolled). Defaults to `true`. */
   defaultOpen?: boolean;
+  /** Controlled open state. Pass with {@link CollapsibleSectionProps.onOpenChange}. */
+  open?: boolean;
+  /** Called with the next open state when the header is pressed. */
+  onOpenChange?: (open: boolean) => void;
   /**
    * Body content. Stays mounted while the section is collapsed (hidden by the
    * `.disclose` height animation and made `inert`), so it keeps its own state —
@@ -21,6 +29,11 @@ interface CollapsibleSectionProps {
   children: React.ReactNode;
   /** Optional count rendered as a small badge next to the title. */
   itemCount?: number;
+  /**
+   * One line shown under the header while the section is closed, saying what
+   * the body holds (e.g. which columns are on). Omitted while open.
+   */
+  summary?: string;
 }
 
 /**
@@ -36,17 +49,27 @@ interface CollapsibleSectionProps {
 const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   title,
   defaultOpen = true,
+  open,
+  onOpenChange,
   children,
   itemCount,
+  summary,
 }) => {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isOpen = open ?? uncontrolledOpen;
   const bodyId = useId();
+
+  const toggle = () => {
+    const next = !isOpen;
+    if (open === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
 
   return (
     <div className="rounded-md border border-neutral-200 bg-white overflow-hidden">
       <button
         className="w-full flex items-center justify-between px-5 py-3.5 text-left font-semibold text-neutral-900 bg-white hover:bg-neutral-50 transition-colors duration-(--dur-instant) border-b border-neutral-200"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={toggle}
         type="button"
         aria-expanded={isOpen}
         aria-controls={bodyId}
@@ -68,6 +91,11 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           )}
         </div>
       </button>
+      {summary !== undefined && !isOpen && (
+        <p className="px-5 py-2.5 text-xs text-neutral-600" data-testid="collapsible-summary">
+          {summary}
+        </p>
+      )}
       {/* `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the body
           collapses with no JS measurement. Its direct child is the clipping row; the
           padding lives one level further in so it is clipped rather than holding the

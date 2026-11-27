@@ -63,7 +63,7 @@ export const SectionChosen: Story = {
     await expect(canvas.getByText('is on screen', { exact: false })).toHaveTextContent(
       'Groups is on screen, and the address says so.',
     );
-    await userEvent.click(canvas.getByRole('button', { name: 'Open the menu' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Menu' }));
     await expect(await canvas.findByRole('menu', { name: 'Go to and actions' })).toBeVisible();
   },
 };

@@ -374,12 +374,15 @@ function runAt(done: number): ActivityView {
             spent: done,
             remaining: left,
             approximate: false,
+            maxPerMinute: null,
+            pacedUntil: null,
           },
         ],
         spent: done,
         estimated: total,
         remaining: left,
         approximate: false,
+        pacedUntil: null,
       },
     ],
     now: FIXED_NOW,
@@ -610,7 +613,7 @@ const HistoryChapter: React.FC = () => {
     <ChapterPage id="history" show={SHOW}>
       <Scene
         title="The Log"
-        intro="Every write this panel makes gets an entry in History: who, what, and when. The entries live in this browser only, for as long as the retention window in Settings says, and are never sent anywhere. Open it from Go to in the launchpad. Newest first, with the kind of write on a badge and the age beside it. The chevron opens the ids and the values that went with it."
+        intro="Every write this panel makes gets an entry in History: who, what, and when. The entries live in this browser only, up to the 50 most recent runs with the oldest run dropped first, and are never sent anywhere. Open it from Go to in the launchpad. Newest first, with the kind of write on a badge and the age beside it, and each row ends in Undo or says why it has none. A verb that wrote to several groups is one row with its groups inside, and a run that kept its outcome offers Outcome to reopen what it did and what it did not. The chevron opens the ids and the values that went with it."
         legend={CHANGED_LINES.map((line, index) => ({
           text: (
             <HotLine scene="changed" n={index + 1} {...changed}>
@@ -676,7 +679,7 @@ const HistoryChapter: React.FC = () => {
 
       <Scene
         title="Progress"
-        intro="A bulk write reports from the bar at the foot of the panel. It sits on a top border over whatever tab you are on, and Cancel stops what has not been sent."
+        intro="A bulk write reports from the bar at the foot of the panel. It sits on a top border over whatever tab you are on, and Stop asks before it ends what has not been sent."
         legend={[
           {
             text: (
@@ -688,7 +691,7 @@ const HistoryChapter: React.FC = () => {
             ),
           },
         ]}
-        outro="Cancel stops what has not been sent yet; the writes already made stay made, and each one is in History with the rest."
+        outro="Stop asks first, then drops what has not been sent yet; the writes already made stay made, and each one is in History with the rest. A run sent to the background from its dialog waits in the bar with Open until you read its outcome."
       >
         <Marker n={1} align="top">
           <HotTarget scene="running" n={1} {...running}>

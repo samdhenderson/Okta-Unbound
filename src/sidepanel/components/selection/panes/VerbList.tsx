@@ -112,8 +112,11 @@ const VerbList: React.FC<VerbListProps> = ({
                 <span className="block text-sm font-semibold text-neutral-900">{verb.title}</span>
                 <span className="block text-xs text-neutral-600">{costSentence(cost)}</span>
               </span>
+              {/* Secondary for every verb: this press opens a confirm and writes
+                  nothing, so it is never red. `danger` is spent on the confirm
+                  control alone, when the write warrants it (`writeTone`). */}
               <Button
-                variant={verb.path === 'write' ? 'danger' : 'secondary'}
+                variant="secondary"
                 size="sm"
                 ariaLabel={verb.title}
                 onClick={() => onRun(verb)}

@@ -35,6 +35,7 @@ vi.mock('../hooks/useUserContext', () => ({
 vi.mock('../../shared/undoManager', () => ({
   logAction: vi.fn(),
   logBulkRemoveAction: vi.fn(),
+  logFailedMembershipRun: vi.fn(),
   logBulkAddAction: vi.fn(),
 }));
 
@@ -645,7 +646,11 @@ describe('lifecycle actions', () => {
   });
 
   it('shows a danger result message when the lifecycle call fails', async () => {
-    route(/\/lifecycle\/suspend/, () => ({ success: false, error: 'cannot suspend' }));
+    route(/\/lifecycle\/suspend/, () => ({
+      success: false,
+      status: 403,
+      error: 'SENTINEL-errorSummary',
+    }));
     await renderWithActiveUser();
 
     fireEvent.click(screen.getByRole('button', { name: 'Suspend user' }));
@@ -654,7 +659,11 @@ describe('lifecycle actions', () => {
     });
     await flush();
 
-    expect(await screen.findByText('cannot suspend')).toBeInTheDocument();
+    // Deliberate behaviour change: Okta's own text is replaced by the typed sentence.
+    expect(
+      await screen.findByText('The operation failed. Your admin role does not allow this.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/SENTINEL/)).not.toBeInTheDocument();
   });
 });
 

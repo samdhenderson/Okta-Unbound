@@ -12,6 +12,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { RuleImpactSummary } from '../../shared/membership/ruleImpact';
 import type { RuleImpactInput } from './useOktaApi/ruleImpact';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 
 const log = createLogger('useRuleImpact');
 
@@ -44,8 +45,12 @@ export interface UseRuleImpactReturn {
   status: RuleImpactStatus;
   /** The captured summary once `status === 'done'`. */
   summary: RuleImpactSummary | null;
-  /** Human-readable error when `status === 'error'`. */
-  error: string | null;
+  /**
+   * Why the capture failed, as a typed reason code (`shared/readFailure`), when
+   * `status === 'error'`. Never the thrown message: it can quote Okta's own
+   * error text.
+   */
+  failure: ReadFailure | null;
   /** Load progress while `status === 'loading'`. */
   progress: RuleImpactProgress | null;
   /** Open the modal for a rule and immediately capture its impact. */
@@ -65,7 +70,7 @@ export function useRuleImpact(captureRuleImpact: CaptureRuleImpact): UseRuleImpa
   const [mode, setMode] = useState<RuleImpactMode>('preview');
   const [status, setStatus] = useState<RuleImpactStatus>('idle');
   const [summary, setSummary] = useState<RuleImpactSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ReadFailure | null>(null);
   const [progress, setProgress] = useState<RuleImpactProgress | null>(null);
 
   // Guards against a stale capture (e.g. reopened for another rule) writing state.
@@ -78,7 +83,7 @@ export function useRuleImpact(captureRuleImpact: CaptureRuleImpact): UseRuleImpa
       setMode(nextMode);
       setStatus('loading');
       setSummary(null);
-      setError(null);
+      setFailure(null);
       setProgress({ current: 0, total: nextRule.groupIds.length, message: 'Starting analysis…' });
 
       captureRuleImpact(nextRule, {
@@ -94,9 +99,9 @@ export function useRuleImpact(captureRuleImpact: CaptureRuleImpact): UseRuleImpa
         })
         .catch((err) => {
           if (runId !== runIdRef.current) return;
-          // Throws: captureRuleImpact's scheduler path; its message can be Okta's errorSummary (the UI line below still shows it). Fixed string only (D-187).
+          // Throws: captureRuleImpact's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
           log.error('Failed to capture rule impact');
-          setError(err instanceof Error ? err.message : 'Failed to analyze rule impact');
+          setFailure(readFailureOf(err));
           setStatus('error');
           setProgress(null);
         });
@@ -109,9 +114,9 @@ export function useRuleImpact(captureRuleImpact: CaptureRuleImpact): UseRuleImpa
     setRule(null);
     setStatus('idle');
     setSummary(null);
-    setError(null);
+    setFailure(null);
     setProgress(null);
   }, []);
 
-  return { rule, mode, status, summary, error, progress, open, close };
+  return { rule, mode, status, summary, failure, progress, open, close };
 }

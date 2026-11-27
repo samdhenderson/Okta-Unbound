@@ -47,7 +47,7 @@ export const FOLLOW_UP_COPY: Record<
   { label: string; tone: 'primary' | 'secondary'; icon?: 'refresh' | 'bolt' }
 > = {
   undo: { label: 'Undo', tone: 'secondary', icon: 'refresh' },
-  resume: { label: 'Resume rule', tone: 'primary', icon: 'bolt' },
+  resume: { label: 'Activate rule', tone: 'primary', icon: 'bolt' },
   review: { label: 'Review groups', tone: 'secondary' },
   'back-to-edit': { label: 'Back to edit', tone: 'secondary' },
 };
@@ -62,7 +62,7 @@ export interface DescribedRun {
 
 /** The pause sentence, shown in a confirm whose plan pauses the rule. */
 export const PAUSE_SENTENCE =
-  'This rule pauses while its groups are saved. Users who are new or changed in that time aren’t evaluated until it resumes.';
+  'This rule is deactivated while its groups are saved. Users who are new or changed in that time aren’t evaluated until it is active again.';
 
 /** Why a fresh read leaves nothing to save, keyed by the planner's code. */
 export const BLOCK_SENTENCE: Record<BlockReason, string> = {
@@ -164,11 +164,11 @@ export function stepLabel(
   switch (step) {
     case 'pause':
       return {
-        waiting: `Pause ${ruleId}`,
-        active: `Pausing ${ruleId}…`,
-        done: `Paused ${ruleId}`,
-        unknown: `Pausing ${ruleId} — Okta didn’t confirm it`,
-        rejected: `Okta didn’t pause ${ruleId}`,
+        waiting: `Deactivate ${ruleId}`,
+        active: `Deactivating ${ruleId}…`,
+        done: `Deactivated ${ruleId}`,
+        unknown: `Deactivating ${ruleId} — Okta didn’t confirm it`,
+        rejected: `Okta didn’t deactivate ${ruleId}`,
       }[status];
     case 'save':
       return {
@@ -180,11 +180,11 @@ export function stepLabel(
       }[status];
     case 'resume':
       return {
-        waiting: 'Resume — starts after the save',
-        active: `Resuming ${ruleId}…`,
-        done: `Resumed ${ruleId}`,
-        unknown: `Resuming ${ruleId} — Okta didn’t confirm it`,
-        rejected: `Okta didn’t resume ${ruleId}`,
+        waiting: 'Activate — starts after the save',
+        active: `Activating ${ruleId}…`,
+        done: `Activated ${ruleId}`,
+        unknown: `Activating ${ruleId} — Okta didn’t confirm it`,
+        rejected: `Okta didn’t activate ${ruleId}`,
       }[status];
   }
 }
@@ -216,13 +216,8 @@ export function stepLines(
 /** The sentence for a rule left paused or unconfirmed after its groups were saved. */
 function resumeLine(ruleStatus: 'paused' | 'unknown'): string {
   return ruleStatus === 'paused'
-    ? 'Okta rejected resuming the rule, so it is paused and adds no one until it is resumed.'
-    : 'Okta didn’t confirm resuming the rule. Resume rule turns it back on whether or not that landed.';
-}
-
-/** Okta's own words, quoted, when it gave a reason. */
-function reasonLine(error: string | undefined): string[] {
-  return error ? [`Okta’s reason: “${error}”`] : [];
+    ? 'Okta rejected activating the rule again, so it is inactive and adds no one until it is activated.'
+    : 'Okta didn’t confirm activating the rule. Activate rule turns it back on whether or not that landed.';
 }
 
 /** Input to {@link describeTargetWrite}. */
@@ -276,7 +271,6 @@ export function describeTargetWrite(
 
   const { before, after, ruleStatus, steps } = result;
   const pause = steps.find((s) => s.step === 'pause');
-  const save = steps.find((s) => s.step === 'save');
 
   if (result.groups === 'saved') {
     const { added, removed } = diffGroupIds(before.groupIds, after.groupIds);
@@ -290,7 +284,7 @@ export function describeTargetWrite(
     if (ruleStatus === 'as-before') {
       if (pause && pausedMs !== undefined) {
         const seconds = Math.max(1, Math.round(pausedMs / 1000));
-        lines.push(`Paused for ${pluralize(seconds, SECOND)}; the rule is Active again.`);
+        lines.push(`Inactive for ${pluralize(seconds, SECOND)}; the rule is Active again.`);
       }
       return {
         status: 'done',
@@ -324,15 +318,15 @@ export function describeTargetWrite(
       ? {
           status: 'partly-done',
           summary:
-            'Nothing was saved. Okta didn’t confirm pausing the rule, so its target groups were not sent. Resume rule turns it back on whether or not the pause landed.',
+            'Nothing was saved. Okta didn’t confirm deactivating the rule, so its target groups were not sent. Activate rule turns it back on whether or not the deactivation landed.',
           lines: [],
           followUps: ['resume', 'back-to-edit'],
         }
       : {
           status: 'partly-done',
           summary:
-            'Nothing changed. Okta didn’t pause the rule, so its target groups were not sent.',
-          lines: reasonLine(pause.error),
+            'Nothing changed. Okta didn’t deactivate the rule, so its target groups were not sent.',
+          lines: [],
           followUps: ['back-to-edit'],
         };
   }
@@ -348,7 +342,7 @@ export function describeTargetWrite(
   return {
     status: 'partly-done',
     summary: `Nothing changed. Okta rejected the edit, and the rule still has its ${previous}${tail}`,
-    lines: reasonLine(save?.error),
+    lines: [],
     followUps: ['back-to-edit', ...resume],
   };
 }

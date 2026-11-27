@@ -301,9 +301,7 @@ export const AppIdSessionExpired: Story = {
     const canvas = within(canvasElement);
     await userEvent.type(field(canvasElement), `${APP_ID}{Enter}`);
 
-    await expect(
-      await canvas.findByText('Your Okta session has expired. Sign in again on the Okta tab.'),
-    ).toBeInTheDocument();
+    await expect(await canvas.findByText('Waits for sign-in.')).toBeInTheDocument();
     await expect(ops.getAppById).toHaveBeenCalledTimes(1);
   },
 };
@@ -318,9 +316,7 @@ export const AppIdLookupFailed: Story = {
     const canvas = within(canvasElement);
     await userEvent.type(field(canvasElement), `${APP_ID}{Enter}`);
 
-    await expect(
-      await canvas.findByText('Could not look that app up. Try again.'),
-    ).toBeInTheDocument();
+    await expect(await canvas.findByText('That id did not resolve.')).toBeInTheDocument();
     await expect(canvas.queryByText('Nothing matched')).not.toBeInTheDocument();
     await expect(ops.getAppById).toHaveBeenCalledTimes(1);
   },

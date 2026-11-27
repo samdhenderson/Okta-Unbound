@@ -17,6 +17,7 @@ import type { OktaUser } from '../../shared/types';
 import type { CoreApi } from './useOktaApi/core';
 import { parseNextLink } from '../../shared/utils/oktaPagination';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf } from '../../shared/readFailure';
 
 const log = createLogger('searchUsersRequest');
 
@@ -166,7 +167,8 @@ export async function searchUsersRequest(
     log.debug('User search complete', { count: users.length, truncated });
     return { success: true, data: users, truncated };
   } catch (error) {
-    log.error('searchUsers error', error);
+    // The reason code only: an error's message can carry Okta's text.
+    log.error('searchUsers error', { code: readFailureOf(error).code });
     return {
       success: false,
       truncated: false,

@@ -67,6 +67,7 @@ const meta = {
         'Whether any rules are loaded at all (drives the "load" vs "no match" empty state).',
     },
     filteredRules: { description: 'Rules after search + filter.' },
+    totalCount: { description: 'How many rules are loaded before search and filter.' },
     onLoad: { description: 'Load rules (used by the empty-state action).' },
     onOpenRule: { description: "Open a rule's detail rung." },
     selectedRuleId: {
@@ -81,6 +82,7 @@ const meta = {
     isLoading: false,
     hasRules: true,
     filteredRules: sampleRules,
+    totalCount: sampleRules.length,
     onLoad: fn(),
     onOpenRule: fn(),
     selectedRuleId: null,

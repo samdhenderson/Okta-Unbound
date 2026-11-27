@@ -2,8 +2,8 @@
  * @module guide/chapters/groups
  * @description The Groups chapter: who is in a group, and why.
  *
- * The show runs the chapter's arc in three poses: three rows land, Engineering
- * opens its preview, and the group opens onto Members, where the source bar
+ * The show runs the chapter's arc in two poses: three rows land, and a row
+ * opens its group onto Members, where the source bar
  * wipes in while its pills and the rule they are attributed to count one split
  * together. Every pose is the same leaf component the reader
  * scenes below use, fed the same fixtures; a beat only changes which props are
@@ -20,8 +20,8 @@
  *
  * Two of the panel's own wrappers cannot be framed, so their pure parts are
  * composed here instead. `GroupListItem` subscribes to the member-source
- * cache, so the list rows are its own pieces (`ListRow`, the signal line, the
- * preview) fed a static breakdown. `GroupActionBar` reaches `chrome.storage`
+ * cache, so the list rows are its own pieces (`ListRow` and the signal line)
+ * fed a static breakdown. `GroupActionBar` reaches `chrome.storage`
  * through the undo ledger, so the verbs are the same descriptors handed to
  * the shared `ActionBar`.
  *
@@ -34,8 +34,7 @@
  * a box the panel does not have, and nothing here draws a readout the panel
  * draws somewhere else.
  *
- * Poke-able: the chevron opens a row's preview and `Add` opens its dialog
- * inside the frame. Handlers that would write go to a `noop`.
+ * Poke-able: `Add` opens its dialog inside the frame. Handlers that would write go to a `noop`.
  *
  * Each scene ties its markers to their legend rows: hovering (or tabbing into)
  * a marked element tints its sentence and halos its dot, and hovering the
@@ -54,13 +53,10 @@ import {
   ActionBar,
   Button,
   Eyebrow,
-  IconButton,
   ListRow,
   type ActionDescriptor,
 } from '../../sidepanel/components/shared';
-import Icon from '../../sidepanel/components/shared/Icon';
 import GroupListItemSignal from '../../sidepanel/components/groups/GroupListItemSignal';
-import GroupListItemDetails from '../../sidepanel/components/groups/GroupListItemDetails';
 import MemberSourceNotes from '../../sidepanel/components/groups/detail/MemberSourceNotes';
 import MemberSourceFilterBar from '../../sidepanel/components/members/MemberSourceFilterBar';
 import {
@@ -229,67 +225,17 @@ interface GroupRowProps {
   group: GroupSummary;
   /** The banked member-source split, or `null` when none has been analyzed. */
   breakdown: MemberSourceBreakdown | null;
-  /** Whether the preview under the row is open. */
-  expanded: boolean;
-  /** Opens or closes the preview. */
-  onToggle: () => void;
-  /**
-   * Prefix for the preview's id, which the chevron's `aria-controls` names.
-   * The show and the list scene frame the same rows, so each passes its own.
-   */
-  idPrefix?: string;
 }
 
 /**
  * One list row, composed from the pieces `GroupListItem` renders: the shared
- * card, the type badge, the signal line and the disclosed preview.
- *
- * The preview stays mounted once it has been opened, as the panel's own row
- * keeps it, so closing lets the disclosure clip it over `--dur-move` instead
- * of snapping shut. Each opening keys the preview afresh, so it rises in a
- * beat after the disclosure has started to open; the wait scales with
- * `--guide-motion`, which `guide.css` zeroes under reduced motion.
+ * card, the type badge and the signal line. The row's one action is to open the
+ * group (ADR-0024); nothing on it expands in place.
  */
-const GroupRow: React.FC<GroupRowProps> = ({
-  group,
-  breakdown,
-  expanded,
-  onToggle,
-  idPrefix = 'guide-group-row',
-}) => {
+const GroupRow: React.FC<GroupRowProps> = ({ group, breakdown }) => {
   const model = useMemo(() => summarizeGroupRow(group, breakdown), [group, breakdown]);
-  const detailsId = `${idPrefix}-${group.id}`;
-  const [everExpanded, setEverExpanded] = useState(false);
-  if (expanded && !everExpanded) setEverExpanded(true);
   return (
-    <ListRow
-      density="compact"
-      headerClassName="flex items-start gap-(--sp-field)"
-      body={
-        <div
-          id={detailsId}
-          className="disclose"
-          data-open={expanded}
-          inert={!expanded || undefined}
-        >
-          <div>
-            {everExpanded && (
-              <div
-                key={String(expanded)}
-                className={expanded ? 'animate-rise-in' : undefined}
-                style={
-                  expanded
-                    ? { animationDelay: 'calc(var(--dur-quick) * var(--guide-motion, 1))' }
-                    : undefined
-                }
-              >
-                <GroupListItemDetails group={group} breakdown={breakdown} />
-              </div>
-            )}
-          </div>
-        </div>
-      }
-    >
+    <ListRow density="compact" headerClassName="flex items-start gap-(--sp-field)">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-(--sp-inline)">
           <h3 className="min-w-0 truncate text-sm font-semibold text-neutral-900">{group.name}</h3>
@@ -303,21 +249,6 @@ const GroupRow: React.FC<GroupRowProps> = ({
               {model.sourceApp}
             </span>
           )}
-          <div className="ml-auto flex shrink-0 items-center">
-            <IconButton
-              label={expanded ? `Collapse ${group.name}` : `Expand ${group.name}`}
-              onClick={onToggle}
-              expanded={expanded}
-              controls={detailsId}
-              size="sm"
-            >
-              <Icon
-                type="chevron-right"
-                size="sm"
-                className={`transition-transform duration-(--dur-instant) ease-(--ease-standard) ${expanded ? 'rotate-90' : ''}`}
-              />
-            </IconButton>
-          </div>
         </div>
         {/* The row's two interior lines, as `docs/surfaces.md` sets them: the
             description in secondary text, and the id fallback in the
@@ -424,25 +355,17 @@ const CountedMembers: React.FC = () => {
 /* ------------------------------------------------------------------------ */
 
 /**
- * The stage for every beat. Beats 0 and 1 are the list: the rows land one at
- * a time, then Engineering's chevron turns and its preview rises. Beat 2 is
- * the group opened onto Members, the pane a group lands on: its source card
+ * The stage for every beat. Beat 0 is the list: the rows land one at a time.
+ * Beat 1 is the group opened onto Members, the pane a group lands on: its source card
  * lands, and the bar wipes in over a tell while its pills and the rule they
  * are attributed to count the same split together.
  */
 const ShowStage: React.FC<{ beat: number }> = ({ beat }) => {
-  if (beat <= 1) {
+  if (beat === 0) {
     return (
       <Assemble className="flex flex-col gap-(--sp-rung)">
         {listRows.map(({ group, breakdown }) => (
-          <GroupRow
-            key={group.id}
-            group={group}
-            breakdown={breakdown}
-            expanded={beat === 1 && group.id === engineering.id}
-            onToggle={noop}
-            idPrefix="guide-show-group-row"
-          />
+          <GroupRow key={group.id} group={group} breakdown={breakdown} />
         ))}
       </Assemble>
     );
@@ -455,13 +378,12 @@ const ShowStage: React.FC<{ beat: number }> = ({ beat }) => {
 };
 
 /**
- * The beats. Holds are multiples of `--dur-tell`: the rows are read in three,
- * the open preview in three, before the source card lands and stays. The
+ * The beats. Holds are multiples of `--dur-tell`: the rows are read in three
+ * before the source card lands and stays. The
  * floor clears the tallest pose, so the frame never moves between beats.
  *
  * Each caption names what this pose put on screen and nothing the fixtures do
- * not carry: the demo org's groups have no push mappings, so the preview's
- * beat names the fields it does show.
+ * not carry.
  */
 const SHOW: ShowSpec = {
   stageLabel: 'Groups',
@@ -469,11 +391,6 @@ const SHOW: ShowSpec = {
   beats: [
     {
       caption: 'Three groups, one row each: the member count, where they came from, the rules.',
-      hold: 3,
-    },
-    {
-      caption:
-        'The chevron opens the record in place: the description, where the members came from, the id, both dates.',
       hold: 3,
     },
     {
@@ -522,7 +439,7 @@ const Verbs: React.FC = () => {
     },
     {
       id: 'why-not-member',
-      label: 'Check membership',
+      label: 'Check user',
       icon: 'search',
       priority: 'flex',
       onClick: noop,
@@ -589,15 +506,12 @@ const Verbs: React.FC = () => {
 };
 
 const GroupsChapter: React.FC = () => {
-  const [open, setOpen] = useState<string | null>(null);
-  const toggle = (groupId: string) => setOpen((current) => (current === groupId ? null : groupId));
-
   return (
     <ChapterPage id="groups" show={SHOW}>
       <HotScope>
         <Scene
           title="The List"
-          intro="A group is a list of people and a reason for each of them. The Groups tab gives you the list first, then the reason. Every row carries the same line: the exact member count Okta returns with the list, where those members came from, and the rules involved. Click a chevron to open a row's preview."
+          intro="A group is a list of people and a reason for each of them. The Groups tab gives you the list first, then the reason. Every row carries the same line: the exact member count Okta returns with the list, where those members came from, and the rules involved. Click a row to open the group."
           legend={[
             {
               text: (
@@ -629,12 +543,7 @@ const GroupsChapter: React.FC = () => {
             {listRows.map(({ group, breakdown }, index) => (
               <Marker key={group.id} n={index + 1} align="top">
                 <HotTarget n={index + 1}>
-                  <GroupRow
-                    group={group}
-                    breakdown={breakdown}
-                    expanded={open === group.id}
-                    onToggle={() => toggle(group.id)}
-                  />
+                  <GroupRow group={group} breakdown={breakdown} />
                 </HotTarget>
               </Marker>
             ))}
@@ -645,7 +554,7 @@ const GroupsChapter: React.FC = () => {
       <HotScope>
         <Scene
           title="Member Sources"
-          intro="Click a row itself to open the group: it lands on Members, which opens on its source card: the split as a bar, a pill for each source that narrows the roster to it, and the rule those members are attributed to."
+          intro="Click a row to open the group: it lands on Members, which opens on its source card: the split as a bar, a pill for each source that narrows the roster to it, and the rule those members are attributed to."
           legend={[
             {
               text: (
@@ -706,10 +615,10 @@ const GroupsChapter: React.FC = () => {
               text: (
                 <HotText n={1}>
                   Add is the primary verb: it writes, and removing the member undoes it, so it asks
-                  nothing more than the dialog. Compare and Check membership stay in the row because
-                  they only read. More holds Export members, which hands the job to the Export tab,
-                  and Create feeding rule, which states beside its button what a rule leaves behind
-                  when you delete it, then opens the rule builder on a new rule for this group.
+                  nothing more than the dialog. Compare and Check user stay in the row because they
+                  only read. More holds Export members, which hands the job to the Export tab, and
+                  Create feeding rule, which states beside its button what a rule leaves behind when
+                  you delete it, then opens the rule builder on a new rule for this group.
                 </HotText>
               ),
             },

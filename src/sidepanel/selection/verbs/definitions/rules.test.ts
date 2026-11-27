@@ -14,6 +14,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import rulesVerbs, { activateRulesVerb, deactivateRulesVerb } from './rules';
 import type { VerbContext } from '../types';
+import { verbConfirmTone, verbReversal } from '../writeConfirm';
 import type { OktaGroupRule } from '../../../../shared/types';
 import type { RuleImpactSummary } from '../../../../shared/membership/ruleImpact';
 import type { SelectionBasket, SelectionRef } from '../../selectionStore';
@@ -184,12 +185,12 @@ describe('preflight', () => {
     const preflight = await measureOff(context);
 
     expect(preflight.lines[0]).toBe(
-      'Contractor Sync — 12 of 340 members across 2 target groups are held by this rule alone',
+      'Contractor Sync: 12 of 340 members across 2 target groups are held by this rule alone.',
     );
     // Singular throughout, including the verb: the line is copy, and a count of
     // one must not read as machine output.
     expect(preflight.lines[1]).toBe(
-      'Vendor Sync — 1 of 9 members across 1 target group is held by this rule alone',
+      'Vendor Sync: 1 of 9 members across 1 target group is held by this rule alone.',
     );
     expect(preflight.items).toBe(2);
     expect(preflight.cost).toEqual({ requests: 2, writes: 2 });
@@ -225,7 +226,7 @@ describe('preflight', () => {
     const preflight = await measureOff(context);
 
     expect(preflight.lines[0]).toBe(
-      "Lonely Rule — what it holds up is unanswered: the org's rule inventory came back empty, so nothing could be compared",
+      "Lonely Rule: what it holds up cannot be determined, because the org's rule inventory came back empty, so nothing could be compared.",
     );
     // The absence is stated, and the write still stands: the rule's status was
     // read, even though its impact was not.
@@ -244,10 +245,10 @@ describe('preflight', () => {
     const preflight = await measureOff(context);
 
     expect(preflight.lines[0]).toBe(
-      'Broken Capture — what it holds up is unanswered: the impact capture did not complete',
+      'Broken Capture: what it holds up cannot be determined, because the impact capture did not complete.',
     );
     expect(preflight.lines[1]).toBe(
-      'No Targets — assigns nobody to a group, so it holds no membership up',
+      'No Targets: assigns nobody to a group, so it holds no membership up.',
     );
   });
 
@@ -261,10 +262,13 @@ describe('preflight', () => {
 
     expect(preflight.items).toBe(1);
     expect(preflight.lines).toContain(
-      'Unreadable — could not be read, so its current state and what it holds up are both unanswered; it will be left alone',
+      'Unreadable: could not be read, so its current state and what it holds up cannot be determined. It is left alone.',
     );
   });
 
+  // Retargeted: the reversibility sentence moved off the preflight lines onto
+  // the confirm, derived from the entry each verb declares it records. The
+  // sentences are unchanged; what they hang off is.
   it('states that turning rules off cannot be undone from here', async () => {
     const context = contextOf(basketOf(['Contractor Sync']), {
       rules: { '0pr0': rawRule('0pr0', 'Contractor Sync', 'ACTIVE') },
@@ -273,9 +277,11 @@ describe('preflight', () => {
 
     const preflight = await measureOff(context);
 
-    expect(preflight.lines.at(-1)).toBe(
+    expect(verbReversal(deactivateRulesVerb)).toBe(
       'Turning a rule off cannot be undone from here: turning it back on re-evaluates it against every user, which is a new run with its own cost and confirmation, not a restore.',
     );
+    // Said once, by the confirm — never again among the preflight's findings.
+    expect(preflight.lines.join(' ')).not.toMatch(/cannot be undone/);
   });
 
   it('states the other direction’s own irreversibility, not a mirror of it', async () => {
@@ -286,9 +292,15 @@ describe('preflight', () => {
 
     const preflight = await measureOn(context);
 
-    expect(preflight.lines.at(-1)).toBe(
+    expect(verbReversal(activateRulesVerb)).toBe(
       'Turning a rule on cannot be undone from here: turning it off again does not recall the memberships it granted while it was on.',
     );
+    expect(preflight.lines.join(' ')).not.toMatch(/cannot be undone/);
+  });
+
+  it('confirms turning rules off in danger and turning them on in primary', () => {
+    expect(verbConfirmTone(deactivateRulesVerb)).toBe('danger');
+    expect(verbConfirmTone(activateRulesVerb)).toBe('primary');
   });
 
   it('refuses when every selected rule is already in the target state', async () => {
@@ -362,6 +374,9 @@ describe('run', () => {
     expect(outcome.summary).toBe(
       'Turned 1 rule on; 1 rule could not be changed and stays as it was.',
     );
-    expect(outcome.detail?.rows[1]).toEqual(['0pr1', 'B', 'failed', '403 Forbidden']);
+    // Retargeted: the detail names the failure by code; Okta's own text no
+    // longer leaves the panel in the CSV.
+    expect(outcome.detail?.rows[1]).toEqual(['0pr1', 'B', 'failed', 'refused']);
+    expect(outcome.detail?.rows.flat()).not.toContain('403 Forbidden');
   });
 });

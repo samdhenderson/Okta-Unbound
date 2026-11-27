@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import PolicyRulesList from './PolicyRulesList';
 import type { OktaPolicyRule } from '../../../shared/schemas/okta';
 
@@ -35,12 +36,14 @@ const meta = {
   argTypes: {
     rules: { description: "The policy's validated rules; null until the first load resolves." },
     isLoading: { description: 'Whether the rules fetch is in flight with nothing yet to show.' },
-    error: { description: 'Message from a failed rules fetch, or null.' },
+    failure: { description: 'Why the rules fetch failed, as a reason code, or null.' },
+    onRetry: { description: 'Re-reads the rules; offered as Retry for a retryable failure.' },
   },
   args: {
     rules: sampleRules,
     isLoading: false,
-    error: null,
+    failure: null,
+    onRetry: fn(),
   },
 } satisfies Meta<typeof PolicyRulesList>;
 
@@ -55,9 +58,24 @@ export const Loading: Story = {
   args: { rules: null, isLoading: true },
 };
 
-/** The rules fetch failed — an inline `danger` alert, not a crash. */
+/** The rules fetch failed on the transport — the reason, and Retry wired to the query's refetch. */
 export const ErrorState: Story = {
-  args: { rules: null, error: 'Policy rules unavailable' },
+  args: { rules: null, failure: { code: 'transport' } },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.onRetry).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** A 403 on the rules read: stated as the role's limit, with no Retry — never as "no rules". */
+export const Forbidden: Story = {
+  args: { rules: null, failure: { code: 'forbidden' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('This policy has no rules.')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Retry' })).toBeNull();
+  },
 };
 
 /** A policy with no rules at all. */

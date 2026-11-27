@@ -4,8 +4,10 @@
  *
  * The pure layout is covered by ActivityBarView.test.tsx; here the container's own
  * logic: it boots condensed, expands on the chevron, re-collapses on a second
- * click, and routes Cancel through a window.confirm before draining the scheduler
- * queue. The toggle is offered at every width, so no case pins a panel width.
+ * click, and routes Stop through the shared `Modal`'s *Stop this run?* question
+ * before draining the scheduler queue (retargeted from `window.confirm`, which
+ * the modal replaced). The toggle is offered at every width, so no case pins a
+ * panel width.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
@@ -13,6 +15,7 @@ import type { ReactNode } from 'react';
 import ActivityBar from './ActivityBar';
 import { SchedulerProvider } from '../contexts/SchedulerContext';
 import { ProgressProvider } from '../contexts/ProgressContext';
+import { dockRun, dockedRuns, resetRunDock } from './selection/run/runDock';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <ProgressProvider>
@@ -23,6 +26,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const sendMessage = chrome.runtime.sendMessage as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  resetRunDock();
   sendMessage.mockReset();
   sendMessage.mockImplementation((msg: { action: string }) => {
     if (msg.action === 'getSchedulerState') {
@@ -75,42 +79,84 @@ describe('ActivityBar', () => {
     expect(screen.getByTestId('activity-rate-compact')).toBeInTheDocument();
   });
 
-  it('confirms then drains the queue on Cancel', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('confirms then drains the queue on Stop', async () => {
     render(<ActivityBar />, { wrapper });
 
     // Waits on the precondition this case needs: a queue of 6 makes `canCancel` true.
-    await waitFor(() =>
-      expect(
-        within(screen.getByTestId('activity-actions')).getByRole('button', { name: /cancel/i }),
-      ).toBeEnabled(),
+    const stop = await waitFor(() =>
+      within(screen.getByTestId('activity-actions')).getByRole('button', { name: /^stop$/i }),
     );
-    const actions = screen.getByTestId('activity-actions');
-    fireEvent.click(within(actions).getByRole('button', { name: /cancel/i }));
+    fireEvent.click(stop);
 
-    expect(confirmSpy).toHaveBeenCalled();
+    // The question is asked first; nothing has been drained by the press alone.
+    const dialog = screen.getByRole('dialog', { name: 'Stop this run?' });
+    expect(dialog).toHaveTextContent(/6 queued requests/);
+    expect(sendMessage).not.toHaveBeenCalledWith({ action: 'clearSchedulerQueue' });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop run' }));
     await waitFor(() =>
       expect(sendMessage).toHaveBeenCalledWith({ action: 'clearSchedulerQueue' }),
     );
-    confirmSpy.mockRestore();
   });
 
-  it('does not cancel when the confirm is dismissed', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('does not stop when the question is answered Keep running', async () => {
     render(<ActivityBar />, { wrapper });
 
     // Waits on the precondition this case needs: a queue of 6 makes `canCancel` true.
-    await waitFor(() =>
-      expect(
-        within(screen.getByTestId('activity-actions')).getByRole('button', { name: /cancel/i }),
-      ).toBeEnabled(),
+    const stop = await waitFor(() =>
+      within(screen.getByTestId('activity-actions')).getByRole('button', { name: /^stop$/i }),
     );
+    fireEvent.click(stop);
     fireEvent.click(
-      within(screen.getByTestId('activity-actions')).getByRole('button', { name: /cancel/i }),
+      within(screen.getByRole('dialog', { name: 'Stop this run?' })).getByRole('button', {
+        name: 'Keep running',
+      }),
     );
 
-    expect(confirmSpy).toHaveBeenCalled();
     expect(sendMessage).not.toHaveBeenCalledWith({ action: 'clearSchedulerQueue' });
-    confirmSpy.mockRestore();
+  });
+
+  it('offers Open for a run sent to the background, and reopens its dialog', async () => {
+    const reopen = vi.fn();
+    dockRun({
+      id: 'run-a',
+      label: 'Remove from groups',
+      state: 'running',
+      progress: 'Removing memberships (12/40)',
+      outcome: null,
+      threw: false,
+      visible: false,
+      reopen,
+    });
+    render(<ActivityBar />, { wrapper });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Remove from groups' }));
+    expect(reopen).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a settled run’s outcome itself once its dialog has moved on, and drops it when read', async () => {
+    dockRun({
+      id: 'run-b',
+      label: 'Remove from groups',
+      state: 'settled',
+      progress: '',
+      outcome: {
+        status: 'partly-done',
+        summary: 'Removed 34 of 40 memberships.',
+        misses: [{ subject: { id: '00uFAKE1', label: 'Dana Example' }, reason: 'forbidden' }],
+      },
+      threw: false,
+      visible: false,
+    });
+    render(<ActivityBar />, { wrapper });
+
+    expect(screen.getByTestId('docked-run')).toHaveTextContent('partly done, 1 not done');
+    fireEvent.click(screen.getByRole('button', { name: 'Open Remove from groups' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove from groups: what happened' });
+    expect(dialog).toHaveTextContent('Removed 34 of 40 memberships.');
+    expect(dialog).toHaveTextContent('Dana Example');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(dockedRuns()).toEqual([]);
   });
 });

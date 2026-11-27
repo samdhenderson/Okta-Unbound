@@ -19,10 +19,15 @@
  * reader does not close an open row.
  *
  * Because the row is not its own click target, it can legally hold a checkbox.
- * The box is revealed on hover or `:focus-within` through the shared
- * `REVEAL_ON_HOVER` string and drawn unconditionally while ticked; its accessible
- * name carries the member's name. No `onToggleSelect` means no checkbox, the same
+ * It passes `ListRow` a `selection` and the shared row draws the mark — shown
+ * in the list's Select mode and whenever the member is ticked; its accessible
+ * name carries the member's name. No `onToggleSelect` means no mark, the same
  * rule `onRemove` follows.
+ *
+ * **In Select mode the per-row remove is omitted** and comes back on Done: the
+ * selection bar is how a ticked set is acted on, and a trash can beside the tick
+ * is a second way to do the one irreversible thing with one finger-slip. The row
+ * reads the mode from its list's scope (`shared/selectMode`), so no prop carries it.
  *
  * The login line renders only when it differs from the email above it; most orgs
  * provision `login === email`, and the email line already carries the value.
@@ -35,16 +40,9 @@
  */
 import React, { useId } from 'react';
 import type { GroupMembership, OktaUser, MemberMfaResult } from '../../../shared/types';
-import {
-  Badge,
-  Checkbox,
-  IconButton,
-  ListRow,
-  OpenInOktaLink,
-  REVEAL_ON_HOVER,
-  userStatusVariant,
-} from '../shared';
+import { Badge, IconButton, ListRow, OpenInOktaLink, userStatusVariant } from '../shared';
 import Icon from '../shared/Icon';
+import { useSelectModeScope } from '../shared/selectMode';
 import MembershipRuleEvidence from '../users/MembershipRuleEvidence';
 import MembershipProofAction, {
   type MembershipProofOutcome,
@@ -72,7 +70,7 @@ interface MemberRowProps {
   onToggle: (userId: string) => void;
   /**
    * Whether this member sits in the selection basket. A ticked row paints
-   * `ListRow state="selected"` and keeps its checkbox visible at rest.
+   * `ListRow state="selected"` and keeps its selection mark visible at rest.
    */
   selected?: boolean;
   /**
@@ -125,6 +123,9 @@ const MemberRow: React.FC<MemberRowProps> = ({
   // accessible name must be the same string the header shows.
   const fullName = userDisplayName(user);
 
+  // Omitted, not disabled, while a tap ticks the row: see the module doc.
+  const selecting = useSelectModeScope().active && onToggleSelect !== undefined;
+
   // `useId`, never the user id: an Okta id is untrusted data and does not belong
   // in a DOM id (the same reasoning as `users/GroupMembershipRow`).
   const disclosureId = useId();
@@ -140,9 +141,15 @@ const MemberRow: React.FC<MemberRowProps> = ({
     <ListRow
       density="compact"
       state={selected ? 'selected' : 'default'}
-      // The marker `REVEAL_ON_HOVER`'s variants are scoped to; without it the
-      // checkbox would never fade in.
-      className="group/row"
+      selection={
+        onToggleSelect
+          ? {
+              checked: selected,
+              onToggle: () => onToggleSelect(user.id),
+              label: `Select ${fullName}`,
+            }
+          : undefined
+      }
       headerClassName="flex items-start gap-(--sp-field)"
       dataAttributes={{ 'data-user-id': user.id }}
       body={
@@ -189,18 +196,6 @@ const MemberRow: React.FC<MemberRowProps> = ({
         </div>
       }
     >
-      {/* Hidden at rest, revealed on hover or keyboard focus, drawn
-          unconditionally while ticked. */}
-      {onToggleSelect && (
-        <div className={`flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}>
-          <Checkbox
-            checked={selected}
-            onChange={() => onToggleSelect(user.id)}
-            aria-label={`Select ${fullName}`}
-          />
-        </div>
-      )}
-
       <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-neutral-900">{fullName}</div>
@@ -240,7 +235,7 @@ const MemberRow: React.FC<MemberRowProps> = ({
             </Badge>
           )}
           <Badge variant={userStatusVariant(user.status)}>{user.status}</Badge>
-          {onRemove && (
+          {onRemove && !selecting && (
             /* In the header beside the chevron, not inside the disclosure: a
                destructive verb should not need a row expanded to be found. */
             <IconButton

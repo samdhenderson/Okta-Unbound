@@ -22,7 +22,9 @@ import ScrollableList from '../shared/ScrollableList';
 import EmptyState from '../shared/EmptyState';
 import Skeleton from '../shared/Skeleton';
 import ListCountRow from '../shared/ListCountRow';
-import type { OktaPolicyListItem, OktaPolicyRule } from '../../../shared/schemas/okta';
+import SelectModeScope from '../shared/SelectModeScope';
+import { useSelectMode } from '../shared/selectMode';
+import type { OktaPolicyListItem } from '../../../shared/schemas/okta';
 import type { PolicyReadState } from '../../hooks/usePoliciesData';
 
 interface PoliciesListPanelProps {
@@ -46,8 +48,8 @@ interface PoliciesListPanelProps {
   readState: PolicyReadState;
   /** Load the policy list (the empty state's action). */
   onLoad: () => void;
-  /** Fetches a policy's rules for the expanded card. */
-  loadRules: (policyId: string) => Promise<OktaPolicyRule[]>;
+  /** Open a policy's rung, called with its id. */
+  onOpen: (policyId: string) => void;
   /** Every basket id of kind `'policy'` — including ones ticked elsewhere. */
   selectedIds: Set<string>;
   /** Tick or untick one card's policy. */
@@ -59,10 +61,12 @@ interface PoliciesListPanelProps {
    * policies.
    */
   allFilteredSelected: boolean;
-  /** Replaces the policy selection with every searched policy. */
-  onSelectAll: () => void;
-  /** Empties the policy partition, leaving other kinds' picks alone. */
-  onDeselectAll: () => void;
+  /** Whether any searched policy is ticked — what *Deselect shown* would release. */
+  anyShownSelected: boolean;
+  /** Adds every searched policy to the selection, keeping policies ticked elsewhere. */
+  onSelectShown: () => void;
+  /** Unticks every searched policy, keeping policies ticked elsewhere. */
+  onDeselectShown: () => void;
 }
 
 /**
@@ -125,20 +129,23 @@ const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function Polici
   hasPolicies,
   readState,
   onLoad,
-  loadRules,
+  onOpen,
   selectedIds,
   onToggleSelect,
   allFilteredSelected,
-  onSelectAll,
-  onDeselectAll,
+  anyShownSelected,
+  onSelectShown,
+  onDeselectShown,
 }) {
   const setStaggerRef = useStaggerReveal();
   const selectedHere = selectedIds.size;
+  const selectMode = useSelectMode();
 
   return (
     <div className="min-h-[400px]">
-      {policies.length > 0 && (
-        /* The rung's one statement of both counts, with the two selection
+      <SelectModeScope mode={selectMode}>
+        {policies.length > 0 && (
+          /* The rung's one statement of both counts, with the two selection
            controls trailing on the same row. The strip above states neither
            number and holds neither control, so nothing can disagree.
 
@@ -146,64 +153,68 @@ const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function Polici
            are this rung's to write: each names the boundary its control is
            standing on, in this rung's noun, without restating a count the line
            beside it already states. */
-        <ListCountRow
-          shown={policies.length}
-          of={totalCount}
-          selected={selectedHere}
-          selection={{
-            /* The boundary comes from the prop that already holds the set
+          <ListCountRow
+            shown={policies.length}
+            of={totalCount}
+            selected={selectedHere}
+            selection={{
+              /* The boundary comes from the prop that already holds the set
                comparison, not from two counts: the basket spans screens, so a
                policy partition the same size as the search result is not
                evidence it holds the same policies. `none-selectable` is
                unreachable here — the row only renders over `policies.length > 0`
                — so this rung states the two boundaries it can actually be on. */
-            boundary: allFilteredSelected ? 'all-taken' : 'available',
-            onSelectAll,
-            onDeselectAll,
-            /* The row only renders over rows, so the "nothing matches the
+              boundary: allFilteredSelected ? 'all-taken' : 'available',
+              anyShownSelected,
+              onSelectShown,
+              onDeselectShown,
+              /* The row only renders over rows, so the "nothing matches the
                search" boundary the old register carried cannot be reached from
                here: an empty search result is described by the empty state
                below, not by a dead control above it. */
-            selectAllTitle: allFilteredSelected
-              ? `All ${policies.length.toLocaleString()} policies matching the current search are already selected`
-              : `Replace the policy selection with the ${policies.length.toLocaleString()} policies matching the current search`,
-            deselectAllTitle: 'Clear every selected policy, including any picked on another screen',
-          }}
-          testId="policies-count-line"
-        />
-      )}
-      <ScrollableList
-        loading={isLoading}
-        loadingMessage="Loading auth policies…"
-        skeleton={<Skeleton variant="row" size="lg" count={6} label="Loading auth policies" />}
-        fillAvailable={false}
-        testId="policies-list"
-        emptyState={
-          hasPolicies ? (
-            <EmptyState
-              icon="search"
-              title="No Matching Policies"
-              description="No auth policies match your search."
-            />
-          ) : (
-            noPoliciesState(readState, onLoad)
-          )
-        }
-      >
-        {policies.length > 0 && (
-          <div ref={setStaggerRef} className="space-y-(--sp-rung) rise-in-stagger">
-            {policies.map((policy) => (
-              <PolicyCard
-                key={policy.id}
-                policy={policy}
-                loadRules={loadRules}
-                selected={selectedIds.has(policy.id)}
-                onToggleSelect={onToggleSelect}
-              />
-            ))}
-          </div>
+              selectShownTitle: allFilteredSelected
+                ? `All ${policies.length.toLocaleString()} policies matching the current search are already selected`
+                : `Add the ${policies.length.toLocaleString()} policies matching the current search to the selection; policies ticked elsewhere stay ticked`,
+              deselectShownTitle:
+                'Untick the policies matching the current search; policies ticked elsewhere stay ticked',
+            }}
+            selectMode={selectMode}
+            testId="policies-count-line"
+          />
         )}
-      </ScrollableList>
+        <ScrollableList
+          loading={isLoading}
+          loadingMessage="Loading auth policies…"
+          skeleton={<Skeleton variant="row" size="lg" count={6} label="Loading auth policies" />}
+          fillAvailable={false}
+          testId="policies-list"
+          emptyState={
+            hasPolicies ? (
+              <EmptyState
+                icon="search"
+                title="No Matching Policies"
+                description="No auth policies match your search."
+              />
+            ) : (
+              noPoliciesState(readState, onLoad)
+            )
+          }
+        >
+          {policies.length > 0 && (
+            <div ref={setStaggerRef} className="space-y-(--sp-rung) rise-in-stagger">
+              {policies.map((policy) => (
+                <PolicyCard
+                  key={policy.id}
+                  policy={policy}
+                  onOpen={onOpen}
+                  selected={selectedIds.has(policy.id)}
+                  onToggleSelect={onToggleSelect}
+                />
+              ))}
+            </div>
+          )}
+        </ScrollableList>
+      </SelectModeScope>
     </div>
   );
 });

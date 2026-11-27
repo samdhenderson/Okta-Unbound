@@ -44,7 +44,7 @@ import type {
   UndoActionMetadata,
 } from '../../shared/undoTypes';
 import type { Actor } from './useOktaApi/core';
-import type { RuleUpdateResult, RuleLifecycleResult } from './useOktaApi/ruleWrites';
+import type { RuleRejection, RuleUpdateResult, RuleLifecycleResult } from './useOktaApi/ruleWrites';
 import {
   diffGroupIds,
   planRuleCreate,
@@ -58,6 +58,7 @@ import {
   type RuleEditStep,
 } from '../../shared/rules/ruleEdit';
 import { logAction } from '../../shared/undoManager';
+import { stepOutcomeText } from '../selection/verbs/misses';
 import { auditStore } from '../../shared/storage/auditStore';
 import { createLogger } from '../../shared/utils/logger';
 import type { useOktaApi } from './useOktaApi';
@@ -91,8 +92,12 @@ export type StepStatus = 'done' | 'rejected' | 'unknown' | 'not-run';
 export interface RuleStepReport<S extends string> {
   step: S;
   status: StepStatus;
-  /** Okta's reason, for `rejected`; the unconfirmed-write sentence, for `unknown`. */
+  /** The outcome as a code (`refused (403)`, `no answer`), never Okta's own text. */
   error?: string;
+  /** For `rejected`, the rejecting response's HTTP status, when Okta sent one. */
+  httpStatus?: number;
+  /** For `rejected`, the structured reason Okta's response carried, when it did. */
+  rejection?: RuleRejection;
 }
 
 /**
@@ -211,7 +216,14 @@ class StepMiss extends Error {
 
 /** A create that did not land, or whose landing nobody confirmed. */
 class CreateMiss extends Error {
-  constructor(readonly result: { kind: 'failed' | 'unknown'; error: string }) {
+  constructor(
+    readonly result: {
+      kind: 'failed' | 'unknown';
+      error: string;
+      status?: number;
+      rejection?: RuleRejection;
+    },
+  ) {
     super(result.error);
   }
 }
@@ -256,9 +268,18 @@ function reportsOf<S extends string>(
     return {
       step: result.item,
       status: miss?.kind === 'failed' ? 'rejected' : 'unknown',
-      error: miss?.error,
+      error: stepOutcomeText(miss),
+      ...(miss?.kind === 'failed' && 'status' in miss && miss.status !== undefined
+        ? { httpStatus: miss.status }
+        : {}),
+      ...(miss?.kind === 'failed' && miss.rejection ? { rejection: miss.rejection } : {}),
     };
   });
+}
+
+/** The audit entry's per-step failure lines: the step and its coded outcome. */
+function auditErrorsOf(steps: readonly RuleStepReport<string>[]): string[] {
+  return steps.flatMap((s) => (s.error === undefined ? [] : [`${s.step}: ${s.error}`]));
 }
 
 /** Collapse the step reports into what happened to the definition. */
@@ -478,7 +499,7 @@ export async function executeRuleEdit(
   // found otherwise.
   const askedStatus: RuleEditStatusOutcome =
     !pausing && plan.steps.includes('resume') ? 'activated' : 'as-before';
-  const errors = steps.flatMap((s) => (s.error === undefined ? [] : [s.error]));
+  const errors = auditErrorsOf(steps);
   recordAudit({
     id: crypto.randomUUID(),
     timestamp: new Date(),
@@ -633,7 +654,12 @@ export async function executeRuleCreate(
               kind: 'unknown',
               error: 'Okta created the rule but returned an unreadable response.',
             } as const)
-          : ({ kind: 'failed', error: created.error || 'Okta rejected the rule' } as const);
+          : ({
+              kind: 'failed',
+              error: created.error || 'Okta rejected the rule',
+              status: created.status,
+              rejection: created.rejection,
+            } as const);
         onStep?.(step, miss.kind === 'failed' ? 'rejected' : 'unknown');
         throw new CreateMiss(miss);
       }
@@ -681,7 +707,7 @@ export async function executeRuleCreate(
     ruleStatus,
   });
 
-  const errors = steps.flatMap((s) => (s.error === undefined ? [] : [s.error]));
+  const errors = auditErrorsOf(steps);
   const asked = plan.steps.includes('resume') ? 'active' : 'inactive';
   recordAudit({
     id: crypto.randomUUID(),

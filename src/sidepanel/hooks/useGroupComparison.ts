@@ -2,20 +2,20 @@
  * @module sidepanel/hooks/useGroupComparison
  * @description The Group Detail rung's "compare with another group" state machine.
  *
- * `GroupComparisonModal` and `api.compareGroups` already do the overlap
- * analysis; this hook names the second operand. It owns the picker's open state,
- * its type-ahead, the chosen group, and the member cache the comparison fills.
+ * The comparison rung (`groups/compare/GroupComparisonView`) and
+ * `api.compareGroups` do the overlap analysis; this hook names the second operand.
+ * It owns the picker's open state, its type-ahead and the chosen group, and hands
+ * the confirmed pick to `onConfirm`, which pushes the rung.
  *
- * The picker uses {@link useGroupLiveSearch}, not `searchGroups`: the modal
- * computes its unique/shared split from `memberCount`, and only the
- * `expand=stats` live search returns one. `comparedWith` is both "which
- * comparison" and "is there one", so the result modal cannot be open against a
- * group nobody picked. The search is gated on the picker being open *and* the
- * tab being visible, since this rung stays mounted.
+ * The picker uses {@link useGroupLiveSearch}, not `searchGroups`: only the
+ * `expand=stats` live search returns a `memberCount` for each hit. The search is
+ * gated on the picker being open *and* the tab being visible, since this rung
+ * stays mounted.
  */
 import { useCallback, useState } from 'react';
 import { useGroupLiveSearch } from './useGroupLiveSearch';
-import type { GroupSummary, OktaUser } from '../../shared/types';
+import type { ReadFailure } from '../../shared/readFailure';
+import type { GroupSummary } from '../../shared/types';
 
 /** Options for {@link useGroupComparison}. */
 export interface UseGroupComparisonOptions {
@@ -25,6 +25,8 @@ export interface UseGroupComparisonOptions {
   targetTabId: number | null;
   /** `false` while the Groups tab is hidden; suspends the type-ahead. */
   enabled?: boolean;
+  /** Called with the confirmed second operand; the caller opens the comparison. */
+  onConfirm: (other: GroupSummary) => void;
 }
 
 /** Return shape of {@link useGroupComparison}. */
@@ -44,8 +46,10 @@ export interface UseGroupComparisonReturn {
   results: GroupSummary[];
   /** True while a debounced search is in flight. */
   isSearching: boolean;
-  /** Message from a failed search, or `null`. */
-  searchError: string | null;
+  /** Why the last search failed, as a reason code, or `null`. */
+  searchFailure: ReadFailure | null;
+  /** Run the settled query again (the failed search's Retry). */
+  retrySearch: () => void;
 
   /** The chosen second operand, before confirming. */
   selected: GroupSummary | null;
@@ -53,19 +57,8 @@ export interface UseGroupComparisonReturn {
   select: (hit: GroupSummary) => void;
   /** Clear the chosen group and the query. */
   clearSelected: () => void;
-  /** Confirm the pick: closes the picker and opens the comparison. */
+  /** Confirm the pick: closes the picker and hands the pick to `onConfirm`. */
   confirm: () => void;
-
-  /** The group being compared against, or `null` when no comparison is open. */
-  comparedWith: GroupSummary | null;
-  /** Close the comparison. */
-  closeComparison: () => void;
-  /**
-   * Member cache for the comparison. `compareGroups` fills it as it reads and
-   * `GroupComparisonModal` reads it back for the pairwise matrix. Mutated in
-   * place; its identity never changes, so nothing re-renders off it.
-   */
-  memberCache: Map<string, OktaUser[]>;
 }
 
 /**
@@ -76,26 +69,33 @@ export function useGroupComparison({
   group,
   targetTabId,
   enabled = true,
+  onConfirm,
 }: UseGroupComparisonOptions): UseGroupComparisonReturn {
   const [isPicking, setIsPicking] = useState(false);
   const [selected, setSelected] = useState<GroupSummary | null>(null);
-  const [comparedWith, setComparedWith] = useState<GroupSummary | null>(null);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  // A lazy `useState` initializer, not a `useRef`: reading a ref during render
-  // to return it is what `react-hooks/refs` forbids.
-  const [memberCache] = useState(() => new Map<string, OktaUser[]>());
+  // The live search's message channel. Kept, never returned: it can hold Okta's
+  // own text, so the picker renders `searchFailure` instead.
+  const [, setSearchError] = useState<string | null>(null);
+  const [searchFailure, setSearchFailure] = useState<ReadFailure | null>(null);
 
-  const { liveSearchQuery, setLiveSearchQuery, liveSearchResults, isLiveSearching } =
-    useGroupLiveSearch({
-      targetTabId,
-      searchMode: 'live',
-      setError: setSearchError,
-      enabled: enabled && isPicking,
-    });
+  const {
+    liveSearchQuery,
+    setLiveSearchQuery,
+    liveSearchResults,
+    isLiveSearching,
+    retryLiveSearch,
+  } = useGroupLiveSearch({
+    targetTabId,
+    searchMode: 'live',
+    setError: setSearchError,
+    onFailure: setSearchFailure,
+    enabled: enabled && isPicking,
+  });
 
   const reset = useCallback(() => {
     setSelected(null);
     setSearchError(null);
+    setSearchFailure(null);
     setLiveSearchQuery('');
   }, [setLiveSearchQuery]);
 
@@ -125,10 +125,8 @@ export function useGroupComparison({
   const confirm = useCallback(() => {
     if (!selected) return;
     setIsPicking(false);
-    setComparedWith(selected);
-  }, [selected]);
-
-  const closeComparison = useCallback(() => setComparedWith(null), []);
+    onConfirm(selected);
+  }, [selected, onConfirm]);
 
   // A group compared with itself is a tautology, not a result.
   const results = liveSearchResults.filter((hit) => hit.id !== group.id);
@@ -141,13 +139,11 @@ export function useGroupComparison({
     setQuery: setLiveSearchQuery,
     results,
     isSearching: isLiveSearching,
-    searchError,
+    searchFailure,
+    retrySearch: retryLiveSearch,
     selected,
     select,
     clearSelected,
     confirm,
-    comparedWith,
-    closeComparison,
-    memberCache,
   };
 }

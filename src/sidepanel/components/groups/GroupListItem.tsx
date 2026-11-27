@@ -6,7 +6,7 @@
  * so the row encodes state instead of listing badges. Its anatomy:
  *
  * ```
- * [✓] Engineering                      OKTA        [⚡] [↗] [›]
+ * [✓] Engineering                      Okta        [⚡] [↗]
  *     All engineering staff
  *     ▓▓▓▓▓░░  128 members  Rule-managed 96 · Manual 32  Fed by 2 rules
  * ```
@@ -15,20 +15,23 @@
  *   it is blank (they frequently are), so the line never renders empty.
  * - **State encoding** — the member-source meter, which is also where the member
  *   count now lives; there is no separate metrics strip.
- * - **Two open affordances, two accessible names.** The chevron (`Expand` /
- *   `Collapse`) discloses an inline preview; the row body (`View group details`)
- *   drills into the Group Detail view. Both are real buttons, and the chevron
- *   carries `aria-expanded`/`aria-controls` — neither of which the old row had.
- * - **Progressive controls.** The selection checkbox and the action icons are
- *   revealed on hover, on `:focus-within` (so keyboard users see them), and
- *   permanently on touch devices, which have no hover. A *selected* checkbox
- *   stays visible unconditionally, or selection would vanish while scrolling.
+ * - **One action: the row opens the group** (`View group details`). Nothing
+ *   expands in place — the inline preview and its chevron are gone, and what the
+ *   preview showed (id, timestamps, push) is the detail rung's header and Access
+ *   pane (`docs/list-controls.md`, ADR-0024). The two section controls on the row
+ *   (Analyze, Open in Okta) name themselves.
+ * - **Progressive controls.** The action icons are revealed on hover, on
+ *   `:focus-within` (so keyboard users see them), and permanently on touch
+ *   devices, which have no hover.
+ * - **Ticking is Select mode's.** The row passes `ListRow` a `selection`, and the
+ *   shared row draws the mark: collapsed at rest, open in Select mode (when a tap
+ *   anywhere on the row ticks it instead of opening the group), and always shown
+ *   while ticked, or a pick would vanish while scrolling.
  *
  * The card around all of that — border, radius, hover, `compact` padding and the
  * selected/highlighted state — is the shared
- * {@link module:sidepanel/components/shared/ListRow}. The inline preview goes in
- * its `body` slot, which sits inside the row's border but outside the header's
- * padding, so the preview keeps its own full-bleed separator.
+ * {@link module:sidepanel/components/shared/ListRow}, with no `body`: an entity
+ * row never expands (`docs/surfaces.md`).
  *
  * The meter renders only from a breakdown that has **already** been computed and
  * banked in {@link module:sidepanel/cache/memberSourceCache} — the row reads it
@@ -49,11 +52,10 @@
  * shallow compare skips unaffected rows exactly as effectively as a hand-written
  * field list, and cannot drift when the row grows a field.
  */
-import React, { useState, useCallback, useMemo, memo } from 'react';
-import { Checkbox, IconButton, ListRow, StretchedButton } from '../shared';
+import React, { useCallback, useMemo, memo } from 'react';
+import { IconButton, ListRow, StretchedButton } from '../shared';
 import Icon from '../shared/Icon';
 import GroupListItemSignal from './GroupListItemSignal';
-import GroupListItemDetails from './GroupListItemDetails';
 import { summarizeGroupRow } from './groupSourceSummary';
 import { useCachedMemberSource } from '../../hooks/useCachedMemberSource';
 import type { GroupSummary } from '../../../shared/types';
@@ -65,15 +67,15 @@ import { OKTA_PAGE_SIZE } from '../../../shared/utils/oktaPagination';
 interface GroupListItemProps {
   /** The group to render. */
   group: GroupSummary;
-  /** Whether this row is selected — a selected row shows its checkbox unconditionally. */
+  /** Whether this row is ticked — a ticked row shows its selection mark unconditionally. */
   selected: boolean;
   /** Toggles selection for this group's id. */
   onToggleSelect: (groupId: string) => void;
   /** Okta origin, enabling the "Open in Okta" deep link when present. */
   oktaOrigin?: string;
   /**
-   * Drills into this group's read-only detail view. When omitted the row body is
-   * inert (no overlay button) — the chevron still expands the inline preview.
+   * Opens this group's detail rung — the row's one action. When omitted the row
+   * body is inert (no overlay button).
    */
   onOpenDetail?: (group: GroupSummary) => void;
   /**
@@ -111,27 +113,14 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
     onAnalyzeSource,
     onPrefetchMembers,
   }) => {
-    const [expanded, setExpanded] = useState(false);
-    // Lazily mounts `GroupListItemDetails` on first expand, then leaves it
-    // mounted (hidden by `.disclose`'s zero-height row), so the close transition
-    // has real content to shrink instead of vanishing instantly. A row never
-    // expanded never pays to render the preview. Derived during render, not an
-    // effect.
-    const [everExpanded, setEverExpanded] = useState(false);
-    if (expanded && !everExpanded) setEverExpanded(true);
     const breakdown = useCachedMemberSource(group.id);
     const model = useMemo(() => summarizeGroupRow(group, breakdown), [group, breakdown]);
 
-    const detailsId = `group-row-details-${group.id}`;
     const nameId = `group-row-name-${group.id}`;
 
     const handleToggleSelect = useCallback(() => {
       onToggleSelect(group.id);
     }, [onToggleSelect, group.id]);
-
-    const toggleExpanded = useCallback(() => {
-      setExpanded((prev) => !prev);
-    }, []);
 
     const handleOpenDetail = useCallback(() => {
       onOpenDetail?.(group);
@@ -159,28 +148,14 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
         state={selected ? 'selected' : 'default'}
         className="group/row"
         dataAttributes={{ 'data-group-id': group.id }}
-        // `relative` belongs on the header wrapper, not the card: it scopes the
-        // row-body overlay to the header, leaving the expanded preview freely
-        // clickable. Controls inside the header sit above it via `relative z-10`.
+        selection={{
+          checked: selected,
+          onToggle: handleToggleSelect,
+          label: `Select ${group.name}`,
+        }}
+        // `relative` scopes the row-body overlay to the header. Controls inside the
+        // header sit above it via `relative z-10`.
         headerClassName="relative flex items-start gap-(--sp-field)"
-        body={
-          /*
-            `.disclose` animates `grid-template-rows` rather than toggling
-            `display`, so the wrapper is always mounted (the chevron's
-            `aria-controls` always resolves) and `inert` keeps a closed row out of
-            the tab order without unmounting it.
-          */
-          <div
-            id={detailsId}
-            className="disclose"
-            data-open={expanded}
-            inert={!expanded || undefined}
-          >
-            <div>
-              {everExpanded && <GroupListItemDetails group={group} breakdown={breakdown} />}
-            </div>
-          </div>
-        }
       >
         {onOpenDetail && (
           <StretchedButton
@@ -191,16 +166,6 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
             onIntent={prefetchable ? handleIntent : undefined}
           />
         )}
-
-        <div
-          className={`relative z-10 flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}
-        >
-          <Checkbox
-            checked={selected}
-            onChange={handleToggleSelect}
-            aria-label={`Select ${group.name}`}
-          />
-        </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-(--sp-inline)">
@@ -254,23 +219,6 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
                   </IconButton>
                 </span>
               )}
-
-              <IconButton
-                // Names the group (`D-103`): a bare "Expand" repeated down a
-                // list tells a screen-reader user nothing about which row they
-                // are on. No id — see `D-107` for the duplicate-name case.
-                label={expanded ? `Collapse ${group.name}` : `Expand ${group.name}`}
-                onClick={toggleExpanded}
-                expanded={expanded}
-                controls={detailsId}
-                size="sm"
-              >
-                <Icon
-                  type="chevron-right"
-                  size="sm"
-                  className={`transition-transform duration-(--dur-instant) ${expanded ? 'rotate-90' : ''}`}
-                />
-              </IconButton>
             </div>
           </div>
 

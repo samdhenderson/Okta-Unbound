@@ -51,7 +51,7 @@ Eight more durations sit outside the arrival scale, each for a stated reason:
 | `--stagger-menu-lead`  | 30ms   | the launchpad surface's head start over its first item                                                                            |
 | `--stagger-menu`       | 16ms   | the step between launchpad items                                                                                                  |
 | `--stagger-intro-lead` | 120ms  | the first-run intro strip's head start over its first glyph                                                                       |
-| `--stagger-reveal`     | 90ms   | the step between the intro's revealed bands — address, Refresh, facts                                                             |
+| `--stagger-reveal`     | 90ms   | the step between the intro's revealed bands — Okta context, path line, Refresh, facts                                             |
 | `--dur-presence`       | 2400ms | one period of the concierge orb's loop — only there ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)) |
 
 A stagger is a **step**, not a duration: the call site sets `--i` on each item and
@@ -101,7 +101,7 @@ not get to borrow its permission.
 
 1. **Motion explains causality, never decorates.** If an animation isn't telling
    the user something happened, it shouldn't exist. There is exactly one named
-   exception — the first-run show (the panel top's mark intro, then the
+   exception — the first-run show (the panel top's intro, then the
    concierge's greeting), once, skippable
    ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)).
 2. **Distance sets duration, not importance.** A small chevron rotation is quick
@@ -162,7 +162,7 @@ staggered item hidden through its delay.
 
 | Primitive    | Class                                | Duration / easing                | Use for                                                |
 | ------------ | ------------------------------------ | -------------------------------- | ------------------------------------------------------ |
-| Drop in      | `.drop-in`                           | `--dur-move` / `--ease-entrance` | the mark menu's surface dropping 4px in                |
+| Drop in      | `.drop-in`                           | `--dur-move` / `--ease-entrance` | the launchpad's surface dropping 4px in                |
 | Menu cascade | `.menu-cascade` + `--i`              | `--dur-move` / `--ease-entrance` | its items, 6px, `lead + --i × --stagger-menu`          |
 | Drop out     | `drop-out` on `[data-state=closing]` | `--dur-quick` / `--ease-exit`    | closing: the surface rises 4px out, its items fade too |
 
@@ -202,7 +202,7 @@ The panel top's half of the first-run show
 ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)).
 [`usePanelTopIntro`](../src/sidepanel/components/panelTop/usePanelTopIntro.ts)
 runs only the phase clock — `pre → spread → gather → absorb → reveal → done`
-on `INTRO_SCHEDULE`, named timer offsets like `NAVIGATION_ROLL_MS` — and writes
+on `INTRO_SCHEDULE`, named timer offsets like `TRAFFIC_HOLD_MS` — and writes
 the phase as `data-intro` on the panel top and the shell. Everything that moves
 is CSS keyed on that attribute:
 
@@ -312,6 +312,26 @@ snaps to the still form of its shape, and the loop idles at rest.
 scroll position rather than a clock, so no duration token applies to it and the
 reduced-motion block below cannot reach it. It has its own page,
 [motion-recipes.md](./motion-recipes.md).
+
+### The list row's selection mark and the action strip's row swap
+
+Two recipes in `@layer components`, both transitions rather than keyframes:
+
+| Class          | What moves                                                               | Duration / easing                                                                          |
+| -------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `.select-mark` | a row's selection column, `grid-template-columns` 0fr ↔ 1fr and opacity  | in `--dur-move` (`--ease-standard` / `--ease-entrance`); out `--dur-quick` / `--ease-exit` |
+| `.bar-swap`    | an `ActionBar`'s page row and selection bar crossfading in one grid cell | in `--dur-move` / `--ease-entrance`; out `--dur-quick` / `--ease-exit`                     |
+
+#### The action strip's row swap
+
+`.bar-swap` stacks `.bar-layer-page` and `.bar-layer-selection` in `grid-area: 1 / 1`, so
+the cell is always the taller of the two and nothing below moves. The leaving layer
+(`data-off="true"`) slides 6px away — the page row up, the selection bar back down — and
+fades a step faster than the arriving one rises in. Its `visibility` is held for the
+exit (`visibility 0s linear var(--dur-quick)`) so it stays painted while it fades, then
+drops out of hit-testing; the component also holds it `inert`. That hold is a
+`transition-delay`, which the blanket rule below leaves standing, so both reduced-motion
+blocks zero it for `.bar-swap > .bar-layer`.
 
 ## Reduced motion
 

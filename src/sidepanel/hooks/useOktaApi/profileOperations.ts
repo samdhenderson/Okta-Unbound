@@ -25,6 +25,7 @@ import {
 } from '@/shared/schemas/okta';
 import { isExcludedProfileField } from '@/shared/utils/profileFields';
 import { createLogger } from '@/shared/utils/logger';
+import { readFailureOf, type ReadFailure } from '@/shared/readFailure';
 
 const log = createLogger('useOktaApi');
 
@@ -35,7 +36,13 @@ const log = createLogger('useOktaApi');
  */
 export type UpdateProfileResult =
   | { readonly kind: 'saved'; readonly user: OktaUser }
-  | { readonly kind: 'failed'; readonly error: string }
+  | {
+      readonly kind: 'failed';
+      /** Log text; can be Okta's `errorSummary`, so no surface renders it. */
+      readonly error: string;
+      /** The rejecting response's HTTP status: what a surface states, as a reason code. */
+      readonly status?: number;
+    }
   | { readonly kind: 'unknown'; readonly error: string };
 
 /**
@@ -139,7 +146,7 @@ export function createProfileOperations(coreApi: CoreApi) {
    */
   const getUserRaw = async (
     userId: string,
-    options: { planId?: string; reason?: string } = {},
+    options: { planId?: string; reason?: string; onFailure?: (failure: ReadFailure) => void } = {},
   ): Promise<OktaUser | null> => {
     try {
       const response = await coreApi.makeApiRequest(`/api/v1/users/${encodeURIComponent(userId)}`, {
@@ -149,6 +156,7 @@ export function createProfileOperations(coreApi: CoreApi) {
       if (!response.success || !response.data) {
         // Identifier + outcome only.
         log.error('Failed to fetch user', { userId, success: response.success });
+        options.onFailure?.(response.success ? { code: 'unreadable' } : readFailureOf(response));
         return null;
       }
 
@@ -162,14 +170,16 @@ export function createProfileOperations(coreApi: CoreApi) {
             code: issue.code,
           })),
         });
+        options.onFailure?.({ code: 'unreadable' });
         return null;
       }
 
       return parsed.data;
-    } catch {
+    } catch (error) {
       // Identifier + outcome only: a transport error can carry the request body
       // in its message on some paths.
       log.error('getUserRaw error', { userId });
+      options.onFailure?.(readFailureOf(error));
       return null;
     }
   };
@@ -219,7 +229,11 @@ export function createProfileOperations(coreApi: CoreApi) {
       if (!response.success) {
         // Okta was reached and said no: the profile is unchanged.
         log.error('Profile update rejected', { userId, attributeCount });
-        return { kind: 'failed', error: response.error || 'Okta rejected the profile update' };
+        return {
+          kind: 'failed',
+          error: response.error || 'Okta rejected the profile update',
+          status: response.status,
+        };
       }
 
       const parsed = oktaUserSchema.safeParse(response.data);

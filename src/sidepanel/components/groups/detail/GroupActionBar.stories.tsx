@@ -31,11 +31,11 @@ const meta = {
           'the row beside `Compare`: one writes but is undone by a remove, the other only ' +
           'reads. `Export members` forwards to the Export tab rather than producing a file in ' +
           'place, so like every export descriptor in the app it starts behind **More**. ' +
-          '`Check membership` is read-only too — it fetches one user whole and assesses every ' +
+          '`Check user` is read-only too — it fetches one user whole and assesses every ' +
           'feeding rule against them — so it sits in the row, never `primary`, names its cost ' +
           'in its tooltip, and is omitted without a tab (ADR-0010).\n\n' +
           'The tier holds two verbs, one of each shape `ActionBar` offers: **Remove ' +
-          'deprovisioned** as a descriptor behind a confirm `Modal`, and **Create feeding ' +
+          'deprovisioned** as a descriptor that opens the shared write flow, and **Create feeding ' +
           'rule** in the `expansion` slot, where it can carry the line of prose stating what ' +
           'a rule leaves behind. A verb that cannot honestly run is absent, never disabled ' +
           'forever — no wire, an `APP_GROUP`, or an unknown deprovisioned count all omit it.\n\n' +
@@ -78,14 +78,7 @@ const meta = {
       description: 'How many loaded members are `DEPROVISIONED`. `undefined` and `0` both omit it.',
     },
     onRemoveDeprovisioned: {
-      description:
-        'Runs the bulk removal once the confirm modal is accepted. Omitted \u2192 no action.',
-    },
-    isRemoving: {
-      description: 'Holds the confirm button in its loading state while the run is in flight.',
-    },
-    removeError: {
-      description: 'The last error the run reported, shown inside the confirm modal.',
+      description: 'Opens the shared write flow on the bulk removal. Omitted \u2192 no action.',
     },
     filteredMemberCount: {
       description:
@@ -156,29 +149,31 @@ export const NoConnectedTab: Story = {
     await expect(canvas.getByRole('button', { name: 'Add' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Compare' })).toBeDisabled();
     // A check that fetches is omitted without a tab, never disabled.
-    await expect(
-      canvas.queryByRole('button', { name: 'Check membership' }),
-    ).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'Check user' })).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: /Export members/ })).toBeEnabled();
   },
 };
 
-/** *Check membership* in the row, stating its cost, wired to the picker. */
+/** *Check user* in the row, stating its cost, wired to the picker. */
 export const WhyNotAMemberInTheRow: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const check = canvas.getByRole('button', { name: 'Check membership' });
+    const check = canvas.getByRole('button', { name: 'Check user' });
     await expect(check).toHaveAttribute('title', expect.stringMatching(/two requests/));
     await userEvent.click(check);
     await expect(args.onWhyNotMember).toHaveBeenCalledTimes(1);
   },
 };
 
-/** The tier's descriptor half: it is accepting the confirm that calls the handler, not the verb. */
+/**
+ * The tier's descriptor opens the shared write flow — the measure, confirm, run
+ * and outcome are `VerbRunner`'s (its stories cover each), so the strip holds no
+ * modal of its own. (Retargeted: the strip's own confirm `Modal`, and its
+ * `RemoveFailed` story, moved onto the run flow.)
+ */
 export const RemoveDeprovisioned: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
 
     const more = canvas.getByRole('button', { name: 'More' });
     await expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -186,27 +181,7 @@ export const RemoveDeprovisioned: Story = {
     await expect(more).toHaveAttribute('aria-expanded', 'true');
 
     await userEvent.click(canvas.getByRole('button', { name: /Remove 3 deprovisioned/ }));
-
-    const dialog = body.getByRole('dialog', { name: 'Remove deprovisioned members' });
-    await expect(dialog).toHaveTextContent(/3 deprovisioned members from Engineering/);
-    await expect(args.onRemoveDeprovisioned).not.toHaveBeenCalled();
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove 3' }));
     await expect(args.onRemoveDeprovisioned).toHaveBeenCalledTimes(1);
-  },
-};
-
-/** The confirm, mid-run and then failed — the error lands in the dialog, not a toast. */
-export const RemoveFailed: Story = {
-  args: { removeError: '403 Forbidden: you lack permission to modify this group' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-
-    await userEvent.click(canvas.getByRole('button', { name: 'More' }));
-    await userEvent.click(canvas.getByRole('button', { name: /Remove 3 deprovisioned/ }));
-
-    await expect(body.getByRole('dialog')).toHaveTextContent(/403 Forbidden/);
   },
 };
 
@@ -358,4 +333,55 @@ export const FilteredCohortEmpty: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: /Set attribute/ })).not.toBeInTheDocument();
   },
+};
+
+/** Three members ticked here, two people ticked on other pages. */
+const ticked = {
+  active: true,
+  count: 3,
+  elsewhere: 2,
+  onClear: fn(),
+  onSetAttribute: fn(),
+  onRemove: fn(),
+};
+
+/**
+ * Rows ticked in the Members list: the row has crossfaded into the selection
+ * bar — the count, the people ticked elsewhere (never acted on), Set attribute.
+ * The filter-scoped Set attribute on N members is withdrawn while it shows.
+ */
+export const SelectionBar: Story = {
+  args: { selection: ticked, filteredMemberCount: 47, onSetProfileAttribute: fn() },
+  play: async ({ canvasElement }) => {
+    const bar = within(canvasElement).getByTestId('action-bar-selection');
+    await expect(within(bar).getByText('3 selected')).toBeInTheDocument();
+    await expect(within(bar).getByText('2 more elsewhere, not included')).toBeInTheDocument();
+    await expect(
+      within(canvasElement).queryByRole('button', { name: /^Set attribute on 47/ }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+/** The bar's More open: Remove from this group, its consequence stated beside it. */
+export const SelectionBarMoreOpen: Story = {
+  args: { selection: ticked },
+  play: async ({ canvasElement }) => {
+    const bar = within(canvasElement).getByTestId('action-bar-selection');
+    await userEvent.click(within(bar).getByRole('button', { name: 'More' }));
+    const tier = within(canvasElement).getByTestId('action-bar-selection-tier');
+    await expect(
+      within(tier).getByRole('button', { name: 'Remove from this group' }),
+    ).toBeInTheDocument();
+  },
+};
+
+/** At 360px: Set attribute moves behind the bar's More; the note still fits. */
+export const SelectionBarAt360: Story = {
+  parameters: { viewport: { value: 'sidepanelCompact' } },
+  args: { selection: ticked },
+};
+
+/** Nothing ticked: the page row, with the bar mounted and off. */
+export const SelectionBarIdle: Story = {
+  args: { selection: { ...ticked, active: false, count: 0, elsewhere: 0 } },
 };

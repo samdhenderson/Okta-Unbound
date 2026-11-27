@@ -67,7 +67,7 @@ const REFUSAL_COPY: Readonly<Record<SamlDecodeReason, string>> = {
 
 /** What to tell a reader when a fetch did not produce an assertion. */
 const TRACE_FAILURE_COPY: Readonly<Record<SamlTraceReason, string>> = {
-  disconnected: 'No Okta tab is connected, so there is no session to sign in with.',
+  disconnected: 'There was no Okta session to sign in with, so no assertion was fetched.',
   'app-unreadable': 'Okta would not return that app. Your admin role may not cover it.',
   'origin-unknown':
     'The Okta org this tab belongs to has not been identified yet. Reload the Okta tab and try again.',
@@ -205,11 +205,7 @@ const SamlTracer: React.FC<SamlTracerProps> = ({
           fullWidth
           disabled={targetTabId === null}
           placeholder="Search apps by name"
-          hint={
-            targetTabId === null
-              ? 'Connect an Okta tab to fetch an assertion.'
-              : 'Pick an app to follow its sign-on link and decode what comes back.'
-          }
+          hint="Pick an app to follow its sign-on link and decode what comes back."
         />
         {appMatches.length > 0 && (
           <ul className="space-y-1">

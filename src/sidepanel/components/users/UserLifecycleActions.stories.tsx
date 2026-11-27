@@ -186,7 +186,9 @@ export const RevealingAGeneratedPassword: Story = {
 
 /**
  * Okta returns a temporary password once and never again, so it gets its own
- * dialog rather than a banner someone can scroll past.
+ * dialog rather than a banner someone can scroll past — and, until it has been
+ * copied, Done asks before it lets the only copy go. (Retargeted: Done used to
+ * dismiss at once; it now routes through the dialog's guarded close.)
  */
 export const ShowingATemporaryPassword: Story = {
   args: { tempPassword: 'TempFAKE123' },
@@ -196,7 +198,27 @@ export const ShowingATemporaryPassword: Story = {
     await expect(dialog.getByText('TempFAKE123')).toBeInTheDocument();
 
     await userEvent.click(dialog.getByRole('button', { name: 'Done' }));
+    await expect(args.onDismissTempPassword).not.toHaveBeenCalled();
+    // Two alerts now stand in the dialog: the standing one-time warning and the
+    // guard's question. The question is the one that must be announced.
+    const question = dialog
+      .getAllByRole('alert')
+      .filter((alert) => /Not copied yet/.test(alert.textContent ?? ''));
+    await expect(question).toHaveLength(1);
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Close without copying' }));
     await expect(args.onDismissTempPassword).toHaveBeenCalled();
+  },
+};
+
+/** Escape on an uncopied password asks first; the question offers the way back. */
+export const GuardedClose: Story = {
+  args: { tempPassword: 'TempFAKE123' },
+  play: async ({ args }) => {
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    await userEvent.keyboard('{Escape}');
+    await expect(dialog.getByRole('button', { name: 'Back to password' })).toHaveFocus();
+    await expect(args.onDismissTempPassword).not.toHaveBeenCalled();
   },
 };
 

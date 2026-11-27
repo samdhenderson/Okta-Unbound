@@ -181,7 +181,8 @@ describe('loadOrgRules · read order', () => {
       .mockResolvedValueOnce({ success: false, error: 'Rate limited', status: 429 })
       .mockResolvedValueOnce({ success: true, data: [rawRule('0prFAKE1')], headers: {} });
 
-    await expect(loadOrgRules(makeApiRequest, ORG_A)).rejects.toThrow('Rate limited');
+    // Retargeted (security review): the thrown error keeps the status, never Okta's text.
+    await expect(loadOrgRules(makeApiRequest, ORG_A)).rejects.toMatchObject({ status: 429 });
     const read = await loadOrgRules(makeApiRequest, ORG_A);
 
     expect(read.rules.map((r) => r.id)).toEqual(['0prFAKE1']);

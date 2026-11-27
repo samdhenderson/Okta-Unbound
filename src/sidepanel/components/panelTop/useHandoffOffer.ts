@@ -1,27 +1,22 @@
 /**
  * @module sidepanel/components/panelTop/useHandoffOffer
- * @description The Okta-tab offer's phase machine: `none → open → gathered`.
+ * @description The Okta-tab offer: `none` or `open`.
  *
  * When the live Okta tab lands on an entity the panel is not showing, the offer
- * folds down over the address bar (`open`) and counts down for
- * {@link OFFER_COUNTDOWN_MS}. Hovering or focusing the fold pauses the count.
- * At zero it folds away and leaves a chip in the address bar (`gathered`).
- * "Show here" clears it, and so does the Okta tab returning to the panel's
- * entity — the quick flip-back, which leaves no chip.
+ * opens in the chrome bar's Okta context and **stays** — there is no countdown.
+ * It ends when the reader acts on it (Show here, or dismissing it), when the Okta
+ * tab moves on (a new entity re-opens it for that one; no entity clears it), or
+ * when the panel arrives at the offered entity by any route — the quick flip-back
+ * included.
  *
  * It offers and never navigates: {@link UseHandoffOfferResult.showHere} hands the
  * key to the caller and clears the offer, nothing more. Only a *change* opens an
  * offer — the entity the Okta tab is already on when the hook mounts is not one.
  */
-import { useCallback, useEffect, useState } from 'react';
-
-/** How long the fold stays down before it gathers into a chip. Not a motion duration — a dwell. */
-export const OFFER_COUNTDOWN_MS = 5000;
-/** The countdown's resolution; the mark's lit-key count steps on it. */
-export const OFFER_TICK_MS = 100;
+import { useCallback, useState } from 'react';
 
 /** Where the offer is in its life. */
-export type HandoffOfferPhase = 'none' | 'open' | 'gathered';
+export type HandoffOfferPhase = 'none' | 'open';
 
 /** The entity the live Okta tab is showing. */
 export interface HandoffOfferEntity {
@@ -45,27 +40,11 @@ export interface UseHandoffOfferOptions {
 export interface UseHandoffOfferResult {
   /** The current phase. */
   phase: HandoffOfferPhase;
-  /** The offered entity while the phase is not `none`; `null` otherwise. */
+  /** The offered entity while open; `null` otherwise. */
   entity: HandoffOfferEntity | null;
-  /** Share of the countdown left, `1 → 0` while `open`; `0` once gathered, `1` with no offer. */
-  remainingFraction: number;
-  /** Whether the fold is held (hovered or focused), which pauses the countdown. */
-  paused: boolean;
-  /** Report the fold's hover/focus state. */
-  setPaused: (paused: boolean) => void;
   /** Accept the offer: hands the key to `onShowHere` and clears. */
   showHere: () => void;
 }
-
-interface OfferState {
-  /** The Okta key this state was derived from — a change re-derives it. */
-  seenKey: string | null;
-  phase: HandoffOfferPhase;
-  remainingMs: number;
-  paused: boolean;
-}
-
-const CLEARED = { phase: 'none', remainingMs: OFFER_COUNTDOWN_MS, paused: false } as const;
 
 /**
  * Run the Okta-tab offer for one panel.
@@ -73,7 +52,7 @@ const CLEARED = { phase: 'none', remainingMs: OFFER_COUNTDOWN_MS, paused: false 
  * @example
  * ```ts
  * const offer = useHandoffOffer({ oktaEntity, panelEntityKey, onShowHere: openEntity });
- * <HandoffFold open={offer.phase === 'open'} name={offer.entity?.name ?? ''} … />
+ * offer.phase === 'open' && <OktaContext offer={{ name: offer.entity.name, … }} />
  * ```
  */
 export function useHandoffOffer({
@@ -82,61 +61,32 @@ export function useHandoffOffer({
   onShowHere,
 }: UseHandoffOfferOptions): UseHandoffOfferResult {
   const oktaKey = oktaEntity?.key ?? null;
-  const [state, setState] = useState<OfferState>(() => ({
+  const [state, setState] = useState<{ seenKey: string | null; phase: HandoffOfferPhase }>(() => ({
     seenKey: oktaKey,
-    ...CLEARED,
+    phase: 'none',
   }));
 
-  // Re-derive on an Okta-tab change during render, not in an effect, so the fold
+  // Re-derive on an Okta-tab change during render, not in an effect, so the offer
   // never paints one frame late. A change to an entity the panel is not showing
   // opens a fresh offer; any other change (no entity, or the panel's own) clears it.
   if (state.seenKey !== oktaKey) {
     const opens = oktaKey !== null && oktaKey !== panelEntityKey;
-    setState({ seenKey: oktaKey, ...CLEARED, ...(opens ? { phase: 'open' } : {}) });
+    setState({ seenKey: oktaKey, phase: opens ? 'open' : 'none' });
   }
 
   // The panel arriving at the offered entity (by any route) ends the offer for good,
-  // so navigating away again does not bring back a chip for an entity already seen.
+  // so navigating away again does not bring it back for an entity already seen.
   const satisfied = oktaKey !== null && oktaKey === panelEntityKey;
   if (satisfied && state.phase !== 'none') {
-    setState((prev) => ({ ...prev, ...CLEARED }));
+    setState((prev) => ({ ...prev, phase: 'none' }));
   }
   const phase: HandoffOfferPhase = satisfied ? 'none' : state.phase;
 
-  const ticking = phase === 'open' && !state.paused;
-  useEffect(() => {
-    if (!ticking) return;
-    const timer = window.setInterval(() => {
-      setState((prev) => {
-        if (prev.phase !== 'open' || prev.paused) return prev;
-        const remainingMs = prev.remainingMs - OFFER_TICK_MS;
-        return remainingMs <= 0
-          ? { ...prev, phase: 'gathered', remainingMs: 0, paused: false }
-          : { ...prev, remainingMs };
-      });
-    }, OFFER_TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [ticking]);
-
-  const setPaused = useCallback((paused: boolean) => {
-    setState((prev) => (prev.paused === paused ? prev : { ...prev, paused }));
-  }, []);
-
   const showHere = useCallback(() => {
     if (oktaKey === null) return;
-    setState((prev) => ({ ...prev, ...CLEARED }));
+    setState((prev) => ({ ...prev, phase: 'none' }));
     onShowHere?.(oktaKey);
   }, [oktaKey, onShowHere]);
 
-  const remainingFraction =
-    phase === 'none' ? 1 : phase === 'gathered' ? 0 : state.remainingMs / OFFER_COUNTDOWN_MS;
-
-  return {
-    phase,
-    entity: phase === 'none' ? null : oktaEntity,
-    remainingFraction,
-    paused: phase === 'open' && state.paused,
-    setPaused,
-    showHere,
-  };
+  return { phase, entity: phase === 'none' ? null : oktaEntity, showHere };
 }

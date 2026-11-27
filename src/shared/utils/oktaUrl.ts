@@ -5,6 +5,11 @@
  * URL is banned.
  */
 
+import { oktaIdKind } from './oktaId';
+
+/** An app type key (`acme_crm`, `oidc_client`): word characters only. */
+const APP_TYPE_KEY_RE = /^\w+$/;
+
 /** Okta domain suffixes the extension operates on (matches manifest host permissions). */
 const OKTA_DOMAINS = ['okta.com', 'oktapreview.com', 'okta-emea.com'] as const;
 
@@ -76,6 +81,13 @@ export type OktaAdminTarget =
        * the field), in which case no link is built rather than a broken one.
        */
       name: string | null | undefined;
+      /**
+       * Open the app on its **Assignments** tab — where the Admin Console's
+       * *Convert assignments* lives. Built only from a well-formed `0oa` id, an
+       * app type key of word characters, and an origin that parses as an Okta
+       * org; anything else builds no link.
+       */
+      tab?: 'assignments';
     };
 
 /**
@@ -105,6 +117,13 @@ export function oktaAdminEntityUrl(
     case 'app':
       // No app type key, no link. The Admin Console has no id-only app route, so
       // the alternative is a URL that resolves to an error page.
-      return target.name ? `${origin}/admin/app/${target.name}/instance/${target.id}` : null;
+      if (!target.name) return null;
+      if (target.tab === 'assignments') {
+        if (oktaOriginOf(origin) !== origin) return null;
+        if (target.id !== target.id.trim()) return null;
+        if (oktaIdKind(target.id) !== 'app' || !APP_TYPE_KEY_RE.test(target.name)) return null;
+        return `${origin}/admin/app/${target.name}/instance/${target.id}/#tab-assignments`;
+      }
+      return `${origin}/admin/app/${target.name}/instance/${target.id}`;
   }
 }

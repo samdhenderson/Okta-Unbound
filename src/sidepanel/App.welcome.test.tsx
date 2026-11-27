@@ -123,8 +123,8 @@ describe('App first run', () => {
   it('renders the panel’s navigation at once with no flag set', async () => {
     renderApp();
 
-    // The mark is the way to every section; the first run must not hold it back.
-    expect(await screen.findByRole('button', { name: 'Open the menu' })).toBeInTheDocument();
+    // The Menu button is the way to every section; the first run must not hold it back.
+    expect(await screen.findByRole('button', { name: 'Menu' })).toBeInTheDocument();
   });
 
   it('offers the guide on Home until the welcome flag is set, and Dismiss sets it', async () => {
@@ -163,8 +163,8 @@ describe('App first run', () => {
     const uev = userEvent.setup();
     renderApp();
 
-    // The intro is playing: a tap on the mark only finishes it, and the greeting waits.
-    const mark = await screen.findByRole('button', { name: 'Open the menu' });
+    // The intro is playing: a tap on the Menu button only finishes it, and the greeting waits.
+    const mark = await screen.findByRole('button', { name: 'Menu' });
     await waitFor(() => expect(storageGet).toHaveBeenCalledWith(GREETING_PLAYED_STORAGE_KEY));
     // Let the flag read land: the greeting is then "play", and still held.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -172,18 +172,18 @@ describe('App first run', () => {
     await uev.keyboard('{Escape}');
 
     expect(await screen.findByRole('region', { name: 'Welcome' })).toBeInTheDocument();
-    // The intro is over, so the mark now opens the launchpad.
+    // The intro is over, so the Menu button now opens the launchpad.
     await uev.click(mark);
     expect(screen.getByRole('menu', { name: 'Go to and actions' })).toBeInTheDocument();
   });
 
-  it('a tap on the mark during the intro finishes it without opening the menu', async () => {
+  it('a tap on the Menu button during the intro finishes it without opening the menu', async () => {
     motion.available = true;
     storeFlags({ [WELCOME_SEEN_STORAGE_KEY]: true });
     const uev = userEvent.setup();
     renderApp();
 
-    const mark = await screen.findByRole('button', { name: 'Open the menu' });
+    const mark = await screen.findByRole('button', { name: 'Menu' });
     await uev.click(mark);
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();

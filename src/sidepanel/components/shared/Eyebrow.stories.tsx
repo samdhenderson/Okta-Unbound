@@ -41,7 +41,7 @@ type Story = StoryObj<typeof meta>;
 /** The default: a decorative `span` label carrying the one fixed recipe. */
 export const Default: Story = {};
 
-/** All three elements render identically — `as` changes semantics, never the type. */
+/** All four elements render identically — `as` changes semantics, never the type. */
 export const Elements: Story = {
   parameters: {
     // heading-order disabled: this story renders an `h3` in isolation with no
@@ -56,6 +56,7 @@ export const Elements: Story = {
         span — decorative label
       </Eyebrow>
       <Eyebrow as="div">div — decorative block</Eyebrow>
+      <Eyebrow as="h2">h2 — section heading directly under the page h1</Eyebrow>
       <Eyebrow as="h3">h3 — real section heading</Eyebrow>
     </div>
   ),

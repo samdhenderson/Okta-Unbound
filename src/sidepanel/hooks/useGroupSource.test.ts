@@ -33,6 +33,8 @@ import { useGroupSource } from './useGroupSource';
 import { summarizeMemberSources } from '../../shared/membership/groupSource';
 import { invalidate, peekEntry, resetEntityCache, setEntry } from '../cache/entityCache';
 import { cacheKeys } from '../cache/keys';
+import { OktaRequestError } from '../../shared/scheduler/requestResult';
+import { PaginatedFetchError } from '../../shared/utils/oktaPagination';
 
 /** A promise plus the handles to settle it later, from the test body. */
 function deferred<T>() {
@@ -113,7 +115,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('done'));
     expect(result.current.feedingRules).toEqual([ruleA]);
-    expect(result.current.rulesError).toBeNull();
+    expect(result.current.rulesFailure).toBeNull();
   });
 
   it('drops the rules of a run superseded by reopening for another group', async () => {
@@ -151,7 +153,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
   });
 
   it('surfaces a rules failure from the current run', async () => {
-    api.getGroupRulesForGroup.mockRejectedValue(new Error('Okta said no'));
+    api.getGroupRulesForGroup.mockRejectedValue(new OktaRequestError(503, 'Okta said no'));
 
     const { result } = renderHook(() => useGroupSource(1));
     await act(async () => {
@@ -159,7 +161,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
     });
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
-    expect(result.current.rulesError).toBe('Okta said no');
+    expect(result.current.rulesFailure).toEqual({ code: 'server', status: 503 });
   });
 
   it('falls back to a generic message when the rejection is not an Error', async () => {
@@ -171,7 +173,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
     });
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
-    expect(result.current.rulesError).toBe('Failed to load feeding rules');
+    expect(result.current.rulesFailure).toEqual({ code: 'unreported' });
   });
 
   it('swallows a rules failure that belongs to a superseded run', async () => {
@@ -190,12 +192,12 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
     });
 
     await act(async () => {
-      first.reject(new Error('Okta said no'));
+      first.reject(new OktaRequestError(503, 'Okta said no'));
       await first.promise.catch(() => {});
     });
 
     // The abandoned run must not paint an error over the run in progress.
-    expect(result.current.rulesError).toBeNull();
+    expect(result.current.rulesFailure).toBeNull();
     expect(result.current.rulesStatus).toBe('loading');
 
     await act(async () => {
@@ -203,7 +205,7 @@ describe('useGroupSource.open — stale-run guard on the rules load', () => {
       await second.promise;
     });
     await waitFor(() => expect(result.current.rulesStatus).toBe('done'));
-    expect(result.current.rulesError).toBeNull();
+    expect(result.current.rulesFailure).toBeNull();
   });
 });
 
@@ -244,7 +246,7 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
   });
 
   it('surfaces a member-analysis failure from the current run', async () => {
-    api.getAllGroupMembers.mockRejectedValue(new Error('Member walk failed'));
+    api.getAllGroupMembers.mockRejectedValue(new PaginatedFetchError('Member walk failed', 429));
 
     const result = await openGroupA();
     await act(async () => {
@@ -252,14 +254,14 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
     });
 
     await waitFor(() => expect(result.current.memberStatus).toBe('error'));
-    expect(result.current.memberError).toBe('Member walk failed');
+    expect(result.current.memberFailure).toEqual({ code: 'rate-limited' });
     expect(result.current.breakdown).toBeNull();
   });
 
   it('keeps a rules failure that is still true when a member failure lands after it', async () => {
-    api.getGroupRulesForGroup.mockRejectedValueOnce(new Error('Rules read failed'));
+    api.getGroupRulesForGroup.mockRejectedValueOnce(new OktaRequestError(500, 'Rules read failed'));
     api.getGroupRulesForGroup.mockResolvedValue([ruleA]);
-    api.getAllGroupMembers.mockRejectedValue(new Error('Member walk failed'));
+    api.getAllGroupMembers.mockRejectedValue(new PaginatedFetchError('Member walk failed', 429));
 
     const { result } = renderHook(() => useGroupSource(1));
     await act(async () => {
@@ -272,8 +274,8 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
     });
     await waitFor(() => expect(result.current.memberStatus).toBe('error'));
 
-    expect(result.current.rulesError).toBe('Rules read failed');
-    expect(result.current.memberError).toBe('Member walk failed');
+    expect(result.current.rulesFailure).toEqual({ code: 'server', status: 500 });
+    expect(result.current.memberFailure).toEqual({ code: 'rate-limited' });
   });
 
   it('falls back to a generic message when the rejection is not an Error', async () => {
@@ -285,7 +287,7 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
     });
 
     await waitFor(() => expect(result.current.memberStatus).toBe('error'));
-    expect(result.current.memberError).toBe('Failed to analyze members');
+    expect(result.current.memberFailure).toEqual({ code: 'unreported' });
   });
 
   it('does nothing when no group is open', async () => {
@@ -313,11 +315,11 @@ describe('useGroupSource.analyzeMembers — stale-run guard on the member analys
     });
 
     await act(async () => {
-      members.reject(new Error('Member walk failed'));
+      members.reject(new PaginatedFetchError('Member walk failed', 429));
       await members.promise.catch(() => {});
     });
 
-    expect(result.current.memberError).toBeNull();
+    expect(result.current.memberFailure).toBeNull();
     expect(result.current.memberStatus).toBe('idle');
   });
 });
@@ -499,13 +501,13 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
     const result = await openAndAnalyze();
     const breakdownBefore = result.current.breakdown;
 
-    api.getGroupRulesForGroup.mockRejectedValue(new Error('Okta said no'));
+    api.getGroupRulesForGroup.mockRejectedValue(new OktaRequestError(503, 'Okta said no'));
     await act(async () => {
       result.current.refreshRules();
     });
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
-    expect(result.current.rulesError).toBe('Okta said no');
+    expect(result.current.rulesFailure).toEqual({ code: 'server', status: 503 });
     expect(result.current.breakdown).toEqual(breakdownBefore);
     expect(result.current.memberStatus).toBe('done');
   });
@@ -519,7 +521,7 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
     });
 
     await waitFor(() => expect(result.current.rulesStatus).toBe('error'));
-    expect(result.current.rulesError).toBe('Failed to load feeding rules');
+    expect(result.current.rulesFailure).toEqual({ code: 'unreported' });
   });
 
   it('swallows a refresh failure that lands after close', async () => {
@@ -535,11 +537,11 @@ describe('useGroupSource.refreshRules — reloading the rules alone', () => {
     });
 
     await act(async () => {
-      late.reject(new Error('Okta said no'));
+      late.reject(new OktaRequestError(503, 'Okta said no'));
       await late.promise.catch(() => {});
     });
 
-    expect(result.current.rulesError).toBeNull();
+    expect(result.current.rulesFailure).toBeNull();
     expect(result.current.rulesStatus).toBe('idle');
   });
 });
@@ -619,7 +621,7 @@ describe('useGroupSource.analyzeMembers — streamed pages', () => {
     expect(result.current.provisionalRoster?.members).toHaveLength(1);
 
     await act(async () => {
-      walk.rest.reject(new Error('Member walk failed'));
+      walk.rest.reject(new PaginatedFetchError('Member walk failed', 429));
       await walk.rest.promise.catch(() => {});
     });
 

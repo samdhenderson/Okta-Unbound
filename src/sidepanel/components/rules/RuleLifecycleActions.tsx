@@ -93,7 +93,7 @@ const RuleLifecycleActions: React.FC<RuleLifecycleActionsProps> = ({
           <span className="text-xs text-danger-text">
             {isActive
               ? 'Stops adding members. Everyone it already added stays where they are.'
-              : `Adds every matching user to ${targetPhrase(rule)}. Pausing it again removes nobody.`}
+              : `Adds every matching user to ${targetPhrase(rule)}. Deactivating it again removes nobody.`}
           </span>
           {isActive ? (
             <Button
@@ -144,9 +144,9 @@ const RuleLifecycleActions: React.FC<RuleLifecycleActionsProps> = ({
           condition matches to {targetPhrase(rule)}.
         </p>
         <p className="mt-2 text-sm text-neutral-700">
-          Pausing the rule afterwards does <span className="font-semibold">not</span> remove anyone
-          it added — Okta&rsquo;s rule engine only ever adds members. Those people stay in the
-          groups, no longer attributed to any rule.
+          Deactivating the rule afterwards does <span className="font-semibold">not</span> remove
+          anyone it added — Okta&rsquo;s rule engine only ever adds members. Those people stay in
+          the groups, no longer attributed to any rule.
         </p>
       </Modal>
     </>

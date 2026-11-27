@@ -30,6 +30,16 @@ describe('appsDescriptor', () => {
     expect(appsDescriptor.filter.kind).toBe('q');
   });
 
+  it('states the reach of q in one sentence and cites it', () => {
+    const { filter } = appsDescriptor;
+    if (filter.kind !== 'q') throw new Error('expected a q filter');
+    expect(filter.label).toBe('Name or label starts with');
+    expect(filter.reach).toBe(
+      'Applications can be narrowed only by how the app name or label begins. Status, sign-on mode and dates are not filterable on this export.',
+    );
+    expect(filter.source).toMatch(/listApplications q/);
+  });
+
   it('deep-links rows as apps, keyed on the app type key rather than the id', () => {
     expect(appsDescriptor.linkify?.idColumnId).toBe('id');
     expect(appsDescriptor.linkify?.target(app)).toEqual({

@@ -77,12 +77,14 @@ const meta = {
   argTypes: {
     assigningRules: { description: 'Rules whose `assignUserToGroups` targets this group.' },
     assigningStatus: { description: 'Status of the assigning-rules load.' },
-    assigningError: { description: 'Error message when the assigning-rules load failed.' },
+    assigningFailure: { description: 'Why the assigning-rules load failed, as a reason code.' },
+    onRetryAssigning: { description: 'Reloads the assigning rules.' },
     referencingRules: {
       description: 'Rules whose condition expression names this group by id.',
     },
     referencingStatus: { description: 'Status of the referencing-rules load.' },
-    referencingError: { description: 'Error message when the referencing-rules load failed.' },
+    referencingFailure: { description: 'Why the referencing-rules load failed, as a reason code.' },
+    onRetryReferencing: { description: 'Reloads the referencing rules.' },
     onNavigateToRule: {
       description: "Opens a rule's detail rung on the Rules tab. Pressing a row is the jump.",
     },
@@ -90,10 +92,12 @@ const meta = {
   args: {
     assigningRules,
     assigningStatus: 'done',
-    assigningError: null,
+    assigningFailure: null,
+    onRetryAssigning: fn(),
     referencingRules,
     referencingStatus: 'done',
-    referencingError: null,
+    referencingFailure: null,
+    onRetryReferencing: fn(),
     onNavigateToRule: fn(),
   },
 } satisfies Meta<typeof GroupRulesSection>;
@@ -141,8 +145,17 @@ export const LoadingOneAxis: Story = {
 export const OneAxisFailed: Story = {
   args: {
     referencingStatus: 'error',
-    referencingError: 'Rules listing unavailable',
+    referencingFailure: { code: 'transport' },
     referencingRules: [],
+  },
+};
+
+/** A 403 on the rules listing: the role cannot read it, so the alert offers no Retry. */
+export const OneAxisForbidden: Story = {
+  args: {
+    assigningStatus: 'error',
+    assigningFailure: { code: 'forbidden' },
+    assigningRules: [],
   },
 };
 

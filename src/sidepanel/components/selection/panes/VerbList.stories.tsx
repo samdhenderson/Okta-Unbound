@@ -136,7 +136,7 @@ export const ComboAppearsAndPricesItself: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Add these users to these groups')).toBeInTheDocument();
     await expect(
-      canvas.getByText('Takes 6 requests. Changes 6 entities in Okta.'),
+      canvas.getByText('Takes 6 requests. Makes 6 changes in Okta.'),
     ).toBeInTheDocument();
   },
 };

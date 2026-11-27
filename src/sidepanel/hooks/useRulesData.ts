@@ -19,6 +19,7 @@ import { useProgress } from '../contexts/ProgressContext';
 import { createLogger } from '../../shared/utils/logger';
 import { useOktaApi } from './useOktaApi';
 import { useOrgSnapshot } from '../cache/useOrgSnapshot';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 import { loadOrgRules, snapshotRulesCurrent, type OrgRulesRead } from './fetchGroupRulesRequest';
 
 const log = createLogger('RulesTab');
@@ -66,6 +67,11 @@ interface UseRulesDataReturn {
   loadRules: (force?: boolean) => Promise<void>;
   /** Restore persisted rules/stats/last-fetch on mount (no fetch). */
   hydrate: (snapshot: RulesDataSnapshot) => void;
+  /**
+   * Why the last load failed, as a reason code, or `null`. What the tab renders:
+   * `onError`'s message is kept for that channel's other producers.
+   */
+  loadFailure: ReadFailure | null;
 }
 
 /**
@@ -81,6 +87,9 @@ export function useRulesData({
   const [rules, setRules] = useState<FormattedRule[]>([]);
   const [stats, setStats] = useState<RuleStats>(EMPTY_STATS);
   const [apiCost, setApiCost] = useState<number | null>(null);
+  const [readFailure, setLoadFailure] = useState<ReadFailure | null>(null);
+  // A forced re-walk reports through the snapshot hook, whose reason lands a render later.
+  const [syncFailed, setSyncFailed] = useState(false);
   const [lastFetchTime, setLastFetchTime] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { startProgress, updateProgress, completeProgress } = useProgress();
@@ -151,6 +160,8 @@ export function useRulesData({
 
       setIsLoading(true);
       onError('');
+      setLoadFailure(null);
+      setSyncFailed(false);
       setApiCost(null);
 
       try {
@@ -162,7 +173,9 @@ export function useRulesData({
           // snapshot's re-read repaints the list through the effect below.
           const failure = await syncSnapshot(true);
           if (failure) {
-            onError(failure);
+            // `failure` is the sync's message, which can be Okta's text: the
+            // reason code (`loadFailure`) is what the banner renders.
+            setSyncFailed(true);
             completeProgress();
             return;
           }
@@ -179,10 +192,9 @@ export function useRulesData({
         // Delay completion so the success message is readable.
         scheduleCompleteProgress(1000);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to fetch rules';
-        onError(message);
-        // `message` may be Okta's errorSummary and stays UI-only; the log gets a
-        // fixed string (D-106).
+        // The error's message can be Okta's errorSummary, so only its type reaches
+        // the reason code the banner renders; the log gets a fixed string (D-106).
+        setLoadFailure(readFailureOf(err));
         log.error('Rules load failed');
         completeProgress();
       } finally {
@@ -222,5 +234,6 @@ export function useRulesData({
     };
   }, [isActive, snapshotAnswers, snapshot.records, makeApiRequest, oktaOrigin, adopt]);
 
-  return { rules, stats, apiCost, lastFetchTime, isLoading, loadRules, hydrate };
+  const loadFailure = syncFailed ? (snapshot.failure ?? { code: 'unreported' }) : readFailure;
+  return { rules, stats, apiCost, lastFetchTime, isLoading, loadRules, hydrate, loadFailure };
 }

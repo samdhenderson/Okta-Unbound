@@ -5,6 +5,8 @@ import {
   compareGroupsBy,
   filterAndSortGroups,
   computeActiveFilterCount,
+  countDisclosedGroupAxes,
+  groupFilterChips,
   parseRegexQuery,
   matchesSearchQuery,
   type GroupFilterState,
@@ -347,5 +349,89 @@ describe('the rule filter', () => {
     // something else". Only the first says whether membership maintains itself.
     const kept = filterAndSortGroups([conditionOnly], { ...emptyState, ruleFilter: 'unruled' });
     expect(kept).toHaveLength(1);
+  });
+});
+
+describe('countDisclosedGroupAxes', () => {
+  const resting = {
+    typeFilter: '',
+    sizeFilter: '',
+    pushFilter: '' as const,
+    pushAppFilter: new Set<string>(),
+    ruleFilter: '' as const,
+    sortBy: 'name' as const,
+    sortDesc: false,
+  };
+
+  it('counts nothing at rest — name, ascending, is the default order', () => {
+    expect(countDisclosedGroupAxes(resting)).toBe(0);
+  });
+
+  it('counts a non-default sort field as one axis', () => {
+    expect(countDisclosedGroupAxes({ ...resting, sortBy: 'memberCount' })).toBe(1);
+  });
+
+  it('counts a reversed default order as one axis', () => {
+    expect(countDisclosedGroupAxes({ ...resting, sortDesc: true })).toBe(1);
+  });
+
+  it('adds the sort to the filter axes, one each', () => {
+    expect(
+      countDisclosedGroupAxes({ ...resting, typeFilter: 'APP_GROUP', sortBy: 'lastUpdated' }),
+    ).toBe(2);
+  });
+});
+
+describe('groupFilterChips', () => {
+  const none = {
+    typeFilter: '',
+    sizeFilter: '',
+    pushFilter: '' as const,
+    pushAppFilter: new Set<string>(),
+    ruleFilter: '' as const,
+  };
+
+  it('has no chip while nothing is applied', () => {
+    expect(groupFilterChips(none, [])).toEqual([]);
+  });
+
+  it('says what each pill said, never the stored value', () => {
+    const labels = groupFilterChips(
+      {
+        typeFilter: 'OKTA_GROUP',
+        sizeFilter: 'small',
+        pushFilter: 'not_pushed',
+        ruleFilter: 'unruled',
+        pushAppFilter: new Set(['0oaFAKE1']),
+      },
+      [{ id: '0oaFAKE1', name: 'Slack' }],
+    ).map((chip) => chip.label);
+
+    expect(labels).toEqual([
+      'Type: Okta',
+      'Size: 1-50',
+      'Push: Not pushed',
+      'Rules: No rules',
+      'Apps: Slack',
+    ]);
+    for (const raw of ['OKTA_GROUP', 'OKTA GROUP', 'small', 'not_pushed']) {
+      expect(labels.join(' ')).not.toContain(raw);
+    }
+  });
+
+  it('names each chip by the axis its remove control clears', () => {
+    expect(groupFilterChips({ ...none, sizeFilter: 'xlarge' }, []).map((c) => c.axis)).toEqual([
+      'size',
+    ]);
+  });
+
+  it('prints no chip for a value no pill offers, rather than the raw value', () => {
+    expect(groupFilterChips({ ...none, typeFilter: 'SOMETHING_NEW' }, [])).toEqual([]);
+  });
+
+  it('keeps a picked app the panel no longer lists by its id', () => {
+    expect(
+      groupFilterChips({ ...none, pushAppFilter: new Set(['0oaFAKE2']) }, []).map((c) => c.label),
+    ).toEqual(['Apps: 0oaFAKE2']);
   });
 });

@@ -28,6 +28,8 @@ const picker = (over: Partial<UseUserPickerReturn> = {}): UseUserPickerReturn =>
   results: [],
   isSearching: false,
   searchError: null,
+  searchFailure: null,
+  retrySearch: fn(),
   pick: fn(),
   ...over,
 });
@@ -46,7 +48,7 @@ const meta = {
     },
   },
   args: {
-    title: 'Evaluate user',
+    title: 'Check user',
     hint: 'Reads the user and their groups — two requests, writes nothing.',
   },
 } satisfies Meta<typeof UserPickerModal>;
@@ -58,7 +60,7 @@ export const Empty: Story = {
   args: { picker: picker() },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body);
-    await expect(canvas.getByRole('dialog', { name: 'Evaluate user' })).toBeInTheDocument();
+    await expect(canvas.getByRole('dialog', { name: 'Check user' })).toBeInTheDocument();
   },
 };
 
@@ -75,5 +77,5 @@ export const WithResults: Story = {
 };
 
 export const SearchFailed: Story = {
-  args: { picker: picker({ query: 'ada', searchError: 'User search failed.' }) },
+  args: { picker: picker({ query: 'ada', searchFailure: { code: 'forbidden' } }) },
 };

@@ -15,12 +15,12 @@ export interface EyebrowProps {
   /** The label text. Keep it short — an eyebrow titles a section, it does not explain it. */
   children: React.ReactNode;
   /**
-   * Element to render. Use `'h3'` when the eyebrow is a real section heading and
+   * Element to render. Use `'h3'` (or `'h2'` directly under a page's `<h1>`) when the eyebrow is a real section heading and
    * should join the document outline; keep the default `'span'` (or `'div'` when
    * a block box is wanted) for a decorative label that would otherwise break
    * heading order.
    */
-  as?: 'span' | 'div' | 'h3';
+  as?: 'span' | 'div' | 'h2' | 'h3';
   /**
    * Extra classes — layout and spacing only (`mb-2`, `block`, `flex-1`), never
    * colour or type. The type recipe is fixed on purpose.

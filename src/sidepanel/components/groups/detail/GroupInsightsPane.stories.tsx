@@ -79,7 +79,7 @@ const meta = {
     memberStatus: {
       description: 'Status of the gated member analysis (shared with the Members tab).',
     },
-    error: { description: 'Error message when the member analysis failed.' },
+    failure: { description: 'Why the member analysis failed, as a reason code.' },
     canAnalyze: {
       description: '`false` when no Okta tab is connected; disables both gate buttons.',
     },
@@ -95,7 +95,7 @@ const meta = {
     memberCount: members.length,
     members: null,
     memberStatus: 'idle',
-    error: null,
+    failure: null,
     onAnalyzeMembers: fn(),
     canAnalyze: true,
     feedingRules,
@@ -134,7 +134,7 @@ export const RosterLoading: Story = { args: { memberStatus: 'loading' } };
 
 /** The member analysis failed and offers a retry. */
 export const RosterError: Story = {
-  args: { memberStatus: 'error', error: 'Members could not be read.' },
+  args: { memberStatus: 'error', failure: { code: 'transport' } },
 };
 
 /** Roster loaded and the section opened: a card per discovered attribute, ranked. */

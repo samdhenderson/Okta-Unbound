@@ -58,7 +58,6 @@ import RuleActionBar from '../../sidepanel/components/rules/RuleActionBar';
 import DuplicatesRung from '../../sidepanel/components/rules/DuplicatesRung';
 import VerbRunner from '../../sidepanel/components/selection/run/VerbRunner';
 import {
-  MERGE_REVERSAL,
   mergePreflight,
   mergeVerbLabel,
   mergeVerbTitle,
@@ -121,7 +120,7 @@ const githubRule: OktaGroupRule = {
   name: 'Engineering staff in North America → GitHub',
   conditions: { expression: { value: LEDGER_EXPRESSION, type: 'urn:okta:expression:1.0' } },
 };
-/** The paused intern rule, so the list has a status other than ACTIVE to show. */
+/** The inactive intern rule, so the list has a status other than Active to show. */
 const internRule = demoRule(9);
 /** The org's one group-membership rule: its answer needs the person's group list. */
 const regionalRule = demoRule(22);
@@ -233,8 +232,7 @@ function mergeConfirm(request: MergeSetRequest, close: () => void): VerbRun | nu
     title: mergeVerbTitle(plan.kept.name, raws.length),
     path: 'write',
     needs: [],
-    confirmTone: 'danger',
-    reversal: MERGE_REVERSAL,
+    write: { effect: 'changes', records: 'CONSOLIDATE_RULE' },
     cost: () => plan.cost,
     run: async () => ({ status: 'done', summary: '' }),
   };
@@ -246,6 +244,8 @@ function mergeConfirm(request: MergeSetRequest, close: () => void): VerbRun | nu
     steps: [],
     outcome: null,
     error: null,
+    failedAt: null,
+    minimised: false,
     fields: [],
     values: {},
     setValue: noop,
@@ -254,6 +254,9 @@ function mergeConfirm(request: MergeSetRequest, close: () => void): VerbRun | nu
     submitFields: noop,
     start: noop,
     confirm: close,
+    retry: noop,
+    minimise: noop,
+    reopen: noop,
     close,
   };
 }
@@ -484,7 +487,7 @@ const ShowStage: React.FC<{ beat: number }> = ({ beat }) => {
             mode="deactivate"
             status="done"
             summary={impactSummary}
-            error={null}
+            failure={null}
             progress={null}
             onClose={noop}
             onConfirmDeactivate={noop}
@@ -549,8 +552,8 @@ const RulesChapter: React.FC = () => {
           {
             text: (
               <Row n={1} bind={list}>
-                The status is a word, not a colour. The intern rule is paused, so it reads INACTIVE
-                and places nobody; a rule Okta can no longer evaluate reads Broken.
+                The status is a word, not a colour. The intern rule is deactivated, so it reads
+                Inactive and places nobody; a rule Okta can no longer evaluate reads Broken.
               </Row>
             ),
           },
@@ -615,7 +618,7 @@ const RulesChapter: React.FC = () => {
       <Scene
         title="Impact"
         stageLabel="Rules, deactivate"
-        intro={`This is the verb strip on ${engineeringRule.name}. Preview impact keeps the row because it writes nothing. Deactivate sits behind More, because pausing a rule is not something a second press takes back. Press either one.`}
+        intro={`This is the verb strip on ${engineeringRule.name}. Preview impact keeps the row because it writes nothing. Deactivate sits behind More, because deactivating a rule is not something a second press takes back. Press either one.`}
         legend={[
           {
             text: (
@@ -654,7 +657,7 @@ const RulesChapter: React.FC = () => {
           mode={impactMode ?? 'preview'}
           status="done"
           summary={impactSummary}
-          error={null}
+          failure={null}
           progress={null}
           onClose={() => setImpactMode(null)}
           onConfirmDeactivate={() => setImpactMode(null)}

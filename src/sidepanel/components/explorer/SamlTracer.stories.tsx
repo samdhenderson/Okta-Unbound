@@ -157,15 +157,16 @@ export const StatesTheSideEffectBeforeFetching: Story = {
   },
 };
 
-/** With no Okta tab connected there is no session to sign in with, and the field says so. */
+/**
+ * With no Okta tab connected the fetch field stands down. It states no connection
+ * copy of its own: the panel's connection banner says that once.
+ */
 export const FetchNeedsAConnectedTab: Story = {
   args: { targetTabId: null },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await expect(canvas.getByLabelText('Fetch from an app')).toBeDisabled();
-    await expect(
-      canvas.getByText('Connect an Okta tab to fetch an assertion.'),
-    ).toBeInTheDocument();
+    await expect(canvas.queryByText(/Connect an Okta tab/)).toBeNull();
   },
 };

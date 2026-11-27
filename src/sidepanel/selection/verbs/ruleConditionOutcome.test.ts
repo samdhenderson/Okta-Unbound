@@ -168,7 +168,7 @@ describe('membershipLine', () => {
 });
 
 describe('describeConditionEdit', () => {
-  it('names a pause Okta did not confirm, with Resume rule', () => {
+  it('names a pause Okta did not confirm, with Activate rule', () => {
     const described = describeConditionEdit(
       ran({
         steps: [
@@ -181,7 +181,7 @@ describe('describeConditionEdit', () => {
       }),
       editInput,
     );
-    expect(described.summary).toMatch(/^Nothing was saved\. Okta didn’t confirm pausing/);
+    expect(described.summary).toMatch(/^Nothing was saved\. Okta didn’t confirm deactivating/);
     expect(described.followUps).toEqual(['resume', 'back-to-edit']);
   });
 

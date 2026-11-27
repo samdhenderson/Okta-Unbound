@@ -4,6 +4,8 @@ import {
   PLAN_STALE_MS,
   MAX_TRACKED_PLANS,
   MAX_LEGS_PER_PLAN,
+  MAX_PACE_PER_MINUTE,
+  PACE_WINDOW_MS,
   type PlanDeclaration,
 } from './plan';
 
@@ -361,6 +363,137 @@ describe('PlanRegistry', () => {
       reg.reap(Date.now() + PLAN_STALE_MS - 1_000);
 
       expect(reg.has('plan-1')).toBe(true);
+    });
+  });
+
+  describe('pace cap', () => {
+    const T0 = 1_760_000_000_000;
+
+    function paced(cap: number | undefined): PlanDeclaration {
+      return declaration({
+        legs: [
+          {
+            endpoint: '/api/v1/apps/0oaFAKE/users?limit=200',
+            estimate: { kind: 'exact', requests: 10 },
+            maxPerMinute: cap,
+          },
+        ],
+      });
+    }
+
+    it('lets a paced leg dispatch up to its cap, then holds until the oldest ages out', () => {
+      const reg = registry();
+      reg.declare(paced(2));
+
+      expect(reg.pacedUntil('plan-1', '/api/v1/apps/0oaFAKE/users', T0)).toBeNull();
+      reg.recordDispatch('plan-1', '/api/v1/apps/0oaFAKE/users', T0);
+      reg.recordDispatch('plan-1', '/api/v1/apps/0oaFAKE/users', T0 + 5_000);
+
+      expect(reg.pacedUntil('plan-1', '/api/v1/apps', T0 + 10_000)).toBe(T0 + PACE_WINDOW_MS);
+      expect(reg.pacedUntil('plan-1', '/api/v1/apps', T0 + PACE_WINDOW_MS)).toBeNull();
+    });
+
+    it('never holds a request in a bucket the cap was not declared on', () => {
+      const reg = registry();
+      reg.declare(paced(1));
+      reg.recordDispatch('plan-1', '/api/v1/apps', T0);
+
+      expect(reg.pacedUntil('plan-1', '/api/v1/groups/00gFAKE/users', T0)).toBeNull();
+    });
+
+    it('never holds a leg that declared no cap, or an unknown plan', () => {
+      const reg = registry();
+      reg.declare(paced(undefined));
+      for (let i = 0; i < 50; i++) reg.recordDispatch('plan-1', '/api/v1/apps', T0);
+
+      expect(reg.pacedUntil('plan-1', '/api/v1/apps', T0)).toBeNull();
+      expect(reg.pacedUntil('plan-unknown', '/api/v1/apps', T0)).toBeNull();
+    });
+
+    it('normalizes a cap to a whole number in range, or drops it', () => {
+      const cap = (value: number) => {
+        const reg = registry();
+        return reg.declare(paced(value))?.legs[0].maxPerMinute;
+      };
+
+      expect(cap(40.9)).toBe(40);
+      expect(cap(0)).toBeNull();
+      expect(cap(-5)).toBeNull();
+      expect(cap(Number.NaN)).toBeNull();
+      expect(cap(MAX_PACE_PER_MINUTE * 10)).toBe(MAX_PACE_PER_MINUTE);
+    });
+
+    /** Two legs in the apps bucket, with the given caps in declared order. */
+    function twoAppsLegs(first: number | undefined, second: number | undefined) {
+      return declaration({
+        legs: [
+          {
+            endpoint: '/api/v1/apps/0oaFAKE/users',
+            estimate: { kind: 'exact', requests: 10 },
+            maxPerMinute: first,
+          },
+          {
+            endpoint: '/api/v1/apps/0oaFAKE/groups',
+            estimate: { kind: 'exact', requests: 10 },
+            maxPerMinute: second,
+          },
+        ],
+      });
+    }
+
+    it('holds same-bucket legs to a cap declared only on the later leg', () => {
+      const reg = registry();
+      reg.declare(twoAppsLegs(undefined, 2));
+      reg.recordDispatch('plan-1', '/api/v1/apps/0oaFAKE/users', T0);
+      reg.recordDispatch('plan-1', '/api/v1/apps/0oaFAKE/groups', T0 + 1_000);
+
+      expect(reg.pacedUntil('plan-1', '/api/v1/apps/0oaFAKE/users', T0 + 2_000)).toBe(
+        T0 + PACE_WINDOW_MS,
+      );
+    });
+
+    it('holds same-bucket legs to the lower of two declared caps', () => {
+      const reg = registry();
+      reg.declare(twoAppsLegs(5, 2));
+      reg.recordDispatch('plan-1', '/api/v1/apps/0oaFAKE/users', T0);
+      reg.recordDispatch('plan-1', '/api/v1/apps/0oaFAKE/groups', T0 + 1_000);
+
+      expect(reg.pacedUntil('plan-1', '/api/v1/apps', T0 + 2_000)).toBe(T0 + PACE_WINDOW_MS);
+      expect(reg.summarize(T0 + 2_000)[0].legs.map((leg) => leg.maxPerMinute)).toEqual([2, 2]);
+    });
+
+    it('never paces a leg appended for an undeclared bucket', () => {
+      const reg = registry();
+      reg.declare(paced(1));
+      reg.attribute('plan-1', '/api/v1/groups');
+
+      const appended = reg.summarize(T0)[0].legs.find((leg) => leg.bucket === '/api/v1/groups');
+      expect(appended?.maxPerMinute).toBeNull();
+    });
+
+    it('publishes the cap and when a held leg frees a slot', () => {
+      const reg = registry();
+      reg.declare(paced(1));
+
+      const [open] = reg.summarize(T0);
+      expect(open.legs[0].maxPerMinute).toBe(1);
+      expect(open.legs[0].pacedUntil).toBeNull();
+      expect(open.pacedUntil).toBeNull();
+
+      reg.recordDispatch('plan-1', '/api/v1/apps', T0);
+      const [held] = reg.summarize(T0 + 1_000);
+      expect(held.legs[0].pacedUntil).toBe(T0 + PACE_WINDOW_MS);
+      expect(held.pacedUntil).toBe(T0 + PACE_WINDOW_MS);
+    });
+
+    it('forgets a settled plan’s dispatches, so a reused id starts unheld', () => {
+      const reg = registry();
+      reg.declare(paced(1));
+      reg.recordDispatch('plan-1', '/api/v1/apps', T0);
+      reg.complete('plan-1');
+
+      reg.declare(paced(1));
+      expect(reg.pacedUntil('plan-1', '/api/v1/apps', T0 + 1_000)).toBeNull();
     });
   });
 

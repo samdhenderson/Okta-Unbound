@@ -64,6 +64,17 @@ export const ActiveDescending: Story = {
   },
 };
 
+/** Active, with no direction — an order such as Rules' "Group similar" draws no caret. */
+export const ActiveUndirected: Story = {
+  args: { activeField: 'name', descending: undefined },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Name' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  },
+};
+
 type SortField = 'name' | 'status' | 'factors';
 
 const FIELDS: { field: SortField; label: string }[] = [

@@ -38,6 +38,7 @@
 
 import type { CoreApi } from './core';
 import type { OktaGroupRule } from '../../../shared/types';
+import { z } from 'zod';
 import { oktaGroupRuleSchema, parseOkta } from '../../../shared/schemas/okta';
 import type { CreateRulePayload } from '../../../shared/rules/consolidation';
 import type { UpdateRulePayload } from '../../../shared/rules/ruleTargets';
@@ -46,10 +47,44 @@ import { createLogger } from '../../../shared/utils/logger';
 
 const log = createLogger('useOktaApi');
 
+/**
+ * Why Okta refused a rule write, when its response says so in a structured field.
+ *
+ * - `validation` — HTTP 400 with `errorCode` `E0000001` ("Api validation failed").
+ *   Okta uses it for **every** field it rejects: the name already in use, an
+ *   invalid expression, an unknown target group. Its `errorCauses` carry only
+ *   prose (`errorSummary`) with no machine field name, so the field cannot be told
+ *   from structure, and none of that prose is read.
+ */
+export type RuleRejection = 'validation';
+
+const validationBodySchema = z.object({ errorCode: z.literal('E0000001') });
+
+/**
+ * The {@link RuleRejection} a failed write's response carries, from its HTTP
+ * status and the structured `errorCode` only — never `errorSummary` or
+ * `errorCauses`, which are human text (`docs/claims.md`).
+ *
+ * @param response - The failed request's `status` and parsed body.
+ * @returns The rejection, or `undefined` when the evidence names none.
+ */
+export function ruleRejectionOf(response: {
+  status?: number;
+  data?: unknown;
+}): RuleRejection | undefined {
+  return response.status === 400 && validationBodySchema.safeParse(response.data).success
+    ? 'validation'
+    : undefined;
+}
+
 /** Result of creating a rule (carries the created rule on success). */
 export interface CreateRuleResult {
   success: boolean;
   error?: string;
+  /** For a refused create: the rejecting response's HTTP status. */
+  status?: number;
+  /** For a refused create: the structured reason, when the response carried one. */
+  rejection?: RuleRejection;
   rule?: OktaGroupRule;
   /**
    * `true` when Okta accepted the `POST` — the rule exists — but its response
@@ -65,7 +100,15 @@ export interface CreateRuleResult {
  * {@link RuleUpdateResult} and {@link RuleLifecycleResult}; see the module note.
  */
 export type RuleWriteMiss =
-  | { readonly kind: 'failed'; readonly error: string }
+  | {
+      readonly kind: 'failed';
+      /** Log text; can be Okta's `errorSummary`, so no surface renders it. */
+      readonly error: string;
+      /** The rejecting response's HTTP status: what a surface states, as a reason code. */
+      readonly status?: number;
+      /** The structured reason Okta gave, when it gave one. See {@link RuleRejection}. */
+      readonly rejection?: RuleRejection;
+    }
   | { readonly kind: 'unknown'; readonly error: string };
 
 /**
@@ -171,7 +214,13 @@ export function createRuleWriteOperations(
       reason: 'Create consolidated group rule',
     });
     if (!response.success) {
-      return { success: false, error: response.error || 'Failed to create rule' };
+      const rejection = ruleRejectionOf(response);
+      return {
+        success: false,
+        error: response.error || 'Failed to create rule',
+        status: response.status,
+        ...(rejection ? { rejection } : {}),
+      };
     }
     await invalidateRuleSnapshot();
     try {
@@ -226,7 +275,13 @@ export function createRuleWriteOperations(
     }
     if (!response.success) {
       log.error('Rule update rejected', { ruleId });
-      return { kind: 'failed', error: response.error || 'Okta rejected the rule update' };
+      const rejection = ruleRejectionOf(response);
+      return {
+        kind: 'failed',
+        error: response.error || 'Okta rejected the rule update',
+        status: response.status,
+        ...(rejection ? { rejection } : {}),
+      };
     }
     await invalidateRuleSnapshot();
     const parsed = oktaGroupRuleSchema.safeParse(response.data);
@@ -266,7 +321,11 @@ export function createRuleWriteOperations(
       return UNCONFIRMED;
     }
     if (!response.success) {
-      return { kind: 'failed', error: response.error || `${reason} was rejected` };
+      return {
+        kind: 'failed',
+        error: response.error || `${reason} was rejected`,
+        status: response.status,
+      };
     }
     await invalidateRuleSnapshot();
     return { kind: 'done' };

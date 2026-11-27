@@ -2,13 +2,15 @@
  * @module sidepanel/components/export/ColumnPicker
  * @description Inline collapsible column selector for the Export tab.
  *
- * A {@link CollapsibleSection} titled "Columns" whose body groups the descriptor's
+ * A {@link CollapsibleSection} titled "Columns", closed by default with a one-line
+ * summary of the columns that are on, whose body groups the descriptor's
  * catalog into `base | profile | custom` buckets (empty buckets skipped) and
  * renders each column as a {@link FilterPill} toggle chip. Fully controlled — the
  * enabled set and toggling are owned by the Export tab hook.
  */
 import React from 'react';
 import { CollapsibleSection, Eyebrow, FilterPill } from '../shared';
+import { columnSummary } from './exportCopy';
 import type { ColumnGroup, ExportColumn } from '../../export/types';
 
 /** Props for {@link ColumnPicker}. */
@@ -29,12 +31,19 @@ const GROUP_ORDER: { key: ColumnGroup; label: string }[] = [
 ];
 
 /**
- * Renders the grouped, chip-based column picker inside a collapsible panel. The
- * header badge shows how many columns are currently enabled.
+ * Renders the grouped, chip-based column picker inside a collapsible panel,
+ * closed by default: most exports ship with the default columns, and the
+ * summary line names them without opening it. The header badge shows how many
+ * columns are currently enabled.
  */
 const ColumnPicker: React.FC<ColumnPickerProps> = ({ catalog, enabled, onToggle }) => {
   return (
-    <CollapsibleSection title="Columns" defaultOpen itemCount={enabled.size}>
+    <CollapsibleSection
+      title="Columns"
+      defaultOpen={false}
+      itemCount={enabled.size}
+      summary={columnSummary(catalog, enabled)}
+    >
       <div className="space-y-(--sp-field)">
         {GROUP_ORDER.map(({ key, label }) => {
           const columns = catalog.filter((column) => column.group === key);

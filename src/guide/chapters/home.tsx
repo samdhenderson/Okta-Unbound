@@ -426,6 +426,8 @@ const idleJump = (query: string, setQuery: (q: string) => void): UseJumpResolver
   mode: 'idle',
   results: [],
   error: null,
+  failure: null,
+  retry: () => {},
   isIdQuery: false,
   resolution: null,
   submit: noop,
@@ -721,7 +723,7 @@ const HomeChapter: React.FC = () => (
             ),
           },
         ]}
-        outro="A question answers as soon as its last blank is filled, unless answering could grow with the org: a group's whole roster of unknown size, or a search across every user. Then Run waits beside a line stating what it will spend; while the roster and the rules are still in memory, it costs nothing. Every run reads through the same queue as everything else in the panel, so a long walk shows in the activity bar with its own Cancel. An answer that could not read everything it needs says what it is missing instead of answering."
+        outro="A question answers as soon as its last blank is filled, unless answering could grow with the org: a group's whole roster of unknown size, or a search across every user. Then Run waits beside a line stating what it will spend; while the roster and the rules are still in memory, it costs nothing. Every run reads through the same queue as everything else in the panel, so a long walk shows in the activity bar with its own Stop. An answer that could not read everything it needs says what it is missing instead of answering."
       >
         <AskFrame />
       </Scene>

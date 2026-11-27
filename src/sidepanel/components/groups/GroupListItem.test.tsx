@@ -12,6 +12,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import GroupListItem from './GroupListItem';
+import SelectModeScope from '../shared/SelectModeScope';
 import { writeMemberSource } from '../../cache/memberSourceCache';
 import type { GroupSummary } from '../../../shared/types';
 import type { MemberSourceBreakdown } from '../../../shared/membership/groupSource';
@@ -172,11 +173,14 @@ describe('GroupListItem member-source meter', () => {
 });
 
 describe('GroupListItem open affordances', () => {
-  it('gives the chevron and the row body distinct accessible names', () => {
+  // Inverted (ADR-0024): the row had two open affordances, the chevron and the
+  // body. It now has one — the body opens the group — and no disclosure at all.
+  it('offers one open affordance, the row body, and no chevron', () => {
     renderRow({ onOpenDetail: vi.fn() });
 
-    expect(screen.getByRole('button', { name: 'Expand Engineering' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View group details' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Expand Engineering' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { expanded: false })).not.toBeInTheDocument();
   });
 
   it('drills into the detail view from the row body', async () => {
@@ -190,23 +194,6 @@ describe('GroupListItem open affordances', () => {
   it('omits the row-body affordance when there is nowhere to drill into', () => {
     renderRow();
     expect(screen.queryByRole('button', { name: 'View group details' })).not.toBeInTheDocument();
-  });
-
-  it('expands inline through a real disclosure button', async () => {
-    const { container } = renderRow({ group: group({ created: new Date('2020-01-01') }) });
-
-    const trigger = screen.getByRole('button', { name: 'Expand Engineering' });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-
-    const regionId = trigger.getAttribute('aria-controls');
-    expect(regionId).toBeTruthy();
-    expect(container.querySelector(`#${CSS.escape(regionId as string)}`)).not.toBeNull();
-
-    await userEvent.click(trigger);
-
-    const toggled = screen.getByRole('button', { name: 'Collapse Engineering' });
-    expect(toggled).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Copy ID' })).toBeInTheDocument();
   });
 });
 
@@ -277,21 +264,42 @@ describe('GroupListItem selection', () => {
     expect(onToggleSelect).toHaveBeenCalledWith('00gFAKEgroup0000001');
   });
 
-  it('keeps the checkbox visible (not hover-revealed) while selected', () => {
+  it('keeps the selection mark shown at rest while selected', () => {
     const { container } = renderRow({ selected: true });
-    const wrapper = screen.getByLabelText('Select Engineering').parentElement as HTMLElement;
+    const mark = screen.getByLabelText('Select Engineering').closest('.select-mark');
 
-    expect(wrapper.className).not.toContain('opacity-0');
+    expect(mark).toHaveAttribute('data-shown', 'true');
+    expect(mark).not.toHaveAttribute('inert');
     expect(container.querySelector('[data-group-id]')?.className).toContain('border-primary');
   });
 
-  it('hides the unselected checkbox until hover or focus', () => {
-    renderRow();
-    const wrapper = screen.getByLabelText('Select Engineering').parentElement as HTMLElement;
+  it('collapses the unselected mark at rest, out of the tab order, and shows it in Select mode', () => {
+    const { rerender, props } = renderRow();
+    const mark = () => screen.getByLabelText('Select Engineering').closest('.select-mark');
 
-    expect(wrapper.className).toContain('opacity-0');
-    expect(wrapper.className).toContain('group-hover/row:opacity-100');
-    expect(wrapper.className).toContain('group-focus-within/row:opacity-100');
+    expect(mark()).toHaveAttribute('data-shown', 'false');
+    expect(mark()).toHaveAttribute('inert');
+
+    rerender(
+      <SelectModeScope mode={{ active: true, exit: () => undefined }}>
+        <GroupListItem {...props} />
+      </SelectModeScope>,
+    );
+    expect(mark()).toHaveAttribute('data-shown', 'true');
+    expect(mark()).not.toHaveAttribute('inert');
+  });
+
+  it('in Select mode, holds the open control inert so a tap ticks instead', () => {
+    const onOpenDetail = vi.fn();
+    const merged = { group: group(), selected: false, onToggleSelect: vi.fn(), onOpenDetail };
+    render(
+      <SelectModeScope mode={{ active: true, exit: () => undefined }}>
+        <GroupListItem {...merged} />
+      </SelectModeScope>,
+    );
+
+    const open = screen.getByRole('button', { name: 'View group details' });
+    expect(open.closest('[inert]')).not.toBeNull();
   });
 });
 
@@ -369,7 +377,7 @@ describe('GroupListItem chrome', () => {
     renderRow({ group: group({ type: 'APP_GROUP', sourceAppName: 'Salesforce' }) });
     const row = within(screen.getByText('Engineering').closest('[data-group-id]') as HTMLElement);
 
-    expect(row.getByText('APP')).toBeInTheDocument();
+    expect(row.getByText('App')).toBeInTheDocument();
     expect(row.getByText('Salesforce')).toBeInTheDocument();
   });
 

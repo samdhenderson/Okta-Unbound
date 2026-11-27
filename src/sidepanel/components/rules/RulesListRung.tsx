@@ -16,6 +16,7 @@
  * filter state survive the round trip.
  */
 import React, { useCallback, useState } from 'react';
+import type { ReadFailure } from '../../../shared/readFailure';
 import { type AlertMessageData } from '../shared/AlertMessage';
 import RulesAlerts from './RulesAlerts';
 import RulesMetaRow from './RulesMetaRow';
@@ -72,6 +73,10 @@ interface RulesListRungProps {
   error: string | null;
   /** Dismiss the error banner. */
   onDismissError: () => void;
+  /** Why the rules load failed, as a reason code, or `null`. */
+  loadFailure?: ReadFailure | null;
+  /** Load the rules again: the failed load's Retry. */
+  onRetryLoad?: () => void;
   /** The last lifecycle write's missing-actor notice, or `null`. */
   actorNotice: AlertMessageData | null;
   /** Dismiss the actor notice. */
@@ -102,11 +107,21 @@ const RulesListRung: React.FC<RulesListRungProps> = ({
   activeRuleId,
   error,
   onDismissError,
+  loadFailure,
+  onRetryLoad,
   actorNotice,
   onDismissActorNotice,
 }) => {
-  const { searchQuery, setSearchQuery, activeFilter, setActiveFilter, sortMode, setSortMode } =
-    listState;
+  const {
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    showFilter,
+    setShowFilter,
+    sortMode,
+    setSortMode,
+  } = listState;
   // Which analysis panel the strip has open, and whether the filter panel under the
   // search field is disclosed. Both are properties of the strip you are looking at
   // rather than of the rules, so neither is persisted into TabState.
@@ -154,7 +169,7 @@ const RulesListRung: React.FC<RulesListRungProps> = ({
               onSearchChange={setSearchQuery}
               filtersOpen={showFilters}
               onToggleFilters={() => setShowFilters((prev) => !prev)}
-              activeFilterCount={countActiveRuleFilters(activeFilter, sortMode)}
+              activeFilterCount={countActiveRuleFilters({ statusFilter, showFilter, sortMode })}
             />
           ) : undefined
         }
@@ -174,8 +189,10 @@ const RulesListRung: React.FC<RulesListRungProps> = ({
           the strip, so a panel can never outlive the control that closes it. */}
       {rules.length > 0 && showFilters && (
         <RulesFilterPanel
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          showFilter={showFilter}
+          onShowFilterChange={setShowFilter}
           conflictsCount={stats.conflicts}
           showCurrentGroup={Boolean(currentGroupId)}
           sortMode={sortMode}
@@ -198,6 +215,8 @@ const RulesListRung: React.FC<RulesListRungProps> = ({
       <RulesAlerts
         error={error}
         onDismissError={onDismissError}
+        loadFailure={loadFailure}
+        onRetryLoad={onRetryLoad}
         actorNotice={actorNotice}
         onDismissActorNotice={onDismissActorNotice}
       />
@@ -206,6 +225,7 @@ const RulesListRung: React.FC<RulesListRungProps> = ({
         isLoading={isLoading}
         hasRules={rules.length > 0}
         filteredRules={listState.filteredRules}
+        totalCount={rules.length}
         onLoad={onLoad}
         onOpenRule={onOpenRule}
         selectedRuleId={activeRuleId}

@@ -11,6 +11,7 @@
 import { oktaAppListItemSchema, type OktaAppListItem } from '@/shared/schemas/okta';
 import { formatDateForCSV } from '@/shared/utils/csvUtils';
 import type { EntityExport } from '../types';
+import { APPS_Q } from '../filter/citations';
 
 /** Whole-org Applications export with a `q` prefix filter and per-row deep links. */
 export const appsDescriptor: EntityExport<OktaAppListItem> = {
@@ -22,10 +23,15 @@ export const appsDescriptor: EntityExport<OktaAppListItem> = {
   endpoint: '/api/v1/apps',
   defaultQuery: { limit: 200 },
   schema: oktaAppListItemSchema,
+  // `q` is a starts-with match over name and label and nothing else, so the
+  // reach sentence states that rather than offering a builder it cannot back.
   filter: {
     kind: 'q',
-    help: 'Search apps by name/label (prefix match).',
+    label: 'Name or label starts with',
+    reach:
+      'Applications can be narrowed only by how the app name or label begins. Status, sign-on mode and dates are not filterable on this export.',
     placeholder: 'salesforce',
+    source: APPS_Q,
   },
   // Built from the raw row, not the id cell: the Admin Console's app route is
   // `/admin/app/{name}/instance/{id}` and `name` is a column the reader can

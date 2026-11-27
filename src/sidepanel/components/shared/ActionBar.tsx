@@ -24,47 +24,35 @@
  * and the register overflow into that one tier behind the one **More** control.
  * Tier children stay mounted while closed, held out of the accessible tree with
  * `inert`, so closing it resets nothing.
- */
-import React, { useCallback, useId, useRef, useState } from 'react';
-import Button, { type ButtonSize, type ButtonVariant } from './Button';
-import type { IconType } from '../shared/Icon';
-import { useActionOverflow } from './useActionOverflow';
-
-/**
- * Where an action is allowed to live when the bar runs out of room.
  *
- * - `pinned` — never overflows; the row wraps before this action leaves it.
- * - `flex` — overflows when it does not fit. The last declared leaves first.
- * - `tier` — never appears in the bar; it lives behind **More** from the start.
+ * {@link ActionBarProps.selectionBar} lets the action row turn into a selection
+ * bar while rows on the page are ticked — the two share one grid cell and
+ * crossfade in place, so nothing below the strip moves
+ * ({@link sidepanel/components/shared/ActionBarSelection}). While the selection
+ * bar shows, the page's tier is closed and its row is `inert`; when the bar
+ * leaves, its own tier closes with it. Focus that was inside the row going
+ * `inert` moves to the first control of the row arriving, so a keyboard user is
+ * never left on a control that has stopped existing.
  */
-export type ActionPriority = 'pinned' | 'flex' | 'tier';
+import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
+import Button, { type ButtonSize } from './Button';
+import { useActionOverflow } from './useActionOverflow';
+import ActionBarAction from './ActionBarAction';
+import { SelectionBarLayer, SelectionBarTier, type ActionSelectionBar } from './ActionBarSelection';
+import { priorityOf, type ActionDescriptor, type ActionPriority } from './actionBarTypes';
 
-/** One page-level verb. Data only — a descriptor carries no JSX. */
-export interface ActionDescriptor {
-  /** Stable identity: the width-cache key, the React key, and `data-action-id`. */
-  id: string;
-  /** Visible label and accessible name. Sentence case. */
-  label: string;
-  /** Leading glyph. Dropped from every bar action at once when the row tightens. */
-  icon?: IconType;
-  /** Defaults to `secondary`. At most one `primary` per strip. */
-  variant?: ButtonVariant;
-  onClick: () => void;
-  disabled?: boolean;
-  /**
-   * Why the verb is unavailable, as one sentence. Stands the button down as
-   * `aria-disabled` — focusable, announced, click suppressed — instead of the
-   * natively `disabled` form a keyboard user cannot reach. See `Button`.
-   */
-  unavailableReason?: string;
-  loading?: boolean;
-  /** Native tooltip. Use it for the *why*, never to restate the label. */
-  title?: string;
-  /** Defaults to `flex` — except a `primary` action, which defaults to `pinned`. */
-  priority?: ActionPriority;
-  /** Optional test handle, rendered on the action's wrapper. */
-  testId?: string;
+/** Whether a selection bar has anything behind its **More** at the default width. */
+function selectionTierHasContent(bar: ActionSelectionBar): boolean {
+  const hasExpansion = bar.expansion !== undefined && bar.expansion !== null;
+  return hasExpansion || bar.actions.some((action) => priorityOf(action) === 'tier');
 }
+
+/** Whether its `flex` verbs alone would fill that tier, below 400px. */
+function selectionTierHasNarrowContent(bar: ActionSelectionBar): boolean {
+  return bar.actions.some((action) => priorityOf(action) !== 'tier');
+}
+
+export type { ActionDescriptor, ActionPriority, ActionSelectionBar };
 
 /**
  * The selection register: the strip's row of verbs whose object is the reader's
@@ -133,15 +121,18 @@ export interface ActionBarProps {
   defaultTierOpen?: boolean;
   /** Called with the next open state whenever the disclosure is toggled. */
   onTierOpenChange?: (open: boolean) => void;
+  /**
+   * The selection bar the action row crossfades into while rows on the page are
+   * ticked. Pass it on a rung whose page lists tickable rows, in every state —
+   * `active` decides which row shows, and the shared cell holds its height in
+   * both, so the swap never pushes the page down.
+   */
+  selectionBar?: ActionSelectionBar;
   /** Extra classes merged after the layout classes. */
   className?: string;
   /** Optional test handle. */
   testId?: string;
 }
-
-/** A `primary` verb is the page's main action, so it defaults to never overflowing. */
-const priorityOf = (action: ActionDescriptor): ActionPriority =>
-  action.priority ?? (action.variant === 'primary' ? 'pinned' : 'flex');
 
 /**
  * Split one row's descriptors into what the fit pass may see and what it may not.
@@ -167,46 +158,8 @@ const splitByPriority = (
  */
 const REGISTER_BUTTON_SIZE = 'xs' as const;
 
-/**
- * One action's button, wrapped so the wrapper can carry the measurement and
- * focus-recovery handles — `Button` takes an explicit prop list, so
- * `data-action-id` cannot go on it directly. An `inline-flex` span is the width of
- * the button it holds, so measuring the wrapper measures the button.
- */
-const Action: React.FC<{
-  action: ActionDescriptor;
-  /** Drop the icon — set for every bar action at once, or not at all. */
-  compact?: boolean;
-  /** `full` / `compact` mark the two probe copies; omitted in the visible row. */
-  measure?: 'full' | 'compact';
-  /** Overridden to `secondary` in the tier, so the disclosure holds no second
-      focal point. */
-  variant?: ButtonVariant;
-  /** `xs` in the selection register; `sm` — the strip's default — everywhere else. */
-  size?: ButtonSize;
-}> = ({ action, compact = false, measure, variant, size = 'sm' }) => (
-  <span
-    className="inline-flex"
-    data-action-id={action.id}
-    {...(measure ? { 'data-measure': measure } : {})}
-    {...(action.testId ? { 'data-testid': action.testId } : {})}
-  >
-    <Button
-      variant={variant ?? action.variant ?? 'secondary'}
-      size={size}
-      {...(compact || !action.icon ? {} : { icon: action.icon })}
-      onClick={action.onClick}
-      disabled={action.disabled ?? false}
-      {...(action.unavailableReason !== undefined
-        ? { unavailableReason: action.unavailableReason }
-        : {})}
-      loading={action.loading ?? false}
-      {...(action.title ? { title: action.title } : {})}
-    >
-      {action.label}
-    </Button>
-  </span>
-);
+/** The strip's one descriptor-to-button renderer; see `ActionBarAction`. */
+const Action = ActionBarAction;
 
 /**
  * One row's hidden measurement probe. Never measure inside the real row:
@@ -281,10 +234,31 @@ const ActionBar: React.FC<ActionBarProps> = ({
   tierOpen,
   defaultTierOpen = false,
   onTierOpenChange,
+  selectionBar,
   className = '',
   testId,
 }) => {
   const tierId = useId();
+  const selectionTierId = useId();
+  const pageLayerRef = useRef<HTMLDivElement>(null);
+  const selectionLayerRef = useRef<HTMLDivElement>(null);
+  const selecting = selectionBar?.active ?? false;
+  const [selectionTierOpen, setSelectionTierOpen] = useState(false);
+  /*
+    The count and note the bar shows, held at their last values while it leaves:
+    the fade is of the bar the reader was looking at, not of "0 selected".
+    Derived during render, not in an effect.
+  */
+  const [held, setHeld] = useState({ count: selectionBar?.count ?? 0, note: selectionBar?.note });
+  if (
+    selecting &&
+    selectionBar &&
+    (held.count !== selectionBar.count || held.note !== selectionBar.note)
+  ) {
+    setHeld({ count: selectionBar.count, note: selectionBar.note });
+  }
+  // The bar's tier closes when the bar leaves, so it never reopens on a later tick.
+  if (!selecting && selectionTierOpen) setSelectionTierOpen(false);
   const bandRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
@@ -301,7 +275,27 @@ const ActionBar: React.FC<ActionBarProps> = ({
   const registerAnchorRef = useRef<HTMLElement | null>(null);
 
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultTierOpen);
-  const open = tierOpen ?? uncontrolledOpen;
+  // The page's tier is closed while the selection bar shows: its verbs act on the
+  // page, and the reader is now acting on the ticked rows.
+  const open = (tierOpen ?? uncontrolledOpen) && !selecting;
+
+  /*
+    Focus never stays on a control that just went `inert`. Whichever layer is
+    leaving, if it (or its tier) held focus, the first control of the arriving
+    layer takes it. Layout effect: before paint, so no frame shows focus lost.
+  */
+  const wasSelecting = useRef(selecting);
+  useLayoutEffect(() => {
+    if (wasSelecting.current === selecting) return;
+    wasSelecting.current = selecting;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return;
+    const leaving = selecting ? pageLayerRef.current : selectionLayerRef.current;
+    const leavingTier = document.getElementById(selecting ? tierId : selectionTierId);
+    if (!leaving?.contains(active) && !leavingTier?.contains(active)) return;
+    const arriving = selecting ? selectionLayerRef.current : pageLayerRef.current;
+    arriving?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
+  }, [selecting, tierId, selectionTierId]);
 
   const toggle = useCallback(() => {
     const next = !open;
@@ -368,8 +362,48 @@ const ActionBar: React.FC<ActionBarProps> = ({
     nothing — an empty row is not a row, in the same sense a fact that has not
     loaded is not `0`. The rows below take the top padding back when it goes.
   */
-  const hasActionRow = inBarActions.length > 0 || hasTier;
+  const hasActionRow = inBarActions.length > 0 || hasTier || selectionBar !== undefined;
   const topPadding = hasActionRow ? '' : 'pt-3';
+
+  const pageRowContent = (
+    <>
+      {inBarActions.map((action) => (
+        <Action key={action.id} action={action} compact={compact} />
+      ))}
+
+      {hasTier && (
+        // A callback ref, because `Button` does not forward one; the button is
+        // attached by the time this runs, so the query needs no effect.
+        <span
+          ref={(node) => {
+            clusterRef.current = node;
+            moreRef.current = node?.querySelector('button') ?? null;
+          }}
+          /* `ms-auto` parks separator and control together at the trailing
+           edge; the separator is inside this span so the margin cannot leave
+           it behind. */
+          className="ms-auto inline-flex items-center"
+        >
+          <span aria-hidden="true" className="mx-1 w-px self-stretch bg-neutral-200" />
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="chevron-down"
+            iconPosition="right"
+            onClick={toggle}
+            expanded={open}
+            controls={tierId}
+            title={open ? 'Hide more actions' : 'Show more actions'}
+            // Rotated, never swapped: a glyph or label that changes with state
+            // changes the cluster width the fit arithmetic assumes is constant.
+            className="[&_svg]:transition-transform [&_svg]:duration-(--dur-quick) aria-expanded:[&_svg]:rotate-180"
+          >
+            More
+          </Button>
+        </span>
+      )}
+    </>
+  );
 
   const band = (
     <div
@@ -393,45 +427,43 @@ const ActionBar: React.FC<ActionBarProps> = ({
     >
       {/* The padding lives here, not on the band, so the tier can draw its
           separator edge to edge. */}
-      {hasActionRow && (
-        <div ref={rowRef} className="flex flex-wrap items-center gap-2 p-3">
-          {inBarActions.map((action) => (
-            <Action key={action.id} action={action} compact={compact} />
-          ))}
-
-          {hasTier && (
-            // A callback ref, because `Button` does not forward one; the button is
-            // attached by the time this runs, so the query needs no effect.
-            <span
+      {hasActionRow &&
+        (selectionBar ? (
+          /*
+            One grid cell, two rows: the page's verbs and the selection bar,
+            crossfading in place (`.bar-swap` in `tailwind.css`). The padding is
+            on the cell, so the fit pass reads the same budget it always did.
+          */
+          <div className="bar-swap p-3" data-selecting={selecting}>
+            <div
               ref={(node) => {
-                clusterRef.current = node;
-                moreRef.current = node?.querySelector('button') ?? null;
+                rowRef.current = node;
+                pageLayerRef.current = node;
               }}
-              /* `ms-auto` parks separator and control together at the trailing
-               edge; the separator is inside this span so the margin cannot leave
-               it behind. */
-              className="ms-auto inline-flex items-center"
+              data-off={selecting}
+              inert={selecting || undefined}
+              aria-hidden={selecting || undefined}
+              className="bar-layer bar-layer-page flex flex-wrap items-center gap-2"
             >
-              <span aria-hidden="true" className="mx-1 w-px self-stretch bg-neutral-200" />
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="chevron-down"
-                iconPosition="right"
-                onClick={toggle}
-                expanded={open}
-                controls={tierId}
-                title={open ? 'Hide more actions' : 'Show more actions'}
-                // Rotated, never swapped: a glyph or label that changes with state
-                // changes the cluster width the fit arithmetic assumes is constant.
-                className="[&_svg]:transition-transform [&_svg]:duration-(--dur-quick) aria-expanded:[&_svg]:rotate-180"
-              >
-                More
-              </Button>
-            </span>
-          )}
-        </div>
-      )}
+              {pageRowContent}
+            </div>
+            <SelectionBarLayer
+              bar={selectionBar}
+              shownCount={held.count}
+              shownNote={held.note}
+              tierId={selectionTierId}
+              tierOpen={selectionTierOpen}
+              onToggleTier={() => setSelectionTierOpen((was) => !was)}
+              hasTier={selectionTierHasContent(selectionBar)}
+              hasNarrowTierOnly={selectionTierHasNarrowContent(selectionBar)}
+              layerRef={selectionLayerRef}
+            />
+          </div>
+        ) : (
+          <div ref={rowRef} className="flex flex-wrap items-center gap-2 p-3">
+            {pageRowContent}
+          </div>
+        ))}
 
       {subRow !== undefined && (
         /* Same padding as the row above and no rule between them: a hairline
@@ -512,6 +544,10 @@ const ActionBar: React.FC<ActionBarProps> = ({
           </div>
         </div>
       </div>
+
+      {selectionBar && (
+        <SelectionBarTier bar={selectionBar} tierId={selectionTierId} open={selectionTierOpen} />
+      )}
 
       {measuring && <MeasureProbe actions={ordered} cluster probeRef={probeRef} />}
       {/* Unconditional on `register`: without one, the second fit pass still needs

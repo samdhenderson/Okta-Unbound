@@ -42,37 +42,25 @@ const render = (ui: ReactElement, options?: Parameters<typeof rtlRender>[1]) =>
   });
 
 // Child test doubles — the feature children are separately-owned units, stubbed so
-// the props GroupsTab brokers are observable (identity stability, the always-mounted
-// modals, the shared member-cache Map).
+// the props GroupsTab brokers are observable (the comparison rung, the shared
+// member-cache Map).
 const captured = vi.hoisted(() => ({
   props: {} as Record<string, any>,
 }));
 
-vi.mock('./groups/GroupExportModal', () => ({
+// The comparison is a pushed rung now (ADR-0024), not a modal; the mock captures the
+// same props the modal received (`groups`, `compareGroups`, `memberCache`).
+vi.mock('./groups/compare/GroupComparisonView', () => ({
   default: (props: any) => {
-    captured.props.GroupExportModal = props;
-    return (
-      <div data-testid="export-modal" data-open={String(props.isOpen)}>
-        {props.groups.map((g: any) => (
-          <span key={g.id} data-testid="export-modal-group">
-            {g.name}
-          </span>
-        ))}
-      </div>
-    );
-  },
-}));
-
-vi.mock('./groups/GroupComparisonModal', () => ({
-  default: (props: any) => {
-    captured.props.GroupComparisonModal = props;
-    return <div data-testid="comparison-modal" data-open={String(props.isOpen)} />;
+    captured.props.GroupComparisonView = props;
+    return <div data-testid="comparison-rung" />;
   },
 }));
 
 vi.mock('../../shared/undoManager', () => ({
   logAction: vi.fn(),
   logBulkRemoveAction: vi.fn(),
+  logFailedMembershipRun: vi.fn(),
   logBulkAddAction: vi.fn(),
 }));
 
@@ -733,20 +721,24 @@ describe('live search: error paths', () => {
     expect(document.querySelector('.animate-spin')).toBeNull();
   });
 
-  it('on response.success === false: banners response.error and clears results', async () => {
+  // Retargeted (Recovery PR): the banner states the reason code, never Okta's text.
+  it('on response.success === false: banners the reason, never response.error, and clears results', async () => {
     useDebounceTimers();
-    routeSearch(() => ({ success: false, error: 'Okta said no' }));
+    routeSearch(() => ({ success: false, status: 400, error: 'Okta said no' }));
 
     render(<GroupsTab targetTabId={1} />);
     typeInto(liveInput(), 'eng');
     await advance(300);
 
-    expect(screen.getByText('Okta said no')).toBeInTheDocument();
+    expect(screen.getByText('The group search did not finish.')).toBeInTheDocument();
+    expect(screen.getByText('Okta refused the request (400).')).toBeInTheDocument();
+    expect(screen.queryByText('Okta said no')).not.toBeInTheDocument();
     expect(renderedGroupNames()).toEqual([]);
     expect(document.querySelector('.animate-spin')).toBeNull();
   });
 
-  it('when the scheduler request rejects: banners the rejection message and clears results', async () => {
+  // Retargeted (Recovery PR): the rejection's message is never rendered.
+  it('when the scheduler request rejects: banners the failure, never its message, and clears results', async () => {
     useDebounceTimers();
     routeSearch(() => {
       throw new Error('Receiving end does not exist');
@@ -761,21 +753,25 @@ describe('live search: error paths', () => {
     await advance(250);
     await advance(500);
 
-    expect(screen.getByText('Receiving end does not exist')).toBeInTheDocument();
+    expect(screen.getByText('The group search did not finish.')).toBeInTheDocument();
+    expect(screen.queryByText('Receiving end does not exist')).not.toBeInTheDocument();
+    // No status reached the tab, so a retry is offered: the read may succeed next time.
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(renderedGroupNames()).toEqual([]);
     expect(document.querySelector('.animate-spin')).toBeNull();
   });
 
   it('the error banner is dismissible', async () => {
     useDebounceTimers();
-    routeSearch(() => ({ success: false, error: 'Okta said no' }));
+    routeSearch(() => ({ success: false, status: 503, error: 'Okta said no' }));
 
     render(<GroupsTab targetTabId={1} />);
     typeInto(liveInput(), 'eng');
     await advance(300);
+    expect(screen.getByText('The group search did not finish.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /dismiss/i }));
 
-    expect(screen.queryByText('Okta said no')).not.toBeInTheDocument();
+    expect(screen.queryByText('The group search did not finish.')).not.toBeInTheDocument();
   });
 
   // SURPRISE (pinned as-is): there is no request-id / stale-response guard, so the
@@ -865,8 +861,8 @@ describe('loadAllGroups', () => {
     expect(screen.getByRole('button', { name: 'Refresh the groups list' })).toBeInTheDocument();
 
     // Every raw group was mapped to a summary: each row renders its type badge.
-    expect(screen.getByText('OKTA')).toBeInTheDocument();
-    expect(screen.getByText('APP')).toBeInTheDocument();
+    expect(screen.getByText('Okta')).toBeInTheDocument();
+    expect(screen.getByText('App')).toBeInTheDocument();
 
     // Push mappings applied to g1 and the app label resolved for the APP_GROUP.
     expect(screen.getByText('Slack')).toBeInTheDocument();
@@ -947,7 +943,8 @@ describe('loadAllGroups', () => {
     expect(idbTables.get('syncMeta')!.get(`${ORIGIN}::groups`).complete).toBe(false);
   });
 
-  it('on getAllGroups failure: banners the message, stops loading, writes no cache', async () => {
+  // Retargeted (Recovery PR): the banner names the failed load, never Okta's text.
+  it('on getAllGroups failure: banners the failed load, stops loading, writes no cache', async () => {
     const uev = userEvent.setup();
     routeSiblingCollections();
     route(GROUPS_WALK_RE, () => ({
@@ -958,7 +955,8 @@ describe('loadAllGroups', () => {
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
     await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
 
-    await waitFor(() => expect(screen.getByText('Failed to fetch groups')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('The groups did not load.')).toBeInTheDocument());
+    expect(screen.queryByText('Failed to fetch groups')).not.toBeInTheDocument();
     // Nothing durable was written, read off the store the panel loads from.
     expect(idbTables.get('groups')?.size ?? 0).toBe(0);
     // Still in live mode; the button is enabled again.
@@ -995,7 +993,7 @@ describe('loadAllGroups', () => {
     await waitFor(() => expect(renderedGroupNames()).toEqual(['Slack Users']));
     expect(screen.queryByText('push mapping exploded')).not.toBeInTheDocument();
     // The single row still rendered fully — its type badge is present.
-    expect(screen.getAllByText('APP')).toHaveLength(1);
+    expect(screen.getAllByText('App')).toHaveLength(1);
     // The groups walk's rows are durable regardless of the fan-out's verdict.
     expect(idbTables.get('groups')!.size).toBe(1);
     // And the failed fan-out is not recorded as a complete one, so it retries
@@ -1153,7 +1151,7 @@ describe('activation top-up', () => {
       await act(async () => {});
 
       await uev.click(screen.getByRole('button', { name: /Refresh/ }));
-      expect(await screen.findByText('Refresh failed')).toBeInTheDocument();
+      expect(await screen.findByText('The groups did not load.')).toBeInTheDocument();
     });
 
     it('leaves a banner the user is reading untouched', async () => {
@@ -1163,7 +1161,7 @@ describe('activation top-up', () => {
       renderWithRefresh();
       await act(async () => {});
       await uev.click(screen.getByRole('button', { name: /Refresh/ }));
-      expect(await screen.findByText('Refresh failed')).toBeInTheDocument();
+      expect(await screen.findByText('The groups did not load.')).toBeInTheDocument();
 
       // The snapshot ages past the interval and the background says so: the
       // re-read lands a stale walk mark, and the top-up runs — and fails.
@@ -1177,7 +1175,7 @@ describe('activation top-up', () => {
       expect(syncRequests()[1]).toMatchObject({ force: false });
       await act(async () => {});
 
-      expect(screen.getByText('Refresh failed')).toBeInTheDocument();
+      expect(screen.getByText('The groups did not load.')).toBeInTheDocument();
       expect(screen.queryByText('Top-up failed')).not.toBeInTheDocument();
     });
   });
@@ -1308,7 +1306,7 @@ describe('filter pipeline (cached mode)', () => {
     await uev.click(section('Push Status').getByRole('button', { name: 'Pushed' }));
     expect(renderedGroupNames()).toEqual(['Pushed']);
 
-    await uev.click(section('Push Status').getByRole('button', { name: 'Not Pushed' }));
+    await uev.click(section('Push Status').getByRole('button', { name: 'Not pushed' }));
     expect(renderedGroupNames().sort()).toEqual(['EmptyMappings', 'NotPushed']);
   });
 
@@ -1418,11 +1416,11 @@ describe('filter pipeline (cached mode)', () => {
     await uev.click(section('Group Size').getByRole('button', { name: 'Empty' }));
     expect(renderedGroupNames()).toEqual(['AppEmpty']);
 
-    const chip = screen.getByText('Size: empty').closest('span') as HTMLElement;
+    const chip = screen.getByText('Size: Empty').closest('span') as HTMLElement;
     await uev.click(within(chip).getByRole('button'));
 
     expect(renderedGroupNames().sort()).toEqual(['AppBig', 'AppEmpty']);
-    expect(screen.getByText('Type: APP GROUP')).toBeInTheDocument();
+    expect(screen.getByText('Type: App')).toBeInTheDocument();
   });
 });
 
@@ -1540,33 +1538,38 @@ describe('selection', () => {
 
   it('survives filtering: the bar counts selected-vs-filtered and hidden picks stay selected', async () => {
     const uev = userEvent.setup();
-    await renderCached(fixtures);
+    const onNavigateToExport = vi.fn();
+    await renderCached(fixtures, { onNavigateToExport });
 
     for (const name of ['AppOne', 'OktaOne', 'OktaTwo']) {
       await uev.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
     }
-    // `Select all` stays visible — disabled — once everything is taken, so it
+    // `Select all shown` stays visible — disabled — once everything is taken, so it
     // keeps position one. Both numbers live on the list's own count line, which
     // is the rung's only statement of either.
-    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select all shown' })).toBeInTheDocument();
     expect(countLine()).toHaveTextContent('Showing 3 of 3 · 3 selected');
 
     await uev.click(screen.getByRole('button', { name: /^Filters/ }));
     await uev.click(section('Group Type').getByRole('button', { name: 'App' }));
 
     expect(renderedGroupNames()).toEqual(['AppOne']);
-    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select all shown' })).toBeInTheDocument();
     // The hidden picks stay selected: one row on screen, three still ticked.
     expect(countLine()).toHaveTextContent('Showing 1 of 1 · 3 selected');
 
-    // Export uses `groups`, not `filteredGroups` — all three, including the hidden ones.
+    // Retargeted from the export modal's group list: Export now opens the Export
+    // tab on Selected Groups, which reads the basket — all three, including the
+    // two the filter hides — rather than a list this tab snapshots.
     await uev.click(screen.getByRole('button', { name: 'Export' }));
+    expect(onNavigateToExport).toHaveBeenCalledWith({ descriptorId: 'groups-selected' });
     expect(
-      screen
-        .getAllByTestId('export-modal-group')
-        .map((n) => n.textContent)
+      selectionStore
+        .getSnapshot()
+        .picked.filter((p) => p.kind === 'group')
+        .map((p) => p.id)
         .sort(),
-    ).toEqual(['AppOne', 'OktaOne', 'OktaTwo']);
+    ).toEqual(['a', 'b', 'c']);
   });
 
   it('survives a reload of the group list', async () => {
@@ -1605,28 +1608,28 @@ describe('selection', () => {
     expect(screen.getByRole('checkbox', { name: 'Select AppOne' })).toBeChecked();
   });
 
-  it('Select all selects only the filtered groups; Deselect clears everything', async () => {
+  it('Select all shown adds only the filtered groups; Deselect shown unticks the shown', async () => {
     const uev = userEvent.setup();
     await renderCached(fixtures);
     await uev.click(screen.getByRole('button', { name: /^Filters/ }));
     await uev.click(section('Group Type').getByRole('button', { name: 'Okta' }));
 
-    await uev.click(screen.getByRole('button', { name: 'Select all' }));
+    await uev.click(screen.getByRole('button', { name: 'Select all shown' }));
     expect(countLine()).toHaveTextContent('Showing 2 of 2 · 2 selected');
 
     await uev.click(section('Group Type').getByRole('button', { name: 'All' }));
-    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select all shown' })).toBeInTheDocument();
     expect(countLine()).toHaveTextContent('Showing 3 of 3 · 2 selected');
     expect(screen.getByRole('checkbox', { name: 'Select AppOne' })).not.toBeChecked();
 
-    await uev.click(screen.getByRole('button', { name: 'Deselect all' }));
+    await uev.click(screen.getByRole('button', { name: 'Deselect shown' }));
     // The `· N selected` clause drops off; the line itself stays, so nothing
     // below the band moves as the selection empties.
     expect(screen.queryByText(/selected/)).not.toBeInTheDocument();
     // Exact, not a substring: the point is that the clause is *gone*, and
     // `toHaveTextContent('Showing 3 of 3')` would still pass with one appended.
     expect(countLine().textContent).toBe('Showing 3 of 3');
-    expect(screen.getByRole('button', { name: 'Select all' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Select all shown' })).toBeEnabled();
   });
 
   // The `Bulk actions only above 0` half lost its subject with the bulk panel; the
@@ -1647,83 +1650,55 @@ describe('selection', () => {
   });
 });
 
-describe('Export list CSV', () => {
-  let revokeObjectURL: ReturnType<typeof vi.fn>;
-  let clickSpy: ReturnType<typeof vi.spyOn>;
-  let blobs: Array<{ text: string; type: string | undefined }>;
-  const RealBlob = globalThis.Blob;
-
-  beforeEach(() => {
-    blobs = [];
-    // jsdom's Blob has no .text(); capture the constructor args instead.
-    globalThis.Blob = class extends RealBlob {
-      constructor(parts: any[], options?: BlobPropertyBag) {
-        super(parts, options);
-        blobs.push({ text: parts.join(''), type: options?.type });
-      }
-    } as any;
-    revokeObjectURL = vi.fn();
-    (globalThis.URL as any).createObjectURL = vi.fn(() => 'blob:mock-url');
-    (globalThis.URL as any).revokeObjectURL = revokeObjectURL;
-    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    globalThis.Blob = RealBlob;
-    clickSpy.mockRestore();
-  });
-
-  it('emits an unconditionally-quoted CSV of the filtered list with the expected header', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-07-14T12:00:00.000Z'));
+/*
+  Retargeted from "Export list CSV". The list no longer writes a file in place: it
+  forwards its filtered ids, in the order shown, to the Export tab's Groups export
+  (ADR-0024's single export path). The cell format those cases pinned — blank for an
+  unread count, quote doubling, commas and newlines inside a field, the formula
+  guard — is pinned on that descriptor's catalog in export/descriptors/groups.test;
+  the id scope in hooks/useExportTab.idScope.test; the filename in
+  useOktaApi/exportEngine.test. The old file's "Pushed (N)" cell is the catalog's
+  push-mapping count column.
+*/
+describe('Export list', () => {
+  it('forwards the filtered list, in its current sort, to the Export tab', async () => {
     const uev = userEvent.setup();
-    await renderCached([
-      cachedGroup({
-        id: 'a',
-        name: 'Say "hi"',
-        description: 'has, comma',
-        type: 'OKTA_GROUP',
-        memberCount: 7,
-        pushMappings: [{ mappingId: 'm', appId: 'app1', appName: 'Slack', status: 'ACTIVE' }],
-      }),
-      cachedGroup({
-        id: 'b',
-        name: 'Plain',
-        description: undefined,
-        memberCount: 0,
-      }),
-    ]);
+    const onNavigateToExport = vi.fn();
+    await renderCached(
+      [
+        cachedGroup({ id: 'a', name: 'Say "hi"', type: 'OKTA_GROUP' }),
+        cachedGroup({ id: 'b', name: 'Plain', type: 'OKTA_GROUP' }),
+      ],
+      { onNavigateToExport },
+    );
 
     await uev.click(screen.getByRole('button', { name: 'Export list' }));
 
-    expect(blobs).toHaveLength(1);
-    expect(blobs[0].type).toBe('text/csv');
-    // Rows follow filteredGroups, i.e. the CURRENT sort (name ascending by default),
-    // not the underlying cache order.
-    expect(blobs[0].text.split('\n')).toEqual([
-      '"ID","Name","Description","Type","Member Count","Push Status"',
-      '"b","Plain","","OKTA_GROUP","0","Not Pushed"',
-      '"a","Say ""hi""","has, comma","OKTA_GROUP","7","Pushed (1)"',
-    ]);
-
-    const anchor = clickSpy.mock.instances[0] as HTMLAnchorElement;
-    expect(anchor.download).toBe('okta_groups_2026-07-14.csv');
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
-    vi.useRealTimers();
+    // Name ascending by default, not the underlying cache order.
+    expect(onNavigateToExport).toHaveBeenCalledWith({
+      descriptorId: 'groups',
+      ids: ['b', 'a'],
+      idsFrom: 'the Groups list',
+    });
   });
 
   it('exports the filtered subset, not the whole cache, and disables at zero rows', async () => {
     const uev = userEvent.setup();
-    await renderCached([
-      cachedGroup({ id: 'a', name: 'AppOne', type: 'APP_GROUP' }),
-      cachedGroup({ id: 'b', name: 'OktaOne', type: 'OKTA_GROUP' }),
-    ]);
+    const onNavigateToExport = vi.fn();
+    await renderCached(
+      [
+        cachedGroup({ id: 'a', name: 'AppOne', type: 'APP_GROUP' }),
+        cachedGroup({ id: 'b', name: 'OktaOne', type: 'OKTA_GROUP' }),
+      ],
+      { onNavigateToExport },
+    );
     await uev.click(screen.getByRole('button', { name: /^Filters/ }));
     await uev.click(section('Group Type').getByRole('button', { name: 'App' }));
 
     await uev.click(screen.getByRole('button', { name: 'Export list' }));
-    expect(blobs[0].text).toContain('"AppOne"');
-    expect(blobs[0].text).not.toContain('"OktaOne"');
+    expect(onNavigateToExport).toHaveBeenLastCalledWith(
+      expect.objectContaining({ descriptorId: 'groups', ids: ['a'] }),
+    );
 
     await uev.click(section('Group Type').getByRole('button', { name: 'Built-in' }));
     expect(screen.getByRole('button', { name: 'Export list' })).toHaveAttribute(
@@ -1731,91 +1706,43 @@ describe('Export list CSV', () => {
       'true',
     );
   });
+
+  it('omits both exports when the tab has no Export route', async () => {
+    const uev = userEvent.setup();
+    await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
+    await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
+
+    expect(screen.queryByRole('button', { name: 'Export list' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
+  });
 });
 
 describe('prop brokering', () => {
-  it('keeps both modals mounted with isOpen=false on first render', async () => {
+  // The export modal's "mounted closed" half went with the modal (ADR-0024).
+  it('pushes no comparison on first render', async () => {
     await renderCached([cachedGroup()]);
-    expect(screen.getByTestId('export-modal')).toHaveAttribute('data-open', 'false');
-    expect(screen.getByTestId('comparison-modal')).toHaveAttribute('data-open', 'false');
+    // Retargeted: the comparison was a modal mounted closed; it is now a rung that
+    // exists only once pushed.
+    expect(screen.queryByTestId('comparison-rung')).not.toBeInTheDocument();
   });
 
-  it('keeps onFetchMembers and onToggleSelect Object.is-stable across re-renders', async () => {
-    const uev = userEvent.setup();
-    const { rerender } = await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
-    const fetchMembers = captured.props.GroupExportModal.onFetchMembers;
-
-    // Churn a genuinely inert prop rather than `oktaOrigin`, which the earlier
-    // version varied. The snapshot is scoped by origin, so changing it
-    // now means changing org — which correctly blanks the list, and would make
-    // this assert identity stability across a list that no longer has Alpha in it.
-    for (let i = 0; i < 3; i++) {
-      rerender(
-        <GroupsTab
-          targetTabId={1}
-          oktaOrigin={ORIGIN}
-          onNavigateToRule={() => {
-            void i;
-          }}
-        />,
-      );
-    }
-    // A state change that re-renders the whole tab, too.
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
-
-    expect(Object.is(captured.props.GroupExportModal.onFetchMembers, fetchMembers)).toBe(true);
-  });
-
-  // The apiRef is assigned during render precisely so callbacks memoized on []
-  // still see the CURRENT targetTabId rather than a one-commit-stale one.
-  it('onFetchMembers uses the current targetTabId even though it is memoized on []', async () => {
-    route(/^\/api\/v1\/groups\/g1\/users\?limit=200&expand=group-rules$/, () => ({
-      success: true,
-      headers: {},
-      data: [user('u1')],
-    }));
-    const { rerender } = render(<GroupsTab targetTabId={null} />);
-    const fetchMembers = captured.props.GroupExportModal.onFetchMembers;
-
-    rerender(<GroupsTab targetTabId={5} />);
-    expect(Object.is(captured.props.GroupExportModal.onFetchMembers, fetchMembers)).toBe(true);
-
-    await act(async () => {
-      await captured.props.GroupExportModal.onFetchMembers('g1');
-    });
-
-    expect(runtimeSendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        endpoint: '/api/v1/groups/g1/users?limit=200&expand=group-rules',
-        tabId: 5,
-      }),
-    );
-  });
-
-  it('freezes the export modal group list at click time', async () => {
-    const uev = userEvent.setup();
-    await renderCached([
-      cachedGroup({ id: 'a', name: 'Alpha' }),
-      cachedGroup({ id: 'b', name: 'Beta' }),
-      cachedGroup({ id: 'c', name: 'Gamma' }),
-    ]);
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Beta' }));
-    await uev.click(screen.getByRole('button', { name: 'Export' }));
-
-    expect(screen.getAllByTestId('export-modal-group')).toHaveLength(2);
-
-    // Change the selection WITHOUT closing the modal.
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Gamma' }));
-
-    expect(screen.getByTestId('export-modal')).toHaveAttribute('data-open', 'true');
-    expect(screen.getAllByTestId('export-modal-group').map((n) => n.textContent)).toEqual([
-      'Alpha',
-      'Beta',
-    ]);
-  });
-
-  it('feeds the comparison modal the LIVE selection (unlike export)', async () => {
+  /*
+    Removed with GroupExportModal, their only route to the callback:
+    - "keeps onFetchMembers … Object.is-stable" and "onFetchMembers uses the current
+      targetTabId" — both now pinned on the hook that owns the callback,
+      hooks/useGroupMembersCache.test ("a fetchMembers captured before a re-render
+      still calls the current api").
+    - "freezes the export modal group list at click time" — there is no list to
+      freeze: Export forwards only a descriptor id, and the Export tab reads the
+      basket ("survives filtering" above).
+  */
+  /*
+    Retargeted from "feeds the comparison modal the LIVE selection": the modal sat over
+    the list, so unticking a row behind it changed what it compared. The rung replaces
+    the list on screen, so it compares the groups ticked at the press, names them in
+    the header, and Back returns to the list with both ticks intact.
+  */
+  it('pushes the comparison rung with the groups ticked at the press', async () => {
     const uev = userEvent.setup();
     await renderCached([
       cachedGroup({ id: 'a', name: 'Alpha' }),
@@ -1824,38 +1751,21 @@ describe('prop brokering', () => {
     await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
     await uev.click(screen.getByRole('checkbox', { name: 'Select Beta' }));
     await uev.click(screen.getByRole('button', { name: /^Compare/ }));
-    expect(captured.props.GroupComparisonModal.groups).toHaveLength(2);
 
-    await uev.click(screen.getByRole('checkbox', { name: 'Select Beta' }));
-
-    expect(screen.getByTestId('comparison-modal')).toHaveAttribute('data-open', 'true');
-    expect(captured.props.GroupComparisonModal.groups.map((g: any) => g.name)).toEqual(['Alpha']);
+    expect(screen.getByTestId('comparison-rung')).toBeInTheDocument();
+    expect(captured.props.GroupComparisonView.groups.map((g: any) => g.name)).toEqual([
+      'Alpha',
+      'Beta',
+    ]);
+    expect(screen.getByText('2 groups: Alpha, Beta')).toBeInTheDocument();
+    // Back, and the ticks it returns to, are pinned in GroupsTab.navigation.test.
   });
 });
 
 describe('groupMembersCache', () => {
-  it('onFetchMembers populates the cache immutably, and the new Map reaches the comparison modal', async () => {
-    route(/^\/api\/v1\/groups\/a\/users\?limit=200&expand=group-rules$/, () => ({
-      success: true,
-      headers: {},
-      data: [user('u1')],
-    }));
-    await renderCached([cachedGroup({ id: 'a', name: 'Alpha' })]);
-    // The comparison modal is the one surface the Map still reaches, so the
-    // immutable replacement — a NEW Map, not a mutation of the old one — is
-    // observed there.
-    const before = captured.props.GroupComparisonModal.memberCache;
-    expect(before.size).toBe(0);
-
-    await act(async () => {
-      await captured.props.GroupExportModal.onFetchMembers('a');
-    });
-
-    const after = captured.props.GroupComparisonModal.memberCache;
-    expect(Object.is(after, before)).toBe(false);
-    expect([...after.keys()]).toEqual(['a']);
-    expect(after.get('a')).toHaveLength(1);
-  });
+  // "onFetchMembers populates the cache immutably" reached the callback through the
+  // export modal; the immutable replacement is pinned on the hook itself now
+  // (hooks/useGroupMembersCache.test, "replaces the Map on a fetch").
 
   // SURPRISE (pinned as-is): api.compareGroups writes straight into the state Map
   // (groupAnalysis.ts `memberCache?.set(...)`) with no setState. The caching works
@@ -1874,10 +1784,11 @@ describe('groupMembersCache', () => {
     ]);
     await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
     await uev.click(screen.getByRole('checkbox', { name: 'Select Beta' }));
-    const cacheBefore = captured.props.GroupComparisonModal.memberCache;
+    await uev.click(screen.getByRole('button', { name: /^Compare/ }));
+    const cacheBefore = captured.props.GroupComparisonView.memberCache;
 
     const runCompare = async () => {
-      const p = captured.props.GroupComparisonModal;
+      const p = captured.props.GroupComparisonView;
       await act(async () => {
         await p.compareGroups(
           p.groups.map((g: any) => ({ id: g.id, name: g.name })),
@@ -1894,10 +1805,10 @@ describe('groupMembersCache', () => {
     await runCompare();
     expect(memberFetches).toBe(2);
 
-    // Half 2: ...but React never learned about it — the modal is still handed the
-    // very same Map object, filled in behind React's back.
+    // Half 2: ...but React never learned about it — the rung is still handed the
+    // very same Map object, filled in behind React’s back.
     expect(cacheBefore.size).toBe(2);
-    expect(Object.is(captured.props.GroupComparisonModal.memberCache, cacheBefore)).toBe(true);
+    expect(Object.is(captured.props.GroupComparisonView.memberCache, cacheBefore)).toBe(true);
   });
 });
 

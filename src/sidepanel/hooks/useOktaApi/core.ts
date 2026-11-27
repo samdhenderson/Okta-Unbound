@@ -15,6 +15,7 @@ import type { PlanEstimate, PlanLegInput } from '@/shared/scheduler/plan';
 import { fanOutEstimate } from '@/shared/scheduler/planEstimate';
 import type { OperationPlanUpdate } from '@/shared/types';
 import { createLogger } from '@/shared/utils/logger';
+import { NotConnectedError } from '@/shared/scheduler/requestResult';
 import { currentUserSchema } from '@/shared/schemas/okta';
 import {
   getCachedCurrentUser,
@@ -110,6 +111,12 @@ export interface RunOperationOptions<T> {
     endpoint: string;
     method?: string;
     requestsPerItem?: number;
+    /**
+     * Hold the fan-out to at most this many requests per rolling minute in the
+     * endpoint's bucket (`PlanLegInput.maxPerMinute`) — for an operation that
+     * would otherwise spend most of a low org-wide budget.
+     */
+    maxPerMinute?: number;
   };
 }
 
@@ -222,7 +229,7 @@ export function createCoreApi(
    */
   const sendMessage = async <T = unknown>(message: MessageRequest): Promise<MessageResponse<T>> => {
     if (!targetTabId) {
-      throw new Error('No target tab ID - not connected to Okta page');
+      throw new NotConnectedError();
     }
 
     log.debug('Sending message', { action: message.action });
@@ -248,7 +255,7 @@ export function createCoreApi(
     const { method = 'GET', body, priority = 'normal', reason, planId, logQuery } = options;
 
     if (!targetTabId) {
-      throw new Error('No target tab ID - not connected to Okta page');
+      throw new NotConnectedError();
     }
 
     log.debug('Scheduling API request via background', {
@@ -405,6 +412,7 @@ export function createCoreApi(
             endpoint: plan.endpoint,
             method: plan.method,
             estimate: fanOutEstimate(items.length, plan.requestsPerItem),
+            maxPerMinute: plan.maxPerMinute,
           },
         ],
         (handle) => drive(handle.planId),

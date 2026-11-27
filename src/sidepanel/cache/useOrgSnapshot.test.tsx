@@ -217,3 +217,40 @@ describe('useOrgSnapshot shared reader', () => {
     expect(readSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('useOrgSnapshot sync failure', () => {
+  it('derives the reason from its own collection’s outcome status, never the message', async () => {
+    vi.mocked(chrome.runtime.sendMessage).mockResolvedValueOnce({
+      success: false,
+      error: 'errorSummary: You do not have permission',
+      outcomes: [
+        { collection: 'groups', status: 403 },
+        { collection: 'apps', status: 200 },
+      ],
+    } as never);
+    const { result } = renderHook(() => useOrgSnapshot<{ id: string }>('groups', ORIGIN, 1));
+
+    await act(async () => {
+      await result.current.sync(true);
+    });
+
+    expect(result.current.failure).toEqual({ code: 'forbidden' });
+  });
+
+  it('clears the reason when a later sync succeeds', async () => {
+    vi.mocked(chrome.runtime.sendMessage)
+      .mockResolvedValueOnce({ success: false, outcomes: [] } as never)
+      .mockResolvedValueOnce({ success: true, outcomes: [] } as never);
+    const { result } = renderHook(() => useOrgSnapshot<{ id: string }>('groups', ORIGIN, 1));
+
+    await act(async () => {
+      await result.current.sync();
+    });
+    expect(result.current.failure).toEqual({ code: 'unreported' });
+
+    await act(async () => {
+      await result.current.sync();
+    });
+    await waitFor(() => expect(result.current.failure).toBeNull());
+  });
+});

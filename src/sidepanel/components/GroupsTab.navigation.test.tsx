@@ -215,15 +215,10 @@ beforeEach(() => {
   });
 });
 
-// The row's expand affordance is an IconButton labelled "Expand <group>" (D-103);
-// scoped to the row, because two rows can share a display name.
-async function expandRow(uev: ReturnType<typeof userEvent.setup>, name: string) {
-  const row = screen.getByLabelText(`Select ${name}`).closest('[data-group-id]') as HTMLElement;
-  await uev.click(within(row).getByRole('button', { name: `Expand ${name}` }));
-}
-
+// Scoped to the row, because two rows can share a display name. Setup only: the row
+// used to be expanded first, and has no expansion any more
+// (ADR-0024). The drill is the row's one action.
 async function drillInto(uev: ReturnType<typeof userEvent.setup>, name: string) {
-  await expandRow(uev, name);
   const row = screen.getByLabelText(`Select ${name}`).closest('[data-group-id]') as HTMLElement;
   const trigger = within(row).getByRole('button', { name: 'View group details' });
   await uev.click(trigger);
@@ -276,6 +271,29 @@ describe('GroupsTab sub-navigation', () => {
     expect(screen.getByLabelText('Select Engineering')).toBeChecked();
     expect(screen.getByRole('button', { name: 'View group details' })).toBeInTheDocument();
     expect(screen.getByLabelText('Select Engineering').closest('div.hidden')).toBeNull();
+  });
+
+  it('pushes Compare as a rung named in the address, and pops back to the ticks', async () => {
+    const uev = userEvent.setup();
+    await renderCached([
+      cachedGroup({ id: 'a', name: 'Alpha' }),
+      cachedGroup({ id: 'b', name: 'Beta' }),
+    ]);
+    await uev.click(screen.getByRole('checkbox', { name: 'Select Alpha' }));
+    await uev.click(screen.getByRole('checkbox', { name: 'Select Beta' }));
+    await uev.click(screen.getByRole('button', { name: /^Compare/ }));
+
+    expect(screen.getByTestId('group-comparison-view')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Compare groups');
+    expect(address().getByText('Compare')).toHaveAttribute('aria-current', 'page');
+    // No dialog: the comparison is a rung in the page flow, not a modal.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await uev.click(address().getByRole('button', { name: 'Groups' }));
+
+    expect(screen.queryByTestId('group-comparison-view')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Alpha' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select Beta' })).toBeChecked();
   });
 
   it('keeps the filter query and its result set across a push/pop round trip', async () => {
@@ -441,6 +459,7 @@ describe('GroupsTab sub-navigation', () => {
     // Okta returns no activation status for an app-group assignment — priority only.
     expect(detail.getByText('Priority 2')).toBeInTheDocument();
     expect(detail.queryByText('ACTIVE')).not.toBeInTheDocument();
+    expect(detail.queryByText('Active')).not.toBeInTheDocument();
   });
 
   it("runs the analysis straight away when the push came from a row's analyze action", async () => {

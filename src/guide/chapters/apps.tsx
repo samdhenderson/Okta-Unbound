@@ -552,7 +552,7 @@ const AppsChapter: React.FC = () => {
     <ChapterPage id="apps" show={SHOW}>
       <Scene
         title="Inventory"
-        intro="An app is the thing people actually reach. The Apps tab lists every one in your org, live or not, and the Groups and Users tabs answer the question that matters: who can get in, and by which route. Search by label or app key, filter by status, and click a row to open it."
+        intro="An app is the thing people actually reach. The Apps tab lists every one in your org, live or not, and the Groups and Users tabs answer the question that matters: who can get in, and by which route. Search by label or app key, filter by status, and click a row to open the app's own page: Access, for which groups grant it and what fills them; Profiles, which scans for the people assigned it individually whose app profile a group could hold instead; and Activity, for who changed it in the last 90 days."
         legend={[
           {
             text: (
@@ -664,7 +664,7 @@ const AppsChapter: React.FC = () => {
             ),
           },
         ]}
-        outro="Open a row here and you get the group that grants the app, the same source line the Groups pane shows for that group, and a link to the app in Okta. The Apps tab does not have a detail page of its own yet, so the routes into an app are read from the group and the person."
+        outro="Open a row here and you get the group that grants the app, the same source line the Groups pane shows for that group, and a link to the app in Okta. The same routes, read from the app's side, are on its Access page in the Apps tab: every group that grants it, in priority order."
         minHeight={320}
       >
         <div className={`flex flex-col ${ROW_GAP.rung}`}>

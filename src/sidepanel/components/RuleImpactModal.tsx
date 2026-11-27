@@ -11,9 +11,17 @@
  * **Deactivating a rule removes nobody** (D-052): Okta keeps every existing
  * membership and merely stops applying the rule to new users, so the deactivate
  * headline is that these members stay put and become *unattributed*. Removal exists
- * only on delete, which this panel does not offer. The population itself carries a
- * stated limit: a manual add cannot always be told from a rule-placed membership,
- * which is what the closing footnote says.
+ * only on delete, which this panel does not offer.
+ *
+ * **What the population is, stated exactly.** The analysis reads every rule's
+ * target groups and exclusions, so what it can assert is that *no other active
+ * rule assigns these members to these groups*. It says that, rather than the
+ * looser "appear to be held by this rule alone"; and the footnote names the one
+ * thing Okta's listing does not report — whether a member was also added by hand.
+ *
+ * **A failed analysis blocks the deactivation.** The analysis exists to gate the
+ * write, so while it has failed the Deactivate control is absent — not disabled,
+ * because no handler can honestly run — and **Retry analysis** asks again.
  */
 import React, { useId, useState } from 'react';
 import Modal from './shared/Modal';
@@ -28,6 +36,8 @@ import type { RuleImpactSummary, TargetGroupImpact } from '../../shared/membersh
 import type { RuleImpactMode, RuleImpactStatus, RuleImpactProgress } from '../hooks/useRuleImpact';
 import { userDisplayName } from '../../shared/utils/userDisplay';
 import { pluralNoun } from '../../shared/utils/plural';
+import type { ReadFailure } from '../../shared/readFailure';
+import { readFailureText } from './shared/readFailureText';
 
 /** How many solely-held members to list per group before collapsing to a count. */
 const MAX_LISTED = 50;
@@ -43,14 +53,16 @@ interface RuleImpactModalProps {
   status: RuleImpactStatus;
   /** The captured summary once available. */
   summary: RuleImpactSummary | null;
-  /** Error message when `status === 'error'`. */
-  error: string | null;
+  /** Why the analysis failed, when `status === 'error'`: a code, never Okta's text. */
+  failure: ReadFailure | null;
   /** Load progress while capturing. */
   progress: RuleImpactProgress | null;
   /** Close/cancel the modal. */
   onClose: () => void;
   /** Commit the deactivation (only used in `deactivate` mode). */
   onConfirmDeactivate?: () => void;
+  /** Run the analysis again after it failed. Without it, no retry is offered. */
+  onRetry?: () => void;
   /** Jump to a target group in the Groups tab. */
   onNavigateToGroup?: (groupId: string) => void;
 }
@@ -180,10 +192,11 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
   mode,
   status,
   summary,
-  error,
+  failure,
   progress,
   onClose,
   onConfirmDeactivate,
+  onRetry,
   onNavigateToGroup,
 }) => {
   const isDeactivate = mode === 'deactivate';
@@ -194,7 +207,14 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
       <Button variant="secondary" onClick={onClose}>
         {isDeactivate ? 'Cancel' : 'Close'}
       </Button>
-      {isDeactivate && (
+      {status === 'error' && onRetry && (
+        <Button variant="primary" icon="refresh" onClick={onRetry}>
+          Retry analysis
+        </Button>
+      )}
+      {/* Withheld, not disabled, while the analysis has failed: the write it
+          gates cannot honestly be offered without it. */}
+      {isDeactivate && status !== 'error' && (
         <Button
           variant="danger"
           onClick={onConfirmDeactivate}
@@ -220,8 +240,8 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
           {isDeactivate ? 'Deactivating ' : 'Previewing '}
           <span className="font-semibold text-neutral-900">{ruleName}</span>
           {isDeactivate
-            ? ' stops it placing new members. Nobody is removed from a group — Okta keeps existing memberships. The members below are held by this rule alone, so they would stay put with no rule left to explain their membership. Reactivating the rule restores it.'
-            : ' — the members below appear to be held by this rule alone. Deactivating it removes nobody; they stay in the group, no longer explained by any rule. Only deleting the rule can remove them, and that choice is irreversible.'}
+            ? ' stops it placing new members. Nobody is removed from a group — Okta keeps existing memberships. No other active rule assigns the members below to these groups, so they would stay put with no rule left to explain their membership. Reactivating the rule restores it.'
+            : ' — no other active rule assigns the members below to these groups. Deactivating it removes nobody; they stay in the group, no longer explained by any rule. Only deleting the rule can remove them, and that choice is irreversible.'}
         </p>
 
         {status === 'loading' && (
@@ -240,9 +260,20 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
         )}
 
         {status === 'error' && (
-          <AlertMessage
-            message={{ text: error || 'Failed to analyze rule impact.', type: 'danger' }}
-          />
+          <div className="space-y-(--sp-inline)">
+            <AlertMessage
+              message={{
+                text: 'The impact analysis failed.',
+                ...(failure ? { detail: readFailureText(failure) } : {}),
+                type: 'danger',
+              }}
+            />
+            <p className="text-sm text-neutral-700">
+              {isDeactivate
+                ? 'The impact analysis failed, so deactivation is withheld until it completes and you can see who this rule alone holds.'
+                : 'Retry analysis reads the rule, its target groups and every other rule again.'}
+            </p>
+          </div>
         )}
 
         {status === 'done' && summary && (
@@ -296,8 +327,8 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
             )}
 
             <p className="text-xs text-neutral-400">
-              Attribution is inferred from rule targets and exclusions (the same attribution used
-              across the app); members added manually cannot always be distinguished.
+              Read from every rule’s target groups and exclusions — the attribution used across the
+              app. Okta does not report whether a listed member was also added by hand.
             </p>
           </>
         )}

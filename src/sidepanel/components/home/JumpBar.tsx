@@ -21,7 +21,7 @@
 import React, { useRef } from 'react';
 import { IconButton, Input, LoadingSpinner } from '../shared';
 import Icon from '../shared/Icon';
-import AlertMessage from '../shared/AlertMessage';
+import ReadFailureAlert from '../shared/ReadFailureAlert';
 import EmptyState from '../shared/EmptyState';
 import JumpResultRow from './JumpResultRow';
 import type { JumpResult, UseJumpResolverResult } from '../../hooks/useJumpResolver';
@@ -111,8 +111,13 @@ const JumpBar: React.FC<JumpBarProps> = ({
           : ''}
       </p>
 
-      {jump.error && (
-        <AlertMessage message={{ text: jump.error, type: 'danger' }} onDismiss={jump.clear} />
+      {jump.error && jump.failure && (
+        <ReadFailureAlert
+          subject={jump.error}
+          failure={jump.failure}
+          onRetry={jump.retry}
+          onDismiss={jump.clear}
+        />
       )}
 
       {showResults && (

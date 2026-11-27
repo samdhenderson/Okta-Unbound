@@ -44,7 +44,7 @@ const base = {
   memberCount: 2,
   members: null as OktaUser[] | null,
   status: 'idle' as const,
-  error: null,
+  failure: null,
   onAnalyze: () => {},
   // No breakdown/index: the source meter and its filter pills are absent, which
   // is the honest rendering for a roster nothing has classified. The cases below
@@ -62,7 +62,7 @@ const base = {
   onCancelRemove: () => {},
   onConfirmRemove: () => {},
   removeStatus: 'idle' as const,
-  removeError: null,
+  removeFailure: null,
 };
 
 // The roster is `MemberExplorer`, whose list constructs an IntersectionObserver
@@ -124,12 +124,13 @@ describe('GroupMembersSection', () => {
       <GroupMembersSection
         {...base}
         status="error"
-        error="Members could not be read"
+        failure={{ code: 'transport' }}
         onAnalyze={onAnalyze}
       />,
     );
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Members could not be read');
+    expect(screen.getByRole('alert')).toHaveTextContent('The members did not load.');
+    expect(screen.getByRole('alert')).toHaveTextContent('The request did not reach Okta.');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onAnalyze).toHaveBeenCalledTimes(1);
   });
@@ -245,7 +246,8 @@ describe('GroupMembersSection', () => {
         />,
       );
 
-      await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      // Retargeted: the confirm control is named for what it removes.
+      await userEvent.click(screen.getByRole('button', { name: 'Remove member' }));
       expect(onConfirmRemove).toHaveBeenCalledTimes(1);
     });
 
@@ -256,11 +258,12 @@ describe('GroupMembersSection', () => {
           status="done"
           members={members}
           removeTarget={members[0]}
-          removeError="Failed to remove member."
+          removeFailure={{ code: 'forbidden' }}
         />,
       );
 
-      expect(screen.getByRole('dialog')).toHaveTextContent('Failed to remove member.');
+      expect(screen.getByRole('dialog')).toHaveTextContent('Okta did not confirm the removal.');
+      expect(screen.getByRole('dialog')).toHaveTextContent('Your admin role does not allow this.');
     });
   });
 

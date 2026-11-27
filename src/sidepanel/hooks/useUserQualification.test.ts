@@ -75,7 +75,7 @@ const setup = (over: Partial<Parameters<typeof useUserQualification>[0]> = {}) =
   );
 
 describe('useUserQualification — verbs', () => {
-  it('omits Check rule until the inventory is available, and Check membership without a tab', () => {
+  it('omits Check rule until the inventory is available, and Check group without a tab', () => {
     const unresolved = setup({ rules: { status: 'unresolved' }, targetTabId: null });
     expect(unresolved.result.current.openRulePicker).toBeUndefined();
     expect(unresolved.result.current.openGroupPicker).toBeUndefined();

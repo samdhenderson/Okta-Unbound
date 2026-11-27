@@ -362,6 +362,22 @@ export const oktaAppUserSchema = z
 export type OktaAppUser = z.infer<typeof oktaAppUserSchema>;
 
 /**
+ * An app user **with its app profile**, as `GET /api/v1/apps/{appId}/users`
+ * returns it — {@link oktaAppUserSchema} plus the per-assignment `profile`
+ * (Okta's `AppUserProfile`: arbitrary org- and app-defined keys) and, under
+ * `expand=user`, the Okta user in `_embedded.user`.
+ *
+ * `profile` and `_embedded` `.catch(undefined)`: a malformed one degrades to
+ * "not read" for that row, never to a dropped assignment. The embedded user is
+ * `z.unknown()` here and validated by its reader with `oktaUserSchema`, which
+ * strips credential material.
+ */
+export const oktaAppUserProfileSchema = oktaAppUserSchema.extend({
+  profile: z.record(z.unknown()).optional().catch(undefined),
+  _embedded: z.object({ user: z.unknown().optional() }).passthrough().optional().catch(undefined),
+});
+
+/**
  * How Okta reports the origin of an app assignment on an app-user object.
  *
  * - `'USER'` — the user **has a direct assignment** to the app.
@@ -665,6 +681,18 @@ export type OktaUserListItem = z.infer<typeof oktaUserListItemSchema>;
 export type OktaGroupListItem = z.infer<typeof oktaGroupListItemSchema>;
 
 /**
+ * Thrown by {@link parseOkta} when a response does not fit its schema. A typed
+ * error, so a surface can say "Okta's answer was not in the shape the panel reads"
+ * from the type rather than from the message.
+ */
+export class OktaResponseShapeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OktaResponseShapeError';
+  }
+}
+
+/**
  * Parse an Okta response with a schema, throwing a descriptive error on mismatch.
  * Use at the content-script boundary immediately after `response.json()`.
  *
@@ -688,7 +716,9 @@ export function parseOkta<T>(
       path: issue.path.join('.'),
       code: issue.code,
     }));
-    throw new Error(`Okta response validation failed (${context}): ${JSON.stringify(issues)}`);
+    throw new OktaResponseShapeError(
+      `Okta response validation failed (${context}): ${JSON.stringify(issues)}`,
+    );
   }
   return result.data;
 }
@@ -790,34 +820,47 @@ export const oktaUserSchemaPropertySchema = z
 export type OktaUserSchemaProperty = z.infer<typeof oktaUserSchemaPropertySchema>;
 
 /**
- * A `{ properties: … }` block, validated **per property**.
+ * A `{ properties: … }` block, validated **per property**, for any property
+ * schema.
  *
  * The transform applies {@link parseOktaList}'s lenient contract to an object:
  * each property is `safeParse`d on its own and the malformed ones are dropped
  * with a counts-only warning, rather than one bad attribute emptying the block.
+ *
+ * @param propertySchema - The per-property schema.
+ * @param label - Names the schema in the warning; a constant, never org data.
  */
-const oktaUserSchemaPropertiesSchema = z.record(z.string(), z.unknown()).transform((raw, ctx) => {
-  const properties: Record<string, OktaUserSchemaProperty> = {};
-  let dropped = 0;
-  for (const [key, value] of Object.entries(raw)) {
-    const result = oktaUserSchemaPropertySchema.safeParse(value);
-    if (result.success) {
-      properties[key] = result.data;
-    } else {
-      // Count only — never the key or the value: org-defined attribute names
-      // and titles are org data.
-      dropped += 1;
+function lenientPropertiesSchema<P extends z.ZodTypeAny>(propertySchema: P, label: string) {
+  return z.record(z.string(), z.unknown()).transform((raw, ctx) => {
+    // No prototype: an Okta-sent `__proto__` key stays an own key, never a prototype.
+    const properties: Record<string, z.infer<P>> = Object.create(null);
+    let dropped = 0;
+    for (const [key, value] of Object.entries(raw)) {
+      const result = propertySchema.safeParse(value);
+      if (result.success) {
+        properties[key] = result.data;
+      } else {
+        // Count only — never the key or the value: org-defined attribute names
+        // and titles are org data.
+        dropped += 1;
+      }
     }
-  }
-  if (dropped > 0) {
-    log.warn('Dropped malformed properties from Okta user schema', {
-      context: ctx.path.join('.') || 'definitions',
-      dropped,
-      total: Object.keys(raw).length,
-    });
-  }
-  return properties;
-});
+    if (dropped > 0) {
+      log.warn(`Dropped malformed properties from Okta ${label}`, {
+        context: ctx.path.join('.') || 'definitions',
+        dropped,
+        total: Object.keys(raw).length,
+      });
+    }
+    return properties;
+  });
+}
+
+/** The user schema's per-property block (see {@link lenientPropertiesSchema}). */
+const oktaUserSchemaPropertiesSchema = lenientPropertiesSchema(
+  oktaUserSchemaPropertySchema,
+  'user schema',
+);
 
 /** A `{ properties }` definition block (`definitions.base` / `definitions.custom`). */
 const oktaUserSchemaDefinitionSchema = z
@@ -866,6 +909,121 @@ export const oktaUserProfileSchemaSchema = z
 export type OktaUserProfileSchema = z.infer<typeof oktaUserProfileSchemaSchema>;
 
 /**
+ * One property of an app's **app user** schema
+ * (`GET /api/v1/meta/schemas/apps/{appId}/default`).
+ *
+ * Everything optional and `.passthrough()`, like the user schema's properties.
+ * The three fields the assignment-profile analysis branches on:
+ *
+ * - `scope` — `SELF` (the console's *User personal*: never set by a group) or
+ *   `NONE` (*Group*: a group assignment may set it). Okta's spec enumerates the
+ *   two values (`UserSchemaAttributeScope`); Okta's Terraform provider documents
+ *   `NONE` as the default.
+ * - `union` — `ENABLE` (*Combine values across groups*) or `DISABLE` (*Use group
+ *   priority*). Only an array attribute takes it.
+ * - `items.type` — an array attribute's element type.
+ *
+ * Plain strings, never enums: an unrecognised value survives validation and is
+ * narrowed by the reader (`shared/appProfiles/appUserSchema`).
+ */
+export const oktaAppUserSchemaPropertySchema = z
+  .object({
+    title: z.string().optional(),
+    type: z.string().optional(),
+    scope: z.string().optional(),
+    union: z.string().optional(),
+    items: z.object({ type: z.string().optional() }).passthrough().optional(),
+  })
+  .passthrough();
+
+/** A `{ properties }` block of the app user schema, validated per property. */
+const oktaAppUserSchemaDefinitionSchema = z
+  .object({
+    properties: lenientPropertiesSchema(
+      oktaAppUserSchemaPropertySchema,
+      'app user schema',
+    ).optional(),
+  })
+  .passthrough();
+
+/**
+ * An app's app-user schema, from `GET /api/v1/meta/schemas/apps/{appId}/default`:
+ * `definitions.base` (Okta-defined) and `definitions.custom` (org-extended)
+ * property blocks. Nothing required; a malformed property is dropped, never
+ * thrown on.
+ */
+export const oktaAppUserSchemaSchema = z
+  .object({
+    id: z.string().optional(),
+    definitions: z
+      .object({
+        base: oktaAppUserSchemaDefinitionSchema.optional(),
+        custom: oktaAppUserSchemaDefinitionSchema.optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+/** Inferred type of a validated {@link oktaAppUserSchemaSchema} response. */
+export type OktaAppUserSchemaResponse = z.infer<typeof oktaAppUserSchemaSchema>;
+
+/** One side of a profile mapping: a user type (`type: 'user'`) or an app (`'appuser'`). */
+const oktaProfileMappingEndSchema = z
+  .object({
+    id: z.string(),
+    type: z.string().optional(),
+    name: z.string().optional(),
+  })
+  .passthrough();
+
+/**
+ * A row of `GET /api/v1/mappings` — the list returns `id`, `source` and `target`
+ * only, never the property expressions. Use with {@link parseOktaList}.
+ */
+export const oktaProfileMappingListItemSchema = z
+  .object({
+    id: z.string(),
+    source: oktaProfileMappingEndSchema,
+    target: oktaProfileMappingEndSchema,
+  })
+  .passthrough();
+
+/** Inferred type of a validated {@link oktaProfileMappingListItemSchema} row. */
+export type OktaProfileMappingListItem = z.infer<typeof oktaProfileMappingListItemSchema>;
+
+/**
+ * One mapped target property: the expression (Okta EL, **untrusted**, never
+ * logged) and its push setting — `PUSH` applies the mapping on create and
+ * update, `DONT_PUSH` on create only (Okta's `ProfileMappingPropertyPushStatus`).
+ * Both nullable: Okta removes a mapping by nulling them.
+ */
+export const oktaProfileMappingPropertySchema = z
+  .object({
+    expression: z.string().nullish(),
+    pushStatus: z.string().nullish(),
+  })
+  .passthrough();
+
+/**
+ * One profile mapping, from `GET /api/v1/mappings/{id}`. `properties` is keyed by
+ * the **target** property name and validated per property.
+ */
+export const oktaProfileMappingSchema = z
+  .object({
+    id: z.string(),
+    source: oktaProfileMappingEndSchema,
+    target: oktaProfileMappingEndSchema,
+    properties: lenientPropertiesSchema(oktaProfileMappingPropertySchema, 'profile mapping')
+      .optional()
+      .catch(undefined),
+  })
+  .passthrough();
+
+/** Inferred type of a validated {@link oktaProfileMappingSchema} response. */
+export type OktaProfileMapping = z.infer<typeof oktaProfileMappingSchema>;
+
+/**
  * The slice of `GET /api/v1/users/me` audit attribution needs.
  *
  * Lenient (`passthrough`, everything optional): the only field that decides
@@ -881,3 +1039,151 @@ export const currentUserSchema = z
 
 /** Inferred type of a validated {@link currentUserSchema} response. */
 export type CurrentUserResponse = z.infer<typeof currentUserSchema>;
+
+/** The longest piece of Okta error text that crosses a boundary or reaches the screen. */
+export const OKTA_ERROR_TEXT_MAX = 300;
+
+/** The most `errorCauses` entries that cross a boundary or reach the screen. */
+export const OKTA_ERROR_CAUSES_MAX = 5;
+
+/**
+ * The slice of Okta's error body that names *why* a request failed:
+ * `{ errorSummary, errorCauses: [{ errorSummary }] }`.
+ *
+ * Lenient (`passthrough`, everything optional), because it is read only to
+ * extract text. The text is untrusted — Okta can echo the request back in it —
+ * so it is bounded, rendered as React-escaped text only, and never logged.
+ */
+export const oktaErrorBodySchema = z
+  .object({
+    errorSummary: z.string().optional(),
+    errorCauses: z.array(z.object({ errorSummary: z.string() }).passthrough()).optional(),
+  })
+  .passthrough();
+
+/** Clip one piece of Okta error text to {@link OKTA_ERROR_TEXT_MAX} characters. */
+function clipErrorText(text: string): string {
+  return text.length > OKTA_ERROR_TEXT_MAX ? `${text.slice(0, OKTA_ERROR_TEXT_MAX - 1)}…` : text;
+}
+
+/**
+ * Extract the bounded `errorCauses[].errorSummary` text from an Okta error body.
+ * Runs at the content-script boundary; a body that does not match yields `[]`.
+ *
+ * @param body - The parsed JSON body of a failed response, untrusted.
+ * @returns At most {@link OKTA_ERROR_CAUSES_MAX} non-empty strings, each at most
+ *   {@link OKTA_ERROR_TEXT_MAX} characters.
+ */
+export function oktaErrorCauses(body: unknown): string[] {
+  const parsed = oktaErrorBodySchema.safeParse(body);
+  if (!parsed.success) return [];
+  return (parsed.data.errorCauses ?? [])
+    .map((cause) => clipErrorText(cause.errorSummary.trim()))
+    .filter((cause) => cause.length > 0)
+    .slice(0, OKTA_ERROR_CAUSES_MAX);
+}
+
+/**
+ * The shape {@link oktaErrorCauses} produces, re-checked on the side-panel side
+ * of the message boundary.
+ */
+const errorCausesSchema = z
+  .array(z.string().min(1).max(OKTA_ERROR_TEXT_MAX))
+  .max(OKTA_ERROR_CAUSES_MAX);
+
+/**
+ * Read a 400 for the screen: Okta's summary and its causes, both re-validated
+ * after crossing the message boundary. Causes that do not match the boundary's
+ * shape are dropped whole rather than trusted.
+ *
+ * @param error - The failure's `error` (Okta's `errorSummary`, or a fixed fallback).
+ * @param causes - The failure's `errorCauses`, untrusted.
+ */
+export function readOktaRejection(
+  error: unknown,
+  causes: unknown,
+): { summary: string; causes: string[] } {
+  const summary = typeof error === 'string' ? clipErrorText(error.trim()) : '';
+  const parsed = errorCausesSchema.safeParse(causes ?? []);
+  return { summary, causes: parsed.success ? parsed.data : [] };
+}
+
+/**
+ * One key credential from `GET /api/v1/apps/{appId}/credentials/keys` — Okta's
+ * `JsonWebKey`, documented as an array of these.
+ *
+ * Only the two fields the app detail rung reads are named: `kid`, which the
+ * app's `credentials.signing.kid` points at, and `expiresAt` ("Timestamp when
+ * the certificate expires", `date-time`). Both are `.catch(undefined)`, so a
+ * malformed value degrades to "not reported" rather than dropping the key. The
+ * certificate chain (`x5c`) and the RSA parameters are deliberately not typed —
+ * nothing reads them, and nothing stores them.
+ */
+export const oktaAppKeyCredentialSchema = z
+  .object({
+    kid: z.string().optional().catch(undefined),
+    expiresAt: z.string().optional().catch(undefined),
+  })
+  .passthrough();
+
+/** Shape of `credentials.signing.kid` on an app row, read by {@link extractAppSigningKid}. */
+const appSigningCredentialsSchema = z.object({
+  signing: z.object({ kid: z.string().min(1) }),
+});
+
+/**
+ * The key id an app signs with — `credentials.signing.kid` on an app object.
+ *
+ * Okta documents the field on SAML 2.0, SAML 1.1, WS-Federation and OpenID
+ * Connect apps; every other app has none, and neither does an app whose row
+ * arrived without `credentials`. Read defensively because `credentials` rides
+ * through `oktaAppListItemSchema`'s `.passthrough()` untyped.
+ *
+ * @param app - An app row, as the snapshot stores it.
+ * @returns The signing key id, or `undefined` when the row names none.
+ */
+export function extractAppSigningKid(app: unknown): string | undefined {
+  if (typeof app !== 'object' || app === null) return undefined;
+  const parsed = appSigningCredentialsSchema.safeParse(
+    (app as { credentials?: unknown }).credentials,
+  );
+  return parsed.success ? parsed.data.signing.kid : undefined;
+}
+
+/** One entity named in a System Log event's `actor` or `target`. */
+const systemLogEntitySchema = z
+  .object({
+    id: z.string().nullish().catch(undefined),
+    type: z.string().nullish().catch(undefined),
+    displayName: z.string().nullish().catch(undefined),
+    alternateId: z.string().nullish().catch(undefined),
+  })
+  .passthrough();
+
+/**
+ * One System Log event from `GET /api/v1/logs`.
+ *
+ * Only `uuid`, `published` and `eventType` are required — an event without them
+ * cannot be placed on a timeline or classified. Everything else is caught to
+ * `undefined`, so one odd field degrades a sentence rather than dropping the
+ * event. `target` is an **array**: a membership change names the user and the
+ * app, and readers select by `type`, never by position.
+ */
+export const systemLogEventSchema = z
+  .object({
+    uuid: z.string(),
+    published: z.string(),
+    eventType: z.string(),
+    displayMessage: z.string().nullish().catch(undefined),
+    outcome: z
+      .object({ result: z.string().nullish().catch(undefined) })
+      .passthrough()
+      .nullish()
+      .catch(undefined),
+    actor: systemLogEntitySchema.nullish().catch(undefined),
+    target: z.array(systemLogEntitySchema).nullish().catch(undefined),
+  })
+  .passthrough();
+
+/** Inferred type of a validated {@link systemLogEventSchema} row. */
+export type SystemLogEvent = z.infer<typeof systemLogEventSchema>;

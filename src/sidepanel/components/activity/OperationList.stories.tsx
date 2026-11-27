@@ -14,6 +14,8 @@ function leg(bucket: string, estimated: number | null, spent = 0) {
     spent,
     remaining: estimated === null ? null : Math.max(0, estimated - spent),
     approximate: false,
+    maxPerMinute: null as number | null,
+    pacedUntil: null as number | null,
   };
 }
 
@@ -25,6 +27,7 @@ function plan(overrides: Partial<PlanSummary> & { id: string; name: string }): P
     estimated: 50,
     remaining: 38,
     approximate: false,
+    pacedUntil: null,
     ...overrides,
   };
 }

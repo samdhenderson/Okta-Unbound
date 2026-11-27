@@ -31,6 +31,7 @@ import {
   type OrgRulesPayload,
 } from '../../shared/rules/snapshotRules';
 import { getOrFetch, invalidate, peek } from '../cache/entityCache';
+import { failedRequestError } from '../../shared/readFailure';
 import { cacheKeys, TTL_SHORT } from '../cache/keys';
 
 const log = createLogger('fetchGroupRulesRequest');
@@ -50,6 +51,11 @@ export interface FetchGroupRulesResult {
   stats?: RuleStats;
   conflicts?: RuleConflict[];
   error?: string;
+  /**
+   * HTTP status of the failed rules page, carried through from the scheduler's
+   * result; absent on success and on a failure that never reached a request.
+   */
+  status?: number;
 }
 
 /**
@@ -257,7 +263,8 @@ async function walkOrgRules(
 ): Promise<OrgRulesPayload> {
   const result = await fetchGroupRulesRequest(makeApiRequest, undefined, { origin });
   if (!result.success || !result.rules || !result.rawRules || !result.stats) {
-    throw new Error(result.error || 'Failed to fetch rules');
+    // The status rides on the error, so a surface can say why (`shared/readFailure`).
+    throw failedRequestError(result, 'Failed to fetch rules');
   }
   return {
     rules: result.rules,

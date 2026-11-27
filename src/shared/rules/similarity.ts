@@ -21,8 +21,8 @@ export type RuleSortMode = 'default' | 'name' | 'similarity';
 
 /** Human-readable labels for each sort mode (for a picker). */
 export const RULE_SORT_LABELS: Record<RuleSortMode, string> = {
-  default: 'Default order',
-  name: 'Name (A–Z)',
+  default: 'Default',
+  name: 'Name',
   similarity: 'Group similar',
 };
 

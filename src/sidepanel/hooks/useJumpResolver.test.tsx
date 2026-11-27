@@ -6,6 +6,7 @@
  * answer, and none wasted on an id a complete snapshot has ruled out. Each gets
  * a test that counts calls.
  */
+import { EntityReadError } from '../entityFacts/entityFacts';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useJumpResolver, JUMP_SEARCH_DEBOUNCE_MS, type JumpResult } from './useJumpResolver';
@@ -212,7 +213,7 @@ describe('useJumpResolver', () => {
       const index = makeIndex({
         rule: {
           status: 'hit',
-          entity: { kind: 'rule', id: RULE_ID, name: 'Eng — All ICs', secondary: 'Paused' },
+          entity: { kind: 'rule', id: RULE_ID, name: 'Eng — All ICs', secondary: 'Inactive' },
         },
       });
       const { result } = setup({ index });
@@ -221,7 +222,7 @@ describe('useJumpResolver', () => {
       act(() => result.current.submit());
 
       await waitFor(() => expect(result.current.mode).toBe('results'));
-      expect(result.current.results[0]).toMatchObject({ kind: 'rule', secondary: 'Paused' });
+      expect(result.current.results[0]).toMatchObject({ kind: 'rule', secondary: 'Inactive' });
       expect(result.current.resolution).toEqual({ cost: 0 });
     });
 
@@ -337,7 +338,7 @@ describe('useJumpResolver', () => {
     it('surfaces a failed id resolution as an error, not an empty result', async () => {
       const index = makeIndex({ group: { status: 'unknown' } });
       const fetchGroup = vi.fn(async () => {
-        throw new Error('403 Forbidden');
+        throw new EntityReadError('request-failed', 403);
       });
       const { result } = setup({ index, fetchGroup });
 
@@ -345,7 +346,24 @@ describe('useJumpResolver', () => {
       act(() => result.current.submit());
 
       await waitFor(() => expect(result.current.mode).toBe('error'));
-      expect(result.current.error).toContain('403');
+      // The 403 is carried as a reason code, never as the error's message.
+      expect(result.current.error).toBe('That id did not resolve.');
+      expect(result.current.failure).toEqual({ code: 'forbidden' });
+    });
+
+    it('never renders an error message it caught', async () => {
+      const index = makeIndex({ group: { status: 'unknown' } });
+      const fetchGroup = vi.fn(async () => {
+        throw new Error('errorSummary: Not found: Resource not found: 00gFAKE (Group)');
+      });
+      const { result } = setup({ index, fetchGroup });
+
+      act(() => result.current.setQuery(GROUP_ID));
+      act(() => result.current.submit());
+
+      await waitFor(() => expect(result.current.mode).toBe('error'));
+      expect(result.current.error).not.toContain('errorSummary');
+      expect(result.current.failure).toEqual({ code: 'unreported' });
     });
   });
 

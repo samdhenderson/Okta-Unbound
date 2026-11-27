@@ -12,11 +12,16 @@
  * (`CoreApi`), the CSV download, and the audit store are mocked; validation runs
  * against the real `oktaUserListItemSchema`.
  */
+import { OktaRequestError } from '@/shared/scheduler/requestResult';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createExportEngineOperations } from './exportEngine';
 import type { CoreApi } from './core';
 import type { EntityExport, ExportColumn } from '@/sidepanel/export/types';
-import { oktaUserListItemSchema, type OktaUserListItem } from '@/shared/schemas/okta';
+import {
+  OKTA_ERROR_TEXT_MAX,
+  oktaUserListItemSchema,
+  type OktaUserListItem,
+} from '@/shared/schemas/okta';
 import { OperationCancelledError } from '@/shared/scheduler/cancellation';
 import { downloadCSV } from '@/shared/utils/csvUtils';
 import { auditStore } from '@/shared/storage/auditStore';
@@ -145,12 +150,14 @@ describe('fetchAllRows pagination', () => {
       method: 'GET',
       priority: 'low',
       reason: 'Export: My Users',
+      logQuery: false,
       planId: 'fake-plan',
     });
     expect(makeApiRequest).toHaveBeenNthCalledWith(2, '/api/v1/users?after=cursor2', {
       method: 'GET',
       priority: 'low',
       reason: 'Export: My Users',
+      logQuery: false,
       planId: 'fake-plan',
     });
   });
@@ -217,7 +224,10 @@ describe('fetchAllRows pagination', () => {
     const core = makeCore({ makeApiRequest });
     const { fetchAllRows } = createExportEngineOperations(core);
 
-    await expect(fetchAllRows(makeDescriptor(), '/api/v1/users')).rejects.toThrow('rate limited');
+    // Retargeted (security review): the thrown error keeps the status, never Okta's text.
+    const read = fetchAllRows(makeDescriptor(), '/api/v1/users');
+    await expect(read).rejects.toBeInstanceOf(OktaRequestError);
+    await expect(read).rejects.not.toThrow('rate limited');
   });
 });
 
@@ -231,7 +241,11 @@ describe('countRows first-page probe', () => {
     const core = makeCore({ makeApiRequest });
     const { countRows } = createExportEngineOperations(core);
 
-    expect(await countRows(makeDescriptor(), '/api/v1/users')).toEqual({ count: 2, hasMore: true });
+    expect(await countRows(makeDescriptor(), '/api/v1/users')).toEqual({
+      kind: 'counted',
+      count: 2,
+      hasMore: true,
+    });
     // A single page is probed regardless of pagination.
     expect(makeApiRequest).toHaveBeenCalledTimes(1);
   });
@@ -246,6 +260,7 @@ describe('countRows first-page probe', () => {
     const { countRows } = createExportEngineOperations(core);
 
     expect(await countRows(makeDescriptor(), '/api/v1/users')).toEqual({
+      kind: 'counted',
       count: 1,
       hasMore: false,
     });
@@ -257,17 +272,77 @@ describe('countRows first-page probe', () => {
     const { countRows } = createExportEngineOperations(core);
 
     expect(await countRows(makeDescriptor(), '/api/v1/users')).toEqual({
+      kind: 'counted',
       count: 0,
       hasMore: false,
     });
   });
 
-  it('throws with the transport error when the probe fails', async () => {
-    const makeApiRequest = vi.fn().mockResolvedValueOnce({ success: false, error: 'boom' });
-    const core = makeCore({ makeApiRequest });
-    const { countRows } = createExportEngineOperations(core);
+  it('counts rows Okta matched even when the schema drops one', async () => {
+    const makeApiRequest = vi.fn().mockResolvedValueOnce({
+      success: true,
+      data: [makeUser('00uFAKE1'), { not: 'a user' }],
+      headers: {},
+    });
+    const { countRows } = createExportEngineOperations(makeCore({ makeApiRequest }));
+    expect(await countRows(makeDescriptor(), '/api/v1/users')).toEqual({
+      kind: 'counted',
+      count: 2,
+      hasMore: false,
+    });
+  });
 
-    await expect(countRows(makeDescriptor(), '/api/v1/users')).rejects.toThrow('boom');
+  it('keeps the filter values out of the request log', async () => {
+    const makeApiRequest = vi.fn().mockResolvedValueOnce({ success: true, data: [], headers: {} });
+    const { countRows } = createExportEngineOperations(makeCore({ makeApiRequest }));
+    await countRows(makeDescriptor(), '/api/v1/users?search=profile.email%20eq%20%22x%22');
+    expect(makeApiRequest.mock.calls[0][1]).toMatchObject({ logQuery: false });
+  });
+
+  it('reports a transport failure as failed, not as a count and not as a rejection', async () => {
+    for (const status of [0, 401, 403, 429, 500]) {
+      const makeApiRequest = vi
+        .fn()
+        .mockResolvedValueOnce({ success: false, status, error: 'boom' });
+      const { countRows } = createExportEngineOperations(makeCore({ makeApiRequest }));
+      expect(await countRows(makeDescriptor(), '/api/v1/users')).toEqual({ kind: 'failed' });
+    }
+  });
+
+  it('reports a page that is not a list as failed rather than as zero matches', async () => {
+    const makeApiRequest = vi.fn().mockResolvedValueOnce({ success: true, data: {}, headers: {} });
+    const { countRows } = createExportEngineOperations(makeCore({ makeApiRequest }));
+    expect(await countRows(makeDescriptor(), '/api/v1/users')).toEqual({ kind: 'failed' });
+  });
+
+  it('surfaces Okta’s 400 as a rejection carrying its summary and causes', async () => {
+    const makeApiRequest = vi.fn().mockResolvedValueOnce({
+      success: false,
+      status: 400,
+      error: 'Invalid search criteria.',
+      errorCauses: ['Invalid search criteria: unsupported attribute lastLogin.'],
+    });
+    const { countRows } = createExportEngineOperations(makeCore({ makeApiRequest }));
+    expect(await countRows(makeDescriptor(), '/api/v1/users')).toEqual({
+      kind: 'rejected',
+      summary: 'Invalid search criteria.',
+      causes: ['Invalid search criteria: unsupported attribute lastLogin.'],
+    });
+  });
+
+  it('drops causes that fail the boundary shape, and bounds the summary', async () => {
+    const makeApiRequest = vi.fn().mockResolvedValueOnce({
+      success: false,
+      status: 400,
+      error: 'x'.repeat(5000),
+      errorCauses: [{ errorSummary: '<img src=x onerror=alert(1)>' }, 42],
+    });
+    const { countRows } = createExportEngineOperations(makeCore({ makeApiRequest }));
+    const outcome = await countRows(makeDescriptor(), '/api/v1/users');
+    expect(outcome.kind).toBe('rejected');
+    if (outcome.kind !== 'rejected') return;
+    expect(outcome.causes).toEqual([]);
+    expect(outcome.summary.length).toBeLessThanOrEqual(OKTA_ERROR_TEXT_MAX);
   });
 });
 
@@ -410,9 +485,10 @@ describe('fetchSelectionRows', () => {
     const core = makeFakeCore({ makeApiRequest, runOperation: sequentialRunOperation() });
     const { fetchSelectionRows } = createExportEngineOperations(core);
 
-    await expect(fetchSelectionRows(makeSelectionDescriptor(), userBasket(2))).rejects.toThrow(
-      'Session expired',
-    );
+    // Retargeted (security review): the thrown error keeps the status, never Okta's text.
+    await expect(
+      fetchSelectionRows(makeSelectionDescriptor(), userBasket(2)),
+    ).rejects.toMatchObject({ status: 401 });
   });
 
   it('walks each list tick and de-duplicates across ticks by the declared identity', async () => {

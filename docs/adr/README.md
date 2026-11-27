@@ -12,7 +12,7 @@ restarts at **0001**, and the shelf is deliberately near-empty.
 | [0002](0002-linear-time-tenant-regex.md)                             | Evaluate tenant-authored group-name regexes with a linear-time matcher, never `RegExp`                                                          |
 | [0003](0003-stringswitch-matched-cases.md)                           | Support `String.stringSwitch` — Okta's own docs pin its match, order, and default behaviour                                                     |
 | [0004](0004-absent-attribute-is-null.md)                             | An absent profile attribute is `null`, because that is the only way Okta reports "no value"                                                     |
-| [0005](0005-session-chrome.md)                                       | `ContextBar` carries session chrome — refresh and selection — and that list is closed at two (amended: now the panel top)                       |
+| [0005](0005-session-chrome.md)                                       | `ContextBar` carries session chrome — refresh and selection — and that list is closed at two (amended: now the panel top's chrome bar)          |
 | [0006](0006-saved-collections.md)                                    | A saved collection stores ids; a display name is stored only for users, and only on request                                                     |
 | [0007](0007-verb-cost-in-two-quotes.md)                              | A basket verb quotes its cost twice — preflight, then run — and names a walk rather than guessing it                                            |
 | [0008](0008-a-verb-scoped-to-a-filter.md)                            | A strip may host a verb scoped to a pane's filter, run over an ad-hoc basket that is not the basket                                             |
@@ -28,7 +28,15 @@ restarts at **0001**, and the shelf is deliberately near-empty.
 | [0019](0019-the-group-rungs-hooks-take-its-client.md)                | Proposed: the group rung's four private API clients become one narrowed `api` parameter each, landed one hook at a time                         |
 | [0020](0020-the-rules-pane-runs-every-rule-against-the-user.md)      | Proposed: a Rules pane on the user rung evaluates every rule against that user locally and ranks would add, would not add, cannot be determined |
 
+| [0027](0027-ticked-rows-act-from-the-page-in-select-mode.md) | Ticked rows act from the page they were ticked on, through the page's strip in a selection mode; rows are ticked in Select mode |
 | [0021](0021-access-trace-resolver.md) | Proposed: Access Trace resolves in a pure function over a loaded facts snapshot, with typed unevaluable conditions, and ships behind the `oie` dialect |
+| [0022](0022-a-plan-may-pace-itself.md) | Accepted: a plan leg may cap its own requests per minute in one bucket; estimates still gate nothing, and no bucket gets a ceiling |
+| [0023](0023-the-app-rung-may-add-people-to-a-group.md) | Accepted: a rung may write to another entity when the object is a result it computed — the Profiles pane adds the users its scan found to the group that fits |
+| [0024](0024-one-entity-grammar.md) | The five entity tabs share one list rung, one detail rung, one word per concept and one export path; checks are named for their counterpart |
+| [0025](0025-history-counts-runs.md) | The action history's cap counts runs (`runId`), not entries; an entry without one is its own run, and only membership entries share one |
+| [0028](0028-interrupted-work-can-be-resumed.md) | Work a 401 interrupted can be resumed: a read reloads once after sign-in, a run may re-send only what the scheduler marked `notSent`, never automatically |
+| [0026](0026-one-write-flow.md) | Every write runs one flow — measure, confirm, running, outcome — with tone and reversibility from the type and misses listed by typed reason |
+| [0029](0029-the-panel-top-is-two-lines.md) | The panel top is two lines — the chrome bar, then the path line with Back — at 84px of fixed chrome, and Back is lifted from the no-back-button rule |
 
 ## What went wrong the first time
 

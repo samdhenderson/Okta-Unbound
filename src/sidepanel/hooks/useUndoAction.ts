@@ -43,8 +43,9 @@ import { executeRuleTargetWrite } from './useRuleTargetWrite';
 import { executeRuleEdit } from './ruleEditRun';
 import type { BlockReason } from '../../shared/rules/ruleTargets';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOfStatus } from '../../shared/readFailure';
+import { readFailureText } from '../components/shared/readFailureText';
 import type {
-  ActionType,
   BulkProfileUserCapture,
   BulkUpdateUserProfileMetadata,
   CapturedAttribute,
@@ -54,67 +55,14 @@ import type {
   UpdateRuleTargetsMetadata,
 } from '../../shared/undoTypes';
 
+import {
+  NOT_UNDOABLE_STATUS,
+  NOT_UNDOABLE_TEXT,
+  NOT_UNDOABLE_TYPE,
+  type NotUndoableCode,
+} from '../../shared/reversibility';
+
 const log = createLogger('useUndoAction');
-
-/**
- * Why each non-profile action type cannot be undone, as a sentence the UI shows.
- *
- * A `Record` keyed on `Exclude<ActionType, 'UPDATE_USER_PROFILE'>`, never a
- * `switch` with a `default:`: a default arm would silently classify a newly added
- * mutating operation as "not undoable". Adding an `ActionType` member breaks the
- * build here until someone writes down what undoing it would mean.
- */
-const NOT_UNDOABLE: Record<
-  Exclude<
-    ActionType,
-    | 'UPDATE_USER_PROFILE'
-    | 'BULK_UPDATE_USER_PROFILE'
-    | 'UPDATE_RULE_TARGETS'
-    | 'UPDATE_RULE_CONDITION'
-  >,
-  string
-> = {
-  REMOVE_USER_FROM_GROUP:
-    'Group removals cannot be undone here. Re-adding the user would record a direct membership, ' +
-    'which is not necessarily how they held the group before.',
-  ADD_USER_TO_GROUP:
-    'Group additions cannot be undone here. Removing the user again could strip access a rule has ' +
-    'since granted independently.',
-  BULK_REMOVE_USERS_FROM_GROUP:
-    'Bulk removals cannot be undone here. Re-adding every user is a new bulk operation with its ' +
-    'own cost and confirmation, not a restore.',
-  BULK_ADD_USERS_TO_GROUP:
-    'Bulk additions cannot be undone here. Removing every user again is a new bulk operation with ' +
-    'its own cost and confirmation, not a restore.',
-  ACTIVATE_RULE:
-    'Rule activations cannot be undone here. Deactivating the rule does not recall the memberships ' +
-    'it granted while it was active.',
-  DEACTIVATE_RULE:
-    'Rule deactivations cannot be undone here. Reactivating the rule re-evaluates it against every ' +
-    'user, which is a new operation rather than a restore.',
-  CONSOLIDATE_RULE:
-    'Rule merges cannot be undone here. The retired rules would have to be recreated, and a ' +
-    'recreated rule gets a new id.',
-  // The only entry here whose reason is a fact about Okta rather than about
-  // what a reversal would mean. There is no prior value to put back, at any
-  // cost, ever. See `docs/adr/0009-a-write-with-no-prior-state.md`.
-  CHANGE_USER_PASSWORD:
-    'Password changes cannot be undone. Okta never returns a password, so no previous value was ' +
-    'captured and none can be restored — set a new one instead.',
-};
-
-/** Why an entry whose *own* lifecycle rules it out cannot be undone. */
-const STATUS_REASON: Record<Exclude<UndoAction['status'], 'completed'>, string> = {
-  undone: 'This action has already been undone.',
-  failed: 'This action failed, so there is nothing to put back.',
-  partial:
-    'This write was never confirmed, so we do not know which values it actually set — and ' +
-    'therefore cannot know what to restore.',
-};
-
-/** No captured prior state at all: recorded, but not restorable. */
-const NOTHING_CAPTURED =
-  'No previous values were captured for this edit, so there is nothing to restore.';
 
 /**
  * The outcome of an undo attempt. Five cases rather than a boolean because each
@@ -146,8 +94,11 @@ export type UndoOutcome =
        */
       ruleStatus?: 'paused' | 'unknown';
     }
-  /** This kind of entry has no undo path. `reason` is a sentence for the UI. */
-  | { kind: 'not-undoable'; reason: string }
+  /**
+   * This entry has no undo. `code` is the evidence (`shared/reversibility`);
+   * `reason` is its full sentence, for a surface that shows the outcome.
+   */
+  | { kind: 'not-undoable'; code: NotUndoableCode; reason: string }
   /**
    * At least one attribute is no longer what the original write set, so undoing
    * would overwrite someone else's change. Names only: a value never leaves this
@@ -178,16 +129,21 @@ export type UndoOutcome =
   /** The read or the restoring write did not succeed. */
   | { kind: 'failed'; error: string };
 
-/** No user of a bulk run kept a prior value: recorded, but not restorable. */
-const NOTHING_CAPTURED_BULK =
-  'No previous values were captured for this run, so there is nothing to restore.';
-
 /**
- * Why a bulk **restore** has no undo of its own: it gave every user a different
- * value back, so there is no single value a drift check could compare against.
+ * The second sentence of a rejected rule-undo step: the status Okta rejected it
+ * with, as a reason code's sentence. Empty when the step was not rejected.
  */
-const RESTORE_HAS_NO_UNDO =
-  'This entry restored each user to their own previous value, so there is no single value to check against and no undo to offer. Run the verb again to set them all afresh.';
+function rejectionReason(miss: { status: string; httpStatus?: number } | undefined): string {
+  if (miss?.status !== 'rejected') return '';
+  return ` ${readFailureText(
+    miss.httpStatus === undefined ? { code: 'unreported' } : readFailureOfStatus(miss.httpStatus),
+  )}`;
+}
+
+/** The `not-undoable` outcome for a code, with its full sentence. */
+function notUndoable(code: NotUndoableCode): UndoOutcome {
+  return { kind: 'not-undoable', code, reason: NOT_UNDOABLE_TEXT[code].long };
+}
 
 /** The Okta client this hook runs against — the same facade every surface holds. */
 type UndoApi = ReturnType<typeof useOktaApi>;
@@ -211,7 +167,9 @@ export interface UseUndoActionReturn {
   /** Pure: can this entry be undone at all, and if not, why? */
   undoability: (
     action: UndoAction,
-  ) => { undoable: true; restorable: number; total: number } | { undoable: false; reason: string };
+  ) =>
+    | { undoable: true; restorable: number; total: number }
+    | { undoable: false; code: NotUndoableCode };
 }
 
 /**
@@ -287,7 +245,7 @@ async function undoBulkProfileRun(
   metadata: BulkUpdateUserProfileMetadata,
 ): Promise<UndoOutcome> {
   const afterDisplay = metadata.afterDisplay;
-  if (afterDisplay === undefined) return { kind: 'not-undoable', reason: RESTORE_HAS_NO_UNDO };
+  if (afterDisplay === undefined) return notUndoable('restore-has-no-undo');
 
   const restorable = restorableUsers(metadata);
   const skipped = metadata.users.length - restorable.length + metadata.unconfirmedUserIds.length;
@@ -453,10 +411,6 @@ const RULE_DRIFT_LABEL = {
   condition: 'Condition',
 } as const;
 
-/** A condition entry that recorded no previous expression: nothing to write back. */
-const NO_PREVIOUS_CONDITION =
-  'The edit recorded no previous condition, so there is nothing to restore.';
-
 /**
  * Undo one recorded rule-target edit: run the same edit with the previous list,
  * expecting to find the rule exactly as the edit left it.
@@ -519,14 +473,16 @@ async function undoRuleTargetEdit(
     const miss = result.steps.find(
       (step) => step.status === 'rejected' || step.status === 'unknown',
     );
-    const reason = miss?.status === 'rejected' && miss.error ? ` ${miss.error}` : '';
+    // The status Okta rejected with, as a reason code; never `miss.error`, which can
+    // carry Okta's `errorSummary`.
+    const reason = rejectionReason(miss);
     if (miss?.step === 'pause') {
       return {
         kind: 'failed',
         error:
           miss.status === 'unknown'
-            ? 'Okta did not confirm pausing the rule, so its previous target groups were not sent. Reload the rule to check whether it is paused.'
-            : `Okta did not pause the rule, so its previous target groups were not written back.${reason}`,
+            ? 'Okta did not confirm deactivating the rule, so its previous target groups were not sent. Reload the rule to check whether it is inactive.'
+            : `Okta did not deactivate the rule, so its previous target groups were not written back.${reason}`,
       };
     }
     return {
@@ -626,14 +582,16 @@ async function undoRuleConditionEdit(
     const miss = result.steps.find(
       (step) => step.status === 'rejected' || step.status === 'unknown',
     );
-    const reason = miss?.status === 'rejected' && miss.error ? ` ${miss.error}` : '';
+    // The status Okta rejected with, as a reason code; never `miss.error`, which can
+    // carry Okta's `errorSummary`.
+    const reason = rejectionReason(miss);
     if (miss?.step === 'pause') {
       return {
         kind: 'failed',
         error:
           miss.status === 'unknown'
-            ? 'Okta did not confirm pausing the rule, so its previous definition was not sent. Reload the rule to check whether it is paused.'
-            : `Okta did not pause the rule, so its previous definition was not written back.${reason}`,
+            ? 'Okta did not confirm deactivating the rule, so its previous definition was not sent. Reload the rule to check whether it is inactive.'
+            : `Okta did not deactivate the rule, so its previous definition was not written back.${reason}`,
       };
     }
     return {
@@ -685,7 +643,7 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
 
   const undoability = useCallback<UseUndoActionReturn['undoability']>((action) => {
     if (action.status !== 'completed') {
-      return { undoable: false, reason: STATUS_REASON[action.status] };
+      return { undoable: false, code: NOT_UNDOABLE_STATUS[action.status] };
     }
 
     const metadata = action.metadata;
@@ -693,10 +651,10 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
       // A bulk entry counts people where a single-user entry counts attributes:
       // one run, one attribute, a cohort of prior values.
       if (metadata.afterDisplay === undefined) {
-        return { undoable: false, reason: RESTORE_HAS_NO_UNDO };
+        return { undoable: false, code: 'restore-has-no-undo' };
       }
       const restorable = restorableUsers(metadata).length;
-      if (restorable === 0) return { undoable: false, reason: NOTHING_CAPTURED_BULK };
+      if (restorable === 0) return { undoable: false, code: 'nothing-captured-bulk' };
       return {
         undoable: true,
         restorable,
@@ -713,19 +671,19 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
       // One rule, put back whole: its previous name, groups and condition. An
       // entry with no previous expression has nothing a restore could write.
       if (metadata.before.expression.trim() === '') {
-        return { undoable: false, reason: NO_PREVIOUS_CONDITION };
+        return { undoable: false, code: 'no-previous-condition' };
       }
       return { undoable: true, restorable: 1, total: 1 };
     }
 
     if (metadata.type !== 'UPDATE_USER_PROFILE') {
-      return { undoable: false, reason: NOT_UNDOABLE[metadata.type] };
+      return { undoable: false, code: NOT_UNDOABLE_TYPE[metadata.type] };
     }
 
     const total = metadata.changes.length;
     const restorable = restorableChanges(metadata.changes).length;
     if (restorable === 0) {
-      return { undoable: false, reason: NOTHING_CAPTURED };
+      return { undoable: false, code: 'nothing-captured' };
     }
 
     return { undoable: true, restorable, total };
@@ -738,7 +696,7 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
       if (action.status === 'undone') return { kind: 'already-undone' };
 
       const verdict = undoability(action);
-      if (!verdict.undoable) return { kind: 'not-undoable', reason: verdict.reason };
+      if (!verdict.undoable) return notUndoable(verdict.code);
 
       const metadata = action.metadata;
       if (metadata.type === 'BULK_UPDATE_USER_PROFILE') {
@@ -788,7 +746,7 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
       // `undoability` already established this, but the narrowing does not travel
       // across the call — and the `Record` lookup keeps the exhaustiveness guarantee.
       if (metadata.type !== 'UPDATE_USER_PROFILE') {
-        return { kind: 'not-undoable', reason: NOT_UNDOABLE[metadata.type] };
+        return notUndoable(NOT_UNDOABLE_TYPE[metadata.type]);
       }
 
       const restorable = restorableChanges(metadata.changes);
@@ -859,7 +817,18 @@ export function useUndoAction({ targetTabId }: UseUndoActionOptions): UseUndoAct
             );
           }
           log.error('Undo write did not succeed', { actionId: action.id, outcome: result.kind });
-          return { kind: 'failed', error: result.error };
+          return {
+            kind: 'failed',
+            // Never `result.error`, which can carry Okta's `errorSummary`.
+            error:
+              result.kind === 'failed'
+                ? `Okta rejected the previous values. ${readFailureText(
+                    result.status === undefined
+                      ? { code: 'unreported' }
+                      : readFailureOfStatus(result.status),
+                  )}`
+                : 'The previous values were sent, but Okta did not confirm them. Reload the user to check whether they applied.',
+          };
         }
 
         // 4 then 5, and the order is load-bearing: both are read-modify-write

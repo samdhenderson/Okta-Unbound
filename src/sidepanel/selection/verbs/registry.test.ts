@@ -87,6 +87,19 @@ describe('buildVerbRegistry', () => {
     }
   });
 
+  it('has every write verb declare what it does and what it records', () => {
+    // The confirm's colour and its reversibility sentence are derived from this
+    // pair (`shared/reversibility`). A write without it would confirm with no
+    // sentence at all — withheld, but a defect all the same.
+    for (const registered of Object.values(buildVerbRegistry())) {
+      if (registered.path === 'write') {
+        expect(registered.write, registered.id).toBeDefined();
+      } else {
+        expect(registered.write, registered.id).toBeUndefined();
+      }
+    }
+  });
+
   it('states why any extra condition withholds it', () => {
     // An empty partition explains itself; an extra condition does not, so a verb
     // that declares one must also declare the sentence naming it. Without this a

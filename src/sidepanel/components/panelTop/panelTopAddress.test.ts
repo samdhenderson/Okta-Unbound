@@ -88,7 +88,16 @@ describe('panelEntityOf', () => {
     expect(panelEntityOf({ tabId: 'groups', section: 'Groups', trail: [] })).toBeNull();
   });
 
+  // Retargeted: Apps has a detail rung now, so the section with none is Export.
   it('has no entity on a section with no detail rung', () => {
-    expect(panelEntityOf({ ...GROUP, tabId: 'apps' })).toBeNull();
+    expect(panelEntityOf({ ...GROUP, tabId: 'export' })).toBeNull();
+  });
+
+  it('names the app of the app rung, so it can be pinned', () => {
+    expect(panelEntityOf({ ...GROUP, tabId: 'apps' })).toEqual({
+      kind: 'app',
+      id: '00gFAKE1',
+      name: 'Engineering',
+    });
   });
 });

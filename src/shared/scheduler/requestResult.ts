@@ -9,6 +9,10 @@
  * response — a `fetch` that throws, or a boundary guard that rejects before
  * sending — carries {@link NO_HTTP_STATUS} rather than omitting the field.
  *
+ * It also holds the two typed errors a failure leaves a read as, so a surface that
+ * catches one decides on the type and the status it carries, never on its message
+ * (`docs/claims.md`): {@link OktaRequestError} and {@link NotConnectedError}.
+ *
  * @see `shared/scheduler/types` for the union itself.
  */
 
@@ -44,6 +48,21 @@ export function isSessionExpired(result: RequestResult): boolean {
 }
 
 /**
+ * Did the scheduler settle this request without sending it, because the Okta
+ * session had ended?
+ *
+ * The one predicate for "not sent" (ADR-0028). `true` only for a failure the
+ * scheduler marked: a request that reached Okta and came back 401 is not "not
+ * sent", and a write left in flight at the 401 is an unknown outcome, never
+ * offered again.
+ *
+ * @param result - Any settled {@link RequestResult}.
+ */
+export function wasNotSent(result: RequestResult): boolean {
+  return !result.success && result.notSent === true;
+}
+
+/**
  * Normalize an untyped transport payload into a {@link RequestResult}.
  *
  * Results arrive over `chrome.tabs.sendMessage`, typed as `any`, and may carry
@@ -67,4 +86,42 @@ export function normalizeRequestResult(raw: unknown): RequestResult {
     success: false,
     status: typeof candidate.status === 'number' ? candidate.status : NO_HTTP_STATUS,
   };
+}
+
+/**
+ * A read or write that Okta answered with a failure, thrown with the status that
+ * answer carried. A caller that needs to know *why* reads {@link status}.
+ *
+ * The message is fixed — the status and nothing else — so a logger handed the
+ * error never carries Okta's own `errorSummary` (identifiers and outcomes only).
+ */
+export class OktaRequestError extends Error {
+  /**
+   * HTTP status of the failed response, {@link NO_HTTP_STATUS} when none arrived,
+   * or `undefined` when the result that failed did not say.
+   */
+  readonly status: number | undefined;
+
+  /**
+   * @param status - The failure's HTTP status, {@link NO_HTTP_STATUS}, or `undefined`.
+   * @param context - What was being done, for the log line (app-authored, never
+   *   Okta's text). The status is appended.
+   */
+  constructor(status: number | undefined, context = 'An Okta request failed') {
+    super(`${context} (status ${status ?? 'unreported'})`);
+    this.name = 'OktaRequestError';
+    this.status = status;
+  }
+}
+
+/**
+ * Thrown when an operation is asked to reach Okta while the panel has no Okta tab
+ * to send it through. Carries no status: no request was made.
+ */
+export class NotConnectedError extends Error {
+  constructor() {
+    // The message is pinned by the transport's tests; no surface renders it.
+    super('No target tab ID - not connected to Okta page');
+    this.name = 'NotConnectedError';
+  }
 }

@@ -131,6 +131,8 @@ const comparison = (over: Partial<UserComparisonState> = {}): UserComparisonStat
     overallSimilarity: 33,
     isLoading: false,
     loadError: null,
+    comparedGroupsFailure: null,
+    retryComparedGroups: vi.fn(),
     addingGroupId: null,
     addError: null,
     setAddError: vi.fn(),

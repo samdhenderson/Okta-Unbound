@@ -107,7 +107,7 @@ describe('useRuleImpact', () => {
     expect(result.current.rule).toBeNull();
     expect(result.current.status).toBe('idle');
     expect(result.current.summary).toBeNull();
-    expect(result.current.error).toBeNull();
+    expect(result.current.failure).toBeNull();
     expect(result.current.progress).toBeNull();
     expect(captureRuleImpact).not.toHaveBeenCalled();
   });
@@ -140,7 +140,7 @@ describe('useRuleImpact', () => {
     expect(result.current.status).toBe('done');
     expect(result.current.summary?.ruleId).toBe(ruleB.id);
     expect(result.current.progress).toBeNull();
-    expect(result.current.error).toBeNull();
+    expect(result.current.failure).toBeNull();
   });
 
   describe('stale-capture guards', () => {
@@ -185,14 +185,14 @@ describe('useRuleImpact', () => {
 
       // A failure that belongs to the previous rule must not surface as rule B's.
       expect(result.current.status).toBe('loading');
-      expect(result.current.error).toBeNull();
+      expect(result.current.failure).toBeNull();
       expect(result.current.rule).toEqual(ruleB);
 
       calls[1].deferred.resolve(summaryFor(ruleB));
       await flush();
 
       expect(result.current.status).toBe('done');
-      expect(result.current.error).toBeNull();
+      expect(result.current.failure).toBeNull();
       expect(result.current.summary?.ruleId).toBe(ruleB.id);
     });
 
@@ -250,12 +250,13 @@ describe('useRuleImpact', () => {
       await flush();
 
       expect(result.current.status).toBe('idle');
-      expect(result.current.error).toBeNull();
+      expect(result.current.failure).toBeNull();
     });
   });
 
   describe('error path', () => {
-    it("surfaces a failed capture's message and clears progress", async () => {
+    // Retargeted: a failed capture is a typed reason code, never its message.
+    it('surfaces a failed capture as a typed reason and clears progress', async () => {
       const { captureRuleImpact, calls } = makeCapture();
       const { result } = renderHook(() => useRuleImpact(captureRuleImpact));
 
@@ -264,14 +265,14 @@ describe('useRuleImpact', () => {
       await flush();
 
       expect(result.current.status).toBe('error');
-      expect(result.current.error).toBe('Failed to fetch group rules');
+      expect(result.current.failure).toEqual({ code: 'unreported' });
       expect(result.current.summary).toBeNull();
       expect(result.current.progress).toBeNull();
       // The rule stays put so the modal can keep naming what failed.
       expect(result.current.rule).toEqual(ruleA);
     });
 
-    it('falls back to a generic message when the rejection is not an Error', async () => {
+    it('names an unknown reason when the rejection is not an Error', async () => {
       const { captureRuleImpact, calls } = makeCapture();
       const { result } = renderHook(() => useRuleImpact(captureRuleImpact));
 
@@ -280,7 +281,7 @@ describe('useRuleImpact', () => {
       await flush();
 
       expect(result.current.status).toBe('error');
-      expect(result.current.error).toBe('Failed to analyze rule impact');
+      expect(result.current.failure).toEqual({ code: 'unreported' });
     });
 
     it('clears a previous error when reopened, and can succeed afterwards', async () => {
@@ -293,13 +294,13 @@ describe('useRuleImpact', () => {
       expect(result.current.status).toBe('error');
 
       act(() => result.current.open(ruleB, 'deactivate'));
-      expect(result.current.error).toBeNull();
+      expect(result.current.failure).toBeNull();
       expect(result.current.status).toBe('loading');
 
       calls[1].deferred.resolve(summaryFor(ruleB));
       await flush();
       expect(result.current.status).toBe('done');
-      expect(result.current.error).toBeNull();
+      expect(result.current.failure).toBeNull();
     });
   });
 
@@ -317,7 +318,7 @@ describe('useRuleImpact', () => {
     expect(result.current.rule).toBeNull();
     expect(result.current.status).toBe('idle');
     expect(result.current.summary).toBeNull();
-    expect(result.current.error).toBeNull();
+    expect(result.current.failure).toBeNull();
     expect(result.current.progress).toBeNull();
   });
 });

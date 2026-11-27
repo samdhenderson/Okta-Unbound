@@ -45,7 +45,7 @@ function makeApi(overrides: Partial<ExportTabApi> = {}): ExportTabApi {
       missing: [],
       duplicates: 0,
     }),
-    countExportRows: vi.fn().mockResolvedValue({ count: 0, hasMore: false }),
+    countExportRows: vi.fn().mockResolvedValue({ kind: 'counted', count: 0, hasMore: false }),
     runExport: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -123,7 +123,7 @@ describe('reading a from-selection descriptor', () => {
 
     expect(result.current.selectionCount).toBe(3);
     expect(result.current.selectionLabel).toBe('users');
-    expect(result.current.matchCount).toBeNull();
+    expect(result.current.count).toEqual({ kind: 'cohort', count: 3, noun: 'users' });
     expect(api.countExportRows).not.toHaveBeenCalled();
   });
 

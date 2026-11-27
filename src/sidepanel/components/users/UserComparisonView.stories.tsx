@@ -194,6 +194,8 @@ const comparison = (over: Partial<UserComparisonState> = {}): UserComparisonStat
   appsIncomplete: false,
   isLoading: false,
   loadError: null,
+  comparedGroupsFailure: null,
+  retryComparedGroups: fn(),
   addingGroupId: null,
   addError: null,
   setAddError: fn(),
@@ -313,9 +315,25 @@ export const Loading: Story = {
   args: { comparison: loaded({ isLoading: true }) },
 };
 
-/** A failed membership load replaces the tab body with a `danger` alert; the hero survives. */
+/** The baseline user's groups were never read: the tab body is replaced, the hero survives. */
 export const LoadError: Story = {
-  args: { comparison: loaded({ loadError: 'Failed to load memberships' }) },
+  args: {
+    comparison: loaded({
+      loadError:
+        'First11 Last11’s groups could not be read, so there is nothing to compare against.',
+    }),
+  },
+};
+
+/** The compared user's groups failed to load on a 5xx: the reason, and Retry re-reads them. */
+export const ComparedGroupsFailed: Story = {
+  args: { comparison: loaded({ comparedGroupsFailure: { code: 'server', status: 502 } }) },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Okta returned a server error (502).')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.comparison.retryComparedGroups).toHaveBeenCalled();
+  },
 };
 
 /** A failed app read is advisory: the tabs stay, the app card reports "overlap unavailable" rather than 0%, and the headline says it covers groups only. */

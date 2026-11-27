@@ -24,6 +24,7 @@ import type { UndoAction } from '../../../shared/undoTypes';
 import type { RuleCreateResult, RuleEditResult } from '../../hooks/ruleEditRun';
 import { RULE_CONDITION_FACTS, type RuleConditionFacts } from '@/shared/rules/ruleConditionFacts';
 import type { PreviewSummary } from './ruleConditionOutcome';
+import { verbConfirmTone, verbReversal } from './writeConfirm';
 
 const RULE = '00rFAKE0000000000001';
 const NEW_RULE = '00rFAKE0000000000NEW';
@@ -172,10 +173,10 @@ describe('conditionSaveAvailability', () => {
 });
 
 describe('editRuleConditionVerb — preflight', () => {
-  it('confirms in primary, with its own reversal line', () => {
+  it('confirms in primary, with the reversal line its declared entry gives it', () => {
     const verb = editRuleConditionVerb(draft, hostWith(saved), { facts: PUT_VERIFIED });
-    expect(verb.confirmTone).toBe('primary');
-    expect(verb.reversal).toMatch(/undo this from the results/);
+    expect(verbConfirmTone(verb)).toBe('primary');
+    expect(verbReversal(verb)).toMatch(/^Undoable: History keeps/);
   });
 
   it('refuses a changed condition without a read while the save fact is pending', async () => {
@@ -255,7 +256,7 @@ describe('editRuleConditionVerb — preflight', () => {
     expect(preflight.cost).toEqual({ requests: 4, writes: 1 });
     expect(preflight.lines).toEqual([
       'The rule’s condition is replaced with the one shown.',
-      expect.stringMatching(/^This rule pauses while it is saved/),
+      expect.stringMatching(/^This rule is deactivated while it is saved/),
       'No preview was run, so who this change adds or removes is not predicted.',
       expect.stringMatching(/^Who would leave: not predicted\./),
     ]);
@@ -380,9 +381,9 @@ describe('editRuleConditionVerb — run', () => {
       ['resume', 'waiting'],
     ]);
     expect(reports.at(-1)).toEqual([
-      { id: 'pause', label: `Paused ${RULE}`, status: 'done' },
+      { id: 'pause', label: `Deactivated ${RULE}`, status: 'done' },
       { id: 'save', label: `Saving ${RULE}…`, status: 'active' },
-      { id: 'resume', label: 'Turn on — starts after the save', status: 'waiting' },
+      { id: 'resume', label: 'Activate — starts after the save', status: 'waiting' },
     ]);
   });
 
@@ -404,7 +405,7 @@ describe('editRuleConditionVerb — run', () => {
     expect(host.act).toHaveBeenCalledWith('undo', { entry, ruleId: RULE });
   });
 
-  it('settles left paused when the resume was rejected, and offers Resume rule first', async () => {
+  it('settles left paused when the resume was rejected, and offers Activate rule first', async () => {
     const { host, outcome } = await runWith({
       ...saved,
       steps: [
@@ -422,9 +423,9 @@ describe('editRuleConditionVerb — run', () => {
       ruleId: RULE,
     });
     expect(outcome.status).toBe('partly-done');
-    expect(outcome.summary).toMatch(/it is paused and adds no one until it is resumed/);
+    expect(outcome.summary).toMatch(/it is inactive and adds no one until it is activated/);
     expect(outcome.followUps?.map((f) => [f.label, f.tone])).toEqual([
-      ['Resume rule', 'primary'],
+      ['Activate rule', 'primary'],
       ['Undo', 'secondary'],
     ]);
   });
@@ -463,7 +464,31 @@ describe('editRuleConditionVerb — run', () => {
     expect(outcome.followUps?.map((f) => f.label)).toEqual(['Review rule']);
   });
 
-  it('keeps the draft on a rejected save, and quotes Okta’s reason', async () => {
+  it('states a validation rejection of a save in our own words, never Okta’s text', async () => {
+    const { outcome } = await runWith({
+      ...saved,
+      steps: [
+        { step: 'pause', status: 'done' },
+        {
+          step: 'save',
+          status: 'rejected',
+          error: 'Invalid expression',
+          httpStatus: 400,
+          rejection: 'validation',
+        },
+        { step: 'resume', status: 'done' },
+      ],
+      definition: 'unchanged',
+      after: saved.before,
+      entry: null,
+    });
+    expect(outcome.lines).toEqual([
+      'Okta’s validation refused it (400). Check the rule’s name, its expression and its target groups.',
+    ]);
+    expect(JSON.stringify(outcome)).not.toContain('Invalid expression');
+  });
+
+  it('keeps the draft on a rejected save, and quotes none of Okta’s text', async () => {
     const { outcome } = await runWith({
       ...saved,
       steps: [
@@ -478,7 +503,9 @@ describe('editRuleConditionVerb — run', () => {
     expect(outcome.summary).toBe(
       'Nothing changed. Okta rejected the edit, and the rule keeps its previous definition and is Active.',
     );
-    expect(outcome.lines).toEqual(['Okta’s reason: “Invalid expression”']);
+    // Inverted: Okta's own error text no longer reaches the screen (it can quote
+    // tenant data); the summary states the outcome.
+    expect(outcome.lines).toEqual([]);
     expect(outcome.followUps?.map((f) => f.label)).toEqual(['Back to edit']);
   });
 
@@ -545,7 +572,7 @@ describe('createRuleVerb', () => {
     ]);
     expect(reports[0].map((line) => line.label)).toEqual([
       'Create the rule with 1 target group',
-      'Turn on — starts after the create',
+      'Activate — starts after the create',
     ]);
   });
 
@@ -592,7 +619,7 @@ describe('createRuleVerb', () => {
     expect(outcome.followUps?.map((f) => f.label)).toEqual(['Activate rule', 'Open rule']);
   });
 
-  it('says nothing was created when Okta rejected it, quoting its reason', async () => {
+  it('says nothing was created when Okta rejected it, quoting none of its text', async () => {
     const { host, outcome } = await runCreate({
       ...created,
       steps: [
@@ -607,8 +634,33 @@ describe('createRuleVerb', () => {
       expect.objectContaining({ saved: false, ruleId: null }),
     );
     expect(outcome.summary).toBe('Nothing was created. Okta rejected the rule Managers.');
-    expect(outcome.lines).toEqual(['Okta’s reason: “Name already in use”']);
+    // Inverted: Okta's own error text no longer reaches the screen (it can quote
+    // tenant data); the summary states the outcome.
+    expect(outcome.lines).toEqual([]);
     expect(outcome.followUps?.map((f) => f.label)).toEqual(['Back to edit']);
+  });
+
+  it('states a validation rejection in our own words, never Okta’s text', async () => {
+    const { outcome } = await runCreate({
+      ...created,
+      steps: [
+        {
+          step: 'create',
+          status: 'rejected',
+          error: 'Name already in use',
+          httpStatus: 400,
+          rejection: 'validation',
+        },
+        { step: 'resume', status: 'not-run' },
+      ],
+      created: 'not-created',
+      rule: null,
+      ruleStatus: null,
+    });
+    expect(outcome.lines).toEqual([
+      'Okta’s validation refused it (400). Check the rule’s name, its expression and its target groups.',
+    ]);
+    expect(JSON.stringify(outcome)).not.toContain('Name already in use');
   });
 
   it('says whether the rule exists is not known when Okta did not confirm the create', async () => {

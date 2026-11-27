@@ -11,22 +11,13 @@
  * than going blank. The row derives everything from an {@link AppSourceRow} and
  * owns no I/O, so scrolling a long list cannot start work.
  *
- * The row's only activation is the trailing disclosure `IconButton`, so the
- * selection checkbox is hidden at rest, revealed on hover or `:focus-within`,
- * and drawn unconditionally while ticked — otherwise a selection would fade out
- * from under a scrolling reader. No `onToggleSelect` means no checkbox at all.
+ * The row's only activation is the trailing disclosure `IconButton`. It is
+ * ticked through `ListRow`'s `selection` — the mark is shown in the list's
+ * Select mode and whenever the app is ticked, so a pick never fades out from
+ * under a scrolling reader. No `onToggleSelect` means no mark at all.
  */
 import React, { useId, useState } from 'react';
-import {
-  Badge,
-  Checkbox,
-  EntityLink,
-  Eyebrow,
-  IconButton,
-  ListRow,
-  OpenInOktaLink,
-  REVEAL_ON_HOVER,
-} from '../shared';
+import { Badge, EntityLink, Eyebrow, IconButton, ListRow, OpenInOktaLink } from '../shared';
 import Icon from '../shared/Icon';
 import type { AppSourceRow } from './appSourceSummary';
 
@@ -101,26 +92,18 @@ const UserAppRow: React.FC<UserAppRowProps> = ({
       as="li"
       density="compact"
       state={selected ? 'selected' : 'default'}
-      // The marker `REVEAL_ON_HOVER`'s `group-hover/row` / `group-focus-within/row`
-      // variants are scoped to. Without it the checkbox would never fade in.
-      className="group/row"
+      selection={
+        onToggleSelect
+          ? {
+              checked: selected,
+              onToggle: () => onToggleSelect(row.id),
+              label: `Select ${row.label}`,
+            }
+          : undefined
+      }
       body={disclosure}
     >
       <div className="flex items-start gap-(--sp-inline)">
-        {/*
-          Hidden at rest and revealed on hover or keyboard focus — except while
-          ticked, when it stays drawn unconditionally, or a pick would vanish out
-          from under the reader as they scrolled.
-        */}
-        {onToggleSelect && (
-          <div className={`flex items-center pt-0.5 ${selected ? '' : REVEAL_ON_HOVER}`}>
-            <Checkbox
-              checked={selected}
-              onChange={() => onToggleSelect(row.id)}
-              aria-label={`Select ${row.label}`}
-            />
-          </div>
-        )}
         <Icon type="app" size="sm" className="mt-0.5 shrink-0 text-neutral-400" />
 
         <div className="min-w-0 flex-1">

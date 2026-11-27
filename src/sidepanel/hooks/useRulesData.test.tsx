@@ -91,6 +91,7 @@ function setSnapshot(over: Partial<UseOrgSnapshotResult<unknown>> = {}) {
     lastFullWalkAt: null,
     isSyncing: false,
     error: null,
+    failure: null,
     status: null,
     sync: vi.fn().mockResolvedValue(null),
     ...over,
@@ -193,7 +194,7 @@ describe('useRulesData loads', () => {
   });
 
   it('surfaces a failed read in the banner and keeps what was shown', async () => {
-    loadRulesFromSource.mockRejectedValue(new Error('Rate limited'));
+    loadRulesFromSource.mockRejectedValue(new Error('SENTINEL-errorSummary'));
     const onError = vi.fn();
     const { result } = renderHook(
       () => useRulesData({ targetTabId: 1, onError, oktaOrigin: ORIGIN }),
@@ -205,7 +206,10 @@ describe('useRulesData loads', () => {
       await result.current.loadRules();
     });
 
-    expect(onError).toHaveBeenLastCalledWith('Rate limited');
+    // Deliberate behaviour change: the banner renders the reason code, and the
+    // text channel never carries the thrown message.
+    expect(onError).not.toHaveBeenCalledWith(expect.stringContaining('SENTINEL'));
+    expect(result.current.loadFailure).toEqual({ code: 'unreported' });
     expect(result.current.rules).toEqual(orgRules);
     // Not known, never a made-up zero.
     expect(result.current.apiCost).toBeNull();
@@ -288,7 +292,7 @@ describe('useRulesData when the snapshot answers', () => {
   });
 
   it('surfaces a failed Refresh sync in the banner', async () => {
-    const sync = vi.fn().mockResolvedValue('Okta returned 429');
+    const sync = vi.fn().mockResolvedValue('SENTINEL-errorSummary');
     setSnapshot({ complete: true, lastFullWalkAt: WALKED_AT, rows: [rawRule], sync });
     const onError = vi.fn();
     const { result } = renderHook(
@@ -300,6 +304,8 @@ describe('useRulesData when the snapshot answers', () => {
       await result.current.loadRules(true);
     });
 
-    expect(onError).toHaveBeenLastCalledWith('Okta returned 429');
+    // Deliberate behaviour change: the sync's message is not forwarded.
+    expect(onError).not.toHaveBeenCalledWith(expect.stringContaining('SENTINEL'));
+    expect(result.current.loadFailure).toEqual({ code: 'unreported' });
   });
 });

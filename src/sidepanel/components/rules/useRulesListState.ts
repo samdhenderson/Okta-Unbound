@@ -1,16 +1,21 @@
 /**
  * @module sidepanel/components/rules/useRulesListState
- * @description The Rules list rung's view state — search, filter chip, sort — and its
+ * @description The Rules list rung's view state — search, the two filter axes, sort — and its
  * TabState round trip: restore on mount, persist on change, and the visit mark on
  * every arrival.
  *
  * Also derives the list the rung renders: each rule's current-group relation is
- * re-stamped from its own target `groupIds`, then search, the active chip and the sort
+ * re-stamped from its own target `groupIds`, then search, the two axes and the sort
  * apply in that order.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { FormattedRule, GroupRuleStatus, RuleStats } from '../../../shared/types';
-import type { RulesFilterType } from './RulesFilterPanel';
+import type { FormattedRule, RuleStats } from '../../../shared/types';
+import {
+  restoreRuleFilters,
+  ruleMatchesStatus,
+  type RuleShowFilter,
+  type RuleStatusFilter,
+} from './ruleListFilters';
 import { filterRules } from '../../../shared/ruleUtils';
 import { sortRules, type RuleSortMode } from '../../../shared/rules/similarity';
 import type { RulesDataSnapshot } from '../../hooks/useRulesData';
@@ -28,22 +33,6 @@ const log = createLogger('RulesTab');
  */
 const targetsGroup = (rule: FormattedRule, groupId?: string): boolean =>
   groupId ? rule.groupIds.includes(groupId) : false;
-
-/**
- * Whether a rule with this status is actually maintaining its groups right now. A
- * `Record` over the whole status union, so a fourth Okta status is a compile error
- * here rather than a rule that quietly falls out of every chip.
- *
- * `INVALID` sits on the *not in force* side (D-085): the two chips partition the list
- * by one question — is this rule placing anyone? — and a rule Okta can no longer
- * evaluate answers no. It is not labelled a pause anywhere; the card carries
- * `ruleStatusBadge`'s `danger` **Broken** mark.
- */
-const IN_FORCE: Record<GroupRuleStatus, boolean> = {
-  ACTIVE: true,
-  INACTIVE: false,
-  INVALID: false,
-};
 
 /** Options for {@link useRulesListState}. */
 interface UseRulesListStateOptions {
@@ -67,10 +56,14 @@ export interface RulesListState {
   searchQuery: string;
   /** Set the search field's text. */
   setSearchQuery: (query: string) => void;
-  /** The active filter chip. */
-  activeFilter: RulesFilterType;
-  /** Set the active filter chip. */
-  setActiveFilter: (filter: RulesFilterType) => void;
+  /** The `Status` axis. */
+  statusFilter: RuleStatusFilter;
+  /** Set the `Status` axis. */
+  setStatusFilter: (filter: RuleStatusFilter) => void;
+  /** The `Show` axis. */
+  showFilter: RuleShowFilter;
+  /** Set the `Show` axis. */
+  setShowFilter: (filter: RuleShowFilter) => void;
   /** The chosen sort order. */
   sortMode: RuleSortMode;
   /** Set the sort order. */
@@ -98,7 +91,8 @@ export function useRulesListState({
   isActive,
 }: UseRulesListStateOptions): RulesListState {
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<RulesFilterType>('all');
+  const [statusFilter, setStatusFilter] = useState<RuleStatusFilter>('all');
+  const [showFilter, setShowFilter] = useState<RuleShowFilter>('all');
   const [sortMode, setSortMode] = useState<RuleSortMode>('default');
   // Set once the mount-time persisted-state restore has run, so the deep-link
   // auto-load doesn't race a fetch ahead of the hydrate, and a scope request
@@ -118,7 +112,9 @@ export function useRulesListState({
             lastFetchTime: savedState.lastFetchTime,
           });
           if (savedState.searchQuery) setSearchQuery(savedState.searchQuery);
-          if (savedState.activeFilter) setActiveFilter(savedState.activeFilter);
+          const restored = restoreRuleFilters(savedState);
+          setStatusFilter(restored.statusFilter);
+          setShowFilter(restored.showFilter);
           if (savedState.sortMode) setSortMode(savedState.sortMode);
         }
       } catch {
@@ -148,11 +144,12 @@ export function useRulesListState({
         cachedStats: stats,
         lastFetchTime,
         searchQuery,
-        activeFilter,
+        statusFilter,
+        showFilter,
         sortMode,
       }).catch(() => log.error('Failed to persist state'));
     }
-  }, [rules, stats, lastFetchTime, searchQuery, activeFilter, sortMode]);
+  }, [rules, stats, lastFetchTime, searchQuery, statusFilter, showFilter, sortMode]);
 
   // Re-derive each rule's current-group relation before anything reads it: this tab is
   // the only place that knows the detected group, so it stamps the truth onto the rules
@@ -168,19 +165,13 @@ export function useRulesListState({
     [rules, currentGroupId],
   );
 
-  // Apply search, the active filter chip, then the chosen sort order (which can
-  // pair up similar rules so near-duplicates sit next to each other for review).
+  // Apply search, then both axes — they combine — then the chosen sort order (which
+  // can pair up similar rules so near-duplicates sit next to each other for review).
   const filteredRules = useMemo(() => {
-    let result = filterRules(scopedRules, searchQuery);
-    switch (activeFilter) {
-      case 'active':
-        result = result.filter((r) => IN_FORCE[r.status]);
-        break;
-      // A rule that has stopped maintaining its groups. Nothing in Okta says when
-      // it was paused or by whom, so the list is the finding.
-      case 'paused':
-        result = result.filter((r) => !IN_FORCE[r.status]);
-        break;
+    let result = filterRules(scopedRules, searchQuery).filter((r) =>
+      ruleMatchesStatus(r, statusFilter),
+    );
+    switch (showFilter) {
       case 'conflicts':
         result = result.filter((r) => r.conflicts && r.conflicts.length > 0);
         break;
@@ -189,13 +180,15 @@ export function useRulesListState({
         break;
     }
     return sortRules(result, sortMode);
-  }, [scopedRules, searchQuery, activeFilter, sortMode, currentGroupId]);
+  }, [scopedRules, searchQuery, statusFilter, showFilter, sortMode, currentGroupId]);
 
   return {
     searchQuery,
     setSearchQuery,
-    activeFilter,
-    setActiveFilter,
+    statusFilter,
+    setStatusFilter,
+    showFilter,
+    setShowFilter,
     sortMode,
     setSortMode,
     restoreAttempted,

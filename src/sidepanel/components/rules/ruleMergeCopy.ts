@@ -30,9 +30,6 @@ export function joinNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** The merge confirm's reversal line: retiring a rule has no undo. */
-export const MERGE_REVERSAL = 'This cannot be undone from here. A restored rule gets a new id.';
-
 /** The merge verb's confirm control. */
 export const mergeVerbLabel = (retireCount: number): string =>
   `Merge and retire ${ruleCount(retireCount)}`;
@@ -164,7 +161,7 @@ export function mergePreflight(plan: RuleMergePlan, nameOf: GroupNameLookup): Ve
   const targetsNote = !edit
     ? `${kept.name} already has every target group, so it is not changed.`
     : kept.status === 'ACTIVE'
-      ? `${kept.name} pauses while its groups are saved. Users who are new or changed in that time aren’t evaluated until it resumes.`
+      ? `${kept.name} is deactivated while its groups are saved. Users who are new or changed in that time aren’t evaluated until it is active again.`
       : undefined;
 
   return {

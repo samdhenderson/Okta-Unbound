@@ -33,9 +33,19 @@ import type { OktaUser } from '../../shared/types';
 import type { PasswordChangeMode } from '../../shared/undoTypes';
 import { logPasswordChangeAction } from '../../shared/undoManager';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf } from '../../shared/readFailure';
+import { readFailureText } from '../components/shared/readFailureText';
 import { useOktaApi } from './useOktaApi';
 
 const log = createLogger('useUserLifecycleActions');
+
+/**
+ * The sentence for an action that did not land, from the failure's reason code.
+ * Never `result.error` or a thrown message: either can carry Okta's own text.
+ */
+function failureText(failure: unknown): string {
+  return `The operation failed. ${readFailureText(readFailureOf(failure))}`;
+}
 
 /**
  * Record a password change, and never let the recording change the outcome.
@@ -185,10 +195,7 @@ export function useUserLifecycleActions({
               : await unsuspendUser(selectedUser.id);
 
           if (!result.success) {
-            onResult({
-              text: result.error || 'The operation failed. Please try again.',
-              type: 'danger',
-            });
+            onResult({ text: failureText(result), type: 'danger' });
             return;
           }
 
@@ -209,10 +216,7 @@ export function useUserLifecycleActions({
         if (mode === 'email-reset') {
           const result = await resetPassword(selectedUser.id);
           if (!result.success) {
-            onResult({
-              text: result.error || 'The operation failed. Please try again.',
-              type: 'danger',
-            });
+            onResult({ text: failureText(result), type: 'danger' });
             return;
           }
           await record(selectedUser.id, login, name, mode);
@@ -267,8 +271,7 @@ export function useUserLifecycleActions({
         const refreshed = await getUserById(selectedUser.id);
         if (refreshed) onUserStatusRefresh(refreshed.status as OktaUser['status']);
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'An unexpected error occurred.';
-        onResult({ text: message, type: 'danger' });
+        onResult({ text: failureText(err), type: 'danger' });
       } finally {
         setIsLifecycleLoading(false);
       }

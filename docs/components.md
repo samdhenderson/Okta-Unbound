@@ -55,7 +55,7 @@ const sizeClasses: Record<FooSize, string> = { sm: '…', md: '…', lg: '…' }
   and underlines on hover, so its first glyph lands on the same vertical line as the box edges
   above and below it. It keeps the _vertical_ half of the size scale, so a row of links is exactly
   as tall as the row of buttons it replaced. Use it where the control is a phrase in the layout
-  rather than an object in a row of objects — the count row's `Select all` / `Deselect all`
+  rather than an object in a row of objects — the count row's `Select all shown` / `Deselect shown`
   (`ListCountRow`) is the reference case. It stays a real `<button>`; the look is a link, the
   semantics are not. Never reach for `link` to make a _verb_ quieter — a verb that acts gets
   `secondary`, and the size scale is what makes it quiet.
@@ -103,7 +103,7 @@ These carry a written contract; read it before using one:
   address the panel top renders
 - [`ListRow`](./surfaces.md) — the row chrome primitive; props and interior contract in surfaces.md
 - [`ListCountRow` / `FilterToggle`](./list-controls.md) — the two lines of furniture around a list:
-  the count row (the numbers plus `Select all` / `Deselect all`) and the filter row (search plus the
+  the count row (the numbers plus `Select all shown` / `Deselect shown`) and the filter row (search plus the
   funnel that discloses the filter panel). Contracts and the reasons in list-controls.md.
 - `ListCountLine` — the line a `ListCountRow` wraps, saying how much is on screen and how much is
   ticked: `Showing 50 of 128 · 3 selected`. It is the rung's **only** statement of either number,
@@ -155,12 +155,16 @@ failed and cancelling are the U in their status colour. Omit `role` for the plai
 - **The ring on a control.** Anything that opens an Okta tab wears the still ring. A `Button`,
   a `LaunchpadVerb` or an inline `Icon` takes it as **`icon="okta-ring"`** — an `Icon` registry
   entry drawn from the same geometry (`stillMarkKeys('ring')`), so `Button` needs no node slot.
-  Where a node goes (`GatheredChip`'s `mark`), use `<BrandMark shape="ring" size="icon" decorative />`.
+  Where a node goes, use `<BrandMark shape="ring" size="icon" decorative />`.
 - **Pointing at Okta.** Such a control also spreads `useOktaIntent()`'s handlers
   (`contexts/OktaIntentContext`) on itself or a wrapper; while it is hovered or focused,
-  `usePointingAtOkta()` is true and the panel-top mark turns from the U into the ring. A
-  `LaunchpadVerb` opts in with `opensOkta: true`; `OpenInOktaLink` and the session segment's
-  Sign in / Reconnect are wired already.
+  `usePointingAtOkta()` is true and the ring in the panel top's Okta context lifts. A
+  `LaunchpadVerb` opts in with `opensOkta: true`; `OpenInOktaLink` and the connection
+  banner's Sign in / Reload Okta tab are wired already.
+- **The panel top draws two marks from the engine, with two jobs.** The Menu button's glyph
+  (`MenuTrigger`) rests as the U and moves only for the menu and the first-run intro; it never
+  reports the Okta tab. The Okta context's 24px ring reports the Okta tab beside a status word
+  that always states it — see [page-shell.md](./page-shell.md#the-okta-context).
 - Never in list rows as a status, never a generic spinner (local work keeps
   `LoadingSpinner`/`Skeleton`). One meaning per motion: wheel = indeterminate, fill =
   determinate, ripple = detecting/waiting, dot = no Okta tab, the U = at rest.

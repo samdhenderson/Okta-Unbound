@@ -75,6 +75,19 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
     loadOrgRules(coreApi.makeApiRequest, await resolveRulesOrigin(oktaOrigin, coreApi.targetTabId));
 
   /**
+   * The org's display rules, read through the panel's one org-rules source,
+   * throwing when they cannot be read.
+   *
+   * For a surface that shows the failure: the thrown error carries the failing
+   * status (`shared/readFailure`), which {@link ensureGroupRulesLoaded}'s `null`
+   * cannot.
+   *
+   * @returns The org-wide display rules.
+   * @throws An `OktaRequestError` (or another typed error) when the read fails.
+   */
+  const getOrgGroupRules = async (): Promise<FormattedRule[]> => (await loadRules()).rules;
+
+  /**
    * The org's display rules, read through the panel's one org-rules source.
    *
    * Exists for callers that attribute rules across many groups: without it, a
@@ -91,7 +104,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    */
   const ensureGroupRulesLoaded = async (): Promise<FormattedRule[] | null> => {
     try {
-      return (await loadRules()).rules;
+      return await getOrgGroupRules();
     } catch {
       // Throws: loadRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only (D-187).
       log.error('Failed to load the org-wide group rules');
@@ -103,8 +116,9 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    * Resolve the group rules that assign users to a given group.
    *
    * @param groupId - Group whose inbound assignment rules to find.
-   * @returns Matching rules in the {@link FormattedRule} display shape, or `[]`
-   * on failure/none.
+   * @returns Matching rules in the {@link FormattedRule} display shape; `[]` when
+   * none target the group.
+   * @throws When the org's rules cannot be read, with the failing status.
    * @remarks Filters the org-wide payload from {@link loadOrgRules}, so two
    * concurrent lookups — a group open issues two — share one read, and a cold
    * org costs one rules walk between them. The payload is the *formatted* shape:
@@ -118,10 +132,12 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
       // On the formatted shape the target ids have been lifted out of
       // `actions.assignUserToGroups` onto `groupIds`.
       return rules.filter((rule) => rule.groupIds.includes(groupId));
-    } catch {
+    } catch (error) {
       // Throws: loadRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only (D-187).
       log.error(`Failed to get rules for group ${groupId}`);
-      return [];
+      // Rethrown, never `[]`: a failed read is not "no rule feeds this group"
+      // (`docs/claims.md`, absent is not zero). The caller shows the reason.
+      throw error;
     }
   };
 
@@ -198,6 +214,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
     getAllGroups,
     getGroupMemberCount,
     ensureGroupRulesLoaded,
+    getOrgGroupRules,
     getGroupRulesForGroup,
     searchGroups,
     getGroupById,

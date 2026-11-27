@@ -14,7 +14,7 @@
  * change on their own schedules.
  */
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { GroupSummary, OktaGroupRule, PushGroupMapping } from '../../shared/types';
 import { detectConflicts, formatRuleForDisplay } from '../../shared/ruleUtils';
@@ -24,6 +24,7 @@ import { useOrgSnapshot } from '../cache/useOrgSnapshot';
 import { splitShardedId } from '../../shared/snapshot/types';
 import type { OktaAppGroupAssignment, OktaAppListItem } from '../../shared/schemas/okta';
 import { createLogger } from '../../shared/utils/logger';
+import type { ReadFailure } from '../../shared/readFailure';
 
 const log = createLogger('useGroupsLoader');
 
@@ -59,6 +60,8 @@ export interface UseGroupsLoaderResult {
   complete: boolean;
   /** Epoch millis the groups were last fully walked, or `null`. */
   lastFullWalkAt: number | null;
+  /** Why the last load the admin asked for failed, as a reason code, or `null`. */
+  loadFailure: ReadFailure | null;
   /**
    * Ask the background to bring this org up to date.
    *
@@ -178,12 +181,18 @@ export function useGroupsLoader({
   }, [appNames, baseSummaries, displayRules, mappingsByGroup]);
 
   const { sync: syncGroups } = groupSnapshot;
+  // Whether the last *user-asked* load failed. A silent top-up's failure is logged,
+  // not shown, so the snapshot's own `failure` is gated on this.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const loadAllGroups = useCallback(
     async (force: boolean = false, { silent = false }: { silent?: boolean } = {}) => {
       // A silent sync neither clears a banner the user is reading nor raises one
       // for work they never asked for; the next activation retries it.
-      if (!silent) setError(null);
+      if (!silent) {
+        setError(null);
+        setLoadFailed(false);
+      }
       // One request syncs the whole org, so only the groups hook issues it; the
       // rules hook repaints off the same walk's broadcast. Unforced by default —
       // "Load All Groups" and the empty-state CTA mean "get me the groups", so
@@ -192,7 +201,10 @@ export function useGroupsLoader({
       if (failure) {
         // A reason code only — the failure text can carry an endpoint.
         if (silent) log.warn('Background groups sync failed', { code: 'groups_topup_failed' });
-        else setError(failure);
+        else {
+          setError(failure);
+          setLoadFailed(true);
+        }
         return;
       }
       setSearchMode('cached');
@@ -214,5 +226,6 @@ export function useGroupsLoader({
     complete: groupSnapshot.complete,
     lastFullWalkAt: groupSnapshot.lastFullWalkAt,
     loadAllGroups,
+    loadFailure: loadFailed ? groupSnapshot.failure : null,
   };
 }

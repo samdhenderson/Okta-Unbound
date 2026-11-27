@@ -10,6 +10,8 @@ const jumpState = (over: Partial<UseJumpResolverResult> = {}): UseJumpResolverRe
   mode: 'idle',
   results: [],
   error: null,
+  failure: null,
+  retry: fn(),
   isIdQuery: false,
   resolution: null,
   submit: fn(),
@@ -181,7 +183,8 @@ export const Failed: Story = {
     jump: jumpState({
       query: 'eng',
       mode: 'error',
-      error: 'Search failed. Check the connection to Okta and try again.',
+      error: 'The search did not finish.',
+      failure: { code: 'transport' },
     }),
   },
 };

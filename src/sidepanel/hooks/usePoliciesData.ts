@@ -23,6 +23,8 @@ import { cacheKeys } from '../cache/keys';
 import { useOktaApi } from './useOktaApi';
 import type { OktaPolicyType } from './useOktaApi/index';
 import { createLogger } from '../../shared/utils/logger';
+import { OktaRequestError } from '../../shared/scheduler/requestResult';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 import type { OktaPolicyListItem } from '../../shared/schemas/okta';
 import type { PolicyListResult } from './useOktaApi/policyOperations';
 
@@ -73,6 +75,12 @@ export interface UsePoliciesDataReturn {
   lastFetchTime: string | null;
   /** Load the policy list; `force` bypasses the cache (manual refresh). */
   loadPolicies: (force?: boolean) => Promise<void>;
+  /**
+   * Why the last load failed, as a reason code, or `null`. What the tab renders:
+   * `onError`'s message can be Okta's own text. A 403 is never here — it is
+   * `readState: 'forbidden'`, a standing fact rather than a failure.
+   */
+  loadFailure: ReadFailure | null;
 }
 
 /**
@@ -89,10 +97,24 @@ export interface UsePoliciesDataReturn {
  * still being told apart from a transport failure at the catch — which is a
  * distinct type, not a parsed message (`docs/claims.md`).
  */
-export class PolicyReadForbiddenError extends Error {
+export class PolicyReadForbiddenError extends OktaRequestError {
   constructor() {
-    super('Policy read forbidden');
+    super(403, 'Policy read forbidden');
     this.name = 'PolicyReadForbiddenError';
+  }
+}
+
+/**
+ * Signals a failed (not refused) policy read out of the cache fetcher, carrying
+ * its reason code so the tab can state why without reading the message.
+ */
+export class PolicyReadFailedError extends Error {
+  constructor(
+    readonly failure: ReadFailure,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'PolicyReadFailedError';
   }
 }
 
@@ -124,7 +146,7 @@ export function fetchPolicyList(
       if (result.outcome === 'listed') return result.policies;
       throw result.outcome === 'forbidden'
         ? new PolicyReadForbiddenError()
-        : new Error(result.message);
+        : new PolicyReadFailedError(result.failure, result.message);
     },
     { force },
   );
@@ -161,6 +183,7 @@ export function usePoliciesData({
     () => peek<OktaPolicyListItem[]>(cacheKey) ?? [],
   );
   const [isLoading, setIsLoading] = useState(false);
+  const [loadFailure, setLoadFailure] = useState<ReadFailure | null>(null);
   /*
     A cache hit seeds rows but not a verdict: the entry says what was read, not
     whether this session has confirmed it. Only a completed load moves this off
@@ -184,6 +207,7 @@ export function usePoliciesData({
 
       setIsLoading(true);
       onError('');
+      setLoadFailure(null);
 
       try {
         const loaded = await fetchPolicyList(listPolicies, oktaOrigin, force);
@@ -200,6 +224,7 @@ export function usePoliciesData({
           log.debug('Policy read refused', { code: 'load_policies_forbidden' });
         } else {
           onError(err instanceof Error ? err.message : 'Failed to load auth policies');
+          setLoadFailure(err instanceof PolicyReadFailedError ? err.failure : readFailureOf(err));
           setReadState('unread');
           log.error('loadPolicies failed', {
             code: 'load_policies_failed',
@@ -213,5 +238,5 @@ export function usePoliciesData({
     [targetTabId, oktaOrigin, onError, listPolicies],
   );
 
-  return { policies, readState, isLoading, lastFetchTime, loadPolicies };
+  return { policies, readState, isLoading, lastFetchTime, loadPolicies, loadFailure };
 }

@@ -41,7 +41,6 @@ import type { Actor } from './useOktaApi/core';
 import { useActorNotice } from './useActorNotice';
 import { planRuleMerge, type RuleMergePlan } from '../../shared/rules/ruleMerge';
 import {
-  MERGE_REVERSAL,
   joinNames,
   mergePreflight,
   mergeRefusalCopy,
@@ -143,16 +142,13 @@ export function mergeOutcome(result: RuleMergeResult): VerbOutcome {
   const { plan, kept, keptStatus, retired, before, after } = result;
   const keptName = after.name;
   const lines: string[] = [];
-  const quote = (error?: string) => (error ? [`Okta said: “${error}”`] : []);
-
   if (kept === 'rejected' || kept === 'unknown') {
     const summary =
       kept === 'rejected'
         ? `Nothing was merged. Okta rejected the change to ${before.name}, so it keeps its ${before.groupIds.length} target groups and no rule was retired.`
         : `Okta didn’t confirm the change to ${before.name}, so no rule was retired. Reload the rules to see where it stands.`;
-    lines.push(...quote(result.keptError));
     if (keptStatus === 'paused') {
-      lines.push(`${before.name} was left paused, so it adds no one until it is resumed.`);
+      lines.push(`${before.name} was left inactive, so it adds no one until it is activated.`);
     } else if (keptStatus === 'unknown') {
       lines.push(`Okta didn’t confirm ${before.name}’s status; reload the rules to see it.`);
     }
@@ -170,8 +166,7 @@ export function mergeOutcome(result: RuleMergeResult): VerbOutcome {
     if (report.outcome === 'retired') lines.push(`Retired ${name}.`);
     else if (report.outcome === 'unknown')
       lines.push(`${name}: retirement unknown. Okta didn’t confirm it.`);
-    else if (report.outcome === 'refused')
-      lines.push(`${name}: Okta refused to retire it.`, ...quote(report.error));
+    else if (report.outcome === 'refused') lines.push(`${name}: Okta refused to retire it.`);
   }
   const unretired = retired.filter((r) => r.outcome !== 'retired').map((r) => r.rule.name);
   if (unretired.length > 0) {
@@ -181,9 +176,9 @@ export function mergeOutcome(result: RuleMergeResult): VerbOutcome {
     );
   }
   if (keptStatus === 'paused') {
-    lines.push(`${keptName} was left paused, so it adds no one until it is resumed.`);
+    lines.push(`${keptName} was left inactive, so it adds no one until it is activated.`);
   } else if (keptStatus === 'unknown') {
-    lines.push(`Okta didn’t confirm resuming ${keptName}; reload the rules to see its status.`);
+    lines.push(`Okta didn’t confirm activating ${keptName}; reload the rules to see its status.`);
   }
 
   const clean = unretired.length === 0 && keptStatus === 'as-before';
@@ -278,8 +273,7 @@ function buildMergeVerb(request: MergeSetRequest, retry: boolean, deps: MergeVer
     label: retry ? retryVerbLabel(retireCount) : mergeVerbLabel(retireCount),
     title: retry ? retryVerbTitle(keptName) : mergeVerbTitle(keptName, request.ruleIds.length),
     path: 'write',
-    confirmTone: 'danger',
-    reversal: MERGE_REVERSAL,
+    write: { effect: 'changes', records: 'CONSOLIDATE_RULE' },
     needs: [],
     cost: () => ({ requests: request.ruleIds.length, writes: 0 }),
     preflight: async (context) => {

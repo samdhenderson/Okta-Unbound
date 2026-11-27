@@ -32,6 +32,7 @@ import { formatRuleForDisplay } from '../../shared/ruleUtils';
 import type { OktaGroupRule } from '../../shared/types';
 import type { MergeRulesMetadata } from '../../shared/undoTypes';
 import type { VerbApi } from '../selection/verbs/types';
+import { verbConfirmTone } from '../selection/verbs/writeConfirm';
 
 vi.mock('../../shared/storage/auditStore', () => ({
   auditStore: { logOperation: vi.fn().mockResolvedValue(undefined) },
@@ -255,7 +256,7 @@ describe('executeRuleMerge — misses', () => {
   it('resumes the kept rule after a rejected save, and retires nothing', async () => {
     api.updateGroupRule.mockImplementationOnce(async (id: string) => {
       calls.push(`save ${id}`);
-      return { kind: 'failed', error: 'Invalid name' } as never;
+      return { kind: 'failed', error: 'SENTINEL-errorSummary', status: 403 } as never;
     });
     const result = await merge({ ruleIds: [KEPT, EU], keptRuleId: KEPT });
 
@@ -268,7 +269,11 @@ describe('executeRuleMerge — misses', () => {
     ]);
     if (result.kind !== 'ran') throw new Error('expected a run');
     expect(result.kept).toBe('rejected');
-    expect(result.keptError).toBe('Invalid name');
+    // Retargeted: a coded outcome, never Okta's text.
+    expect(result.keptError).toBe('refused (403)');
+    const audited = mockedAudit.logOperation.mock.calls[0]?.[0];
+    expect(audited?.details.errorMessages).toEqual(['refused (403)']);
+    expect(JSON.stringify(audited)).not.toContain('SENTINEL');
     expect(result.keptStatus).toBe('as-before');
     expect(result.retired.map((r) => r.outcome)).toEqual(['not-run']);
     // Nothing changed, so no history entry; the attempt is still audited.
@@ -360,7 +365,8 @@ describe('useRuleMerge — the run and its retry', () => {
     act(() => result.current.startMerge(request));
     await waitFor(() => expect(result.current.run.stage).toBe('confirm'));
     expect(result.current.run.verb?.label).toBe('Merge and retire 2 rules');
-    expect(result.current.run.verb?.confirmTone).toBe('danger');
+    const verb = result.current.run.verb;
+    expect(verb && verbConfirmTone(verb)).toBe('danger');
 
     act(() => result.current.run.confirm());
     await waitFor(() => expect(result.current.run.stage).toBe('results'));

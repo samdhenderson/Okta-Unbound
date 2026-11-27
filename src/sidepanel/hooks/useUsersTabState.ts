@@ -55,6 +55,7 @@ import type { UserDestination } from '../contexts/NavigationContext';
 import { useUserDetailPanes, type UseUserDetailPanesReturn } from './useUserDetailPanes';
 import { useUserQualification, type UseUserQualificationReturn } from './useUserQualification';
 import { useUsersTabProfileEdit, type UserProfileEditing } from './useUsersTabProfileEdit';
+import type { ReadFailure } from '../../shared/readFailure';
 
 /** Options for {@link useUsersTabState}. */
 export interface UseUsersTabStateOptions {
@@ -123,6 +124,13 @@ export interface UseUsersTabStateReturn {
   isLoadingMemberships: boolean;
   /** The tab's single merged error channel (search / load / membership failures). */
   error: string | null;
+  /**
+   * Why the last user search failed, as a reason code, or `null`. Rendered in
+   * place of {@link error} when set, since that message can be Okta's own text.
+   */
+  searchFailure: ReadFailure | null;
+  /** Run the user search again: the failed search's Retry and the tab's refresh subject. */
+  retrySearch: () => void;
   /** Dismisses the merged error banner. */
   dismissError: () => void;
   /** Result banner for lifecycle / add-to-group / profile-save outcomes. */
@@ -195,7 +203,7 @@ export interface UseUsersTabStateReturn {
   panes: UseUserDetailPanesReturn;
   /**
    * The rung's two zero-request qualification checks — *Check rule* over the
-   * inventory, *Check membership* over a searched group — and the check in scope
+   * inventory, *Check group* over a searched group — and the check in scope
    * ({@link sidepanel/hooks/useUserQualification.useUserQualification}).
    */
   qualification: UseUserQualificationReturn;
@@ -250,6 +258,7 @@ export function useUsersTabState({
   const [isLoadingMemberships, setIsLoadingMemberships] = useState(false);
   const [selectedUser, setSelectedUser] = useState<OktaUser | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searchFailure, setSearchFailure] = useState<ReadFailure | null>(null);
   // The banner and its inline action are two pieces of state with one writer:
   // every publisher goes through `publishResult`, which clears the action unless
   // the caller passes a new one.
@@ -315,9 +324,11 @@ export function useUsersTabState({
     setSearchResults,
     isSearching,
     resultsTruncated,
+    retrySearch,
   } = useUsersTabSearch({
     targetTabId,
     onError: setError,
+    onFailure: setSearchFailure,
     onSearchStart,
     enabled: isActive && nav.isRoot,
   });
@@ -453,6 +464,24 @@ export function useUsersTabState({
     onUserSelected?.();
   }, [selectedUserId, selectedUserDestination, loadUserById, onUserSelected, resetNav]);
 
+  // The panel's Back puts a rung back without the tab's state behind it
+  // (`useViewStack`'s `restore`): a rung for Ada can come back while Grace is the
+  // loaded user. The rung names its user, so load that one — once per arrival, and
+  // without pushing a second rung, since the restored one is already there.
+  const rungUserId = nav.currentEntry?.userId ?? null;
+  const rungUserMismatch = rungUserId !== null && rungUserId !== selectedUser?.id;
+  const restoredUserRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rungUserMismatch) {
+      restoredUserRef.current = null;
+      return;
+    }
+    if (!isActive || rungUserId === null || restoredUserRef.current === rungUserId) return;
+    restoredUserRef.current = rungUserId;
+    detailUserIdRef.current = rungUserId;
+    void loadUserById(rungUserId);
+  }, [rungUserMismatch, rungUserId, isActive, loadUserById]);
+
   // Clearing the selected user unmounts the comparison's host, so the stack is
   // popped too rather than leaving a pushed view with nothing behind it.
   const clearSearch = useCallback(() => {
@@ -498,7 +527,10 @@ export function useUsersTabState({
     return confirmAddToGroupInner();
   }, [selectedGroup, confirmAddToGroupInner]);
 
-  const dismissError = useCallback(() => setError(null), []);
+  const dismissError = useCallback(() => {
+    setError(null);
+    setSearchFailure(null);
+  }, []);
   const dismissResultMessage = useCallback(() => {
     setResultMessage(null);
     setResultAction(null);
@@ -609,6 +641,8 @@ export function useUsersTabState({
     memberships,
     isLoadingMemberships,
     error,
+    searchFailure,
+    retrySearch,
     dismissError,
     resultMessage,
     resultAction,

@@ -30,7 +30,7 @@ const meta = {
           'disclosure button in this component’s source. Gating follows status — Suspend for ' +
           '`ACTIVE`, Unsuspend for `SUSPENDED`, and a notice instead of the band for ' +
           '`DEPROVISIONED`.\n\n' +
-          '*Check rule* and *Check membership* are zero-request checks over the user the rung ' +
+          '*Check rule* and *Check group* are zero-request checks over the user the rung ' +
           'already holds; each is offered only when wired (the inventory, a tab) and omitted ' +
           'otherwise (ADR-0010).',
       },
@@ -91,7 +91,7 @@ export const QualificationChecks: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Check rule' }));
     await expect(args.onCheckRule).toHaveBeenCalledTimes(1);
-    await userEvent.click(canvas.getByRole('button', { name: 'Check membership' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Check group' }));
     await expect(args.onWhyNotMember).toHaveBeenCalledTimes(1);
   },
 };
@@ -102,9 +102,7 @@ export const ChecksNotWired: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: 'Check rule' })).not.toBeInTheDocument();
-    await expect(
-      canvas.queryByRole('button', { name: 'Check membership' }),
-    ).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'Check group' })).not.toBeInTheDocument();
   },
 };
 

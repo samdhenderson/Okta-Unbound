@@ -4,7 +4,8 @@
  *
  * A snapshot-sourced descriptor resolves from the mounted collections, issues
  * nothing, and cannot publish an answer those collections do not support.
- * `canExport: false` removes the Download control from the tab.
+ * An `unavailable` verdict blocks Preview and Download (`snapshot-unavailable`),
+ * and the tab omits the footer that holds them.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -61,7 +62,7 @@ function makeApi(): ExportTabApi {
       missing: [],
       duplicates: 0,
     }),
-    countExportRows: vi.fn().mockResolvedValue({ count: 0, hasMore: false }),
+    countExportRows: vi.fn().mockResolvedValue({ kind: 'counted', count: 0, hasMore: false }),
     runExport: vi.fn().mockResolvedValue(undefined),
   };
 }
@@ -98,7 +99,7 @@ describe('a snapshot-sourced descriptor', () => {
     });
 
     expect(result.current.previewRows).toHaveLength(1);
-    expect(result.current.canExport).toBe(true);
+    expect(result.current.block).toBeNull();
     // Zero requests: neither the walk nor the match-count probe was reached.
     expect(api.fetchExportRows).not.toHaveBeenCalled();
     expect(api.countExportRows).not.toHaveBeenCalled();
@@ -112,7 +113,7 @@ describe('a snapshot-sourced descriptor', () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
 
     expect(api.countExportRows).not.toHaveBeenCalled();
-    expect(result.current.matchCount).toBeNull();
+    expect(result.current.count).toEqual({ kind: 'snapshot', count: 1 });
   });
 
   it('offers no export at all when a gate collection was never read', () => {
@@ -128,7 +129,7 @@ describe('a snapshot-sourced descriptor', () => {
     expect(result.current.snapshotStatus).toBe('unavailable');
     // The tab renders this sentence in place of the Download control.
     expect(result.current.snapshotNote).toContain('group rules');
-    expect(result.current.canExport).toBe(false);
+    expect(result.current.block).toEqual({ code: 'snapshot-unavailable' });
   });
 
   it('reports no export when no snapshot is mounted, rather than fetching to repair it', () => {
@@ -137,7 +138,7 @@ describe('a snapshot-sourced descriptor', () => {
 
     act(() => result.current.selectEntity('report-group-cleanup'));
 
-    expect(result.current.canExport).toBe(false);
+    expect(result.current.block).toEqual({ code: 'snapshot-unavailable' });
     expect(api.fetchExportRows).not.toHaveBeenCalled();
   });
 

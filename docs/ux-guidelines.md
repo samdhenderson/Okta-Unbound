@@ -10,6 +10,9 @@ Every modal must have:
 - **Focus trap**: focus moves into the modal on open, cycles within it on Tab, and
   is **restored** to the trigger element on close.
 - **Escape closes** the modal (in addition to overlay click and the X button).
+  The one variation is a **guarded close** (`guardClose`, below): a dialog
+  holding a value that cannot be recovered asks first, and a second Escape
+  closes. Escape is guarded, never trapped.
 - Autofocus a sensible first control (the primary action or first field).
 
 The shared `Modal` provides all of these — `role="dialog"` + `aria-modal="true"`,
@@ -27,6 +30,21 @@ animation is purely visual by that point; the panel itself goes `aria-hidden` +
 clicked while it's on its way out. See `docs/motion.md` for the mount-hold
 mechanics and why the hold uses a `1ms` (not `0s`) reduced-motion duration to
 guarantee this still resolves for reduced-motion users.
+
+**A guarded close.** A dialog whose closing discards something the reader cannot
+get back — the one-time password Okta returns once — passes
+`guardClose: { active, message, keepLabel, discardLabel }`. While `active`, the
+first Escape, overlay click, × or guarded footer press (a `footer` written as a
+function receives the guarded close) puts the question inside the dialog, with
+two labelled verbs; focus goes to the keep control, so Enter returns rather than
+discards. A second Escape or overlay click closes. Once nothing would be lost
+(the password was copied), `active` goes false and every close is immediate.
+Never use it to nag about an ordinary cancel — only for an unrecoverable value.
+
+**Stopping a run** is asked in a `Modal` too, never `window.confirm`: _Stop this
+run?_ with **Keep running** and **Stop run** — two verbs, not OK/Cancel on a
+question about cancelling — and a sentence saying what stays written
+(`components/activity/StopRunModal`).
 
 The focus half lives in `components/shared/useFocusReturn.ts`, shared with the two in-flow
 overlays below, so the rule cannot drift between them: focus returns to the opener when it was
@@ -59,12 +77,21 @@ contract and deliberately drops the other half:
   if that element is still in the document, which is one more reason to keep the list
   mounted rather than unmounting it.
 - **No focus trap, and no `aria-modal`.** Nothing behind a pushed view is inert, so
-  the tab bar and the activity bar must stay reachable by keyboard. Trapping focus
-  here would strand a keyboard user in a region they can see past.
-- **The address carries the way back.** `PageHeader` publishes the `trail`, and the
-  panel top's `AddressBar` renders it: the section label and each ancestor crumb are
+  the panel top (the Menu button, the path line and its Back) and the activity bar
+  must stay reachable by keyboard. Trapping focus here would strand a keyboard user
+  in a region they can see past.
+- **The path line carries the way back.** `PageHeader` publishes the `trail`, and the
+  panel top's `PathLine` renders it: the section label and each ancestor crumb are
   controls that go back to their level, and the current entity is plain text with
-  `aria-current="page"`. There is no separate back button to give a competing label.
+  `aria-current="page"`. Hidden middle levels are a `Menu` behind a "⋯", each item
+  going back to its level.
+- **Back names a place, never a level.** The panel's Back leads the path line and
+  returns to the previous place, across sections — so it is always named for its
+  destination (`Back to Engineering`), which keeps it from competing with a crumb.
+  It is omitted, not disabled, when there is nowhere to go back to, and it has no
+  keyboard shortcut. A restore moves no focus; pressing the last Back hands focus to
+  the Menu button. The contract is in [page-shell.md](./page-shell.md#the-way-back)
+  and the reasoning in [ADR-0029](adr/0029-the-panel-top-is-two-lines.md).
 - **The header describes the pushed entity; the body does not repeat it.** A detail
   rung passes `identity` / `identityKey` to `PageHeader` and opens its body on the
   first real section. Two headings carrying the same string is a redundant
@@ -111,6 +138,48 @@ Every async view handles all three explicitly — never a blank panel:
   — it isn't "content arriving," so `LoadingSpinner` (or, once it's resolved to an
   error, `AlertMessage`) is always the right shape here.
 
+### A failed read has one anatomy
+
+A failed read renders through `ReadFailureAlert` (`components/shared/ReadFailureAlert.tsx`),
+which is `AlertMessage` in three parts:
+
+1. **What failed**, naming the pane's subject: _The app assignments did not load._
+2. **Why**, as the alert's second line (`AlertMessage`'s `detail`), from a
+   `ReadFailure` reason code (`shared/readFailure.ts`) — never from `err.message`,
+   which can carry Okta's own error text. The hook that owns the read derives the
+   code once, with `readFailureOf(err)`, from the status the failure carried or
+   the error's type, and holds `failure: ReadFailure` beside (or instead of) any
+   message string.
+3. **One action**, wired to that pane's own reload — offered only when
+   `isRetryable(failure)` says a retry can change the answer. A 403, a 404,
+   another 4xx and an answer that failed the zod boundary ship no button: a verb
+   with no effect is omitted.
+
+Two reasons render no alert at all. A **401** (`session-expired`) shows the quiet
+line _Waits for sign-in._, and a **missing Okta tab** (`no-tab`) shows nothing in
+the pane: both are one fact about the whole panel, which the shell states once
+(`docs/scheduler.md`). A read that failed on the 401 reloads once, on its own, when
+the session comes back: the hook that owns it calls `useReloadAfterSignIn` with
+its failure, its reload and its `isActive`.
+
+| Code              | Evidence                                  | Second line                                         | Retry |
+| ----------------- | ----------------------------------------- | --------------------------------------------------- | ----- |
+| `rate-limited`    | 429 after the scheduler's own retries     | Okta’s rate limit was reached.                      | yes   |
+| `transport`       | `NO_HTTP_STATUS`                          | The request did not reach Okta.                     | yes   |
+| `server`          | 5xx                                       | Okta returned a server error (_status_).            | yes   |
+| `refused`         | any other 4xx                             | Okta refused the request (_status_).                | no    |
+| `not-found`       | 404                                       | Okta has no record with this id.                    | no    |
+| `forbidden`       | 403                                       | Your admin role does not allow this.                | no    |
+| `unreadable`      | zod / `OktaResponseShapeError`            | Okta’s answer was not in the shape the panel reads. | no    |
+| `cancelled`       | `OperationCancelledError`                 | It was cancelled.                                   | yes   |
+| `unreported`      | no status and no typed error reached here | No reason was reported.                             | yes   |
+| `session-expired` | 401                                       | — (pane: _Waits for sign-in._; the shell says it)   | —     |
+| `no-tab`          | `NotConnectedError`                       | — (nothing in the pane; the shell says it)          | —     |
+
+A **write** that fails states the outcome Okta did not confirm (_Okta did not
+confirm the removal._) with the same second line, and a dismiss — never a Retry
+offered on its own: a write is re-run only from the verb that ran it.
+
 ### One skeleton per pane
 
 **A pane renders one skeleton for its whole layout, then swaps once.** A pane is a
@@ -144,6 +213,24 @@ idle and error in with in-flight and leaves a gated pane shimmering forever.
 None of this fabricates a value the pane doesn't have: a tile with no answer still
 renders nothing rather than a zero or a dash. This governs when the pane appears,
 not what a tile is allowed to claim once it has.
+
+## History rows state their way back
+
+Every row of the History tab (`AuditLogViewer`) ends in **Undo** or in
+_Not undoable · <short reason>_, on the row, never behind the chevron. The reason is
+a `NotUndoableCode` from `useUndoAction`'s `undoability` (`shared/reversibility.ts`
+holds the short and the long sentence for each, beside the confirm's own
+reversibility lines — one table for both); nothing reads the copy. A verb
+pressed once over several groups is **one run** — entries sharing a `runId` — shown
+as one row with its entries inside (`AuditLogRunRow`), and the store's cap counts
+runs, 50 of them, with an entry that has no `runId` its own run
+([ADR-0025](adr/0025-history-counts-runs.md)). The filter row searches the names and
+ids an entry stores, and its All / Undoable / Failed axes read the verdict and the
+status. The request log is its own **Requests** view, never mixed into the actions.
+
+A run row whose write kept its outcome also carries **Outcome**, which reopens
+what the run did — misses grouped by reason, people and groups named from the
+run's own entries and shown by id where they are not — with no retry.
 
 ## Motion & reduced motion
 

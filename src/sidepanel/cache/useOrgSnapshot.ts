@@ -18,6 +18,7 @@ import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 're
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
 import type { SnapshotCollection, SnapshotRecord } from '../../shared/snapshot/types';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf, readFailureOfStatus, type ReadFailure } from '../../shared/readFailure';
 import {
   getSnapshotState,
   NO_ORIGIN_STATE,
@@ -66,6 +67,12 @@ export interface UseOrgSnapshotResult<T> {
    * cannot read the post-settle state value.
    */
   sync: (force?: boolean) => Promise<string | null>;
+  /**
+   * Why this hook's last sync failed, as a reason code, or `null`. Derived from
+   * this collection's own outcome status, or the thrown error's type; what a
+   * surface renders, since {@link UseOrgSnapshotResult.error} can hold Okta's text.
+   */
+  failure: ReadFailure | null;
 }
 
 /** Options for {@link useOrgSnapshot}. */
@@ -116,6 +123,7 @@ export function useOrgSnapshot<T>(
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [syncFailure, setFailure] = useState<ReadFailure | null>(null);
 
   // Guards the sync's settle against an org change mid-request.
   const originRef = useRef(origin);
@@ -127,7 +135,9 @@ export function useOrgSnapshot<T>(
       if (!enabled) return null;
       setIsSyncing(true);
       setError(null);
+      setFailure(null);
       let failure: string | null = null;
+      let reason: ReadFailure | null = null;
       try {
         const response = (await chrome.runtime.sendMessage({
           action: 'syncSnapshot',
@@ -143,6 +153,11 @@ export function useOrgSnapshot<T>(
           | undefined;
         if (!response?.success) {
           failure = response?.error || 'Failed to load from Okta';
+          const own = response?.outcomes?.find((outcome) => outcome.collection === collection);
+          reason =
+            typeof own?.status === 'number'
+              ? readFailureOfStatus(own.status)
+              : { code: 'unreported' };
         }
         // `syncSnapshot` walks the whole org, so one response reports every
         // collection's status. All are written, success or failure, which is what
@@ -161,10 +176,12 @@ export function useOrgSnapshot<T>(
         await refreshSnapshot(collection, origin);
       } catch (err) {
         failure = err instanceof Error ? err.message : 'Failed to load from Okta';
+        reason = readFailureOf(err);
         // Identifiers and outcomes only — never an entity name or a response body.
         log.error('Snapshot sync request failed', { code: 'snapshot_sync_failed', collection });
       } finally {
         setError(failure);
+        setFailure(reason);
         setIsSyncing(false);
       }
       return failure;
@@ -184,9 +201,10 @@ export function useOrgSnapshot<T>(
       lastFullWalkAt,
       isSyncing,
       error,
+      failure: syncFailure,
       status,
       sync,
     }),
-    [rows, records, hasRead, complete, lastFullWalkAt, isSyncing, error, status, sync],
+    [rows, records, hasRead, complete, lastFullWalkAt, isSyncing, error, syncFailure, status, sync],
   );
 }

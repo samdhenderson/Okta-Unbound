@@ -64,6 +64,28 @@ export const cacheKeys = {
   appAssignmentCounts: (appId: string): EntityKey => ['appAssignmentCounts', appId],
 
   /**
+   * One application's app user schema, normalised (`appProfiles/appUserSchema`)
+   * — `GET /api/v1/meta/schemas/apps/{id}/default`. Attribute metadata, no
+   * values. {@link TTL_SHORT}.
+   */
+  appUserSchema: (appId: string): EntityKey => ['appUserSchema', appId],
+
+  /**
+   * Every Okta→App profile mapping targeting one application, normalised —
+   * the `/api/v1/mappings` list plus a read per mapping. Expressions, no
+   * values. {@link TTL_SHORT}.
+   */
+  appProfileMappings: (appId: string): EntityKey => ['appProfileMappings', appId],
+
+  /**
+   * One application's completed assignment-profile scan, reduced to user ids,
+   * scopes, the comparable attribute values and assigned-group member ids —
+   * never a full profile. In memory only, {@link TTL_SHORT}; a cancelled or
+   * failed scan is never written.
+   */
+  assignmentProfileScan: (appId: string): EntityKey => ['assignmentProfileScan', appId],
+
+  /**
    * One org's policy list for one policy type, e.g. `ACCESS_POLICY`. Scoped by
    * origin like every org-wide read; `null`/`undefined` collapses to `'unknown'`,
    * as {@link cacheKeys.apps} does.
@@ -184,4 +206,28 @@ export const cacheKeys = {
     'groupRuleInventory',
     oktaOrigin ?? 'unknown',
   ],
+
+  /**
+   * One application's group assignments with their `priority` and app-attribute
+   * `profile` — the plain walk of `/api/v1/apps/{id}/groups` the app detail rung
+   * reads when the org snapshot did not walk this app (the snapshot's
+   * `appGroups` covers group-push apps only). Separate from
+   * {@link cacheKeys.appGroups}, which holds the bare ids. A refusal is never
+   * cached: it is a fact about the signed-in role, not about the app.
+   */
+  appGroupAssignments: (appId: string): EntityKey => ['appGroupAssignments', appId],
+
+  /**
+   * One application's key credentials, reduced to `kid` and `expiresAt` —
+   * `GET /api/v1/apps/{id}/credentials/keys`, read for the signing certificate's
+   * expiry on the app detail rung's header. The certificate chain is never held.
+   */
+  appSigningKeys: (appId: string): EntityKey => ['appSigningKeys', appId],
+
+  /**
+   * How many people one application is assigned to, and how many of them hold
+   * an individual (`scope: USER`) assignment — the counts of the app detail
+   * rung's *Count people* walk. Counts only: no user id or profile is kept.
+   */
+  appAssignmentScopes: (appId: string): EntityKey => ['appAssignmentScopes', appId],
 } as const;

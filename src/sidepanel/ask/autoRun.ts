@@ -34,6 +34,8 @@ const SIZED_BY_ORG: Readonly<Record<WalkKind, boolean>> = {
   'group-rule': false,
   'user-membership': false,
   'app-group-assignment': false,
+  // One group's apps: bounded by the app inventory, not the people in it.
+  'group-app': false,
 };
 
 /**

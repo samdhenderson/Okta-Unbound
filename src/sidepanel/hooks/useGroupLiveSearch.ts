@@ -13,6 +13,7 @@ import type { GroupSummary } from '../../shared/types';
 import { liveSearchToGroupSummary } from '../components/groups/groupSummary';
 import { useDebouncedValue } from './useDebouncedValue';
 import { useOktaApi } from './useOktaApi';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 
 /** Inputs to {@link useGroupLiveSearch}. */
 interface UseGroupLiveSearchOptions {
@@ -22,6 +23,11 @@ interface UseGroupLiveSearchOptions {
   searchMode: 'live' | 'cached';
   /** The shell's single error setter — three producers write it, so it stays there. */
   setError: Dispatch<SetStateAction<string | null>>;
+  /**
+   * Optional, and what a surface renders: `null` on start, the reason code on a
+   * failed search. `setError`'s message can be Okta's own text. Must be stable.
+   */
+  onFailure?: (failure: ReadFailure | null) => void;
   /**
    * When `false`, the debounced search never fires. The Groups tab stays mounted
    * while another top-level tab is selected, and the debounce effect re-runs on a
@@ -53,6 +59,7 @@ export function useGroupLiveSearch({
   targetTabId,
   searchMode,
   setError,
+  onFailure,
   enabled = true,
 }: UseGroupLiveSearchOptions) {
   const [liveSearchQuery, setLiveSearchQuery] = useState('');
@@ -68,6 +75,7 @@ export function useGroupLiveSearch({
     async (query: string) => {
       if (!targetTabId) {
         setError('No Okta tab connected');
+        onFailure?.({ code: 'no-tab' });
         return;
       }
 
@@ -78,6 +86,7 @@ export function useGroupLiveSearch({
 
       setIsLiveSearching(true);
       setError(null);
+      onFailure?.(null);
 
       try {
         const q = encodeURIComponent(query.trim());
@@ -92,16 +101,18 @@ export function useGroupLiveSearch({
           setLiveSearchResults(results);
         } else {
           setError(response.error || 'Failed to search groups');
+          onFailure?.(readFailureOf(response));
           setLiveSearchResults([]);
         }
       } catch (err) {
         setError((err as Error).message || 'Failed to communicate with Okta tab');
+        onFailure?.(readFailureOf(err));
         setLiveSearchResults([]);
       } finally {
         setIsLiveSearching(false);
       }
     },
-    [targetTabId, setError, makeApiRequest],
+    [targetTabId, setError, onFailure, makeApiRequest],
   );
 
   // Fires once the query has been stable for 300ms, and re-fires with the settled
@@ -119,11 +130,17 @@ export function useGroupLiveSearch({
     setLiveSearchResults([]);
   }, []);
 
+  /** Run the settled query again now (a failed search's Retry). */
+  const retryLiveSearch = useCallback(() => {
+    void handleLiveSearch(debouncedQuery);
+  }, [handleLiveSearch, debouncedQuery]);
+
   return {
     liveSearchQuery,
     setLiveSearchQuery,
     liveSearchResults,
     isLiveSearching,
     resetLiveSearch,
+    retryLiveSearch,
   };
 }

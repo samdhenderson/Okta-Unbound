@@ -163,14 +163,14 @@ export const Interactive: Story = {
     const okta = canvas.getByRole('button', { name: 'Okta' });
     await userEvent.click(okta);
     await expect(okta).toHaveAttribute('aria-pressed', 'true');
-    await expect(canvas.getByText('Type: OKTA GROUP')).toBeInTheDocument();
+    await expect(canvas.getByText('Type: Okta')).toBeInTheDocument();
 
     const noRules = canvas.getByRole('button', { name: 'No rules' });
     await userEvent.click(noRules);
     await expect(noRules).toHaveAttribute('aria-pressed', 'true');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Clear all' }));
-    await expect(canvas.queryByText('Type: OKTA GROUP')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Type: Okta')).not.toBeInTheDocument();
     await expect(okta).toHaveAttribute('aria-pressed', 'false');
   },
 };

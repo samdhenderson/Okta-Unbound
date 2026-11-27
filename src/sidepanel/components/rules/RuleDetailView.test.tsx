@@ -210,6 +210,8 @@ describe('RuleDetailView', () => {
     renderView();
 
     expect(screen.queryByText(unresolved.name)).not.toBeInTheDocument();
+    // Neither Okta's code nor the panel's word for it (ADR-0024).
     expect(screen.queryByText('ACTIVE')).not.toBeInTheDocument();
+    expect(screen.queryByText('Active')).not.toBeInTheDocument();
   });
 });

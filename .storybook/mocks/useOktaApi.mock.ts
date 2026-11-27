@@ -141,10 +141,12 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
       cancelled: false,
     }),
     addUserToGroup: asyncFn(),
-    removeDeprovisioned: asyncFn(),
+    measureDeprovisioned: asyncFn({ kind: 'app-group', groupName: '' }),
+    removeDeprovisionedMembers: asyncFn({ results: [], cancelled: false, stoppedByError: false }),
     getAllGroups: asyncFn([]),
     getGroupMemberCount: asyncFn(0),
     ensureGroupRulesLoaded: asyncFn(null),
+    getOrgGroupRules: asyncFn([]),
     getGroupRulesForGroup: asyncFn([]),
     executeBulkOperation: asyncFn(),
     searchGroups: asyncFn([]),
@@ -207,7 +209,7 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
 
     // Descriptor-driven Export Engine (Export tab)
     fetchExportRows: asyncFn({ rows: [], fetched: 0, dropped: 0, capped: false }),
-    countExportRows: asyncFn({ count: 0, hasMore: false }),
+    countExportRows: asyncFn({ kind: 'counted', count: 0, hasMore: false }),
     runExport: asyncFn(),
 
     // Push group operations

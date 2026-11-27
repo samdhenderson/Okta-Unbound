@@ -307,8 +307,8 @@ const LaunchpadChapter: React.FC = () => (
           <>
             Press <Key>Cmd</Key> <Key>K</Key> on a Mac, or <Key>Ctrl</Key> <Key>K</Key> elsewhere,
             and the launchpad opens over the page you were reading, with the caret in its search
-            field. Press the chord again, or Esc, to close it. The key mark at the top left opens it
-            too. Rest on a numbered line, or on the thing it describes, and both light.
+            field. Press the chord again, or Esc, to close it. The Menu button at the top left opens
+            it too. Rest on a numbered line, or on the thing it describes, and both light.
           </>
         }
         legend={[

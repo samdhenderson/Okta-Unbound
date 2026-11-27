@@ -13,6 +13,7 @@
 
 import { auditStore } from '../shared/storage/auditStore';
 import { ApiScheduler } from '../shared/scheduler/apiScheduler';
+import { MAX_PACE_PER_MINUTE } from '../shared/scheduler/plan';
 import { TabStateManager } from '../shared/tabState/tabStateManager';
 import type { SchedulerStateChangedMessage, UpdateOperationPlanMessage } from '../shared/types';
 import { createLogger } from '../shared/utils/logger';
@@ -136,6 +137,16 @@ function isValidPlanEstimate(estimate: unknown): boolean {
   return typeof requests === 'number' && Number.isFinite(requests) && requests >= 0;
 }
 
+/** Structural check for a leg's declared pace cap (`PlanLegInput.maxPerMinute`). */
+function isValidPace(maxPerMinute: unknown): boolean {
+  return (
+    typeof maxPerMinute === 'number' &&
+    Number.isInteger(maxPerMinute) &&
+    maxPerMinute >= 1 &&
+    maxPerMinute <= MAX_PACE_PER_MINUTE
+  );
+}
+
 /**
  * Validate an `updateOperationPlan` message. Every string is length-capped and
  * every leg endpoint is held to the same same-origin single-`/` shape
@@ -176,13 +187,15 @@ function isValidPlanUpdate(request: {
 
     return request.legs.every((leg: unknown) => {
       if (typeof leg !== 'object' || leg === null) return false;
-      const { endpoint, method, estimate } = leg as {
+      const { endpoint, method, estimate, maxPerMinute } = leg as {
         endpoint?: unknown;
         method?: unknown;
         estimate?: unknown;
+        maxPerMinute?: unknown;
       };
       if (!isPlainPath(endpoint)) return false;
       if (method !== undefined && !ALLOWED_METHODS.has(String(method).toUpperCase())) return false;
+      if (maxPerMinute !== undefined && !isValidPace(maxPerMinute)) return false;
       return isValidPlanEstimate(estimate);
     });
   }

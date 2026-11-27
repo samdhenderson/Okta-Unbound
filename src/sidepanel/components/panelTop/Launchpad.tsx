@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/components/panelTop/Launchpad
- * @description The mark menu: one overlay that holds the org and session, a
+ * @description The launchpad, opened from the Menu button: one overlay that holds the org and session, a
  * search field, and — until the first keystroke — the launchpad (Go to, entity
  * actions, Jump back, Panel). After it, grouped search results for the rest of
  * the menu session.
@@ -19,8 +19,8 @@
  * Enter opening the highlighted row. Escape closes from anywhere inside.
  *
  * Positioned `absolute` over its relatively positioned chrome parent, with its
- * left padding clearing the mark column so the mark (which sits above the menu)
- * stays in place.
+ * left padding clearing the Menu button's column so the button (which sits above
+ * the menu) stays in place.
  *
  * **Open and close.** It drops in (`.drop-in`) and, on close, rises out
  * (`.drop-out` under `data-state="closing"`) rather than vanishing:
@@ -30,6 +30,7 @@
  * and `[data-motion='off']` unmount it at once.
  */
 import React, { useCallback, useId } from 'react';
+import type { ReadFailure } from '../../../shared/readFailure';
 import { IconButton, Input } from '../shared';
 import Icon from '../shared/Icon';
 import LaunchpadLaunchView, { type LaunchpadLaunchViewProps } from './LaunchpadLaunchView';
@@ -41,6 +42,7 @@ import {
   type LaunchpadSessionKind,
 } from './launchpadModel';
 import { useExitPresence } from './useExitPresence';
+import { shortcutLabel } from '../../../shared/utils/platform';
 
 /** Props for {@link Launchpad}. */
 export interface LaunchpadProps
@@ -70,6 +72,10 @@ export interface LaunchpadProps
   searchStatus: LaunchpadResultsProps['status'];
   /** The failure to show when `searchStatus` is `error`. */
   searchError?: string | null;
+  /** Why the search failed, as a reason code. */
+  searchFailure?: ReadFailure | null;
+  /** Run the failed search again. */
+  onRetrySearch?: () => void;
   /** The highlighted row across all groups, already clamped. */
   highlightIndex: number;
   /** Move the highlight by one across `count` rows. */
@@ -96,14 +102,14 @@ const SESSION_INK: Record<LaunchpadSessionKind, string> = {
 };
 
 /**
- * The surface. `pl-17.5` is the mark column — the mark's 12px inset, its 48px
- * box and a 10px gap — the same clearance as the panel top's row. `pt-2` is the
- * mark's own top inset, so the 48px head row beside it shares its edges.
+ * The surface. `pl-17.5` is the Menu button's column — the same clearance as the
+ * panel top's chrome bar. No top padding: the 48px head row is the chrome bar's
+ * own band, so the Menu button (centred in that band) sits level with it.
  */
 const surfaceClasses =
   'drop-in absolute top-0 -right-px -left-px z-10 flex min-h-full flex-col ' +
   'gap-(--sp-toolbar) rounded-md border border-t-0 border-neutral-200 bg-white ' +
-  'pt-2 pr-(--sp-row-x) pb-(--sp-row-y) pl-17.5 shadow-(--shadow-overlay)';
+  'pr-(--sp-row-x) pb-(--sp-row-y) pl-17.5 shadow-(--shadow-overlay)';
 
 /** What the screen reader hears for the highlighted row. */
 function announce(item: LaunchpadResultItem | undefined, index: number, total: number): string {
@@ -123,7 +129,7 @@ interface LaunchpadSurfaceProps extends LaunchpadProps {
   onExitEnd: (event: React.AnimationEvent<HTMLElement>) => void;
 }
 
-/** The launchpad: the mark menu's overlay, held through its exit animation. */
+/** The launchpad: the Menu button's overlay, held through its exit animation. */
 const Launchpad: React.FC<LaunchpadProps> = (props) => {
   // Closing resets the query and search mode, so the exit plays over the last
   // open render's props rather than flashing the launch view.
@@ -151,6 +157,8 @@ const LaunchpadSurface: React.FC<LaunchpadSurfaceProps> = (props) => {
     resultGroups,
     searchStatus,
     searchError,
+    searchFailure,
+    onRetrySearch,
     highlightIndex,
     onMoveHighlight,
     onSubmitId,
@@ -185,7 +193,7 @@ const LaunchpadSurface: React.FC<LaunchpadSurfaceProps> = (props) => {
     }
     const menu = event.currentTarget;
     // The menu is non-modal: Tab off either end of the surface closes it, and the
-    // close returns focus to the mark rather than to content hidden behind it.
+    // close returns focus to the Menu button rather than to content hidden behind it.
     if (event.key === 'Tab') {
       const stops = Array.from(
         menu.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]), input'),
@@ -278,7 +286,7 @@ const LaunchpadSurface: React.FC<LaunchpadSurfaceProps> = (props) => {
             onBlur={() => onInputFocusChange?.(false)}
             trailing={
               <kbd className="font-sans text-xs text-neutral-600" aria-hidden="true">
-                ⌘K
+                {shortcutLabel('k')}
               </kbd>
             }
           />
@@ -295,6 +303,8 @@ const LaunchpadSurface: React.FC<LaunchpadSurfaceProps> = (props) => {
               groups={resultGroups}
               status={searchStatus}
               error={searchError}
+              failure={searchFailure}
+              onRetry={onRetrySearch}
               highlightIndex={highlightIndex}
               onRunCommand={(command) => command.run()}
               pick={pick}

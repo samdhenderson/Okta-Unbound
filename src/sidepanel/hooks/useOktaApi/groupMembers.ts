@@ -7,6 +7,7 @@ import type { CoreApi } from './core';
 import { openingWalkEstimate, walkEstimate } from '@/shared/scheduler/planEstimate';
 import type { OktaUser } from './types';
 import type { BatchOutcome } from '@/shared/scheduler/runBatch';
+import type { RequestResult } from '@/shared/scheduler/types';
 import { logAction } from '../../../shared/undoManager';
 import { fetchAllPages, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
 import {
@@ -60,6 +61,9 @@ export function createGroupMemberOperations(
    * @param user - The member to remove.
    * @param skipUndoLog - When `true`, suppresses the per-user undo entry; bulk
    * callers set this and log one aggregate undo action at the end.
+   * @param planId - The operation plan the request is charged to.
+   * @param runId - The run this removal belongs to (`newRunId`), so a verb that
+   * removes many members across groups lands as one History row.
    * @returns The raw `RequestResult`; inspect `success`/`status` for outcome.
    */
   const removeUserFromGroup = async (
@@ -68,6 +72,7 @@ export function createGroupMemberOperations(
     user: OktaUser,
     skipUndoLog = false,
     planId?: string,
+    runId?: string,
   ) => {
     const result = await coreApi.makeApiRequest(
       `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(user.id)}`,
@@ -93,6 +98,8 @@ export function createGroupMemberOperations(
           groupId,
           groupName,
         },
+        'completed',
+        { runId },
       );
     }
 
@@ -295,7 +302,8 @@ export function createGroupMemberOperations(
    * @param skipUndoLog - When `true`, suppresses the per-user undo entry; bulk
    * callers set this and log one aggregate entry per group at the end, as
    * {@link removeUserFromGroup} does. `onMembershipChanged` still fires.
-   * @returns `{ success, error? }` distilled from the underlying request.
+   * @returns The raw `RequestResult`; inspect `success`/`status` for outcome, as
+   * for {@link removeUserFromGroup}. A bulk caller types each failure by status.
    */
   const addUserToGroup = async (
     groupId: string,
@@ -305,7 +313,7 @@ export function createGroupMemberOperations(
       profile: { login: string; firstName: string; lastName: string; email: string };
     },
     skipUndoLog = false,
-  ): Promise<{ success: boolean; error?: string }> => {
+  ): Promise<RequestResult> => {
     const result = await coreApi.makeApiRequest(
       `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(user.id)}`,
       {
@@ -335,7 +343,7 @@ export function createGroupMemberOperations(
       });
     }
 
-    return result.success ? { success: true } : { success: false, error: result.error };
+    return result;
   };
 
   return {

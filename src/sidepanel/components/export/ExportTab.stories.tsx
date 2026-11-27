@@ -92,7 +92,75 @@ export const ScopedToTheSelectionBasket: Story = {
   },
 };
 
-/** No Okta tab connected — a banner explains export is disabled. */
+/**
+ * Arriving from the Groups list's **Export list**: the Groups export is scoped to
+ * exactly the ids the list forwarded, and the configure step says where they came
+ * from and what reading them costs.
+ */
+export const ScopedToTheGroupsList: Story = {
+  args: {
+    exportRequest: {
+      descriptorId: 'groups',
+      ids: ['00gFAKE1', '00gFAKE2', '00gFAKE3'],
+      idsFrom: 'the Groups list',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText(/This export is exactly the 3 groups from the Groups list/),
+    ).toBeVisible();
+    // Nothing was ticked, so the footer must not say "ticked".
+    await expect(canvas.getByTestId('export-footer-message')).toHaveTextContent(
+      'Exports exactly the 3 groups from the Groups list.',
+    );
+  },
+};
+
+/**
+ * Users, configured with two conditions: the compiled line shows exactly what is
+ * sent, Columns are closed with their summary, and the footer holds the count
+ * beside Preview and Download.
+ */
+export const ConfiguringUsers: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Users' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add condition' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Add condition' }));
+    await userEvent.selectOptions(
+      canvas.getByRole('combobox', { name: 'Attribute, condition 2' }),
+      'profile.department',
+    );
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Value, condition 2' }), 'Sales');
+    await expect(canvas.getByTestId('export-filter-compiled')).toHaveTextContent(
+      'search=status eq "ACTIVE" and profile.department eq "Sales"',
+    );
+    await expect(await canvas.findByText('No rows match.', {}, { timeout: 3000 })).toBeVisible();
+  },
+};
+
+/** An unfinished condition: the footer names it and both verbs are off. */
+export const UnfinishedCondition: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Users' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add condition' }));
+    await userEvent.selectOptions(
+      canvas.getByRole('combobox', { name: 'Attribute, condition 1' }),
+      'profile.department',
+    );
+    await expect(canvas.getByTestId('export-footer-message')).toHaveTextContent(
+      'Finish the filter: Department. Enter a value.',
+    );
+    await expect(canvas.getByRole('button', { name: 'Download CSV' })).toBeDisabled();
+  },
+};
+
+/**
+ * No Okta tab connected: the tab adds no copy of its own (the panel's connection
+ * banner says it once, `PanelTop/ConnectionBanner`); the export controls stand down.
+ */
 export const Disconnected: Story = {
   args: { targetTabId: undefined },
 };

@@ -27,9 +27,27 @@
  *   (a report, a converter) states its cost from the basket and skips straight
  *   here.
  * - **running** — progress lines, identifiers and counts only, and the step
- *   list when the verb reports one (`report(message, steps)`).
+ *   list when the verb reports one (`report(message, steps)`). The dialog may be
+ *   **minimised**: the run goes on, and the activity bar offers to reopen it.
  * - **results** — what happened, plus the CSV when the run produced rows and
  *   whatever follow-ups the outcome declares.
+ *
+ * ## A confirmed run is never lost
+ *
+ * Every confirmed run is registered with the panel's run dock
+ * ({@link module:sidepanel/components/selection/run/runDock}) under its own id,
+ * and reports its progress and outcome there whatever the dialog is doing.
+ * Closing the dialog mid-run minimises it rather than discarding it. Starting
+ * another verb from the same surface while one runs **detaches** the first: its
+ * outcome stays in the dock for the bar to show, and — because every async
+ * continuation checks the run token it started under — it can never write its
+ * results into the next verb's dialog.
+ *
+ * ## A failed measurement blocks the write
+ *
+ * A preflight that throws withholds the confirm, states the error, and offers
+ * {@link VerbRun.retry}: the measurement again, never the write. A run that
+ * throws offers no retry at all — it may already have written.
  *
  * ## One read of the cohort, not one per stage
  *
@@ -54,7 +72,7 @@
  * so every present and future write verb inherits it and none of them can forget
  * it. Over the cap the run **refuses whole**: it never truncates to fit.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   RUN_WRITE_CAP,
   VerbRefusal,
@@ -67,12 +85,33 @@ import {
   type VerbReport,
 } from '../../../selection/verbs/types';
 import { createLogger } from '../../../../shared/utils/logger';
+import { dockRun, undockRun, updateDockedRun } from './runDock';
+import { keepOutcome } from './keepOutcome';
 
 const log = createLogger('VerbRun');
 
 /** Which stage of a run the surface is showing. */
 export type RunStage =
   'idle' | 'preparing' | 'compose' | 'measuring' | 'confirm' | 'running' | 'results';
+
+/**
+ * Which stage a stated error came from. A **code**: the surface decides from it
+ * whether a retry is honest — a failed read can be asked again, a failed write
+ * cannot, because it may already have landed.
+ */
+export type RunFailure = 'preparing' | 'measuring' | 'running';
+
+/**
+ * What the surface says when a stage throws — chosen by the stage, never the
+ * thrown message. A client error can quote an Okta response body, so its text
+ * never reaches the screen or the dock; the log gets the verb id only.
+ */
+export const RUN_FAILURE_COPY: Record<RunFailure, string> = {
+  preparing: 'The options could not be loaded from Okta. Nothing has been changed.',
+  measuring: 'What this would change could not be measured. Nothing has been changed.',
+  running:
+    'The run stopped before it reported what it did, so which changes reached Okta is not known. Check in Okta before running it again.',
+};
 
 /** Everything the run surface renders from. */
 export interface VerbRun {
@@ -103,13 +142,35 @@ export interface VerbRun {
   steps: readonly StepLine[];
   /** What the run reported, once it has. */
   outcome: VerbOutcome | null;
-  /** A thrown client error, stated rather than swallowed. */
+  /**
+   * The fixed sentence for a stage that threw ({@link RUN_FAILURE_COPY}), or
+   * `null`. Never the thrown message.
+   */
   error: string | null;
+  /** Which stage {@link VerbRun.error} came from, or `null` with no error. */
+  failedAt: RunFailure | null;
+  /**
+   * Whether the dialog is minimised to the activity bar. The run goes on; the
+   * bar's **Open** brings it back.
+   */
+  minimised: boolean;
   /** Begin: measure if the verb declares a preflight, else go straight to confirm. */
   start: (verb: BasketVerb) => void;
   /** The reader agreed to the stated cost. */
   confirm: () => void;
-  /** Close the surface, whatever stage it is in. */
+  /**
+   * Ask again after a failed read — the inputs or the measurement, never the
+   * write. A no-op unless {@link VerbRun.failedAt} is `preparing` or `measuring`.
+   */
+  retry: () => void;
+  /** Send a running or settled run to the activity bar, keeping it going. */
+  minimise: () => void;
+  /** Bring a minimised run's dialog back. */
+  reopen: () => void;
+  /**
+   * Close the surface. Mid-run this **minimises** instead — closing a dialog
+   * never discards a run Okta is still answering.
+   */
   close: () => void;
 }
 
@@ -167,6 +228,9 @@ function refusedBefore(thrown: VerbRefusal): VerbPreflight {
   };
 }
 
+/** Process-wide counter for docked-run ids. Ids are opaque and never persisted. */
+let nextRunId = 0;
+
 /**
  * Drive one verb through measure → confirm → run → results.
  *
@@ -181,9 +245,11 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
   const [steps, setSteps] = useState<readonly StepLine[]>([]);
   const [outcome, setOutcome] = useState<VerbOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failedAt, setFailedAt] = useState<RunFailure | null>(null);
   const [fields, setFields] = useState<readonly VerbField[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [minimised, setMinimised] = useState(false);
 
   /**
    * Which refresh is the current one. A reader who changes the driving answer
@@ -194,22 +260,51 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
   const refreshToken = useRef(0);
 
   /**
+   * Which run the dialog belongs to. Bumped on every `start`, `close` and
+   * detach, and checked by every async continuation before it touches state: a
+   * read or a run that settles after the dialog moved on reports to the dock,
+   * never into whatever verb is on screen by then.
+   */
+  const runToken = useRef(0);
+
+  /** The docked run this dialog is showing, or `null` before a confirm. */
+  const dockedId = useRef<string | null>(null);
+
+  /** Mirrors of state the unmount cleanup and the dock callbacks need to read. */
+  const live = useRef({ stage: 'idle' as RunStage, minimised: false });
+  live.current = { stage, minimised };
+
+  /**
    * The current run's scratch space. Replaced on `start` rather than emptied, so
    * a late resolution from the previous run writes into a map nothing reads.
    */
   const memo = useRef<Map<string, unknown>>(new Map());
 
   /**
-   * The sink every stage's context reports through. A report with no `steps`
-   * leaves the list as it stands, so a verb can post a progress line mid-step
-   * without restating the steps.
+   * The sink every pre-run stage's context reports through. A report with no
+   * `steps` leaves the list as it stands, so a verb can post a progress line
+   * mid-step without restating the steps.
    */
   const report = useCallback<VerbReport>((message, next) => {
     setProgress(message);
     if (next) setSteps(next);
   }, []);
 
-  const close = useCallback(() => {
+  /**
+   * Let go of the docked run without dropping it: its outcome has not been seen,
+   * so it stays in the bar, which shows it itself from here on.
+   */
+  const detach = useCallback(() => {
+    const id = dockedId.current;
+    if (id === null) return;
+    updateDockedRun(id, { visible: false, reopen: undefined, onDismiss: undefined });
+    dockedId.current = null;
+  }, []);
+
+  /** Reset every piece of dialog state and invalidate every continuation. */
+  const reset = useCallback(() => {
+    runToken.current += 1;
+    refreshToken.current += 1;
     setVerb(null);
     setStage('idle');
     setPreflight(null);
@@ -217,12 +312,50 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
     setSteps([]);
     setOutcome(null);
     setError(null);
+    setFailedAt(null);
     setFields([]);
     setValues({});
     setIsRefreshing(false);
-    refreshToken.current += 1;
+    setMinimised(false);
     memo.current = new Map();
   }, []);
+
+  const minimise = useCallback(() => {
+    setMinimised(true);
+    if (dockedId.current !== null) updateDockedRun(dockedId.current, { visible: false });
+  }, []);
+
+  const reopen = useCallback(() => {
+    setMinimised(false);
+    if (dockedId.current !== null) updateDockedRun(dockedId.current, { visible: true });
+  }, []);
+
+  const close = useCallback(() => {
+    // A run Okta is still answering is sent to the bar, never discarded.
+    if (live.current.stage === 'running') {
+      minimise();
+      return;
+    }
+    // Closed from its own results: the outcome has been seen.
+    if (dockedId.current !== null) {
+      undockRun(dockedId.current);
+      dockedId.current = null;
+    }
+    reset();
+  }, [minimise, reset]);
+
+  // A surface that unmounts mid-run hands the run to the bar rather than taking
+  // it down with it; one that unmounts on a seen outcome drops it.
+  useEffect(
+    () => () => {
+      const id = dockedId.current;
+      if (id === null) return;
+      const { stage: at, minimised: hidden } = live.current;
+      if (at === 'running' || hidden) detach();
+      else undockRun(id);
+    },
+    [detach],
+  );
 
   /**
    * Run the verb's preflight if it has one, else go straight to the confirm.
@@ -241,10 +374,12 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
         return;
       }
 
+      const token = runToken.current;
       setStage('measuring');
       void (async () => {
         try {
           const measured = await measure(makeContext(report, answers, memo.current));
+          if (token !== runToken.current) return;
           // The cap is applied to what was measured, never to what was guessed,
           // and it replaces any refusal the verb itself found — being over the
           // cap is the more actionable of the two.
@@ -261,6 +396,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
           );
           setStage('confirm');
         } catch (thrown) {
+          if (token !== runToken.current) return;
           if (thrown instanceof VerbRefusal) {
             setPreflight(refusedBefore(thrown));
             setStage('confirm');
@@ -268,7 +404,8 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
           }
           // Codes and counts only — a verb's error may quote an Okta message.
           log.error('A verb preflight failed', { verb: next.id });
-          setError(thrown instanceof Error ? thrown.message : 'The preflight failed.');
+          setError(RUN_FAILURE_COPY.measuring);
+          setFailedAt('measuring');
           setStage('results');
         }
       })();
@@ -276,44 +413,59 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
     [makeContext, report],
   );
 
-  const start = useCallback(
+  /** Resolve the verb's inputs, or measure straight away when it asks for none. */
+  const prepare = useCallback(
     (next: BasketVerb) => {
-      setVerb(next);
-      setPreflight(null);
-      setProgress('');
-      setSteps([]);
-      setOutcome(null);
-      setError(null);
-      setFields([]);
-      setValues({});
-      memo.current = new Map();
-
-      const prepare = next.prepareFields;
-      if (!prepare) {
+      const resolve = next.prepareFields;
+      if (!resolve) {
         measureOrConfirm(next, {});
         return;
       }
 
+      const token = runToken.current;
       setStage('preparing');
       void (async () => {
         try {
-          const resolved = await prepare(makeContext(report, {}, memo.current));
+          const resolved = await resolve(makeContext(report, {}, memo.current));
+          if (token !== runToken.current) return;
           setFields(resolved);
           setValues(seededAnswers(resolved, {}));
           setStage('compose');
         } catch (thrown) {
+          if (token !== runToken.current) return;
           if (thrown instanceof VerbRefusal) {
             setPreflight(refusedBefore(thrown));
             setStage('confirm');
             return;
           }
           log.error('Resolving a verb’s inputs failed', { verb: next.id });
-          setError(thrown instanceof Error ? thrown.message : 'The inputs could not be loaded.');
+          setError(RUN_FAILURE_COPY.preparing);
+          setFailedAt('preparing');
           setStage('results');
         }
       })();
     },
     [makeContext, measureOrConfirm, report],
+  );
+
+  const start = useCallback(
+    (next: BasketVerb) => {
+      // The run this dialog held, if any. Still running, or settled while out of
+      // sight: its outcome is unseen, so it moves to the bar. Settled on screen:
+      // the reader has read it, so it goes.
+      if (dockedId.current !== null) {
+        const { stage: at, minimised: hidden } = live.current;
+        if (at === 'running' || hidden) detach();
+        else {
+          undockRun(dockedId.current);
+          dockedId.current = null;
+        }
+      }
+      reset();
+      setVerb(next);
+      prepare(next);
+    },
+    [detach, prepare, reset],
   );
 
   const setValue = useCallback(
@@ -322,8 +474,8 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
       setValues(answers);
 
       const driver = fields.find((field) => field.id === id);
-      const prepare = verb?.prepareFields;
-      if (!driver?.refreshesFields || !prepare) return;
+      const resolve = verb?.prepareFields;
+      if (!driver?.refreshesFields || !resolve) return;
 
       // Only the drivers survive. A dependent answer was given to a question
       // that has just changed shape — carrying it over would silently answer the
@@ -338,7 +490,7 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
       setIsRefreshing(true);
       void (async () => {
         try {
-          const resolved = await prepare(makeContext(report, answers, memo.current));
+          const resolved = await resolve(makeContext(report, answers, memo.current));
           if (token !== refreshToken.current) return;
           setFields(resolved);
           setValues(seededAnswers(resolved, keep));
@@ -350,7 +502,8 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
             return;
           }
           log.error('Re-resolving a verb’s inputs failed', { verb: verb?.id });
-          setError(thrown instanceof Error ? thrown.message : 'The inputs could not be loaded.');
+          setError(RUN_FAILURE_COPY.preparing);
+          setFailedAt('preparing');
           setStage('results');
         } finally {
           if (token === refreshToken.current) setIsRefreshing(false);
@@ -368,26 +521,83 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
     if (verb && isComposed) measureOrConfirm(verb, values);
   }, [verb, isComposed, values, measureOrConfirm]);
 
+  const retry = useCallback(() => {
+    if (!verb) return;
+    if (failedAt === 'preparing') {
+      start(verb);
+      return;
+    }
+    if (failedAt !== 'measuring') return;
+    setError(null);
+    setFailedAt(null);
+    setPreflight(null);
+    measureOrConfirm(verb, values);
+  }, [verb, failedAt, values, start, measureOrConfirm]);
+
   const confirm = useCallback(() => {
     if (!verb) return;
+    runToken.current += 1;
+    const token = runToken.current;
+    nextRunId += 1;
+    const id = `run-${nextRunId}`;
+    dockedId.current = id;
+    const owns = () => token === runToken.current && dockedId.current === id;
+
+    dockRun({
+      id,
+      label: preflight?.confirm?.label ?? verb.label,
+      state: 'running',
+      progress: '',
+      outcome: null,
+      threw: false,
+      visible: true,
+      reopen: () => {
+        if (owns()) reopen();
+      },
+      onDismiss: () => {
+        if (!owns()) return;
+        dockedId.current = null;
+        reset();
+      },
+    });
+
     setStage('running');
+    setMinimised(false);
     setProgress('');
     setSteps([]);
+
+    // The run's own sink: the bar always hears it; the dialog only while it
+    // still belongs to this run.
+    const runReport: VerbReport = (message, next) => {
+      updateDockedRun(id, { progress: message });
+      if (token !== runToken.current) return;
+      setProgress(message);
+      if (next) setSteps(next);
+    };
+
     void (async () => {
+      let result: VerbOutcome | null = null;
+      let threw = false;
       try {
-        const result = await verb.run(
-          makeContext(report, values, memo.current),
+        result = await verb.run(
+          makeContext(runReport, values, memo.current),
           preflight ?? undefined,
         );
-        setOutcome(result);
-      } catch (thrown) {
+      } catch {
         log.error('A verb run failed', { verb: verb.id });
-        setError(thrown instanceof Error ? thrown.message : 'The run failed.');
-      } finally {
-        setStage('results');
+        threw = true;
       }
+      updateDockedRun(id, { state: 'settled', outcome: result, threw });
+      // Kept with its History run whatever the dialog is doing: closing the
+      // dialog never loses the outcome (`keepOutcome`).
+      if (result) void keepOutcome(result);
+      if (token !== runToken.current) return;
+      setOutcome(result);
+      setError(threw ? RUN_FAILURE_COPY.running : null);
+      setFailedAt(threw ? 'running' : null);
+      setStage('results');
     })();
-  }, [verb, preflight, values, makeContext, report]);
+  }, [verb, preflight, values, makeContext, reopen, reset]);
 
   return {
     verb,
@@ -397,6 +607,8 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
     steps,
     outcome,
     error,
+    failedAt,
+    minimised,
     fields,
     values,
     setValue,
@@ -405,6 +617,9 @@ export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {
     submitFields,
     start,
     confirm,
+    retry,
+    minimise,
+    reopen,
     close,
   };
 }

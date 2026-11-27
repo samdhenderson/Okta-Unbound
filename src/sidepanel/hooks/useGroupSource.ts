@@ -43,6 +43,7 @@ import {
 } from '../cache/entityCache';
 import { cacheKeys } from '../cache/keys';
 import { createLogger } from '../../shared/utils/logger';
+import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
 import type { FormattedRule } from '../../shared/types';
 
 const log = createLogger('useGroupSource');
@@ -119,15 +120,15 @@ export interface UseGroupSourceReturn {
    */
   provisionalRoster: ProvisionalRoster | null;
   /**
-   * Error message of the feeding-rules load, set and cleared only by that load
+   * Why the feeding-rules load failed, set and cleared only by that load
    * (`open`, `refreshRules`, `close`). A member-analysis failure never touches it.
    */
-  rulesError: string | null;
+  rulesFailure: ReadFailure | null;
   /**
-   * Error message of the gated member analysis, set and cleared only by that load
+   * Why the gated member analysis failed, set and cleared only by that load
    * (`open`, `analyzeMembers`, `close`). A rules failure never touches it.
    */
-  memberError: string | null;
+  memberFailure: ReadFailure | null;
   /** Open the insight for a group and load its feeding rules. */
   open: (group: GroupSummary) => void;
   /**
@@ -178,8 +179,8 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
   const [memberSourceIndex, setMemberSourceIndex] = useState<MemberSourceIndex | null>(null);
   const [memberStatus, setMemberStatus] = useState<SourceStatus>('idle');
   const [provisionalRoster, setProvisionalRoster] = useState<ProvisionalRoster | null>(null);
-  const [rulesError, setRulesError] = useState<string | null>(null);
-  const [memberError, setMemberError] = useState<string | null>(null);
+  const [rulesFailure, setRulesFailure] = useState<ReadFailure | null>(null);
+  const [memberFailure, setMemberFailure] = useState<ReadFailure | null>(null);
 
   // Guards a stale async load (reopened for a different group) from writing state.
   const runIdRef = useRef(0);
@@ -210,21 +211,21 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
       setBreakdown(null);
       setMemberSourceIndex(null);
       setMemberStatus('idle');
-      setRulesError(null);
-      setMemberError(null);
+      setRulesFailure(null);
+      setMemberFailure(null);
       setRulesStatus('loading');
 
       getGroupRulesForGroup(nextGroup.id)
         .then((rules) => {
           if (runId !== runIdRef.current) return;
           setFeedingRules(rules);
-          setRulesError(null);
+          setRulesFailure(null);
           setRulesStatus('done');
         })
         .catch((err) => {
           if (runId !== runIdRef.current) return;
-          log.error('Failed to load feeding rules:', err);
-          setRulesError(err instanceof Error ? err.message : 'Failed to load feeding rules');
+          log.error('Failed to load feeding rules', { code: readFailureOf(err).code });
+          setRulesFailure(readFailureOf(err));
           setRulesStatus('error');
         });
     },
@@ -250,13 +251,13 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
       .then((rules) => {
         if (runId !== runIdRef.current) return;
         setFeedingRules(rules);
-        setRulesError(null);
+        setRulesFailure(null);
         setRulesStatus('done');
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
-        log.error('Failed to refresh feeding rules:', err);
-        setRulesError(err instanceof Error ? err.message : 'Failed to load feeding rules');
+        log.error('Failed to refresh feeding rules', { code: readFailureOf(err).code });
+        setRulesFailure(readFailureOf(err));
         setRulesStatus('error');
       });
   }, [group, feedingRules.length, getGroupRulesForGroup]);
@@ -266,7 +267,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     const runId = runIdRef.current;
     const membersKey = cacheKeys.groupMembers(group.id);
     setMemberStatus('loading');
-    setMemberError(null);
+    setMemberFailure(null);
 
     // Watch the partial entry rather than this call's own `onPage`: a walk another
     // surface already started is joined, not restarted, and its pages must paint
@@ -340,9 +341,9 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
       })
       .catch((err) => {
         if (runId !== runIdRef.current) return;
-        log.error('Failed to analyze members:', err);
+        log.error('Failed to analyze members', { code: readFailureOf(err).code });
         stopStream();
-        setMemberError(err instanceof Error ? err.message : 'Failed to analyze members');
+        setMemberFailure(readFailureOf(err));
         setMemberStatus('error');
       });
   }, [group, getAllGroupMembers, getGroupRulesForGroup, stopStream]);
@@ -388,8 +389,8 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     setRulesStatus('idle');
     setBreakdown(null);
     setMemberStatus('idle');
-    setRulesError(null);
-    setMemberError(null);
+    setRulesFailure(null);
+    setMemberFailure(null);
     lastRulesRef.current = null;
   }, [stopStream]);
 
@@ -401,8 +402,8 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
     memberStatus,
     memberSourceIndex,
     provisionalRoster,
-    rulesError,
-    memberError,
+    rulesFailure,
+    memberFailure,
     open,
     refreshRules,
     analyzeMembers,

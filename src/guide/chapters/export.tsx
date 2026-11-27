@@ -9,7 +9,7 @@
  * picker gives way to the configure view the way the tab does.
  *
  * Four reader scenes follow: choose an export, scope it, pick the columns and
- * read the rows, and export a set of groups straight from the Groups tab. Every
+ * read the rows, and send a set of groups here from the Groups tab. Every
  * frame is a real leaf component fed the demo org, under the frame rule
  * (`docs/guide.md`): nothing here, or anything it imports, reaches the API,
  * storage, or `chrome`.
@@ -23,9 +23,9 @@
  * strip is sticky by default and a stage does not scroll.
  *
  * The frames are poke-able: the column chips toggle and the preview follows
- * them, Preview runs the rows again, and More opens the tier the groups modal
- * hangs off. Download goes to a `noop`, and the modal has no Okta tab, so
- * nothing here writes a file.
+ * them, Preview runs the rows again, and More opens the groups strip's tier.
+ * Download and both group exports go to a `noop`, so nothing here writes a file
+ * or leaves the page.
  *
  * Each scene ties its markers to its legend the other way round too: rest on a
  * marked element and its sentence lights, rest on a sentence and its element
@@ -42,13 +42,14 @@ import { Marker, type LegendItem } from '../shell/Callout';
 import Assemble from '../show/Assemble';
 import { motionAvailable, readDurToken } from '../show/motion';
 import { useTyped } from '../show/useTyped';
-import { ActionBar, Button, type ActionDescriptor } from '../../sidepanel/components/shared';
+import { ActionBar, type ActionDescriptor } from '../../sidepanel/components/shared';
 import EntityPicker from '../../sidepanel/components/export/EntityPicker';
 import ExportContextBar from '../../sidepanel/components/export/ExportContextBar';
-import ExportFilterBox from '../../sidepanel/components/export/ExportFilterBox';
+import FilterBuilder from '../../sidepanel/components/export/FilterBuilder';
+import ExportFooter from '../../sidepanel/components/export/ExportFooter';
+import { compileDraft, type FilterDraft } from '../../sidepanel/export/filter/compile';
 import ColumnPicker from '../../sidepanel/components/export/ColumnPicker';
 import ExportPreviewTable from '../../sidepanel/components/export/ExportPreviewTable';
-import GroupExportModal from '../../sidepanel/components/groups/GroupExportModal';
 import { toGroupSummary } from '../../sidepanel/components/groups/groupSummary';
 import { usersDescriptor } from '../../sidepanel/export/descriptors/users';
 import { groupMembershipsDescriptor } from '../../sidepanel/export/descriptors/groupMemberships';
@@ -60,8 +61,12 @@ import { DEMO_ORIGIN } from '../../sidepanel/demo/org';
 import { useCountUp } from '../../sidepanel/hooks/useCountUp';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
 
-/** The Users descriptor's filter box copy, narrowed off the union it lives in. */
-const usersFilter = usersDescriptor.filter.kind === 'none' ? null : usersDescriptor.filter;
+/** The Users descriptor's builder fields, narrowed off the union they live in. */
+const usersFilter =
+  usersDescriptor.filter.kind === 'search' || usersDescriptor.filter.kind === 'filter'
+    ? usersDescriptor.filter
+    : null;
+const userFields = usersFilter?.fields ?? [];
 
 /** The Group Memberships picker copy, narrowed the same way. */
 const groupContext =
@@ -69,8 +74,35 @@ const groupContext =
     ? groupMembershipsDescriptor.context
     : null;
 
-/** The filter the Users scene types: a small department, so the preview fits a frame. */
-const FILTER = 'status eq "ACTIVE" and profile.department eq "Legal"';
+/** The conditions the Users scene holds: a small department, so the preview fits a frame. */
+const SCOPE_DRAFT: FilterDraft = {
+  join: 'and',
+  conditions: [
+    { id: 'status', path: 'status', op: 'eq', value: 'ACTIVE' },
+    { id: 'department', path: 'profile.department', op: 'eq', value: 'Legal' },
+  ],
+};
+
+/** What those conditions compile to. No date operator, so the clock does not matter. */
+const FILTER = compileDraft(userFields, SCOPE_DRAFT, new Date(0)).expression;
+
+/** The builder's handlers in a frame: the rows are a fixture and do not change. */
+const frameBuilder = {
+  issues: [],
+  mode: 'builder' as const,
+  rawText: '',
+  refusal: null,
+  profile: null,
+  rejection: null,
+  advancedOpen: false,
+  onAdvancedOpenChange: () => {},
+  onAdd: () => {},
+  onChange: () => {},
+  onRemove: () => {},
+  onJoin: () => {},
+  onRawText: () => {},
+  onRestoreConditions: () => {},
+};
 
 /** The rows that filter matches in the demo org, so the count and the preview agree. */
 const matchingUsers = demoUsers.filter(
@@ -101,7 +133,7 @@ const searchGroups = (query: string): Promise<EntityContextOption[]> => {
   );
 };
 
-/** Three groups ticked in the basket, for the Groups tab's export modal. */
+/** Three groups ticked in the basket, for the Groups tab's selection strip. */
 const tickedGroups: GroupSummary[] = currentGroups()
   .filter((group) => group.type === 'OKTA_GROUP')
   .slice(0, 3)
@@ -122,8 +154,8 @@ const noop = () => {};
 /* The show                                                                  */
 /* ------------------------------------------------------------------------ */
 
-/** The filter the show types: one clause, so it lands inside the beat. */
-const SHOW_FILTER = 'profile.department eq "Legal"';
+/** The value the show types into its one condition, Department is …. */
+const SHOW_VALUE = 'Legal';
 
 /** The rows that clause matches in the demo org, so the count and the preview agree. */
 const showMatches = demoUsers.filter((u) => u.profile.department === 'Legal');
@@ -132,7 +164,7 @@ const showMatches = demoUsers.filter((u) => u.profile.department === 'Legal');
 const TICKED_COLUMNS = ['department', 'title'] as const;
 
 /** The export cards inside the picker's list. */
-const CARD_PIECES = '[role="button"]';
+const CARD_PIECES = 'li';
 
 /**
  * Which of the two chips are on for a beat. Before beat 2, neither. On beat 2
@@ -161,17 +193,23 @@ function useTickedColumns(beat: number): Set<string> {
 
 /**
  * The stage for every beat. Beat 0 is the picker, its cards landing one at a
- * time. Beat 1 is the configure view: the clause types itself into the real
- * box, the count line says Checking until the last character, then the match
- * count climbs from nothing. Beat 2 ticks Department and Title on. Beat 3
- * rises the preview under them, in the columns that are on.
+ * time. Beat 1 is the configure view: a Department condition types its value
+ * into the real builder, the compiled line follows each character, the footer
+ * says Counting until the last one, then the match count climbs from nothing.
+ * Beat 2 ticks Department and Title on (the closed Columns summary names them).
+ * Beat 3 rises the preview under them, in the columns that are on.
  *
  * The rungs are stacked at `--sp-rung`, the gap the tab stacks them at, so the
  * spacing a reader sees here is the spacing the panel ships.
  */
 const ShowStage: React.FC<{ beat: number }> = ({ beat }) => {
-  const typed = useTyped(SHOW_FILTER, beat >= 1);
-  const typedOut = typed.length === SHOW_FILTER.length;
+  const typed = useTyped(SHOW_VALUE, beat >= 1);
+  const typedOut = typed.length === SHOW_VALUE.length;
+  const draft: FilterDraft = {
+    join: 'and',
+    conditions: [{ id: 'department', path: 'profile.department', op: 'eq', value: typed }],
+  };
+  const compiled = compileDraft(userFields, draft, new Date(0));
   const counted = useCountUp(typedOut ? showMatches.length : 0).value;
   const enabled = useTickedColumns(beat);
   const columns = usersDescriptor.columnCatalog.filter((column) => enabled.has(column.id));
@@ -187,16 +225,30 @@ const ShowStage: React.FC<{ beat: number }> = ({ beat }) => {
   return (
     <div className="flex flex-col gap-(--sp-rung)">
       <Assemble className="flex flex-col gap-(--sp-rung)">
-        <ExportFilterBox
-          value={typed}
-          onChange={noop}
-          help={usersFilter?.help ?? ''}
+        <FilterBuilder
+          {...frameBuilder}
+          param="search"
+          fields={userFields}
+          draft={draft}
+          issues={compiled.issues}
+          compiled={compiled.expression}
           placeholder={usersFilter?.placeholder ?? ''}
-          matchCount={counted > 0 ? { count: counted, hasMore: false } : null}
-          matchCountLoading={counted === 0}
         />
         <ColumnPicker catalog={usersDescriptor.columnCatalog} enabled={enabled} onToggle={noop} />
       </Assemble>
+      <ExportFooter
+        block={null}
+        count={
+          counted > 0
+            ? { kind: 'counted', count: counted, hasMore: false, raw: false }
+            : { kind: 'checking' }
+        }
+        busy={false}
+        onPreview={noop}
+        onDownload={noop}
+        isActive={false}
+        sticky={false}
+      />
       {beat >= 3 ? (
         <div className="animate-rise-in">
           <ExportPreviewTable
@@ -231,11 +283,12 @@ const SHOW: ShowSpec = {
     },
     {
       caption:
-        'Narrow Users with an Okta search expression. The first page is counted as you type.',
+        'Narrow Users with a condition. The line under it is what Okta receives, and the footer counts the match.',
       hold: 10,
     },
     {
-      caption: 'Tick Department and Title on. The figure beside Columns follows every chip.',
+      caption:
+        'Tick Department and Title on. The line under Columns names every column that is on.',
       hold: 3,
     },
     { caption: 'Preview lays out the first rows in the columns you left on.' },
@@ -319,7 +372,6 @@ const ExportChapter: React.FC = () => {
    * not got. Keys the table, so clicking Preview reads them again.
    */
   const [previewRun, setPreviewRun] = useState(1);
-  const [modalOpen, setModalOpen] = useState(false);
 
   const choose = useHotLink();
   const scope = useHotLink();
@@ -348,7 +400,7 @@ const ExportChapter: React.FC = () => {
       label: 'Export list',
       icon: 'download',
       variant: 'primary',
-      onClick: () => setModalOpen(true),
+      onClick: noop,
       title: 'Export the current groups list as CSV',
     },
   ];
@@ -364,7 +416,7 @@ const ExportChapter: React.FC = () => {
       id: 'export-selection',
       label: 'Export',
       icon: 'download',
-      onClick: () => setModalOpen(true),
+      onClick: noop,
       title: `Export the ${tickedGroups.length} selected groups`,
       priority: 'tier',
     },
@@ -406,7 +458,7 @@ const ExportChapter: React.FC = () => {
 
       <Scene
         title="Scope"
-        intro="A whole-org export takes an optional filter. A search-to-select export takes a parent entity first. One of each is shown here."
+        intro="An export of a whole list takes an optional filter. An export inside one group or app takes that group or app first. One of each is shown here."
         legend={[
           hotRow(
             scope,
@@ -417,9 +469,11 @@ const ExportChapter: React.FC = () => {
             scope,
             2,
             <>
-              Type an Okta search expression and it reaches Okta as you wrote it. The line under the
-              box counted {matchCount.count} rows on the first page, so a typo reads No matches
-              before you download.
+              Each condition is an attribute, a comparison and a value, and only the comparisons
+              Okta documents for that attribute are offered. The line under them is exactly what is
+              sent. The footer counts what Okta returns, {matchCount.count} rows here; if Okta
+              rejects the filter, its own reason appears under the filter and Download turns off.
+              Advanced holds the expression as text.
             </>,
           ),
         ]}
@@ -438,14 +492,25 @@ const ExportChapter: React.FC = () => {
           </Marker>
           <Marker n={2}>
             <HotTarget n={2} link={scope}>
-              <ExportFilterBox
-                value={FILTER}
-                onChange={noop}
-                help={usersFilter?.help ?? ''}
-                placeholder={usersFilter?.placeholder ?? ''}
-                matchCount={matchCount}
-                matchCountLoading={false}
-              />
+              <div className="flex flex-col gap-(--sp-rung)">
+                <FilterBuilder
+                  {...frameBuilder}
+                  param="search"
+                  fields={userFields}
+                  draft={SCOPE_DRAFT}
+                  compiled={FILTER}
+                  placeholder={usersFilter?.placeholder ?? ''}
+                />
+                <ExportFooter
+                  block={null}
+                  count={{ kind: 'counted', ...matchCount, raw: false }}
+                  busy={false}
+                  onPreview={noop}
+                  onDownload={noop}
+                  isActive={false}
+                  sticky={false}
+                />
+              </div>
             </HotTarget>
           </Marker>
         </div>
@@ -453,7 +518,7 @@ const ExportChapter: React.FC = () => {
 
       <Scene
         title="Columns and Run"
-        intro="Columns are chips, grouped by where the value lives. Tick a chip and the preview under it redraws in the columns that are on."
+        intro="Columns start closed, with one line naming the columns the file will hold. Open them and they are chips, grouped by where the value lives. Tick a chip and the preview under it redraws in the columns that are on."
         outro="Every cell is escaped on the way out, so a value that starts with an equals sign opens as text in a spreadsheet, not as a formula. The filename carries the export, the scope and the date, so the file explains itself after it has left your downloads folder. A row that Okta returned in a shape the panel does not recognise is counted as skipped, never silently dropped."
         legend={[
           hotRow(
@@ -468,7 +533,7 @@ const ExportChapter: React.FC = () => {
           hotRow(
             run,
             2,
-            'Preview reads the rows and lays out the first hundred. Download CSV writes every row it matched to a file.',
+            'The footer holds the count beside Preview and Download CSV. Preview reads the rows and lays out the first hundred; Download CSV writes every row it matched to a file. When either is off, the footer says why in its place.',
           ),
           hotRow(
             run,
@@ -493,14 +558,15 @@ const ExportChapter: React.FC = () => {
           </Marker>
           <Marker n={2}>
             <HotTarget n={2} link={run}>
-              <div className="flex items-center gap-3">
-                <Button variant="secondary" onClick={() => setPreviewRun((n) => n + 1)}>
-                  Preview
-                </Button>
-                <Button variant="primary" icon="download" onClick={noop}>
-                  Download CSV
-                </Button>
-              </div>
+              <ExportFooter
+                block={enabledColumns.length === 0 ? { code: 'no-columns' } : null}
+                count={{ kind: 'counted', ...matchCount, raw: false }}
+                busy={false}
+                onPreview={() => setPreviewRun((n) => n + 1)}
+                onDownload={noop}
+                isActive={false}
+                sticky={false}
+              />
             </HotTarget>
           </Marker>
           <Marker n={3} align="top">
@@ -526,18 +592,20 @@ const ExportChapter: React.FC = () => {
       <Scene
         title="Tab Exports"
         stageLabel="Groups, selection"
-        intro={`Three of the ${listedGroupCount} groups on the list are ticked, so the strip has grown the verbs that act on them. Open More and click Export to open the same modal here, where Include member list adds a second CSV holding every member of every ticked group.`}
+        intro={`Three of the ${listedGroupCount} groups on the list are ticked, so the strip has grown the verbs that act on them. Both open this tab rather than writing a file where you are, so a list's export has the same columns, preview and escaping as every other.`}
         legend={[
           hotRow(
             groups,
             1,
             <>
-              Export list writes the {listedGroupCount} groups the filter left on screen. Export,
-              behind More, writes only the {tickedGroups.length} you ticked.
+              Export list opens Groups scoped to the {listedGroupCount} groups the filter left on
+              screen, and says so above the columns. Export, behind More, opens Selected Groups on
+              the {tickedGroups.length} you ticked. Beside it, Selected Group Memberships, one row
+              each, writes a row for every member of every ticked group, with the group named.
             </>,
           ),
         ]}
-        minHeight={modalOpen ? 760 : 160}
+        minHeight={160}
       >
         <Marker n={1} align="top">
           <HotTarget n={1} link={groups}>
@@ -552,14 +620,6 @@ const ExportChapter: React.FC = () => {
             />
           </HotTarget>
         </Marker>
-        <GroupExportModal
-          isOpen={modalOpen}
-          onClose={() => setModalOpen(false)}
-          groups={tickedGroups}
-          targetTabId={null}
-          exportType="selection"
-          onFetchMembers={() => Promise.resolve([])}
-        />
       </Scene>
     </ChapterPage>
   );

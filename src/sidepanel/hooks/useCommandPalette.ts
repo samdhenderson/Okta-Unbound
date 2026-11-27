@@ -7,7 +7,7 @@
  *
  * The handler calls `preventDefault()` so Chrome's own ⌘K/Ctrl+K does not swallow it, and
  * ignores auto-repeat so holding the chord does not strobe the surface it drives. The shell
- * passes {@link UseCommandPaletteOptions.onChord}, which toggles the launchpad (the mark
+ * passes {@link UseCommandPaletteOptions.onChord}, which toggles the launchpad (the Menu button's
  * menu) with the caret in its search field.
  */
 import { useEffect, useRef } from 'react';

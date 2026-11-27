@@ -19,6 +19,12 @@
  * and the surrounding chrome must stay keyboard-reachable. {@link ViewStack.transition}
  * is a decorative CSS hint that gates nothing; focus lands before the first animation
  * frame.
+ *
+ * The current crumb also carries {@link ViewStackCrumb.restore}: a closure over the
+ * stack exactly as it stands, which puts it back from anywhere later. That is how the
+ * panel's Back returns to a rung after the reader has moved on — the panel's history
+ * keeps the closure, never the entries. A restore moves no focus: the reader pressed
+ * Back, and focus stays where they pressed it.
  */
 
 import type React from 'react';
@@ -58,6 +64,12 @@ export interface ViewStackCrumb {
    * actionable — render it as plain text with `aria-current="page"`.
    */
   onSelect?: () => void;
+  /**
+   * On the current crumb only: puts the stack back exactly as it is now, from
+   * wherever it has moved to since. The panel's history holds this for Back. It
+   * moves no focus. `undefined` on every other crumb.
+   */
+  restore?: () => void;
 }
 
 /** Configuration for {@link useViewStack}. */
@@ -134,10 +146,13 @@ export function useViewStack<TEntry>({
   // Entries and direction share one state object so a push commits the arriving view
   // and its entrance animation in the same render; deriving direction in an effect
   // would paint one un-animated frame first.
-  const [{ entries, transition }, setState] = useState<{
+  // `restored` marks a commit made by a crumb's `restore` — the panel's Back — so the
+  // focus effect moves nothing for it.
+  const [{ entries, transition, restored }, setState] = useState<{
     entries: readonly TEntry[];
     transition: ViewStackTransition;
-  }>({ entries: [], transition: null });
+    restored: boolean;
+  }>({ entries: [], transition: null, restored: false });
   const depth = entries.length;
 
   /** `focusOrigins[d]` is the element focused just before the push that created depth `d + 1`. */
@@ -149,7 +164,11 @@ export function useViewStack<TEntry>({
 
   const push = useCallback((entry: TEntry) => {
     pendingOrigin.current = document.activeElement as HTMLElement | null;
-    setState((prev) => ({ entries: [...prev.entries, entry], transition: 'push' }));
+    setState((prev) => ({
+      entries: [...prev.entries, entry],
+      transition: 'push',
+      restored: false,
+    }));
   }, []);
 
   const popTo = useCallback((targetDepth: number) => {
@@ -157,7 +176,7 @@ export function useViewStack<TEntry>({
     setState((prev) =>
       next >= prev.entries.length
         ? prev
-        : { entries: prev.entries.slice(0, next), transition: 'pop' },
+        : { entries: prev.entries.slice(0, next), transition: 'pop', restored: false },
     );
   }, []);
 
@@ -165,12 +184,25 @@ export function useViewStack<TEntry>({
     setState((prev) =>
       prev.entries.length === 0
         ? prev
-        : { entries: prev.entries.slice(0, prev.entries.length - 1), transition: 'pop' },
+        : {
+            entries: prev.entries.slice(0, prev.entries.length - 1),
+            transition: 'pop',
+            restored: false,
+          },
     );
   }, []);
 
   const reset = useCallback(() => {
-    setState((prev) => (prev.entries.length === 0 ? prev : { entries: [], transition: 'pop' }));
+    setState((prev) =>
+      prev.entries.length === 0 ? prev : { entries: [], transition: 'pop', restored: false },
+    );
+  }, []);
+
+  /** Put a snapshot of the stack back. Only the current crumb's `restore` calls this. */
+  const restoreTo = useCallback((snapshot: readonly TEntry[]) => {
+    setState((prev) =>
+      prev.entries === snapshot ? prev : { entries: snapshot, transition: 'pop', restored: true },
+    );
   }, []);
 
   // Move focus into a pushed view, and restore it to the trigger on the way back.
@@ -178,6 +210,13 @@ export function useViewStack<TEntry>({
   useEffect(() => {
     const previous = previousDepth.current;
     previousDepth.current = depth;
+    // A restore came from the panel's Back: focus stays on Back. The origins the
+    // restored rungs were pushed from are not known, so a later pop restores none.
+    if (restored) {
+      pendingOrigin.current = null;
+      focusOrigins.current = Array.from({ length: depth }, () => null);
+      return;
+    }
     if (depth === previous) return;
 
     if (depth > previous) {
@@ -195,7 +234,7 @@ export function useViewStack<TEntry>({
     if (!manageFocus) return;
     // The trigger may have unmounted while the detail view was open; skip if so.
     if (origin?.isConnected) origin.focus?.();
-  }, [depth, manageFocus, viewRef]);
+  }, [entries, restored, depth, manageFocus, viewRef]);
 
   const trail = useMemo<ViewStackCrumb[]>(() => {
     const crumbs: ViewStackCrumb[] = [
@@ -205,6 +244,7 @@ export function useViewStack<TEntry>({
         depth: 0,
         isCurrent: entries.length === 0,
         onSelect: entries.length === 0 ? undefined : () => popTo(0),
+        restore: entries.length === 0 ? () => restoreTo(entries) : undefined,
       },
     ];
 
@@ -217,11 +257,12 @@ export function useViewStack<TEntry>({
         depth: crumbDepth,
         isCurrent,
         onSelect: isCurrent ? undefined : () => popTo(crumbDepth),
+        restore: isCurrent ? () => restoreTo(entries) : undefined,
       });
     });
 
     return crumbs;
-  }, [entries, rootLabel, getLabel, getKey, popTo]);
+  }, [entries, rootLabel, getLabel, getKey, popTo, restoreTo]);
 
   return {
     entries,

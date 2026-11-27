@@ -20,6 +20,7 @@ import type { OktaGroup, OktaUser } from '../../shared/types';
 import type { RuleGroupContext } from '../../shared/ruleEvaluator';
 import { groupContextOfGroups } from '../../shared/membership/groupContext';
 import { createLogger } from '../../shared/utils/logger';
+import type { ReadFailure } from '../../shared/readFailure';
 import { useOktaApi } from './useOktaApi';
 import type { QualificationSubjectFailure } from './useOktaApi/qualificationSubject';
 
@@ -41,6 +42,8 @@ export type QualificationSubjectState =
       readonly status: 'failed';
       readonly userId: string;
       readonly reason: QualificationSubjectFailure | 'no-tab';
+      /** Why it failed, as a reason code: what the status line renders. */
+      readonly failure: ReadFailure;
     };
 
 /** Options for {@link useQualificationSubject}. */
@@ -61,6 +64,8 @@ export interface UseQualificationSubjectReturn {
   load: (userId: string) => void;
   /** Back to `idle`. */
   clear: () => void;
+  /** Load the failed subject again; a no-op unless the state is `failed`. */
+  retry: () => void;
 }
 
 const IDLE = { scopeKey: null, state: { status: 'idle' } } as const;
@@ -112,7 +117,10 @@ export function useQualificationSubject({
       const runId = runIdRef.current;
 
       if (targetTabId === null) {
-        setHeld({ scopeKey, state: { status: 'failed', userId, reason: 'no-tab' } });
+        setHeld({
+          scopeKey,
+          state: { status: 'failed', userId, reason: 'no-tab', failure: { code: 'no-tab' } },
+        });
         return;
       }
 
@@ -124,7 +132,10 @@ export function useQualificationSubject({
 
         if (!result.ok) {
           log.debug('Subject failed', { userId, reason: result.reason });
-          setHeld({ scopeKey, state: { status: 'failed', userId, reason: result.reason } });
+          setHeld({
+            scopeKey,
+            state: { status: 'failed', userId, reason: result.reason, failure: result.failure },
+          });
           return;
         }
 
@@ -144,5 +155,10 @@ export function useQualificationSubject({
     [loadQualificationSubject, scopeKey, targetTabId],
   );
 
-  return { state, load, clear };
+  const failedUserId = state.status === 'failed' ? state.userId : null;
+  const retry = useCallback(() => {
+    if (failedUserId !== null) load(failedUserId);
+  }, [failedUserId, load]);
+
+  return { state, load, clear, retry };
 }

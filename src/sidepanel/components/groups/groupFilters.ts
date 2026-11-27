@@ -7,6 +7,7 @@
  */
 import type { GroupSummary } from '../../../shared/types';
 import { parseRegexQuery } from '../../../shared/utils/regexQuery';
+import { groupTypeWord } from './groupIdentity';
 
 // Re-exported for consumers that reach for it through this module.
 export { parseRegexQuery } from '../../../shared/utils/regexQuery';
@@ -198,4 +199,121 @@ export function computeActiveFilterCount(
     [state.typeFilter, state.sizeFilter, state.pushFilter, state.ruleFilter].filter(Boolean)
       .length + (state.pushAppFilter.size > 0 ? 1 : 0)
   );
+}
+
+/**
+ * How many of the filter panel's axes the reader has moved off their default —
+ * the number on the strip's `FilterToggle` badge. The five filter axes, plus one
+ * for a non-default sort: a reader who left `Size, descending` on has a list
+ * whose order they cannot otherwise explain with the panel shut
+ * (`docs/list-controls.md`). `name` ascending is the list's default order.
+ *
+ * @param state - The rung's filter and sort state.
+ * @returns The badge count, 0–6.
+ */
+export function countDisclosedGroupAxes(
+  state: Pick<
+    GroupFilterState,
+    | 'typeFilter'
+    | 'sizeFilter'
+    | 'pushFilter'
+    | 'pushAppFilter'
+    | 'ruleFilter'
+    | 'sortBy'
+    | 'sortDesc'
+  >,
+): number {
+  return computeActiveFilterCount(state) + (state.sortBy !== 'name' || state.sortDesc ? 1 : 0);
+}
+
+/** One pill an axis offers: the stored value and the words it is shown in. */
+export interface GroupFilterOption<T extends string> {
+  /** The value the filter state stores (`''` is the axis's `All`). */
+  value: T;
+  /** The pill's words — also the chip's, once the axis is applied. */
+  label: string;
+}
+
+/** The `Group Type` axis. The labels are the type words every surface uses (`docs/claims.md`). */
+export const GROUP_TYPE_OPTIONS: ReadonlyArray<GroupFilterOption<string>> = [
+  { value: '', label: 'All' },
+  { value: 'OKTA_GROUP', label: groupTypeWord('OKTA_GROUP') },
+  { value: 'APP_GROUP', label: groupTypeWord('APP_GROUP') },
+  { value: 'BUILT_IN', label: groupTypeWord('BUILT_IN') },
+];
+
+/** The `Group Size` axis. */
+export const GROUP_SIZE_OPTIONS: ReadonlyArray<GroupFilterOption<string>> = [
+  { value: '', label: 'All' },
+  { value: 'empty', label: 'Empty' },
+  { value: 'small', label: '1-50' },
+  { value: 'medium', label: '50-200' },
+  { value: 'large', label: '200-1K' },
+  { value: 'xlarge', label: '1K+' },
+];
+
+/** The `Rules` axis. */
+export const GROUP_RULE_OPTIONS: ReadonlyArray<GroupFilterOption<RuleFilter>> = [
+  { value: '', label: 'All' },
+  { value: 'ruled', label: 'Fed by a rule' },
+  { value: 'unruled', label: 'No rules' },
+];
+
+/** The `Push Status` axis. */
+export const GROUP_PUSH_OPTIONS: ReadonlyArray<GroupFilterOption<PushFilter>> = [
+  { value: '', label: 'All' },
+  { value: 'pushed', label: 'Pushed' },
+  { value: 'not_pushed', label: 'Not pushed' },
+];
+
+/** The pill's words for a stored value, or `undefined` when no pill offers it. */
+const labelOf = <T extends string>(
+  options: ReadonlyArray<GroupFilterOption<T>>,
+  value: T,
+): string | undefined => options.find((option) => option.value === value)?.label;
+
+/** Which axis an applied chip clears. */
+export type GroupChipAxis = 'type' | 'size' | 'push' | 'rule' | 'pushApps';
+
+/** One applied axis, as the chip row above an open panel names it. */
+export interface GroupFilterChip {
+  /** The axis the chip's remove control clears. */
+  axis: GroupChipAxis;
+  /** The chip's words: the axis, then the pill that set it. */
+  label: string;
+}
+
+/**
+ * The chips for every applied axis, in the panel's order. Each says what its pill
+ * said — `Type: Okta`, `Size: 1-50`, `Push: Not pushed` — and never the stored
+ * value (`OKTA_GROUP`, `small`, `not_pushed`). A value no pill offers (a stale
+ * state) gets no chip rather than a raw one; the badge still counts its axis.
+ *
+ * @param state - The filter state.
+ * @param pushApps - The push-target apps the panel offers, to name the picked ones.
+ * @returns The chips, empty when nothing is applied.
+ */
+export function groupFilterChips(
+  state: Pick<
+    GroupFilterState,
+    'typeFilter' | 'sizeFilter' | 'pushFilter' | 'pushAppFilter' | 'ruleFilter'
+  >,
+  pushApps: ReadonlyArray<{ id: string; name: string }>,
+): GroupFilterChip[] {
+  const chips: GroupFilterChip[] = [];
+  const type = state.typeFilter && labelOf(GROUP_TYPE_OPTIONS, state.typeFilter);
+  if (type) chips.push({ axis: 'type', label: `Type: ${type}` });
+  const size = state.sizeFilter && labelOf(GROUP_SIZE_OPTIONS, state.sizeFilter);
+  if (size) chips.push({ axis: 'size', label: `Size: ${size}` });
+  const push = state.pushFilter && labelOf(GROUP_PUSH_OPTIONS, state.pushFilter);
+  if (push) chips.push({ axis: 'push', label: `Push: ${push}` });
+  const rule = state.ruleFilter && labelOf(GROUP_RULE_OPTIONS, state.ruleFilter);
+  if (rule) chips.push({ axis: 'rule', label: `Rules: ${rule}` });
+  // A picked app the panel no longer offers keeps its id, as before: it is still
+  // filtering the list, and an id names it where a guess would not.
+  const names = [...state.pushAppFilter].map(
+    (id) => pushApps.find((app) => app.id === id)?.name ?? id,
+  );
+  if (names.length > 0) chips.push({ axis: 'pushApps', label: `Apps: ${names.join(', ')}` });
+  return chips;
 }

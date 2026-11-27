@@ -2,7 +2,7 @@
  * @module sidepanel/export/descriptors/groups
  * @description The Groups (with stats) export descriptor.
  *
- * Exports every group in the org (optionally narrowed by a raw SCIM `search`
+ * Exports every group in the org (optionally narrowed by a built `search`
  * expression) with base identity, profile, and membership/app/push-mapping
  * counts. Counts come from `expand=stats`, nested under `_embedded.stats` — a
  * shape the shared {@link oktaGroupListItemSchema} does not expose, so this
@@ -12,7 +12,13 @@
 import { z } from 'zod';
 import { oktaGroupListItemSchema } from '@/shared/schemas/okta';
 import { formatDateForCSV } from '@/shared/utils/csvUtils';
-import type { EntityExport, ExportColumn } from '../types';
+import type { EntityExport, ExportColumn, FilterField } from '../types';
+import {
+  GROUPS_SEARCH_CONTAINS,
+  GROUPS_SEARCH_CREATED_LT,
+  GROUPS_SEARCH_MEMBERSHIP_GT,
+  GROUPS_SEARCH_OPERATORS,
+} from '../filter/citations';
 
 /**
  * Stats-aware extension of {@link oktaGroupListItemSchema}: the base list's
@@ -116,20 +122,69 @@ export const groupColumns: ExportColumn<GroupWithStats>[] = [
   },
 ];
 
-/** Whole-org Groups export with `expand=stats` counts, a raw `search` filter, and deep links. */
+/**
+ * The attributes the Groups filter builder offers, each with only the operators
+ * `GET /api/v1/groups` `search` documents for it. Okta's own description lists
+ * `sw`, `eq` and `co` while its examples use `gt`/`lt` on dates, so a date
+ * operator is offered only for the exact attribute an example shows it on.
+ * Group custom profile attributes are not offered (Advanced only).
+ */
+export const GROUP_FILTER_FIELDS: readonly FilterField[] = [
+  {
+    path: 'type',
+    label: 'Type',
+    type: 'enum',
+    operators: { eq: GROUPS_SEARCH_OPERATORS },
+    values: [
+      { value: 'OKTA_GROUP', label: 'Okta group' },
+      { value: 'APP_GROUP', label: 'App group' },
+      { value: 'BUILT_IN', label: 'Built-in' },
+    ],
+  },
+  {
+    path: 'profile.name',
+    label: 'Name',
+    type: 'string',
+    operators: {
+      eq: GROUPS_SEARCH_OPERATORS,
+      sw: GROUPS_SEARCH_OPERATORS,
+      co: GROUPS_SEARCH_CONTAINS,
+    },
+  },
+  {
+    path: 'profile.description',
+    label: 'Description',
+    type: 'string',
+    operators: {
+      eq: GROUPS_SEARCH_OPERATORS,
+      sw: GROUPS_SEARCH_OPERATORS,
+      co: GROUPS_SEARCH_CONTAINS,
+    },
+  },
+  { path: 'created', label: 'Created', type: 'date', operators: { lt: GROUPS_SEARCH_CREATED_LT } },
+  {
+    path: 'lastMembershipUpdated',
+    label: 'Membership last changed',
+    type: 'date',
+    operators: { gt: GROUPS_SEARCH_MEMBERSHIP_GT },
+  },
+];
+
+/** Whole-org Groups export with `expand=stats` counts, a built `search` filter, and deep links. */
 export const groupsDescriptor: EntityExport<GroupWithStats> = {
   id: 'groups',
   displayName: 'Groups',
   icon: 'building',
   description: 'All groups in the org with membership, app, and push-mapping counts.',
   context: { kind: 'whole-org' },
+  rowId: (g) => g.id,
   endpoint: '/api/v1/groups',
   defaultQuery: { limit: 200, expand: 'stats' },
   schema: groupWithStatsSchema,
   filter: {
     kind: 'search',
     placeholder: 'type eq "OKTA_GROUP"',
-    help: 'Optional Okta `search` expression (SCIM). Leave blank to export all groups.',
+    fields: GROUP_FILTER_FIELDS,
   },
   linkify: { idColumnId: 'id', target: (g) => ({ type: 'group', id: g.id }) },
   columnCatalog: groupColumns,
