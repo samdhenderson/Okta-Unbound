@@ -3,7 +3,7 @@
  * @description The Launchpad chapter: get anywhere in two keystrokes.
  *
  * The show opens on the panel as a reader leaves it, Home under the panel top
- * with the concierge's greeting already on screen. The real `Launchpad` then
+ * with its tasks on screen and Engineering in use as Home's subject. The real `Launchpad` then
  * opens over it, three letters go into its field and the "searching" line
  * holds while the org is searched, then the rows land under their headings.
  * The panel top stays mounted across the beats; only its props change.
@@ -27,48 +27,29 @@
  * Both frames are poke-able: the launchpad is the panel's own, driven by the
  * panel's own `useLaunchpad`, and typing drives a stand-in for the org search.
  */
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
 import Scene from '../shell/Scene';
 import Assemble from '../show/Assemble';
-import ConciergeGreeting from '../../sidepanel/components/home/concierge/ConciergeGreeting';
-import { conciergeFor } from '../fixtures/concierge';
+import GuideSpine from './parts/homeSpine';
 import { GuidePanelTop, PanelTopFrame } from './parts/panelTop';
 import { ENGINEERING, SEARCH_HITS, groupsFor } from './parts/panelTopFixtures';
 import type { LaunchpadSearchStatus } from '../../sidepanel/components/panelTop/launchpadModel';
-
-const noop = () => {};
 
 /* ------------------------------------------------------------------------ */
 /* The panel the launchpad opens over                                        */
 /* ------------------------------------------------------------------------ */
 
-/** The page the reader was on: Engineering, in the concierge's own words. */
-const engineeringPage = { kind: 'group' as const, id: ENGINEERING.id, name: ENGINEERING.name };
+/** The group the reader was on, in use as Home's subject. */
+const engineeringSubject = { kind: 'group' as const, id: ENGINEERING.id, name: ENGINEERING.name };
 
 /**
- * Home as a reader leaves it: the concierge's greeting on Engineering, with
- * its three cards, already on screen. It does not type itself here and offers
- * no invitation. It is not arriving, it is what was already there when you
- * reached for the chord, and words typing under the launchpad would pull the
- * eye off it.
+ * Home as a reader leaves it: its tasks on Groups, Engineering in use. It is not
+ * arriving, it is what was already there when you reached for the chord.
  */
-const HomeBackdrop: React.FC = () => {
-  const [hour] = useState(() => new Date().getHours());
-  const concierge = useMemo(() => conciergeFor(engineeringPage, hour), [hour]);
-  return (
-    <ConciergeGreeting
-      concierge={concierge}
-      connected
-      show={false}
-      onShowDone={noop}
-      invite={false}
-      onOpenGuide={noop}
-      onDismissInvite={noop}
-      onChoose={noop}
-    />
-  );
-};
+const HomeBackdrop: React.FC = () => (
+  <GuideSpine initialKind="groups" subject={engineeringSubject} />
+);
 
 /* ------------------------------------------------------------------------ */
 /* The show                                                                  */
@@ -91,7 +72,10 @@ const SHOW: ShowSpec = {
   minHeight: 760,
   beats: [
     { caption: 'You are on Home. Press Command K, or Ctrl K off a Mac.', hold: 3 },
-    { caption: 'The launchpad opens over Home, every section under Go to.', hold: 3 },
+    {
+      caption: 'The launchpad opens over Home, every section listed under the Menu button.',
+      hold: 3,
+    },
     { caption: 'Three letters in, and your org is searched.', hold: 3 },
     { caption: 'Rows from your org, grouped by kind, each heading counting its matches.' },
   ],
@@ -147,19 +131,22 @@ interface LegendTie {
 }
 
 /**
- * The launch view's groups, in the order the launchpad stacks them with no
- * Okta tab offer above: Go to, the open entity's verbs, Jump back, Panel.
- * Positions, because a group's label is tied to it by a generated id.
+ * The launch view's groups, in the order the column stacks them with no Okta
+ * tab offer above: the open entity's verbs, Jump back, Panel. Positions, because
+ * a group's label is tied to it by a generated id.
  */
 const launchGroup = (position: number) =>
-  `[role="menu"] > div > [role="group"]:nth-child(${position})`;
+  `[role="menu"][aria-label="Actions"] > [role="group"]:nth-child(${position})`;
+
+/** The spine the Menu button grows into: every section, beside the column. */
+const SPINE = '[role="menu"][aria-label="Go to"]';
 
 /** The first frame: the launchpad as it opens on a group. */
 const LAUNCH_TIES: ReadonlyArray<LegendTie> = [
-  { hint: 'goto', targets: [launchGroup(1)], dot: launchGroup(1) },
-  { hint: 'actions', targets: [launchGroup(2)], dot: launchGroup(2) },
-  { hint: 'recents', targets: [launchGroup(3)], dot: launchGroup(3) },
-  { hint: 'panel', targets: [launchGroup(4)], dot: launchGroup(4) },
+  { hint: 'goto', targets: [SPINE], dot: SPINE },
+  { hint: 'actions', targets: [launchGroup(1)], dot: launchGroup(1) },
+  { hint: 'recents', targets: [launchGroup(2)], dot: launchGroup(2) },
+  { hint: 'panel', targets: [launchGroup(3)], dot: launchGroup(3) },
 ];
 
 /** A result group: the eyebrowed groups the search view stacks above its status line. */
@@ -307,16 +294,17 @@ const LaunchpadChapter: React.FC = () => (
           <>
             Press <Key>Cmd</Key> <Key>K</Key> on a Mac, or <Key>Ctrl</Key> <Key>K</Key> elsewhere,
             and the launchpad opens over the page you were reading, with the caret in its search
-            field. Press the chord again, or Esc, to close it. The Menu button at the top left opens
-            it too. Rest on a numbered line, or on the thing it describes, and both light.
+            field. Press the chord again, or Esc, to close it. The Menu button at the top right
+            opens it too, growing down into the list of sections. Rest on a numbered line, or on the
+            thing it describes, and both light.
           </>
         }
         legend={[
           {
             text: (
               <Hint name="goto">
-                Go to lists every section. The one on screen is shaded, so the launchpad says where
-                you are before it moves you.
+                The column under the Menu button lists every section. The one on screen is shaded,
+                so the launchpad says where you are before it moves you.
               </Hint>
             ),
           },
@@ -343,7 +331,7 @@ const LaunchpadChapter: React.FC = () => (
             ),
           },
         ]}
-        outro="A rule has no page in the admin console, so on a rule the verbs are Pin alone. At the root of a section there is no page open, so there are no page verbs. Open the user guide brings this page up in a new tab, and Replay the welcome takes you to Home, where the greeting plays again."
+        outro="A rule has no page in the admin console, so on a rule the verbs are Pin alone. At the root of a section there is no page open, so there are no page verbs. Open the user guide brings this page up in a new tab, and Replay the welcome plays the panel top's intro again and takes you to Home, where the invitation to this guide waits above the tasks."
       >
         <LaunchpadFrame floor={620} />
       </Scene>

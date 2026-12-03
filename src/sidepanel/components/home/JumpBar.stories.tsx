@@ -143,7 +143,9 @@ export const ClearingTheField: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
     await expect(args.jump.clear).toHaveBeenCalled();
     await expect(
-      canvas.getByRole('textbox', { name: 'Search groups, apps, users, rules' }),
+      canvas.getByRole('textbox', {
+        name: 'Search groups and users by name or email, or paste an id',
+      }),
     ).toHaveFocus();
   },
 };

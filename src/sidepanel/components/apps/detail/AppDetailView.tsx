@@ -12,7 +12,9 @@
  * handed in here rather than owned by this view. The body never repeats the
  * header.
  *
- * `activeTab` is page-local state. The Activity read waits for its pane: it is
+ * `activeTab` is page-local state, moved by a deep link's {@link AppArrival}
+ * ({@link module:sidepanel/components/apps/detail/useAppArrival}), which can
+ * also ask for the Profiles scan to start once its offer is up. The Activity read waits for its pane: it is
  * issued the first time Activity is open while the Apps tab is visible. So does
  * the Profiles preflight; its scan runs only when asked, and its state is held
  * here rather than in the pane, so a scan keeps going — and its result stays —
@@ -22,7 +24,7 @@
  * *Add N users to {group}* runs through this rung's one `VerbRunner`, on the
  * Apps tab's one Okta client.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback } from 'react';
 import { Tabs, type TabItem } from '../../shared';
 import type { OktaAppListItem } from '../../../../shared/schemas/okta';
 import type { VerbApi } from '../../../selection/verbs/types';
@@ -33,7 +35,8 @@ import { appDisplayLabel } from '../appFilters';
 import AppActionBar from './AppActionBar';
 import AppAccessPane from './AppAccessPane';
 import AppActivityPane from './AppActivityPane';
-import { isAppDetailTab, type AppDetailTab } from './appDetailTab';
+import { isAppDetailTab } from './appDetailTab';
+import { useAppDetailPane, useArrivalScan, type AppArrival } from './useAppArrival';
 import type { UseAppDetailResult } from './useAppDetail';
 import { useAppActivity } from './useAppActivity';
 import ProfilesPane from '../profiles/ProfilesPane';
@@ -65,9 +68,14 @@ export interface AppDetailViewProps {
    * and the add verb's context all go through it — never a second instance.
    */
   api: VerbApi;
+  /**
+   * The latest deep-link landing on this rung: its pane opens, and its scan
+   * request is spent once. `null` when the rung was opened from a row.
+   */
+  arrival?: AppArrival | null;
 }
 
-/** Detail view for one app: Access (default) and Activity. */
+/** Detail view for one app: Access (default), Profiles and Activity. */
 const AppDetailView: React.FC<AppDetailViewProps> = ({
   app,
   detail,
@@ -75,8 +83,9 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
   oktaOrigin,
   isActive = true,
   api,
+  arrival = null,
 }) => {
-  const [activeTab, setActiveTab] = useState<AppDetailTab>('access');
+  const { activeTab, selectTab, scanOwed, spendScan } = useAppDetailPane(app.id, arrival);
   const label = appDisplayLabel(app);
   const connected = targetTabId !== null;
 
@@ -102,6 +111,14 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
     ready: isActive && connected && activeTab === 'profiles',
     typeOf: resolveGroupType,
   });
+  useArrivalScan({
+    owed: scanOwed,
+    ready: isActive && activeTab === 'profiles',
+    connected,
+    state: profiles.state,
+    scan: profiles.scan,
+    spend: spendScan,
+  });
   const addRun = useProfileAddRun({ api, oktaOrigin, onWrote: profiles.markStale });
   const { start: startAdd } = addRun;
   const addUsers = useCallback(
@@ -113,7 +130,7 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
       }),
     [startAdd, app.id, label, resolveGroupName],
   );
-  const openProfiles = useCallback(() => setActiveTab('profiles'), []);
+  const openProfiles = useCallback(() => selectTab('profiles'), [selectTab]);
 
   const { refresh } = detail;
   const { state: activityState, reload: reloadActivity } = activity;
@@ -136,7 +153,7 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
           tabs={APP_DETAIL_TABS}
           activeKey={activeTab}
           onChange={(key) => {
-            if (isAppDetailTab(key)) setActiveTab(key);
+            if (isAppDetailTab(key)) selectTab(key);
           }}
           variant="underline"
           ariaLabel="App detail sections"

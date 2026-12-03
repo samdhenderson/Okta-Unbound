@@ -57,9 +57,9 @@ _id_, not the group, because two groups in one condition can share a display nam
 ## `Tabs`
 
 The accessible tab-bar primitive (`role="tablist"/"tab"`, roving `tabindex`, arrow-key nav) with
-two variants: `underline` (section nav, the default) and `icons` (a glyph over a small label with a
+three variants: `underline` (section nav, the default), `spine` (below) and `icons` (a glyph over a small label with a
 `TabItem.tooltip` chip, for choosing a category inside a panel — the "+ Add condition" picker). Top-level
-navigation is the launchpad's Go to grid, not a tab strip. Use `icons` only inside a panel that has no room
+navigation is the launchpad's spine of sections, not a tab strip. Use `icons` only inside a panel that has no room
 for labels beside glyphs; picking one of N views on a page is `underline`. `icons` ignores `count`. **Never hand-roll a `role="tablist"`** — the
 ARIA attributes are the part that gets copied and the keyboard handling is the part that gets left
 behind.
@@ -84,6 +84,32 @@ the glyphs, and 292px as bare labels. A tab that gives up a count is not giving 
 strip's tabs each state their own difference count in the body, beside the items being counted.
 
 The `underline` variant keeps its `border-b`: the rule is the indicator's own track.
+
+### The `spine` variant
+
+`spine` is a **vertical tablist down the left edge of one container** — Home's kinds
+(`src/sidepanel/components/home/spine/TaskSpine.tsx`).
+It renders a 60px column (`w-15`): the tablist
+(`aria-orientation="vertical"`), then a **foot** that fills the rest of the column and is never
+shorter than one unit. Every tab is exactly one 56px unit (`h-14`), glyph (`md`) over a `text-xs`
+label that never truncates. The selected tab is a gap in the track — no fill and no divider of its
+own — and its neighbours draw the join to the body: the tab above closes with a bottom line, the tab
+below (or the foot, when the last tab is selected) opens with a top line, each turning into the
+divider on a `rounded-md` shoulder. The first tab and the foot round to the container's inner
+radius, so the column needs no clip and nothing cuts a focus ring. Focus is an inset ring; motion is
+the shared colour transition and nothing else. Keys are the strip's own: Up/Down (and Left/Right)
+move and wrap, Home/End jump, activation is automatic.
+
+Three additive props, each usable by any variant unless noted:
+
+| Prop              | What it does                                                                                                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `panelId`         | every tab carries `id={tabIdFor(panelId, key)}` (`shared/tabIds`) and `aria-controls={panelId}`, so the caller's body can be the `tabpanel` labelled by the selected tab                                        |
+| `ariaDescribedBy` | describes the tablist — Home points it at its contract sentence                                                                                                                                                 |
+| `foot`            | `spine` only: content for the foot, outside `role="tablist"`. The foot is always rendered, so content placed in it (absolutely, inside the foot's box) takes no layout space and shifts nothing when it appears |
+
+The container itself — the white card, the body beside the column — is the caller's: `spine`
+renders the column only, as every variant renders the strip only.
 
 ## `Tooltip`
 
@@ -239,6 +265,11 @@ them, never portalled and never absolutely positioned, for the reason `SearchDro
 side panel's scroller, and a `Modal` body's `overflow-y-auto`, clip anything that tries to float
 past them. Content below the row moves down while one is open. Both wear the same panel: white,
 `neutral-200` border, `rounded-md`, `shadow-(--shadow-overlay)`.
+
+One overlay is placed absolutely, by design: Home's foot-chip panel (`home/spine/SubjectPopover`)
+opens beside the chip inside Spine's own container, because opening in flow would move the rows
+the chip must never move. It wears the same panel and the same two hooks, and caps its width to fit
+the 360px floor.
 
 Both close the same three ways (`shared/useDismissable`): **Escape** (stopped there, so an
 enclosing `Modal` stays open), a **pointer-down outside** (the trigger counts as inside, so a

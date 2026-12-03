@@ -7,7 +7,8 @@
  * the user is *not* in does not belong inside the list of groups they are in.
  *
  * Present only while a check is in scope; `pending` states the input still
- * loading and never a verdict.
+ * loading and never a verdict, and `unavailable` states why a forwarded group
+ * could not be assessed.
  */
 import React from 'react';
 import { Button, DetailSection, LoadingSpinner, type GroupNameResolver } from '../shared';
@@ -31,12 +32,21 @@ export interface UserQualificationSurfaceProps {
 const PENDING_TEXT = {
   memberships: "Waiting for the user's memberships to load.",
   inventory: 'Waiting for the rule inventory to load.',
+  group: 'Reading the group from Okta for its type.',
+} as const;
+
+const UNAVAILABLE_TEXT = {
+  'group-missing': 'Okta has no group with this id in this org, so there is nothing to check.',
+  'group-unread': 'The group could not be read from Okta, so the check did not run.',
+  'group-type-unreported':
+    'Okta did not report the group’s type, which decides how membership can arise, so the check did not run.',
 } as const;
 
 function titleOf(check: UserQualificationCheck): string {
   // The section is titled with the verb that opened it (`docs/claims.md`).
   if (check.kind === 'rule') return `Check rule: ${check.rule.name}`;
   if (check.kind === 'group') return `Check group: ${check.group.name}`;
+  if ('groupName' in check) return `Check group: ${check.groupName}`;
   return 'Checking';
 }
 
@@ -60,6 +70,9 @@ const UserQualificationSurface: React.FC<UserQualificationSurfaceProps> = ({
     >
       {check.kind === 'pending' && (
         <LoadingSpinner size="sm" centered message={PENDING_TEXT[check.reason]} />
+      )}
+      {check.kind === 'unavailable' && (
+        <p className="text-sm text-neutral-700">{UNAVAILABLE_TEXT[check.reason]}</p>
       )}
       {check.kind === 'rule' && groupContext && (
         <RuleUserReport

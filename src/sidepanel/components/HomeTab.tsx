@@ -1,49 +1,58 @@
 /**
  * @module sidepanel/components/HomeTab
- * @description The side panel's first tab: what the reader can learn about the
- * page they are on, and the org around it.
+ * @description The side panel's first tab: a search, and what the panel can do
+ * in the reader's Okta org, by kind.
  *
- * Four bands, top to bottom:
- * - **Search** — the jump bar over the org
- *   ({@link module:sidepanel/hooks/useJumpResolver}). First, because it takes
+ * Top to bottom:
+ * - **Search** — the jump bar over the org, while Home is live
+ *   ({@link module:sidepanel/hooks/useHomeSearch}). First, because it takes
  *   focus when Home opens.
- * - **Concierge** — a greeting, where the reader is, and three questions about
- *   it until the reader acts on the page; for a new reader, the invitation to
- *   the guide ({@link module:sidepanel/hooks/useConcierge},
- *   {@link module:sidepanel/hooks/useConciergeEngagement}).
- * - **Ask** — the sentence composer ({@link module:sidepanel/hooks/useHomeAsk}).
- * - **Pinned** — the reader's pins as compact rows that open them
+ * - **The guide invitation**, on first run only, until it is answered.
+ * - **Spine** — the kinds down the left edge, the chosen kind's task rows in
+ *   the body ({@link module:sidepanel/components/home/spine/taskRegistry},
+ *   {@link module:sidepanel/hooks/useHomeTasks}). Its foot offers the Okta tab's
+ *   user or group as Home's subject ({@link module:sidepanel/hooks/useHomeSubject}).
+ * - **The contract line** — one sentence saying what every row does.
+ * - **Pinned** — the reader's pins, when there are any
  *   ({@link module:sidepanel/hooks/useHomePinned}).
+ * - The help row: the user guide and the feedback form.
  *
- * This component composes and does not fetch: it owns the wiring (which
- * searchers exist, where a result or a card goes) and delegates the rest.
- * `searchers` is built from `canNavigateTo`, so the jump bar searches exactly
- * the kinds this build can open. Home has no `PageHeader`: a header here could
- * only say "Home". It still publishes a section-only address while active, so
- * the panel's address bar names where the reader is on every section.
+ * Nothing on Home reads Okta until the reader asks: the subject's member count is
+ * read when a group is pulled in, and a chooser searches as the reader types.
+ * Every read is gated on `isActive`.
+ *
+ * With no Okta tab, or with the Okta session signed out or the tab not answering,
+ * the search is not drawn, the rows are plain text and the chip is not offered:
+ * nothing on Home promises what cannot run. The panel top states the connection
+ * once, for every section.
+ *
+ * Home has no `PageHeader` (one could only say "Home"); it carries a visually
+ * hidden `<h1>`, as every header rung does, and publishes a section-only address
+ * while active.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useId, useRef } from 'react';
 import JumpBar from './home/JumpBar';
 import PinnedCard from './home/pinned/PinnedCard';
 import GuideLinkRow from './home/GuideLinkRow';
-import AskCard from './home/ask/AskCard';
-import ConciergeGreeting from './home/concierge/ConciergeGreeting';
-import type { ConciergeCard } from '../ask/concierge';
-import { useConcierge } from '../hooks/useConcierge';
-import { useConciergeEngagement } from '../hooks/useConciergeEngagement';
+import GuideInvite from './home/GuideInvite';
+import TaskSpine from './home/spine/TaskSpine';
+import SubjectFoot from './home/spine/SubjectFoot';
+import KindChooser from './home/spine/KindChooser';
+import ContractLine from './home/spine/ContractLine';
+import type { Picked } from './home/spine/taskRegistry';
 import type { FirstRun } from '../hooks/useFirstRun';
-import { useHomeAsk } from '../hooks/useHomeAsk';
 import { useHomePinned } from '../hooks/useHomePinned';
-import { useReducedMotion } from '../hooks/useReducedMotion';
-import type { AskPrefill } from '../ask/then';
+import { useHomeSubject } from '../hooks/useHomeSubject';
+import { useHomeTasks } from '../hooks/useHomeTasks';
+import { useSessionExpiry } from '../hooks/useSessionExpiry';
 import type { TabEntity } from '../hooks/useHoleCandidates';
-import type { EntityRef as AskEntityRef } from '../ask/slots';
+import type { ConnectionStatus } from '../hooks/useOktaTabContext';
 import { useOktaApi } from '../hooks/useOktaApi';
 import { useWorkingSet } from '../hooks/useWorkingSet';
 import { useSnapshotTopUp } from '../hooks/useSnapshotTopUp';
-import { useJumpResolver, type JumpResult } from '../hooks/useJumpResolver';
+import type { JumpResult } from '../hooks/useJumpResolver';
+import { useHomeSearch } from '../hooks/useHomeSearch';
 import { useEntitySearchSources } from '../hooks/useEntitySearchSources';
-import { useStaggerReveal } from '../hooks/useStaggerReveal';
 import { useEntityNavigation } from '../contexts/NavigationContext';
 import { usePublishAddress, type PanelAddress } from '../contexts/PanelAddressContext';
 import { useOrgEntityIndex } from '../contexts/OrgEntityIndexContext';
@@ -63,23 +72,18 @@ export interface HomeTabProps {
   /** Okta org origin, for deep links and for scoping the org snapshot. */
   oktaOrigin?: string | null;
   /**
-   * The entity the live Okta tab is on, as the shell detected it. The Ask card
-   * fills its own slot with it; a page no verb can take (a policy) fills
-   * nothing.
+   * The entity the live Okta tab is on, as the shell detected it. A user or group
+   * is offered as Home's subject; nothing is read for it until the reader uses it.
    */
   tabEntity?: TabEntity | null;
+  /** The guide invitation's state and its answers. The shell holds it because ⌘K replays it. */
+  firstRun: Pick<FirstRun, 'invite' | 'openGuide' | 'dismissInvite' | 'browseGuide'>;
   /**
-   * The first-run state the shell holds: whether the greeting's typed show is
-   * still to play, and whether the guide invitation is still open. The shell
-   * owns it because ⌘K replays both.
+   * Whether the Okta tab answered the panel's probe. `error` (the tab is there but
+   * not answering) makes the rows plain text, as a signed-out session does.
+   * Defaults to `connected`.
    */
-  firstRun: FirstRun;
-  /**
-   * The panel top's intro is still playing. The greeting is the second half of
-   * the first-run show, so a show still to play is held — not rendered — until
-   * the intro ends, and then types from its first character. Defaults to `false`.
-   */
-  greetingHeld?: boolean;
+  connection?: ConnectionStatus;
 }
 
 /**
@@ -91,26 +95,29 @@ export interface HomeTabProps {
  */
 const HOME_JUMP_KINDS = ['group', 'user'] as const;
 
-/** The kinds an Ask slot's picker searches. Module-level for the same reason. */
-const ASK_SLOT_KINDS = ['user', 'group', 'app'] as const;
-
-/** The live page as an Ask slot value, when a verb can take its kind. */
-function askPageEntity(tabEntity: TabEntity | null | undefined): AskEntityRef | null {
-  if (!tabEntity) return null;
-  const { kind, id, label } = tabEntity;
-  return kind === 'user' || kind === 'group' || kind === 'app' ? { kind, id, name: label } : null;
-}
-
 /**
- * Home's address: the section alone. Home has no view stack, so it has no trail
- * and no entity; the blurb says what the section holds.
+ * The kinds a chooser and an Ask slot search — one kind per search, only once the
+ * reader types. Module-level for the same reason.
  */
+const PICK_KINDS = ['user', 'group', 'app', 'rule', 'policy'] as const;
+
+/** Home's address: the section alone. Home has no view stack, so no trail and no entity. */
 const HOME_ADDRESS: PanelAddress = {
   tabId: 'home',
   section: 'Home',
   trail: [],
-  blurb: 'Search the org, ask about it, and return to what you pinned',
+  blurb: 'Search the org, or choose a task by kind',
 };
+
+/** The org's host, for the subject panel's kind line. */
+function hostOf(origin: string | null | undefined): string | null {
+  if (!origin) return null;
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null;
+  }
+}
 
 const HomeTab: React.FC<HomeTabProps> = ({
   isActive,
@@ -118,7 +125,7 @@ const HomeTab: React.FC<HomeTabProps> = ({
   oktaOrigin,
   tabEntity,
   firstRun,
-  greetingHeld = false,
+  connection = 'connected',
 }) => {
   const api = useOktaApi({ targetTabId, oktaOrigin });
   const nav = useEntityNavigation();
@@ -132,10 +139,9 @@ const HomeTab: React.FC<HomeTabProps> = ({
   const connected = targetTabId !== null;
   useSnapshotTopUp({ index, enabled: isActive, connected });
 
-  // Captured once, at mount: `autoFocus` applies on mount only and the tab is never
-  // unmounted, so this cannot re-steal focus on a later return to Home. Gated on
-  // visibility because an open-but-hidden panel must not pull focus.
-  const [autoFocus] = useState(() => isActive && document.visibilityState === 'visible');
+  // A signed-out session or a tab that does not answer cannot honour a row either.
+  const expired = useSessionExpiry(targetTabId);
+  const live = connected && !expired && connection !== 'error';
 
   const { searchers, fetchers } = useEntitySearchSources({
     api,
@@ -143,93 +149,126 @@ const HomeTab: React.FC<HomeTabProps> = ({
     kinds: HOME_JUMP_KINDS,
     oktaOrigin,
   });
-
-  const jump = useJumpResolver({ index, searchers, fetchers, enabled: isActive });
-
-  const { searchers: askSearchers } = useEntitySearchSources({
+  // Where focus goes when what held it has gone: the selected kind.
+  const spineRef = useRef<HTMLDivElement>(null);
+  const focusKind = useCallback(
+    () =>
+      spineRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(),
+    [],
+  );
+  const search = useHomeSearch({
+    index,
+    searchers,
+    fetchers,
+    isActive,
+    live,
+    connected,
+    connection,
+    focusKind,
+  });
+  const { searchers: pickSearchers } = useEntitySearchSources({
     api,
     index,
-    kinds: ASK_SLOT_KINDS,
+    kinds: PICK_KINDS,
     oktaOrigin,
   });
-  const page = useMemo(() => askPageEntity(tabEntity), [tabEntity]);
-  const remembered = useMemo(
-    () => ({ pinned: workingSet.pinned, recent: workingSet.recent }),
-    [workingSet.pinned, workingSet.recent],
-  );
-  const ask = useHomeAsk({ isActive, targetTabId, oktaOrigin, page, remembered });
+
+  const home = useHomeSubject({ api, oktaOrigin, targetTabId, tabEntity, isActive });
+
   const pinned = useHomePinned({ workingSet });
-
-  // A card's question lands in the Ask sentence, which may be scrolled out of view.
-  const askRef = useRef<HTMLDivElement>(null);
-  const reducedMotion = useReducedMotion();
-  const askAndReveal = (prefill: AskPrefill) => {
-    ask.ask(prefill);
-    askRef.current?.scrollIntoView?.({
-      behavior: reducedMotion ? 'auto' : 'smooth',
-      block: 'nearest',
-    });
-  };
-
-  const concierge = useConcierge({
-    api,
-    oktaOrigin,
-    page,
-    connected,
-    isActive,
-    isPinned: workingSet.isPinned,
-  });
-  // The cards step aside once the reader acts on this page, and return on the next.
-  const engagement = useConciergeEngagement(page ? `${page.kind}:${page.id}` : null, ask.acts);
-  const chooseCard = (card: ConciergeCard) => {
-    engagement.engage();
-    if (card.kind === 'ask') askAndReveal(card.ask);
-    else workingSet.togglePin(card.entity);
-  };
-
-  // Holds the bands until the stack scrolls into view, then cascades them on one
-  // `--dur-travel` budget rather than letting each pop in on its own mount.
-  const setStaggerRef = useStaggerReveal();
+  const tasks = useHomeTasks({ nav, home });
 
   const handleSelect = (result: JumpResult) => {
     nav.navigateTo({ type: navigationTarget(result.kind), id: result.id });
   };
-
   const handleOpenEntry = (entry: WorkingSetRef) => {
     nav.navigateTo({ type: entry.kind, id: entry.id });
   };
 
+  const contractId = `${useId()}-contract`;
+
+  // What a chooser offers before the reader types: the Okta tab's entity, then pins.
+  const tabKind = tabEntity?.kind;
+  const chooserTab: Picked | null =
+    live && tabEntity && tabKind && tabKind !== 'unknown'
+      ? { kind: tabKind, id: tabEntity.id, name: tabEntity.label }
+      : null;
+  const pins: Picked[] = workingSet.pinned.map(({ kind, id, name }) => ({ kind, id, name }));
+  const chooserId = `${contractId}-chooser`;
+  const { chooser } = tasks;
+  let chooserNode: React.ReactNode = null;
+  if (chooser && live) {
+    chooserNode = (
+      <KindChooser
+        // A new pick is a new chooser: its search starts empty and takes focus.
+        key={`${chooser.rowId}:${chooser.step}`}
+        id={chooserId}
+        kind={chooser.kind}
+        title={chooser.title}
+        note={chooser.note}
+        search={pickSearchers[chooser.kind]}
+        searchEnabled={isActive}
+        tabEntity={chooserTab}
+        pins={pins}
+        exclude={chooser.exclude}
+        returnFocusTo={tasks.chooserRowRef}
+        onPick={tasks.pick}
+        onClose={tasks.closeChooser}
+      />
+    );
+  }
+
   return (
     <div className="tab-content active">
-      <div
-        ref={setStaggerRef}
-        data-testid="home-card-stack"
-        className="w-full max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung) rise-in-stagger"
-      >
-        <JumpBar
-          jump={jump}
-          onSelect={handleSelect}
-          canReach={(kind) => nav.canNavigateTo(navigationTarget(kind))}
-          oktaOrigin={oktaOrigin}
-          autoFocus={autoFocus}
-        />
-
-        {(firstRun.greeting === 'played' || (firstRun.greeting === 'play' && !greetingHeld)) && (
-          <ConciergeGreeting
-            concierge={concierge}
-            connected={connected}
-            show={firstRun.greeting === 'play' && isActive}
-            onShowDone={firstRun.markPlayed}
-            invite={firstRun.invite === 'open'}
-            onOpenGuide={firstRun.openGuide}
-            onDismissInvite={firstRun.dismissInvite}
-            onChoose={chooseCard}
-            showCards={engagement.shown}
-          />
+      <div className="w-full max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
+        <h1 className="sr-only">Home</h1>
+        {search.shown && (
+          <div {...search.focusProps}>
+            <JumpBar
+              jump={search.jump}
+              onSelect={handleSelect}
+              canReach={(kind) => nav.canNavigateTo(navigationTarget(kind))}
+              oktaOrigin={oktaOrigin}
+              autoFocus={search.autoFocus}
+            />
+          </div>
         )}
 
-        <div ref={askRef}>
-          <AskCard ask={ask} searchers={askSearchers} isActive={isActive} />
+        {firstRun.invite === 'open' && (
+          <GuideInvite onOpenGuide={firstRun.openGuide} onDismiss={firstRun.dismissInvite} />
+        )}
+
+        <div ref={spineRef} className="space-y-3">
+          <TaskSpine
+            kind={tasks.kind}
+            onKindChange={tasks.setKind}
+            view={tasks.view}
+            subjectName={home.subject?.name ?? null}
+            plain={!live}
+            onPress={tasks.press}
+            openRowId={live ? (chooser?.rowId ?? null) : null}
+            chooser={chooserNode}
+            chooserId={chooserId}
+            rowRef={tasks.rowRef}
+            describedBy={contractId}
+            foot={
+              live ? (
+                <SubjectFoot
+                  home={{ ...home, use: tasks.use }}
+                  host={hostOf(oktaOrigin)}
+                  onOpenPage={() => {
+                    if (home.subject)
+                      nav.navigateTo({ type: home.subject.kind, id: home.subject.id });
+                  }}
+                  onChipGone={focusKind}
+                />
+              ) : undefined
+            }
+          />
+          <ContractLine
+            id={contractId}
+            state={live ? 'live' : connected ? 'unreachable' : 'no-tab'}
+          />
         </div>
 
         <PinnedCard

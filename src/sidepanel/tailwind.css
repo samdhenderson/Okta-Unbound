@@ -143,22 +143,137 @@
   --ease-press: cubic-bezier(0.2, 0, 0.1, 1);
 
   /*
-   * Home's arrival vocabulary (ADR-0012). The step between consecutive items of a
-   * cascade — a typed character, a word in a sentence, a card in a stack. Applied through a `--i`
+   * Home's arrival vocabulary. The step between consecutive items of a cascade —
+   * a word in a sentence, a word of an answer's headline. Applied through a `--i`
    * index the call site sets inline, so the delay is `--i × step` and no class
    * per position is needed. Zeroed under reduced motion (see the blocks at the
    * end of this file): a delay is latency, and the blanket rule leaves it alone.
    */
-  --stagger-char: 17ms; /* one typed character of a sentence */
-  --stagger-word: 40ms; /* one typed character of a headline; one risen word */
-  --stagger-card: 130ms; /* one card of a stack */
+  --stagger-word: 40ms; /* one risen word */
   /*
-   * The launchpad's cascade (the mark menu): its items drop in one short step
-   * apart, after a lead that lets the surface itself land first. The total stays
-   * inside `--dur-travel` for the ~17 items the launch view holds.
+   * The launchpad's column cascade: its blocks (the org line, search, each group)
+   * rise in one step apart, after a lead that lets the surface grow out of the
+   * Menu button first. Six blocks at most, so the cascade lands inside `--dur-tell`.
    */
-  --stagger-menu-lead: 30ms; /* the surface's head start over its first item */
-  --stagger-menu: 16ms; /* one item of a menu */
+  --stagger-menu-lead: 90ms; /* the surface's head start over its first block */
+  --stagger-menu: 38ms; /* one block of the menu's column */
+  /*
+   * The launchpad's spine: the Menu button grows down into the section list on a
+   * spring. CSS has no spring, so each easing below is the spring's step response
+   * sampled into `linear()` over the time it takes to settle, and each duration is
+   * that settle time. Response is the spring's period, bounce one minus its
+   * damping ratio: opening 0.46s / 0.16 (a 0.7% overshoot), closing 0.26s / 0.
+   * `reach` is the surface's sideways growth out of the button, a quicker
+   * 0.32s / 0.08 spring, so the surface is wide before it is tall.
+   */
+  --dur-spine-open: 680ms;
+  --ease-spine-open: linear(
+    0,
+    0.038,
+    0.123,
+    0.236,
+    0.354,
+    0.471,
+    0.576,
+    0.67,
+    0.748,
+    0.814,
+    0.866,
+    0.907,
+    0.938,
+    0.962,
+    0.978,
+    0.99,
+    0.998,
+    1.003,
+    1.006,
+    1.007,
+    1.007,
+    1.007,
+    1.006,
+    1.006,
+    1.005,
+    1.004,
+    1.003,
+    1.002,
+    1.002,
+    1.001,
+    1.001,
+    1.001,
+    1
+  );
+  --dur-spine-close: 430ms;
+  --ease-spine-close: linear(
+    0,
+    0.045,
+    0.143,
+    0.26,
+    0.379,
+    0.485,
+    0.582,
+    0.665,
+    0.734,
+    0.79,
+    0.836,
+    0.872,
+    0.901,
+    0.923,
+    0.941,
+    0.954,
+    0.965,
+    0.973,
+    0.98,
+    0.985,
+    0.988,
+    0.991,
+    0.993,
+    0.995,
+    0.996,
+    0.997,
+    0.998,
+    0.998,
+    0.999,
+    0.999,
+    0.999,
+    0.999,
+    1
+  );
+  --dur-spine-reach: 390ms;
+  --ease-spine-reach: linear(
+    0,
+    0.025,
+    0.088,
+    0.168,
+    0.26,
+    0.351,
+    0.439,
+    0.524,
+    0.598,
+    0.664,
+    0.724,
+    0.773,
+    0.817,
+    0.852,
+    0.882,
+    0.907,
+    0.927,
+    0.943,
+    0.956,
+    0.967,
+    0.975,
+    0.981,
+    0.986,
+    0.99,
+    0.993,
+    0.995,
+    0.997,
+    0.998,
+    0.999,
+    1,
+    1,
+    1,
+    1
+  );
   /*
    * The first-run intro (ADR-0012). Its strip's glyphs pop in after a lead that
    * lets the strip open first, one `--stagger-word` apart (the basket strip's step);
@@ -166,12 +281,6 @@
    */
   --stagger-intro-lead: 120ms; /* the strip's head start over its first glyph */
   --stagger-reveal: 90ms; /* one band of the reveal */
-  /*
-   * One period of a presence loop — the concierge orb's breath. Not an arrival:
-   * a continuous loop's length is how calm it reads, so it sits apart from the
-   * scale above like `--dur-hover-intent` does. ADR-0012 bounds where it may run.
-   */
-  --dur-presence: 2400ms;
 
   /* Keyframe-driven animation primitives */
   --animate-rise-in: rise-in var(--dur-move) var(--ease-entrance) both;
@@ -206,30 +315,20 @@
   --animate-skeleton-sweep: skeleton-sweep 1.4s linear infinite;
 
   /*
-   * Home's primitives (ADR-0012). Every one-shot here ends at its element's own
-   * resting values, so each fills `backwards` for the same reason push-in does:
-   * a forwards fill keeps the element a stacking context for no visual gain.
-   * The backwards half is what lets a staggered item sit hidden through its delay.
+   * A one-shot confirmation. It ends at its element's own resting values, so it
+   * fills `backwards` for the same reason push-in does: a forwards fill keeps the
+   * element a stacking context for no visual gain.
    */
-  --animate-word-rise: word-rise var(--dur-tell) var(--ease-entrance) backwards;
-  --animate-assemble: assemble var(--dur-tell) var(--ease-entrance) backwards;
   --animate-pop: pop var(--dur-tell) var(--ease-affirm) backwards;
-  --animate-draw: draw var(--dur-travel) var(--ease-standard) backwards;
   /*
    * The launchpad: the surface drops 4px into place, its items 6px. One keyframe,
    * the distance read from `--drop-from` so the two stay one motion.
    */
-  --animate-drop-in: drop-in var(--dur-move) var(--ease-entrance) backwards;
   /*
    * Its exit: the surface rises the same 4px out, a step faster. Fills
    * `forwards`, so the frame between `animationend` and the unmount stays gone.
    */
   --animate-drop-out: drop-out var(--dur-quick) var(--ease-exit) forwards;
-  /* Loops. The caret blinks on a whole number of `--dur-tell`s; scan is live state. */
-  --animate-caret: caret calc(var(--dur-tell) * 2) steps(1) infinite;
-  --animate-scan: scan calc(var(--dur-tell) * 2) var(--ease-standard) infinite;
-  --animate-orb-breathe: orb-breathe var(--dur-presence) var(--ease-standard) infinite;
-  --animate-orb-halo: orb-halo var(--dur-presence) var(--ease-exit) infinite;
 
   /*
    * Scroll-progress geometry for `.dock-band` (see `@layer components`). Not
@@ -438,28 +537,40 @@
     }
   }
 
-  @keyframes word-rise {
+  /*
+   * The launchpad's surface growing out of the Menu button: `reach` widens it
+   * leftward from the button's column, `drop` lowers it from the button's row.
+   * Two layers, so each axis rides its own spring; at the start their
+   * intersection is the button's rect. `retract` and `lift` are the way back.
+   */
+  @keyframes spine-surface-reach {
     from {
-      opacity: 0;
-      transform: translateY(10px);
-      filter: blur(6px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-      filter: none;
+      clip-path: inset(0 var(--sp-gutter) 0 calc(100% - var(--sp-gutter) - var(--spine-w)));
     }
   }
 
-  /* A glyph tracing its own outline; needs `pathLength="1"` on every stroke. */
-  @keyframes goto-draw {
-    from {
-      stroke-dasharray: 1;
-      stroke-dashoffset: 1;
-    }
+  @keyframes spine-surface-retract {
     to {
-      stroke-dasharray: 1;
-      stroke-dashoffset: 0;
+      clip-path: inset(0 var(--sp-gutter) 0 calc(100% - var(--sp-gutter) - var(--spine-w)));
+    }
+  }
+
+  @keyframes spine-surface-drop {
+    from {
+      clip-path: inset(var(--spine-top) 0 calc(100% - var(--spine-top) - var(--spine-button-h)) 0);
+    }
+  }
+
+  @keyframes spine-surface-lift {
+    to {
+      clip-path: inset(var(--spine-top) 0 calc(100% - var(--spine-top) - var(--spine-button-h)) 0);
+    }
+  }
+
+  /* The launchpad's one motion under reduced motion: a crossfade. */
+  @keyframes launchpad-fade {
+    from {
+      opacity: 0;
     }
   }
 
@@ -485,35 +596,6 @@
     }
   }
 
-  /*
-   * A Go to glyph popping in. On the independent `scale` property, so it
-   * composes with the lit lift's `transform` rather than fighting it.
-   */
-  @keyframes goto-pop {
-    from {
-      scale: 0.8;
-    }
-    60% {
-      scale: 1.12;
-    }
-    to {
-      scale: 1;
-    }
-  }
-
-  @keyframes assemble {
-    from {
-      opacity: 0;
-      transform: translateY(28px) scale(0.97);
-      filter: blur(10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-      filter: none;
-    }
-  }
-
   /* The overshoot comes from `--ease-affirm`, not from a third keyframe. */
   @keyframes pop {
     from {
@@ -523,48 +605,6 @@
     to {
       opacity: 1;
       transform: none;
-    }
-  }
-
-  /* Pair with `origin-left`: a connector draws from the node it leaves. */
-  @keyframes draw {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: none;
-    }
-  }
-
-  @keyframes caret {
-    50% {
-      opacity: 0;
-    }
-  }
-
-  @keyframes scan {
-    from {
-      transform: translateX(-100%);
-    }
-    to {
-      transform: translateX(330%);
-    }
-  }
-
-  @keyframes orb-breathe {
-    50% {
-      transform: scale(0.82);
-    }
-  }
-
-  @keyframes orb-halo {
-    from {
-      opacity: 0.9;
-      transform: scale(0.45);
-    }
-    to {
-      opacity: 0;
-      transform: scale(1.25);
     }
   }
 }
@@ -922,8 +962,8 @@
   /*
     Filled backwards, not both: a band ends at its resting values anyway, and a
     forwards fill would keep every band a stacking context after it has arrived,
-    trapping an overlay inside one band under the bands after it (Home's Ask
-    picker under Pinned). The same paint-order fix as push-in and pop-in.
+    trapping an overlay inside one band under the bands after it (a picker
+    under the band below it). The same paint-order fix as push-in and pop-in.
   */
   .rise-in-stagger > * {
     animation: rise-in var(--dur-move) var(--ease-entrance) backwards;
@@ -996,195 +1036,258 @@
   }
 
   /*
-   * Cascades for Home (ADR-0012). The call site sets `--i` inline on each item —
-   * `style={{ '--i': index }}` — and picks the step by class. A wrapper-free
-   * index rather than `:nth-child`, because a sentence's words and a stack's
-   * cards are not always siblings of one parent.
+   * The launchpad's geometry, shared by the spine (`panelTop/LaunchpadSpine`) and
+   * the surface (`panelTop/Launchpad`) so the surface always clears the spine.
+   * The spine is the Menu button's own width, so opening never widens it.
+   * `--spine-n`, the section count, is set inline by each of the two.
    */
-  .word-rise {
-    animation: var(--animate-word-rise);
-    animation-delay: calc(var(--i, 0) * var(--stagger-word));
-  }
-
-  .assemble {
-    animation: var(--animate-assemble);
-    animation-delay: calc(var(--i, 0) * var(--stagger-card));
+  :root,
+  .launchpad-spine,
+  .launchpad-surface {
+    --spine-w: calc(var(--spacing) * 13.5); /* 54px — the Menu button */
+    --spine-button-h: calc(var(--spacing) * 10); /* 40px — the Menu button, row one */
+    --spine-top: calc(var(--spacing) * 2); /* the panel top's own top padding */
+    --spine-pad: calc(var(--spacing) * 1.5); /* under the button, and under the last section */
+    --spine-item-h: calc(var(--spacing) * 11.5); /* 46px — one section */
+    --spine-item-gap: calc(var(--spacing) * 0.5);
+    --spine-step: calc(var(--spine-item-h) + var(--spine-item-gap));
+    /* Declared again wherever the count is set: a custom property's var() resolves
+       where it is declared, so on :root alone the count would always read 0. */
+    --spine-open-h: calc(
+      var(--spine-button-h) + var(--spine-pad) + var(--spine-n, 0) * var(--spine-step) -
+        var(--spine-item-gap) + var(--spine-pad)
+    );
   }
 
   /*
-   * The launchpad. `.drop-in` is the surface; `.menu-cascade` one of its items,
-   * indexed by `--i` like the cascades above.
+   * The spine: the Menu button and the section list are one shape. Closed it is
+   * the button; open, its height springs down to hold every section, its face
+   * turns `primary-light` and it lifts. Closing runs the quicker, unbouncing spring.
    */
-  .drop-in {
-    animation: var(--animate-drop-in);
-  }
-
-  .menu-cascade {
-    --drop-from: -6px;
-    animation: var(--animate-drop-in);
-    animation-delay: calc(var(--stagger-menu-lead) + var(--i, 0) * var(--stagger-menu));
-  }
-
-  /*
-   * Closing (`useExitPresence` holds the surface for this). The surface rises
-   * out; its items fade with it on the same beat — the shorthand resets the
-   * cascade's delay, so an exit never waits out a stagger.
-   */
-  .drop-in[data-state='closing'],
-  [data-state='closing'] .menu-cascade {
-    animation: var(--animate-drop-out);
-  }
-
-  /*
-   * The launchpad's Go to tiles (`panelTop/LaunchpadGoTo`). `--goto-tile` and
-   * `--goto-gap` come from `goToLayout.ts`. The grid stacks explicit rows whose
-   * lengths `balancedRows` chose; each row centres its tiles, so a shorter row
-   * sits in the middle. The block is as wide as its widest row and starts at the
-   * menu's left edge, in line with the groups below. Unmeasured, there is one
-   * row and it wraps.
-   */
-  .goto-grid {
+  .launchpad-spine {
     position: relative;
+    width: var(--spine-w);
+    height: var(--spine-button-h);
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--color-white);
+    box-shadow: inset 0 0 0 1px var(--color-neutral-200);
+    transition:
+      height var(--dur-spine-close) var(--ease-spine-close),
+      background-color var(--dur-quick) var(--ease-standard),
+      box-shadow var(--dur-quick) var(--ease-standard);
+  }
+
+  .launchpad-spine:not([data-open]):hover {
+    background: var(--color-neutral-50);
+  }
+
+  .launchpad-spine[data-open] {
+    height: var(--spine-open-h);
+    background: var(--color-primary-light);
+    box-shadow:
+      inset 0 0 0 1px var(--color-primary-highlight),
+      0 2px 8px color-mix(in oklch, var(--color-primary) 10%, transparent);
+    transition:
+      height var(--dur-spine-open) var(--ease-spine-open),
+      background-color var(--dur-quick) var(--ease-standard),
+      box-shadow var(--dur-quick) var(--ease-standard);
+  }
+
+  .spine-items {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(var(--spine-button-h) + var(--spine-pad));
     display: flex;
     flex-direction: column;
-    gap: var(--goto-gap);
-    width: fit-content;
-    max-width: 100%;
+    gap: var(--spine-item-gap);
   }
 
-  .goto-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--goto-gap);
-  }
-
-  .goto-tile {
+  /*
+   * One section: its glyph over its label. Each pops in once the growing edge
+   * passes its slot (`useSpineReveal` sets `data-pop`): the glyph rises, scales
+   * up past full size and settles, its stroke drawing in; the label follows one
+   * `--stagger-word` behind. `out` is the way back — lowest section first, a
+   * step faster — and no `data-pop` is the hidden start, which never animates.
+   */
+  .spine-item {
     position: relative;
     display: flex;
-    flex: 0 0 var(--goto-tile);
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.25rem;
-    aspect-ratio: 1;
-    border: 1px solid var(--color-neutral-200);
-    border-radius: var(--radius-md);
+    gap: calc(var(--spacing) * 0.75);
+    width: 100%;
+    height: var(--spine-item-h);
     color: var(--color-neutral-700);
     font-family: var(--font-heading);
-    font-size: var(--text-xs);
+    font-size: 10.5px;
     font-weight: 500;
-    transition:
-      color var(--dur-quick) var(--ease-standard),
-      border-color var(--dur-instant) var(--ease-standard);
+    line-height: calc(var(--spacing) * 3);
+    transition: color var(--dur-quick) var(--ease-standard);
   }
 
-  .goto-tile:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-
-  .goto-tile[data-lit] {
+  .spine-item[data-lit] {
     color: var(--color-neutral-900);
   }
 
-  .goto-tile[data-current] {
+  .spine-item[aria-current='page'] {
     color: var(--color-primary-text);
-    border-color: var(--color-primary-highlight);
   }
 
-  /* Each glyph pops in on the menu's cascade, every time the menu opens. */
-  .goto-tile > svg {
-    transition: transform var(--dur-move) var(--ease-affirm);
-    animation: goto-pop var(--dur-move) var(--ease-affirm) backwards;
-    animation-delay: calc(var(--stagger-menu-lead) + var(--i, 0) * var(--stagger-menu));
+  .spine-item:focus-visible {
+    outline: none;
   }
 
-  .goto-tile[data-lit] > svg {
-    transform: translateY(-2px);
-  }
-
-  /* Each glyph draws its own outline in, on the menu's cascade. Path length is 1. */
-  .goto-tile > svg > * {
-    animation: goto-draw var(--dur-tell) var(--ease-standard) backwards;
-    animation-delay: calc(var(--stagger-menu-lead) + var(--i, 0) * var(--stagger-menu));
-  }
-
-  /*
-   * The edge glow: a ring one border wide, cut out of a radial wash centred on
-   * the pointer (`--glow-x`/`--glow-y`, written by `useGoToGrid`). Off the grid
-   * the centre is parked far outside every tile.
-   */
-  .goto-tile::before {
+  .spine-item:focus-visible::after {
     content: '';
     position: absolute;
-    inset: -1px;
-    padding: 1px;
-    border-radius: inherit;
-    background: radial-gradient(
-      100px circle at var(--glow-x, -999px) var(--glow-y, -999px),
-      color-mix(in oklch, var(--color-primary) 60%, transparent),
-      transparent 70%
-    );
-    mask:
-      linear-gradient(currentColor 0 0) content-box,
-      linear-gradient(currentColor 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  /* The one highlight: it rests under the current tile and slides to the lit one. */
-  .goto-highlight {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: var(--goto-tile);
-    height: var(--goto-tile);
+    inset: 0 3px;
     border-radius: var(--radius-md);
-    background: var(--color-neutral-50);
-    pointer-events: none;
+    box-shadow: inset 0 0 0 2px var(--color-primary);
   }
 
-  .goto-highlight[data-placed] {
+  .spine-glyph,
+  .spine-label {
+    display: block;
+    opacity: 0;
+  }
+
+  .spine-glyph {
+    transform: translateY(6px) scale(0.6);
+  }
+
+  .spine-label {
+    max-width: calc(100% - var(--spacing) * 1.5);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: translateY(3px);
+  }
+
+  .spine-glyph > svg > * {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  .spine-item[data-pop='in'] > .spine-glyph {
+    opacity: 1;
+    transform: none;
     transition:
-      transform var(--dur-move) var(--ease-affirm),
-      background-color var(--dur-instant) var(--ease-standard);
+      opacity var(--dur-move) var(--ease-entrance),
+      transform var(--dur-travel) var(--ease-affirm);
   }
 
-  .goto-highlight[data-current='true'] {
-    background: var(--color-primary-light);
+  .spine-item[data-pop='in'] > .spine-label {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--dur-move) var(--ease-entrance),
+      transform var(--dur-travel) var(--ease-entrance);
+    transition-delay: var(--stagger-word);
   }
 
-  .goto-current-mark {
-    position: absolute;
-    bottom: 0.25rem;
-    width: 0.875rem;
-    height: 2px;
-    border-radius: 9999px;
-    background: var(--color-primary);
+  .spine-item[data-pop='in'] > .spine-glyph > svg > * {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--dur-tell) var(--ease-standard);
+  }
+
+  .spine-item[data-pop='out'] > :is(.spine-glyph, .spine-label) {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.82);
+    transition:
+      opacity var(--dur-quick) var(--ease-exit),
+      transform var(--dur-quick) var(--ease-exit);
+  }
+
+  .spine-item[data-pop='out'] > .spine-glyph > svg > * {
+    stroke-dashoffset: 0;
   }
 
   /*
-   * A label that opens sideways — the active verb's name, the selected pin's.
-   * The horizontal sibling of `.disclose`: it transitions `max-width` so the row
-   * re-flows smoothly instead of jumping (rule 4). `--unfurl-max` is the widest
-   * the label may grow; the call site sets it when the default is wrong.
+   * The one highlight: it rests on the section on screen and slides to the one
+   * the pointer or focus is on (`--puck-i`). It shows once its section has popped.
    */
-  .unfurl {
-    display: inline-block;
-    overflow: hidden;
-    white-space: nowrap;
-    vertical-align: bottom;
-    max-width: var(--unfurl-max, 140px);
-    opacity: 1;
+  .spine-puck {
+    position: absolute;
+    inset-inline: 3px;
+    top: calc(var(--spine-button-h) + var(--spine-pad));
+    height: var(--spine-item-h);
+    border-radius: var(--radius-md);
+    background: var(--color-white);
+    box-shadow:
+      inset 0 0 0 1px var(--color-primary-highlight),
+      0 1px 2px color-mix(in oklch, var(--color-neutral-900) 8%, transparent),
+      0 2px 6px color-mix(in oklch, var(--color-primary) 8%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(calc(var(--puck-i, 0) * var(--spine-step)));
     transition:
-      max-width var(--dur-travel) var(--ease-affirm),
+      transform var(--dur-move) var(--ease-affirm),
       opacity var(--dur-quick) var(--ease-standard);
   }
 
-  .unfurl[data-open='false'] {
-    max-width: 0;
-    opacity: 0;
+  .launchpad-spine:has(.spine-item[data-lit][data-pop='in']) .spine-puck {
+    opacity: 1;
+  }
+
+  /*
+   * The launchpad's surface: full-bleed over the panel top, grown out of the
+   * Menu button. The shadow sits on the outer box as a `drop-shadow`, so it
+   * follows the clipped shape while it grows; the two inner layers each clip one
+   * axis (see the `spine-surface-*` keyframes). `useExitPresence` holds the
+   * surface for `spine-surface-lift`, the longest of its exits.
+   */
+  .launchpad-surface {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    z-index: 10;
+    filter: drop-shadow(var(--shadow-overlay));
+  }
+
+  .launchpad-surface-reach {
+    clip-path: inset(0);
+    animation: spine-surface-reach var(--dur-spine-reach) var(--ease-spine-reach) backwards;
+  }
+
+  .launchpad-surface-drop {
+    min-height: calc(var(--spine-open-h) + var(--spine-top) * 2);
+    clip-path: inset(0);
+    background: var(--color-white);
+    animation: spine-surface-drop var(--dur-spine-open) var(--ease-spine-open) backwards;
+  }
+
+  /*
+   * The column, left of the spine: it starts on the gutter like the page beneath,
+   * its head level with the panel top's first row, and it stops one gap short of
+   * the spine.
+   */
+  .launchpad-column {
+    padding: var(--spine-top) calc(var(--sp-gutter) + var(--spine-w) + var(--spacing) * 3.5)
+      var(--spine-top) var(--sp-gutter);
+  }
+
+  [data-state='closing'] > .launchpad-surface-reach {
+    animation: spine-surface-retract var(--dur-move) var(--ease-exit) forwards;
+  }
+
+  [data-state='closing'] .launchpad-surface-drop {
+    animation: spine-surface-lift var(--dur-spine-close) var(--ease-spine-close) forwards;
+  }
+
+  /*
+   * The column's blocks rise in one `--stagger-menu` apart, after the surface's
+   * lead, and fade together on close — an exit never waits out a cascade.
+   */
+  .menu-cascade {
+    --drop-from: 8px;
+    animation: drop-in var(--dur-travel) var(--ease-entrance) backwards;
+    animation-delay: calc(var(--stagger-menu-lead) + var(--i, 0) * var(--stagger-menu));
+  }
+
+  [data-state='closing'] .menu-cascade {
+    animation: var(--animate-drop-out);
   }
 
   /*
@@ -1235,8 +1338,8 @@
    * `data-intro` attribute on the panel top and on the shell; everything here
    * keys on it, so the hook runs only the phase clock.
    *
-   * `.intro-strip` is the white strip over the address field: it opens from the
-   * field's leading edge at `spread`, shrinks back toward the mark at `gather`
+   * `.intro-strip` is the white strip over the path field: it opens leftward out
+   * of the Menu button at `spread`, shrinks back into it at `gather`
    * (a width, so its right edge and border travel with it), and fades at
    * `absorb`. `.intro-strip-icon` is one section glyph, indexed by `--i`: it
    * pops in (opacity 0→1, scale .7→1) on the spread, then holds still and is
@@ -1540,12 +1643,24 @@
     animation-name: none !important;
   }
 
-  .word-rise,
-  .assemble,
-  .menu-cascade,
-  .goto-tile > svg,
-  .goto-tile > svg > * {
+  .menu-cascade {
     animation-delay: 0ms !important;
+  }
+
+  .spine-item > .spine-label {
+    transition-delay: 0ms !important;
+  }
+
+  /*
+   * The launchpad crossfades instead: no spring, no pop, no growth out of the
+   * button. The surface, the dim and the spine's sections fade in. Opacity is
+   * not motion, so this one animation outranks the blanket rule above. It is not
+   * repeated under `[data-motion='off']`, which means no motion at all.
+   */
+  .launchpad-surface,
+  .launchpad-dim,
+  .launchpad-spine[data-open] .spine-items {
+    animation: launchpad-fade var(--dur-quick) var(--ease-standard) backwards !important;
   }
 
   /* The basket strip's chips: both the pop-in stagger and the gather hold. */
@@ -1578,12 +1693,12 @@
   animation-name: none !important;
 }
 
-[data-motion='off'] .word-rise,
-[data-motion='off'] .assemble,
-[data-motion='off'] .menu-cascade,
-[data-motion='off'] .goto-tile > svg,
-[data-motion='off'] .goto-tile > svg > * {
+[data-motion='off'] .menu-cascade {
   animation-delay: 0ms !important;
+}
+
+[data-motion='off'] .spine-item > .spine-label {
+  transition-delay: 0ms !important;
 }
 
 [data-motion='off'] .basket-strip > * {

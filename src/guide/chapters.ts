@@ -71,10 +71,10 @@ export const CHAPTERS: ReadonlyArray<ChapterDef> = [
     id: 'home',
     icon: 'home',
     title: 'Home',
-    question: 'What can I ask about the page I am on?',
-    headline: 'Ask about the page you are on.',
+    question: 'What can the panel do in my org?',
+    headline: 'Every task, by kind.',
     subline:
-      'A greeting that knows the page, one field to jump anywhere, questions answered in a sentence, and what you pinned.',
+      'One field to jump anywhere, the panel’s tasks by kind with the Okta tab’s page to use them on, questions answered in a sentence, and what you pinned.',
   },
   {
     id: 'users',

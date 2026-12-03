@@ -72,7 +72,7 @@ describe('usePanelTopIntro', () => {
     expect(result.current.phase).toBe('done');
   });
 
-  it('is not replayed by the greeting still pending after the intro has finished', () => {
+  it('is not replayed by a flag still pending after the intro has finished', () => {
     const { result, rerender } = renderIntro({ pending: true });
     act(() => vi.advanceTimersByTime(at('done')));
     expect(result.current.phase).toBe('done');

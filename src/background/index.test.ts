@@ -112,6 +112,7 @@ beforeEach(async () => {
     // behaviour is pinned in `snapshotScheduler.test.ts`.
     tabs: {
       onUpdated: { addListener: vi.fn() },
+      onRemoved: { addListener: vi.fn() },
       query: vi.fn(async () => []),
       create: vi.fn(async () => ({})),
     },

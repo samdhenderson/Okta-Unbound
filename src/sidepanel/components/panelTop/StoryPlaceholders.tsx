@@ -1,27 +1,35 @@
 /**
  * @module sidepanel/components/panelTop/StoryPlaceholders
- * @description What the panel-top stories fill their slots with: the Menu button
- * at rest and the Okta context in a given state.
+ * @description What the panel-top stories fill their slots with: the Menu button's
+ * spine, folded or open, and the Okta context in a given state.
  *
  * Real components with inert handlers, so a story shows what it ships with without
  * wiring the launchpad or the page context.
  */
 import React from 'react';
-import MenuTrigger from './MenuTrigger';
+import LaunchpadSpine from './LaunchpadSpine';
 import OktaContext, { type OktaOffer } from './OktaContext';
-import { resolvePanelTopMark } from './usePanelTopMark';
+import { resolvePanelTopMark, type PanelTopIntroPhase } from './usePanelTopMark';
+import { TAB_DEFS } from '../../tabs';
 import { resolveOktaContext, type OktaContextInput } from './resolveOktaContext';
 import { OKTA_AT_REST } from './storyFixtures';
 
 const noop = () => {};
 const INERT = { onClick: noop, onKeyDown: noop };
 
-/** The Menu button at rest, or open. */
-export const StoryTrigger: React.FC<{ expanded?: boolean }> = ({ expanded = false }) => (
-  <MenuTrigger
-    mark={resolvePanelTopMark({ menuOpen: expanded, introPhase: 'done' })}
-    expanded={expanded}
+/** The Menu button's spine, folded at rest or grown open on Groups. */
+export const StoryTrigger: React.FC<{ expanded?: boolean; introPhase?: PanelTopIntroPhase }> = ({
+  expanded = false,
+  introPhase = 'done',
+}) => (
+  <LaunchpadSpine
+    open={expanded}
+    mark={resolvePanelTopMark({ menuOpen: expanded, introPhase })}
     handlers={INERT}
+    sections={TAB_DEFS}
+    currentSection="groups"
+    onSelectSection={noop}
+    onClose={noop}
   />
 );
 

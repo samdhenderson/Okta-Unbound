@@ -4,8 +4,7 @@
  * with Unpin at the row's end and Undo after an unpin.
  *
  * The section does not exist until something is pinned — an empty card would
- * only explain a feature, and the concierge and every detail header already
- * offer Pin. It stays while an Undo is on offer, so unpinning the last pin can
+ * only explain a feature, and the Menu offers Pin on the page it is about. It stays while an Undo is on offer, so unpinning the last pin can
  * still be taken back. Everything it does comes from
  * {@link module:sidepanel/hooks/useHomePinned}; this component renders, and
  * keeps keyboard focus in place when Unpin or Undo removes the button it was on.

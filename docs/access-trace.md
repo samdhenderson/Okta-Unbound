@@ -99,9 +99,11 @@ All reads go through `coreApi` and the scheduler. No manifest change.
 | Policy and rules, 403-aware (new `readPolicyRules`) | returns `listed` / `forbidden` / `failed`         | 1-2            |
 | Zone names and ids the policy's rules reference     | one cached org read (`/zones`)                    | 0-1            |
 
-A cold trace costs at most about five requests, which the Ask posture
-([ADR-0013](./adr/0013-an-ask-that-walks-nothing-org-sized-runs-itself.md)) runs
-without a press. The trace quotes nothing it did not spend.
+A cold trace costs at most about five requests and walks nothing sized by the
+org, so under [ADR-0013](./adr/0013-an-ask-that-walks-nothing-org-sized-runs-itself.md)'s
+rule it runs without a press. The trace quotes nothing it did not spend.
+`readAppUser` and the path assessment (`accessPaths`) lived in Home's Ask card,
+retired on 2026-12-02; they are recoverable from git history at that change.
 
 ## 403 handling
 

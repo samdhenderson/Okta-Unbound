@@ -30,15 +30,22 @@ export interface LaunchpadState {
   /** Whether the search field has focus — one of the three hover-close blockers. */
   inputFocused: boolean;
   /**
-   * Bumped by an open that should put the caret in the search field (Enter or
-   * Space on the Menu button, ⌘K or Ctrl+K). The hook focuses the field when it changes.
+   * Bumped by an open that should move focus into the menu: the caret into the
+   * search field (Enter or Space on the Menu button, ⌘K or Ctrl+K), or the section
+   * on screen in the spine (Down on the Menu button). The hook moves focus to
+   * {@link LaunchpadState.focusTarget} when it changes.
    */
   focusToken: number;
+  /** Where the last bump of {@link LaunchpadState.focusToken} asked focus to go. */
+  focusTarget: LaunchpadFocusTarget;
 }
+
+/** Where an open puts focus: the search field, or the section on screen in the spine. */
+export type LaunchpadFocusTarget = 'search' | 'section';
 
 /** Everything that can happen to the launchpad. */
 export type LaunchpadAction =
-  | { type: 'open'; focusSearch: boolean }
+  | { type: 'open'; focusSearch: boolean; focusSection?: boolean }
   | { type: 'close' }
   | { type: 'setQuery'; query: string }
   | { type: 'move'; delta: 1 | -1; count: number }
@@ -52,6 +59,7 @@ export const initialLaunchpadState: LaunchpadState = {
   highlight: 0,
   inputFocused: false,
   focusToken: 0,
+  focusTarget: 'search',
 };
 
 /** Clamp `index` into `[0, count - 1]`; `0` when there is nothing to highlight. */
@@ -70,11 +78,17 @@ export function clampHighlight(index: number, count: number): number {
 export function launchpadReducer(state: LaunchpadState, action: LaunchpadAction): LaunchpadState {
   switch (action.type) {
     case 'open': {
-      if (state.open && !action.focusSearch) return state;
+      const focusTarget: LaunchpadFocusTarget | null = action.focusSearch
+        ? 'search'
+        : action.focusSection
+          ? 'section'
+          : null;
+      if (state.open && focusTarget === null) return state;
       return {
         ...state,
         open: true,
-        focusToken: action.focusSearch ? state.focusToken + 1 : state.focusToken,
+        focusToken: focusTarget ? state.focusToken + 1 : state.focusToken,
+        focusTarget: focusTarget ?? state.focusTarget,
       };
     }
     case 'close': {

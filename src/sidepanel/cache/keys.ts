@@ -130,14 +130,6 @@ export const cacheKeys = {
   appGroups: (appId: string): EntityKey => ['appGroups', appId],
 
   /**
-   * The groups one application is assigned to, each with its name and type —
-   * the `expand=group` walk of `/api/v1/apps/{id}/groups`. Separate from
-   * {@link cacheKeys.appGroups}, which holds the bare ids of the same walk.
-   * Held at {@link TTL_LONG} for the same reason.
-   */
-  appGrantingGroups: (appId: string): EntityKey => ['appGrantingGroups', appId],
-
-  /**
    * One group's display name, resolved by id — the backstop behind
    * `useGroupNameResolver` for the groups the org snapshot has not walked. Held at
    * {@link TTL_LONG}: a group name changes rarely, and the entry exists to make
@@ -170,7 +162,7 @@ export const cacheKeys = {
   mfaScan: (groupId: string): EntityKey => ['mfaScan', groupId],
 
   /**
-   * What Home states about one entity — a pin, or the concierge's page — read
+   * What Home states about one entity — the group pulled in as its subject — read
    * once by id (`entityFacts/entityFacts`). Scoped by origin, unlike the other
    * entity reads: the entry is an answer *from one org*, and a `missing` cached
    * while connected to another org must never be served for a pin from the
@@ -199,7 +191,7 @@ export const cacheKeys = {
    * is paid once per key rather than once per consumer). Scoped by origin so a
    * second org's memberships are never classified against the first org's rules;
    * `null`/`undefined` collapses to `'unknown'`, as {@link cacheKeys.apps} does.
-   * Read by `useUserMemberships`, and by Ask's cost quote to tell a warm read.
+   * Read by `useUserMemberships`.
    * Every rule write drops the whole family (`noteRuleWrite`).
    */
   ruleInventory: (oktaOrigin: string | null | undefined): EntityKey => [

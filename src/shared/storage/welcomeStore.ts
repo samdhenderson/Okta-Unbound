@@ -1,12 +1,12 @@
 /**
  * @module shared/storage/welcomeStore
- * @description Whether the reader has answered the concierge's invitation to
- * the user guide — the welcome a new reader sees on Home.
+ * @description Whether the reader has answered Home's invitation to the user
+ * guide — the welcome a new reader sees above Home's tasks.
  *
  * One boolean under one `chrome.storage.local` key. It is written only by an
  * explicit button (`docs/guide.md`): closing the panel, or connecting to an org,
  * does not count as having read it. The ⌘K "Replay the welcome" command clears
- * it. The key predates the concierge — it was the full-panel welcome screen's —
+ * it. The key predates Home's invitation — it was the full-panel welcome screen's —
  * and is kept so a reader who dismissed that screen is not invited again.
  */
 import { createLogger } from '../utils/logger';

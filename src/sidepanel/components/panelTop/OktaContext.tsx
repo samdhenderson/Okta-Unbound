@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/components/panelTop/OktaContext
- * @description The chrome bar's Okta context: the live Okta tab, stated in words on
- * a blue pill — its ring, its status, and the offer when it moved somewhere new.
+ * @description The panel top's Okta context, leading its second row: the live Okta
+ * tab, stated in words on a blue pill — its ring, its status, and the offer when it
+ * moved somewhere new. The pill is as wide as it needs, up to the row's free width,
+ * so a long tab name is cut at its end rather than crowding the pill.
  *
  * Its own subject, drawn on its own surface (`primary-light` with a
- * `primary-highlight` rule) so it never reads as part of the grey path line below,
+ * `primary-highlight` rule) so it never reads as part of the grey path field above,
  * which is what the panel is browsing. Every state is a word
  * ({@link module:sidepanel/components/panelTop/resolveOktaContext}): `Live`,
  * `Connecting`, `No Okta tab`, `Not connected`, `Signed out`, `Rate limited`,
@@ -21,8 +23,8 @@
  * the tab is live, the offer stands in for the word `Live` (still read to a screen
  * reader), since naming the tab's page already says it is live. A problem state
  * never yields: its word stays, and the offer's name truncates instead. In a
- * narrow panel the "Okta tab:" lead goes to screen-reader text; Show here and the
- * dismiss never shrink.
+ * narrow pill the "Okta tab:" lead goes to screen-reader text; the dismiss never
+ * shrinks, and below a 400px panel Show here steps down a size rather than drop out.
  *
  * Contrast, measured against `primary-light` (`docs/design-system.md`):
  * `primary-dark` 7.95:1, `neutral-700` 7.90:1, `danger-text` 4.54:1,
@@ -134,7 +136,13 @@ const OktaContext: React.FC<OktaContextProps> = ({ state, offer }) => {
               <span className="@max-[300px]:sr-only">Okta tab: </span>
               <span className="font-semibold">{offer.name}</span>
             </span>
-            <Button variant="primary" size="xs" onClick={offer.onShowHere} className="shrink-0">
+            {/* Below a 400px panel it shrinks a step rather than drop out of the pill. */}
+            <Button
+              variant="primary"
+              size="xs"
+              onClick={offer.onShowHere}
+              className="shrink-0 max-[400px]:min-h-5 max-[400px]:px-1.5 max-[400px]:text-[11px]"
+            >
               Show here
             </Button>
             <IconButton

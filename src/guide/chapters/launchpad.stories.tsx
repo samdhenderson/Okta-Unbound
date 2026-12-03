@@ -47,27 +47,30 @@ export const Show: Story = {
       'aria-expanded',
       'true',
     );
-    const menu = stage.getByRole('menu', { name: 'Go to and actions' });
+    const menu = stage.getByRole('menu', { name: 'Search results' });
     for (const kind of ['Groups', 'Users', 'Apps', 'Rules']) {
       await expect(within(menu).getByRole('group', { name: kind })).toBeVisible();
     }
     await expect(stage.getByRole('searchbox', { name: 'Search Okta' })).toHaveValue('eng');
-    // The panel the launchpad opened over: Home's greeting.
-    await expect(stage.getByRole('region', { name: 'Welcome' })).toBeInTheDocument();
+    // The panel the launchpad opened over: Home's tasks.
+    await expect(stage.getByRole('tablist', { name: 'Tasks by kind' })).toBeInTheDocument();
   },
 };
 
 /**
- * Choosing a section under Go to closes the launchpad and moves the address:
+ * Choosing a section on the spine closes the launchpad and moves the address:
  * the frame is the panel's own top, so the pick does what it does there.
  */
 export const SectionChosen: Story = {
   play: async ({ canvasElement }) => {
     const scene = within(sceneNamed(canvasElement, 'launch-view'));
-    const goTo = await scene.findByRole('group', { name: 'Go to' });
+    const goTo = await scene.findByRole('menu', { name: 'Go to' });
     await expect(within(goTo).getByRole('menuitem', { name: 'Groups' })).toBeVisible();
     await userEvent.click(within(goTo).getByRole('menuitem', { name: 'Users' }));
-    await waitFor(() => expect(scene.queryByRole('menu')).not.toBeInTheDocument());
+    // The spine stays mounted (inert) once folded; the launchpad's column goes.
+    await waitFor(() =>
+      expect(scene.queryByRole('searchbox', { name: 'Search Okta' })).not.toBeInTheDocument(),
+    );
     // The address crossfades: the old path holds for one beat, then the new one lands.
     await waitFor(() =>
       expect(
@@ -107,7 +110,8 @@ export const SearchBeat: Story = {
 /**
  * The legend ties, with motion on: resting on the first legend row is where a
  * reader starts, and the launch view is reachable without a pointer: Down from
- * the field enters the items, Escape closes and hands focus back to the mark.
+ * the field enters the items, Right from its end crosses to the spine, Escape
+ * closes and hands focus back to the mark.
  * The tie is CSS, so the play only puts the pointer and the focus where a
  * reader would.
  */
@@ -123,7 +127,14 @@ export const LegendTied: Story = {
     const field = await scene.findByRole('searchbox', { name: 'Search Okta' });
     await userEvent.click(field);
     await userEvent.keyboard('{ArrowDown}');
-    await expect(scene.getByRole('menuitem', { name: 'Home' })).toHaveFocus();
+    const actions = scene.getByRole('menu', { name: 'Actions' });
+    await expect(within(actions).getAllByRole('menuitem')[0]).toHaveFocus();
+    // Right from the end of the field crosses to the spine, on the section on screen.
+    await userEvent.click(field);
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(
+      within(scene.getByRole('menu', { name: 'Go to' })).getByRole('menuitem', { name: 'Groups' }),
+    ).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(scene.getByRole('button', { name: 'Menu' })).toHaveFocus();
   },

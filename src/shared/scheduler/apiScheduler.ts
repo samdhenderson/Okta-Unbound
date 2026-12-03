@@ -769,6 +769,18 @@ export class ApiScheduler {
   }
 
   /**
+   * Forget a tab that has closed: its expired session can never be answered again,
+   * so the entry would otherwise be published forever.
+   *
+   * @param tabId - The tab Chrome reported removed.
+   */
+  forgetTab(tabId: number): void {
+    if (!this.expiredSessions.delete(tabId)) return;
+    log.debug('Forgot expired session for a closed tab', { tabId });
+    this.notifyStateChange();
+  }
+
+  /**
    * A fresh failure meaning "this never went out, because the session is gone".
    *
    * Not the observed 401 itself: that object carries one particular response's

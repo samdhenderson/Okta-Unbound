@@ -55,6 +55,7 @@ function makePage(overrides: Partial<OktaPageContext> = {}): OktaPageContext {
     targetTabId: 7,
     error: null,
     isLoading: false,
+    landedProbes: 1,
     refetch: vi.fn(async () => {}),
     oktaOrigin: 'https://example.okta.com',
     ...overrides,

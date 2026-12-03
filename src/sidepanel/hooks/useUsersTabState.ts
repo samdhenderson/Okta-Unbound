@@ -566,6 +566,7 @@ export function useUsersTabState({
     memberships,
     rules,
     targetTabId: targetTabId ?? null,
+    oktaOrigin: oktaOrigin ?? null,
     enabled: isActive,
   });
 
@@ -586,7 +587,8 @@ export function useUsersTabState({
       setPane(pane);
       setPendingDestination(null);
     } else if (check?.kind === 'group') {
-      checkGroup({ id: check.id, name: check.name, type: check.groupType });
+      const { id, name, groupType } = check;
+      checkGroup(groupType === undefined ? { id, name } : { id, name, type: groupType });
       setPendingDestination(null);
     } else if (pendingDestination.compareWith && !isLoadingMemberships) {
       // Only once the anchor's memberships have landed — the same gate that holds

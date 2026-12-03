@@ -18,6 +18,7 @@ import RuleDetailView from './RuleDetailView';
 import RuleDuplicatesView from './RuleDuplicatesView';
 import { ruleDraftKey, type RuleDrafts } from './builder/useRuleDrafts';
 import type { RuleBuilderEntry } from './useRulesTabNav';
+import type { RuleArrival } from './useRuleArrival';
 import type { FormattedRule, UserInfo } from '../../../shared/types';
 import type { DuplicateSet } from '../../../shared/rules/duplicateSets';
 import type { useOktaApi } from '../../hooks/useOktaApi';
@@ -84,6 +85,10 @@ interface RulesTabRungsProps {
   isActive: boolean;
   /** Deep-link to a group in the Groups tab, from the impact modal. */
   onNavigateToGroup?: (groupId: string) => void;
+  /** A link's destination waiting for the open rule's rung; `null` when none. */
+  arrival?: RuleArrival | null;
+  /** Called once the arrival has landed or been withheld, so it is spent. */
+  onArrivalSpent?: () => void;
 }
 
 /** Build the minimal rule shape the impact preview needs. */
@@ -124,6 +129,8 @@ const RulesTabRungs: React.FC<RulesTabRungsProps> = ({
   onWriteSettled,
   isActive,
   onNavigateToGroup,
+  arrival = null,
+  onArrivalSpent,
 }) => {
   // The rule strip's disclosure tier, and its one armed confirm. Both are properties of
   // the strip you are looking at rather than of the rule, so they reset on a rung change
@@ -281,6 +288,8 @@ const RulesTabRungs: React.FC<RulesTabRungsProps> = ({
             targetTabId={targetTabId ?? null}
             isActive={isActive}
             sticky={isActive}
+            arrival={arrival}
+            onArrivalSpent={onArrivalSpent}
           />
         </div>
       )}

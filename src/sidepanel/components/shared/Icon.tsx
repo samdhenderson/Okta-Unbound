@@ -57,6 +57,7 @@ export const ICON_TYPES = [
   'shield',
   'clipboard',
   'clipboard-check',
+  'arrow-left',
   'chevron-left',
   'chevron-right',
   'chevron-down',
@@ -476,6 +477,17 @@ const Icon: React.FC<IconProps> = ({ type, className = '', size = 'md', label })
           strokeLinejoin="round"
           strokeWidth={2}
           d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
+        />
+      </svg>
+    ),
+    // Back, to the previous place: a full arrow, so it never reads as a crumb's chevron.
+    'arrow-left': (
+      <svg className={baseClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M10 19l-7-7m0 0l7-7m-7 7h18"
         />
       </svg>
     ),

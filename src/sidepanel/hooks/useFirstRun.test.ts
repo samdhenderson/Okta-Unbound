@@ -1,7 +1,7 @@
 /**
- * Tests for the first-run gate behind the concierge: nothing is decided until
- * both flags are read, the greeting retires when it has played, the invitation
- * only when the reader answers it, and Replay brings both back.
+ * Tests for the first-run gate: nothing is decided until both flags are read,
+ * the intro retires when it has played, the invitation only when the reader
+ * answers it, and Replay brings both back.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -39,31 +39,31 @@ describe('useFirstRun', () => {
         }),
     );
     const { result } = renderHook(() => useFirstRun());
-    expect(result.current).toMatchObject({ greeting: 'unknown', invite: 'unknown' });
+    expect(result.current).toMatchObject({ intro: 'unknown', invite: 'unknown' });
     await act(async () => release());
   });
 
-  it('plays the greeting and offers the invitation to a new reader', async () => {
+  it('plays the intro and offers the invitation to a new reader', async () => {
     stored({});
     const { result } = renderHook(() => useFirstRun());
-    await waitFor(() => expect(result.current).toMatchObject({ greeting: 'play', invite: 'open' }));
+    await waitFor(() => expect(result.current).toMatchObject({ intro: 'play', invite: 'open' }));
   });
 
   it('keeps an earlier dismissal of the welcome as an answered invitation', async () => {
     stored({ [WELCOME_SEEN_STORAGE_KEY]: true, [GREETING_PLAYED_STORAGE_KEY]: true });
     const { result } = renderHook(() => useFirstRun());
     await waitFor(() =>
-      expect(result.current).toMatchObject({ greeting: 'played', invite: 'answered' }),
+      expect(result.current).toMatchObject({ intro: 'played', invite: 'answered' }),
     );
   });
 
   it('retires each only by its own verb', async () => {
     stored({});
     const { result } = renderHook(() => useFirstRun());
-    await waitFor(() => expect(result.current.greeting).toBe('play'));
+    await waitFor(() => expect(result.current.intro).toBe('play'));
 
-    act(() => result.current.markPlayed());
-    expect(result.current).toMatchObject({ greeting: 'played', invite: 'open' });
+    act(() => result.current.markIntroPlayed());
+    expect(result.current).toMatchObject({ intro: 'played', invite: 'open' });
     expect(set()).toHaveBeenCalledWith({ [GREETING_PLAYED_STORAGE_KEY]: true });
 
     act(() => result.current.openGuide());
@@ -94,10 +94,10 @@ describe('useFirstRun', () => {
   it('brings both back on Replay', async () => {
     stored({ [WELCOME_SEEN_STORAGE_KEY]: true, [GREETING_PLAYED_STORAGE_KEY]: true });
     const { result } = renderHook(() => useFirstRun());
-    await waitFor(() => expect(result.current.greeting).toBe('played'));
+    await waitFor(() => expect(result.current.intro).toBe('played'));
 
     act(() => result.current.replay());
-    expect(result.current).toMatchObject({ greeting: 'play', invite: 'open' });
+    expect(result.current).toMatchObject({ intro: 'play', invite: 'open' });
     expect(remove()).toHaveBeenCalledWith(GREETING_PLAYED_STORAGE_KEY);
     expect(remove()).toHaveBeenCalledWith(WELCOME_SEEN_STORAGE_KEY);
   });
@@ -115,6 +115,6 @@ describe('useFirstRun', () => {
     act(() => result.current.replay());
     await act(async () => releases.forEach((release) => release()));
 
-    expect(result.current).toMatchObject({ greeting: 'play', invite: 'open' });
+    expect(result.current).toMatchObject({ intro: 'play', invite: 'open' });
   });
 });

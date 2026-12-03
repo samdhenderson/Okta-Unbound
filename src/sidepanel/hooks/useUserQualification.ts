@@ -12,6 +12,11 @@
  *
  * A check whose inputs have not loaded is `pending`, never a verdict: a
  * verdict over `memberships === undefined` would read every group as not held.
+ *
+ * A group forwarded without its type (a link from Home, whose chooser picks a
+ * group by name) is read once, by id, before it is assessed — its type decides
+ * how membership can arise, so it is never assumed. A read that cannot state the
+ * type is `unavailable`, with the reason, never a verdict.
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -23,6 +28,8 @@ import { groupContextOf } from '../../shared/membership/groupContext';
 import { targetGroupIdsOf } from '../../shared/membership/ruleExpression';
 import type { GroupSearchResult } from './useAddToGroup';
 import { useGroupPicker, type UseGroupPickerReturn } from './useGroupPicker';
+import { useOktaApi } from './useOktaApi';
+import { useEntityFacts } from './useEntityFacts';
 
 /** Options for {@link useUserQualification}. */
 export interface UseUserQualificationOptions {
@@ -34,6 +41,8 @@ export interface UseUserQualificationOptions {
   rules: RuleInventoryState;
   /** `null` when no tab can serve the group search. */
   targetTabId: number | null;
+  /** The connected org, keying the read of a group forwarded without its type. */
+  oktaOrigin: string | null;
   /** Whether the rung is visible; gates the group picker's search. */
   enabled: boolean;
 }
@@ -43,6 +52,14 @@ export type UserQualificationCheck =
   | { readonly kind: 'none' }
   /** Asked, but an input has not loaded. Never a verdict. */
   | { readonly kind: 'pending'; readonly reason: 'memberships' | 'inventory' }
+  /** Asked about a group whose type is being read. Never a verdict. */
+  | { readonly kind: 'pending'; readonly reason: 'group'; readonly groupName: string }
+  /** Asked about a group whose type could not be read; why, as a code. */
+  | {
+      readonly kind: 'unavailable';
+      readonly reason: 'group-missing' | 'group-unread' | 'group-type-unreported';
+      readonly groupName: string;
+    }
   | { readonly kind: 'rule'; readonly rule: FormattedRule; readonly verdict: RuleUserVerdict }
   | {
       readonly kind: 'group';
@@ -68,9 +85,10 @@ export interface UseUserQualificationReturn {
   pickRule: (rule: FormattedRule) => void;
   /**
    * Check the user against a group the reader did not pick here — a forwarded
-   * link that already names it. Takes only what the verdict reads.
+   * link that already names it. Takes only what the verdict reads; a group
+   * without its type is read first.
    */
-  checkGroup: (group: QualificationGroup) => void;
+  checkGroup: (group: QualificationGroup | UntypedGroup) => void;
   /** Drop the check. */
   clear: () => void;
 }
@@ -78,9 +96,13 @@ export interface UseUserQualificationReturn {
 /** The fields of a group a membership check reads: identity, a name to show, and its type. */
 export type QualificationGroup = Pick<GroupSearchResult, 'id' | 'name' | 'type'>;
 
+/** A group named by a link that did not carry its type: read before it is assessed. */
+export type UntypedGroup = Pick<GroupSearchResult, 'id' | 'name'> & { type?: undefined };
+
 type Picked =
   | { readonly userId: string; readonly target: { kind: 'rule'; rule: FormattedRule } }
-  | { readonly userId: string; readonly target: { kind: 'group'; group: QualificationGroup } };
+  | { readonly userId: string; readonly target: { kind: 'group'; group: QualificationGroup } }
+  | { readonly userId: string; readonly target: { kind: 'untyped-group'; group: UntypedGroup } };
 
 /** Hook behind `UserQualificationSurface` and the strip's two check verbs. */
 export function useUserQualification({
@@ -88,6 +110,7 @@ export function useUserQualification({
   memberships,
   rules,
   targetTabId,
+  oktaOrigin,
   enabled,
 }: UseUserQualificationOptions): UseUserQualificationReturn {
   const [held, setHeld] = useState<Picked | null>(null);
@@ -111,7 +134,29 @@ export function useUserQualification({
     },
     [user],
   );
+  const checkGroup = useCallback(
+    (group: QualificationGroup | UntypedGroup) => {
+      if (!user) return;
+      setHeld(
+        group.type === undefined
+          ? { userId: user.id, target: { kind: 'untyped-group', group } }
+          : { userId: user.id, target: { kind: 'group', group } },
+      );
+    },
+    [user],
+  );
   const groupPicker = useGroupPicker({ targetTabId, onPick: onPickGroup, enabled });
+
+  // One read of a forwarded group's own record, cache-first, for its type.
+  const { makeApiRequest } = useOktaApi({ targetTabId });
+  const api = useMemo(() => ({ makeApiRequest }), [makeApiRequest]);
+  const untyped = picked?.target.kind === 'untyped-group' ? picked.target.group : null;
+  const groupRead = useEntityFacts(
+    api,
+    oktaOrigin,
+    untyped ? { kind: 'group', id: untyped.id } : null,
+    enabled && untyped !== null && targetTabId !== null,
+  );
 
   const clear = useCallback(() => setHeld(null), []);
 
@@ -121,8 +166,31 @@ export function useUserQualification({
     [memberships],
   );
 
+  // The group to assess: picked with its type, or read for it.
+  const resolved = useMemo<
+    | { kind: 'group'; group: QualificationGroup }
+    | Extract<UserQualificationCheck, { groupName: string }>
+    | null
+  >(() => {
+    if (!picked || picked.target.kind === 'rule') return null;
+    if (picked.target.kind === 'group') return { kind: 'group', group: picked.target.group };
+    const { group } = picked.target;
+    const groupName = group.name;
+    const { lookup } = groupRead;
+    if (lookup?.kind === 'missing')
+      return { kind: 'unavailable', reason: 'group-missing', groupName };
+    if (lookup?.kind === 'found' && lookup.facts.kind === 'group') {
+      const { type, name } = lookup.facts;
+      if (type === null) return { kind: 'unavailable', reason: 'group-type-unreported', groupName };
+      return { kind: 'group', group: { id: group.id, name, type } };
+    }
+    if (groupRead.failed) return { kind: 'unavailable', reason: 'group-unread', groupName };
+    return { kind: 'pending', reason: 'group', groupName };
+  }, [picked, groupRead.lookup, groupRead.failed]);
+
   const check = useMemo<UserQualificationCheck>(() => {
     if (!picked || !user) return { kind: 'none' };
+    if (resolved && resolved.kind !== 'group') return resolved;
     if (memberships === undefined) return { kind: 'pending', reason: 'memberships' };
     const subject = { user, groupContext: groupContextOf(memberships) };
 
@@ -137,7 +205,8 @@ export function useUserQualification({
       };
     }
 
-    const { group } = picked.target;
+    if (!resolved) return { kind: 'none' };
+    const { group } = resolved;
     if (rules.status === 'unresolved') return { kind: 'pending', reason: 'inventory' };
     const feedingRules =
       rules.status === 'available'
@@ -155,7 +224,7 @@ export function useUserQualification({
         groupNames: names,
       }),
     };
-  }, [picked, user, memberships, rules, heldNames]);
+  }, [picked, resolved, user, memberships, rules, heldNames]);
 
   const openRule = useCallback(() => setRuleOpen(true), []);
   const closeRule = useCallback(() => setRuleOpen(false), []);
@@ -172,7 +241,7 @@ export function useUserQualification({
     openRulePicker: user && rules.status === 'available' ? openRule : undefined,
     openGroupPicker: user && targetTabId !== null ? groupPicker.open : undefined,
     pickRule,
-    checkGroup: onPickGroup,
+    checkGroup,
     clear,
   };
 }

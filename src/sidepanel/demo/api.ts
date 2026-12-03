@@ -162,7 +162,7 @@ export async function demoMakeApiRequest(endpoint?: string): Promise<DemoResult>
   const singleUserId = captured(/^\/api\/v1\/users\/([^/]+)$/);
   if (singleUserId !== undefined) return ok(currentUserById(singleUserId) ?? null);
 
-  // One user's assignment to one app, as Ask's Access reads it: the record
+  // One user's assignment to one app, as Okta answers it: the record
   // when the demo grants the app through a group, Okta's 404 when it does not.
   const appUser = /^\/api\/v1\/apps\/([^/]+)\/users\/([^/]+)$/.exec(path);
   if (appUser) {

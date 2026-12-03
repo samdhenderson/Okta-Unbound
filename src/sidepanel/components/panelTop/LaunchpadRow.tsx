@@ -7,7 +7,7 @@
  * not the row, owns the arrow keys, so the row needs no raw control of its own.
  */
 import React, { useEffect, useRef } from 'react';
-import { ListRow } from '../shared';
+import { ListRow, type ListRowFrame } from '../shared';
 import Icon from '../shared/Icon';
 import {
   entityKeyOf,
@@ -29,6 +29,8 @@ interface LaunchpadEntityRowProps {
   oktaEntityKey?: LaunchpadEntityKey | null;
   /** Open the entity. The launchpad closes itself afterwards. */
   onOpen: () => void;
+  /** `flush` inside Jump back's one bordered list; a card of its own otherwise. */
+  frame?: ListRowFrame;
 }
 
 /** The right-edge tag: where this entity already is, else its type. */
@@ -62,6 +64,7 @@ export const LaunchpadEntityRow: React.FC<LaunchpadEntityRowProps> = ({
   currentEntityKey,
   oktaEntityKey,
   onOpen,
+  frame,
 }) => {
   const ref = useScrollIntoViewWhen(highlighted);
   const tag = entityTag(entity, currentEntityKey, oktaEntityKey);
@@ -71,6 +74,7 @@ export const LaunchpadEntityRow: React.FC<LaunchpadEntityRowProps> = ({
       role="menuitem"
       tabIndex={-1}
       density="compact"
+      frame={frame}
       state={highlighted ? 'highlighted' : 'default'}
       onClick={onOpen}
       elementRef={ref}

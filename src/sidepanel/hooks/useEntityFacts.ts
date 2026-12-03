@@ -1,8 +1,8 @@
 /**
  * @module sidepanel/hooks/useEntityFacts
- * @description One entity's facts for Home — the selected pin, or the page the
- * concierge greets — read the moment it is asked about: cache-first, one
- * request, and only while Home is on screen with a connected tab.
+ * @description One entity's facts for Home — the group pulled in as Home's
+ * subject — read the moment it is asked about: cache-first, one request, and
+ * only while Home is on screen with a connected tab.
  *
  * One entity at a time, never every pin at once. A fresh entry under
  * `cacheKeys.entityFacts` is served with no request; Refresh forces a re-read.

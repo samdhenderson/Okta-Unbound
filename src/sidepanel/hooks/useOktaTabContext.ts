@@ -12,6 +12,13 @@
  * (a failure clears it, so the very next event for the same URL still refetches),
  * and a document (re)load — `status: 'complete'` with no `changeInfo.url` — forces
  * a re-probe past the latch, because a reload means a brand-new content script.
+ *
+ * Two more keep a failing probe from becoming a permanent "Connecting": every probe
+ * message races a deadline ({@link PROBE_TIMEOUT_MS}), so a reply that never arrives
+ * counts as a failed attempt; and a tab event for the same tab and entity arriving
+ * while an attempt chain is in flight continues that chain's count instead of
+ * restarting it at zero, so the retry budget always runs out. A navigation to a
+ * different entity, or a different tab, still starts a fresh chain.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -60,6 +67,12 @@ export interface OktaTabContext<T> {
   targetTabId: number | null;
   error: string | null;
   isLoading: boolean;
+  /**
+   * How many probes have landed (connected) since mount. Rises once per successful
+   * probe, so a consumer can act on "the tab just answered again" without its own
+   * tab listener.
+   */
+  landedProbes: number;
   refetch: () => Promise<void>;
   oktaOrigin: string | null;
 }
@@ -69,6 +82,23 @@ export interface OktaTabContext<T> {
 const MAX_RETRIES = 5;
 const MAX_RETRY_DELAY_MS = 4000;
 const DEBOUNCE_MS = 150;
+/**
+ * Deadline for one content-script probe message. `chrome.tabs.sendMessage` has none
+ * of its own, so a reply that never arrives would otherwise hold "Connecting" forever.
+ */
+const PROBE_TIMEOUT_MS = 8000;
+
+/** Race a content-script message against {@link PROBE_TIMEOUT_MS}, clearing the timer when it settles. */
+function withProbeDeadline<R>(message: Promise<R>, action: string): Promise<R> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Content script did not answer ${action} in time`)),
+      PROBE_TIMEOUT_MS,
+    );
+  });
+  return Promise.race([message, deadline]).finally(() => clearTimeout(timer));
+}
 
 /**
  * Reduce a tab URL to its entity identity — `origin + pathname + search`, without the
@@ -105,6 +135,7 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [oktaOrigin, setOktaOrigin] = useState<string | null>(null);
+  const [landedProbes, setLandedProbes] = useState(0);
 
   // Track in-flight requests so a stale fetch can't clobber a newer one.
   const fetchIdRef = useRef(0);
@@ -118,6 +149,12 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
   // Pending backoff retry, so a manual refetch (or unmount) cancels it instead of
   // racing it.
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The attempt chain currently probing a tab: which tab and entity, and the attempt
+  // number the next one would be. Cleared when the chain connects or gives up. A tab
+  // event for the same tab + entity continues from here rather than from zero.
+  const chainRef = useRef<{ tabId: number; entityUrl: string | null; nextAttempt: number } | null>(
+    null,
+  );
 
   const fetchContext = useCallback(
     async (retryCount = 0) => {
@@ -153,9 +190,19 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
         setTargetTabId(tab.id!);
 
         const sendToTab = <R>(action: string): Promise<MessageResponse<R>> =>
-          chrome.tabs.sendMessage(tab.id!, { action });
+          withProbeDeadline(chrome.tabs.sendMessage(tab.id!, { action }), action);
+
+        chainRef.current = {
+          tabId: tab.id ?? -1,
+          entityUrl: normalizeEntityUrl(tab.url),
+          nextAttempt: retryCount + 1,
+        };
 
         try {
+          // A chain continued by tab events can arrive here with its budget already
+          // spent by attempts that were superseded before they could fail.
+          if (retryCount > MAX_RETRIES) throw new Error('Probe retry budget spent');
+
           const originResponse = await sendToTab<string>('getOktaOrigin');
           if (originResponse.success && originResponse.data) {
             setOktaOrigin(originResponse.data);
@@ -171,13 +218,18 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
           // hash-only navigation is skipped without ever suppressing recovery from
           // a failed attempt.
           lastEntityUrlRef.current = normalizeEntityUrl(tab.url);
+          chainRef.current = null;
           setConnectionStatus('connected');
           setError(null);
           setData(entity);
+          setLandedProbes((n) => n + 1);
         } catch {
           // Content script not yet listening (page still loading, or the script was
           // orphaned by an extension reload). Retry with capped exponential backoff.
           // Debug level: a transient miss the retry resolves is not noteworthy.
+          // A superseded attempt (one that hung past its deadline after a newer
+          // fetch started) must not schedule a retry over the newer chain's.
+          if (isStale()) return;
           if (retryCount < MAX_RETRIES) {
             const delay = Math.min(Math.pow(2, retryCount) * 500, MAX_RETRY_DELAY_MS);
             log.debug('Content script not ready; retrying', {
@@ -194,6 +246,7 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
           // Terminal failure: drop the latch so the next event for this same URL
           // (typically the user reloading the tab) is allowed through.
           lastEntityUrlRef.current = null;
+          chainRef.current = null;
           setConnectionStatus('error');
           setData(commsFailedData);
           setError('Can’t reach the Okta tab — reload it to reconnect.');
@@ -202,6 +255,7 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
         log.error('Context fetch failed', err);
         // Terminal failure — see above; never leave a latch behind on a failure.
         lastEntityUrlRef.current = null;
+        chainRef.current = null;
         setError(err instanceof Error ? err.message : 'Unknown error');
         setConnectionStatus('error');
         setData(initialData);
@@ -237,15 +291,25 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
     }
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    const debouncedFetch = () => {
+    const debouncedFetch = (tabId: number, nextUrl?: string) => {
       if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => fetchContextRef.current(), DEBOUNCE_MS);
+      debounceTimer = setTimeout(() => {
+        // An event for the tab + entity a chain is already probing continues that
+        // chain's count, so repeated events cannot restart a failing chain forever.
+        // A different tab or a different entity is a genuine change: start at zero.
+        const chain = chainRef.current;
+        const continues =
+          chain !== null &&
+          chain.tabId === tabId &&
+          (nextUrl === undefined || normalizeEntityUrl(nextUrl) === chain.entityUrl);
+        fetchContextRef.current(continues ? chain.nextAttempt : 0);
+      }, DEBOUNCE_MS);
     };
 
     // Fetch only for a genuine entity change while active + visible; otherwise record
     // that a resync is owed. `force` bypasses the same-entity latch (a document reload
     // installs a new content script); the enabled/hidden deferral still applies.
-    const requestFetch = (nextUrl?: string, force = false) => {
+    const requestFetch = (tabId: number, nextUrl?: string, force = false) => {
       if (!force && nextUrl && normalizeEntityUrl(nextUrl) === lastEntityUrlRef.current) {
         return; // hash-only / same-page navigation — nothing to refetch
       }
@@ -253,12 +317,12 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
         pendingResyncRef.current = true;
         return;
       }
-      debouncedFetch();
+      debouncedFetch(tabId, nextUrl);
     };
 
     // Refetch when the user navigates within, or switches to, an Okta tab.
     const handleTabUpdate = (
-      _tabId: number,
+      tabId: number,
       changeInfo: { url?: string; status?: string },
       tab: chrome.tabs.Tab,
     ) => {
@@ -267,13 +331,13 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
         // fresh content script: force past the latch, the exit path out of `error`.
         // Hash-only navigation arrives as `{ url }` with no status and stays suppressed.
         const isDocumentLoad = changeInfo.status === 'complete' && !changeInfo.url;
-        requestFetch(changeInfo.url ?? tab.url, isDocumentLoad);
+        requestFetch(tabId, changeInfo.url ?? tab.url, isDocumentLoad);
       }
     };
 
     const handleTabActivated = (activeInfo: { tabId: number; windowId: number }) => {
       chrome.tabs.get(activeInfo.tabId, (tab) => {
-        if (isOktaUrl(tab.url)) requestFetch(tab.url);
+        if (isOktaUrl(tab.url)) requestFetch(activeInfo.tabId, tab.url);
       });
     };
 
@@ -321,6 +385,7 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
     targetTabId,
     error,
     isLoading,
+    landedProbes,
     refetch: fetchContext,
     oktaOrigin,
   };

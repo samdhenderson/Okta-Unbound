@@ -255,7 +255,11 @@ failed on the 401 shows only _Waits for sign-in._ (`ReadFailureAlert`,
 Retry control: while a tab is
 suspended the scheduler lets **one** request per settled round through as a
 probe, and a success unpublishes the tab on the broadcast that resumes
-scheduling. A 403 or 404 does not clear it.
+scheduling. A 403 or 404 does not clear it. Because a signed-out panel may send
+nothing at all, `useSessionRecheck` supplies that probe: each time the page
+context's probe lands on the expired tab (signing in reloads it), it schedules
+one `GET /api/v1/users/me`. A closed tab's entry is dropped on
+`chrome.tabs.onRemoved` (`ApiScheduler.forgetTab`).
 
 ## What the activity bar may draw
 

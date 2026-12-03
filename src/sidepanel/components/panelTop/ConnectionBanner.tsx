@@ -19,7 +19,7 @@ import React from 'react';
 import { Button } from '../shared';
 import { useOktaIntent } from '../../contexts/OktaIntentContext';
 import type { OktaSession } from './resolveOktaContext';
-import { CONNECTION_BANNER, type ConnectionAction } from './connectionBanner';
+import { CONNECTION_BANNER, type ConnectionAction } from './connectionBannerModel';
 
 /** Props for {@link ConnectionBanner}. */
 export interface ConnectionBannerProps {
@@ -55,7 +55,7 @@ const ConnectionBanner: React.FC<ConnectionBannerProps> = ({ session, onReload, 
   return (
     <div
       role="status"
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-xs ${TONE_CLASS[banner.tone]}`}
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md px-3 py-1.5 text-xs ${TONE_CLASS[banner.tone]}`}
     >
       <p className="min-w-0 flex-1 basis-64 text-pretty">{banner.sentence}</p>
       {banner.action !== null && (

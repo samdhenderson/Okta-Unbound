@@ -18,13 +18,15 @@ and the scroller is the content region beneath it.
 </div>
 ```
 
-`PanelTopChrome` is one white surface of two lines
-([ADR-0029](adr/0029-the-panel-top-is-two-lines.md)):
+`PanelTopChrome` is one white surface of two rows, padded to `--sp-gutter`:
 
-- **The chrome bar** — `[Menu] [Okta context] [Selection] [Refresh]`.
-- **The path line** — `[Back] [section › crumbs › entity] [id]`.
+- **Row one** — the path field `[Back][section › crumb › entity][id]`, then the
+  Menu button at the far right.
+- **Row two** — `[Okta context] … [Selection] [Refresh]`, every item 32px tall and
+  vertically centred.
 
-The `Launchpad` menu opens over both from the Menu button.
+The `Launchpad` opens over both: the Menu button grows down into the spine of
+sections, and the surface grows left out of it.
 
 A Chrome side panel gets a **classic** scrollbar, not an overlay one, and it takes
 its ~15px out of the content box. With the chrome outside the scroller that channel
@@ -42,39 +44,68 @@ background, with no gutter and no seam. Three rules follow:
   header, which re-expands it, which re-pins it — the panel grew and shrank in a loop
   for anyone scrolling slowly. Every height change in this scroller is intentional, so
   there is nothing here for anchoring to protect.
-- **Fixed chrome is a budget.** The panel top is two lines at every width: the 48px
-  chrome bar, then the 36px path line (a 32px field and a 4px foot) — 84px by design,
-  up from the single row's 64px (ADR-0029 records the trade). That is the number to
-  argue with when the chrome wants to grow; a band that never scrolls away spends its
-  height permanently.
+- **The scroll root carries `overscroll-behavior-y: none`.** A trackpad's
+  rubber-band bounce past either end moves the content, sticky `PageHeader`
+  included, and shows the canvas between the panel top and the band. With no
+  bounce the band stays attached; inner `.scrollable-list` scrollers still scroll.
+- **Fixed chrome is a budget.** The panel top is **96px** at every width: 8px, the
+  40px path row, 8px, the 32px Okta row, 8px. That is the number to argue with when
+  the chrome wants to grow; a band that never scrolls away spends its height
+  permanently. A connection banner adds to it (below).
+- **The panel top sits on the gutter.** Both rows are inset by `--sp-gutter`, the
+  same edge as `PageHeader` beneath. The path field is a borderless `neutral-50`
+  fill — a border made it read as a search input.
 
 ## Two subjects, two lines
 
 The panel top carries two subjects, one per line, and they **must not converge**.
 
-|              | Path line                                  | Okta context (chrome bar)                  |
+|              | Path field (row one)                       | Okta context (row two)                     |
 | ------------ | ------------------------------------------ | ------------------------------------------ |
 | Subject      | whatever you are browsing in the panel     | the live Okta tab this panel is bound to   |
 | Source       | `PanelAddressContext`, fed by `PageHeader` | `useOktaTabContext` / `useOktaPageContext` |
 | Changes when | you drill in, pop, go back, switch tabs    | the Okta tab navigates or its link changes |
 
-The **path line** (`PathLine`) reads `section › crumbs › entity name`, with the
-entity's id trailing it as a copy control (its copy glyph alone below a 400px line).
+The **path field** (`PathLine`) is a 40px `neutral-50` field. Back sits flush at its
+left edge (36 × 40, `arrow-left`); then `section › crumb › entity name` at 13px, the
+name filling what is left and truncating; then the entity's id as a copy control,
+8px in from the field's end (its copy glyph alone below 400px). **Deep paths fold**:
+one crumb stays on show and the rest fold into "N more levels", a menu of the hidden
+levels, each still a way back. If the name would still truncate beside that crumb,
+the crumb folds too (`usePathFold` measures it).
 The active tab's `PageHeader` publishes it, gated on `isActive`; Home publishes a
 section-only address. At a section root it is the section name and nothing else —
 a root's blurb stays in the body. It never names the live Okta tab.
 
+**Home has no `PageHeader`** (a header there could only say "Home"), so it carries
+the header's one piece of semantics itself: a visually hidden `<h1>Home</h1>`
+(`sr-only`, exactly as `PageHeader` renders its title), first in the scroller.
+Nothing on screen changes.
+
 The **Okta context** (`OktaContext`) states the live Okta tab in words on a blue pill
 (`primary-light`, ruled `primary-highlight`), so it never reads as part of the grey
-path field beneath it. Its states are in "The Okta context" below. When the tab lands
+path field above it. The pill is 32px with a 24px ring; it takes the room it needs and
+no more (`flex: 0 1 auto`, at most the row), so a long name truncates before anything
+else moves. Its states are in "The Okta context" below. When the tab lands
 on an entity the panel is not showing, the pill carries the **offer**: "Okta tab:
 **name**", **Show here** and a dismiss. The offer has **no countdown** — it stays
 until one of those is pressed, or the Okta tab moves on: to another entity (which
 replaces it), to no entity, or back to the entity the panel shows (the quick
 flip-back). While the tab is live, the offer stands in for the word `Live` (still read
 to a screen reader); a problem state never yields, and the offer's name truncates
-instead. In a narrow pill "Okta tab:" goes to screen-reader text; Show here and the
-dismiss never shrink.
+instead. In a narrow pill "Okta tab:" goes to screen-reader text; the dismiss never shrinks,
+and below 400px Show here steps down to a 20px button with 11px type.
+
+**Show here and Use here.** Two offers can name the same page, and they are
+different verbs in different places. The pill's **Show here** belongs to the
+panel top and _navigates_: it opens the Okta tab's entity on its own section.
+Home's **Use here** lives in Home's own control — the chip at the foot of Spine's
+kinds (`src/sidepanel/components/home/spine/SubjectFoot.tsx`) — and does not
+navigate: it makes the page _Home's subject_, so Home's task rows take its name.
+It reads nothing for a user and one member count for a group, is held in memory
+only, and is released by Stop using, by the Okta tab closing, or by a change of
+org. Neither offer reaches into the other's surface, and Home never touches the
+panel top.
 
 The path **never** falls back to the live tab's entity: a list rung says "Groups",
 not the name of whatever group the browser is on. The Okta context and the offer
@@ -82,7 +113,7 @@ not the name of whatever group the browser is on. The Okta context and the offer
 — you drilled into the group you were already looking at — not duplication to remove.
 
 A fact _about the browsed entity_ — its counts, its timestamps, its status — is a
-`PageHeader` fact. Its name and id are on the path line, and the header does not
+`PageHeader` fact. Its name and id are in the path field, and the header does not
 repeat them.
 
 ### The way back
@@ -93,7 +124,7 @@ Two kinds of going back, and they never compete for a label:
   pops to its level. Past two intermediate crumbs the middle ones fold into a "⋯"
   (`MenuButton`, named "N more levels") that opens a shared `Menu` of the hidden
   levels, each going back to its level.
-- **Back, to the previous place.** Back leads the path line, named for where it goes
+- **Back, to the previous place.** Back leads the path field, named for where it goes
   — `Back to Amara Okonkwo`, never a bare "Back" — and works across sections. It is
   **omitted, not disabled,** when there is nowhere to go back to. There is no Forward
   and no keyboard shortcut. Pressing the last Back hands focus to the Menu button.
@@ -119,7 +150,7 @@ alone. Back, not a crumb, is the way to where the reader came from.
 
 ### The third category: session chrome
 
-The chrome bar also holds **session chrome** — controls whose object is the panel
+Row two also holds **session chrome** — controls whose object is the panel
 session itself, neither the live Okta tab nor the rung you are browsing. That list is
 **closed at two** ([ADR-0005](adr/0005-session-chrome.md)):
 
@@ -129,19 +160,20 @@ session itself, neither the live Okta tab nor the rung you are browsing. That li
 | **Selection** | how many entities are in the basket, and managing them |
 
 Both are meaningful from every rung, which is why neither can live inside a tab.
-They follow the Okta context as `[Selection] [Refresh]`, and **Refresh never
-moves**: it is the bar's last item, so Selection's changing count never shifts it.
+They sit at the right of row two as `[Selection] [Refresh]`, 32px tall like the
+pill, and **Refresh never moves**: it is the row's last item, so Selection's changing
+count never shifts it. Refresh's label names its subject.
 
 At zero, Selection is **absent, not `(0)`** — a verb with nothing to act on is
 omitted (`docs/claims.md`).
 
 **Admitting a third member needs a record**, and the test is in ADR-0005: its object
-must be the session, it must be meaningful from every rung, and it must fit on the
-chrome bar at 360px without displacing the Okta context. Failing any of the three means it is a
+must be the session, it must be meaningful from every rung, and it must fit on
+row two at 360px without displacing the Okta context. Failing any of the three means it is a
 tab's control that escaped, or a `PageHeader` fact.
 
 **The Okta context is a statement, not a control** — and Back acts on what you
-browse, so it lives on the path line. Neither is a third member of the list.
+browse, so it lives in the path field. Neither is a third member of the list.
 
 ## The top chrome is one slab
 
@@ -188,7 +220,7 @@ at, the Okta context's ring lifts.
 Connection and session are one fact about the whole panel, so they are said **once**,
 under the panel top's two lines: `ConnectionBanner` (`components/panelTop/ConnectionBanner.tsx`),
 fed by the same `OktaSession` the pill and the launchpad's session line read, with its
-copy in `connectionBanner.ts`.
+copy in `connectionBannerModel.ts`.
 
 **Division of labour.** The pill states the status **as a word, at a glance, in every
 state**. The banner carries **the sentence and the one action**, and only for the three
@@ -197,6 +229,13 @@ repeats the word. No surface below states the connection in its own words: a pan
 whose read failed for want of a tab renders nothing, one whose read failed on a 401
 says only _Waits for sign-in._ (`docs/ux-guidelines.md`), and a rung keeps only its
 own consequence (the rule builder's "you can edit and copy this condition…").
+Home withholds instead of explaining: in the three banner states it draws no search,
+offers no Use here, and renders its task rows as plain text, with the contract line
+saying what the rows wait for. While the panel is still `connecting` to a tab it
+has not found, the search stays drawn, so the common open does not shift. When the
+search goes, Spine moves up by the search's band (62px at 480px, 58px at 360px) and
+back down on recovery; Home keeps no empty slot for it, because a blank band would
+mark a control that is not there.
 
 | Session              | Banner sentence                                                                                                                        | Action                                 |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -211,19 +250,20 @@ launchpad's _Sign in to Okta_ does the same. **Reload Okta tab** only reloads it
 After sign-in, a read that failed on the 401 reloads once on its own
 ([ADR-0028](adr/0028-interrupted-work-can-be-resumed.md)).
 
-The banner is part of the fixed top: it sits inside `PanelTop`'s surface under the
-path line, outside the scroller, never sticky, and publishes nothing — `--header-h`
+The banner is part of the fixed top: it sits inside `PanelTop`'s surface under
+row two, outside the scroller, never sticky, and publishes nothing — `--header-h`
 consumers are unaffected; the scroller simply begins lower. Showing, it adds about
 44px at the default 480px width (the sentence on two lines beside the action) and up
 to about 72px at the 360px floor, where the action drops under the sentence. It blurs out with the rest of the top while the menu is open.
 
 ## The Menu button
 
-`MenuTrigger` is the launchpad's trigger and the door to every section: a bordered
-button whose face is the Unbound mark and a chevron — **glyph only at every width** —
-named "Menu", with a tooltip carrying the chord for this keyboard (`Menu (⌘K)` on
-macOS, `Menu (Ctrl+K)` elsewhere; `shortcutLabel` in `src/shared/utils/platform.ts`,
-which reads User-Agent Client Hints rather than parsing the user-agent string).
+`MenuTrigger` is the face of the launchpad's trigger and the door to every section:
+the Unbound mark and a chevron — **glyph only at every width** — named "Menu", with
+a tooltip carrying the chord for this keyboard (`Menu (⌘K)` on macOS, `Menu (Ctrl+K)`
+elsewhere; `shortcutLabel` in `src/shared/utils/platform.ts`, which reads User-Agent
+Client Hints rather than parsing the user-agent string). The box around it is the
+spine's (`LaunchpadSpine`): 54 × 40, at the far right of row one.
 
 **The glyph does not report the Okta tab.** `resolvePanelTopMark`
 (`usePanelTopMark.ts`) has three jobs — rest, open and the intro — first row wins:
@@ -239,53 +279,67 @@ which reads User-Agent Client Hints rather than parsing the user-agent string).
 
 ## The launchpad
 
-The Menu button (`aria-haspopup="menu"`, absolute at `top-1 left-2`, 40px tall and
-centred in the 48px chrome bar; the bar's `pl-17.5` clears its column) opens the
-`Launchpad` (`role="menu"`) **on click, Enter, Space or the chord only — never on
-hover**. A hover washes the button. Open keeps its own look — a `primary-light` face,
-the glyph raised to `scale-106` in primary and the chevron turned — so hover never
-reads as open. The pointer leaving the chrome still closes an idle menu,
-after `LAUNCHPAD_LEAVE_GRACE_MS` (340ms). Closing plays `drop-out` before the menu
-unmounts (`useExitPresence`; see [motion.md](./motion.md#the-launchpads-primitive)). The launchpad is `absolute` inside the panel-top surface
-at `z-10` within it, its 48px head row level with the chrome bar; the Menu button
-sits at `z-20` so it stays in place and clickable while the menu is open, and both
-lines beneath blur out and go `inert`. Because the surface
-is `z-40`, the menu overlays the scroller's sticky bands (`ActionBar` is `z-30`).
+The Menu button (`aria-haspopup="menu"`, `aria-controls` the spine's list) opens the
+launchpad **on click, Enter, Space, Down or the chord only — never on hover**. A hover
+washes the button. Open keeps its own look — the glyph raised in primary and the
+chevron flipped up — and **the button is the close control**: there is no ×. The
+pointer leaving the panel top closes an idle menu after `LAUNCHPAD_LEAVE_GRACE_MS`
+(340ms); a press on the dimmed page closes it at once.
+
+It is two pieces that read as one shape:
+
+- **The spine** (`LaunchpadSpine`) — the Menu button grown straight down, never
+  wider than the button: every section in `TAB_DEFS` order, one list, each a 46px
+  item with its glyph over its label. It is a `role="menu"` named "Go to"; the
+  section on screen is `aria-current="page"`, and a highlight puck rests on it and
+  follows hover and focus. Choosing a section goes there and closes. While closed
+  the list is `inert`.
+- **The surface** (`Launchpad`) — full-bleed across the panel, its column at
+  `--sp-gutter` on the left and clearing the spine on the right: the org and
+  session line, search, the entity's actions (a two-column ghost grid: Open in new
+  tab and Copy console link when the entity has an Admin Console link; Pin/Unpin;
+  Sign in to Okta only when signed out), **Jump back** (working-set recents, one
+  bordered box of divided `ListRow frame="flush"` rows), and **Panel** (the guide,
+  replay the welcome). Its items are a `role="menu"` named "Actions" (or "Search
+  results" while searching). Row interiors start at `--sp-row-x`; nothing in the
+  column uses a negative margin.
+
+Motion is in [motion.md](./motion.md#the-launchpad). The surface is `absolute` inside
+the panel-top surface; the spine sits at `z-20` so the button stays in place and
+clickable, and both rows beneath go `inert`. Behind it all, a dim covers the page.
+Because the panel top is `z-40`, the menu overlays the scroller's sticky bands
+(`ActionBar` is `z-30`).
+
+**Keyboard.** Down on the button opens and focuses the section on screen; Enter,
+Space and the chord open with the caret in the search field. In the spine, Up and
+Down move and wrap, Home and End jump, Left crosses to the search field. In the
+field, Right at the end of the text crosses to the spine and Down enters the
+actions. Escape closes from anywhere and hands focus back to the Menu button; Tab
+off either end closes too.
 
 **⌘K (Ctrl+K off a Mac) toggles the launchpad**, with focus in its search field; the
 field's hint prints the chord for this keyboard. `useCommandPalette`
 owns the panel's one window keydown listener and calls its `onChord`; there is no
-separate palette dialog.
-
-The launchpad holds, in order: the org and session line, search, **Go to** (every
-section), the entity's actions (Open in new tab and Copy console link when the entity
-has an Admin Console link; Pin/Unpin; Sign in to Okta only when signed out), **Jump
-back** (working-set recents), and panel commands (the guide, replay the welcome).
-Its open state, together with Home, gates the `OrgEntityIndexProvider`'s `enabled`.
-
-**Go to** is a grid of 60px square tiles with no visible eyebrow (the group keeps
-"Go to" as its accessible name). Its rows are **balanced, not filled**:
-`balancedRows` (`panelTop/goToLayout.ts`) takes the fewest rows the measured width
-allows and spreads the sections evenly over them, so rows differ by at most one
-tile and a shorter row is centred — 4 + 4, 5 + 4 or 4 + 3 + 3, never 5 + 1. Adding a
-section is still one `TAB_DEFS` entry; the grid needs no change. Arrow keys stay
-linear in reading order, like the rest of the menu.
+separate palette dialog. The launchpad's open state, together with Home, gates the
+`OrgEntityIndexProvider`'s `enabled`.
 
 ## The first-run intro
 
 On the first open the panel top plays its intro before anything else: the sections
-fan out of the Menu button across the chrome bar (`IntroStrip`), gather back into it,
-the ring rolls and waves back into the U, and the Okta context, the path line,
-Refresh and the active rung's facts row are revealed. `App` owns the clock (`usePanelTopIntro`, fed by `useFirstRun`'s greeting
+fan out of the Menu button leftward across row one (`IntroStrip`), gather back into
+it, the ring rolls and waves back into the U, and the Okta context, the path field,
+Refresh and the active rung's facts row are revealed. `App` owns the clock (`usePanelTopIntro`, fed by `useFirstRun`'s intro
 flag) and writes its phase as `data-intro` on the shell, which is how a
 `PageHeader` facts row — inside the scroller, nowhere near the panel top — fades in
 on the same beat (`.intro-reveal`).
 
 - **The launchpad stays shut until it is done** — `useLaunchpad({ disabled })`
   blocks the Menu button (click and keyboard) and the chord.
-- **A tap on the chrome or Escape finishes it**, and the tap does nothing else.
-- **Home's greeting waits for it** (`HomeTab`'s `greetingHeld`): the two are one
-  show under one flag, and "Replay the welcome" replays both.
+- **A tap on the panel top or Escape finishes it**, and the tap does nothing else.
+- **It is the whole first-run show.** Home's greeting, which used to follow it,
+  was retired on 2026-11-28. `App` writes the show's flag once the intro is at
+  rest — played through, skipped, or skipped outright — and "Replay the welcome"
+  replays it and reopens Home's guide invitation.
 - **Reduced motion, `[data-motion='off']` and no stylesheet skip it outright.**
 
 The licence, and why the show is the panel's one decorative motion, is
@@ -295,12 +349,12 @@ CSS is in [motion.md](./motion.md#the-first-run-intro).
 ## Sections
 
 `TAB_DEFS` in `src/sidepanel/tabs.ts` is every section the panel has, and
-**everything that enumerates sections reads it**: the launchpad's Go to (all of
+**everything that enumerates sections reads it**: the launchpad's spine (all of
 `TAB_DEFS`, Selection included — the Selection control appears only while something is
 ticked, and with nothing ticked Selection opens on Collections; ADR-0027), `migrateLegacyTabId`,
 destination labels, tab persistence.
 
-The Go to list is `LAUNCHPAD_SECTIONS` in `panelTop/launchpadModel.ts`, so the panel
+The spine's list is `LAUNCHPAD_SECTIONS` in `panelTop/launchpadModel.ts`, so the panel
 and the user guide's frames read the same list.
 
 ## Sub-navigation is a view stack, not a router
@@ -312,7 +366,7 @@ The panel has no router. A tab shell instantiates **one `useViewStack`** and get
 - **One `PageHeader` stays mounted per tab** and swaps its contents as views are
   pushed and popped. A pushed view never renders its own header; it feeds the
   existing one through `onBack`, `trail` and `identity`, which the header publishes
-  to the path line. Pass the whole `trail` at the root too: its current crumb carries
+  to the path field. Pass the whole `trail` at the root too: its current crumb carries
   `restore`, which is how Back returns to the root.
 - **The pushed view is a sibling of the list, never a replacement for it.** The stack
   preserves _navigation_ state only — anything the list holds in component-local

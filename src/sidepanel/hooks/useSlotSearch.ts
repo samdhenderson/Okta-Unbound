@@ -1,9 +1,9 @@
 /**
  * @module sidepanel/hooks/useSlotSearch
- * @description The type-ahead behind an Ask slot's picker: one debounced
- * search of one entity kind.
+ * @description The type-ahead behind a Home task chooser (`KindChooser`): one
+ * debounced search of one entity kind.
  *
- * It reuses the jump bar's threshold and debounce, so typing in the sentence
+ * It reuses the jump bar's threshold and debounce, so typing in a chooser
  * spends what typing in the jump bar does, and a search that resolves after the
  * query moved on is dropped rather than shown under the newer query.
  */

@@ -62,7 +62,7 @@ export interface UseLaunchpadChromeOptions {
   onReconnect: () => void;
   /** Open the user guide. */
   onOpenGuide: () => void;
-  /** Replay Home's greeting. */
+  /** Replay the first-run intro and offer the guide invitation again. */
   onReplayWelcome: () => void;
 }
 

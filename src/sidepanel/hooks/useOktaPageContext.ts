@@ -43,6 +43,8 @@ export interface OktaPageContext extends PageDetection {
   targetTabId: number | null;
   error: string | null;
   isLoading: boolean;
+  /** Probes that have landed since mount; see `OktaTabContext.landedProbes`. */
+  landedProbes: number;
   refetch: () => Promise<void>;
   oktaOrigin: string | null;
 }

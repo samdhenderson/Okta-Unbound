@@ -84,10 +84,14 @@ const meta = {
     docs: {
       description: {
         component:
-          'The mark menu: the org and session, a search field, and until the first keystroke ' +
-          'the launchpad: the Okta offer, **Go to**, the entity actions, **Jump back** and the ' +
-          '**Panel** commands. The first keystroke switches to grouped search results for the ' +
-          'rest of the menu session.\n\n' +
+          'The launchpad’s column: the org and session, a search field, and until the first ' +
+          'keystroke the Okta offer, the entity actions, **Jump back** and the **Panel** ' +
+          'commands. The first keystroke switches to grouped search results for the rest of the ' +
+          'menu session. The sections are not here: they are the spine the Menu button grows ' +
+          'into (`LaunchpadSpine`), which sits right of this column, so the column’s right ' +
+          'padding is the spine’s room.\n\n' +
+          'The surface is full-bleed and dims the page behind it; every left edge in the column ' +
+          'is the gutter.\n\n' +
           'Presentational; `PanelTopChrome` mounts it in the panel top’s menu slot. Every verb arrives with its handler, so a group ' +
           'with nothing wired is absent rather than disabled. Each item is a `menuitem` the menu ' +
           'moves focus between; in search mode the caret stays in the field and the arrows move ' +
@@ -100,7 +104,7 @@ const meta = {
   decorators: [
     (Story) => (
       // The menu overlays its relatively positioned chrome; this frame stands in for it.
-      <div className="relative min-h-[560px] max-w-[480px] bg-white">
+      <div className="relative min-h-[560px] max-w-[527px] bg-white">
         <Story />
       </div>
     ),
@@ -127,9 +131,7 @@ const meta = {
     highlightIndex: 0,
     onMoveHighlight: fn(),
     onClose: fn(),
-    sections: LAUNCHPAD_SECTIONS,
-    currentSection: 'groups',
-    onSelectSection: fn(),
+    sectionCount: LAUNCHPAD_SECTIONS.length,
     actionsLabel: 'engineering.all',
     actions: ENTITY_ACTIONS,
     recents: RECENTS,
@@ -155,7 +157,6 @@ export const Launch: Story = {
 /** At a section root: the one action is opening the section in Okta. */
 export const LaunchAtSectionRoot: Story = {
   args: {
-    currentSection: 'rules',
     actionsLabel: 'Rules',
     actions: [
       {

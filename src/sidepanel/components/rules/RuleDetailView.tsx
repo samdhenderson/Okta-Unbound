@@ -30,6 +30,7 @@ import { useRuleUserCheck } from '../../hooks/useRuleUserCheck';
 import { useRuleTargetEdit } from '../../hooks/useRuleTargetEdit';
 import { useRuleTargetRun } from './useRuleTargetRun';
 import { useRuleTargetMove } from './useRuleTargetMove';
+import { useRuleArrival, type RuleArrival } from './useRuleArrival';
 import RuleMovePicker from './RuleMovePicker';
 import type { FormattedRule } from '../../../shared/types';
 
@@ -90,6 +91,10 @@ export interface RuleDetailViewProps {
   onDiscardConditionDraft?: () => void;
   /** Defaults to `true`; pass `false` in a story, where there is nothing to scroll. */
   sticky?: boolean;
+  /** A link's destination on this rule — a verb to land on arrival (`useRuleArrival`). */
+  arrival?: RuleArrival | null;
+  /** Called once {@link RuleDetailViewProps.arrival} has landed or been withheld. */
+  onArrivalSpent?: () => void;
 }
 
 /**
@@ -123,6 +128,8 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   hasConditionDraft,
   onDiscardConditionDraft,
   sticky = true,
+  arrival = null,
+  onArrivalSpent,
 }) => {
   const hasConflicts = Boolean(rule.conflicts && rule.conflicts.length > 0);
 
@@ -156,6 +163,15 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
     onResumeRule,
   });
   const move = useRuleTargetMove({ rule, rules, targets, onTargetsSaved, onResumeRule });
+  useRuleArrival({
+    arrival,
+    isActive,
+    checkUser: check.checkUser,
+    canEdit: targets.canEdit,
+    beginEdit: edit.begin,
+    previewImpact: onPreviewImpact,
+    onSpent: onArrivalSpent,
+  });
 
   return (
     <div className="space-y-(--sp-rung)">

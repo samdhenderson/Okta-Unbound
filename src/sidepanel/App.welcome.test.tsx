@@ -1,15 +1,13 @@
 /**
  * App-level first-run tests.
  *
- * There is no welcome screen: the shell renders at once, and a new reader is
- * welcomed on Home — the concierge's typed greeting plays once, and its
- * invitation to the guide stays until it is answered. Pinned here: the shell
- * renders whatever the flags hold, the invitation shows exactly while the
- * welcome flag is unset, Dismiss writes that flag, and a first show writes
- * the greeting flag, and the greeting waits for the panel top's intro.
- * `useFirstRun`'s own suite covers the read states and Replay;
- * `usePanelTopIntro`'s covers the intro's clock; `ConciergeGreeting`'s stories
- * cover the show itself.
+ * There is no welcome screen: the shell renders at once; the panel top's intro
+ * plays once, and Home's invitation to the guide stays above its tasks until it
+ * is answered. Pinned here: the shell renders whatever the flags hold, the
+ * invitation shows exactly while the welcome flag is unset, Dismiss writes that
+ * flag, and the intro's flag is written once the intro has finished or been
+ * skipped — never while it is still playing. `useFirstRun`'s own suite covers
+ * the read states and Replay; `usePanelTopIntro`'s covers the intro's clock.
  *
  * jsdom has no stylesheet, so motion is off and the intro lands on `done` at
  * once — except in the one case that switches it on to watch the hand-off.
@@ -108,7 +106,7 @@ const renderApp = () =>
     </ProgressProvider>,
   );
 
-const invite = () => screen.queryByText(/^New to Unbound for Okta\?/);
+const invite = () => screen.queryByText(/^Home lists what the panel can do in your Okta org/);
 
 /** Every `chrome.storage.local.set` call that wrote `key`. */
 const writesOf = (key: string) => storageSet.mock.calls.filter(([value]) => value?.[key] === true);
@@ -132,7 +130,9 @@ describe('App first run', () => {
     const uev = userEvent.setup();
     renderApp();
 
-    expect(await screen.findByText(/^New to Unbound for Okta\?/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^Home lists what the panel can do in your Okta org/),
+    ).toBeInTheDocument();
     await uev.click(screen.getByRole('button', { name: 'Dismiss' }));
 
     expect(invite()).not.toBeInTheDocument();
@@ -143,38 +143,40 @@ describe('App first run', () => {
     storeFlags({ [GREETING_PLAYED_STORAGE_KEY]: true, [WELCOME_SEEN_STORAGE_KEY]: true });
     renderApp();
 
-    expect(await screen.findByRole('region', { name: 'Welcome' })).toBeInTheDocument();
+    expect(await screen.findByRole('tablist', { name: 'Tasks by kind' })).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(invite()).not.toBeInTheDocument();
     expect(writesOf(GREETING_PLAYED_STORAGE_KEY)).toHaveLength(0);
   });
 
-  // jsdom finishes the typed show at once; skipping it mid-type is a story.
-  it('records the greeting as played after its first show', async () => {
+  // jsdom has no stylesheet, so the intro lands at rest at once and is recorded.
+  it('records the intro as played after its first show', async () => {
     storeFlags({ [WELCOME_SEEN_STORAGE_KEY]: true });
     renderApp();
-    await screen.findByRole('region', { name: 'Welcome' });
+    await screen.findByRole('tablist', { name: 'Tasks by kind' });
 
     await waitFor(() => expect(writesOf(GREETING_PLAYED_STORAGE_KEY)).toHaveLength(1));
   });
 
-  it('holds the greeting and the menu through the intro; Escape ends it and the greeting plays', async () => {
+  it('holds the menu through the intro and records nothing; Escape ends it and records it', async () => {
     motion.available = true;
     storeFlags({ [WELCOME_SEEN_STORAGE_KEY]: true });
     const uev = userEvent.setup();
     renderApp();
 
-    // The intro is playing: a tap on the Menu button only finishes it, and the greeting waits.
+    // The intro is playing: nothing is recorded while it plays.
     const mark = await screen.findByRole('button', { name: 'Menu' });
     await waitFor(() => expect(storageGet).toHaveBeenCalledWith(GREETING_PLAYED_STORAGE_KEY));
-    // Let the flag read land: the greeting is then "play", and still held.
+    // Let the flag read land: the intro is then "play", and running.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    expect(screen.queryByRole('region', { name: 'Welcome' })).not.toBeInTheDocument();
+    expect(writesOf(GREETING_PLAYED_STORAGE_KEY)).toHaveLength(0);
     await uev.keyboard('{Escape}');
 
-    expect(await screen.findByRole('region', { name: 'Welcome' })).toBeInTheDocument();
+    await waitFor(() => expect(writesOf(GREETING_PLAYED_STORAGE_KEY)).toHaveLength(1));
     // The intro is over, so the Menu button now opens the launchpad.
     await uev.click(mark);
-    expect(screen.getByRole('menu', { name: 'Go to and actions' })).toBeInTheDocument();
+    expect(mark).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('searchbox', { name: 'Search Okta' })).toBeInTheDocument();
   });
 
   it('a tap on the Menu button during the intro finishes it without opening the menu', async () => {
@@ -186,7 +188,10 @@ describe('App first run', () => {
     const mark = await screen.findByRole('button', { name: 'Menu' });
     await uev.click(mark);
 
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(await screen.findByRole('region', { name: 'Welcome' })).toBeInTheDocument();
+    // The spine's section list is always mounted (inert while closed), so the
+    // menu being shut is read from the button and the absent launchpad surface.
+    expect(mark).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('searchbox', { name: 'Search Okta' })).not.toBeInTheDocument();
+    await waitFor(() => expect(writesOf(GREETING_PLAYED_STORAGE_KEY)).toHaveLength(1));
   });
 });

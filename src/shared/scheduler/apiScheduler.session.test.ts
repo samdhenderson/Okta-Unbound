@@ -179,6 +179,19 @@ describe('ApiScheduler · a 401 suspends the session (D-007b)', () => {
     expect(scheduler.getState().expiredSessionTabIds).toEqual([1]);
   });
 
+  it('forgets the expired session of a tab that has closed, and only that tab', async () => {
+    sendMessage.mockResolvedValue({ success: false, status: 401, error: 'Unauthorized' });
+    scheduler = new ApiScheduler({ maxConcurrent: 1 });
+    await scheduler.scheduleRequest('/api/v1/users/u1', 'GET', undefined, 1);
+    await scheduler.scheduleRequest('/api/v1/users/u1', 'GET', undefined, 2);
+    await settle();
+    expect(scheduler.getState().expiredSessionTabIds).toEqual([1, 2]);
+
+    scheduler.forgetTab(1);
+
+    expect(scheduler.getState().expiredSessionTabIds).toEqual([2]);
+  });
+
   it('clears the suspension and resumes once the session answers again', async () => {
     sendMessage.mockResolvedValue({ success: false, status: 401, error: 'Unauthorized' });
     scheduler = new ApiScheduler({ maxConcurrent: 1 });

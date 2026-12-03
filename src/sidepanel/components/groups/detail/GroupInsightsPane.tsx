@@ -23,7 +23,8 @@
  *    roster already in hand.
  * 2. **MFA coverage** — the opt-in MFA-enrollment scan. Never auto-runs, and
  *    disabled until the roster above has loaded, since it needs the same member
- *    set.
+ *    set. The one section a caller can land on from outside
+ *    ({@link MfaCoverageLanding}): it mounts open and is scrolled into view.
  * 3. **About this group** ({@link GroupMetadataSection}) — the group's own
  *    reference facts, folded away because they answer the rarest questions of
  *    the five tabs.
@@ -45,6 +46,7 @@ import {
 import type { AttributeReferencingRule } from '../../../../shared/rules/groupAttributeIndex';
 import type { SourceStatus } from '../../../hooks/useGroupSource';
 import type { OktaUser, MemberMfaResult, MfaScanStatus } from '../../../../shared/types';
+import type { MfaCoverageLanding } from './useInsightsSectionArrival';
 
 /** Props for {@link GroupInsightsPane}. */
 interface GroupInsightsPaneProps {
@@ -98,6 +100,12 @@ interface GroupInsightsPaneProps {
   lastUpdated?: Date;
   /** When the group's membership last changed, if the payload carried it. */
   lastMembershipUpdated?: Date;
+  /**
+   * An arrival at the MFA coverage section, from
+   * {@link module:sidepanel/components/groups/detail/useInsightsSectionArrival}.
+   * Omitted, the section arrives closed like the others.
+   */
+  mfaCoverageLanding?: MfaCoverageLanding;
 }
 
 /** No value can be an active filter here — this pane has no member list. */
@@ -128,6 +136,7 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
   created,
   lastUpdated,
   lastMembershipUpdated,
+  mfaCoverageLanding,
 }) => {
   const rosterReady = memberStatus === 'done' && members !== null;
 
@@ -189,41 +198,48 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
         defaultOpen={false}
       />
 
-      <DetailSection
-        title="MFA coverage"
-        description="Opt-in scan of each member's enrolled MFA factors. Never runs automatically."
-        collapsible
-        defaultOpen={false}
-        summary={<p className="text-sm text-neutral-600">{mfaSummary}</p>}
-      >
-        {!rosterReady ? (
-          <div className="space-y-2">
-            <p className="text-sm text-neutral-500">
-              Load members first — the scan needs the same roster as the cards above.
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="chart"
-              onClick={onAnalyzeMembers}
-              disabled={!canAnalyze || memberCount === 0}
-            >
-              Load members
-            </Button>
-          </div>
-        ) : (
-          <GroupMfaCoverageSection
-            members={members}
-            mfaResults={mfaResults}
-            scanStatus={scanStatus}
-            scanFailure={scanFailure}
-            onRunScan={onRunScan}
-            onRequestConfirm={onRequestConfirm}
-            onCancelConfirm={onCancelConfirm}
-            onFilterMembers={onFilterMembers}
-          />
-        )}
-      </DetailSection>
+      {/* The wrapper carries the landing's scroll target; `scroll-mt` keeps the
+          section clear of the sticky header that publishes `--header-h`. The
+          key remounts the section once per arrival, since it reads
+          `defaultOpen` only on mount. */}
+      <div ref={mfaCoverageLanding?.ref} className="scroll-mt-(--header-h)">
+        <DetailSection
+          key={mfaCoverageLanding?.key ?? 0}
+          title="MFA coverage"
+          description="Opt-in scan of each member's enrolled MFA factors. Never runs automatically."
+          collapsible
+          defaultOpen={mfaCoverageLanding?.open ?? false}
+          summary={<p className="text-sm text-neutral-600">{mfaSummary}</p>}
+        >
+          {!rosterReady ? (
+            <div className="space-y-2">
+              <p className="text-sm text-neutral-500">
+                Load members first — the scan needs the same roster as the cards above.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="chart"
+                onClick={onAnalyzeMembers}
+                disabled={!canAnalyze || memberCount === 0}
+              >
+                Load members
+              </Button>
+            </div>
+          ) : (
+            <GroupMfaCoverageSection
+              members={members}
+              mfaResults={mfaResults}
+              scanStatus={scanStatus}
+              scanFailure={scanFailure}
+              onRunScan={onRunScan}
+              onRequestConfirm={onRequestConfirm}
+              onCancelConfirm={onCancelConfirm}
+              onFilterMembers={onFilterMembers}
+            />
+          )}
+        </DetailSection>
+      </div>
 
       <DetailSection title="About this group" collapsible defaultOpen={false}>
         <GroupMetadataSection

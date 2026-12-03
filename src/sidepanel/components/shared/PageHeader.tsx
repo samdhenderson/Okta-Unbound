@@ -194,7 +194,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
           {blurb && (
             <div className="disclose" data-open={pinned ? 'false' : 'true'}>
               <div>
-                <p className="pt-1 pb-3.5 text-[13px] leading-4.5 text-neutral-600">{blurb}</p>
+                <p className="pb-3.5 text-[13px] leading-4.5 text-neutral-600">{blurb}</p>
               </div>
             </div>
           )}

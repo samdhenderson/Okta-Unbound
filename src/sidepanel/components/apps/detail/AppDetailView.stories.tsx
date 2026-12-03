@@ -109,3 +109,22 @@ export const ProfilesFromAccess: Story = {
     await expect(args.api.scanAssignmentProfiles).not.toHaveBeenCalled();
   },
 };
+
+/**
+ * A deep link that asks for the scan: the rung lands on Profiles and presses the
+ * offer once the preflight has answered — once. This fixture's scan stops, so the
+ * offer returns as *Scan again* and is not pressed a second time.
+ */
+export const ArrivesScanning: Story = {
+  args: {
+    arrival: { appId: ACME_CRM.id, destination: { pane: 'profiles', scan: true } },
+  },
+  play: async ({ canvas, args }) => {
+    await expect(canvas.getByRole('tab', { name: 'Profiles' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(await canvas.findByRole('button', { name: 'Scan again' })).toBeVisible();
+    await expect(args.api.scanAssignmentProfiles).toHaveBeenCalledTimes(1);
+  },
+};

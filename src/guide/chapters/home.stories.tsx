@@ -29,11 +29,10 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * The show, played through: the still is Priya's page, its cards stepped
- * aside once Access was chosen, and Access answered under it, ending on the clause she fails in the rule
- * that fills GitHub - Engineering, with the follow-ups. The headless runner
- * loads no motion scale, so the still is up at once; the play is the gate for
- * the pose.
+ * The show, played through: the still is Priya in use as Home's subject, on
+ * the Groups kind, with the task that involves her lifted above the kind's own
+ * rows under her name. The headless runner loads no motion scale, so the still
+ * is up at once; the play is the gate for the pose.
  */
 export const Show: Story = {
   parameters: { ...CHAPTER_PARAMETERS, motion: 'on' },
@@ -44,32 +43,13 @@ export const Show: Story = {
     if (!show) return;
     const stage = within(show);
     await expect(stage.getByTestId('guide-caption')).toHaveTextContent(
-      'No. GitHub Enterprise is assigned to GitHub - Engineering, and Priya Achterberg fails one clause of the rule that fills it: user.department == "Engineering".',
+      'On Groups, the tasks that involve Priya Achterberg come first, under her name.',
     );
-    await expect(stage.queryByRole('list', { name: 'Suggested questions' })).toBeNull();
-    await expect(stage.getByRole('region', { name: 'Welcome' })).toBeVisible();
-    const ask = stage.getByRole('region', { name: 'Ask' });
-    await expect(ask).toHaveTextContent('No. Priya Achterberg isn’t assigned GitHub Enterprise.');
-    await expect(ask).toHaveTextContent('Priya Achterberg fails one clause:');
-    await expect(ask).toHaveTextContent('user.department == "Engineering"');
-  },
-};
-
-/**
- * Tapping a value in the answer moves the follow-ups: before, only Build is
- * offered; after, Find and Build both carry the tapped value.
- */
-export const AnswerValueTapped: Story = {
-  play: async ({ canvasElement }) => {
-    const ask = within(scene(canvasElement, 'Sentence and Answer'));
-    await expect(ask.queryByRole('button', { name: /^Find users where / })).toBeNull();
-    const [values] = ask.getAllByRole('button', { name: 'Values' });
-    await userEvent.click(values);
-    const split = ask.getByRole('group', { name: /^Ask about one .* value/ });
-    await userEvent.click(within(split).getAllByRole('button')[0]);
-    await expect(
-      await ask.findByRole('button', { name: /^Find users where .+ = .+/ }),
-    ).toBeVisible();
+    await expect(stage.getByRole('tablist', { name: 'Tasks by kind' })).toBeVisible();
+    await expect(stage.getByRole('tabpanel', { name: 'Groups' })).toHaveTextContent(
+      'Check Priya Achterberg’s membership in a group',
+    );
+    await expect(stage.queryByRole('region', { name: 'Ask' })).toBeNull();
   },
 };
 
@@ -93,15 +73,15 @@ export const PinsHandled: Story = {
 
 /**
  * The marker-to-legend tie, with motion on so the ring and tint ease in.
- * Resting on the framed cards lights their sentence; resting on a sentence
+ * Resting on the framed results lights their sentence; resting on a sentence
  * rings its frame. Leaving clears both, and one scene's tie never lights another.
  */
 export const MarkerTied: Story = {
   parameters: { ...CHAPTER_PARAMETERS, motion: 'on' },
   play: async ({ canvasElement }) => {
-    const concierge = scene(canvasElement, 'Concierge');
+    const search = scene(canvasElement, 'Search');
     const find = (selector: string): Element => {
-      const hit = concierge.querySelector(selector);
+      const hit = search.querySelector(selector);
       if (!hit) throw new Error(`Missing ${selector}`);
       return hit;
     };
@@ -120,8 +100,8 @@ export const MarkerTied: Story = {
     await userEvent.unhover(sentence(1));
     await expect(target(1)).not.toHaveAttribute('data-hot');
 
-    const elsewhere = scene(canvasElement, 'Search').querySelector('[data-guide-target="1"]');
-    if (!elsewhere) throw new Error('Missing the Search scene target');
+    const elsewhere = scene(canvasElement, 'Tasks').querySelector('[data-guide-target="1"]');
+    if (!elsewhere) throw new Error('Missing the Tasks scene target');
     await userEvent.hover(elsewhere);
     await expect(sentence(1)).not.toHaveAttribute('data-hot');
     await userEvent.unhover(elsewhere);
@@ -132,7 +112,9 @@ export const MarkerTied: Story = {
 export const SearchTyped: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
-    const field = await canvas.findByRole('textbox', { name: 'Search groups, apps, users, rules' });
+    const field = await canvas.findByRole('textbox', {
+      name: 'Search groups and users by name or email, or paste an id',
+    });
     await userEvent.type(field, 'amara');
     await expect(field).toHaveValue('amara');
     await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));

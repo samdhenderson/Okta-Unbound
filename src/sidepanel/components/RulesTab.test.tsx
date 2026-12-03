@@ -10,6 +10,7 @@
  * messaging surface and the storage-backed modules are mocked instead.
  */
 
+import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,6 +18,7 @@ import RulesTab from './RulesTab';
 import { ProgressProvider } from '../contexts/ProgressContext';
 import { withAddressBar } from '../../test/harness/addressBar';
 import type { FormattedRule } from '../../shared/types';
+import type { RuleDestination } from '../contexts/NavigationContext';
 
 // Child test doubles — observe the handler contracts RulesTab brokers.
 const captured = vi.hoisted(() => ({ impact: {} as Record<string, unknown> }));
@@ -397,6 +399,20 @@ describe('RulesTab characterization', () => {
   });
 
   /*
+   * Home's "View members a rule alone holds" row names *Preview impact* only for a
+   * rule with target groups; this pins the condition it relies on.
+   */
+  it('offers Preview impact only on a rule with target groups', async () => {
+    rulesFetchResponse = () => ({
+      success: true,
+      data: [rawRule({ id: 'r1', actions: { assignUserToGroups: { groupIds: [] } } })],
+    });
+    renderTab();
+    await openRuleRung('r1');
+    expect(screen.queryByRole('button', { name: 'Preview impact' })).not.toBeInTheDocument();
+  });
+
+  /*
    *Preview impact* writes nothing, so it stays in the row, as the rung's `primary`.
    */
   it('opens the impact modal in preview mode (read-only)', async () => {
@@ -771,5 +787,89 @@ describe('RulesTab rung navigation', () => {
 
     expect(onNavigateToGroup).toHaveBeenCalledWith('g1');
     await waitFor(() => expect(screen.queryByTestId('impact-modal')).not.toBeInTheDocument());
+  });
+});
+
+/*
+  A deep link can name one of the rule page's own verbs (`RuleDestination`). The
+  host here behaves as App does: `onRuleSelected` clears both the id and the
+  destination, so the verb has to outlive the request to land.
+*/
+describe('RulesTab deep link destination', () => {
+  interface Request {
+    id: string;
+    destination?: RuleDestination;
+  }
+
+  /** A fresh request object is a fresh link; the host clears it as App does. */
+  function Host({ request }: { request: Request | null }) {
+    const [held, setHeld] = React.useState<Request | null>(request);
+    const [seen, setSeen] = React.useState<Request | null>(request);
+    if (request !== seen) {
+      setSeen(request);
+      setHeld(request);
+    }
+    return (
+      <ProgressProvider>
+        <RulesTab
+          targetTabId={1}
+          selectedRuleId={held?.id ?? null}
+          selectedRuleDestination={held?.destination}
+          onRuleSelected={() => setHeld(null)}
+        />
+      </ProgressProvider>
+    );
+  }
+
+  it('starts Preview impact on arrival, once, and again when the link is followed again', async () => {
+    const { rerender } = render(<Host request={null} />);
+    await rulesLoaded();
+
+    rerender(<Host request={{ id: 'r1', destination: { open: { verb: 'preview-impact' } } }} />);
+
+    const modal = await screen.findByTestId('impact-modal');
+    expect(modal).toHaveAttribute('data-mode', 'preview');
+    expect(within(modal).getByText('Engineering Rule')).toBeInTheDocument();
+
+    act(() => (captured.impact.onClose as () => void)());
+    await waitFor(() => expect(screen.queryByTestId('impact-modal')).not.toBeInTheDocument());
+    // Spent: closing the preview does not bring it back.
+    expect(screen.getByLabelText('Actions for Engineering Rule')).toBeInTheDocument();
+    expect(screen.queryByTestId('impact-modal')).not.toBeInTheDocument();
+
+    // The same link, followed to the rule already open, lands again.
+    rerender(<Host request={{ id: 'r1', destination: { open: { verb: 'preview-impact' } } }} />);
+    expect(await screen.findByTestId('impact-modal')).toHaveAttribute('data-mode', 'preview');
+  });
+
+  it('opens Edit groups on arrival', async () => {
+    const { rerender } = render(<Host request={null} />);
+    await rulesLoaded();
+
+    rerender(<Host request={{ id: 'r2', destination: { open: { verb: 'edit-targets' } } }} />);
+
+    await screen.findByLabelText('Actions for Sales Rule');
+    expect(await screen.findByRole('button', { name: 'Done editing' })).toBeInTheDocument();
+  });
+
+  it('withholds Preview impact on a rule with no target groups, and just opens it', async () => {
+    rulesFetchResponse = () => ({
+      success: true,
+      data: [
+        rawRule({
+          id: 'r3',
+          name: 'Empty Rule',
+          actions: { assignUserToGroups: { groupIds: [] } },
+        }),
+      ],
+    });
+    const { rerender } = render(<Host request={null} />);
+    await rulesLoaded();
+    await waitFor(() => expect(screen.getByTestId('rule-r3')).toBeInTheDocument());
+
+    rerender(<Host request={{ id: 'r3', destination: { open: { verb: 'preview-impact' } } }} />);
+
+    await screen.findByLabelText('Actions for Empty Rule');
+    expect(screen.queryByTestId('impact-modal')).not.toBeInTheDocument();
   });
 });

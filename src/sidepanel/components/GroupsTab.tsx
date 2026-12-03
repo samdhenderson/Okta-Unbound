@@ -55,7 +55,8 @@ import GroupFilterPanel from './groups/GroupFilterPanel';
 import GroupsListActionBar from './groups/GroupsListActionBar';
 import GroupsListPanel from './groups/GroupsListPanel';
 import GroupDetailView from './groups/detail/GroupDetailView';
-import type { GroupDetailTab } from './groups/detail/groupDetailTab';
+import type { GroupDetailTab, GroupInsightsSection } from './groups/detail/groupDetailTab';
+import type { InsightsSectionArrival } from './groups/detail/useInsightsSectionArrival';
 import type { MemberFilter } from './members/memberAnalytics';
 import { countDisclosedGroupAxes } from './groups/groupFilters';
 import { DRIFT_CHECK_INTERVAL_MS } from '../../shared/snapshot/syncMeta';
@@ -71,7 +72,8 @@ interface GroupsTabProps {
   selectedGroupId?: string | null;
   /**
    * The detail pane the arrival asked for; omitted, the rung opens on its default
-   * pane. Ask's "Full view" is the caller (`'members'`, `'insights'`).
+   * pane. Home's task rows are the callers (`'members'`, `'rules'`, `'access'`,
+   * `'insights'`).
    */
   selectedGroupPane?: GroupDetailTab;
   /**
@@ -80,6 +82,12 @@ interface GroupsTabProps {
    * who hold one attribute value.
    */
   selectedGroupMemberFilter?: MemberFilter;
+  /**
+   * With {@link GroupsTabProps.selectedGroupPane} `'insights'`, the section the
+   * pane arrives at — open, in view, and readied for its next press (for MFA
+   * coverage: the scan's confirm, never the scan).
+   */
+  selectedGroupSection?: GroupInsightsSection;
   /** Called once the requested group's rung has been pushed, so the parent can clear the request. */
   onGroupSelected?: () => void;
   /**
@@ -133,6 +141,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   selectedGroupId,
   selectedGroupPane,
   selectedGroupMemberFilter,
+  selectedGroupSection,
   onGroupSelected,
   isActive = true,
   scrollRootRef,
@@ -190,6 +199,8 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     groupId: string;
     pane: GroupDetailTab;
     memberFilter?: MemberFilter;
+    /** A fresh object per navigation, so the rung can tell a second arrival from a re-render. */
+    sectionArrival?: InsightsSectionArrival;
   } | null>(null);
   const nav = useViewStack<GroupsRung>({
     rootLabel: 'Groups',
@@ -325,7 +336,15 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     nav.reset();
     setPanePush(
       selectedGroupPane
-        ? { groupId: target.id, pane: selectedGroupPane, memberFilter: selectedGroupMemberFilter }
+        ? {
+            groupId: target.id,
+            pane: selectedGroupPane,
+            memberFilter: selectedGroupMemberFilter,
+            sectionArrival:
+              selectedGroupPane === 'insights' && selectedGroupSection
+                ? { section: selectedGroupSection }
+                : undefined,
+          }
         : null,
     );
     pushView({ kind: 'group', group: target });
@@ -333,7 +352,14 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     // Re-running only on id/groups/loading avoids churn from `nav`'s unstable
     // identity while still reacting when a load completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedGroupId, selectedGroupPane, selectedGroupMemberFilter, groups, loading]);
+  }, [
+    selectedGroupId,
+    selectedGroupPane,
+    selectedGroupMemberFilter,
+    selectedGroupSection,
+    groups,
+    loading,
+  ]);
 
   // The ticked groups are already in the selection basket, which is what the
   // Selected Groups export reads — every tick, including any the filter hides.
@@ -554,6 +580,9 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
               initialPane={panePush?.groupId === detailGroup.id ? panePush.pane : undefined}
               initialMemberFilter={
                 panePush?.groupId === detailGroup.id ? panePush.memberFilter : undefined
+              }
+              sectionArrival={
+                panePush?.groupId === detailGroup.id ? panePush.sectionArrival : undefined
               }
               isActive={isActive}
               onExportGroup={onExportGroup}

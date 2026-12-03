@@ -24,7 +24,15 @@ describe('launchpadReducer', () => {
     });
 
     it('requests focus in the field when opened from the keyboard', () => {
-      expect(run({ type: 'open', focusSearch: true }).focusToken).toBe(1);
+      const state = run({ type: 'open', focusSearch: true });
+      expect(state.focusToken).toBe(1);
+      expect(state.focusTarget).toBe('search');
+    });
+
+    it('requests focus on the section on screen when opened with Down', () => {
+      const state = run({ type: 'open', focusSearch: false, focusSection: true });
+      expect(state.focusToken).toBe(1);
+      expect(state.focusTarget).toBe('section');
     });
 
     it('is a no-op on an already-open menu when no focus is asked for', () => {

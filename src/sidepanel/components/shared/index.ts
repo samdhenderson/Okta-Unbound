@@ -78,6 +78,7 @@ export type { SpinnerSize } from './LoadingSpinner';
 export type { SkeletonVariant, SkeletonSize } from './Skeleton';
 export type {
   ListRowDensity,
+  ListRowFrame,
   ListRowState,
   ListRowTone,
   ListRowAs,

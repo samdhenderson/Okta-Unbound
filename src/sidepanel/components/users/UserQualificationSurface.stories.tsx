@@ -105,3 +105,28 @@ export const PendingMemberships: Story = {
     await expect(canvas.queryByText('Qualifies')).not.toBeInTheDocument();
   },
 };
+
+/**
+ * A group forwarded from Home without its type: the section is titled with the
+ * group while its type is read, and no verdict is shown until it is.
+ */
+export const ReadingTheGroup: Story = {
+  args: { check: { kind: 'pending', reason: 'group', groupName: 'Engineering' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Check group: Engineering')).toBeInTheDocument();
+    await expect(canvas.getByText(/Reading the group from Okta/)).toBeInTheDocument();
+  },
+};
+
+/** The forwarded group's type could not be read: the reason is stated, never a verdict. */
+export const GroupTypeUnreported: Story = {
+  args: {
+    check: { kind: 'unavailable', reason: 'group-type-unreported', groupName: 'Engineering' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Check group: Engineering')).toBeInTheDocument();
+    await expect(canvas.getByText(/did not report the group’s type/)).toBeInTheDocument();
+  },
+};

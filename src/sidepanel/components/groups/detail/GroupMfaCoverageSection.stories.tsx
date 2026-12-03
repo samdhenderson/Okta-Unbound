@@ -57,7 +57,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "The gated, opt-in MFA-coverage scan for the group's Insights tab. It never auto-runs: it costs one API call per member, and above `MFA_AUTO_THRESHOLD` (500) members a confirmation `Modal` stands between the trigger and the scan.\n\n" +
+          "The gated, opt-in MFA-coverage scan for the group's Insights tab. It never auto-runs: it costs one API call per member, and above `MFA_AUTO_THRESHOLD` (500) members a confirmation `Modal` stands between the trigger and the scan. A link that lands on the section (Home's MFA coverage row) stops at the same confirm, whatever the group's size.\n\n" +
           'Every figure is over the members the scan actually reached, not the roster — a partial scan says so on the card rather than reporting an unreached member as uncovered.',
       },
     },

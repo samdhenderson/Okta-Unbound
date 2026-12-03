@@ -4,7 +4,10 @@ Status: Accepted — 2026-10-02. Amended the same day: the welcome screen is
 removed, so the greeting plays on the first open, and the ⌘K command replays
 the whole welcome. Amended 2026-10-02 again: the licence covers **the first-run
 show** — the panel top's mark intro, then the greeting — as one piece (see
-[Amendment: the first-run show](#amendment-2026-10-02-the-first-run-show)).
+[Amendment: the first-run show](#amendment-2026-10-02-the-first-run-show)). Amended
+2026-11-28: Home's greeting and orb are retired, and the licence covers the panel
+top's intro alone (see
+[Amendment: Home retires the greeting](#amendment-2026-11-28-home-retires-the-greeting)).
 
 ## Context
 
@@ -41,6 +44,13 @@ rule.
 never again unless the reader asks for it.
 
 ## Decision
+
+> **Amended 2026-11-28.** Home no longer shows a greeting or an orb: Home is a
+> search, a list of tasks by kind and one sentence, and nothing on it is
+> decorative motion. The licence below now covers one thing, the panel top's
+> first-run intro, under the same five conditions. The greeting's own terms —
+> the typed show, the orb, `--dur-presence` — are retired with it. See the
+> [amendment](#amendment-2026-11-28-home-retires-the-greeting).
 
 **The concierge's first-run greeting is the single place decorative motion is
 allowed.** Its licence is narrow:
@@ -129,3 +139,42 @@ sections now fan out of the Menu button across the chrome bar and gather back in
 it; the reveal brings in the Okta context, the path line and Refresh. Nothing else in
 the licence changes: once, skippable, silent to assistive tech, off under reduced
 motion, replayable only on request, and the launchpad stays shut until it is done.
+
+## Amendment (2026-11-28): Home retires the greeting
+
+Home was rebuilt as a search, Spine (the panel's tasks by kind, with the Okta tab's
+user or group offered as Home's subject) and one sentence stating what every task
+does. The concierge — the typed greeting, the orb, the page line and its three
+cards — is retired, and with it every part of this licence that was Home's.
+
+**What the licence covers now: the panel top's first-run intro, and nothing else.**
+The intro still plays on the first open — the sections fan out of the Menu button
+across the chrome bar, gather back into it, the ring rolls, and the Okta context,
+path line and Refresh are revealed — and keeps every term it had:
+
+- **Once.** One persisted flag records that the show has played. It is the key the
+  greeting used to write, kept so a reader who has seen the show is not shown it
+  again, and it is now written when the intro reaches rest — played through,
+  skipped, or at rest from the start under reduced motion. A panel closed mid-intro
+  plays it again next time.
+- **Skippable.** Escape, or a tap on the chrome, finishes it; the tap does nothing
+  else. The launchpad stays shut until it is done.
+- **Silent to assistive tech.** The intro's strip is `aria-hidden` and `inert`.
+- **Off under reduced motion**, `[data-motion='off']` and with no stylesheet.
+- **Replayable only on request.** "Replay the welcome" plays the intro again and
+  reopens Home's invitation to the user guide, which is the one part of the old
+  welcome that remains: a strip above Home's tasks, under its own flag, until the
+  reader opens the guide or dismisses it. It does not move.
+
+**Nothing on Home is decorative motion any more.** Spine moves only by the shared
+colour transition (`--dur-instant`); its chip appears without motion and takes no
+layout space. The Ask card, which Home now opens only from a task row, keeps the
+primitives `docs/motion.md` files under Home's — word-rise, pop, draw, unfurl,
+caret, scan and the fly — each of which answers something the reader just did, so
+each is held to the ordinary rule, not to this licence.
+
+Retired with the greeting: `useTypewriter`, its character clock (so `useFly` is the
+one JavaScript-driven motion beside `useCountUp`'s frame clock), the `assemble` and
+`orb-*` keyframes and classes, and the `--dur-presence`, `--stagger-char` and
+`--stagger-card` tokens. A second decorative piece anywhere in the panel still
+needs a record of its own.

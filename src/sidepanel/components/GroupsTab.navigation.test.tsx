@@ -9,13 +9,15 @@
  * Message passing is chrome-based (not fetch), so MSW does not apply — the chrome
  * messaging surface is mocked exactly as `GroupsTab.test.tsx` does.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { render as rtlRender, screen, act, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import GroupsTab from './GroupsTab';
 import { ProgressProvider } from '../contexts/ProgressContext';
 import { withAddressBar } from '../../test/harness/addressBar';
+import { setEntry } from '../cache/entityCache';
+import { cacheKeys } from '../cache/keys';
 
 // The way back up is the panel's address bar, fed by what the tab's header
 // publishes — so every render carries the real one.
@@ -526,5 +528,151 @@ describe('GroupsTab sub-navigation', () => {
     );
 
     expect(detail.getByRole('button', { name: 'Load members' })).toBeInTheDocument();
+  });
+});
+
+/*
+  Home's "MFA coverage" row lands on the feature: the Insights pane, its MFA
+  coverage section open, the roster loaded where the rung loads it anyway, and
+  the scan's own confirm showing — never the scan itself.
+*/
+describe('GroupsTab arrival at Insights › MFA coverage', () => {
+  /** A raw Okta user, as the group-members walk returns it. */
+  const rawUser = (id: string) => ({
+    id,
+    status: 'ACTIVE',
+    profile: {
+      login: `${id}@example.com`,
+      email: `${id}@example.com`,
+      firstName: 'A',
+      lastName: id,
+    },
+  });
+
+  const isMembersWalk = (msg: any) => /^\/api\/v1\/groups\/g1\/users\?/.test(msg.endpoint ?? '');
+  const isFactorsRead = (msg: any) => /\/factors$/.test(msg.endpoint ?? '');
+  const sent = (match: (msg: any) => boolean) =>
+    runtimeSendMessage.mock.calls.filter(([msg]) => match(msg)).length;
+
+  beforeEach(() => {
+    runtimeSendMessage.mockImplementation(async (msg: any) => {
+      if (isMembersWalk(msg)) {
+        return { success: true, data: [rawUser('00uFAKE1'), rawUser('00uFAKE2')] };
+      }
+      return { success: true, data: [] };
+    });
+  });
+
+  /** The arrival as App hands it over. */
+  const arrive = (extra: Record<string, any> = {}) => (
+    <GroupsTab
+      targetTabId={1}
+      oktaOrigin={ORIGIN}
+      selectedGroupId="g1"
+      selectedGroupPane="insights"
+      selectedGroupSection="mfa-coverage"
+      {...extra}
+    />
+  );
+
+  const mfaToggle = () =>
+    within(screen.getByTestId('group-detail-view')).getByRole('button', { name: 'MFA coverage' });
+
+  it('opens the section, loads the roster within the cap, and shows the confirm without scanning', async () => {
+    // jsdom has no layout, so there is nothing to spy on; stand one in for this case.
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    onTestFinished(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+    seedCache([cachedGroup({ memberCount: 2 })]);
+    render(arrive({ onGroupSelected: vi.fn() }));
+    await act(async () => {});
+
+    const detail = within(await screen.findByTestId('group-detail-view'));
+    expect(detail.getByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(mfaToggle()).toHaveAttribute('aria-expanded', 'true'));
+    expect(scrollIntoView).toHaveBeenCalled();
+
+    // The confirm is up and names what the scan reads; nothing has been scanned.
+    const dialog = await screen.findByRole('dialog', { name: 'Run MFA scan?' });
+    expect(dialog).toHaveTextContent('Reads the enrolled MFA factors');
+    expect(sent(isMembersWalk)).toBeGreaterThan(0);
+    expect(sent(isFactorsRead)).toBe(0);
+  });
+
+  it('does not walk a roster over the cap — it lands on the Load members button', async () => {
+    seedCache([cachedGroup({ memberCount: 5000 })]);
+    render(arrive());
+    await act(async () => {});
+
+    await waitFor(() => expect(mfaToggle()).toHaveAttribute('aria-expanded', 'true'));
+    const detail = within(screen.getByTestId('group-detail-view'));
+    expect(detail.getByRole('button', { name: 'Load members' })).toBeEnabled();
+    expect(screen.queryByRole('dialog', { name: 'Run MFA scan?' })).not.toBeInTheDocument();
+    expect(sent(isMembersWalk)).toBe(0);
+  });
+
+  it('shows a finished scan as it is, with no confirm', async () => {
+    setEntry(
+      cacheKeys.mfaScan('g1'),
+      new Map([
+        [
+          '00uFAKE1',
+          { userId: '00uFAKE1', factors: [], enrolled: false, factorCount: 0, factorLabels: [] },
+        ],
+        [
+          '00uFAKE2',
+          { userId: '00uFAKE2', factors: [], enrolled: false, factorCount: 0, factorLabels: [] },
+        ],
+      ]),
+    );
+    seedCache([cachedGroup({ memberCount: 2 })]);
+    render(arrive());
+    await act(async () => {});
+
+    await waitFor(() => expect(mfaToggle()).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('group-detail-view')).getByText('Scanned 2 of 2 members.'),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Run MFA scan?' })).not.toBeInTheDocument();
+  });
+
+  it('is spent once, and a second navigation lands again', async () => {
+    const uev = userEvent.setup();
+    seedCache([cachedGroup({ memberCount: 2 })]);
+    const { rerender } = render(arrive());
+    await act(async () => {});
+
+    // Dismissed: the arrival does not re-arm on its own.
+    await uev.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+    );
+    rerender(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
+    await act(async () => {});
+    expect(screen.queryByRole('dialog', { name: 'Run MFA scan?' })).not.toBeInTheDocument();
+
+    // Closed by the reader, then the same destination followed again.
+    await uev.click(mfaToggle());
+    expect(mfaToggle()).toHaveAttribute('aria-expanded', 'false');
+    rerender(arrive());
+    await act(async () => {});
+
+    await waitFor(() => expect(mfaToggle()).toHaveAttribute('aria-expanded', 'true'));
+    expect(await screen.findByRole('dialog', { name: 'Run MFA scan?' })).toBeInTheDocument();
+    expect(sent(isFactorsRead)).toBe(0);
+  });
+
+  it('waits while the tab is hidden', async () => {
+    seedCache([cachedGroup({ memberCount: 2 })]);
+    const { rerender } = render(arrive({ isActive: false }));
+    await act(async () => {});
+    expect(screen.queryByRole('dialog', { name: 'Run MFA scan?' })).not.toBeInTheDocument();
+    expect(sent(isMembersWalk)).toBe(0);
+
+    rerender(arrive({ isActive: true }));
+    expect(await screen.findByRole('dialog', { name: 'Run MFA scan?' })).toBeInTheDocument();
   });
 });

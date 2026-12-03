@@ -19,7 +19,7 @@ describe('useLaunchpad timers', () => {
     fireEvent.pointerOver(mark);
     act(() => vi.advanceTimersByTime(LAUNCHPAD_LEAVE_GRACE_MS * 4));
     expect(mark).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu', { name: 'Menu' })).not.toBeInTheDocument();
   });
 
   it('does not open on click while disabled', () => {
@@ -106,12 +106,22 @@ describe('useLaunchpad state', () => {
 /** A minimal host wiring the hook's refs to real elements. */
 const Host: React.FC = () => {
   // Destructured: a ref read off a bag makes the whole bag a ref to the compiler.
-  const { attachMark, attachMenu, attachInput, isOpen, markHandlers, close } = useLaunchpad();
+  const { attachMark, attachMenu, attachSpine, attachInput, isOpen, markHandlers, close } =
+    useLaunchpad();
   return (
     <div>
       <button type="button" ref={attachMark} aria-expanded={isOpen} {...markHandlers}>
         Mark
       </button>
+      {/* The spine is always mounted; the section on screen is the current one. */}
+      <div ref={attachSpine} role="menu" aria-label="Go to">
+        <button type="button" role="menuitem" tabIndex={-1}>
+          Home
+        </button>
+        <button type="button" role="menuitem" tabIndex={-1} aria-current="page" onClick={close}>
+          Groups
+        </button>
+      </div>
       {isOpen && (
         <div ref={attachMenu} role="menu" aria-label="Menu">
           <input type="search" aria-label="Search Okta" ref={attachInput} />
@@ -143,6 +153,33 @@ describe('useLaunchpad focus', () => {
     expect(screen.getByRole('searchbox', { name: 'Search Okta' })).not.toHaveFocus();
   });
 
+  it('opens from Down on the mark with focus on the section on screen', () => {
+    render(<Host />);
+    const mark = screen.getByRole('button', { name: 'Mark' });
+    mark.focus();
+    act(() => {
+      mark.dispatchEvent(
+        new globalThis.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+      );
+    });
+    expect(mark).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('menuitem', { name: 'Groups' })).toHaveFocus();
+  });
+
+  it('hands focus back to the mark when it closes with focus in the spine', () => {
+    render(<Host />);
+    const mark = screen.getByRole('button', { name: 'Mark' });
+    mark.focus();
+    act(() => {
+      mark.dispatchEvent(
+        new globalThis.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+      );
+    });
+    act(() => screen.getByRole('menuitem', { name: 'Groups' }).click());
+    expect(mark).toHaveAttribute('aria-expanded', 'false');
+    expect(mark).toHaveFocus();
+  });
+
   it('hands focus back to the mark when it closes with focus inside', () => {
     render(<Host />);
     const mark = screen.getByRole('button', { name: 'Mark' });
@@ -151,7 +188,7 @@ describe('useLaunchpad focus', () => {
       mark.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
     });
     act(() => screen.getByRole('menuitem', { name: 'Close' }).click());
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu', { name: 'Menu' })).not.toBeInTheDocument();
     expect(mark).toHaveFocus();
   });
 });

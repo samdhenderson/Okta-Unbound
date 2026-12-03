@@ -90,13 +90,10 @@ async function renderShell({ enabled = true }: { enabled?: boolean } = {}) {
           targetTabId={1}
           oktaOrigin={ORIGIN}
           firstRun={{
-            greeting: 'played',
             invite: 'answered',
-            markPlayed: vi.fn(),
             dismissInvite: vi.fn(),
             openGuide: vi.fn(),
             browseGuide: vi.fn(),
-            replay: vi.fn(),
           }}
         />
         <ClosedLaunchpadSearch />

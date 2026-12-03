@@ -3,7 +3,7 @@
  * @description The chrome control that reports what is in the selection
  * basket and opens the surface that manages it.
  *
- * Lives in the panel top's selection slot, immediately left of Refresh. At
+ * Lives in the panel top's second row, immediately left of Refresh. At
  * rest it is a single glyph and a total — constant width, nothing that could
  * overflow — so the verb under the pointer never changes identity. Hovering
  * or focusing it discloses the per-kind breakdown, but that disclosure is
@@ -142,6 +142,9 @@ const SelectionSummaryButton: React.FC<SelectionSummaryButtonProps> = ({
         // own doc on when `ariaLabel` earns its keep).
         ariaLabel={sentence}
         title={sentence}
+        // 32px, one step under `sm`: the panel top's second row, where it sits the
+        // Okta pill's height beside Refresh.
+        className="min-h-8!"
       >
         {total.toLocaleString()}
       </Button>

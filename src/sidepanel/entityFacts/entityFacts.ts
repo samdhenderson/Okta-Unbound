@@ -1,8 +1,7 @@
 /**
  * @module sidepanel/entityFacts/entityFacts
- * @description What Home can state about one entity — a pin on the Pinned
- * card, the page the concierge greets — and the single read that establishes
- * it.
+ * @description What Home can state about one entity — the group pulled in as
+ * Home's subject — and the single read that establishes it.
  *
  * **One request, of the entity itself.** A group is read with `expand=stats`
  * for its exact member count; a user, an app and a rule are read by id.

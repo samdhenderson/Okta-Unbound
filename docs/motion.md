@@ -41,18 +41,15 @@ not legacy debt.
 | `--dur-travel`  | 320ms | panel-crossing — drawer, view push/pop                       |
 | `--dur-tell`    | 500ms | deliberately noticeable — count-up, success flash, progress  |
 
-Eight more durations sit outside the arrival scale, each for a stated reason:
+Five more durations sit outside the arrival scale, each for a stated reason:
 
-| Token                  | Value  | What it is                                                                                                                        |
-| ---------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `--stagger-char`       | 17ms   | one typed character of a sentence (the greeting's second line)                                                                    |
-| `--stagger-word`       | 40ms   | one typed character of a headline; the step between risen words                                                                   |
-| `--stagger-card`       | 130ms  | the step between cards in an assembling stack                                                                                     |
-| `--stagger-menu-lead`  | 30ms   | the launchpad surface's head start over its first item                                                                            |
-| `--stagger-menu`       | 16ms   | the step between launchpad items                                                                                                  |
-| `--stagger-intro-lead` | 120ms  | the first-run intro strip's head start over its first glyph                                                                       |
-| `--stagger-reveal`     | 90ms   | the step between the intro's revealed bands — Okta context, path line, Refresh, facts                                             |
-| `--dur-presence`       | 2400ms | one period of the concierge orb's loop — only there ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)) |
+| Token                  | Value | What it is                                                                            |
+| ---------------------- | ----- | ------------------------------------------------------------------------------------- |
+| `--stagger-word`       | 40ms  | the step between risen words                                                          |
+| `--stagger-menu-lead`  | 90ms  | the launchpad surface's head start over its column's first block                      |
+| `--stagger-menu`       | 38ms  | the step between the launchpad column's blocks                                        |
+| `--stagger-intro-lead` | 120ms | the first-run intro strip's head start over its first glyph                           |
+| `--stagger-reveal`     | 90ms  | the step between the intro's revealed bands — Okta context, path line, Refresh, facts |
 
 A stagger is a **step**, not a duration: the call site sets `--i` on each item and
 the delay is `--i × step`. Every staggered class zeroes its delay under reduced
@@ -69,6 +66,22 @@ per-kind strip) zeroes its chips' pop-in stagger and gather hold in both blocks.
 | `--ease-exit`     | `cubic-bezier(0.3, 0, 1, 1)`     | leaving — always one step faster than entrance        |
 | `--ease-affirm`   | `cubic-bezier(0.2, 1.3, 0.4, 1)` | **confirmation only** — the one curve that overshoots |
 | `--ease-press`    | `cubic-bezier(0.2, 0, 0.1, 1)`   | the depress — front-loaded, no overshoot              |
+
+### Springs
+
+Three duration–easing pairs are springs, sampled into a CSS `linear()` list, because
+the launchpad's spine has to feel thrown rather than tweened. Each pair is used
+together and only on the launchpad:
+
+| Pair                                       | Spring (response / bounce) | Duration | Use for                                     |
+| ------------------------------------------ | -------------------------- | -------- | ------------------------------------------- |
+| `--dur-spine-open` / `--ease-spine-open`   | 0.46 / 0.16                | 680ms    | the Menu button growing down into the spine |
+| `--dur-spine-close` / `--ease-spine-close` | 0.26 / 0                   | 430ms    | the spine folding back into the button      |
+| `--dur-spine-reach` / `--ease-spine-reach` | 0.32 / 0.08                | 390ms    | the surface reaching left out of the button |
+
+The duration is where the sampled curve settles inside 0.1% of rest, so a pair is
+the whole spring: never put a spine easing on another duration. Only the opening
+spring overshoots, and only by under 1%; the close is critically damped.
 
 ## Arrival and response
 
@@ -101,8 +114,7 @@ not get to borrow its permission.
 
 1. **Motion explains causality, never decorates.** If an animation isn't telling
    the user something happened, it shouldn't exist. There is exactly one named
-   exception — the first-run show (the panel top's intro, then the
-   concierge's greeting), once, skippable
+   exception — the first-run show (the panel top's intro), once, skippable
    ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)).
 2. **Distance sets duration, not importance.** A small chevron rotation is quick
    regardless of how much you care about it; a panel crossing the whole width of
@@ -139,66 +151,71 @@ keeps its element a stacking context and traps the sticky bands inside it. The f
 account, and how to check a new rung-level animation for the same trap, is in
 [motion-recipes.md](./motion-recipes.md#the-sticky-stack).
 
-### Home's primitives
+### Home's primitive
 
-Added for the Home tab's concierge, Ask and Pinned. Every one-shot fills
-`backwards`: it ends at the element's resting values, so a forwards fill would
-only buy the stacking-context trap, and the backwards half is what keeps a
-staggered item hidden through its delay.
+Added for Pinned. (Home's greeting and its orb were retired on 2026-11-28 with
+their `assemble` and `orb-*` primitives, `--dur-presence`, `--stagger-char` and
+`--stagger-card`; the Ask card was retired on 2026-12-02 with its word rise,
+draw, unfurl, caret, scan and grow-from primitives. Spine, Home's task list,
+moves only by the shared colour transition.) It fills `backwards`: it ends at
+the element's resting values, so a forwards fill would only buy the
+stacking-context trap.
 
-| Primitive | Class                                     | Duration / easing                  | Use for                                                         |
-| --------- | ----------------------------------------- | ---------------------------------- | --------------------------------------------------------------- |
-| Word rise | `.word-rise` + `--i`                      | `--dur-tell` / `--ease-entrance`   | a sentence re-forming, an answer headline, a name being written |
-| Assemble  | `.assemble` + `--i`                       | `--dur-tell` / `--ease-entrance`   | page bands and greeting cards arriving as a set                 |
-| Pop       | `animate-pop`                             | `--dur-tell` / `--ease-affirm`     | a slot filling, an avatar or badge landing — confirmation only  |
-| Draw      | `animate-draw` + `origin-left`            | `--dur-travel` / `--ease-standard` | a connector between two nodes of a path                         |
-| Unfurl    | `.unfurl` + `data-open`                   | `--dur-travel` / `--ease-affirm`   | a label opening sideways — the active verb, the selected pin    |
-| Caret     | `animate-caret`                           | `2 × --dur-tell`, stepped, looping | the typing caret                                                |
-| Scan      | `animate-scan` + `.motion-exempt`         | `2 × --dur-tell`, looping          | a running question's progress track — live state, so exempt     |
-| Orb       | `animate-orb-breathe`, `animate-orb-halo` | `--dur-presence`, looping          | the concierge orb, and nowhere else (ADR-0012)                  |
-| Grow from | `useGrowFrom(panel, opener, open)`        | `--dur-move` / `--ease-entrance`   | an Ask slot's matches growing out of its field — opening only   |
+| Primitive | Class         | Duration / easing              | Use for                                        |
+| --------- | ------------- | ------------------------------ | ---------------------------------------------- |
+| Pop       | `animate-pop` | `--dur-tell` / `--ease-affirm` | an avatar or badge landing — confirmation only |
 
-### The launchpad's primitive
+### The launchpad
 
-| Primitive    | Class                                | Duration / easing                | Use for                                                |
-| ------------ | ------------------------------------ | -------------------------------- | ------------------------------------------------------ |
-| Drop in      | `.drop-in`                           | `--dur-move` / `--ease-entrance` | the launchpad's surface dropping 4px in                |
-| Menu cascade | `.menu-cascade` + `--i`              | `--dur-move` / `--ease-entrance` | its items, 6px, `lead + --i × --stagger-menu`          |
-| Drop out     | `drop-out` on `[data-state=closing]` | `--dur-quick` / `--ease-exit`    | closing: the surface rises 4px out, its items fade too |
+The Menu button and the launchpad are one shape (`panelTop/LaunchpadSpine`,
+`panelTop/Launchpad`). Opening, the button grows down into the spine, the surface
+reaches left out of it and drops, and the column's blocks cascade in; closing runs
+it all back into the button.
 
-One `drop-in` keyframe serves both entrances; the distance is `--drop-from`, which
-`.menu-cascade` sets to `-6px`. It fills `backwards`, like Home's primitives.
+| Motion       | How                                                                   | Duration / easing                                                      | Use for                                                                     |
+| ------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Spine grow   | `.launchpad-spine[data-open]` `height` transition                     | `--dur-spine-open` / `--ease-spine-open`                               | the button growing into the section list                                    |
+| Spine fold   | `.launchpad-spine` `height` transition                                | `--dur-spine-close` / `--ease-spine-close`                             | the list folding back into the button                                       |
+| Section pop  | `data-pop="in"\|"out"` on each `.spine-item`, set by `useSpineReveal` | `--dur-travel` / `--ease-affirm` in, `--dur-quick` / `--ease-exit` out | glyph scales and rises in, label a beat behind, stroke draws (`--dur-tell`) |
+| Puck         | `.spine-puck` `transform` transition on `--puck-i`                    | `--dur-move` / `--ease-affirm`                                         | response — follows the pointer or focus                                     |
+| Surface      | `spine-surface-reach` then `spine-surface-drop` (`clip-path`)         | `--dur-spine-reach` / `--ease-spine-reach`, then `--dur-spine-open`    | the surface growing out of the button, left then down                       |
+| Fold away    | `spine-surface-retract` then `spine-surface-lift`                     | `--dur-move` / `--ease-exit`, then `--dur-spine-close`                 | closing: the reverse                                                        |
+| Menu cascade | `.menu-cascade` + `--i`                                               | `--dur-travel` / `--ease-entrance`                                     | the column's blocks, 8px, `lead + --i × --stagger-menu`                     |
+| Drop out     | `drop-out` on `[data-state=closing] .menu-cascade`                    | `--dur-quick` / `--ease-exit`                                          | closing: the blocks fade out with no stagger                                |
+| Dim          | `animate-overlay-in` / `-out` on `.launchpad-dim`                     | the overlay tokens                                                     | the page behind dims while the menu is open                                 |
 
-`drop-out` is its mirror, a step faster. `useExitPresence` (beside `Launchpad`)
-keeps the surface mounted with `data-state="closing"` and `inert` until the
-surface's own `animationend`, with a fallback timer of `--dur-quick` plus
-`--dur-instant` read through `theme/motion`. The items take the same keyframe with
-no stagger, because an exit never waits out a cascade. It fills `forwards`, so the
-frame between `animationend` and the unmount stays gone. Reduced motion,
-`[data-motion='off']` and a missing stylesheet unmount at once. Each open bumps a
-generation the surface is keyed on, so the entrance replays on every open, even
-one that interrupts a close.
+**The pops follow the edge, not a clock.** `useSpineReveal` reads the spine's
+animated height each frame and sets a section's `data-pop` once the growing edge
+has passed its slot (or, closing, once the shrinking edge reaches it, lowest
+first). It writes the attribute on the DOM rather than through state, so a frame
+costs no render. The loop runs only while the spine is moving, inside a budget
+read from the open or close duration through `theme/motion`, and the closed
+spine clears every `data-pop` on the height's `transitionend`. Reduced motion,
+`[data-motion='off']` and a missing stylesheet snap every section to its end
+state with no loop.
 
-**Go to's tiles** (`panelTop/LaunchpadGoTo`) add four motions on top of the cascade:
+The stroke draw needs `pathLength="1"` on every glyph stroke, which the spine sets
+on its own glyphs rather than on the shared `Icon`.
 
-| Motion    | How                                           | Duration / easing                | Licence                                   |
-| --------- | --------------------------------------------- | -------------------------------- | ----------------------------------------- |
-| Draw      | `goto-draw` on each glyph stroke, `--i` delay | `--dur-tell` / `--ease-standard` | arrival — the menu the reader just opened |
-| Pop       | `goto-pop` on each glyph svg, `--i` delay     | `--dur-move` / `--ease-affirm`   | arrival — scale 0.8 → 1.12 → 1, per open  |
-| Glide     | `.goto-highlight` `transform` transition      | `--dur-move` / `--ease-affirm`   | response — follows the pointer or focus   |
-| Edge glow | `--glow-x`/`--glow-y` on each tile            | none; it tracks the pointer      | response — exists only while pointing     |
+`useExitPresence` (beside `Launchpad`) keeps the surface mounted with
+`data-state="closing"` and `inert` until **`spine-surface-lift`** ends on the
+surface — any other `animationend` bubbling up (a block's `drop-out`, the
+sideways retract) does not release it — with a fallback timer of
+`--dur-spine-close` plus `--dur-instant` read through `theme/motion`. Each open
+bumps a generation the surface is keyed on, so the entrance replays on every
+open, even one that interrupts a close.
 
-The draw needs `pathLength="1"` on every stroke, which `LaunchpadGoTo` sets on its
-own glyphs rather than on the shared `Icon`. The pop animates the independent
-`scale` property, so it composes with the lit lift's `transform` instead of
-fighting it. Both delays are zeroed in both reduced-motion blocks, like
-`.menu-cascade`'s. Both replay on every open, because the menu remounts per open.
-The highlight's first placement does not slide: the transition switches on
-(`data-placed`) only after it has landed.
+**Reduced motion crossfades.** Under `prefers-reduced-motion` the surface, the dim
+and the open spine's items fade (`launchpad-fade`) instead of growing, and the
+spine's height jumps. This is the one place the blanket 1ms rule is overridden
+with an `!important` animation rather than left to shorten one: the menu still
+needs to say it arrived. `[data-motion='off']` (Storybook) snaps instead, so
+stories stay deterministic. Every launchpad stagger and the label's lag are
+zeroed in both blocks.
 
 ### The first-run intro
 
-The panel top's half of the first-run show
+The first-run show — since Home's greeting was retired, all of it
 ([ADR-0012](adr/0012-the-concierge-greeting-is-the-one-decorative-motion.md)).
 [`usePanelTopIntro`](../src/sidepanel/components/panelTop/usePanelTopIntro.ts)
 runs only the phase clock — `pre → spread → gather → absorb → reveal → done`
@@ -217,19 +234,14 @@ resting states snap, so an intro that does not play, or is skipped, shows the
 chrome at once. Both stagger delays are zeroed in the two reduced-motion
 blocks. The hook's no-motion paths — reduced motion, `[data-motion='off']`, no
 stylesheet — land on `done` in the same render; Escape or a tap on the chrome
-finishes it. The concierge greeting is held until it ends.
+finishes it. The show is recorded as played (`useFirstRun`) once the intro is at
+`done` — played through, skipped, or at rest from the start under reduced motion.
 
-`.unfurl` is `.disclose` turned sideways: it transitions `max-width` (capped by
-`--unfurl-max`, default 140px) so a row re-flows instead of jumping.
-
-Two pieces of JavaScript drive motion the CSS cannot, and both read their timing
+One piece of JavaScript drives motion the CSS cannot, and it reads its timing
 from the scale through [`sidepanel/theme/motion`](../src/sidepanel/theme/motion.ts)
-rather than writing it down:
+rather than writing it down (the greeting's character clock, `useTypewriter`, was
+retired with the greeting):
 
-- **[`useTypewriter`](../src/sidepanel/hooks/useTypewriter.ts)** — a character
-  clock for the first-run greeting only. The caller renders the full string in an
-  `sr-only` span and the typed slice `aria-hidden`, so a screen reader hears the
-  sentence once. `skip()` is wired to Escape and a tap.
 - **[`useFly`](../src/sidepanel/hooks/useFly.ts)** — a Web Animations API flight
   of a cloned, `aria-hidden` ghost portalled to `body`, so no transform ever lands
   between sticky bands. It is skipped, and the destination simply pops, under
@@ -248,7 +260,7 @@ Two related, non-`animate-*` primitives in `@layer components`:
   row components stay untouched. `Skeleton`'s repeated placeholder blocks use it.
   It fills **`backwards`**, unlike `animate-rise-in`: a child that stayed a stacking
   context after arriving would trap any overlay it holds under the children after
-  it — Home's Ask picker painted under Pinned until this changed.
+  it — a picker on Home painted under Pinned until this changed.
 
   Pair it with [`useStaggerReveal`](../src/sidepanel/hooks/useStaggerReveal.ts) on any
   real list: the bare CSS delays only the first eight children, so a tall viewport
@@ -365,8 +377,8 @@ A blanket rule in `@layer components`, with an opt-in exemption:
   override in both blocks — see
   [motion-recipes.md](./motion-recipes.md#four-things-to-know-before-adding-another-one).
 - **The block leaves `animation-delay` alone**, so a staggered cascade would still
-  wait out its steps before popping in. `.word-rise` and `.assemble` zero their own
-  delay in both blocks, as do `.basket-strip`'s chips (a `transition-delay`); `.rise-in-stagger`'s eight-step cap keeps its worst case
+  wait out its steps before popping in. `.menu-cascade` and the launchpad's tiles zero
+  their own delay in both blocks, as do `.basket-strip`'s chips (a `transition-delay`); `.rise-in-stagger`'s eight-step cap keeps its worst case
   short enough that it does not.
 - **The block is duplicated verbatim under `[data-motion='off'] *…`**, not combined
   with the media query: CSS cannot `OR` a media feature with an attribute selector in

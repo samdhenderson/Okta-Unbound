@@ -124,7 +124,7 @@ describe('App context engine', () => {
 
     // The panel top's offer naming the group is the proof the probe landed and reached
     // the chrome — the same detection the feature tabs' target tab comes from.
-    // Queried by the offer's own region: Home's Ask card names the page's group too.
+    // Queried by the offer's own region, so no other surface naming the group can pass it.
     expect(await screen.findByRole('group', { name: 'Okta tab offer' })).toHaveTextContent(
       'Engineering',
     );

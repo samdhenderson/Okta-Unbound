@@ -3,11 +3,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import PanelTop from './PanelTop';
 import ConnectionBanner from './ConnectionBanner';
-import MenuTrigger from './MenuTrigger';
 import { useHandoffOffer } from './useHandoffOffer';
 import { usePanelTopIntro } from './usePanelTopIntro';
-import { resolvePanelTopMark } from './usePanelTopMark';
-import { Button } from '../shared';
+import { Button, SelectionSummaryButton } from '../shared';
 import { OktaIntentProvider, usePointingAtOkta } from '../../contexts/OktaIntentContext';
 import { FAKE_GROUP, FAKE_OFFER } from './storyFixtures';
 import { StoryContext, StoryTrigger } from './StoryPlaceholders';
@@ -15,7 +13,7 @@ import { StoryContext, StoryTrigger } from './StoryPlaceholders';
 const back = { label: 'Amara Okonkwo', onBack: fn() };
 const offer = { name: FAKE_OFFER.name, onShowHere: fn(), onDismiss: fn() };
 
-/** The panel's top chrome: the chrome bar over the path line, 84px on one white surface. */
+/** The panel's top chrome: the chrome bar over the path line, 96px on one white surface. */
 const meta = {
   title: 'Sidepanel/PanelTop/PanelTop',
   component: PanelTop,
@@ -25,9 +23,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'Two lines, two subjects. The **chrome bar** holds the Menu button, the live Okta ' +
-          'tab (the blue Okta context, with its offer), Selection and Refresh. The **path ' +
-          'line** holds Back, the path to what the panel is browsing, and its id.\n\n' +
+          'Two rows, two subjects, 96px in all. **Row one** is the path field — Back, the ' +
+          'path to what the panel is browsing, and its id — with the Menu button at the far ' +
+          'right. **Row two** is the live Okta tab (the blue Okta context, with its offer), ' +
+          'then Selection and Refresh, all one height.\n\n' +
           'Layout only — every live piece is a slot or plain data. When the menu opens both ' +
           'lines blur out and go inert; a changed `addressKey` crossfades the path. ' +
           '`PanelTopChrome` mounts it in the app with the real launchpad and history.',
@@ -38,7 +37,7 @@ const meta = {
     trigger: { description: 'The Menu button — the launchpad trigger.' },
     address: { description: 'Section, crumbs, entity name and id.' },
     addressKey: { description: 'Identity of the place shown; a change crossfades the path.' },
-    back: { description: 'The panel’s Back, leading the path line; omitted with nowhere to go.' },
+    back: { description: 'The panel’s Back, leading the path field; omitted with nowhere to go.' },
     context: { description: 'The Okta context — status, ring and offer.' },
     selection: { description: 'The selection control, before Refresh.' },
     onRefresh: { description: 'Re-read whatever the panel is showing.' },
@@ -152,6 +151,14 @@ export const OfferShowingNarrow: Story = {
   args: { context: <StoryContext offer={offer} /> },
 };
 
+/** Something is ticked: the Selection count joins row two before Refresh, at the pill's height. */
+export const WithSelection: Story = {
+  args: {
+    context: <StoryContext offer={offer} />,
+    selection: <SelectionSummaryButton counts={{ user: 3, group: 1 }} total={4} onOpen={fn()} />,
+  },
+};
+
 /** A problem state never yields to the offer: its word stays, and the name truncates. */
 export const OfferWhileRateLimited: Story = {
   args: { context: <StoryContext input={{ traffic: 'cooldown' }} offer={offer} /> },
@@ -182,7 +189,7 @@ export const MenuOpen: Story = {
     trigger: <StoryTrigger expanded />,
     menuOpen: true,
     menu: (
-      <div className="absolute inset-x-0 top-0 min-h-full rounded-md border border-t-0 border-neutral-200 bg-white py-3 pr-3 pl-17.5 text-sm text-neutral-600">
+      <div className="launchpad-column absolute inset-x-0 top-0 min-h-full bg-white text-sm text-neutral-600">
         The launchpad renders here.
       </div>
     ),
@@ -254,13 +261,7 @@ export const FirstRunIntro: Story = {
       <div className="flex flex-col gap-4">
         <PanelTop
           {...args}
-          trigger={
-            <MenuTrigger
-              mark={resolvePanelTopMark({ menuOpen: false, introPhase: intro.phase })}
-              expanded={false}
-              handlers={{ onClick: fn(), onKeyDown: fn() }}
-            />
-          }
+          trigger={<StoryTrigger introPhase={intro.phase} />}
           intro={intro.phase}
           onSkipIntro={intro.skip}
         />

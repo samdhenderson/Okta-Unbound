@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Launchpad, { type LaunchpadProps } from './Launchpad';
@@ -10,12 +10,21 @@ const motion = vi.hoisted(() => ({ available: false, reduced: false }));
 vi.mock('../../theme/motion', () => ({
   motionAvailable: () => motion.available,
   readDurationMs: (name: string) =>
-    motion.available ? ({ '--dur-quick': 140, '--dur-instant': 80 }[name] ?? null) : null,
+    motion.available
+      ? ({ '--dur-quick': 140, '--dur-instant': 80, '--dur-spine-close': 430 }[name] ?? null)
+      : null,
 }));
 vi.mock('../../hooks/useReducedMotion', () => ({ useReducedMotion: () => motion.reduced }));
 
-// Go to lists every section, Selection included (ADR-0027).
+// The spine beside the column holds every section; the column only clears it.
 const SECTIONS = TAB_DEFS;
+
+const GUIDE = {
+  id: 'open-guide',
+  label: 'Open the user guide',
+  icon: 'book' as const,
+  run: vi.fn(),
+};
 
 const resultGroups: LaunchpadResultGroup[] = [
   {
@@ -49,9 +58,7 @@ function launchpadProps(overrides: Partial<LaunchpadProps> = {}): LaunchpadProps
     highlightIndex: 0,
     onMoveHighlight: vi.fn(),
     onClose: vi.fn(),
-    sections: SECTIONS,
-    currentSection: 'groups',
-    onSelectSection: vi.fn(),
+    sectionCount: SECTIONS.length,
     actionsLabel: 'engineering.all',
     actions: [{ id: 'copy-link', label: 'Copy console link', icon: 'link', run: vi.fn() }],
     recents: [],
@@ -68,6 +75,13 @@ function renderLaunchpad(overrides: Partial<LaunchpadProps> = {}) {
   return props;
 }
 
+/** End the named animation on `element`. jsdom has no `AnimationEvent`, so the name is set by hand. */
+function endAnimation(element: Element, animationName: string) {
+  const event = createEvent.animationEnd(element);
+  Object.defineProperty(event, 'animationName', { value: animationName });
+  fireEvent(element, event);
+}
+
 /** Render open, then close it; returns the surface as it was when open. */
 function renderThenClose() {
   const props = launchpadProps();
@@ -82,21 +96,48 @@ function renderThenClose() {
 describe('Launchpad launch view', () => {
   it('moves focus from the field into the items and back with the arrows', async () => {
     const user = userEvent.setup();
-    renderLaunchpad();
+    renderLaunchpad({ commands: [GUIDE] });
     const field = screen.getByRole('searchbox', { name: 'Search Okta' });
     field.focus();
 
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('menuitem', { name: 'Home' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Copy console link' })).toHaveFocus();
 
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('menuitem', { name: 'Users' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Open the user guide' })).toHaveFocus();
+
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('menuitem', { name: 'Copy console link' })).toHaveFocus();
 
     await user.keyboard('{End}');
-    expect(screen.getByRole('menuitem', { name: 'Copy console link' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Open the user guide' })).toHaveFocus();
 
     await user.keyboard('{Home}{ArrowUp}');
     expect(field).toHaveFocus();
+  });
+
+  it('crosses to the spine on Right at the end of the field, and not mid-text', async () => {
+    const user = userEvent.setup();
+    const onCrossToSpine = vi.fn();
+    renderLaunchpad({ query: 'eng', onCrossToSpine });
+    const field = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search Okta' });
+    field.focus();
+
+    field.setSelectionRange(1, 1);
+    await user.keyboard('{ArrowRight}');
+    expect(onCrossToSpine).not.toHaveBeenCalled();
+
+    field.setSelectionRange(3, 3);
+    await user.keyboard('{ArrowRight}');
+    expect(onCrossToSpine).toHaveBeenCalledOnce();
+  });
+
+  it('closes on a press on the dimmed page behind it', () => {
+    const props = renderLaunchpad();
+    const dim = document.querySelector('.launchpad-dim');
+    if (!dim) throw new Error('No dim');
+    fireEvent.pointerDown(dim);
+    expect(props.onClose).toHaveBeenCalledOnce();
   });
 
   it('keeps every item out of the tab order', () => {
@@ -106,11 +147,11 @@ describe('Launchpad launch view', () => {
     }
   });
 
-  it('goes to a section and closes', async () => {
+  it('runs an action and closes', async () => {
     const user = userEvent.setup();
     const props = renderLaunchpad();
-    await user.click(screen.getByRole('menuitem', { name: 'Rules' }));
-    expect(props.onSelectSection).toHaveBeenCalledWith('rules');
+    await user.click(screen.getByRole('menuitem', { name: 'Copy console link' }));
+    expect(props.actions[0].run).toHaveBeenCalled();
     expect(props.onClose).toHaveBeenCalled();
   });
 
@@ -141,18 +182,22 @@ describe('Launchpad launch view', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('closes when Tab leaves either end of the surface, and not between its stops', async () => {
+  it('closes when Tab leaves either end of the surface', async () => {
+    // The field is the column's one tab stop; the Menu button is the close control.
     const user = userEvent.setup();
     const props = renderLaunchpad();
-    screen.getByRole('button', { name: 'Close' }).focus();
-    await user.tab();
-    expect(screen.getByRole('searchbox', { name: 'Search Okta' })).toHaveFocus();
-    expect(props.onClose).not.toHaveBeenCalled();
+    const field = screen.getByRole('searchbox', { name: 'Search Okta' });
+    field.focus();
     await user.tab();
     expect(props.onClose).toHaveBeenCalledTimes(1);
-    screen.getByRole('button', { name: 'Close' }).focus();
+    field.focus();
     await user.tab({ shift: true });
     expect(props.onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('carries no close button of its own', () => {
+    renderLaunchpad();
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
   });
 
   it('renders nothing while closed', () => {
@@ -168,7 +213,7 @@ describe('Launchpad close', () => {
     vi.useRealTimers();
   });
 
-  it('stays mounted and inert with data-state=closing until its own animation ends', () => {
+  it('stays mounted and inert with data-state=closing until its fold into the button ends', () => {
     motion.available = true;
     const surface = renderThenClose();
 
@@ -176,11 +221,13 @@ describe('Launchpad close', () => {
     expect(surface).toHaveAttribute('data-state', 'closing');
     expect(surface).toHaveAttribute('inert');
 
-    // An item's animation ending bubbles up, and does not end the hold.
-    fireEvent.animationEnd(screen.getByRole('menuitem', { name: 'Home' }));
+    // Any other animation ending, an item's or the surface's sideways retract,
+    // bubbles up and does not end the hold.
+    endAnimation(screen.getByRole('menuitem', { name: 'Copy console link' }), 'drop-out');
+    endAnimation(surface, 'spine-surface-retract');
     expect(screen.getByRole('menu')).toBeInTheDocument();
 
-    fireEvent.animationEnd(surface);
+    endAnimation(surface, 'spine-surface-lift');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
@@ -189,7 +236,7 @@ describe('Launchpad close', () => {
     motion.available = true;
     renderThenClose();
     expect(screen.getByRole('menu')).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(140 + 80));
+    act(() => vi.advanceTimersByTime(430 + 80));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 

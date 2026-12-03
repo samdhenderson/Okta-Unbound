@@ -72,6 +72,10 @@ import GroupAccessSection from './GroupAccessSection';
 import GroupRulesSection from './GroupRulesSection';
 import GroupPushSection from './GroupPushSection';
 import GroupInsightsPane from './GroupInsightsPane';
+import {
+  useInsightsSectionArrival,
+  type InsightsSectionArrival,
+} from './useInsightsSectionArrival';
 import type { MemberFilter } from '../../members/memberAnalytics';
 import { useMemberCohort } from '../../members/useMemberCohort';
 import { toMemberSourceContext } from '../../members/memberSourceContext';
@@ -108,18 +112,10 @@ import { useReloadAfterSignIn } from '../../../hooks/useReloadAfterSignIn';
 import { invalidate } from '../../../cache/entityCache';
 import { cacheKeys } from '../../../cache/keys';
 import { invalidateGroupDetail } from '../../../cache/rungInvalidation';
-import { OKTA_PAGE_SIZE } from '../../../../shared/utils/oktaPagination';
 import type { ReadFailure } from '../../../../shared/readFailure';
 import type { GroupSummary } from '../../../../shared/types';
 import type { GroupDetailTab } from './groupDetailTab';
-
-/**
- * The auto-load/manual-gate boundary for the Members roster: 5 pages of the
- * group-members walk. A group at or under this auto-populates on open; a larger
- * one keeps the explicit Analyze button, since its walk exceeds the 1–5 request
- * budget the rest of the page loads within.
- */
-const AUTO_LOAD_MEMBER_CAP = OKTA_PAGE_SIZE * 5;
+import { AUTO_LOAD_MEMBER_CAP } from './memberLoadBudget';
 
 /** Tab strip for the body — every pane one tap away, none gated behind another. */
 const GROUP_DETAIL_TABS: TabItem[] = [
@@ -161,6 +157,17 @@ interface GroupDetailViewProps {
    */
   initialMemberFilter?: MemberFilter;
   /**
+   * An arrival at one Insights section — today MFA coverage: the pane opens
+   * there, the section opens and scrolls into view, and once the roster the
+   * rung auto-loads is in hand the scan's confirm is showing. The roster is
+   * never read beyond `AUTO_LOAD_MEMBER_CAP`, and the scan never runs.
+   *
+   * Identified by **object reference**: each navigation hands a fresh object,
+   * spent on first sight, so re-navigating with the same destination lands
+   * again — including on the rung already open.
+   */
+  sectionArrival?: InsightsSectionArrival | null;
+  /**
    * Whether the Groups tab is the visible top-level tab. The view stays mounted
    * while another tab is selected, so its two read-only loads are deferred rather
    * than issued from a hidden tab. Defaults to `true`.
@@ -197,6 +204,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   onNavigateToRule,
   initialPane,
   initialMemberFilter,
+  sectionArrival,
   isActive = true,
   onExportGroup,
   onCompareGroups,
@@ -507,6 +515,22 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
     analyzeMembers();
   });
 
+  // A link that names an Insights section lands on it: open, in view, and — once
+  // the auto-load above has the roster — the scan's confirm showing. It loads
+  // nothing itself, so a group over the cap lands on "Load members".
+  const mfaCoverageLanding = useInsightsSectionArrival({
+    arrival: sectionArrival,
+    groupId: group.id,
+    isActive,
+    insightsShown: activeTab === 'insights',
+    showInsights: openInsights,
+    memberStatus: source.memberStatus,
+    rosterSize: membersSection.members?.length ?? null,
+    rosterAutoLoads: withinAutoLoadBudget && targetTabId !== null,
+    scanStatus: mfaScan.scanStatus,
+    requestConfirm: mfaScan.requestConfirm,
+  });
+
   // A subject chosen ad hoc for this group — fetched whole, dropped on a group
   // change; the feeding rules are the rung's own (ADR-0010).
   const userCheck = useGroupUserCheck({
@@ -660,6 +684,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
                   created={group.created}
                   lastUpdated={group.lastUpdated}
                   lastMembershipUpdated={group.lastMembershipUpdated}
+                  mfaCoverageLanding={mfaCoverageLanding}
                 />
               </div>
             )}

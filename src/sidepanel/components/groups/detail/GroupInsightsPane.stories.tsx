@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import GroupInsightsPane from './GroupInsightsPane';
@@ -194,6 +195,31 @@ export const MfaIdle: Story = {
 /** A large-group MFA scan gated behind confirmation. */
 export const MfaConfirming: Story = {
   args: { members, memberStatus: 'done', scanStatus: 'confirming' },
+};
+
+/**
+ * Arrived from Home's MFA coverage row: the section mounts open (the others stay
+ * closed) and the scan's confirm is showing, stating what the scan reads. The
+ * scan itself has not run.
+ */
+export const LandedOnMfaCoverage: Story = {
+  args: {
+    members,
+    memberStatus: 'done',
+    scanStatus: 'confirming',
+    mfaCoverageLanding: { key: 1, open: true, ref: createRef<HTMLDivElement>() },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'MFA coverage' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog', {
+      name: 'Run MFA scan?',
+    });
+    await expect(dialog).toHaveTextContent('one request to Okta per member');
+  },
 };
 
 /** MFA scan in progress. */

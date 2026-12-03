@@ -16,7 +16,9 @@
  *
  * Home has no `PageHeader` (one could only say "Home"), so this bar is the first
  * thing in the scroller, and there is no helper line under it: the placeholder
- * states the distinction the bar demonstrates on first use.
+ * names both halves of Home — the search, and the tasks below it. The field's
+ * accessible name is its own and says exactly what a name search covers (groups
+ * and users; a pasted id resolves any kind the snapshot holds).
  */
 import React, { useRef } from 'react';
 import { IconButton, Input, LoadingSpinner } from '../shared';
@@ -85,8 +87,8 @@ const JumpBar: React.FC<JumpBarProps> = ({
         value={jump.query}
         onChange={jump.setQuery}
         onKeyDown={handleKeyDown}
-        ariaLabel="Search groups, apps, users, rules"
-        placeholder="Search groups, apps, users, rules, etc."
+        ariaLabel="Search groups and users by name or email, or paste an id"
+        placeholder="Search by name, email or id, or choose a task below"
         size="lg"
         autoFocus={autoFocus}
         icon={<Icon type="search" size="md" />}

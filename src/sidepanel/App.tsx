@@ -59,6 +59,7 @@ const AuditLogViewer = lazy(() => import('./components/AuditLogViewer'));
 const SelectionTab = lazy(() => import('./components/selection/SelectionTab'));
 import { useGroupContext } from './hooks/useGroupContext';
 import { useOktaPageContext } from './hooks/useOktaPageContext';
+import { useSessionRecheck } from './hooks/useSessionRecheck';
 import { useAppRefresh } from './hooks/useRefreshSubject';
 import { useEntityHandoff } from './hooks/useEntityHandoff';
 import { selectionStore } from './selection/selectionStore';
@@ -67,7 +68,9 @@ import type { TabEntity } from './hooks/useHoleCandidates';
 import { SchedulerProvider } from './contexts/SchedulerContext';
 import {
   NavigationProvider,
+  type AppDestination,
   type GroupDestination,
+  type RuleDestination,
   type UserDestination,
 } from './contexts/NavigationContext';
 import type { RuleBuilderSeed } from './components/rules/builder/ruleBuilderSeed';
@@ -99,6 +102,8 @@ const RETIRED_STORAGE_KEYS = ['okta_unbound_pinned_context', 'okta_unbound_group
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
+  // Where inside the selected rule to land; spent with the selection.
+  const [ruleDestination, setRuleDestination] = useState<RuleDestination | undefined>(undefined);
   const [groupNav, setGroupNav] = useState<({ id: string } & GroupDestination) | null>(null);
   // A one-shot request to open the Rules tab's builder on a seeded new rule (a group's
   // Create feeding rule, Home's Build); cleared by the tab once consumed.
@@ -111,6 +116,8 @@ const App: React.FC = () => {
   // One-shot requests to open a specific app or policy on its own tab (from the
   // launchpad's entity search); cleared by the tab once consumed.
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  // Where inside the selected app to land; spent with the selection.
+  const [appDestination, setAppDestination] = useState<AppDestination | undefined>(undefined);
   const [selectedPolicyId, setSelectedPolicyId] = useState<string | null>(null);
   // A one-shot request to open the Export tab pre-scoped (e.g. from the group
   // a detail rung's export action); cleared by the tab once consumed.
@@ -130,14 +137,20 @@ const App: React.FC = () => {
   // `TabPanel` so each can bank and restore its own offset on it.
   const scrollRootRef = useRef<HTMLDivElement>(null);
 
-  // The first-run show (ADR-0012): the panel top's intro, then Home's typed
-  // greeting, under the greeting's one flag; and the greeting's invitation to the
-  // guide. Read here because ⌘K replays the show, and the intro gates the launchpad.
+  // The first-run show (ADR-0012): the panel top's intro, under its one flag; and
+  // the invitation to the guide above Home's tasks. Read here because ⌘K replays
+  // both, and the intro gates the launchpad.
   const firstRun = useFirstRun();
   const intro = usePanelTopIntro({
-    pending: firstRun.greeting === 'unknown' ? null : firstRun.greeting === 'play',
+    pending: firstRun.intro === 'unknown' ? null : firstRun.intro === 'play',
   });
   const introDone = intro.phase === 'done';
+  // The intro is retired once it has finished, been skipped, or landed at rest
+  // under reduced motion. A panel closed mid-intro plays it again next time.
+  const { intro: introFlag, markIntroPlayed } = firstRun;
+  useEffect(() => {
+    if (introFlag === 'play' && introDone) markIntroPlayed();
+  }, [introFlag, introDone, markIntroPlayed]);
 
   // The launchpad — the Menu button's menu and the panel's search. Owned here because the
   // org snapshot's provider, above every tab, reads whether it is open. Closed to
@@ -156,6 +169,9 @@ const App: React.FC = () => {
   // The same engine, narrowed to "the group on screen" for tab targeting and
   // connection health. A pure selector, not a second probe.
   const { groupInfo, targetTabId, oktaOrigin } = useGroupContext(page);
+  // A tab held as signed out is re-asked once each time a page probe lands, so
+  // signing back in (which reloads the tab) clears "Signed out" through the scheduler.
+  useSessionRecheck(page);
 
   // Drop what retired features left behind. Fire-and-forget and unconditional:
   // `remove` on an absent key is a no-op, so this costs one call on a cold panel
@@ -282,8 +298,9 @@ const App: React.FC = () => {
 
   // The cross-entity jumps, and the seeded new rule. Wrapped in `useCallback` so `navigationHandlers`
   // below keeps a stable identity — `NavigationProvider` memoizes on it.
-  const handleNavigateToRule = useCallback((ruleId: string) => {
+  const handleNavigateToRule = useCallback((ruleId: string, destination?: RuleDestination) => {
     setSelectedRuleId(ruleId);
+    setRuleDestination(destination);
     setActiveTab('rules');
     chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'rules' });
   }, []);
@@ -309,8 +326,9 @@ const App: React.FC = () => {
     chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'users' });
   }, []);
 
-  const handleNavigateToApp = useCallback((appId: string) => {
+  const handleNavigateToApp = useCallback((appId: string, destination?: AppDestination) => {
     setSelectedAppId(appId);
+    setAppDestination(destination);
     setActiveTab('apps');
     chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'apps' });
   }, []);
@@ -475,7 +493,12 @@ const App: React.FC = () => {
             Chrome reads the lost height as content shifting and pulls `scrollTop`
             back, which un-pins the header — an oscillation for anyone scrolling
             slowly. Every height change in this scroller is driven by scroll position,
-            so there is nothing for anchoring to protect. */}
+            so there is nothing for anchoring to protect.
+
+            `overscroll-y-none` because the trackpad's rubber-band bounce at either end
+            drags the whole content, sticky `PageHeader` included, away from the panel
+            top and shows the canvas in the gap. With no bounce the band stays attached;
+            nested `.scrollable-list` scrollers keep their own scrolling. */}
                     {/* The bottom reserve is the `ActivityBar`'s own measured height, published
             as `--activity-h` (the mechanism `PageHeader` uses for `--header-h`). The
             bar is `fixed`, so without a reserve it paints over the last rung of every
@@ -485,7 +508,7 @@ const App: React.FC = () => {
                     <div
                       ref={scrollRootRef}
                       data-testid="app-scroll-root"
-                      className="flex flex-col flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] pb-[var(--activity-h,36px)]"
+                      className="flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-y-none [overflow-anchor:none] pb-[var(--activity-h,36px)]"
                     >
                       {/* Each tab mounts on first activation and is hidden — never unmounted —
               thereafter, so its local state survives leaving the tab. */}
@@ -496,7 +519,7 @@ const App: React.FC = () => {
                           oktaOrigin={tabContext.oktaOrigin ?? undefined}
                           tabEntity={tabEntity}
                           firstRun={firstRun}
-                          greetingHeld={!introDone}
+                          connection={page.connectionStatus}
                         />
                       ))}
                       {renderTabPanel('rules', (isActive) => (
@@ -506,7 +529,11 @@ const App: React.FC = () => {
                           currentGroupId={tabContext.currentGroupId}
                           oktaOrigin={tabContext.oktaOrigin ?? undefined}
                           selectedRuleId={selectedRuleId}
-                          onRuleSelected={() => setSelectedRuleId(null)}
+                          selectedRuleDestination={ruleDestination}
+                          onRuleSelected={() => {
+                            setSelectedRuleId(null);
+                            setRuleDestination(undefined);
+                          }}
                           ruleSeed={ruleSeed}
                           onRuleSeedOpened={clearRuleSeed}
                           onNavigateToGroup={handleNavigateToGroup}
@@ -538,6 +565,7 @@ const App: React.FC = () => {
                           selectedGroupId={groupNav?.id ?? null}
                           selectedGroupPane={groupNav?.pane}
                           selectedGroupMemberFilter={groupNav?.memberFilter}
+                          selectedGroupSection={groupNav?.section}
                           onGroupSelected={() => setGroupNav(null)}
                           // The descriptor-driven Export Engine route. Without it the
                           // drilled-in group's "Export members" greys itself out.
@@ -555,7 +583,11 @@ const App: React.FC = () => {
                           targetTabId={tabContext.targetTabId ?? null}
                           oktaOrigin={tabContext.oktaOrigin ?? undefined}
                           selectedAppId={selectedAppId}
-                          onAppSelected={() => setSelectedAppId(null)}
+                          selectedAppDestination={appDestination}
+                          onAppSelected={() => {
+                            setSelectedAppId(null);
+                            setAppDestination(undefined);
+                          }}
                         />
                       ))}
                       {renderTabPanel('policies', (isActive) => (
@@ -604,8 +636,8 @@ const App: React.FC = () => {
                           </div>
                         </div>
                       ))}
-                      {/* Not in the launchpad's Go to grid — reached from the panel top's
-                Selection count, because the count is the thing that tells you there
+                      {/* Listed on the spine, and reached from the panel top's Selection
+                count too, because the count is the thing that tells you there
                 is anything here (ADR-0005). */}
                       {renderTabPanel('selection', (isActive) => (
                         <SelectionTab

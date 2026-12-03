@@ -1,6 +1,6 @@
 # 0013 — An Ask that walks nothing org-sized runs itself
 
-Status: Accepted — 2026-10-04
+Status: Accepted — 2026-10-04 · Amended — 2026-12-02 (see the end: the Ask card is retired)
 
 ## Context
 
@@ -57,3 +57,14 @@ house rule that a verb with no live handler is not shipped `disabled`.
 **The ceiling is a number someone chose.** Five requests is a thousand group
 members at the page size. It is a constant, not a projection, and changing it
 changes one line and its test.
+
+## Amendment — 2026-12-02 (the Ask card is retired)
+
+Home's Ask card, and with it `autoRun.ts`, `AUTO_RUN_MAX_REQUESTS` and the
+Ask verbs' quotes, were deleted. Every Home task row now opens a page, pane or
+check, directly or through a one-kind chooser (`docs/home-feature-list.md`).
+The rule this record states outlives the card: **a walk whose length is the
+org's size never runs unasked.** The rule preview
+([ADR-0015](0015-rule-preview-population.md)) and Access Trace
+([ADR-0021](0021-access-trace-resolver.md)) still cite it in that sense. The
+"run a complete sentence at once" half has no surface left to apply to.

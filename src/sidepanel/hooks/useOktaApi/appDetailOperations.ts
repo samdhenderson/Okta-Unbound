@@ -35,17 +35,15 @@ import {
   walkEstimate,
 } from '@/shared/scheduler/planEstimate';
 import { createLogger } from '@/shared/utils/logger';
+import { SYSTEM_LOG_RETENTION_DAYS } from '../../../shared/utils/systemLog';
 
 const log = createLogger('useOktaApi');
 
 /** Okta's refusal status — the admin role may not read this. */
 const HTTP_FORBIDDEN = 403;
 
-/**
- * The System Log's retention window. Okta keeps 90 days and returns nothing
- * older, so the activity query asks for exactly that window.
- */
-export const SYSTEM_LOG_RETENTION_DAYS = 90;
+/** The System Log's retention window, re-exported where the activity query is built. */
+export { SYSTEM_LOG_RETENTION_DAYS };
 
 /** Page size for the activity read: the System Log's own maximum. */
 export const SYSTEM_LOG_PAGE_SIZE = 1000;

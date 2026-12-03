@@ -8,6 +8,11 @@
  * the group-name resolver for the open rule's condition, and the effect that opens
  * a requested rule — a cross-tab deep-link or a local "View" press.
  *
+ * A deep link may name a verb to land on (`RuleDestination`). The parent clears its
+ * request as soon as the rule is opened, so the verb is held here as the pending
+ * {@link RulesTabNav.arrival} until the rule rung spends it (`useRuleArrival`), and
+ * dropped if the reader moves to another rung first.
+ *
  * The stack holds three kinds of rung ({@link RulesViewEntry}): a rule's detail, the
  * **Duplicates** rung that **View duplicates** pushes, and the condition **builder**. A
  * rule viewed from the Duplicates rung is pushed over it, so back returns to the sets
@@ -25,6 +30,8 @@ import { builderEntryLabel } from './builder/ruleBuilderSave';
 import { useRuleConditionFacts } from './builder/useRuleConditionFacts';
 import type { RuleConditionFacts } from '../../../shared/rules/ruleConditionFacts';
 import { createLogger } from '../../../shared/utils/logger';
+import type { RuleDestination } from '../../contexts/NavigationContext';
+import type { RuleArrival } from './useRuleArrival';
 
 const log = createLogger('RulesTab');
 
@@ -113,6 +120,8 @@ interface UseRulesTabNavOptions {
   scrollRootRef?: React.RefObject<HTMLElement | null>;
   /** Rule id requested from another tab, opened once it is loaded. */
   selectedRuleId?: string | null;
+  /** Where inside the requested rule to land; read when the request is consumed. */
+  selectedRuleDestination?: RuleDestination;
   /** Called once the requested rule has been shown, so the parent can clear it. */
   onRuleSelected?: () => void;
 }
@@ -151,6 +160,10 @@ export interface RulesTabNav {
   resolveRuleGroupName: GroupNameResolver;
   /** Ask the resolver for ids a rung is about to print. */
   requestGroupNames: (groupIds: readonly string[]) => void;
+  /** A deep link's verb waiting for the open rule's rung; `null` when none is. */
+  arrival: RuleArrival | null;
+  /** Drop {@link RulesTabNav.arrival} once the rung has landed or withheld it. */
+  spendArrival: () => void;
 }
 
 /**
@@ -165,6 +178,7 @@ export function useRulesTabNav({
   isActive,
   scrollRootRef,
   selectedRuleId,
+  selectedRuleDestination,
   onRuleSelected,
 }: UseRulesTabNavOptions): RulesTabNav {
   // Local "scroll to this rule" focus (e.g. from the merge banner's View link),
@@ -240,6 +254,17 @@ export function useRulesTabNav({
     if (referencedGroupIds.length > 0) requestGroupNames(referencedGroupIds);
   }, [referencedGroupIds, requestGroupNames]);
 
+  // A deep link's verb, held for its rule: the parent clears the request the moment
+  // the rule is opened. It belongs to that rule's rung only — a reader who reaches any
+  // other rung first has moved on, so it is dropped during render rather than left to
+  // fire on some later visit.
+  const [pendingArrival, setPendingArrival] = useState<{
+    ruleId: string;
+    open: RuleArrival;
+  } | null>(null);
+  if (pendingArrival && openRule?.id !== pendingArrival.ruleId) setPendingArrival(null);
+  const spendArrival = useCallback(() => setPendingArrival(null), []);
+
   /** Push a rule's detail rung, remembering where the list was. */
   const openRuleRung = useCallback(
     (ruleToOpen: FormattedRule) => {
@@ -272,20 +297,42 @@ export function useRulesTabNav({
   // not this tab's trail, is the way to where the reader came from. A "View" inside
   // the tab is a step further down, so it pushes over the rung it was pressed on.
   const { reset: resetNav } = nav;
+  // The request last consumed, by id and destination object, so an effect re-run
+  // before the parent has cleared it does not consume it a second time.
+  const consumedRef = useRef<{ id: string; destination?: RuleDestination } | null>(null);
   useEffect(() => {
+    if (!selectedRuleId) consumedRef.current = null;
     if (!activeRuleId) return;
     const target = rules.find((r) => r.id === activeRuleId);
     if (!target) return; // not loaded yet; the loader effect above handles it
-    if (openRule?.id === activeRuleId) return; // already showing it
+    // Only a cross-tab request carries a destination; a local "View" never does.
+    const open = selectedRuleId ? selectedRuleDestination?.open : undefined;
+    const consume = () => {
+      if (selectedRuleId) {
+        consumedRef.current = { id: selectedRuleId, destination: selectedRuleDestination };
+      }
+      setPendingArrival(open ? { ruleId: target.id, open } : null);
+      onRuleSelected?.();
+    };
+    if (openRule?.id === activeRuleId) {
+      // Already showing it. A deep link is still consumed, so its verb lands on the
+      // rung already open and the same link can be followed again later.
+      const consumed = consumedRef.current;
+      const repeat =
+        consumed?.id === selectedRuleId && consumed?.destination === selectedRuleDestination;
+      if (selectedRuleId && !repeat) consume();
+      return;
+    }
     log.debug('Opening rule rung:', activeRuleId);
     captureListScroll();
     if (selectedRuleId) resetNav();
     pushRule(target);
-    onRuleSelected?.();
+    consume();
     setFocusRuleId(null);
   }, [
     activeRuleId,
     selectedRuleId,
+    selectedRuleDestination,
     rules,
     openRule,
     captureListScroll,
@@ -311,5 +358,7 @@ export function useRulesTabNav({
     openBuilder,
     resolveRuleGroupName,
     requestGroupNames,
+    arrival: pendingArrival?.open ?? null,
+    spendArrival,
   };
 }

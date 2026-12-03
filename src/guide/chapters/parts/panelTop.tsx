@@ -24,7 +24,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PanelTop from '../../../sidepanel/components/panelTop/PanelTop';
-import MenuTrigger from '../../../sidepanel/components/panelTop/MenuTrigger';
+import LaunchpadSpine from '../../../sidepanel/components/panelTop/LaunchpadSpine';
 import OktaContext from '../../../sidepanel/components/panelTop/OktaContext';
 import { resolveOktaContext } from '../../../sidepanel/components/panelTop/resolveOktaContext';
 import type { PathBack } from '../../../sidepanel/components/panelTop/PathLine';
@@ -103,6 +103,9 @@ interface FrameWiring {
   markKeyDown: (event: React.KeyboardEvent) => void;
   markRef: (element: HTMLElement | null) => void;
   menuRef: (element: HTMLElement | null) => void;
+  spineRef: (element: HTMLElement | null) => void;
+  focusSearch: () => void;
+  focusSection: () => void;
   inputRef: (element: HTMLInputElement | null) => void;
   onQueryChange: (query: string) => void;
   onMoveHighlight: (delta: 1 | -1, count: number) => void;
@@ -140,14 +143,20 @@ export const PanelTopFrame: React.FC<PanelTopFrameProps> = ({
   return (
     <PanelTop
       trigger={
-        <MenuTrigger
+        <LaunchpadSpine
+          open={open}
           mark={resolvePanelTopMark({ ...MARK_AT_REST, menuOpen: open })}
-          expanded={open}
           triggerRef={wiring.markRef}
           handlers={{
             onClick: wiring.onMark ?? noop,
             onKeyDown: wiring.markKeyDown ?? noop,
           }}
+          sections={LAUNCHPAD_SECTIONS}
+          currentSection={section}
+          onSelectSection={wiring.onSelectSection ?? noop}
+          onClose={wiring.onClose ?? noop}
+          onCrossToSearch={wiring.focusSearch}
+          spineRef={wiring.spineRef}
         />
       }
       address={
@@ -170,6 +179,7 @@ export const PanelTopFrame: React.FC<PanelTopFrameProps> = ({
       menu={
         <Launchpad
           open={open}
+          sectionCount={LAUNCHPAD_SECTIONS.length}
           org={GUIDE_ORG}
           sessionKind={live.kind}
           sessionLine={live.line}
@@ -182,14 +192,12 @@ export const PanelTopFrame: React.FC<PanelTopFrameProps> = ({
           highlightIndex={highlightIndex}
           onMoveHighlight={wiring.onMoveHighlight ?? noop}
           onClose={wiring.onClose ?? noop}
+          onCrossToSpine={wiring.focusSection}
           onInputFocusChange={wiring.onInputFocusChange}
           menuRef={wiring.menuRef}
           inputRef={wiring.inputRef}
           onOpenEntity={wiring.onOpenEntity ?? noop}
           currentEntityKey={currentEntityKey}
-          sections={LAUNCHPAD_SECTIONS}
-          currentSection={section}
-          onSelectSection={wiring.onSelectSection ?? noop}
           actionsLabel={entity?.name ?? label}
           actions={actionsFor(entity)}
           recents={recents}
@@ -285,8 +293,8 @@ export interface GuidePanelTopProps {
 }
 
 /**
- * The panel top, live: the mark opens the launchpad (click, Enter or Space;
- * never a hover), Escape and the close button shut it, and a pick
+ * The panel top, live: the Menu button opens the launchpad (click, Enter, Space
+ * or Down; never a hover), the button again or Escape shuts it, and a pick
  * moves the address. See the module description for what it leaves out.
  */
 export const GuidePanelTop: React.FC<GuidePanelTopProps> = ({
@@ -311,9 +319,12 @@ export const GuidePanelTop: React.FC<GuidePanelTopProps> = ({
     moveHighlight,
     attachMark,
     attachMenu,
+    attachSpine,
     attachInput,
     markHandlers,
     onInputFocusChange,
+    focusSearch,
+    focusSection,
   } = useLaunchpad();
   const search = useStandInSearch(query);
   const { onQuery } = search;
@@ -371,6 +382,9 @@ export const GuidePanelTop: React.FC<GuidePanelTopProps> = ({
         markKeyDown: markHandlers.onKeyDown,
         markRef: attachMark,
         menuRef: attachMenu,
+        spineRef: attachSpine,
+        focusSearch,
+        focusSection,
         inputRef: attachInput,
         onQueryChange: handleQuery,
         onMoveHighlight: moveHighlight,

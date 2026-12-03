@@ -18,7 +18,7 @@ const meta = {
         component:
           'The chrome every list row shares: radius, resting border, hover border and ' +
           'transition are fixed with no prop to change them, and only `density`, `state`, ' +
-          '`tone`, `flash`, `body` and `as` are exposed. The interior belongs to the feature and ' +
+          '`tone`, `flash`, `body`, `frame` and `as` are exposed. The interior belongs to the feature and ' +
           'follows the typography contract in `docs/design-system.md`.\n\n' +
           'Prefer `StretchedButton` over `as="button"` when the row contains its own ' +
           'controls — a button cannot legally contain a checkbox or another button.',
@@ -312,5 +312,39 @@ export const AsListboxOptions: Story = {
     await expect(options[1]).toHaveAttribute('aria-selected', 'false');
     await userEvent.pointer({ keys: '[MouseLeft>]', target: options[1] });
     await expect(args.onMouseDown).toHaveBeenCalledTimes(1);
+  },
+};
+
+/**
+ * `frame="flush"`: rows sharing one bordered container. No border or radius of
+ * their own, a divider inset to the text edge and none under the last row, a
+ * colour-only hover, and a focus ring drawn inside the row.
+ */
+export const Flush: Story = {
+  args: { children: null, onClick: fn() },
+  render: (args) => (
+    <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
+      {['View group membership sources', 'Check group membership'].map((label) => (
+        <ListRow
+          key={label}
+          as="button"
+          frame="flush"
+          density="compact"
+          onClick={args.onClick}
+          className="min-h-14"
+        >
+          <span className="block text-sm font-semibold text-neutral-900">{label}</span>
+          <span className="block text-xs text-neutral-600">Rule, direct add or app.</span>
+        </ListRow>
+      ))}
+      <ListRow as="div" frame="flush" density="compact" className="min-h-14">
+        <span className="block text-sm text-neutral-900">A plain row: no control.</span>
+      </ListRow>
+    </div>
+  ),
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /Check group membership/ }));
+    await expect(args.onClick).toHaveBeenCalledTimes(1);
   },
 };

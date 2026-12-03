@@ -93,7 +93,7 @@ These carry a written contract; read it before using one:
 
 - [`EntityLink`](./component-primitives.md#entitylink) — reference another entity
 - [`RuleExpressionText`](./component-primitives.md#ruleexpressiontext) — print a rule's condition
-- [`Tabs`](./component-primitives.md#tabs) — the tab bar (`underline`)
+- [`Tabs`](./component-primitives.md#tabs) — the tab bar (`underline`, `icons`, and `spine`: a vertical tablist with a foot slot)
 - [`Tooltip`](./component-primitives.md#tooltip) — the hover- and focus-triggered label chip
 - [`IconButton` / `StretchedButton`](./component-primitives.md#iconbutton-and-stretchedbutton) — the
   disclosure control, and the whole-card press target
@@ -101,7 +101,7 @@ These carry a written contract; read it before using one:
 - [`TextLink`](./component-primitives.md#textlink) — a phrase in a line of text that acts
 - [`PageHeader`](./component-primitives.md#pageheader) — the rung's facts row, which publishes the
   address the panel top renders
-- [`ListRow`](./surfaces.md) — the row chrome primitive; props and interior contract in surfaces.md
+- [`ListRow`](./surfaces.md) — the row chrome primitive (`frame` `card` or `flush`); props and interior contract in surfaces.md
 - [`ListCountRow` / `FilterToggle`](./list-controls.md) — the two lines of furniture around a list:
   the count row (the numbers plus `Select all shown` / `Deselect shown`) and the filter row (search plus the
   funnel that discloses the filter panel). Contracts and the reasons in list-controls.md.
@@ -239,9 +239,10 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
   swap.
 - **Menu rows:** `panelTop/Launchpad`'s rows are not exceptions. `ListRow` and `Button` take
   `tabIndex={-1}`, and `Button` `role="menuitem"`, for a `role="menu"` that owns the arrow keys at
-  the menu rather than the row, so its rows are `ListRow`s (`panelTop/LaunchpadRow`). **Go to's
-  tiles** are the one raw `<button>` there (`panelTop/LaunchpadGoTo`, `§3 exception`): a tile
-  stacks a glyph over its label, and `Button` is a centred row CTA. It has one caller, so it lives
+  the menu rather than the row, so its rows are `ListRow`s (`panelTop/LaunchpadRow`; inside
+  Jump back's bordered box they take `frame="flush"`). **The spine's sections** are the one raw
+  `<button>` there (`panelTop/LaunchpadSpine`, `§3 exception`): a section stacks its glyph over
+  its label in a 46px slot, and `Button` is a centred row CTA. It has one caller, so it lives
   beside it; a second caller promotes it to `shared/`. In search mode
   the caret stays in the field and a highlight moves instead, because activating a row navigates
   and closes, and nothing there cares where the caret was. `shared/Menu`'s rows (`MenuItemRow`)

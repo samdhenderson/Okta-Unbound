@@ -101,14 +101,24 @@ wanting a different hover colour is the drift the component exists to stop.
 | `density`   | `compact` (`--sp-row-y`/`--sp-row-x`) · `comfortable` (`--sp-card`) |
 | `state`     | `default` · `selected` · `highlighted`                              |
 | `tone`      | `added` · `removed` — a staged change; overrides `state`'s paint    |
+| `frame`     | `card` (default) · `flush` — no border or radius, for a divided box |
 | `as`        | `div` · `li` · `a` · `button`                                       |
 | `body`      | expandable region below the header                                  |
 | `selection` | makes the row tickable: `checked`, `onToggle`, `label`              |
+| `frame`     | `card` (default) · `flush` — one of several rows in one container   |
 
 Hover repaints the border on `default` rows only: a `selected` or `highlighted` row
 already carries `border-primary`, and hovering it must not make it look _less_
 selected. A row that is itself the click target gets `.press press-subtle`; a row
 activated by an internal `StretchedButton` does not.
+
+**`frame="flush"` is for rows inside one bordered box**, divided by rules
+(`divide-y divide-neutral-100` on a `rounded-md border border-neutral-200
+overflow-hidden` container) — the launchpad's Jump back is the one caller. The row
+drops its own border and radius; `state` paints the fill alone (`selected` and
+`highlighted` take `primary-light`, `default` washes `neutral-50` on hover), and the
+focus ring is inset so the box's `overflow-hidden` never clips it. Never stack flush
+rows without the box: the box is their border.
 
 **`tone` marks a row as part of a staged change** — the target-groups editor, a merge
 confirm, a move. `added` is a `success-light` fill with a `success` border; `removed` is
@@ -158,7 +168,11 @@ primary line — an unsized `font-semibold` renders at 16px next to a peer's 14p
    list `Skeleton` already emit, so a placeholder matches the real list.
 2. `divide-y divide-neutral-100` inside one bordered container — for a dense,
    table-like surface (`ComparisonAttributesTab`, `ProfileDisplayEditor`,
-   `RuleImpactModal`), whose rows opt out of the per-row border.
+   `RuleImpactModal`), whose rows opt out of the per-row border. A row in such a
+   container that is a `ListRow` passes `frame="flush"`: no border or radius of its
+   own, a `neutral-100` divider inset to its text edge (`--sp-row-x`) and none under
+   the last row, a colour-only hover, and a focus ring drawn inside the row so the
+   container's edge never cuts it. Home's task rows are the first consumer.
 
 `divide-neutral-200` and a per-row `border-b last:border-b-0` are not sanctioned for a
 list of rows. `border-b last:border-b-0` remains correct in a genuine table body

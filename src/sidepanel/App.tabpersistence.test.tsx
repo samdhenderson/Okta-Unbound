@@ -75,8 +75,8 @@ const OKTA_TAB = {
 const runtimeSendMessage = vi.fn();
 const tabsSendMessage = vi.fn();
 /**
- * Answers both first-run flags as set, so Home is at rest — no typed greeting,
- * no guide invitation; every other key gets no answer, as before (callback-style
+ * Answers both first-run flags as set, so Home is at rest — no intro, no guide
+ * invitation; every other key gets no answer, as before (callback-style
  * reads are never invoked, so nothing is restored).
  */
 const storageGet = vi.fn((keys: unknown) =>
@@ -190,12 +190,14 @@ const renderApp = () =>
     </ProgressProvider>,
   );
 
-/** Open a top-level section from the launchpad's Go to grid, as a reader does. */
+/** Open a top-level section from the Menu button's spine, as a reader does. */
 async function openTab(uev: ReturnType<typeof userEvent.setup>, label: string) {
-  // Sections are reached through the Menu button's launchpad. `findByRole`, not
+  // Sections are reached through the spine the Menu button grows into. `findByRole`, not
   // `getByRole`, so the click waits out the mount-time reads.
   await uev.click(await screen.findByRole('button', { name: 'Menu' }));
-  await uev.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: label }));
+  await uev.click(
+    within(screen.getByRole('menu', { name: 'Go to' })).getByRole('menuitem', { name: label }),
+  );
 }
 
 /**

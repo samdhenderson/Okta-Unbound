@@ -5,14 +5,16 @@
  * inventory states, retraction on user change, and a verdict that follows the
  * live memberships.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
+import { resetEntityCache } from '../cache/entityCache';
 import type { FormattedRule, GroupMembership, OktaUser } from '../../shared/types';
 import type { RuleInventoryState } from './useUserMemberships';
 import type { GroupSearchResult } from './useAddToGroup';
 
+const makeApiRequest = vi.fn();
 vi.mock('./useOktaApi', () => ({
-  useOktaApi: () => ({ searchGroups: vi.fn() }),
+  useOktaApi: () => ({ searchGroups: vi.fn(), makeApiRequest }),
 }));
 
 import { useUserQualification } from './useUserQualification';
@@ -67,6 +69,7 @@ const setup = (over: Partial<Parameters<typeof useUserQualification>[0]> = {}) =
         memberships: [],
         rules: available,
         targetTabId: 1,
+        oktaOrigin: 'https://example.okta.com',
         enabled: true,
         ...over,
         ...props,
@@ -159,5 +162,86 @@ describe('useUserQualification — check', () => {
     act(() => result.current.pickRule(rule()));
     act(() => result.current.clear());
     expect(result.current.check).toEqual({ kind: 'none' });
+  });
+});
+
+describe('useUserQualification — a group forwarded without its type', () => {
+  const UNTYPED = { id: '00gFAKE0000000000009', name: 'Picked by name' };
+  const groupRecord = (type?: string) => ({
+    success: true,
+    status: 200,
+    data: {
+      id: UNTYPED.id,
+      ...(type ? { type } : {}),
+      profile: { name: 'Target as Okta names it' },
+      _embedded: { stats: { usersCount: 3 } },
+    },
+  });
+
+  beforeEach(() => {
+    resetEntityCache();
+    makeApiRequest.mockReset();
+  });
+
+  it('reads the group once for its type, pending until it answers, then assesses it', async () => {
+    let answer: (value: unknown) => void = () => {};
+    makeApiRequest.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = setup({ rules: { status: 'available', rules: [] } });
+    act(() => result.current.checkGroup(UNTYPED));
+    expect(result.current.check).toEqual({
+      kind: 'pending',
+      reason: 'group',
+      groupName: 'Picked by name',
+    });
+    await act(async () => answer(groupRecord('APP_GROUP')));
+    await waitFor(() =>
+      expect(result.current.check).toMatchObject({
+        kind: 'group',
+        group: { id: UNTYPED.id, name: 'Target as Okta names it', type: 'APP_GROUP' },
+        verdict: { kind: 'app-managed' },
+      }),
+    );
+    expect(makeApiRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the group is gone when Okta answers 404, and runs no check', async () => {
+    makeApiRequest.mockResolvedValue({ success: false, status: 404 });
+    const { result } = setup();
+    act(() => result.current.checkGroup(UNTYPED));
+    await waitFor(() =>
+      expect(result.current.check).toEqual({
+        kind: 'unavailable',
+        reason: 'group-missing',
+        groupName: 'Picked by name',
+      }),
+    );
+  });
+
+  it('says the type was not reported rather than assuming one', async () => {
+    makeApiRequest.mockResolvedValue(groupRecord());
+    const { result } = setup();
+    act(() => result.current.checkGroup(UNTYPED));
+    await waitFor(() =>
+      expect(result.current.check).toMatchObject({
+        kind: 'unavailable',
+        reason: 'group-type-unreported',
+      }),
+    );
+  });
+
+  it('says the read failed when Okta could not be asked', async () => {
+    makeApiRequest.mockResolvedValue({ success: false, status: 500 });
+    const { result } = setup();
+    act(() => result.current.checkGroup(UNTYPED));
+    await waitFor(() =>
+      expect(result.current.check).toMatchObject({ kind: 'unavailable', reason: 'group-unread' }),
+    );
+  });
+
+  it('spends no read on a group forwarded with its type', () => {
+    const { result } = setup();
+    act(() => result.current.checkGroup(group));
+    expect(result.current.check).toMatchObject({ kind: 'group' });
+    expect(makeApiRequest).not.toHaveBeenCalled();
   });
 });

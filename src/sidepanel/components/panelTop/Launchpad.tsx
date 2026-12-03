@@ -1,37 +1,42 @@
 /**
  * @module sidepanel/components/panelTop/Launchpad
- * @description The launchpad, opened from the Menu button: one overlay that holds the org and session, a
- * search field, and — until the first keystroke — the launchpad (Go to, entity
- * actions, Jump back, Panel). After it, grouped search results for the rest of
- * the menu session.
+ * @description The launchpad's column, opened from the Menu button: the org and
+ * session, a search field, and — until the first keystroke — the launch view
+ * (the Okta tab's offer, the entity's actions, Jump back, Panel). After it,
+ * grouped search results for the rest of the menu session. The sections are not
+ * here: they are the spine the Menu button grows into
+ * ({@link module:sidepanel/components/panelTop/LaunchpadSpine}), and this column
+ * sits to its left.
  *
  * Presentational: state comes from
  * {@link module:sidepanel/components/panelTop/useLaunchpad}, search rows from
  * {@link module:sidepanel/components/panelTop/useLaunchpadSearch}. Every verb
  * arrives with its handler, so none renders without one.
  *
- * **Keyboard.** The items sit in a `role="menu"` below the head (the head's
- * field and close button are outside it, as a menu may own only groups and
- * items); every item is a `menuitem` out of the tab order,
- * and the menu moves focus itself. Down from the field enters the items, Up/Down
- * and Home/End move between them, Up from the first returns to the field. In
- * search mode the caret stays in the field and Up/Down move a highlight instead,
- * Enter opening the highlighted row. Escape closes from anywhere inside.
+ * **The surface is full-bleed** over the panel top — the panel's whole width,
+ * from its top edge — with its column padded to `--sp-gutter`, so the org line,
+ * the field and every group start on the same left edge as the page beneath. Its
+ * right padding clears the spine. The page behind it dims; a press on the dim
+ * closes the menu.
  *
- * Positioned `absolute` over its relatively positioned chrome parent, with its
- * left padding clearing the Menu button's column so the button (which sits above
- * the menu) stays in place.
+ * **Keyboard.** The items sit in a `role="menu"` below the field (the field is
+ * outside it, as a menu may own only groups and items); every item is a
+ * `menuitem` out of the tab order, and the menu moves focus itself
+ * ({@link module:sidepanel/components/panelTop/useLaunchpadKeys}). In search mode
+ * the caret stays in the field and a highlight moves instead.
  *
- * **Open and close.** It drops in (`.drop-in`) and, on close, rises out
- * (`.drop-out` under `data-state="closing"`) rather than vanishing:
+ * **Open and close.** The surface grows out of the Menu button — wide on the
+ * `reach` spring, tall on the spine's — and its blocks rise in on the
+ * `.menu-cascade` stagger. Closing folds it back into the button:
  * {@link module:sidepanel/components/panelTop/useExitPresence} holds it mounted,
- * `inert`, for that one animation, showing what it showed at the moment it
- * closed. Each open remounts it, so its entrance plays every time. Reduced motion
- * and `[data-motion='off']` unmount it at once.
+ * `inert`, until `spine-surface-lift` ends, showing what it showed at the moment
+ * it closed. Each open remounts it, so its entrance plays every time. Reduced
+ * motion crossfades it in and unmounts it at once; `[data-motion='off']`
+ * unmounts it at once.
  */
 import React, { useCallback, useId } from 'react';
 import type { ReadFailure } from '../../../shared/readFailure';
-import { IconButton, Input } from '../shared';
+import { Input } from '../shared';
 import Icon from '../shared/Icon';
 import LaunchpadLaunchView, { type LaunchpadLaunchViewProps } from './LaunchpadLaunchView';
 import LaunchpadResults, { type LaunchpadResultsProps } from './LaunchpadResults';
@@ -42,6 +47,7 @@ import {
   type LaunchpadSessionKind,
 } from './launchpadModel';
 import { useExitPresence } from './useExitPresence';
+import { useLaunchpadKeys } from './useLaunchpadKeys';
 import { shortcutLabel } from '../../../shared/utils/platform';
 
 /** Props for {@link Launchpad}. */
@@ -54,6 +60,8 @@ export interface LaunchpadProps
     > {
   /** Whether the menu is open. Closed, it plays its exit and then renders nothing. */
   open: boolean;
+  /** How many sections the spine holds, so the surface always clears it. */
+  sectionCount: number;
   /** The org's host (`example.okta.com`). `null` when there is no Okta tab. */
   org: string | null;
   /** Which session the head describes — picks the session line's colour. */
@@ -82,8 +90,10 @@ export interface LaunchpadProps
   onMoveHighlight: (delta: 1 | -1, count: number) => void;
   /** Enter with no row to open: resolve the Okta id in the box. */
   onSubmitId?: () => void;
-  /** Close the menu — Escape, ✕, and after every pick. */
+  /** Close the menu — Escape, a press on the dim, and after every pick. */
   onClose: () => void;
+  /** Right at the end of the field's text: move focus to the spine's section on screen. */
+  onCrossToSpine?: () => void;
   /** The search field gained or lost focus — it blocks the pointer-leave close. */
   onInputFocusChange?: (focused: boolean) => void;
   /** Ref to the menu surface, so closing can tell whether focus was inside. */
@@ -101,16 +111,6 @@ const SESSION_INK: Record<LaunchpadSessionKind, string> = {
   none: 'text-neutral-600',
 };
 
-/**
- * The surface. `pl-17.5` is the Menu button's column — the same clearance as the
- * panel top's chrome bar. No top padding: the 48px head row is the chrome bar's
- * own band, so the Menu button (centred in that band) sits level with it.
- */
-const surfaceClasses =
-  'drop-in absolute top-0 -right-px -left-px z-10 flex min-h-full flex-col ' +
-  'gap-(--sp-toolbar) rounded-md border border-t-0 border-neutral-200 bg-white ' +
-  'pr-(--sp-row-x) pb-(--sp-row-y) pl-17.5 shadow-(--shadow-overlay)';
-
 /** What the screen reader hears for the highlighted row. */
 function announce(item: LaunchpadResultItem | undefined, index: number, total: number): string {
   if (!item) return '';
@@ -121,21 +121,25 @@ function announce(item: LaunchpadResultItem | undefined, index: number, total: n
   return `${label}, ${index + 1} of ${total}`;
 }
 
+/** One staggered block of the column. `--i` is its place in the cascade. */
+const cascade = (i: number) => ({ '--i': i }) as React.CSSProperties;
+
 /** What the surface adds to {@link LaunchpadProps}: the exit window. */
 interface LaunchpadSurfaceProps extends LaunchpadProps {
   /** Playing the exit — `data-state="closing"`, and `inert`. */
   closing: boolean;
-  /** The surface's own `animationend`, which ends the exit hold. */
+  /** The surface's `animationend`, which ends the exit hold. */
   onExitEnd: (event: React.AnimationEvent<HTMLElement>) => void;
 }
 
-/** The launchpad: the Menu button's overlay, held through its exit animation. */
+/** The launchpad's column: the Menu button's overlay, held through its exit. */
 const Launchpad: React.FC<LaunchpadProps> = (props) => {
   // Closing resets the query and search mode, so the exit plays over the last
   // open render's props rather than flashing the launch view.
   const { present, closing, generation, shown, onAnimationEnd } = useExitPresence(
     props.open,
     props,
+    { exitAnimation: 'spine-surface-lift', exitToken: '--dur-spine-close' },
   );
   if (!present) return null;
   return (
@@ -143,11 +147,22 @@ const Launchpad: React.FC<LaunchpadProps> = (props) => {
   );
 };
 
-/** The surface and its live region. */
+/** Whether the launch view has anything to show; an empty `role="menu"` is not allowed. */
+function hasLaunchItems(props: LaunchpadProps): boolean {
+  return (
+    Boolean(props.offer) ||
+    props.actions.length > 0 ||
+    props.recents.length > 0 ||
+    props.commands.length > 0
+  );
+}
+
+/** The surface, the dim behind it, and its live region. */
 const LaunchpadSurface: React.FC<LaunchpadSurfaceProps> = (props) => {
   const {
     closing,
     onExitEnd,
+    sectionCount,
     org,
     sessionKind,
     sessionLine,
@@ -163,6 +178,7 @@ const LaunchpadSurface: React.FC<LaunchpadSurfaceProps> = (props) => {
     onMoveHighlight,
     onSubmitId,
     onClose,
+    onCrossToSpine,
     onInputFocusChange,
     menuRef,
     inputRef,
@@ -180,138 +196,99 @@ const LaunchpadSurface: React.FC<LaunchpadSurfaceProps> = (props) => {
 
   const flat = flattenGroups(resultGroups);
 
-  const activate = (item: LaunchpadResultItem) => {
-    if (item.type === 'entity') pick(() => onOpenEntity(item.entity))();
-    else pick(item.command.run)();
-  };
+  const handleKeyDown = useLaunchpadKeys({
+    searching,
+    rows: flat,
+    highlightIndex,
+    onMoveHighlight,
+    onActivate: (item) =>
+      item.type === 'entity' ? pick(() => onOpenEntity(item.entity))() : pick(item.command.run)(),
+    onSubmitId,
+    onClose,
+    onCrossToSpine,
+  });
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    const menu = event.currentTarget;
-    // The menu is non-modal: Tab off either end of the surface closes it, and the
-    // close returns focus to the Menu button rather than to content hidden behind it.
-    if (event.key === 'Tab') {
-      const stops = Array.from(
-        menu.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]), input'),
-      );
-      const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
-      if (event.target === edge) {
-        event.preventDefault();
-        onClose();
-      }
-      return;
-    }
-    const field = menu.querySelector<HTMLInputElement>('input[type="search"]');
-    const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-    const focusItem = (index: number) => items[index]?.focus();
-
-    if (event.target === field) {
-      if (searching) {
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault();
-          onMoveHighlight(event.key === 'ArrowDown' ? 1 : -1, flat.length);
-        } else if (event.key === 'Enter') {
-          event.preventDefault();
-          const item = flat[highlightIndex];
-          if (item) activate(item);
-          else onSubmitId?.();
-        }
-      } else if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        focusItem(0);
-      } else if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        focusItem(items.length - 1);
-      }
-      return;
-    }
-
-    const index = items.indexOf(event.target as HTMLElement);
-    if (index < 0) return;
-    const last = items.length - 1;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-      event.preventDefault();
-      focusItem(Math.min(index + 1, last));
-    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-      event.preventDefault();
-      // Up off the first item returns to the field, so the query is one key away.
-      if (index === 0) field?.focus();
-      else focusItem(index - 1);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      focusItem(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      focusItem(last);
-    }
-  };
+  const state = closing ? 'closing' : 'open';
+  const showMenu = searching || hasLaunchItems(props);
 
   return (
     <>
-      {/* The surface holds the head (org, close, search) and the menu proper. Only
-          the items sit inside `role="menu"`: a menu may own groups and items, never a
-          text field or a plain button. */}
+      <div
+        aria-hidden="true"
+        data-state={state}
+        className={`launchpad-dim fixed inset-0 bg-neutral-900/7 ${closing ? 'animate-overlay-out' : 'animate-overlay-in'}`}
+        onPointerDown={closing ? undefined : onClose}
+      />
       <div
         ref={menuRef}
-        className={surfaceClasses}
-        data-state={closing ? 'closing' : 'open'}
+        className="launchpad-surface"
+        data-state={state}
+        style={{ '--spine-n': sectionCount } as React.CSSProperties}
         inert={closing}
         onKeyDown={handleKeyDown}
         onAnimationEnd={onExitEnd}
       >
-        <div role="group" aria-labelledby={orgId} className="flex flex-col gap-2">
-          <div className="flex min-h-12 min-w-0 items-center gap-2">
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span id={orgId} className="truncate text-sm font-semibold text-neutral-900">
-                {org ?? 'No Okta tab'}
-              </span>
-              <span className={`truncate text-xs ${SESSION_INK[sessionKind]}`}>{sessionLine}</span>
+        <div className="launchpad-surface-reach">
+          <div className="launchpad-surface-drop">
+            <div className="launchpad-column flex flex-col gap-2">
+              <div
+                role="group"
+                aria-labelledby={orgId}
+                className="menu-cascade flex min-h-10 min-w-0 flex-col justify-center"
+                style={cascade(0)}
+              >
+                <span id={orgId} className="truncate text-sm font-semibold text-neutral-900">
+                  {org ?? 'No Okta tab'}
+                </span>
+                <span className={`truncate text-xs ${SESSION_INK[sessionKind]}`}>
+                  {sessionLine}
+                </span>
+              </div>
+              <div className="flex flex-col gap-4">
+                <div className="menu-cascade" style={cascade(1)}>
+                  <Input
+                    type="search"
+                    value={query}
+                    onChange={onQueryChange}
+                    ariaLabel="Search Okta"
+                    placeholder="Search groups, users, apps, rules…"
+                    icon={<Icon type="search" size="sm" />}
+                    inputRef={inputRef}
+                    onFocus={() => onInputFocusChange?.(true)}
+                    onBlur={() => onInputFocusChange?.(false)}
+                    trailing={
+                      <kbd className="font-sans text-xs text-neutral-600" aria-hidden="true">
+                        {shortcutLabel('k')}
+                      </kbd>
+                    }
+                  />
+                </div>
+                {/* Only the items sit inside `role="menu"`: a menu may own groups
+                    and items, never a text field or a plain heading. */}
+                <div
+                  role={showMenu ? 'menu' : undefined}
+                  aria-label={showMenu ? (searching ? 'Search results' : 'Actions') : undefined}
+                  className="flex flex-col gap-4"
+                >
+                  {searching ? (
+                    <LaunchpadResults
+                      {...props}
+                      groups={resultGroups}
+                      status={searchStatus}
+                      error={searchError}
+                      failure={searchFailure}
+                      onRetry={onRetrySearch}
+                      highlightIndex={highlightIndex}
+                      onRunCommand={(command) => command.run()}
+                      pick={pick}
+                    />
+                  ) : (
+                    <LaunchpadLaunchView {...props} pick={pick} />
+                  )}
+                </div>
+              </div>
             </div>
-            <IconButton label="Close" title="Close (Esc)" variant="subtle" onClick={onClose}>
-              <Icon type="close" size="sm" />
-            </IconButton>
           </div>
-          <Input
-            type="search"
-            value={query}
-            onChange={onQueryChange}
-            ariaLabel="Search Okta"
-            placeholder="Search groups, users, apps, rules…"
-            inputRef={inputRef}
-            onFocus={() => onInputFocusChange?.(true)}
-            onBlur={() => onInputFocusChange?.(false)}
-            trailing={
-              <kbd className="font-sans text-xs text-neutral-600" aria-hidden="true">
-                {shortcutLabel('k')}
-              </kbd>
-            }
-          />
-        </div>
-
-        <div
-          role="menu"
-          aria-label="Go to and actions"
-          className="flex flex-col gap-(--sp-toolbar)"
-        >
-          {searching ? (
-            <LaunchpadResults
-              {...props}
-              groups={resultGroups}
-              status={searchStatus}
-              error={searchError}
-              failure={searchFailure}
-              onRetry={onRetrySearch}
-              highlightIndex={highlightIndex}
-              onRunCommand={(command) => command.run()}
-              pick={pick}
-            />
-          ) : (
-            <LaunchpadLaunchView {...props} pick={pick} />
-          )}
         </div>
       </div>
       {/* Outside the menu: a menu may own only groups and items. The caret stays in

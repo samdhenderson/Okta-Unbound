@@ -394,6 +394,45 @@ describe('useOktaTabContext reload recovery', () => {
     expect(sendCount()).toBeGreaterThan(before);
   });
 
+  it('gives up with an error, not "Connecting" forever, when probe replies never arrive', async () => {
+    vi.useFakeTimers();
+    const sendMessage = mockUnreachableTab();
+    // The content script accepts the message and never answers.
+    sendMessage.mockImplementation(() => new Promise(() => {}));
+
+    const { result } = renderHook(() => useGroupContextEngine());
+
+    // Six attempts at the 8s probe deadline plus ~11.5s of backoff.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(70000);
+    });
+
+    expect(result.current.connectionStatus).toBe('error');
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.targetTabId).toBe(42);
+  });
+
+  it('does not restart a failing chain from zero on events for the same tab', async () => {
+    vi.useFakeTimers();
+    const sendMessage = mockUnreachableTab();
+    sendMessage.mockImplementation(() => new Promise(() => {}));
+
+    const { result } = renderHook(() => useGroupContextEngine());
+    const onUpdated = lastListener<OnUpdated>(chrome.tabs.onUpdated.addListener);
+
+    // The same tab keeps reporting loads mid-chain (every 5s, inside each 8s hang).
+    // Each superseding attempt still spends the budget, so the chain must end.
+    for (let i = 0; i < 30 && result.current.connectionStatus !== 'error'; i++) {
+      await act(async () => {
+        onUpdated(42, { status: 'complete' }, { url: groupUrl } as chrome.tabs.Tab);
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+    }
+
+    expect(result.current.connectionStatus).toBe('error');
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it('clears a pending backoff retry on unmount', async () => {
     vi.useFakeTimers();
     mockUnreachableTab();

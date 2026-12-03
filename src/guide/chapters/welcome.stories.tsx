@@ -43,17 +43,20 @@ export const Overture: Story = {
 };
 
 /**
- * The launchpad is open as the reader arrives. Choosing a section under Go to
+ * The launchpad is open as the reader arrives. Choosing a section on the spine
  * closes it, the address takes the section's name, and the readout under the
  * frame says what is on screen. The mark opens the launchpad again.
  */
 export const SectionChosen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
-    const goTo = await canvas.findByRole('group', { name: 'Go to' });
+    const goTo = await canvas.findByRole('menu', { name: 'Go to' });
     await expect(within(goTo).getByRole('menuitem', { name: 'Home' })).toBeVisible();
     await userEvent.click(within(goTo).getByRole('menuitem', { name: 'Groups' }));
-    await waitFor(() => expect(canvas.queryByRole('menu')).not.toBeInTheDocument());
+    // The spine stays mounted (inert) once folded; the launchpad's column goes.
+    await waitFor(() =>
+      expect(canvas.queryByRole('searchbox', { name: 'Search Okta' })).not.toBeInTheDocument(),
+    );
     // The address crossfades: the old path holds for one beat, then the new one lands.
     await waitFor(() =>
       expect(
@@ -63,8 +66,10 @@ export const SectionChosen: Story = {
     await expect(canvas.getByText('is on screen', { exact: false })).toHaveTextContent(
       'Groups is on screen, and the address says so.',
     );
-    await userEvent.click(canvas.getByRole('button', { name: 'Menu' }));
-    await expect(await canvas.findByRole('menu', { name: 'Go to and actions' })).toBeVisible();
+    const mark = canvas.getByRole('button', { name: 'Menu' });
+    await userEvent.click(mark);
+    await expect(mark).toHaveAttribute('aria-expanded', 'true');
+    await expect(await canvas.findByRole('searchbox', { name: 'Search Okta' })).toBeVisible();
   },
 };
 

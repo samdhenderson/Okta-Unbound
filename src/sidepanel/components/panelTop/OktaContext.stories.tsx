@@ -75,6 +75,18 @@ export const Offer: Story = {
   },
 };
 
+/** A long offer at the 360px floor: the name truncates first, and Show here shrinks to fit. */
+export const OfferNarrow: Story = {
+  parameters: { viewport: { value: 'sidepanelCompact' } },
+  args: {
+    offer: {
+      name: 'engineering.platform.infrastructure.on-call',
+      onShowHere: fn(),
+      onDismiss: fn(),
+    },
+  },
+};
+
 /** An offer while signed out: the problem keeps its words, and the name truncates. */
 export const OfferWhileSignedOut: Story = {
   args: {

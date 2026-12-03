@@ -33,6 +33,11 @@ export interface UseRuleUserCheckReturn {
   verdict: RuleUserVerdict | null;
   /** Open the picker. `undefined` with no tab — the verb is omitted, never disabled. */
   openPicker: (() => void) | undefined;
+  /**
+   * Check one user by id, exactly as a pick in the picker would — for a link that
+   * arrives naming the user. `undefined` with no tab, like {@link openPicker}.
+   */
+  checkUser: ((userId: string) => void) | undefined;
   /** Drop the subject and its verdict. */
   clear: () => void;
   /** Load the failed subject again (the status line's Retry). */
@@ -79,6 +84,7 @@ export function useRuleUserCheck({
     subject,
     verdict,
     openPicker: targetTabId === null ? undefined : picker.open,
+    checkUser: targetTabId === null ? undefined : load,
     clear,
     retry,
   };

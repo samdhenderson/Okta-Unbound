@@ -84,7 +84,7 @@ group. A selection or a detected page is never such an object.
 
 | Tab      | Its one question                          | State                       |
 | -------- | ----------------------------------------- | --------------------------- |
-| Home     | What can I learn about where I am?        | Shipped — replaced Overview |
+| Home     | What can the panel do in my org?          | Shipped — replaced Overview |
 | Users    | Why does this person have what they have? | Has a detail rung           |
 | Groups   | Who is in this and why?                   | Has a detail rung           |
 | Apps     | Who can reach this, through what?         | Has a detail rung           |
@@ -106,23 +106,52 @@ words are in [claims.md](./claims.md).
 
 **Overview is dissolved, not restyled.** A second, weaker rendering of entities that
 already have detail rungs is not a tab. Home holds what a detail rung structurally
-cannot: questions that cross entities, asked from wherever the reader is.
+cannot: what the panel can do across the org, by kind, and the way into each of it
+from wherever the reader is. Home lists **tasks**, not features: a task is something
+an admin wants done, a row on Home that names the outcome and leads to the feature
+that does it; a feature is something the app can do, recorded with its status in
+[features.md](./features.md). One task can be done through more than one feature and
+one feature can serve several tasks; a row leads to the most direct one. The rows'
+rule and wording are [home-feature-list.md](./home-feature-list.md) ("Home's feature
+list").
 
 - **Search.** The jump bar over the org snapshot, first on the page because it takes
-  focus when Home opens.
-- **Concierge.** A greeting, the page the live Okta tab is on, and three questions
-  about it, until the reader acts on that page; they return on the next. Each card says what running it will spend, or what the reader still
-  chooses. It doubles as the first-run welcome (ADR-0012, `docs/guide.md`).
-- **Ask.** A sentence composer: five verbs (Compare, Access, Compose, Find, Build),
-  typed slots, and an answer that hands off deeper into the extension. Only the page
-  entity, or a value the reader tapped, fills a slot — a counterpart is never
-  guessed. A question the reader completes answers at once, unless answering would
-  walk something sized by the org (a group roster, a user search) or exceed five
-  requests; then Run waits beside its quote
-  ([ADR-0013](adr/0013-an-ask-that-walks-nothing-org-sized-runs-itself.md)). Every
-  answer is complete or says what it withheld and why.
+  focus when Home opens. Its placeholder names both halves of Home: "Search by name,
+  email or id, or choose a task below". It is drawn only while Home is live: with no
+  Okta tab, the session signed out or the tab not answering, there is no search, a
+  query typed before the session ended goes with it, and focus Home would have put in
+  the search goes to the selected kind.
+- **Spine — tasks by kind.** One container: Users, Groups, Apps, Rules and Policies
+  down its left edge as a vertical tablist, the chosen kind's tasks in the body. Each
+  task is a verb-led row with a second line, from one registry
+  (`src/sidepanel/components/home/spine/taskRegistry.ts`), and one press does
+  something true today: it lands on the feature itself — the page, pane, check or
+  verb that answers it — stopping short only at the feature's own confirm. A task
+  whose destination has no entry point yet (Export, History) is left out, never
+  shown disabled. A task with nothing to act on opens a chooser of its kind in place:
+  the Okta tab's page first, then pins, then a search; a task between two entities
+  asks for both, one after the other, in the same place.
+- **The subject.** When the live Okta tab is on a user or group, a quiet chip at the
+  foot of the kinds offers it; **Use here** makes it Home's subject. Every task of its
+  kind then takes its name, and the other kinds lift the tasks that involve it under
+  "With" its name. Nothing is read until the reader says Use here, and then only a
+  group's member count, so the roster tasks can state their exact cost. The subject is
+  held in memory and released by Stop using, by closing the Okta tab, or by a change
+  of org. The pill's Show here navigates; Home's Use here does not
+  ([page-shell.md](./page-shell.md#two-subjects-two-lines)).
+- **The contract line.** One sentence under Spine: "Each task leads to the page or
+  check that answers it. Nothing changes in Okta until you confirm there." With no
+  Okta tab the tasks are plain text and the sentence says they wait for one; with the
+  session signed out or the tab not answering, the sentence says they wait for the
+  panel to reach the session. In all three states Home offers no search, no Use here
+  and no row that presses; the panel top names the connection once.
 - **Pinned.** The reader's pins as compact rows: tap one to open it, or unpin it with
-  Undo. Home reads nothing for a pin; its facts live on its own page.
+  Undo. Home lists pins and does not make them: the Menu's Pin action, on an open
+  user, group, app or rule page, is where pinning happens. Home reads nothing for a
+  pin; its facts live on its own page.
+
+A new reader meets one strip above Spine inviting them to the user guide; there is
+no greeting (ADR-0012, `docs/guide.md`).
 
 Home no longer carries org-wide reports. They live in Export, which resolves every
 count through `export/countResolution.ts`. `I-012` (tiered snapshot depth) is the

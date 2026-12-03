@@ -341,15 +341,17 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
               Cancel
             </Button>
             <Button variant="primary" onClick={onRunScan}>
-              Scan anyway
+              Run scan
             </Button>
           </>
         }
       >
+        {/* States exactly what the scan reads and that it writes nothing — the
+            confirm is where a Home link stops, so this is the whole disclosure. */}
         <p className="text-sm text-neutral-600">
-          This group has <strong>{members.length.toLocaleString()}</strong> members. Scanning makes
-          roughly <strong>{members.length.toLocaleString()}</strong> API calls (one per member) and
-          may take a while on large groups. Results are cached until you reload the panel.
+          Reads the enrolled MFA factors of each of this group&apos;s{' '}
+          <strong>{members.length.toLocaleString()}</strong> {pluralNoun(members.length, 'member')}:
+          one request to Okta per member. Changes nothing in Okta.
         </p>
       </Modal>
     </div>

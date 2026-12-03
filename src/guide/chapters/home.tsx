@@ -1,79 +1,42 @@
 /**
  * @module guide/chapters/home
- * @description The Home chapter: what can I ask about the page I am on.
+ * @description The Home chapter: what can the panel do here, and where does it.
  *
- * The show runs one question from greeting to answer, on the page of the demo
- * org's new hire, Priya Achterberg: the greeting names her page, its three
- * cards land, the Access card lands in Ask with her already in it and the
- * app blank open on its list while the cards step aside, GitHub Enterprise is
- * chosen from the recents and the question answers itself (its quote walks
- * nothing sized by the org, ADR-0013), and the answer says no and ends on the clause she fails in the
- * rule that fills GitHub - Engineering. Priya's department is mistyped in the
- * demo org (`demo/users.ts`), so the failing clause is what the demo's own rule
- * derives, not a caption.
+ * The show takes one subject from offer to use, on the page of the demo org's
+ * new hire, Priya Achterberg: Home opens on its kinds with the Okta tab's chip
+ * offering her, Use here makes her Home's subject and every Users row takes her
+ * name, and on Groups the tasks that involve her come first, under her name.
  *
- * Four scenes, in the order a reader meets the tab: the search field at the
- * top, the concierge on a group page under it, Ask (titled Sentence and Answer, because a
- * scene called Ask would be a second landmark named like the card), and the
- * pins (titled Pins, for the same reason). Every frame is a real leaf
- * component under the frame rule (`docs/guide.md`): nothing here, or anything
- * it imports, reaches the API, storage, or `chrome`. The hooks that drive Home
- * (`useConcierge`, `useHomeAsk`, `useHomePinned`) all read Okta, so the frames
- * are fed the values those hooks would hand over, built from the demo org by
- * the same pure functions: the cards and their costs (`fixtures/concierge`),
- * the Compose answer from the group's members and its feeding rule, the
- * Access answer from the app's assignments and the rules that fill them
- * (`ask/accessPaths`, the engine's own assessment), and every follow-up from
- * `thenChips`.
+ * Three scenes, in the order a reader meets the tab: the search field at the
+ * top, the tasks under it (Spine, with a group offered by the Okta tab), and
+ * the pins (titled Pins, because a scene called Pinned would be a second
+ * landmark named like the card). Every frame is a real leaf component under the
+ * frame rule (`docs/guide.md`): nothing here, or anything it imports, reaches
+ * the API, storage, or `chrome`. The hooks that drive Home (`useHomeSubject`,
+ * `useHomePinned`) read Okta or storage, so the frames are fed the values those
+ * hooks would hand over, built from the demo org by the same pure functions:
+ * the task rows from the task registry (`parts/homeSpine`).
  *
  * Each scene ties its markers to its legend rows, one marker per row: rest on
  * a marked element and its sentence tints, rest on the sentence and the element
- * rings. Where one leaf owns everything a scene explains (the Ask card, the
- * Pinned card), the scene keeps one row, because a row with no element to ring breaks the tie.
- * The tie is local state in this file, so the shell's `Marker` and `Legend`
- * contracts stay as they are, and nothing in it moves: a ring and a tint on the
- * instant duration, and the dot keeps its place.
+ * rings. Where one leaf owns everything a scene explains (Spine, the Pinned
+ * card), the scene keeps one row, because a row with no element to
+ * ring breaks the tie. The tie is local state in this file, so the shell's
+ * `Marker` and `Legend` contracts stay as they are, and nothing in it moves: a
+ * ring and a tint on the instant duration, and the dot keeps its place.
  *
- * Every frame carries the chrome the panel carries there and no more. The
- * greeting draws no box, the cards are `ListRow`s, Ask and Pinned draw their
- * own bordered cards. The one thing here the panel has not got is the
- * concierge's cards standing apart from its greeting: the greeting renders
- * them inside itself, and a marker needs a wrapper to point at, so the frame
- * passes the greeting no cards and lists the same `RecommendationCard`s under
- * it, at the gap the greeting puts between them.
+ * Every frame carries the chrome the panel carries there and no more.
  */
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
 import Scene from '../shell/Scene';
 import { Marker } from '../shell/Callout';
-import Assemble from '../show/Assemble';
-import { conciergeFor, demoCostFacts } from '../fixtures/concierge';
-import ConciergeGreeting from '../../sidepanel/components/home/concierge/ConciergeGreeting';
-import RecommendationCard from '../../sidepanel/components/home/concierge/RecommendationCard';
-import { VERB_ICON } from '../../sidepanel/components/home/ask/verbIcons';
-import AskCard from '../../sidepanel/components/home/ask/AskCard';
+import GuideSpine from './parts/homeSpine';
 import JumpBar from '../../sidepanel/components/home/JumpBar';
 import JumpResultRow from '../../sidepanel/components/home/JumpResultRow';
 import PinnedCard from '../../sidepanel/components/home/pinned/PinnedCard';
-import type { IconType } from '../../sidepanel/components/shared/Icon';
-import type { ConciergeCard } from '../../sidepanel/ask/concierge';
-import { ASK_VERBS, type WarmRead } from '../../sidepanel/ask/registry';
-import { VERB_ORDER } from '../../sidepanel/ask/grammar';
-import { INITIAL_ASK_STATE, type AskState } from '../../sidepanel/ask/reducer';
-import { thenChips } from '../../sidepanel/ask/then';
-import type { AccessAnswer, ComposeAnswer } from '../../sidepanel/ask/answers';
-import { accessPaths } from '../../sidepanel/ask/accessPaths';
-import type { EntityRef, SlotMap, SlotValue } from '../../sidepanel/ask/slots';
-import type { Suggestion } from '../../sidepanel/ask/suggest';
-import type { UseHomeAsk } from '../../sidepanel/hooks/useHomeAsk';
 import type { HomePinned } from '../../sidepanel/hooks/useHomePinned';
 import type { JumpResult, UseJumpResolverResult } from '../../sidepanel/hooks/useJumpResolver';
-import { costSentence } from '../../sidepanel/selection/verbs/costSentence';
-import {
-  discoverAttributeBreakdowns,
-  rankAttributes,
-} from '../../sidepanel/components/members/memberAnalytics';
-import { indexRulesByAttribute } from '../../shared/rules/groupAttributeIndex';
 import { formatRuleForDisplay } from '../../shared/ruleUtils';
 import type { OktaUser } from '../../shared/types';
 import type { WorkingSetRef } from '../../shared/storage/workingSetStore';
@@ -82,16 +45,16 @@ import {
   DEMO_ONBOARDING_USER,
   demoUsersById,
 } from '../../sidepanel/demo/users';
-import { currentUserById } from '../../sidepanel/demo/state';
-import { demoGroupMembers, demoUserGroups, GROUP } from '../../sidepanel/demo/memberships';
+import { GROUP } from '../../sidepanel/demo/memberships';
 import { DEMO_ORIGIN, fakeId } from '../../sidepanel/demo/org';
-import {
-  currentGroupsById,
-  demoAppGroups,
-  demoApps,
-  demoRules,
-  DEMO_HERO_GROUP_ID,
-} from '../../sidepanel/demo/snapshot';
+import { currentGroupsById, demoRules, DEMO_HERO_GROUP_ID } from '../../sidepanel/demo/snapshot';
+
+/** An entity the frames name: its kind, id and display name. */
+interface EntityRef {
+  kind: 'user' | 'group';
+  id: string;
+  name: string;
+}
 
 const noop = () => {};
 
@@ -134,185 +97,6 @@ const feedingRules = (groupId: string) =>
   demoRules
     .filter((rule) => rule.actions?.assignUserToGroups?.groupIds.includes(groupId))
     .map((rule) => formatRuleForDisplay(rule));
-
-/** The reader's hour, read once, as the panel reads it. */
-const useHour = (): number => useState(() => new Date().getHours())[0];
-
-/* ------------------------------------------------------------------------ */
-/* Compose: what is inside Engineering - All                                 */
-/* ------------------------------------------------------------------------ */
-
-/**
- * The Compose answer the reader scene shows, joined the way the engine joins
- * it: every member, ranked by how their attributes split, with the rules that
- * fill the group counted against the attributes they read.
- */
-const engineeringMembers: OktaUser[] = (demoGroupMembers().get(engineering.id) ?? []).map((id) =>
-  present(currentUserById(id), `user ${id}`),
-);
-const engineeringRuleIndex = indexRulesByAttribute(feedingRules(engineering.id));
-const engineeringRanked = rankAttributes(
-  discoverAttributeBreakdowns(engineeringMembers),
-  (key) => (engineeringRuleIndex.get(key) ?? []).length,
-);
-const composeAnswer: ComposeAnswer = {
-  verb: 'compose',
-  group: engineering,
-  completeness: 'complete',
-  memberCount: engineeringMembers.length,
-  signals: engineeringRanked.filter((entry) => entry.flagged),
-  quiet: engineeringRanked.filter((entry) => !entry.flagged),
-  ruleCoupling: 'checked',
-  established: [engineering],
-};
-const composeSlots: SlotMap = { grp: engineering };
-
-/* ------------------------------------------------------------------------ */
-/* Access: can Priya reach GitHub Enterprise                                 */
-/* ------------------------------------------------------------------------ */
-
-/** The app the show asks about: GitHub Enterprise, which only a rule-fed group grants. */
-const githubApp: EntityRef = (() => {
-  const id = fakeId('0oa', 3);
-  const label = demoApps.find((candidate) => candidate.id === id)?.label;
-  return { kind: 'app', id, name: present(label, 'app GitHub Enterprise') };
-})();
-
-/** Every group the app is assigned to, typed, as `expand=group` returns them. */
-const githubGranting = demoAppGroups
-  .filter(({ appId }) => appId === githubApp.id)
-  .map(({ assignment }) => ({
-    ref: groupRef(assignment.id),
-    type: present(groupsById.get(assignment.id), `group ${assignment.id}`).type,
-  }));
-
-/**
- * Priya assessed whole, with her complete group list, against every rule that
- * fills a group the app is assigned to: the same paths the Access engine
- * builds once its reads are in.
- */
-const priyaAssessed = {
-  user: present(currentUserById(priya.id), 'user Priya'),
-  groupContext: (demoUserGroups().get(priya.id) ?? []).map((id) => ({
-    id,
-    name: groupRef(id).name,
-  })),
-};
-const githubPaths = accessPaths(
-  githubGranting,
-  demoRules.map((rule) => formatRuleForDisplay(rule)),
-  priyaAssessed,
-);
-
-/**
- * The rule the answer ends on, and the clause Priya fails in it. The show
- * argues from a failing clause, so a demo org that stops producing one is a
- * fixture bug, not a different answer to caption.
- */
-const failingRule = (() => {
-  const first = githubPaths.paths[0];
-  const fails =
-    first?.feed === 'rules' ? first.rules.find((r) => r.verdict.kind === 'fails') : undefined;
-  if (!first || !fails || fails.verdict.kind !== 'fails' || fails.verdict.clauses.length !== 1) {
-    throw new Error('Demo Access answer does not end on one failing clause');
-  }
-  return { group: first.group, rule: fails.rule, clause: fails.verdict.clauses[0] };
-})();
-
-const accessAnswer: AccessAnswer = {
-  verb: 'access',
-  user: priya,
-  app: githubApp,
-  completeness: 'complete',
-  outcome: { kind: 'no', ...githubPaths },
-  established: [priya, githubApp, ...githubPaths.paths.map((path) => path.group)],
-};
-const accessSlots: SlotMap = { u1: priya, tgt: githubApp };
-
-/* ------------------------------------------------------------------------ */
-/* The Ask card's state                                                      */
-/* ------------------------------------------------------------------------ */
-
-/** What running a question quotes, given the reads already in memory. */
-const quoteFor = (verb: AskState['verb'], slots: SlotMap, warm: readonly WarmRead[] = []) =>
-  ASK_VERBS[verb].cost(slots, demoCostFacts(warm));
-
-/** The reads each run made, so the quote after it is the one the panel shows. */
-const COMPOSE_READS: WarmRead[] = [
-  { kind: 'group-members', groupId: engineering.id },
-  { kind: 'group-rules' },
-];
-const ACCESS_READS: WarmRead[] = [
-  { kind: 'user-apps', userId: priya.id },
-  { kind: 'app-groups', appId: githubApp.id },
-  { kind: 'group-rules' },
-];
-
-/**
- * The card's state and verbs as `useHomeAsk` would hand them over. Every verb
- * goes to a `noop`: a frame is read, not run.
- */
-function askOf(state: Partial<AskState>, rest: Partial<UseHomeAsk> = {}): UseHomeAsk {
-  return {
-    state: { ...INITIAL_ASK_STATE, ...state },
-    verbs: VERB_ORDER,
-    ready: false,
-    runOffered: false,
-    cost: costSentence({ requests: 0, writes: 0 }),
-    chips: [],
-    history: [],
-    suggestions: [],
-    attributes: { status: 'loading' },
-    retryAttributes: noop,
-    scoped: { kind: 'none' },
-    unscope: noop,
-    pickVerb: noop,
-    fill: noop,
-    clear: noop,
-    focusSlot: noop,
-    run: noop,
-    ask: noop,
-    tap: noop,
-    acts: 0,
-    ...rest,
-  };
-}
-
-/** What the app picker offers before anything is typed: GitHub Enterprise, open lately. */
-const appSuggestions: Suggestion[] = [{ ref: githubApp, source: 'recent' }];
-
-/** The Ask card in each pose the show takes it through. */
-function showAsk(beat: number): UseHomeAsk {
-  const provenance = { u1: 'page' as const, tgt: 'reader' as const };
-  if (beat === 2) {
-    return askOf(
-      // The card landed it, so the reader opened the app blank: its list is down.
-      {
-        verb: 'access',
-        slots: { u1: priya },
-        provenance: { u1: 'page' },
-        activeSlot: 'tgt',
-        pickerFocus: true,
-      },
-      { suggestions: appSuggestions, cost: costSentence(quoteFor('access', { u1: priya })) },
-    );
-  }
-  const base = { verb: 'access' as const, slots: accessSlots, provenance };
-  if (beat === 3) {
-    return askOf(
-      { ...base, run: { status: 'running', progress: { step: 'rules', done: 1, total: null } } },
-      { ready: true },
-    );
-  }
-  return askOf(
-    { ...base, run: { status: 'done', answer: accessAnswer }, runId: 1 },
-    {
-      ready: true,
-      cost: costSentence(quoteFor('access', accessSlots, ACCESS_READS)),
-      chips: thenChips(accessAnswer),
-    },
-  );
-}
 
 /* ------------------------------------------------------------------------ */
 /* The marker-to-legend tie                                                  */
@@ -393,32 +177,6 @@ const HotText: React.FC<{ n: number; children: React.ReactNode }> = ({ n, childr
 /* The frames                                                                */
 /* ------------------------------------------------------------------------ */
 
-/** A card's glyph, as the greeting picks it. */
-const iconOf = (card: ConciergeCard): IconType =>
-  card.kind === 'pin' ? 'pin' : VERB_ICON[card.ask.verb];
-
-/**
- * The greeting with its cards, or without them while a beat holds them back.
- * Choosing a card goes nowhere: the stage is watched, and the reader scene's
- * cards are read.
- */
-const Greeting: React.FC<{ page: EntityRef; cards: boolean }> = ({ page, cards }) => {
-  const hour = useHour();
-  const concierge = useMemo(() => conciergeFor(page, hour), [page, hour]);
-  return (
-    <ConciergeGreeting
-      concierge={cards ? concierge : { ...concierge, cards: [] }}
-      connected
-      show={false}
-      onShowDone={noop}
-      invite={false}
-      onOpenGuide={noop}
-      onDismissInvite={noop}
-      onChoose={noop}
-    />
-  );
-};
-
 /** The jump bar at rest: nothing typed, nothing sent. */
 const idleJump = (query: string, setQuery: (q: string) => void): UseJumpResolverResult => ({
   query,
@@ -467,21 +225,16 @@ const SHOW: ShowSpec = {
   stageLabel: 'Home',
   minHeight: 900,
   beats: [
-    { caption: `Home opens on the page you are on. Here, ${priya.name}.`, hold: 2 },
     {
-      caption: `Three questions about ${priya.name}, each saying what you still choose.`,
+      caption: `Home lists what the panel can do, by kind. The Okta tab is on ${priya.name}.`,
+      hold: 2,
+    },
+    {
+      caption: `Use here makes ${priya.name} Home’s subject: every Users row takes her name.`,
       hold: 3,
     },
     {
-      caption: `Choose Access and it lands in Ask with ${priya.name} filled in. You choose the app.`,
-      hold: 3,
-    },
-    {
-      caption: `${githubApp.name} chosen, Ask answers at once: nothing it reads grows with the org, so there is no Run to press.`,
-      hold: 3,
-    },
-    {
-      caption: `No. ${githubApp.name} is assigned to ${failingRule.group.name}, and ${priya.name} fails one clause of the rule that fills it: ${failingRule.clause}.`,
+      caption: `On Groups, the tasks that involve ${priya.name} come first, under her name.`,
     },
   ],
   render: (beat) => (
@@ -492,12 +245,13 @@ const SHOW: ShowSpec = {
         canReach={() => true}
         oktaOrigin={DEMO_ORIGIN}
       />
-      <Greeting page={priya} cards={beat === 1} />
-      {beat >= 2 ? (
-        <Assemble>
-          <AskCard ask={showAsk(beat)} searchers={{}} isActive />
-        </Assemble>
-      ) : null}
+      {/* Keyed by pose: the frame's subject and kind are its own state, set once per pose. */}
+      <GuideSpine
+        key={beat >= 2 ? 'groups' : beat >= 1 ? 'in-use' : 'offered'}
+        initialKind={beat >= 2 ? 'groups' : 'users'}
+        offer={{ kind: 'user', id: priya.id, name: priya.name }}
+        subject={beat >= 1 ? { kind: 'user', id: priya.id, name: priya.name } : null}
+      />
     </div>
   ),
 };
@@ -506,31 +260,14 @@ const SHOW: ShowSpec = {
 /* The reader scenes                                                         */
 /* ------------------------------------------------------------------------ */
 
-/** The concierge on Engineering - All, its cards listed apart so a marker can point at them. */
-const ConciergeFrame: React.FC = () => {
-  const hour = useHour();
-  const { cards } = useMemo(() => conciergeFor(engineering, hour), [hour]);
-  return (
-    <div className="flex flex-col gap-4">
-      <Marker n={1} align="top">
-        <HotTarget n={1}>
-          <Greeting page={engineering} cards={false} />
-        </HotTarget>
-      </Marker>
-      <Marker n={2} align="top">
-        <HotTarget n={2}>
-          <ul aria-label="Suggested questions" className="space-y-2">
-            {cards.map(({ key, card, text, how }) => (
-              <li key={key}>
-                <RecommendationCard text={text} how={how} icon={iconOf(card)} onChoose={noop} />
-              </li>
-            ))}
-          </ul>
-        </HotTarget>
-      </Marker>
-    </div>
-  );
-};
+/** Spine on the demo org, the Okta tab on Engineering - All, offered by the chip. */
+const TasksFrame: React.FC = () => (
+  <Marker n={1} align="top">
+    <HotTarget n={1}>
+      <GuideSpine offer={{ kind: 'group', id: engineering.id, name: engineering.name }} />
+    </HotTarget>
+  </Marker>
+);
 
 /** The search field, typed into locally, and what it answers for "eng". */
 const SearchFrame: React.FC = () => {
@@ -559,38 +296,6 @@ const SearchFrame: React.FC = () => {
         </HotTarget>
       </Marker>
     </div>
-  );
-};
-
-/**
- * The concierge's first card, landed and run: one card, because two `Ask`
- * regions on a page are two landmarks with one name. The answer is poke-able:
- * open an attribute and tap a value, and the follow-ups under it change to
- * carry that value, from the same `thenChips` the panel runs.
- */
-const AskFrame: React.FC = () => {
-  const [tapped, setTapped] = useState<SlotValue | undefined>(undefined);
-  const ask = askOf(
-    {
-      verb: 'compose',
-      slots: composeSlots,
-      provenance: { grp: 'page' },
-      run: { status: 'done', answer: composeAnswer, tapped },
-      runId: 1,
-    },
-    {
-      ready: true,
-      cost: costSentence(quoteFor('compose', composeSlots, COMPOSE_READS)),
-      chips: thenChips(composeAnswer, tapped),
-      tap: (value) => setTapped(value ?? undefined),
-    },
-  );
-  return (
-    <Marker n={1} align="top">
-      <HotTarget n={1}>
-        <AskCard ask={ask} searchers={{}} isActive />
-      </HotTarget>
-    </Marker>
   );
 };
 
@@ -680,59 +385,32 @@ const HomeChapter: React.FC = () => (
 
     <HotScope>
       <Scene
-        title="Concierge"
-        intro="Under the search field, Home knows where you are. Open a user, a group or an app in the Okta admin console and the panel greets you, names it, and offers three questions about it. Rest on a number to light the sentence beside it."
+        title="Tasks"
+        intro="Under the search field, Home lists what the panel can do in your org, by kind: Users, Groups, Apps, Rules and Policies down the left edge, the chosen kind’s tasks beside them. Each task leads to the page or check that answers it; nothing changes in Okta until you confirm there."
         legend={[
           {
             text: (
               <HotText n={1}>
-                The line names the page you are on. For a group it adds the member count once Okta
-                has reported it: here, {phrase(engineeringCount, 'member', 'members')}.
-              </HotText>
-            ),
-          },
-          {
-            text: (
-              <HotText n={2}>
-                Each card is a question with this page already in it. A card ready to run says what
-                it will spend; one with a blank left says what you choose. Pin keeps the page on
-                Home and sends nothing.
+                Press a task and Home asks which one you mean: the Okta tab’s page first, then your
+                pins, then a search. The chip at the foot of the kinds is the Okta tab’s user or
+                group; open it and press Use here, and every task of that kind takes its name. Here
+                the tab is on {engineering.name}: using it reads its member count, once, so the
+                roster tasks can say what they will read:{' '}
+                {phrase(engineeringCount, 'member', 'members')}.
               </HotText>
             ),
           },
         ]}
-        outro="The first time Home opens, the greeting types itself once, and an invitation to this guide waits under it until you open the guide or dismiss it. A page no question can take, a policy or the dashboard, gets the greeting and no cards."
+        outro="With a subject in use, the other kinds lift the tasks that involve it to the top, under its name. Stop using lets it go, and so does closing the Okta tab. With no Okta tab, or with the session signed out, there is no search, the kinds still switch, and the tasks are plain text. The first time Home opens, an invitation to this guide waits above the tasks until you open the guide or dismiss it."
       >
-        <ConciergeFrame />
-      </Scene>
-    </HotScope>
-
-    <HotScope>
-      <Scene
-        title="Sentence and Answer"
-        intro="Ask is a sentence with blanks. Pick one of five verbs (Compare, Access, Compose, Build, Find) and fill its blanks; each takes one kind of thing. Type a name into a blank and pick from the list it drops; an attribute blank opens a picker under the sentence instead. Here the concierge's first card has landed and run: what is inside Engineering - All."
-        legend={[
-          {
-            text: (
-              <HotText n={1}>
-                The page filled its own blank and nothing else. The answer reads all{' '}
-                {phrase(composeAnswer.memberCount, 'member', 'members')} and names what stands out,
-                with the reason. Open an attribute and tap a value: the questions under Then carry
-                that value, and nothing the answer did not establish.
-              </HotText>
-            ),
-          },
-        ]}
-        outro="A question answers as soon as its last blank is filled, unless answering could grow with the org: a group's whole roster of unknown size, or a search across every user. Then Run waits beside a line stating what it will spend; while the roster and the rules are still in memory, it costs nothing. Every run reads through the same queue as everything else in the panel, so a long walk shows in the activity bar with its own Stop. An answer that could not read everything it needs says what it is missing instead of answering."
-      >
-        <AskFrame />
+        <TasksFrame />
       </Scene>
     </HotScope>
 
     <HotScope>
       <Scene
         title="Pins"
-        intro="Pin a group or a user from the corner of its header, or a group from the concierge's Pin card, and it stays on Home until you unpin it. Until you pin something, this list is not there."
+        intro="Pin a user, group, app or rule from the Menu while its page is open, and it stays on Home until you unpin it. Until you pin something, this list is not there."
         legend={[
           {
             text: (

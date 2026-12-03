@@ -18,7 +18,7 @@ import type { OktaPageContext } from '../../hooks/useOktaPageContext';
 import type { UseEntityHandoffReturn } from '../../hooks/useEntityHandoff';
 import type { TabType } from '../../tabs';
 import PanelTop from './PanelTop';
-import MenuTrigger from './MenuTrigger';
+import LaunchpadSpine from './LaunchpadSpine';
 import OktaContext from './OktaContext';
 import ConnectionBanner from './ConnectionBanner';
 import Launchpad from './Launchpad';
@@ -53,7 +53,7 @@ export interface PanelTopChromeProps {
   onOpenSelection: () => void;
   /** Open the user guide in a new tab. */
   onOpenGuide: () => void;
-  /** Replay the first-run show: the intro, then Home's greeting. */
+  /** Replay the first-run show: the intro, and the guide invitation on Home. */
   onReplayWelcome: () => void;
   /** The launchpad's state, from the shell's one `useLaunchpad`. */
   launchpad: UseLaunchpadResult;
@@ -105,10 +105,13 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
     moveHighlight,
     attachMark,
     attachMenu,
+    attachSpine,
     attachInput,
     markHandlers,
     chromeHandlers,
     onInputFocusChange,
+    focusSearch,
+    focusSection,
   } = launchpad;
 
   const chrome = usePanelTopChrome({
@@ -155,11 +158,17 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
       intro={introPhase}
       onSkipIntro={onSkipIntro}
       trigger={
-        <MenuTrigger
+        <LaunchpadSpine
+          open={isOpen}
           mark={chrome.mark}
-          expanded={isOpen}
           triggerRef={attachTrigger}
           handlers={markHandlers}
+          sections={menu.sections}
+          currentSection={activeTab}
+          onSelectSection={onSelectSection}
+          onClose={close}
+          onCrossToSearch={focusSearch}
+          spineRef={attachSpine}
         />
       }
       address={chrome.address}
@@ -185,6 +194,7 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
       menu={
         <Launchpad
           open={isOpen}
+          sectionCount={menu.sections.length}
           org={menu.org}
           sessionKind={menu.sessionKind}
           sessionLine={menu.sessionLine}
@@ -202,6 +212,7 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
           onMoveHighlight={moveHighlight}
           onSubmitId={menu.search.submitId}
           onClose={close}
+          onCrossToSpine={focusSection}
           onInputFocusChange={onInputFocusChange}
           menuRef={attachMenu}
           inputRef={attachInput}
@@ -209,9 +220,6 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
           currentEntityKey={menu.currentEntityKey}
           oktaEntityKey={menu.oktaEntityKey}
           offer={menu.offer}
-          sections={menu.sections}
-          currentSection={activeTab}
-          onSelectSection={onSelectSection}
           actionsLabel={menu.actionsLabel}
           actions={menu.actions}
           recents={menu.recents}

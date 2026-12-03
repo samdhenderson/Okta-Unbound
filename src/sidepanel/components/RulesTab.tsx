@@ -29,6 +29,7 @@ import { useRulesListState } from './rules/useRulesListState';
 import { useRulesTabNav } from './rules/useRulesTabNav';
 import { useRuleSeedRequest } from './rules/useRuleSeedRequest';
 import type { RuleBuilderSeed } from './rules/builder/ruleBuilderSeed';
+import type { RuleDestination } from '../contexts/NavigationContext';
 import { findDuplicateSets } from '../../shared/rules/duplicateSets';
 import type { UserInfo } from '../../shared/types';
 import { useOktaApi } from '../hooks/useOktaApi';
@@ -48,6 +49,11 @@ interface RulesTabProps {
   oktaOrigin?: string | null;
   /** Rule id to open the detail rung for when navigated here from another tab. */
   selectedRuleId?: string | null;
+  /**
+   * Where inside {@link RulesTabProps.selectedRuleId} to land — one of the rule page's
+   * own verbs, pressed on arrival. Read when the rule is selected; a one-shot.
+   */
+  selectedRuleDestination?: RuleDestination;
   /** Called once the requested rule has been shown, so the parent can clear it. */
   onRuleSelected?: () => void;
   /**
@@ -86,6 +92,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
   currentGroupId,
   oktaOrigin,
   selectedRuleId,
+  selectedRuleDestination,
   onRuleSelected,
   ruleSeed,
   onRuleSeedOpened,
@@ -145,6 +152,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
     isActive,
     scrollRootRef,
     selectedRuleId,
+    selectedRuleDestination,
     onRuleSelected,
   });
   const { nav, openRule, onDuplicates, builderEntry, openBuilder } = rulesNav;
@@ -303,6 +311,8 @@ const RulesTab: React.FC<RulesTabProps> = ({
         onWriteSettled={reloadAfterWrite}
         isActive={isActive}
         onNavigateToGroup={onNavigateToGroup}
+        arrival={rulesNav.arrival}
+        onArrivalSpent={rulesNav.spendArrival}
       />
     </div>
   );

@@ -55,10 +55,12 @@ the same routing `CLAUDE.md` enforces, to keep context lean.
 
 ## Backlogs and records
 
-| Doc                                    | Read it when you are…                                     |
-| -------------------------------------- | --------------------------------------------------------- |
-| [features-plan.md](./features-plan.md) | Scoping or picking up new feature work                    |
-| [adr/](./adr/README.md)                | Writing down a decision whose _reasoning_ must outlive it |
+| Doc                                            | Read it when you are…                                           |
+| ---------------------------------------------- | --------------------------------------------------------------- |
+| [features.md](./features.md)                   | Recording what exists, or a feature's status                    |
+| [home-feature-list.md](./home-feature-list.md) | Adding, removing or changing a feature: Home's list must follow |
+| [features-plan.md](./features-plan.md)         | Scoping or picking up new feature work                          |
+| [adr/](./adr/README.md)                        | Writing down a decision whose _reasoning_ must outlive it       |
 
 ---
 

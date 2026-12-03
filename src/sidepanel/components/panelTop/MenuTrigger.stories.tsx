@@ -19,8 +19,9 @@ const meta = {
     docs: {
       description: {
         component:
-          'A bordered button whose face is the Unbound mark and a chevron — glyph only at ' +
-          'every width. Its accessible name is "Menu", and its tooltip adds the chord for this ' +
+          'The face of the Menu button — the Unbound mark and a chevron, glyph only at ' +
+          'every width. The box around it is the spine it grows into (`LaunchpadSpine`), ' +
+          'drawn here by the decorator. Its accessible name is "Menu", and its tooltip adds the chord for this ' +
           'keyboard (⌘K on macOS, Ctrl+K elsewhere). It opens the launchpad on click, Enter, ' +
           'Space or the chord — never on hover. The glyph says nothing about the Okta tab; ' +
           'it rests as the U, turns primary while the menu is open, and plays the first-run ' +
@@ -28,7 +29,15 @@ const meta = {
       },
     },
   },
+  decorators: [
+    (Story) => (
+      <div className="launchpad-spine">
+        <Story />
+      </div>
+    ),
+  ],
   argTypes: {
+    controls: { description: 'The id of the section list it opens.' },
     mark: { description: 'The resolved glyph state.' },
     expanded: { description: 'Whether the menu is open.' },
     triggerRef: { description: 'Callback ref, for focus restore.' },
@@ -44,7 +53,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** At rest: the U and the chevron, on a bordered button. */
+/** At rest: the U and the chevron, in the folded spine. */
 export const Rest: Story = {
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: 'Menu' });
@@ -63,7 +72,7 @@ export const Hover: Story = {
   },
 };
 
-/** The menu is open: the raised U in primary, the chevron turned. */
+/** The menu is open: the raised U in primary, the chevron turned up. */
 export const MenuOpen: Story = {
   args: { mark: resolvePanelTopMark({ menuOpen: true, introPhase: 'done' }), expanded: true },
 };

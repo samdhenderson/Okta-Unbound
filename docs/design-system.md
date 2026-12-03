@@ -25,13 +25,6 @@ Semantic (each has base + variants where defined):
 | `info`    | `#546be7` | `-light`                                             |
 | `accent`  | `#9333ea` | `-dark` — no consumer since `ContextBar` was removed |
 
-**Ask slot kinds** borrow these, in one map (`components/home/ask/kindTone.ts`):
-users `success`, apps `warning`, groups `neutral`, attributes `primary`. A slot's
-monogram, its border, its open panel and the panel's highlighted match all read
-from that map, so a user reads as a user everywhere in the sentence. It is the
-only place a status colour stands for a kind; nowhere else does `success` mean
-"user".
-
 Neutral scale: `neutral-50, 100, 200, 300, 400, 500, 600, 700, 900`
 (note: no `800`). Use for text (`neutral-900` headings, `neutral-700` body,
 `neutral-400` **disabled controls and decoration only** — see Contrast below),

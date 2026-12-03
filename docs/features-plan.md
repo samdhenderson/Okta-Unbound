@@ -99,6 +99,7 @@ The two primitives worth building **once** and reusing across C/D:
 | M. Access Trace                        | L      | High     | `[ ]` Spec'd; waits on N         |
 | N. Evaluate Identity Engine EL         | M      | High     | `[ ]` Needed by M                |
 | O. Apps › Assignment profiles          | L      | High     | `[x]` Profiles pane + add verb   |
+| P. Find users by attribute             | M      | Med–High | `[ ]` Home row withdrawn         |
 
 ---
 
@@ -144,13 +145,15 @@ still shipped. The _why_ for those two is captured in the code's doc comments.
   flow (`RuleConsolidationModal`, `useRuleConsolidation`) is deleted; its legacy
   history records stay readable.
 
-**B. Rule Impact Preview** `[x]` — _"who loses access if I deactivate this rule?"_
+**B. Rule Impact Preview** `[x]` — _"which members does only this rule account for?"_
 Answered before the admin commits, read-only, no EL interpreter. Pure population-diff
 engine `shared/membership/ruleImpact.ts` (one rules listing + one member fetch per target
 group, all on the scheduler path — no per-member fan-out). Each `RuleCard` gains a
 **Preview Impact** action, and rule deactivation is now **gated** behind an impact-aware
-confirmation (`RuleImpactModal`) that leads with the loss headline. Loss is inferred from
-rule targets + exclusions and labeled as such inline.
+confirmation (`RuleImpactModal`) that lists the members only this rule accounts for.
+Deactivating removes nobody: those members stay in the group, no longer explained by any
+rule. Only deleting with `removeUsers=true` removes members (the app's delete omits it).
+See "Three verbs, three outcomes" in `.claude/skills/okta-api/references/groups-and-rules.md`.
 
 **H. Clause-level rule explainer** `[x]` — _"why isn't this person in that group?"_
 `shared/rules/explainExpression.ts::explainRuleExpression` walks the same AST
@@ -465,6 +468,12 @@ Decision: [ADR-0021](./adr/0021-access-trace-resolver.md) (Proposed).
 - **Surfaces.** A **Trace access** verb on the user rung plus **Why?** on each app row,
   and **Trace for a user...** on an Apps-tab row. The Policies-tab proposal is parked,
   not committed.
+- **Home's row.** Home's Check app access task (every path in, or the clause that
+  blocks) left with the Ask card on 2026-12-02. When the trace ships, it returns as a
+  Users task row with a user chooser, and a "With <user>" row on Apps, landing on the
+  trace as a `check` on the user `NavigationIntent` (`check: { kind: 'app', id }`),
+  the way Check group and Check rule land. The Ask card's path assessment
+  (`ask/accessPaths.ts`) and `readAppUser` are recoverable from git at that change.
 - Done when: for a user and an app on an Identity Engine org, the trace states the
   assignment, the policy, each rule's status, and the winning rule's demand, or names
   the step that withholds and why. No copy hedges, and no gate reads a string.
@@ -595,6 +604,29 @@ verb (PR 4).
   group assignment's value.
 - **Conversion stays in the Admin Console.** No documented API converts a `USER`
   assignment to `GROUP`; the scan hands off, it never writes one.
+
+---
+
+## P. `[ ]` Find users by attribute — an org-wide attribute filter on the Users tab
+
+_"Who in the org has department = Sales?"_ Home's Find users by attribute task (and,
+with a user in use, Find users who share a value with them) left with the Ask card on
+2026-12-02, because no page outside the card answered it: the Users tab searches names
+and emails only (`q=`), and the Members pane's filter is scoped to one group.
+
+- **Surface.** An attribute filter on the Users tab's list (attribute, exact value),
+  run as Okta's `search=profile.<attr> eq "<value>"` through `coreApi.runOperation`,
+  the same query the rule builder's preview already builds
+  (`shared/rules/builder/preview/candidateSearch.ts`).
+- **Entry point.** A `NavigationIntent` for the Users tab list carrying the filter,
+  so a Home row lands on the answer in one press, as the Members pane's `memberFilter`
+  does. The row returns under Users, and as "Find users who share a value with
+  <user>" with a user in use (the subject's value prefilled, the attribute chosen by
+  the reader).
+- **Cost.** A user search is sized by the org, so it waits for a press
+  ([ADR-0013](./adr/0013-an-ask-that-walks-nothing-org-sized-runs-itself.md)'s rule).
+- Done when: a Home row opens the Users tab filtered to an exact attribute value, the
+  result carries into the selection, and the walk is cancellable from the activity bar.
 
 ---
 

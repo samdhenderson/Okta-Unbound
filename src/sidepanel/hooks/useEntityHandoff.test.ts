@@ -26,6 +26,7 @@ function pageContext(over: Partial<OktaPageContext> = {}): OktaPageContext {
     targetTabId: 1,
     error: null,
     isLoading: false,
+    landedProbes: 1,
     refetch: async () => {},
     oktaOrigin: 'https://example.okta.com',
     ...over,

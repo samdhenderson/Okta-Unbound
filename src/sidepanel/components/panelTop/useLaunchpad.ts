@@ -5,7 +5,8 @@
  * effects a reducer cannot hold — the pointer-leave timer, and focus.
  *
  * Opening is always a deliberate act: click the Menu button, or press Enter / Space on
- * it — the keyboard opens with the caret in the search field. ⌘K calls
+ * it — the keyboard opens with the caret in the search field — or Down, which opens
+ * with focus on the section on screen in the spine. ⌘K calls
  * `open({ focusSearch: true })` from the shell's one listener
  * (`useCommandPalette`). Hovering the button does not open it; the button answers a
  * hover with a wash (`MenuTrigger`).
@@ -13,8 +14,8 @@
  * Closing: the pointer leaving the chrome closes it after
  * {@link LAUNCHPAD_LEAVE_GRACE_MS} unless someone is typing (see
  * `mayCloseOnLeave`), re-checked when the timer fires. Escape, ✕ and a pick call
- * `close()`. When focus was inside the menu, closing hands it back to the Menu button,
- * so a keyboard user is never dropped on `<body>`.
+ * `close()`. When focus was inside the menu — its column or its spine — closing hands
+ * it back to the Menu button, so a keyboard user is never dropped on `<body>`.
  */
 import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
@@ -44,6 +45,17 @@ export interface UseLaunchpadOptions {
 export interface LaunchpadOpenOptions {
   /** Put the caret in the search field once the menu is up. */
   focusSearch?: boolean;
+  /** Focus the section on screen, in the spine, once the menu is up. */
+  focusSection?: boolean;
+}
+
+/** The spine's section on screen, or its first section when none is current. */
+function sectionTarget(spine: HTMLElement | null): HTMLElement | null {
+  return (
+    spine?.querySelector<HTMLElement>('[role="menuitem"][aria-current="page"]') ??
+    spine?.querySelector<HTMLElement>('[role="menuitem"]') ??
+    null
+  );
 }
 
 /** What {@link useLaunchpad} returns. */
@@ -77,6 +89,8 @@ export interface UseLaunchpadResult {
   attachMark: (element: HTMLElement | null) => void;
   /** Callback ref for the menu surface (`Launchpad`'s `menuRef` prop). */
   attachMenu: (element: HTMLElement | null) => void;
+  /** Callback ref for the spine's section list (`LaunchpadSpine`'s `spineRef` prop). */
+  attachSpine: (element: HTMLElement | null) => void;
   /** Callback ref for the search field (`Launchpad`'s `inputRef` prop). */
   attachInput: (element: HTMLInputElement | null) => void;
   /** Spread onto the Menu button. Click and keyboard only — a hover never opens the menu. */
@@ -91,6 +105,10 @@ export interface UseLaunchpadResult {
   };
   /** Hand to `Launchpad`'s `onInputFocusChange`. */
   onInputFocusChange: (focused: boolean) => void;
+  /** Move focus to the search field — Left from the spine. */
+  focusSearch: () => void;
+  /** Move focus to the section on screen in the spine — Right off the end of the search text. */
+  focusSection: () => void;
 }
 
 /**
@@ -104,6 +122,7 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
 
   const markElement = useRef<HTMLElement | null>(null);
   const menuElement = useRef<HTMLElement | null>(null);
+  const spineElement = useRef<HTMLElement | null>(null);
   const inputElement = useRef<HTMLInputElement | null>(null);
   const attachMark = useCallback((element: HTMLElement | null) => {
     markElement.current = element;
@@ -111,9 +130,14 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
   const attachMenu = useCallback((element: HTMLElement | null) => {
     menuElement.current = element;
   }, []);
+  const attachSpine = useCallback((element: HTMLElement | null) => {
+    spineElement.current = element;
+  }, []);
   const attachInput = useCallback((element: HTMLInputElement | null) => {
     inputElement.current = element;
   }, []);
+  const focusSearch = useCallback(() => inputElement.current?.focus(), []);
+  const focusSection = useCallback(() => sectionTarget(spineElement.current)?.focus(), []);
 
   // The timer reads state when it fires, not when it was armed: typing
   // during the leave grace must cancel the close.
@@ -135,15 +159,21 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
     (options: LaunchpadOpenOptions = {}) => {
       if (disabled) return;
       clearLeave();
-      dispatch({ type: 'open', focusSearch: options.focusSearch ?? false });
+      dispatch({
+        type: 'open',
+        focusSearch: options.focusSearch ?? false,
+        focusSection: options.focusSection ?? false,
+      });
     },
     [disabled, clearLeave],
   );
 
   const close = useCallback(() => {
     clearLeave();
-    const menu = menuElement.current;
-    const focusWasInside = menu !== null && menu.contains(document.activeElement);
+    const active = document.activeElement;
+    const focusWasInside = [menuElement.current, spineElement.current].some(
+      (region) => region !== null && region.contains(active),
+    );
     dispatch({ type: 'close' });
     if (focusWasInside) markElement.current?.focus();
   }, [clearLeave]);
@@ -156,14 +186,16 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
     [open, close],
   );
 
-  // Put the caret in the field when an open asked for it. The menu mounts in the
-  // same commit that opens it, so its input ref is attached before this runs.
+  // Move focus where an open asked for it. The menu mounts in the same commit
+  // that opens it, and the spine is always mounted, so both refs are attached
+  // before this runs.
   const handledFocusToken = useRef(state.focusToken);
   useEffect(() => {
     if (!state.open || state.focusToken === handledFocusToken.current) return;
     handledFocusToken.current = state.focusToken;
-    inputElement.current?.focus();
-  }, [state.open, state.focusToken]);
+    if (state.focusTarget === 'section') focusSection();
+    else focusSearch();
+  }, [state.open, state.focusToken, state.focusTarget, focusSearch, focusSection]);
 
   const setQuery = useCallback((query: string) => dispatch({ type: 'setQuery', query }), []);
 
@@ -188,6 +220,10 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         toggle({ focusSearch: true });
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (stateRef.current.open) focusSection();
+        else open({ focusSection: true });
       } else if (event.key === 'Escape' && stateRef.current.open) {
         event.preventDefault();
         close();
@@ -219,9 +255,12 @@ export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): Us
     moveHighlight,
     attachMark,
     attachMenu,
+    attachSpine,
     attachInput,
     markHandlers,
     chromeHandlers,
     onInputFocusChange,
+    focusSearch,
+    focusSection,
   };
 }

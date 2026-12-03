@@ -1,11 +1,18 @@
 /**
  * @module sidepanel/components/shared/Tabs
- * @description Accessible tab bar (`underline` variant).
+ * @description Accessible tab bar: `underline`, `icons` and `spine` variants.
  *
  * Renders the tab strip only — callers own the panels and toggle them on the active
  * key. Implements the ARIA tablist pattern (`role="tablist"`/`role="tab"`,
- * `aria-selected`, roving `tabindex`) with Left/Right/Home/End keyboard navigation
- * and automatic activation.
+ * `aria-selected`, roving `tabindex`) with Left/Right/Up/Down/Home/End keyboard
+ * navigation and automatic activation.
+ *
+ * `spine` is a vertical tablist down the left edge of one container (Home's kinds):
+ * glyph over label, every tab one 56px unit, the selected tab a gap in the track
+ * whose neighbours draw the join to the body, and a `foot` slot below the tablist —
+ * outside `role="tablist"` — that fills the rest of the column. With `panelId` each
+ * tab carries a stable id (`tabIdFor` in `./tabIds`) and `aria-controls`, so the caller's
+ * body can be the `tabpanel` labelled by the selected tab.
  *
  * A tab may carry an `icon` and a `count` badge, whose zero can be suppressed for a
  * count reporting a finding rather than a size (`countDisplay`).
@@ -17,6 +24,7 @@ import React, { useId, useRef } from 'react';
 import Icon, { type IconType } from './Icon';
 import StableWidth from './StableWidth';
 import Tooltip, { type TooltipTriggerProps } from './Tooltip';
+import { tabIdFor } from './tabIds';
 
 /** A single tab descriptor. */
 export interface TabItem {
@@ -61,7 +69,7 @@ export interface TabItem {
 export type TabCountDisplay = 'always' | 'nonzero';
 
 /** Visual treatment for the tab strip. */
-export type TabsVariant = 'underline' | 'icons';
+export type TabsVariant = 'underline' | 'icons' | 'spine';
 
 /** Props for {@link Tabs}. */
 interface TabsProps {
@@ -73,11 +81,25 @@ interface TabsProps {
   onChange: (key: string) => void;
   /**
    * `underline` (default) for section navigation; `icons` for a compact strip of
-   * glyphs with a small label beneath each, for choosing a category inside a panel.
+   * glyphs with a small label beneath each, for choosing a category inside a panel;
+   * `spine` for a vertical column of kinds down the left edge of one container.
    */
   variant?: TabsVariant;
   /** Accessible label for the tablist (e.g. "User profile sections"). */
   ariaLabel?: string;
+  /** `id` of the element describing the tablist, read when focus enters it. */
+  ariaDescribedBy?: string;
+  /**
+   * The id of the caller's `role="tabpanel"`. With it every tab carries
+   * `id={tabIdFor(panelId, key)}` and `aria-controls={panelId}`.
+   */
+  panelId?: string;
+  /**
+   * `spine` only: content for the column's foot, below the tablist and outside it.
+   * The foot is always rendered (at least one unit tall), so content placed in it
+   * takes no layout space of its own. Ignored by the other variants.
+   */
+  foot?: React.ReactNode;
   /** Extra classes merged onto the tablist container. */
   className?: string;
 }
@@ -92,6 +114,7 @@ const listClassesByVariant: Record<TabsVariant, string> = {
   underline:
     'flex items-center gap-1 border-b border-neutral-200 overflow-x-auto overflow-y-hidden',
   icons: 'flex items-stretch gap-1',
+  spine: 'flex flex-col',
 };
 
 /** Shared by every variant's tab buttons. */
@@ -99,6 +122,45 @@ const TAB_BASE = 'relative flex items-center text-xs focus-visible:outline-none'
 
 /** Focus treatment for `underline`: the panel's standard outset ring. */
 const RING_FOCUS = 'focus-visible:ring-2 focus-visible:ring-primary';
+
+/**
+ * The spine's corners: the container's `rounded-md` less its 1px border, so a
+ * track painted to the edge meets the border's inside curve exactly.
+ */
+const SPINE_INNER_TL = 'rounded-tl-[calc(var(--radius-md)_-_1px)]';
+const SPINE_INNER_BL = 'rounded-bl-[calc(var(--radius-md)_-_1px)]';
+
+/**
+ * One spine tab: exactly one 56px unit, glyph over label, an inset focus ring (the
+ * container edge never cuts it), and a colour-only transition.
+ */
+const SPINE_TAB_BASE =
+  'relative flex h-14 w-full flex-col items-center justify-center gap-1 text-xs whitespace-nowrap ' +
+  'transition-colors duration-(--dur-instant) focus-visible:outline-2 focus-visible:-outline-offset-5 ' +
+  'focus-visible:outline-primary';
+
+/**
+ * Classes for one spine tab. The selected tab is a gap in the track — no fill and
+ * no divider of its own — and its neighbours draw the join: the tab above closes
+ * with a bottom line, the tab below opens with a top line, each turning into the
+ * divider on a `rounded-md` shoulder.
+ */
+function spineTabClasses(index: number, activeIndex: number, unavailable: boolean): string {
+  if (index === activeIndex) {
+    return `${SPINE_TAB_BASE} border-r border-transparent font-semibold text-neutral-900`;
+  }
+  const join =
+    index === activeIndex - 1
+      ? 'border-b border-neutral-200 rounded-br-md'
+      : index === activeIndex + 1
+        ? 'border-t border-neutral-200 rounded-tr-md'
+        : '';
+  const corner = index === 0 ? SPINE_INNER_TL : '';
+  const tone = unavailable
+    ? 'cursor-not-allowed text-neutral-500'
+    : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900';
+  return `${SPINE_TAB_BASE} border-r border-neutral-200 bg-neutral-50 font-medium ${tone} ${join} ${corner}`;
+}
 
 /**
  * The count pill; only its colours vary with selection. `tabular-nums` so
@@ -131,6 +193,9 @@ const Tabs: React.FC<TabsProps> = ({
   onChange,
   variant = 'underline',
   ariaLabel,
+  ariaDescribedBy,
+  panelId,
+  foot,
   className = '',
 }) => {
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -178,17 +243,24 @@ const Tabs: React.FC<TabsProps> = ({
     }
   };
 
-  return (
+  const spine = variant === 'spine';
+
+  const list = (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`${listClassesByVariant[variant]} ${className}`}
+      aria-describedby={ariaDescribedBy}
+      aria-orientation={spine ? 'vertical' : undefined}
+      className={
+        spine ? listClassesByVariant.spine : `${listClassesByVariant[variant]} ${className}`
+      }
     >
       {tabs.map((tab, index) => {
         const active = tab.key === activeKey;
 
-        const tabClasses =
-          variant === 'icons'
+        const tabClasses = spine
+          ? spineTabClasses(index, activeIndex, tab.unavailableReason !== undefined)
+          : variant === 'icons'
             ? `${TAB_BASE} ${RING_FOCUS} min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-md px-1 py-1.5 font-semibold transition-colors duration-(--dur-instant) ${
                 active
                   ? 'bg-primary-light text-primary-text'
@@ -236,6 +308,8 @@ const Tabs: React.FC<TabsProps> = ({
             }}
             type="button"
             role="tab"
+            id={panelId ? tabIdFor(panelId, tab.key) : undefined}
+            aria-controls={panelId}
             aria-selected={active}
             tabIndex={index === anchorIndex ? 0 : -1}
             aria-disabled={tab.unavailableReason ? true : undefined}
@@ -258,10 +332,14 @@ const Tabs: React.FC<TabsProps> = ({
           >
             {/* Decorative: the label is right beside it. */}
             {tab.icon && (
-              <span aria-hidden="true" className="flex shrink-0 items-center">
-                <Icon type={tab.icon} size={variant === 'icons' ? 'md' : 'sm'} />
+              <span
+                aria-hidden="true"
+                className={`flex shrink-0 items-center ${spine && active ? 'text-primary' : ''}`}
+              >
+                <Icon type={tab.icon} size={variant === 'underline' ? 'sm' : 'md'} />
               </span>
             )}
+            {/* `icons` truncates to fit a strip; a spine label never truncates. */}
             <span className={variant === 'icons' ? 'max-w-full truncate' : undefined}>
               {tab.label}
             </span>
@@ -284,6 +362,27 @@ const Tabs: React.FC<TabsProps> = ({
         }
         return renderButton();
       })}
+    </div>
+  );
+
+  if (!spine) return list;
+
+  // The column: the tablist, then the foot, which fills the rest of the spine's
+  // height and is never shorter than one unit — so the track runs to the bottom
+  // corner, the last tab never meets the border, and its join always has a
+  // shoulder below. The foot is the track too, so it opens with the join's top
+  // line when the last tab is the selected one.
+  const lastSelected = activeIndex === tabs.length - 1 && activeIndex !== -1;
+  return (
+    <div className={`flex w-15 shrink-0 flex-col ${className}`}>
+      {list}
+      <div
+        className={`relative min-h-14 flex-1 border-r border-neutral-200 bg-neutral-50 ${SPINE_INNER_BL} ${
+          lastSelected ? 'border-t rounded-tr-md' : ''
+        }`}
+      >
+        {foot}
+      </div>
     </div>
   );
 };

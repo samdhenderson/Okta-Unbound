@@ -26,6 +26,7 @@ import type { GroupDetailTab } from '../components/groups/detail/groupDetailTab'
 import type { MemberFilter } from '../components/members/memberAnalytics';
 import type { UserDetailPane } from '../components/users/userDetailPane';
 import type { RuleBuilderSeed } from '../components/rules/builder/ruleBuilderSeed';
+import type { AppDetailTab } from '../components/apps/detail/appDetailTab';
 
 /** The entity kinds one surface can send a reader to another surface to see. */
 export type EntityType = 'rule' | 'group' | 'user' | 'app' | 'policy';
@@ -45,17 +46,35 @@ export interface EntityRef {
  * nowhere else.
  */
 export type GroupDestination =
-  | { pane?: GroupDetailTab; memberFilter?: undefined }
-  | { pane: 'members'; memberFilter: MemberFilter };
+  | { pane?: GroupDetailTab; memberFilter?: undefined; section?: undefined }
+  | { pane: 'members'; memberFilter: MemberFilter; section?: undefined }
+  | {
+      pane: 'insights';
+      /**
+       * Open Insights at its MFA coverage section, with the roster loaded and
+       * the scan's own confirm showing — the confirm states what the scan reads,
+       * so a link never starts it.
+       */
+      section: 'mfa-coverage';
+      memberFilter?: undefined;
+    };
 
 /**
  * What a user's rung is asked to check them against on arrival — *why is (or
- * isn't) this user in that group*, or *does this rule match them*. A group is
- * carried whole enough to assess (its type decides how membership can arise); a
- * rule is resolved from the org's rule inventory by id once that has loaded.
+ * isn't) this user in that group*, or *does this rule match them*. A group's
+ * type decides how membership can arise: carried when the asker has read it, and
+ * otherwise read by the user rung before it assesses anything. A rule is resolved
+ * from the org's rule inventory by id once that has loaded.
  */
 export type QualificationTarget =
-  { kind: 'group'; id: string; name: string; groupType: string } | { kind: 'rule'; id: string };
+  | {
+      kind: 'group';
+      id: string;
+      name: string;
+      /** Omitted when the asker never read it (a group picked by name): the rung reads it. */
+      groupType?: string;
+    }
+  | { kind: 'rule'; id: string };
 
 /**
  * Where inside a user to land. Omitted, a user link opens the user's detail
@@ -74,6 +93,24 @@ export type UserDestination =
     };
 
 /**
+ * Where inside a rule to land. Omitted, the rule's page opens as it always has.
+ * One verb at a time, each one the rule page's own: **Check user** already run
+ * for a chosen user, **Edit groups** open (on a rule Okta will accept edits to),
+ * or **Preview impact** started. None of them writes.
+ */
+export type RuleDestination = {
+  open?:
+    { verb: 'check-user'; userId: string } | { verb: 'edit-targets' } | { verb: 'preview-impact' };
+};
+
+/**
+ * Where inside an app to land. Omitted, the app opens on Access. `scan` starts
+ * the Profiles scan on arrival — the row that asks for it states its cost first.
+ */
+export type AppDestination =
+  { pane?: AppDetailTab; scan?: undefined } | { pane: 'profiles'; scan: true };
+
+/**
  * A reference plus, for the kinds that have one, where inside the entity to land.
  * Every {@link EntityRef} is one, so existing callers pass what they always did.
  */
@@ -81,6 +118,8 @@ export type NavigationIntent =
   | EntityRef
   | ({ type: 'group'; id: string } & GroupDestination)
   | ({ type: 'user'; id: string } & UserDestination)
+  | ({ type: 'rule'; id: string } & RuleDestination)
+  | ({ type: 'app'; id: string } & AppDestination)
   | {
       type: 'rule';
       /** A new rule has no id yet. */
@@ -97,12 +136,12 @@ export type NavigationIntent =
  * a handler written for `(id)` sees exactly that for a plain link.
  */
 export interface NavigationHandlers {
-  rule?: (id: string) => void;
+  rule?: (id: string, destination?: RuleDestination) => void;
   /** Open the Rules tab's builder on a new rule seeded with `seed`. */
   ruleDraft?: (seed: RuleBuilderSeed) => void;
   group?: (id: string, destination?: GroupDestination) => void;
   user?: (id: string, destination?: UserDestination) => void;
-  app?: (id: string) => void;
+  app?: (id: string, destination?: AppDestination) => void;
   policy?: (id: string) => void;
 }
 
@@ -157,6 +196,15 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({ handlers
           return;
         }
         if (intent.id === undefined) return;
+        if (intent.type === 'rule' && 'open' in intent && intent.open !== undefined) {
+          handlers.rule?.(intent.id, { open: intent.open });
+          return;
+        }
+        if (intent.type === 'app' && 'pane' in intent && intent.pane !== undefined) {
+          const { type: _type, id, ...destination } = intent;
+          handlers.app?.(id, destination);
+          return;
+        }
         if (intent.type === 'group' && 'pane' in intent && intent.pane !== undefined) {
           const { type: _type, id, ...destination } = intent;
           handlers.group?.(id, destination);

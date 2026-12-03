@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import Tabs, { type TabItem, type TabsVariant } from './Tabs';
+import { tabIdFor } from './tabIds';
 
 const SECTION_TABS: TabItem[] = [
   { key: 'account', label: 'Account' },
@@ -24,7 +25,7 @@ const COMPOSITION_TABS: TabItem[] = [
   { key: 'mfa', label: 'MFA factors' },
 ];
 
-/** Accessible tab bar (`underline` variant). */
+/** Accessible tab bar: `underline`, `icons` and `spine`. */
 const meta = {
   title: 'Shared/Tabs',
   component: Tabs,
@@ -34,7 +35,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Accessible tab bar (`underline` variant). It renders the strip only — callers own the panels and toggle them on the active key — and implements the ARIA tablist pattern with roving `tabindex` and Left/Right/Home/End navigation.',
+          'Accessible tab bar (`underline`, `icons`, `spine`). It renders the strip only — callers own the panels and toggle them on the active key — and implements the ARIA tablist pattern with roving `tabindex` and arrow/Home/End navigation. `spine` is a vertical tablist with a `foot` slot below it; with `panelId` every tab carries an id the caller’s tabpanel can be labelled by.',
       },
     },
   },
@@ -166,4 +167,69 @@ export const KeyboardNavigation: Story = {
       'true',
     );
   },
+};
+
+const SPINE_KINDS: TabItem[] = [
+  { key: 'users', label: 'Users', icon: 'user' },
+  { key: 'groups', label: 'Groups', icon: 'users' },
+  { key: 'apps', label: 'Apps', icon: 'app' },
+  { key: 'rules', label: 'Rules', icon: 'bolt' },
+  { key: 'policies', label: 'Policies', icon: 'shield' },
+];
+
+/** A spine inside the container it is drawn for: the body is the tabpanel its tab labels. */
+const SpineDemo = ({ initial, foot }: { initial: string; foot?: React.ReactNode }) => {
+  const [active, setActive] = useState(initial);
+  return (
+    <div className="flex w-[448px] rounded-md border border-neutral-200 bg-white">
+      <Tabs
+        tabs={SPINE_KINDS}
+        activeKey={active}
+        onChange={setActive}
+        variant="spine"
+        ariaLabel="Tasks by kind"
+        panelId="demo-spine-panel"
+        foot={foot}
+      />
+      <div
+        role="tabpanel"
+        id="demo-spine-panel"
+        aria-labelledby={tabIdFor('demo-spine-panel', active)}
+        className="min-w-0 flex-1 p-3 text-sm text-neutral-700"
+      >
+        Rows for <strong>{active}</strong>.
+      </div>
+    </div>
+  );
+};
+
+/**
+ * The `spine` variant: kinds down the left edge, the selected kind a gap in the
+ * track joined to the body by its neighbours' shoulders, and a foot that fills the
+ * rest of the column. Up/Down/Home/End move the selection; the body is the
+ * tabpanel named by the selected tab.
+ */
+export const Spine: Story = {
+  parameters: { layout: 'padded' },
+  render: () => <SpineDemo initial="users" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = canvas.getByRole('tablist', { name: 'Tasks by kind' });
+    await expect(list).toHaveAttribute('aria-orientation', 'vertical');
+    canvas.getByRole('tab', { name: 'Users' }).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(canvas.getByRole('tab', { name: 'Groups' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(canvas.getByRole('tabpanel', { name: 'Groups' })).toHaveTextContent('groups');
+    await userEvent.keyboard('{End}');
+    await expect(canvas.getByRole('tabpanel', { name: 'Policies' })).toBeInTheDocument();
+  },
+};
+
+/** The last kind selected: the foot opens with the join's top line. */
+export const SpineLastSelected: Story = {
+  parameters: { layout: 'padded' },
+  render: () => <SpineDemo initial="policies" />,
 };

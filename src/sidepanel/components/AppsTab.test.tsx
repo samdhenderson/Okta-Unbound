@@ -25,6 +25,8 @@ const api = vi.hoisted(() => ({
   getAppSigningKeys: vi.fn(),
   countAppAssignmentScopes: vi.fn(),
   getAppActivityPage: vi.fn(),
+  prepareAssignmentScan: vi.fn(),
+  scanAssignmentProfiles: vi.fn(),
   isLoading: false,
 }));
 
@@ -512,5 +514,49 @@ describe("AppsTab's detail rung", () => {
 
     rerender(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} selectedAppId="0oaFAKE0002" isActive />);
     await waitFor(() => expect(api.getAppActivityPage).toHaveBeenCalledTimes(1));
+  });
+
+  it("lands a deep link on its destination's pane, and again when the open app is linked anew", async () => {
+    seedCollection('groups', []);
+    seedCollection('rules', []);
+    seedCollection('appGroups', []);
+    // The preflight's answer is not this test's subject: it never settles.
+    api.prepareAssignmentScan.mockReturnValue(new Promise(() => {}));
+    const onAppSelected = vi.fn();
+    const { rerender } = render(
+      <AppsTab
+        targetTabId={1}
+        oktaOrigin={ORIGIN}
+        selectedAppId="0oaFAKE0002"
+        selectedAppDestination={{ pane: 'activity' }}
+        onAppSelected={onAppSelected}
+      />,
+    );
+    expect(await screen.findByTestId('app-detail-view')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(onAppSelected).toHaveBeenCalledTimes(1));
+
+    // The panel clears both once applied, as App does; the rung stays where it landed.
+    rerender(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} onAppSelected={onAppSelected} />);
+    expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+
+    // The same app, linked again to another pane: the open rung moves.
+    rerender(
+      <AppsTab
+        targetTabId={1}
+        oktaOrigin={ORIGIN}
+        selectedAppId="0oaFAKE0002"
+        selectedAppDestination={{ pane: 'profiles' }}
+        onAppSelected={onAppSelected}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Profiles' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+    expect(onAppSelected).toHaveBeenCalledTimes(2);
+    expect(api.scanAssignmentProfiles).not.toHaveBeenCalled();
   });
 });

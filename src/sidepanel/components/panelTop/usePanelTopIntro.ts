@@ -1,7 +1,8 @@
 /**
  * @module sidepanel/components/panelTop/usePanelTopIntro
- * @description The first-run intro's clock: the panel top's half of the
- * first-run show (ADR-0012), which the concierge greeting follows.
+ * @description The first-run intro's clock: the panel top's first-run show, the
+ * one decorative motion ADR-0012 licenses (Home's greeting was retired in its
+ * 2026-11-28 amendment, so the intro is the whole show).
  *
  * The phases run `pre → spread → gather → absorb → reveal → done` on
  * {@link INTRO_SCHEDULE}. The hook only says which phase it is; every
@@ -10,7 +11,7 @@
  * set of timers, not transitions, so it is written here as named offsets — the
  * same licence `TRAFFIC_HOLD_MS` takes.
  *
- * It plays only when the show has not played (`useFirstRun`'s greeting flag:
+ * It plays only when the show has not played (`useFirstRun`'s intro flag:
  * one flag for the whole show), and only with motion on. Reduced motion,
  * `[data-motion='off']` or no stylesheet lands on `done` in the same render.
  * Escape, or {@link PanelTopIntro.skip} from a tap on the chrome, finishes it

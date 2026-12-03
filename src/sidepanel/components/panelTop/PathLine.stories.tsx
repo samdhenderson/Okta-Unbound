@@ -13,12 +13,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Where the panel is: `[Back] Section › [crumbs ›] Entity [id]` on one 32px line. ' +
-          'Back leads, named for where it goes, and is omitted when there is nowhere to go ' +
-          'back to. The section label and each crumb go back up to their level within the ' +
-          'section; past two crumbs the middle ones fold into a ⋯ that opens a menu of the ' +
-          'hidden levels. Clicking the id copies it and confirms in place; in a narrow panel ' +
-          'it shows as its copy glyph. It never describes the live Okta tab.',
+          'Where the panel is: `[Back] Section › [crumb ›] Entity [id]` in one 40px field. ' +
+          'Back sits flush at its left, named for where it goes, and is omitted when there is ' +
+          'nowhere to go back to. The section label and each crumb go back up to their level ' +
+          'within the section; past one crumb the rest fold into "N more levels", which opens ' +
+          'a menu of the hidden levels, and if the name still truncates the last shown crumb ' +
+          'folds too. The name fills what is left and truncates. "ID" and its copy glyph copy the ' +
+          'whole id and confirm in place. It never describes the live Okta tab.',
       },
     },
   },
@@ -50,7 +51,7 @@ export const Default: Story = {};
 /** A section root with nowhere to go back to: the section name alone. */
 export const SectionRoot: Story = { args: { name: undefined, id: undefined, back: null } };
 
-/** A deep trail: the middle levels fold into a menu, and each one goes back to its level. */
+/** A deep trail: past the first level the rest fold into a menu, each going back to its level. */
 export const LongTrail: Story = {
   args: {
     section: 'Rules',
@@ -64,7 +65,8 @@ export const LongTrail: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: '1 more level' }));
+    // Two levels fold; three once the name would truncate beside the first.
+    await userEvent.click(canvas.getByRole('button', { name: /^[23] more levels$/ }));
     const menu = canvas.getByRole('menu', { name: 'Hidden levels' });
     await userEvent.click(
       within(menu).getByRole('menuitem', { name: 'Platform - by cost center' }),
@@ -73,7 +75,7 @@ export const LongTrail: Story = {
   },
 };
 
-/** The same trail at the 360px floor: the id shows as its copy glyph. */
+/** The same trail at the 360px floor. */
 export const LongTrailNarrow: Story = {
   parameters: { viewport: { value: 'sidepanelCompact' } },
   args: LongTrail.args,

@@ -54,6 +54,7 @@ import { useOrgSnapshot } from '../cache/useOrgSnapshot';
 import { splitShardedId } from '../../shared/snapshot/types';
 import { useRungSelection } from '../selection/useRungSelection';
 import type { OktaAppGroupAssignment } from '../../shared/schemas/okta';
+import type { AppDestination } from '../contexts/NavigationContext';
 
 /** Props for {@link AppsTab}. */
 export interface AppsTabProps {
@@ -72,6 +73,12 @@ export interface AppsTabProps {
    * {@link AppsTabProps.onAppSelected}.
    */
   selectedAppId?: string | null;
+  /**
+   * Where in {@link AppsTabProps.selectedAppId}'s rung to land — a pane, and for
+   * Profiles whether to start the scan. Captured when the id is applied; cleared
+   * with it by {@link AppsTabProps.onAppSelected}.
+   */
+  selectedAppDestination?: AppDestination | null;
   /** Invoked once {@link AppsTabProps.selectedAppId} has been applied. */
   onAppSelected?: () => void;
   /**
@@ -92,6 +99,7 @@ const AppsTab: React.FC<AppsTabProps> = ({
   oktaOrigin,
   isActive = true,
   selectedAppId,
+  selectedAppDestination,
   onAppSelected,
   scrollRootRef,
 }) => {
@@ -197,7 +205,7 @@ const AppsTab: React.FC<AppsTabProps> = ({
   }, [deselectShown, filteredApps]);
 
   // Sub-navigation, the rung's reads and the one-shot deep link (`useAppRung`).
-  const { nav, detailViewRef, detailApp, detail, openDetail } = useAppRung({
+  const { nav, detailViewRef, detailApp, detail, arrival, openDetail } = useAppRung({
     apps,
     oktaOrigin,
     targetTabId,
@@ -205,6 +213,7 @@ const AppsTab: React.FC<AppsTabProps> = ({
     api,
     scrollRootRef,
     selectedAppId,
+    selectedAppDestination,
     onAppSelected,
   });
 
@@ -361,6 +370,7 @@ const AppsTab: React.FC<AppsTabProps> = ({
               oktaOrigin={oktaOrigin}
               isActive={isActive}
               api={api}
+              arrival={arrival}
             />
           </div>
         )}

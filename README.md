@@ -105,7 +105,8 @@ Group-rule inspection and consolidation:
 - Load and cache all group rules
 - Conflict and duplicate-condition detection between rules
 - Rule condition parsing and display
-- **Rule Impact Preview**: see who loses access _before_ deactivating a rule
+- **Rule Impact Preview**: see which members only one rule accounts for (turning a rule
+  off removes nobody; only deleting it with `removeUsers=true` does)
 - Rule consolidation: add a target group or merge identical-condition rules via a safe
   create → activate → retire sequence
 

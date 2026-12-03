@@ -72,6 +72,10 @@ const relaySchedulerState = createLazyThrottledRelay<SchedulerStateChangedMessag
 
 globalScheduler.onStateDirty(relaySchedulerState);
 
+// A closed tab's session can never answer again: drop any expiry the scheduler
+// holds for it, or "signed out" for a tab that no longer exists is published forever.
+chrome.tabs.onRemoved.addListener((tabId) => globalScheduler.forgetTab(tabId));
+
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOWED_PRIORITIES = new Set(['interactive', 'high', 'normal', 'low']);
 /** Bounds a `reason` string so a malformed/huge value can't bloat the request audit log. */

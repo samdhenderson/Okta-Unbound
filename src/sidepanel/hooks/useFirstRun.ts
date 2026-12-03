@@ -1,20 +1,19 @@
 /**
  * @module sidepanel/hooks/useFirstRun
- * @description What a new reader sees on Home, and the verbs that retire it:
- * the concierge's typed greeting (ADR-0012), and its invitation to the user
- * guide.
+ * @description What a new reader meets, and the verbs that retire it: the panel
+ * top's intro (ADR-0012), and the invitation to the user guide that sits above
+ * Home's tasks.
  *
- * The greeting flag also gates the panel top's intro (`usePanelTopIntro`): the
- * intro and the greeting are one first-run show under one flag.
- *
- * Two flags, because they end differently. The greeting is something the panel
+ * Two flags, because they end differently. The intro is something the panel
  * does, so it is retired the moment it has played or been skipped. The
  * invitation is a question put to the reader, so only their answer retires it
  * — "Open the user guide" or "Dismiss" (`docs/guide.md`).
  *
  * Both are three-valued until their storage read lands: `unknown` is the honest
- * answer for that window, and the concierge renders neither the show nor the
- * invitation on a guess (`docs/claims.md`: absent is not zero).
+ * answer for that window, and neither the intro nor the invitation is shown on a
+ * guess (`docs/claims.md`: absent is not zero). The intro's flag is the store
+ * that used to record the concierge's greeting (`greetingStore`), kept under its
+ * key so a reader who has seen the show is not shown it again.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { openGuide as openGuideTab } from '../../shared/guide';
@@ -40,27 +39,27 @@ function openWelcome(): void {
   });
 }
 
-/** Whether the typed greeting is still to play. */
-export type GreetingState = 'unknown' | 'play' | 'played';
+/** Whether the panel top's intro is still to play. */
+export type IntroState = 'unknown' | 'play' | 'played';
 
 /** Whether the guide invitation is still on offer. */
 export type InviteState = 'unknown' | 'open' | 'answered';
 
 /** What {@link useFirstRun} returns. */
 export interface FirstRun {
-  /** The typed greeting's state. */
-  greeting: GreetingState;
+  /** The intro's state. */
+  intro: IntroState;
   /** The guide invitation's state. */
   invite: InviteState;
-  /** The show finished or was skipped: never play it again unasked. */
-  markPlayed: () => void;
+  /** The intro finished or was skipped: never play it again unasked. */
+  markIntroPlayed: () => void;
   /** The reader declined the invitation. */
   dismissInvite: () => void;
   /** Open the guide's welcome chapter in a new tab, answering the invitation. */
   openGuide: () => void;
   /** Open the guide's welcome chapter without touching the invitation — Home's guide link. */
   browseGuide: () => void;
-  /** Play the greeting and offer the invitation again — the ⌘K command. */
+  /** Play the intro and offer the invitation again — the ⌘K command. */
   replay: () => void;
 }
 
@@ -70,7 +69,7 @@ export interface FirstRun {
  * is logged by its store and the local state stands.
  */
 export function useFirstRun(): FirstRun {
-  const [greeting, setGreeting] = useState<GreetingState>('unknown');
+  const [intro, setIntro] = useState<IntroState>('unknown');
   const [invite, setInvite] = useState<InviteState>('unknown');
 
   useEffect(() => {
@@ -78,7 +77,7 @@ export function useFirstRun(): FirstRun {
     void Promise.all([readGreetingPlayed(), readWelcomeSeen()]).then(([played, seen]) => {
       if (cancelled) return;
       // A verb that ran before the read landed (a fast ⌘K replay) wins over it.
-      setGreeting((now) => (now === 'unknown' ? (played ? 'played' : 'play') : now));
+      setIntro((now) => (now === 'unknown' ? (played ? 'played' : 'play') : now));
       setInvite((now) => (now === 'unknown' ? (seen ? 'answered' : 'open') : now));
     });
     return () => {
@@ -86,8 +85,8 @@ export function useFirstRun(): FirstRun {
     };
   }, []);
 
-  const markPlayed = useCallback(() => {
-    setGreeting('played');
+  const markIntroPlayed = useCallback(() => {
+    setIntro('played');
     void markGreetingPlayed();
   }, []);
 
@@ -103,16 +102,16 @@ export function useFirstRun(): FirstRun {
   }, []);
 
   const replay = useCallback(() => {
-    setGreeting('play');
+    setIntro('play');
     setInvite('open');
     void resetGreetingPlayed();
     void resetWelcomeSeen();
   }, []);
 
   return {
-    greeting,
+    intro,
     invite,
-    markPlayed,
+    markIntroPlayed,
     dismissInvite,
     openGuide,
     browseGuide: openWelcome,

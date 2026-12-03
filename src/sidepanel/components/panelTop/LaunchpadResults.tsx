@@ -81,7 +81,7 @@ const ResultGroup: React.FC<{
   const count = countText(group.count);
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between px-1.5">
+      <div className="flex items-baseline justify-between">
         <Eyebrow as="div" id={id}>
           {group.label}
         </Eyebrow>
@@ -131,7 +131,7 @@ const SourceNotes: React.FC<{ notes: ReadonlyArray<SearchSourceNote> }> = ({ not
   return (
     <div role="group" aria-label="Sources not searched" className="flex flex-col gap-1">
       {notes.map((note) => (
-        <div key={note.source} className="px-1.5 text-xs text-neutral-600">
+        <div key={note.source} className="text-xs text-neutral-600">
           {SOURCE_LABEL[note.source]}: {OUTCOME_TEXT[note.outcome]}
         </div>
       ))}
@@ -155,17 +155,15 @@ function statusContent(props: LaunchpadResultsProps): React.ReactNode {
   }
   if (status === 'below-floor') {
     return (
-      <div className="px-1.5 text-xs text-neutral-600">
-        Type {minChars} characters to search the org.
-      </div>
+      <div className="text-xs text-neutral-600">Type {minChars} characters to search the org.</div>
     );
   }
   if (status === 'id-ready') {
-    return <div className="px-1.5 text-xs text-neutral-600">Press Enter to look up this id.</div>;
+    return <div className="text-xs text-neutral-600">Press Enter to look up this id.</div>;
   }
   if (status === 'searching' && groups.length === 0) {
     return (
-      <div className="flex items-center gap-(--sp-inline) px-1.5 text-xs text-neutral-600">
+      <div className="flex items-center gap-(--sp-inline) text-xs text-neutral-600">
         <LoadingSpinner size="sm" />
         Searching the org
       </div>
@@ -173,7 +171,7 @@ function statusContent(props: LaunchpadResultsProps): React.ReactNode {
   }
   if (status === 'settled' && groups.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-2.5 px-1.5 py-3.5">
+      <div className="flex flex-col items-start gap-2.5 py-3.5">
         <div className="text-sm text-neutral-700">
           Nothing in the panel&apos;s index matches “{query.trim()}”.
         </div>
@@ -218,15 +216,13 @@ const LaunchpadResults: React.FC<LaunchpadResultsProps> = (props) => {
     [],
   );
   return (
-    <div className="-ml-1.5 flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2.5">
       {props.groups.map((group, i) => (
         <ResultGroup key={group.id} group={group} offset={offsets[i]} props={props} />
       ))}
       <StatusLine props={props} />
       <SourceNotes notes={props.sourceNotes ?? []} />
-      <div className="px-1.5 text-xs text-neutral-600">
-        ↑ ↓ to move · Enter to open · Esc to close
-      </div>
+      <div className="text-xs text-neutral-600">↑ ↓ to move · Enter to open · Esc to close</div>
     </div>
   );
 };

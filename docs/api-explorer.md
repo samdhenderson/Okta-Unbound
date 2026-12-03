@@ -1,6 +1,6 @@
 # API Explorer
 
-The Explorer is a section reached from the launchpad's Go to (⌘K). It sends one same-origin Okta
+The Explorer is a section reached from the launchpad's spine of sections (⌘K). It sends one same-origin Okta
 request and shows the response three ways. This doc covers the two things about it
 that are not obvious from the code: **the catalog the path field suggests from**,
 and **how a `{hole}` in a path gets filled**.

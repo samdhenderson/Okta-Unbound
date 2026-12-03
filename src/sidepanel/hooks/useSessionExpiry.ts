@@ -10,7 +10,7 @@
  * state on every mounted surface (`D-007b`).
  */
 
-import { useScheduler } from '../contexts/SchedulerContext';
+import { useSchedulerStateIfMounted } from '../contexts/SchedulerContext';
 
 /**
  * Has the Okta session for `targetTabId` expired?
@@ -18,12 +18,15 @@ import { useScheduler } from '../contexts/SchedulerContext';
  * @param targetTabId - The Okta tab the panel is driving, or `null` when none has been
  * detected. A `null` tab is never reported as expired: nothing is known about a session
  * the panel is not talking to.
- * @returns `true` only while the scheduler is holding requests for that tab.
+ * @returns `true` only while the scheduler is holding requests for that tab; `false`
+ * outside a `SchedulerProvider`, where nothing is known about the session.
  * @remarks Recovery needs no call here — the scheduler clears the tab as soon as a
  * request for it succeeds, so the banner unmounts on the same broadcast.
  */
 export function useSessionExpiry(targetTabId: number | null): boolean {
-  const { state } = useScheduler();
+  // Reacts to the scheduler's state and drives nothing, so a host with no provider
+  // (a story, a test) reads "not known to be expired" rather than throwing.
+  const state = useSchedulerStateIfMounted();
   if (targetTabId === null) return false;
   return (state?.expiredSessionTabIds ?? []).includes(targetTabId);
 }

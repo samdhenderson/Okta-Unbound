@@ -10,7 +10,7 @@ itself:
   `src/background/guideOnUpdate.ts`; a patch release opens nothing);
 - the launchpad's "Open the user guide" command (the Panel group, and search);
 - the last row on Home (`src/sidepanel/components/home/GuideLinkRow.tsx`) and
-  the concierge's guide invitation.
+  Home's first-run invitation above its tasks.
 
 The one chrome-bound fact about the guide, its URL, lives in
 `src/shared/guide.ts`. The guide never imports that module. The rationale for
@@ -448,7 +448,7 @@ their still at once.
 | Chapter   | Beats                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | welcome   | no frame, three screens: a greeting the reader lands on · the title card, which plays when it is scrolled to (`show/KeysTitle.tsx`, or `show/KeysMark.tsx` narrow) · then the contents alone, the dock's own rows drawn at 1.4x, landing one at a time · scroll off that screen and every row travels to the rail as one formation, glyph pivoting on glyph, while the row it left leaves the page on the same frame (`Dock.formFromRail`); the dock's chrome arrives once they land |
-| home      | the concierge greets Priya's page · her three `RecommendationCard`s land · the Access card fills the Ask sentence and the app blank drops its list on a recent app · GitHub Enterprise is chosen and the run is priced · the answer says no and ends on the clause she fails, Then chips under it                                                                                                                                                                                    |
+| home      | Home lists its tasks by kind, the Okta tab's chip offering Priya · Use here: every Users row takes her name · on Groups, the task that involves her rises under her name                                                                                                                                                                                                                                                                                                             |
 | users     | "Ama" types into `UserSearchBar` · hits cascade in `UserSearchResults` · four `GroupMembershipRow`s land · the ambiguous VPN row opens, both candidate rules visible                                                                                                                                                                                                                                                                                                                 |
 | groups    | three group rows · the Engineering row expands its preview · the group opens onto Members · `MemberSourceMeter` wipes in and the sum line counts                                                                                                                                                                                                                                                                                                                                     |
 | apps      | inventory rows land · a `GroupAppRow` expands its push mapping · four `UserAppRow`s land with their source chips                                                                                                                                                                                                                                                                                                                                                                     |
@@ -457,7 +457,7 @@ their still at once.
 | export    | `EntityPicker` · the filter types into `ExportFilterBox` and the match count counts up · two columns tick on in `ColumnPicker` · `ExportPreviewTable` rises                                                                                                                                                                                                                                                                                                                          |
 | history   | three rows · the profile row expands · `AuditLogUndoModal` opens · `ActivityBarView` progresses 35% to 100%, every figure counted together                                                                                                                                                                                                                                                                                                                                           |
 | selection | "Nothing ticked" · four users and a group tick in, `SelectionPane` rows cascade, the summary counts per kind · `VerbList` rises · `VerbRunner` confirm with its preflight lines cascading                                                                                                                                                                                                                                                                                            |
-| launchpad | Home under the panel top · `Launchpad` opens over it on Go to · three letters in the field, the searching line holds · result groups cascade, each heading counting its rows                                                                                                                                                                                                                                                                                                         |
+| launchpad | Home under the panel top · `Launchpad` opens over it, the Menu button grown into its sections · three letters in the field, the searching line holds · result groups cascade, each heading counting its rows                                                                                                                                                                                                                                                                         |
 | roadmap   | type only: headline · status pills count in · entries cascade                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Status vocabulary
@@ -484,26 +484,28 @@ most it gets; the guide does not lecture about `docs/claims.md`.
 
 ## The first-run welcome
 
-There is no welcome screen: the shell renders at once, and a new reader is
-welcomed on Home, inside the concierge
-(`src/sidepanel/components/home/concierge/ConciergeGreeting.tsx`). Two flags,
-read by `src/sidepanel/hooks/useFirstRun.ts`, because they record two
-different acts:
+There is no welcome screen and no greeting: the shell renders at once, the panel
+top's intro plays once, and a new reader is welcomed on Home by one strip above
+the tasks (`src/sidepanel/components/home/GuideInvite.tsx`): "Home lists what
+the panel can do in your Okta org, by kind. The user guide walks through every
+section.", with **Open the user guide** and **Dismiss**. Two flags, read by
+`src/sidepanel/hooks/useFirstRun.ts`, because they record two different acts:
 
-- **The greeting played** (`src/shared/storage/greetingStore.ts`) — the
-  panel's act. The first-run show — the panel top's intro, then the typed
-  greeting the first time Home is on screen after it — plays once, and the flag
-  is written when the greeting ends or is skipped (ADR-0012).
+- **The intro played** (`src/shared/storage/greetingStore.ts`, under the key the
+  retired greeting wrote, so a reader who has seen the show is not shown it
+  again) — the panel's act. The panel top's intro plays once, and the flag is
+  written when it reaches rest: played through, skipped, or at rest from the
+  start under reduced motion (ADR-0012).
 - **The invitation answered** (`src/shared/storage/welcomeStore.ts`, the key
   the old welcome screen wrote, so an earlier dismissal carries over) — the
-  reader's act. The invitation to the guide stays on Home until its own
-  buttons answer it: open the guide, or dismiss it. Closing the panel or
-  connecting to an org does not count.
+  reader's act. The invitation stays above Home's tasks until its own buttons
+  answer it: open the guide, or dismiss it. Closing the panel or connecting to
+  an org does not count.
 - **Three-valued.** Each flag is `unknown` until its storage read lands, and
-  Home renders no greeting in that window, so nothing flashes on a guess.
+  neither the intro nor the invitation is shown in that window, so nothing
+  flashes on a guess.
 - **Replay.** The launchpad's "Replay the welcome" command clears both flags and
-  switches to Home, where the show — intro, then greeting — plays again and the
-  invitation returns.
+  switches to Home: the intro plays again and the invitation returns.
 
 ## Links
 

@@ -2,19 +2,21 @@
  * @module sidepanel/components/apps/detail/useAppRung
  * @description The Apps tab's sub-navigation: one view stack whose pushed view
  * is an app's detail rung, the reads that rung and the tab's header share, and
- * the one-shot deep link that opens it.
+ * the one-shot deep link that opens it — at a pane, when the link names one.
  *
  * Held by the tab rather than the rung because the header is the tab's: its
  * facts — the assignment counts, the certificate — come from
  * {@link module:sidepanel/components/apps/detail/useAppDetail}, so the reads live
  * where both the header and the rung can see them.
  */
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { AppDestination } from '../../../contexts/NavigationContext';
 import type { OktaAppListItem } from '../../../../shared/schemas/okta';
 import { useViewStack, type ViewStack } from '../../../hooks/useViewStack';
 import { useScrollPreservation } from '../../../hooks/useScrollPreservation';
 import { appDisplayLabel } from '../appFilters';
 import { useAppDetail, type AppDetailApi, type UseAppDetailResult } from './useAppDetail';
+import type { AppArrival } from './useAppArrival';
 
 /** Options for {@link useAppRung}. */
 export interface UseAppRungOptions {
@@ -30,6 +32,11 @@ export interface UseAppRungOptions {
   scrollRootRef?: React.RefObject<HTMLElement | null>;
   /** An app to arrive at, once; see `AppsTabProps.selectedAppId`. */
   selectedAppId?: string | null;
+  /**
+   * Where in {@link UseAppRungOptions.selectedAppId}'s rung to land. Read at the
+   * moment the id is applied — {@link UseAppRungOptions.onAppSelected} clears it.
+   */
+  selectedAppDestination?: AppDestination | null;
   /** Invoked once {@link UseAppRungOptions.selectedAppId} has been applied. */
   onAppSelected?: () => void;
 }
@@ -44,7 +51,12 @@ export interface UseAppRungResult {
   detailApp: OktaAppListItem | undefined;
   /** The open app's reads and header descriptor. */
   detail: UseAppDetailResult;
-  /** Push an app's rung, banking the list's scroll first. */
+  /**
+   * The latest deep-link landing, for the rung to honour once; `null` when the
+   * rung was opened from a row.
+   */
+  arrival: AppArrival | null;
+  /** Push an app's rung from a row, banking the list's scroll first. */
   openDetail: (app: OktaAppListItem) => void;
 }
 
@@ -64,6 +76,7 @@ export function useAppRung({
   api,
   scrollRootRef,
   selectedAppId,
+  selectedAppDestination,
   onAppSelected,
 }: UseAppRungOptions): UseAppRungResult {
   // The list stays mounted (hidden) and the rung renders as its sibling, so
@@ -91,13 +104,24 @@ export function useAppRung({
   const detail = useAppDetail({ app: detailApp, oktaOrigin, targetTabId, isActive, api });
 
   const { push: pushView, reset: resetView } = nav;
-  const openDetail = useCallback(
+  const pushDetail = useCallback(
     (app: OktaAppListItem) => {
       // `display: none` destroys the scroll box, so bank scrollTop before the push.
       captureListScroll();
       pushView(app);
     },
     [captureListScroll, pushView],
+  );
+
+  // A new object per consumed deep link, so the same app linked twice lands twice.
+  // A row press clears it: the rung that mounts then opens on Access, owing nothing.
+  const [arrival, setArrival] = useState<AppArrival | null>(null);
+  const openDetail = useCallback(
+    (app: OktaAppListItem) => {
+      setArrival(null);
+      pushDetail(app);
+    },
+    [pushDetail],
   );
 
   // Arriving at one app: open its rung, one level deep — whatever rung was open
@@ -122,9 +146,11 @@ export function useAppRung({
     }
     selectedAppHandledRef.current = selectedAppId;
     resetView();
-    openDetail(match);
+    pushDetail(match);
+    // Captured now: `onAppSelected` clears the destination along with the id.
+    setArrival({ appId: match.id, destination: selectedAppDestination ?? {} });
     onAppSelected?.();
-  }, [selectedAppId, apps, onAppSelected, openDetail, resetView]);
+  }, [selectedAppId, selectedAppDestination, apps, onAppSelected, pushDetail, resetView]);
 
-  return { nav, detailViewRef, detailApp, detail, openDetail };
+  return { nav, detailViewRef, detailApp, detail, arrival, openDetail };
 }

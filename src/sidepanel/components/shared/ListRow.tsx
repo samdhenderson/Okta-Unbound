@@ -39,6 +39,13 @@
  *
  * The ticked look is the `selected` frame plus the mark's tick, never colour
  * alone; a ticked row's `state` is `selected` whatever the caller passed.
+ *
+ * `frame="flush"` is the same row inside one bordered container rather than a
+ * card of its own — the `divide-y` surface `docs/surfaces.md` sanctions, owned
+ * here so no list hand-rolls it. The row drops its border and radius, draws a
+ * `neutral-100` divider inset to its text edge (none under the last row), paints
+ * its hover as a colour, and draws its focus ring inside itself so the
+ * container's edge never cuts it.
  */
 import React, { useId } from 'react';
 import Checkbox from './Checkbox';
@@ -74,6 +81,12 @@ export type ListRowTone = 'added' | 'removed';
 
 /** Element the row renders as. */
 export type ListRowAs = 'div' | 'li' | 'a' | 'button';
+
+/**
+ * Whether the row is its own card (`card`, the default) or one of several rows
+ * sharing a bordered container (`flush`).
+ */
+export type ListRowFrame = 'card' | 'flush';
 
 /**
  * What makes a row tickable. Pass it only where the row can be ticked — no
@@ -116,8 +129,33 @@ const toneClasses: Record<ListRowTone, string> = {
   removed: 'border-danger bg-danger-light [&_[data-row-primary]]:line-through',
 };
 
-/** The chrome every row shares — radius and border only; the transition is picked below. */
+/** The chrome every carded row shares — radius and border only; the transition is picked below. */
 const baseClasses = 'rounded-md border';
+
+/**
+ * A flush row's chrome: no border or radius of its own, and a divider inset to the
+ * row's text edge, drawn inside the row so it adds no height. The last row of a
+ * run draws none.
+ */
+const flushClasses =
+  'relative after:pointer-events-none after:absolute after:bottom-0 after:right-0 ' +
+  'after:left-(--sp-row-x) after:h-px after:bg-neutral-100 last:after:hidden';
+
+/** A flush row's resting fills: the container's white, or a selection's tint. */
+const flushStateClasses: Record<ListRowState, string> = {
+  default: 'bg-white',
+  selected: 'bg-primary-light',
+  highlighted: 'bg-primary-light',
+};
+
+/**
+ * A flush row the reader can press: a colour-only response (the container, not the
+ * row, is the card) and a ring drawn 3px inside the row.
+ */
+const flushInteractiveClasses =
+  'w-full text-left cursor-pointer transition-colors duration-(--dur-instant) ' +
+  'hover:bg-neutral-50/60 active:bg-neutral-50 focus-visible:outline-2 ' +
+  'focus-visible:-outline-offset-5 focus-visible:outline-primary';
 
 /**
  * A static row's hover-border transition — `transition-colors`, so nothing but
@@ -163,6 +201,12 @@ export interface ListRowProps {
   children: React.ReactNode;
   /** Padding scale. Defaults to `comfortable`. */
   density?: ListRowDensity;
+  /**
+   * `card` (default): the row is its own bordered card. `flush`: one of several
+   * rows inside a single bordered container, divided by an inset rule. A flush row
+   * takes no `body` or `selection`.
+   */
+  frame?: ListRowFrame;
   /** Resting appearance. Defaults to `default`. Ignored while {@link ListRowProps.tone} is set. */
   state?: ListRowState;
   /**
@@ -264,6 +308,15 @@ export interface ListRowProps {
    * to undo. Pair it with {@link ListRowProps.state} for the paint.
    */
   ariaPressed?: boolean;
+  /**
+   * `aria-expanded` for an `as="button"` row that opens something in place — a
+   * chooser below it. Pair it with {@link ListRowProps.ariaControls}.
+   */
+  ariaExpanded?: boolean;
+  /** `aria-controls`: the `id` of what the row opens, while it is open. */
+  ariaControls?: string;
+  /** `aria-haspopup`: the kind of panel the row opens. */
+  ariaHasPopup?: 'dialog' | 'listbox' | 'menu';
   /** Tooltip text. */
   title?: string;
   /** `id` of the element describing this row, for an interactive row in a list. */
@@ -341,6 +394,7 @@ const SelectionMarkColumn: React.FC<{
 const ListRow: React.FC<ListRowProps> = ({
   children,
   density = 'comfortable',
+  frame = 'card',
   state = 'default',
   tone,
   flash = false,
@@ -359,6 +413,9 @@ const ListRow: React.FC<ListRowProps> = ({
   id,
   onMouseDown,
   ariaPressed,
+  ariaExpanded,
+  ariaControls,
+  ariaHasPopup,
   title,
   describedBy,
   className = '',
@@ -383,25 +440,37 @@ const ListRow: React.FC<ListRowProps> = ({
   // card clips so a `0fr` disclose body cannot escape the rounded corners.
   const hasBody = body !== undefined && body !== null;
 
-  const classes = [
-    baseClasses,
-    interactive ? pressClasses : restingTransitionClass,
-    hasBody ? 'overflow-hidden' : densityClasses[density],
-    tone ? toneClasses[tone] : stateClasses[resolvedState],
-    // A toned row keeps its tone's border on hover: repainting it neutral would
-    // read as the change being dropped. In Select mode the hover previews the
-    // tick a tap would make, rather than the open a tap no longer does.
-    resolvedState === 'default' && !tone
-      ? selecting
-        ? 'hover:border-primary-highlight'
-        : hoverBorderClass
-      : '',
-    selection ? `relative ${selectionFocusClasses}` : '',
-    interactive ? interactiveClasses : '',
-    elementClasses[as] ?? '',
-    flash ? 'animate-affirm-flash' : '',
-    className,
-  ]
+  const classes = (
+    frame === 'flush'
+      ? [
+          flushClasses,
+          densityClasses[density],
+          tone ? toneClasses[tone] : flushStateClasses[resolvedState],
+          interactive ? flushInteractiveClasses : '',
+          elementClasses[as] ?? '',
+          flash ? 'animate-affirm-flash' : '',
+          className,
+        ]
+      : [
+          baseClasses,
+          interactive ? pressClasses : restingTransitionClass,
+          hasBody ? 'overflow-hidden' : densityClasses[density],
+          tone ? toneClasses[tone] : stateClasses[resolvedState],
+          // A toned row keeps its tone's border on hover: repainting it neutral would
+          // read as the change being dropped. In Select mode the hover previews the
+          // tick a tap would make, rather than the open a tap no longer does.
+          resolvedState === 'default' && !tone
+            ? selecting
+              ? 'hover:border-primary-highlight'
+              : hoverBorderClass
+            : '',
+          selection ? `relative ${selectionFocusClasses}` : '',
+          interactive ? interactiveClasses : '',
+          elementClasses[as] ?? '',
+          flash ? 'animate-affirm-flash' : '',
+          className,
+        ]
+  )
     .filter(Boolean)
     .join(' ');
 
@@ -468,6 +537,9 @@ const ListRow: React.FC<ListRowProps> = ({
     id,
     onMouseDown,
     'aria-pressed': ariaPressed,
+    'aria-expanded': ariaExpanded,
+    'aria-controls': ariaControls,
+    'aria-haspopup': ariaHasPopup,
     'aria-describedby': describedBy,
     'data-testid': testId,
     ...dataAttributes,

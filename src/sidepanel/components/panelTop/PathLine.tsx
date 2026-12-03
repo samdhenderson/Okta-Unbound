@@ -1,29 +1,31 @@
 /**
  * @module sidepanel/components/panelTop/PathLine
- * @description The panel top's second line: where the *panel* is, and the way back.
+ * @description The path field on the panel top's first row: where the *panel*
+ * is, and the way back.
  *
- * One 32px neutral field reading `[Back] Section › [crumbs ›] Entity [id]`. Back
- * leads, named for where it goes (`Back to Engineering`), and is omitted — not
+ * One 40px neutral field reading `[Back] Section › [crumbs ›] Entity [id]`. Back
+ * sits flush on the field's left edge, a full arrow so it never reads as a crumb's
+ * chevron, named for where it goes (`Back to Engineering`), and is omitted — not
  * disabled — when there is nowhere to go back to. The section label and every
- * crumb go back up to their level within the section. Past two crumbs the middle
- * ones fold into a "⋯" that opens a shared `Menu` of the hidden levels, each going
- * back to its level. The entity's id trails the line and copies on click; in a
- * narrow panel it shows as its copy glyph alone, and keeps its accessible name.
+ * crumb go back up to their level within the section; the entity takes whatever
+ * width is left and is cut at its end.
+ *
+ * A deep path folds: past one intermediate level, the rest fold into an "N more
+ * levels" control that opens a shared `Menu` of the hidden levels, each going
+ * back to its level. When the entity's name is still cut with one level showing,
+ * that level folds too ({@link module:sidepanel/components/panelTop/usePathFold}).
+ * The entity's id trails the field as the word "ID" and a copy glyph, and copies the
+ * whole id on click; the id itself is never shown cut short.
  *
  * It describes what you are browsing and never the live Okta tab — that is the
- * chrome bar's Okta context. Plain data in; the caller resolves the view stack and
- * the panel's history.
+ * Okta context on the row beneath. Plain data in; the caller resolves the view
+ * stack and the panel's history.
  */
 import React, { useId, useRef, useState } from 'react';
 import { IconButton, Menu, MenuButton, TextLink } from '../shared';
 import Icon from '../shared/Icon';
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard';
-
-/**
- * Crumbs past this many collapse to the first, a menu of the hidden ones and the
- * last, so the entity name keeps the room it needs in a 360px panel.
- */
-const MAX_VISIBLE_CRUMBS = 2;
+import { usePathFold } from './usePathFold';
 
 /** One intermediate level between the section and the entity. */
 export interface PathCrumb {
@@ -35,7 +37,7 @@ export interface PathCrumb {
   onSelect: () => void;
 }
 
-/** Back, as the path line draws it. */
+/** Back, as the path field draws it. */
 export interface PathBack {
   /** Where Back goes — the place's name. The control is named `Back to <label>`. */
   label: string;
@@ -56,7 +58,7 @@ export interface PathLineProps {
   crumbs?: PathCrumb[];
   /** The open entity's display name. Omit at a section root. */
   name?: string;
-  /** The open entity's id, trailing the line and copied on click. */
+  /** The open entity's id, trailing the field and copied on click. */
   id?: string;
   /** The panel's Back. Omitted when there is nowhere to go back to. */
   back?: PathBack | null;
@@ -73,14 +75,12 @@ export interface PathLineProps {
   fading?: boolean;
 }
 
-/** The `›` between path segments — decoration, so hidden from assistive tech. */
+/** The chevron between path segments — decoration, so hidden from assistive tech. */
 const Separator: React.FC = () => (
-  <span aria-hidden="true" className="shrink-0 text-neutral-400">
-    ›
-  </span>
+  <Icon type="chevron-right" size="xs" className="shrink-0 text-neutral-500" />
 );
 
-/** The id and a copy glyph, swapping to a confirmation after a copy. */
+/** "ID" and a copy glyph, copying the whole id and swapping to a confirmation after. */
 const IdCopy: React.FC<{ id: string }> = ({ id }) => {
   const { copied, copy } = useCopyToClipboard();
   return (
@@ -89,37 +89,33 @@ const IdCopy: React.FC<{ id: string }> = ({ id }) => {
       size="sm"
       weight="regular"
       onClick={() => copy(id)}
-      title="Copy id"
-      className="max-w-[40%] shrink-0 gap-1.25"
+      title="Copy ID"
+      className="mx-2 shrink-0 gap-1"
     >
       {copied ? (
-        <span className="font-mono text-[10.5px] leading-3.5 text-success-text">
-          <span aria-hidden="true">✓ </span>Copied
+        <span className="inline-flex items-center gap-1 text-xs text-success-text">
+          <Icon type="check" size="sm" />
+          Copied
         </span>
       ) : (
         <>
-          <span className="sr-only">Copy id</span>{' '}
-          {/* A narrow panel shows the glyph alone; the id stays in the name. */}
-          <span className="truncate font-mono text-[10.5px] leading-3.5 @max-[400px]:sr-only">
-            {id}
-          </span>
-          <span aria-hidden="true" className="text-[11px] leading-none">
-            ⧉
-          </span>
+          {/* Named "Copy ID": the visible word is part of the name. */}
+          <span className="sr-only">Copy</span> <span className="text-xs">ID</span>
+          <Icon type="clipboard" size="sm" className="shrink-0" />
         </>
       )}
     </TextLink>
   );
 };
 
-/** The "⋯" over the hidden middle crumbs, and the menu listing them. */
+/** The "⋯" over the hidden levels, and the menu listing them. */
 const HiddenLevels: React.FC<{ crumbs: PathCrumb[] }> = ({ crumbs }) => {
   const [open, setOpen] = useState(false);
   const trigger = useRef<React.ComponentRef<'button'>>(null);
   const menuId = useId();
   const label = crumbs.length === 1 ? '1 more level' : `${crumbs.length} more levels`;
   return (
-    <li className="flex shrink-0 items-center gap-1">
+    <li className="flex shrink-0 items-center gap-1.5">
       <Separator />
       <MenuButton
         label={label}
@@ -148,13 +144,13 @@ const HiddenLevels: React.FC<{ crumbs: PathCrumb[] }> = ({ crumbs }) => {
   );
 };
 
-/** First crumb, the hidden middle, last crumb — or every crumb when there are few. */
-function visibleCrumbs(crumbs: PathCrumb[]): (PathCrumb | { hidden: PathCrumb[] })[] {
-  if (crumbs.length <= MAX_VISIBLE_CRUMBS) return crumbs;
-  return [crumbs[0], { hidden: crumbs.slice(1, -1) }, crumbs[crumbs.length - 1]];
+/** The crumbs kept on show, with the hidden middle folded into one entry. */
+function visibleCrumbs(crumbs: PathCrumb[], keep: number): (PathCrumb | { hidden: PathCrumb[] })[] {
+  if (crumbs.length <= keep) return crumbs;
+  return [...crumbs.slice(0, keep), { hidden: crumbs.slice(keep) }];
 }
 
-/** The panel's path line — see the module description. */
+/** The panel's path field — see the module description. */
 const PathLine: React.FC<PathLineProps> = ({
   section,
   onSectionClick,
@@ -166,62 +162,71 @@ const PathLine: React.FC<PathLineProps> = ({
   fading = false,
 }) => {
   const atRoot = name === undefined;
+  const { keep, listRef, currentRef } = usePathFold(crumbs.length, name);
 
   return (
-    <div
-      className={`@container relative flex h-8 items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 pr-1.5 ${back ? 'pl-0.5' : 'pl-3'}`}
-    >
+    <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-md bg-neutral-50">
       {back && (
         <IconButton
           label={`Back to ${back.label}`}
-          variant="subtle"
-          size="sm"
+          variant="bare"
           onClick={back.onBack}
-          className="shrink-0"
+          // Flush on the field's left edge: the field is the button's box, so its
+          // ring sits inside it, and its wash takes the field's left corners.
+          className="h-10 w-9 shrink-0 rounded-l-md rounded-r-none text-neutral-700 transition-colors duration-(--dur-instant) ease-(--ease-standard) hover:bg-neutral-100 hover:text-neutral-900 focus:-outline-offset-2!"
         >
-          <Icon type="chevron-left" size="sm" />
+          <Icon type="arrow-left" size="sm" />
         </IconButton>
       )}
       <div
-        className={`flex min-w-0 flex-1 items-center gap-2 transition-opacity duration-(--dur-quick) ease-(--ease-standard) ${fading ? 'opacity-0' : 'opacity-100'}`}
+        className={`flex h-full min-w-0 flex-1 items-center transition-opacity duration-(--dur-quick) ease-(--ease-standard) ${back ? 'ml-1' : 'ml-3'} ${fading ? 'opacity-0' : 'opacity-100'} ${atRoot || !id ? 'mr-2' : ''}`}
       >
         <nav aria-label={label} className="min-w-0 flex-1">
-          <ol className="flex min-w-0 items-center gap-1.5 overflow-hidden text-sm whitespace-nowrap">
+          <ol
+            ref={listRef}
+            className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[13px] leading-5 whitespace-nowrap text-neutral-600"
+          >
             <li className="flex shrink-0 items-center">
               {!atRoot && onSectionClick ? (
-                <TextLink tone="neutral" weight="regular" onClick={onSectionClick}>
-                  {section}
+                <TextLink tone="neutral" weight="regular" size="sm" onClick={onSectionClick}>
+                  <span className="text-[13px]">{section}</span>
                 </TextLink>
               ) : (
                 <span
-                  className={atRoot ? 'font-semibold text-neutral-900' : 'text-neutral-600'}
+                  className={atRoot ? 'font-semibold text-neutral-900' : undefined}
                   aria-current={atRoot ? 'page' : undefined}
                 >
                   {section}
                 </span>
               )}
             </li>
-            {visibleCrumbs(crumbs).map((crumb) =>
+            {visibleCrumbs(crumbs, keep).map((crumb) =>
               'hidden' in crumb ? (
                 <HiddenLevels key="…" crumbs={crumb.hidden} />
               ) : (
-                <li key={crumb.key} className="flex min-w-[3ch] shrink-[3] items-center gap-1.5">
+                <li key={crumb.key} className="flex min-w-[3em] shrink-[3] items-center gap-1.5">
                   <Separator />
                   <TextLink
                     tone="neutral"
                     weight="regular"
+                    size="sm"
                     onClick={crumb.onSelect}
-                    className="max-w-32"
+                    className="max-w-32 min-w-0"
                   >
-                    <span className="truncate">{crumb.label}</span>
+                    <span className="truncate text-[13px]">{crumb.label}</span>
                   </TextLink>
                 </li>
               ),
             )}
             {!atRoot && (
-              <li className="flex min-w-0 items-center gap-1.5">
+              <li className="flex min-w-0 flex-1 items-center gap-1.5">
                 <Separator />
-                <span aria-current="page" className="truncate font-semibold text-neutral-900">
+                <span
+                  ref={currentRef}
+                  aria-current="page"
+                  title={name}
+                  className="truncate font-semibold text-neutral-900"
+                >
                   {name}
                 </span>
               </li>
