@@ -354,13 +354,14 @@ describe('GroupDetailView', () => {
     expect(screen.queryByTestId('stub-rules')).not.toBeInTheDocument();
   });
 
-  it('exposes exactly the four tabs, in order', () => {
+  it('exposes exactly the five tabs, in order', () => {
     render(<GroupDetailView onCompareGroups={vi.fn()} group={makeGroup()} targetTabId={1} />);
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Members',
       'Access',
       'Rules',
       'Insights',
+      'Activity',
     ]);
   });
 

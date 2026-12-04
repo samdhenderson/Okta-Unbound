@@ -79,6 +79,21 @@ export const SearchCleared: Story = {
   },
 };
 
+/**
+ * The field stands in the panel's own strip, under the verb that opens the
+ * report of who was refused or locked out today.
+ */
+export const SearchInTheStrip: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = readerCanvas(canvasElement);
+    const strip = within(canvas.getByTestId('users-list-action-bar'));
+    await expect(strip.getByRole('textbox', { name: 'Search users' })).toBeInTheDocument();
+    await expect(
+      strip.getByRole('button', { name: 'View refusals and lockouts' }),
+    ).toBeInTheDocument();
+  },
+};
+
 /** A membership row opens on click and shows its evidence; the frame holds it. */
 export const RowOpened: Story = {
   play: async ({ canvasElement }) => {

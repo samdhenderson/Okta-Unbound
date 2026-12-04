@@ -294,6 +294,30 @@ describe('accepts side-panel (no sender.tab) calls', () => {
   });
 });
 
+describe('scheduleApiRequest settling', () => {
+  it('marks a request its stopped operation dropped as cancelled, and a failure as not', async () => {
+    const { OperationCancelledError } = await import('../shared/scheduler/cancellation');
+    schedulerMethods.scheduleRequest.mockRejectedValueOnce(new OperationCancelledError());
+    const stopped = send(
+      { action: 'scheduleApiRequest', endpoint: '/api/v1/logs', tabId: 1, reason: 'Read' },
+      SIDE_PANEL,
+    );
+    await vi.waitFor(() =>
+      expect(stopped.sendResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ success: false, cancelled: true }),
+      ),
+    );
+
+    schedulerMethods.scheduleRequest.mockRejectedValueOnce(new Error('Port closed'));
+    const failed = send(
+      { action: 'scheduleApiRequest', endpoint: '/api/v1/logs', tabId: 1, reason: 'Read' },
+      SIDE_PANEL,
+    );
+    await vi.waitFor(() => expect(failed.sendResponse).toHaveBeenCalled());
+    expect(failed.sendResponse.mock.calls[0][0]).not.toHaveProperty('cancelled');
+  });
+});
+
 describe('scheduleApiRequest reason validation', () => {
   it('forwards a valid reason through to the scheduler', () => {
     send(

@@ -19,6 +19,7 @@ const ENG: SubjectRef = { kind: 'group', id: '00gFAKE0000000000001', name: 'Engi
 const CAPS: TaskCapabilities = {
   canNavigateTo: () => true,
   canDraftRule: () => true,
+  canOpenUsersReport: () => true,
 };
 
 /** Home's subject as the hook would hand it over, with spies for its verbs. */

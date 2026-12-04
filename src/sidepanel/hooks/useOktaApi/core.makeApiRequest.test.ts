@@ -12,6 +12,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createCoreApi, isTransientPortError } from './core';
+import { getRecordedRequestIds, resetRecordedRequestIds } from '../../activity/recordedRequestIds';
 
 const runtimeSendMessage = chrome.runtime.sendMessage as ReturnType<typeof vi.fn>;
 
@@ -124,5 +125,45 @@ describe('coreApi.makeApiRequest message shape', () => {
     expect(runtimeSendMessage).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'scheduleApiRequest', logQuery: false }),
     );
+  });
+});
+
+describe('recording this panel’s own writes', () => {
+  afterEach(() => resetRecordedRequestIds());
+
+  it('records the request id of a write, and not of a read', async () => {
+    runtimeSendMessage.mockResolvedValue({
+      success: true,
+      data: {},
+      headers: { 'x-okta-request-id': 'YFAKEwrite1' },
+    });
+    const core = makeCore();
+    await core.makeApiRequest('/api/v1/groups/00gFAKE/users/00uFAKE', {
+      method: 'PUT',
+      reason: 'Add member',
+    });
+    runtimeSendMessage.mockResolvedValue({
+      success: true,
+      data: {},
+      headers: { 'x-okta-request-id': 'YFAKEread1' },
+    });
+    await core.makeApiRequest('/api/v1/groups/00gFAKE', { reason: 'Read group' });
+
+    expect(getRecordedRequestIds().has('YFAKEwrite1')).toBe(true);
+    expect(getRecordedRequestIds().has('YFAKEread1')).toBe(false);
+  });
+
+  it('records a refused write too — Okta logs the attempt', async () => {
+    runtimeSendMessage.mockResolvedValue({
+      success: false,
+      status: 403,
+      error: 'Forbidden',
+      headers: { 'x-okta-request-id': 'YFAKErefused' },
+    });
+    await makeCore().makeApiRequest('/api/v1/users/00uFAKE', {
+      method: 'DELETE',
+      reason: 'Delete user',
+    });
+    expect(getRecordedRequestIds().has('YFAKErefused')).toBe(true);
   });
 });

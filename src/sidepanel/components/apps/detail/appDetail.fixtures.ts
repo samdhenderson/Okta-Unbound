@@ -12,7 +12,6 @@ import type { OktaGroupRule } from '../../../../shared/types';
 import type { OktaAppGroupAssignment, OktaAppListItem } from '../../../../shared/schemas/okta';
 import type { RawOktaGroup } from '../../groups/groupSummary';
 import { buildAppAccess, ACTIVE_DIRECTORY_APP_NAME, type AppAccessModel } from './appAccess';
-import { toActivityItems, type ActivityItem } from './appActivity';
 import type { SystemLogEvent } from '../../../../shared/schemas/okta';
 
 /** The app every story describes. */
@@ -163,11 +162,11 @@ const EVENTS: SystemLogEvent[] = [
   },
 ];
 
-/** The fixture events, shaped as the pane reads them. */
-export const ACTIVITY_ITEMS: ActivityItem[] = toActivityItems(EVENTS);
-
 /** The fixture events, as the System Log read returns them. */
 export const ACTIVITY_EVENTS = EVENTS;
 
-/** The window's lower bound the fixtures were read with. */
-export const ACTIVITY_SINCE = '2026-08-06T12:00:00.000Z';
+/** The window the fixtures were read with. */
+export const ACTIVITY_WINDOW = {
+  since: '2026-08-06T12:00:00.000Z',
+  until: '2026-11-04T12:00:00.000Z',
+};

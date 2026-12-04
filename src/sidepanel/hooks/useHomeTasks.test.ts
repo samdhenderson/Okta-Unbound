@@ -16,6 +16,7 @@ function setup(home: Partial<HomeSubject> = {}) {
     navigateTo: vi.fn(),
     canNavigateTo: () => true,
     canDraftRule: () => true,
+    canOpenUsersReport: () => true,
   };
   const subject: HomeSubject = {
     subject: null,

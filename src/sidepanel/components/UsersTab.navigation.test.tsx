@@ -154,20 +154,15 @@ beforeEach(() => {
 // helpers
 
 /**
- * The Users tab's own search box. The tab search and the comparison search now
- * carry the same placeholder, and both stay mounted at once (the popped one is
- * hidden with a Tailwind class jsdom never loads), so the two can only be told
- * apart by which subtree they sit in — this is the one *outside* the comparison.
+ * The Users tab's own search box: the field named *Search users* in the search
+ * rung's strip. The tab search and the comparison search carry the same
+ * placeholder, and both stay mounted at once (the popped one is hidden with a
+ * Tailwind class jsdom never loads), so the query is scoped to the strip.
  */
-const tabSearchInput = () => {
-  const outside = screen
-    .getAllByPlaceholderText('Search users...')
-    .filter((el) => !el.closest('[data-testid="user-comparison-view"]'));
-  if (outside.length !== 1) {
-    throw new Error(`expected exactly one Users tab search box, found ${outside.length}`);
-  }
-  return outside[0] as HTMLElement;
-};
+const tabSearchInput = () =>
+  within(screen.getByTestId('users-list-action-bar')).getByRole('textbox', {
+    name: 'Search users',
+  });
 /** The comparison surface's search box — the one inside the pushed view. */
 const compareSearchInput = () => compareView().getByPlaceholderText('Search users...');
 
@@ -710,5 +705,83 @@ describe('UsersTab sub-navigation', () => {
     // Popping resets the comparison (quirk 1) — that reset must cost nothing.
     expect(adaGroupsCalls()).toHaveLength(groupsBefore);
     expect(userAppsCalls()).toHaveLength(appsBefore);
+  });
+});
+
+describe('UsersTab report rung', () => {
+  const REPORT = 'Refused or locked out today';
+  const VERB = { name: 'View refusals and lockouts' };
+  const READ = { name: 'Read today’s refusals and lockouts' };
+  /** The report rung's container; mounted only while the report is in the stack. */
+  const reportView = () => screen.getByTestId('users-report-view');
+  const queryReportView = () => screen.queryByTestId('users-report-view');
+  /** The search rung's strip, which carries the search box and the report's verb. */
+  const strip = () => within(screen.getByTestId('users-list-action-bar'));
+  /** System Log reads: the report's, made only when its read is pressed. */
+  const logReads = () => schedulerEndpoints().filter((e) => e.startsWith('/api/v1/logs'));
+
+  it('pushes the report rung from the search strip, and the crumb back keeps the query', async () => {
+    const uev = userEvent.setup();
+    render(<UsersTab targetTabId={1} />);
+    expect(queryReportView()).not.toBeInTheDocument();
+
+    await uev.type(tabSearchInput(), 'ada');
+    await screen.findByRole(
+      'button',
+      { name: 'View user details', description: 'Ada Lovelace' },
+      { timeout: 3000 },
+    );
+    const searchesBefore = userSearchCalls().length;
+
+    const verb = strip().getByRole('button', VERB);
+    await uev.click(verb);
+
+    // The report is the page now: the header names it, the address bar's trail
+    // ends on it, and focus has moved into it. Its read is offered, not made.
+    expect(reportView()).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(REPORT);
+    expect(address().getByText(REPORT)).toHaveAttribute('aria-current', 'page');
+    expect(reportView()).toContainElement(document.activeElement as HTMLElement);
+    expect(within(reportView()).getByRole('button', READ)).toBeInTheDocument();
+    expect(logReads()).toHaveLength(0);
+
+    await uev.click(backToSearch());
+
+    // Back on the search, as it was left: the query, its results, no fresh search.
+    // The report is gone with its rung — a read is kept only while it is open — and
+    // focus is back on the verb that opened it.
+    expect(queryReportView()).not.toBeInTheDocument();
+    expect(verb).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('User Search');
+    expect(tabSearchInput()).toHaveValue('ada');
+    expect(
+      screen.getByRole('button', { name: 'View user details', description: 'Ada Lovelace' }),
+    ).toBeInTheDocument();
+    expect(userSearchCalls()).toHaveLength(searchesBefore);
+  });
+
+  it('lands a request from Home on the report rung, one level deep, and clears it once', async () => {
+    const uev = userEvent.setup();
+    const onReportOpened = vi.fn();
+    const { rerender } = render(<UsersTab targetTabId={1} onReportOpened={onReportOpened} />);
+    await selectAda(uev);
+
+    rerender(<UsersTab targetTabId={1} report="sign-in-trouble" onReportOpened={onReportOpened} />);
+
+    await waitFor(() => expect(reportView()).toBeVisible());
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(REPORT);
+    // Popped to the search first, so the user who was open is not a crumb under it.
+    expect(queryBackToUser()).not.toBeInTheDocument();
+    expect(backToSearch()).toBeInTheDocument();
+    expect(reportView()).toContainElement(document.activeElement as HTMLElement);
+    // It lands on the report's read, never past it.
+    expect(within(reportView()).getByRole('button', READ)).toBeInTheDocument();
+    expect(logReads()).toHaveLength(0);
+    expect(onReportOpened).toHaveBeenCalledTimes(1);
+
+    // The request is spent: the parent clearing it moves nothing.
+    rerender(<UsersTab targetTabId={1} report={null} onReportOpened={onReportOpened} />);
+    expect(reportView()).toBeVisible();
+    expect(onReportOpened).toHaveBeenCalledTimes(1);
   });
 });

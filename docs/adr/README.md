@@ -37,6 +37,9 @@ restarts at **0001**, and the shelf is deliberately near-empty.
 | [0028](0028-interrupted-work-can-be-resumed.md) | Work a 401 interrupted can be resumed: a read reloads once after sign-in, a run may re-send only what the scheduler marked `notSent`, never automatically |
 | [0026](0026-one-write-flow.md) | Every write runs one flow — measure, confirm, running, outcome — with tone and reversibility from the type and misses listed by typed reason |
 | [0029](0029-the-panel-top-is-two-lines.md) | The panel top is two lines — the chrome bar, then the path line with Back — at 84px of fixed chrome, and Back is lifted from the no-back-button rule |
+| [0030](0030-activity-attribution-reads-evidence-fields.md) | Proposed: Activity names who acted (Unbound, Workflows, API token, group rule, Okta, self, person) from evidence fields in a fixed order, never from `displayMessage` |
+| [0031](0031-activity-reads-less-and-joins-the-org.md) | Proposed: Activity leaves noise out at the source per view, folds events into facts, and joins them with the org as it is now, labelled with when each org-side fact was read (point 4 superseded by 0032) |
+| [0032](0032-activity-reads-what-the-range-and-kind-name.md) | An Activity pane's opening read walks its range and kind, up to 3 pages, as one stoppable walk; the kind is sent to Okta; past the cap, one press reads 3 more |
 
 ## What went wrong the first time
 

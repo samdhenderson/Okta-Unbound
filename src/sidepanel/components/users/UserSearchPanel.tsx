@@ -12,6 +12,11 @@
  * slot for the tab's merged error / result banners, which sit between the search box
  * and the results.
  *
+ * The search box is the `subRow` of the rung's strip, {@link UsersListActionBar}, as
+ * on every other list rung. The fragment is load-bearing: it makes the strip a
+ * **direct child** of the rung's container, and a `sticky` element only travels
+ * within its own parent's box, so any wrapper here would stop the strip docking.
+ *
  * It owns this rung's tie to the selection basket
  * ({@link module:sidepanel/selection/useRungSelection}) rather than taking it
  * from `UsersTab`: the basket is a panel-wide module store, not tab state, and
@@ -24,6 +29,7 @@
 import React from 'react';
 import { EmptyState } from '../shared';
 import UserSearchBar from './UserSearchBar';
+import UsersListActionBar from './UsersListActionBar';
 import UserSearchResults from './UserSearchResults';
 import { useRungSelection } from '../../selection/useRungSelection';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
@@ -57,12 +63,18 @@ export interface UserSearchPanelProps {
    * the results.
    */
   alerts?: React.ReactNode;
+  /**
+   * Push the org-wide report of who was refused or locked out today. Forwarded to
+   * the strip; omitted, the strip declares no verb.
+   */
+  onOpenReport?: () => void;
 }
 
 /**
- * The Users tab's search surface: the search box, the search results and the
- * pre-search empty state. The offer to load the user the admin console has open
- * belongs to the masthead's handoff affordance, not to this panel.
+ * The Users tab's search surface: the rung's strip with the search box in it, the
+ * search results and the pre-search empty state. The offer to load the user the
+ * admin console has open belongs to the masthead's handoff affordance, not to this
+ * panel.
  */
 const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
   searchQuery,
@@ -75,6 +87,7 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
   hasSelectedUser,
   hasError,
   alerts,
+  onOpenReport,
 }) => {
   // `userDisplayName` is a module-level import, not a closure, so the hook
   // memoises against a stable reference and does not rebuild on every keystroke.
@@ -83,15 +96,18 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
 
   return (
     <>
-      <div className="space-y-(--sp-rung)">
-        <UserSearchBar
-          searchQuery={searchQuery}
-          onSearchChange={onSearchQueryChange}
-          onClear={onClearSearch}
-          isSearching={isSearching}
-          showClearButton={Boolean(searchQuery || hasSelectedUser)}
-        />
-      </div>
+      <UsersListActionBar
+        search={
+          <UserSearchBar
+            searchQuery={searchQuery}
+            onSearchChange={onSearchQueryChange}
+            onClear={onClearSearch}
+            isSearching={isSearching}
+            showClearButton={Boolean(searchQuery || hasSelectedUser)}
+          />
+        }
+        onOpenReport={onOpenReport}
+      />
 
       {alerts}
 

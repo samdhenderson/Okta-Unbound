@@ -1405,12 +1405,14 @@
    *
    * ## Why the chrome lives on a pseudo-element
    *
-   * `.dock-band` itself never moves: its padding and its button row are static,
-   * so the buttons do not drift sideways as the band bleeds. All the animated
-   * geometry sits on an absolutely positioned `::before`, which lays out on its
-   * own — none of this per-frame work reflows the buttons. (These are not
-   * compositable properties, so the merge is main-thread style work while
-   * scrolling; confined to one small positioned box, it is cheap.)
+   * `.dock-band`'s box never changes, and neither does its action row's: its
+   * width and padding are static, so the fit pass that splits the verbs never
+   * sees the merge. All the animated chrome sits on an absolutely positioned
+   * `::before`, which lays out on its own — none of this per-frame work reflows
+   * the buttons. (These are not compositable properties, so the merge is
+   * main-thread style work while scrolling; confined to one small positioned
+   * box, it is cheap.) The verbs do move out to the column's edge as the card
+   * goes, but by `translate`, which is not layout — see "Where the verbs land".
    *
    * Because the chrome is `inset: 0` of the band, it also covers whatever the
    * band grows to hold: `ActionBar`'s disclosure row sits *inside* this box, so
@@ -1462,10 +1464,61 @@
    *
    * Reduced motion is handled at the bottom of this file by clearing
    * `animation-name`, not by the blanket `1ms` rule — see the note there.
+   *
+   * ## Where the verbs land
+   *
+   * At full merge the card is gone, so the row padding that held the verbs off
+   * its border is holding them off nothing. They travel out to where the page's
+   * other content starts — the list rows below and the header's facts above.
+   *
+   * **The travel is derived, never assumed.** `--dock-travel` is how far a
+   * row's leading edge moves (negative is outward):
+   *
+   * - **its target is the panel's gutter line** — `--sp-gutter` in from the panel
+   *   edge, where `PageHeader`'s facts sit. The band's own distance from that edge
+   *   is `--bar-bleed`, measured, so the move is `gutter − bleed − padding`.
+   * - **it is clamped at the band's own edge** — never more than the row's
+   *   padding, `--dock-pad`, outward. Inside a tab column the band spans the
+   *   column exactly, so this edge *is* where the list rows start.
+   *
+   * So a verb can reach the band's edge and never pass it. The band is in flow inside the scroller, so nothing on this timeline
+   * can widen the page. Concretely, at every density:
+   *
+   * - **A band in the tab column** (bleed = gutter) moves by its padding and lands
+   *   on the column's edge — the list rows' edge and the header's.
+   * - **A band already spanning the panel** (the Selection tab, bleed 0) is
+   *   already docked at rest, and its padding (12px) sits on the compact gutter, so
+   *   it does not move there. At wider densities it moves *in* by the difference.
+   * - **A panel wider than `max-w-7xl`** centres the column, so the band sits
+   *   further in than the gutter. The clamp stops the verbs on the column's edge,
+   *   which is where that page's rows are, not on the panel's gutter line.
+   * - **Before `useActionOverflow` has measured the band**, `--bar-bleed` falls
+   *   back to the value that makes the travel `0` — an unmeasured band stays put.
+   *
+   * `--dock-pad` is the same variable the rows' `padding-inline` reads, so the
+   * travel cannot drift from the padding it undoes. The register has its own
+   * padding, so it redeclares both.
    */
   .dock-band {
     position: relative;
     isolation: isolate;
+    --dock-pad: calc(var(--spacing) * 3);
+  }
+
+  .dock-band .dock-row-end {
+    --dock-pad: calc(var(--spacing) * 3.5);
+  }
+
+  /* Declared on each padded row, so `var(--dock-pad)` resolves to that row's own padding. */
+  .dock-band,
+  .dock-band .dock-row-end {
+    --dock-travel: max(
+      calc(-1 * var(--dock-pad)),
+      calc(
+        var(--sp-gutter) - var(--bar-bleed, calc(var(--sp-gutter) - var(--dock-pad))) -
+          var(--dock-pad)
+      )
+    );
   }
 
   .dock-band::before {
@@ -1477,8 +1530,8 @@
     /*
      * The resting strip is a card like every other card on the rung: it spans
      * the tab column and stops at its margins. Only the merge takes it past
-     * them, and only the chrome moves — the row inside keeps the column's
-     * padding the whole way, so the buttons never shift.
+     * them. The rows inside keep their padding the whole way; the verbs move to
+     * the column's edge by `translate`, never by layout ("Where the verbs land").
      */
     inset-inline: 0;
     background: var(--color-white);
@@ -1585,6 +1638,58 @@
        */
       animation-range: cover calc(100% - var(--merge-range)) cover 100%;
     }
+
+    /*
+     * The verbs travelling to the column's edge — see "Where the verbs land". Same
+     * timeline and range as the chrome, so they arrive on the frame the card goes.
+     *
+     * - `.dock-row > *` — a row's leading items move by `--dock-travel`.
+     * - `.dock-trail` (in a `.dock-row`) and every item of a `.dock-row-end` — the
+     *   trailing items (**More**, the right-ranged register) move the mirror way.
+     *
+     * By `translate`, never by padding or width: the fit pass reads the action row's
+     * width and padding, and a layout property here would re-split the row while the
+     * page scrolls. `translate` is its own property, so it composes with `.press`'s
+     * `transform` on a button and `.bar-swap`'s on a layer.
+     *
+     * - `.dock-reach` — a full-width row (a list rung's search) is not fitted, so it
+     *   grows by its padding instead: `padding-inline` from `--dock-pad` to
+     *   `--dock-pad + --dock-travel`, which the clamp keeps at or above `0`. Padding
+     *   can only give a row's content the band's own width, never more, so this is
+     *   the one layout property on the timeline that cannot widen the page.
+     */
+    :has(> .dock-sentinel) > .dock-band :is(.dock-row > *, .dock-row-end > *, .dock-reach) {
+      animation: dock-lead linear both;
+      animation-timeline: --dock-progress;
+      animation-range: cover calc(100% - var(--merge-range)) cover 100%;
+    }
+
+    :has(> .dock-sentinel) > .dock-band :is(.dock-row > .dock-trail, .dock-row-end > *) {
+      animation-name: dock-trail;
+    }
+
+    :has(> .dock-sentinel) > .dock-band .dock-reach {
+      animation-name: dock-reach;
+    }
+  }
+
+  /* The verbs' travel — see "Where the verbs land" above. */
+  @keyframes dock-lead {
+    to {
+      translate: var(--dock-travel) 0;
+    }
+  }
+
+  @keyframes dock-trail {
+    to {
+      translate: calc(-1 * var(--dock-travel)) 0;
+    }
+  }
+
+  @keyframes dock-reach {
+    to {
+      padding-inline: calc(var(--dock-pad) + var(--dock-travel));
+    }
   }
 
   /*
@@ -1622,7 +1727,8 @@
  * it. A scroll-driven animation is progress-based: `animation-duration` plays no
  * part in it, so setting the duration to `1ms` leaves the merge running exactly
  * as before. Clearing `animation-name` is what actually stops it, and it leaves
- * the strip at its resting geometry — the correct static fallback.
+ * the strip at its resting geometry — the correct static fallback. The verbs'
+ * travel rides the same timeline and is cleared with it, so nothing moves.
  *
  * That fallback is only *safe* because of the bleed plate: a reduced-motion strip
  * pins as a pill and never widens, so without an opaque plate behind it the page
@@ -1639,7 +1745,8 @@
     scroll-behavior: auto !important;
   }
 
-  .dock-band::before {
+  .dock-band::before,
+  .dock-band :is(.dock-row > *, .dock-row-end > *, .dock-reach) {
     animation-name: none !important;
   }
 
@@ -1689,7 +1796,8 @@
   scroll-behavior: auto !important;
 }
 
-[data-motion='off'] .dock-band::before {
+[data-motion='off'] .dock-band::before,
+[data-motion='off'] .dock-band :is(.dock-row > *, .dock-row-end > *, .dock-reach) {
   animation-name: none !important;
 }
 

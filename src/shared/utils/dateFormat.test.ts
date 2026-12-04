@@ -1,5 +1,16 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { formatDate, formatDateShort, formatTime, getRelativeTime } from './dateFormat';
+import {
+  formatDate,
+  formatDateShort,
+  formatDay,
+  formatMoment,
+  formatTime,
+  formatWeekdayDate,
+  getRelativeTime,
+} from './dateFormat';
+
+/** The weekday the runtime locale gives a moment, for asserting it is shown. */
+const weekdayOf = (at: Date) => at.toLocaleDateString(undefined, { weekday: 'short' });
 
 describe('formatDate', () => {
   it('returns "Never" for empty input', () => {
@@ -12,6 +23,11 @@ describe('formatDate', () => {
     const out = formatDate('2026-03-05T14:30:00Z');
     expect(out).toContain('2026');
     expect(out).toMatch(/Mar/);
+  });
+
+  it('names the weekday', () => {
+    const at = new Date(2026, 2, 5, 14, 30);
+    expect(formatDate(at)).toContain(weekdayOf(at));
   });
 });
 
@@ -27,6 +43,43 @@ describe('formatDateShort', () => {
     expect(out).toContain('2026');
     expect(out).toMatch(/Mar/);
     expect(out).not.toMatch(/:/); // no clock time
+  });
+
+  it('names the weekday', () => {
+    const at = new Date(2026, 2, 5, 14, 30);
+    expect(formatDateShort(at)).toContain(weekdayOf(at));
+  });
+});
+
+describe('formatDay', () => {
+  it('names the weekday and the day, and leaves the year and time out', () => {
+    const at = new Date(2026, 2, 5, 14, 30);
+    const out = formatDay(at);
+    expect(out).toContain(weekdayOf(at));
+    expect(out).toMatch(/Mar/);
+    expect(out).toMatch(/5/);
+    expect(out).not.toMatch(/2026|:/);
+    expect(formatDay(null)).toBe('Never');
+  });
+});
+
+describe('formatMoment', () => {
+  it('names the weekday, the day and the time, and leaves the year out', () => {
+    const at = new Date(2026, 2, 5, 14, 30);
+    const out = formatMoment(at);
+    expect(out).toContain(weekdayOf(at));
+    expect(out).toMatch(/Mar/);
+    expect(out).toMatch(/30/);
+    expect(out).not.toMatch(/2026/);
+    expect(formatMoment(undefined)).toBe('Never');
+  });
+});
+
+describe('formatWeekdayDate', () => {
+  it('is the weekday and the day of the month', () => {
+    const at = new Date(2026, 2, 5, 14, 30);
+    expect(formatWeekdayDate(at)).toBe(`${weekdayOf(at)} 5`);
+    expect(formatWeekdayDate('not-a-date')).toBe('not-a-date');
   });
 });
 

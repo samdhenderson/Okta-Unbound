@@ -22,6 +22,11 @@ A loop polls `coreApi.checkCancelled()` between iterations and lets
 bar calls `resetCancellation()` first; a per-operation stop (`cancelPlan`) never
 trips the shared token, which is global.
 
+A request rejected with `OperationCancelledError` crosses the message boundary
+as a failure marked `cancelled: true` (`RequestFailure`); read it with
+`wasCancelled(result)`, never from the error string. A walk that sees it ends
+as stopped, not failed — the Activity read's `cancelled` end is the reference.
+
 ## Multi-call work goes through `runOperation`
 
 `runBatch` (`shared/scheduler/runBatch.ts`) is the pure worker-pool runner:

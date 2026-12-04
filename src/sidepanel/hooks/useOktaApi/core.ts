@@ -17,6 +17,7 @@ import type { OperationPlanUpdate } from '@/shared/types';
 import { createLogger } from '@/shared/utils/logger';
 import { NotConnectedError } from '@/shared/scheduler/requestResult';
 import { currentUserSchema } from '@/shared/schemas/okta';
+import { recordRequestId } from '../../activity/recordedRequestIds';
 import {
   getCachedCurrentUser,
   cacheCurrentUser,
@@ -303,6 +304,11 @@ export function createCoreApi(
       endpoint: endpoint.split('?')[0],
       success: response?.success,
     });
+    // A write's request id is the System Log's transaction id for every event it
+    // caused — succeeded or refused — so Activity can name this panel as the actor.
+    // Held in memory for the session only; never logged.
+    const requestId = response?.headers?.['x-okta-request-id'];
+    if (!retryable && typeof requestId === 'string') recordRequestId(requestId);
     return response;
   };
 

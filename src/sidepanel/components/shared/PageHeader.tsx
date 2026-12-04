@@ -19,11 +19,14 @@
  * is what the address bar renders. Without a provider it is a no-op.
  *
  * Sticky, it pins to the top of the scroller, collapses, and publishes its
- * measured height as `--header-h` for the action strip to dock under.
+ * measured height as `--header-h` for the action strip to dock under. While pinned it
+ * floors its tab's panel ({@link sidepanel/hooks/usePinFloor.usePinFloor}), so the
+ * collapse can never shorten the page back above the line it pinned at.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import EntityIdentity from './EntityIdentity';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { usePinFloor } from '../../hooks/usePinFloor';
 import { usePublishedHeight } from '../../hooks/usePublishedHeight';
 import { useStuck } from '../../hooks/useStuck';
 import { usePublishAddress } from '../../contexts/PanelAddressContext';
@@ -114,6 +117,14 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const pinned = useStuck(sentinelRef, headerRef, sticky);
+  // Pinning collapses the facts, and the page loses that height. The floor keeps a page
+  // that only just overflows from being shortened back above the pin line — which would
+  // un-pin the header, re-expand it, and loop on every wheel tick.
+  usePinFloor(sentinelRef, headerRef, {
+    pinned,
+    rung: [title, descriptor?.key ?? '', trail?.at(-1)?.key ?? ''].join('\u0000'),
+    scopeSelector: '[data-header-scope]',
+  });
 
   // The action strip parks beneath this header, so it needs the header's current
   // height — including mid-collapse, which keeps the two flush as the facts shut.

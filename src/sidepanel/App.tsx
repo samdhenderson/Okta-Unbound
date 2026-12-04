@@ -72,6 +72,7 @@ import {
   type GroupDestination,
   type RuleDestination,
   type UserDestination,
+  type UsersReport,
 } from './contexts/NavigationContext';
 import type { RuleBuilderSeed } from './components/rules/builder/ruleBuilderSeed';
 import { OrgEntityIndexProvider } from './contexts/OrgEntityIndexContext';
@@ -312,6 +313,14 @@ const App: React.FC = () => {
   }, []);
   const clearRuleSeed = useCallback(() => setRuleSeed(null), []);
 
+  const [usersReport, setUsersReport] = useState<UsersReport | null>(null);
+  const handleOpenUsersReport = useCallback((report: UsersReport) => {
+    setUsersReport(report);
+    setActiveTab('users');
+    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'users' });
+  }, []);
+  const clearUsersReport = useCallback(() => setUsersReport(null), []);
+
   // A destination's `pane` opens the group *at* a detail rung; a plain link omits
   // it and lands on the row as before.
   const handleNavigateToGroup = useCallback((groupId: string, destination?: GroupDestination) => {
@@ -349,6 +358,7 @@ const App: React.FC = () => {
     () => ({
       rule: handleNavigateToRule,
       ruleDraft: handleDraftRule,
+      usersReport: handleOpenUsersReport,
       group: handleNavigateToGroup,
       user: handleNavigateToUser,
       app: handleNavigateToApp,
@@ -357,6 +367,7 @@ const App: React.FC = () => {
     [
       handleNavigateToRule,
       handleDraftRule,
+      handleOpenUsersReport,
       handleNavigateToGroup,
       handleNavigateToUser,
       handleNavigateToApp,
@@ -504,11 +515,13 @@ const App: React.FC = () => {
             bar is `fixed`, so without a reserve it paints over the last rung of every
             list. The 36px fallback is the condensed bar's height — what the variable
             resolves to without a `ResizeObserver` (jsdom), and the state the bar boots
-            into elsewhere. */}
+            into elsewhere. The same reserve is the scroller's `scroll-padding-bottom`, so
+            a row brought into view by focus or `scrollIntoView` stops above the bar
+            rather than under it. */}
                     <div
                       ref={scrollRootRef}
                       data-testid="app-scroll-root"
-                      className="flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-y-none [overflow-anchor:none] pb-[var(--activity-h,36px)]"
+                      className="flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-y-none [overflow-anchor:none] pb-[var(--activity-h,36px)] scroll-pb-[var(--activity-h,36px)]"
                     >
                       {/* Each tab mounts on first activation and is hidden — never unmounted —
               thereafter, so its local state survives leaving the tab. */}
@@ -545,11 +558,16 @@ const App: React.FC = () => {
                       {renderTabPanel('users', (isActive) => (
                         <UsersTab
                           isActive={isActive}
+                          // The search rung scrolls this, so the offset that survives a
+                          // push to the report rung lives here.
+                          scrollRootRef={scrollRootRef}
                           targetTabId={tabContext.targetTabId ?? undefined}
                           currentGroupId={tabContext.currentGroupId}
                           selectedUserId={userNav?.id ?? null}
                           selectedUserDestination={userNav?.destination}
                           onUserSelected={() => setUserNav(null)}
+                          report={usersReport}
+                          onReportOpened={clearUsersReport}
                         />
                       ))}
                       {renderTabPanel('groups', (isActive) => (

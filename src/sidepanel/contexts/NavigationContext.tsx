@@ -126,7 +126,20 @@ export type NavigationIntent =
       id?: undefined;
       /** What the builder's new rule starts from. */
       draft: RuleBuilderSeed;
+    }
+  | {
+      type: 'user';
+      /** A report is about no one person. */
+      id?: undefined;
+      /** Which report on the Users tab to open. */
+      report: UsersReport;
     };
+
+/**
+ * An org-wide report on the Users tab: about people, but no one person. Opened at
+ * its own guard — the read it states the cost of — never past it.
+ */
+export type UsersReport = 'sign-in-trouble';
 
 /**
  * Per-type jump handlers. A type whose handler is omitted is reported as
@@ -139,6 +152,8 @@ export interface NavigationHandlers {
   rule?: (id: string, destination?: RuleDestination) => void;
   /** Open the Rules tab's builder on a new rule seeded with `seed`. */
   ruleDraft?: (seed: RuleBuilderSeed) => void;
+  /** Open the Users tab at an org-wide report. */
+  usersReport?: (report: UsersReport) => void;
   group?: (id: string, destination?: GroupDestination) => void;
   user?: (id: string, destination?: UserDestination) => void;
   app?: (id: string, destination?: AppDestination) => void;
@@ -160,6 +175,8 @@ export interface EntityNavigation {
    * control when this is `false`.
    */
   canDraftRule: () => boolean;
+  /** Whether this build can open the Users tab at a report — a `{ type: 'user', report }` intent. */
+  canOpenUsersReport: () => boolean;
 }
 
 /**
@@ -171,6 +188,7 @@ const NO_NAVIGATION: EntityNavigation = {
   navigateTo: () => {},
   canNavigateTo: () => false,
   canDraftRule: () => false,
+  canOpenUsersReport: () => false,
 };
 
 const NavigationContext = createContext<EntityNavigation>(NO_NAVIGATION);
@@ -193,6 +211,10 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({ handlers
       navigateTo: (intent) => {
         if (intent.type === 'rule' && 'draft' in intent) {
           handlers.ruleDraft?.(intent.draft);
+          return;
+        }
+        if (intent.type === 'user' && 'report' in intent) {
+          handlers.usersReport?.(intent.report);
           return;
         }
         if (intent.id === undefined) return;
@@ -222,6 +244,7 @@ export const NavigationProvider: React.FC<NavigationProviderProps> = ({ handlers
       },
       canNavigateTo: (type) => typeof handlers[type] === 'function',
       canDraftRule: () => typeof handlers.ruleDraft === 'function',
+      canOpenUsersReport: () => typeof handlers.usersReport === 'function',
     }),
     [handlers],
   );

@@ -60,6 +60,17 @@ describe('NavigationContext', () => {
     expect(rule).not.toHaveBeenCalled();
   });
 
+  it('hands a Users report to the report handler, not the user handler', () => {
+    const user = vi.fn();
+    const usersReport = vi.fn();
+    const nav = navigationWith({ user, usersReport });
+    expect(nav.canOpenUsersReport()).toBe(true);
+    nav.navigateTo({ type: 'user', report: 'sign-in-trouble' });
+    expect(usersReport).toHaveBeenCalledWith('sign-in-trouble');
+    expect(user).not.toHaveBeenCalled();
+    expect(navigationWith({ user }).canOpenUsersReport()).toBe(false);
+  });
+
   it('reports drafting a rule as unreachable without its handler, and does nothing for it', () => {
     const rule = vi.fn();
     const nav = navigationWith({ rule });

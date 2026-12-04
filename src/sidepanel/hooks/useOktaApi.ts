@@ -27,6 +27,7 @@ import { createProfileOperations } from './useOktaApi/profileOperations';
 import { createPasswordOperations } from './useOktaApi/passwordOperations';
 import { createAppOperations } from './useOktaApi/appOperations';
 import { createAppDetailOperations } from './useOktaApi/appDetailOperations';
+import { createActivityOperations } from './useOktaApi/activityOperations';
 import { createAppProfileOperations } from './useOktaApi/appProfileOperations';
 import { createSamlOperations } from './useOktaApi/samlOperations';
 import { createPolicyOperations } from './useOktaApi/policyOperations';
@@ -188,6 +189,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
   const passwordOps = useMemo(() => createPasswordOperations(coreApi), [coreApi]);
   const appOps = useMemo(() => createAppOperations(coreApi), [coreApi]);
   const appDetailOps = useMemo(() => createAppDetailOperations(coreApi), [coreApi]);
+  const activityOps = useMemo(() => createActivityOperations(coreApi), [coreApi]);
   const appProfileOps = useMemo(
     () =>
       createAppProfileOperations(coreApi, {
@@ -309,9 +311,16 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // A walk of the app's users, one request per 200 — only on an explicit
       // "Count people", never on open.
       countAppAssignmentScopes: appDetailOps.countAppAssignmentScopes,
-      getAppActivityPage: appDetailOps.getAppActivityPage,
+      listAppAssignees: appDetailOps.listAppAssignees,
       // App user schema and Okta→App mappings — shared with the Mappings pane
       // (features-plan K). Cached by app id, in memory.
+      // System Log activity for any scope — an entity's changes, a user's
+      // sign-ins, an actor, a request or a session — as one declared, stoppable
+      // walk of up to 3 pages, one request each.
+      readActivity: activityOps.readActivity,
+      // Several small bounded questions (probes, a window around one sign-in), one
+      // request each, as one declared operation.
+      readLogQueries: activityOps.readLogQueries,
       getAppUserSchema: appProfileOps.getAppUserSchema,
       getOktaToAppMappings: appProfileOps.getOktaToAppMappings,
       // The assignment-profile scan: a preflight that spends no /api/v1/apps
@@ -370,6 +379,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       passwordOps,
       appOps,
       appDetailOps,
+      activityOps,
       appProfileOps,
       samlOps,
       policyOps,

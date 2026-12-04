@@ -63,6 +63,19 @@ export function wasNotSent(result: RequestResult): boolean {
 }
 
 /**
+ * Was this request stopped by the scheduler rather than answered — its
+ * operation cancelled from the activity bar, or the queue cleared?
+ *
+ * The one predicate for "stopped", so a walk reports a stop as a stop and never
+ * as a failure (`docs/claims.md`: say what happened).
+ *
+ * @param result - Any settled {@link RequestResult}.
+ */
+export function wasCancelled(result: RequestResult): boolean {
+  return !result.success && result.cancelled === true;
+}
+
+/**
  * Normalize an untyped transport payload into a {@link RequestResult}.
  *
  * Results arrive over `chrome.tabs.sendMessage`, typed as `any`, and may carry

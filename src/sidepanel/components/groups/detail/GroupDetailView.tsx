@@ -115,6 +115,8 @@ import { invalidateGroupDetail } from '../../../cache/rungInvalidation';
 import type { ReadFailure } from '../../../../shared/readFailure';
 import type { GroupSummary } from '../../../../shared/types';
 import type { GroupDetailTab } from './groupDetailTab';
+import EntityActivitySection from '../../entityActivity/EntityActivitySection';
+import GroupFlowPicture from '../../entityActivity/groupFlow/GroupFlowPicture';
 import { AUTO_LOAD_MEMBER_CAP } from './memberLoadBudget';
 
 /** Tab strip for the body — every pane one tap away, none gated behind another. */
@@ -123,6 +125,8 @@ const GROUP_DETAIL_TABS: TabItem[] = [
   { key: 'access', label: 'Access' },
   { key: 'rules', label: 'Rules' },
   { key: 'insights', label: 'Insights' },
+  // No count: the System Log has no total until a window is read to its end.
+  { key: 'activity', label: 'Activity' },
 ];
 
 /** Props for {@link GroupDetailView}. */
@@ -592,6 +596,35 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
           />
 
           <div className="mt-(--sp-rung)">
+            {/* Hidden, not unmounted: the read and any open investigation
+                survive a tab switch, and are discarded with the rung. */}
+            <div
+              role="tabpanel"
+              aria-label="Activity"
+              hidden={activeTab !== 'activity'}
+              className={activeTab === 'activity' ? undefined : 'hidden'}
+            >
+              <EntityActivitySection
+                key={group.id}
+                scope={{ by: 'group', id: group.id }}
+                viewpoint="group"
+                subjectLabel={group.name}
+                targetTabId={targetTabId}
+                oktaOrigin={oktaOrigin}
+                isActive={isActive && activeTab === 'activity'}
+                emptyTitle={(since) => `No changes to ${group.name} since ${since}`}
+                scopeNote="Membership, app assignment and group changes."
+                picture={({ state, ruleNames }) => (
+                  <GroupFlowPicture
+                    groupId={group.id}
+                    name={group.name}
+                    state={state}
+                    ruleNames={ruleNames}
+                  />
+                )}
+              />
+            </div>
+
             {activeTab === 'members' && (
               <div role="tabpanel" aria-label="Members">
                 <GroupMembersSection

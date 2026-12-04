@@ -70,8 +70,11 @@ const APPS: UserAppAssignment[] = [
   { id: '0oaFAKEapp000003', label: 'Figma', scope: 'GROUP', isProfileSource: false },
 ];
 
-const APPS_BY_GROUP: Record<string, string[]> = {
-  [ENGINEERING_GROUP]: ['Salesforce', 'Workday'],
+const APPS_BY_GROUP: Record<string, Array<{ id: string; name: string }>> = {
+  [ENGINEERING_GROUP]: [
+    { id: '0oaFAKEsalesforce', name: 'Salesforce' },
+    { id: '0oaFAKEworkday', name: 'Workday' },
+  ],
 };
 
 const attr = (

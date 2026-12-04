@@ -32,11 +32,19 @@ export type AppSourceBucket = 'direct' | 'viaGroup' | 'unknown';
 /** Per-bucket totals across every row, including the buckets that are zero. */
 export type AppSourceCounts = Record<AppSourceBucket, number>;
 
+/** An app a group grants, named and openable. */
+export interface GrantedApp {
+  /** Okta app id. */
+  id: string;
+  /** Display label. */
+  name: string;
+}
+
 /**
- * Group id → the labels of the apps this user gets **through** that group. Only
- * rows whose granting group is known appear.
+ * Group id → the apps this user gets **through** that group, with their ids so
+ * a reader can open them. Only rows whose granting group is known appear.
  */
-export type AppsByGroupId = Record<string, string[]>;
+export type AppsByGroupId = Record<string, GrantedApp[]>;
 
 /**
  * Per-state label, caveat, badge treatment and bucket.
@@ -252,13 +260,13 @@ export function summarizeAppSources(
  * for the Groups pane's `Also grants:` line, so both panes read the same evidence.
  * A row with no known granting group contributes nothing.
  *
- * @returns Group id → app labels, in row order.
+ * @returns Group id → apps (id and label), in row order.
  */
 export function indexAppsByGroup(rows: AppSourceRow[]): AppsByGroupId {
   const index: AppsByGroupId = {};
   for (const row of rows) {
     if (!row.grantGroupId) continue;
-    (index[row.grantGroupId] ??= []).push(row.label);
+    (index[row.grantGroupId] ??= []).push({ id: row.id, name: row.label });
   }
   return index;
 }

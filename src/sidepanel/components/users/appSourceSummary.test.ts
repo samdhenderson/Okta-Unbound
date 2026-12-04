@@ -220,7 +220,12 @@ describe('appSourceSummary — the inverse index', () => {
       ],
       [membership()],
     );
-    expect(indexAppsByGroup(rows)).toEqual({ [GROUP_ID]: ['Salesforce', 'Figma'] });
+    expect(indexAppsByGroup(rows)).toEqual({
+      [GROUP_ID]: [
+        { id: '0oaFAKEapp000001', name: 'Salesforce' },
+        { id: '0oaFAKEapp000002', name: 'Figma' },
+      ],
+    });
   });
 
   it('files nothing under a guess when the granting group is unknown', () => {

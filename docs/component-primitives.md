@@ -27,8 +27,10 @@ make it fit: `unresolvedLabel` (the words, default `"<Type> name not loaded"`), 
 (the tooltip — "Okta returned no name" and "this view never asked" are different facts),
 `copyIdLabel` (default `"Copy <type> id <id>"`), and `type`, which picks the glyph. Whether it links
 is not a prop: it follows the id's navigability, so a chevron appears only where it can be honoured.
-Sizing is fixed at `text-xs` on purpose — a resolved and an unresolved reference share one slot in a
-list.
+`size` is `sm` (default, `text-xs`) in running text or a meta line, and `md` where the reference is
+a list row's primary line (`text-sm font-semibold text-neutral-900`, the row contract in
+[surfaces.md](./surfaces.md)); all three modes take it, so a resolved and an unresolved reference
+still share one slot in a list.
 
 ## `RuleExpressionText`
 

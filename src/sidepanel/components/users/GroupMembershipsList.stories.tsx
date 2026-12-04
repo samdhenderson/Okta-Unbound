@@ -334,7 +334,12 @@ export const WithOktaOriginLinks: Story = {
 export const WithAppGrants: Story = {
   args: {
     memberships: [ruleExact, direct],
-    appsByGroupId: { [ruleExact.group.id]: ['Salesforce', 'Figma'] },
+    appsByGroupId: {
+      [ruleExact.group.id]: [
+        { id: '0oaFAKEsalesforce', name: 'Salesforce' },
+        { id: '0oaFAKEfigma', name: 'Figma' },
+      ],
+    },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

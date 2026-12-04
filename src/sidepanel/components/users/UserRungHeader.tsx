@@ -3,13 +3,14 @@
  * @description What the Users tab's one `PageHeader` says on each rung of its view stack.
  *
  * The tab keeps **one** `PageHeader` mounted and swaps its contents as views are
- * pushed and popped; this is that swap. Three rungs, three subjects:
+ * pushed and popped; this is that swap. Four rungs, four subjects:
  *
  * | Rung | Title (hidden `<h1>`) | Facts |
  * | --- | --- | --- |
  * | search | `User Search` — the stack's own `rootLabel` | the blurb |
  * | detail | the user's display name | `userIdentity(user)` |
  * | compare | `Compare users` | the blurb — the subject is *two* users |
+ * | report | the report's title (`USERS_REPORTS`) | its blurb — the subject is the org |
  *
  * The header describes a user **only** on the detail rung, and only once the
  * loaded user is the one that rung is for; otherwise the stack's push-time
@@ -21,16 +22,19 @@
  * mark's and the handoff offer's subject, and the two must not converge.
  */
 import React from 'react';
-import PageHeader from '../shared/PageHeader';
+import { PageHeader } from '../shared';
 import { userIdentity } from './userIdentity';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
 import type { OktaUser } from '../../../shared/types';
 import type { ViewStack } from '../../hooks/useViewStack';
-import type { UsersViewEntry } from '../../hooks/useUsersTabState';
+import { rungUserId, USERS_REPORTS, type UsersViewEntry } from '../../hooks/useUsersTabState';
 
 /** Props for {@link UserRungHeader}. */
 export interface UserRungHeaderProps {
-  /** The tab's sub-navigation stack: search → a user's detail → their comparison. */
+  /**
+   * The tab's sub-navigation stack: search → a user's detail → their comparison, or
+   * search → an org-wide report. A report rung is read off the stack's top entry.
+   */
   nav: ViewStack<UsersViewEntry>;
   /** Whether a user's detail page is the view on screen. */
   isDetailOpen: boolean;
@@ -78,9 +82,15 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
   // Re-resolve the pushed entry against the live selection: the entry is a push-time
   // snapshot, while `selectedUser` is patched in place by lifecycle actions.
   const currentEntry = nav.currentEntry;
-  const isLoadedUserThisRung = Boolean(currentEntry && selectedUser?.id === currentEntry.userId);
+  const report = currentEntry?.kind === 'report' ? currentEntry.report : null;
+  const entryUserId = rungUserId(currentEntry);
+  const isLoadedUserThisRung = entryUserId !== null && selectedUser?.id === entryUserId;
   const currentName =
-    isLoadedUserThisRung && selectedUser ? userDisplayName(selectedUser) : currentEntry?.userName;
+    isLoadedUserThisRung && selectedUser
+      ? userDisplayName(selectedUser)
+      : currentEntry && currentEntry.kind !== 'report'
+        ? currentEntry.userName
+        : undefined;
 
   const detailUser =
     isDetailOpen && !isCompareOpen && isLoadedUserThisRung
@@ -103,14 +113,22 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
       // Root title matches the stack's `rootLabel`, so the header and the
       // breadcrumb trail never disagree about what the root is called.
       title={
-        isCompareOpen ? 'Compare users' : isDetailOpen ? (currentName ?? 'User') : 'User Search'
+        report
+          ? USERS_REPORTS[report].title
+          : isCompareOpen
+            ? 'Compare users'
+            : isDetailOpen
+              ? (currentName ?? 'User')
+              : 'User Search'
       }
       subtitle={
-        isCompareOpen
-          ? `${currentName} vs. another user`
-          : isDetailOpen
-            ? undefined
-            : 'Search users and analyze their group memberships'
+        report
+          ? USERS_REPORTS[report].blurb
+          : isCompareOpen
+            ? `${currentName} vs. another user`
+            : isDetailOpen
+              ? undefined
+              : 'Search users and analyze their group memberships'
       }
       onBack={nav.isRoot ? undefined : nav.pop}
       sticky={isActive}

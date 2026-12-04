@@ -97,6 +97,7 @@ export function useHomeTasks({ nav, home }: UseHomeTasksOptions): HomeTasks {
     () => ({
       canNavigateTo: nav.canNavigateTo,
       canDraftRule: nav.canDraftRule,
+      canOpenUsersReport: nav.canOpenUsersReport,
     }),
     [nav],
   );

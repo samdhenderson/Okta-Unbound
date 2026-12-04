@@ -104,7 +104,7 @@ interface GroupMembershipsListProps {
    * group with no entry renders no "Also grants" line rather than claiming it
    * grants nothing. This pane never fetches app assignments to fill the gap.
    */
-  appsByGroupId?: Record<string, string[]>;
+  appsByGroupId?: Record<string, ReadonlyArray<{ id: string; name: string }>>;
   /**
    * Asks Okta which rules manage one membership
    * (`GET /api/v1/groups/{groupId}/users/{userId}/group-rules`), resolving to its
@@ -354,7 +354,7 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
                 onToggle={toggleRow}
                 oktaOrigin={oktaOrigin}
                 flash={membership.group.id === recentlyAddedGroupId}
-                appNames={appsByGroupId?.[membership.group.id]}
+                appNames={appsByGroupId?.[membership.group.id]?.map((app) => app.name)}
                 proofEnabled={proofs.enabled}
                 proofOutcome={proofs.outcomeFor(membership.group.id)}
                 onProve={proofs.prove}

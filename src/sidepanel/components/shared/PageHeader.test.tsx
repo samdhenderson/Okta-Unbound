@@ -8,8 +8,8 @@
  * controls to the address bar: `panelTop/AddressBar.test.tsx` and
  * `panelTop/panelTopAddress.test.ts`.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import PageHeader from './PageHeader';
 import { PanelAddressProvider, usePanelAddress } from '../../contexts/PanelAddressContext';
 import type { EntityIdentityDescriptor } from './identityDescriptor';
@@ -221,5 +221,62 @@ describe('PageHeader', () => {
 
       expect(screen.getByTestId('address')).toHaveTextContent('none');
     });
+  });
+});
+
+describe('PageHeader pinned on a short page', () => {
+  /*
+   * jsdom has no IntersectionObserver and no layout: the observer is stubbed so the test
+   * can pin the header by hand, and the geometry is stubbed onto the elements. The page is
+   * the one measured in Chrome: 94px of header with the strip parked 12px below it.
+   */
+  let pin: ((pinned: boolean) => void) | undefined;
+  const original = globalThis.IntersectionObserver;
+
+  beforeEach(() => {
+    globalThis.IntersectionObserver = class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        pin = (pinned) => callback([{ isIntersecting: !pinned }]);
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+      takeRecords() {
+        return [];
+      }
+    } as unknown as typeof IntersectionObserver;
+  });
+
+  afterEach(() => {
+    globalThis.IntersectionObserver = original;
+    pin = undefined;
+  });
+
+  it('floors its panel while pinned, so the collapse cannot clamp the scroll back above the pin', () => {
+    const { container } = render(
+      <div data-header-scope>
+        <PageHeader title="Engineering" sticky isActive descriptor={withMembers('k', 'E', '94')} />
+        <div className="dock-sentinel" />
+      </div>,
+    );
+    const find = (selector: string): HTMLElement => {
+      const node = container.querySelector<HTMLElement>(selector);
+      if (!node) throw new Error(`no ${selector}`);
+      return node;
+    };
+    const scope = find('[data-header-scope]');
+    const header = find('.sticky');
+    const strip = find('.dock-sentinel');
+    header.getBoundingClientRect = () => ({ top: 0, height: 94 }) as DOMRect;
+    strip.getBoundingClientRect = () => ({ top: 106, height: 0 }) as DOMRect;
+    strip.getClientRects = () => [{}] as unknown as DOMRectList;
+
+    // Pinned: one scrollport plus the 12px the strip still has to travel to park.
+    act(() => pin?.(true));
+    expect(scope.style.minHeight).toBe('calc(100% + 12px)');
+
+    // Un-pinned: the page is its own height again.
+    act(() => pin?.(false));
+    expect(scope.style.minHeight).toBe('');
   });
 });

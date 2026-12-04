@@ -120,6 +120,20 @@ is the right framing anyway; and the `sidepanelCompact`/`Wide` viewport presets
 are explorer-only toolbar state, so reach for `--width=360` to preview the narrow
 collapse.
 
+## The docked strip in a real browser (`npm run check:dock`)
+
+`.storybook/scripts/check-dock.mjs` loads the whole panel from the `Demo/Scenes`
+stage in system Chrome, with real CSS and classic scrollbars like the side panel's.
+It walks every page the demo org can show that has a sticky `ActionBar`, scrolls
+until the strip docks, and asserts three things. The docked verbs sit on the
+header's content edges. Neither the document nor the app's scroller scrolls
+sideways. Under reduced motion the verbs do not move. It runs at 360px and 600px,
+or at `--width=N`. It exits `1` on a violation and `2` when a page could not be
+reached or never docked. Run it after any change to `.dock-band`, the gutter
+tokens, or where a strip sits on its rung. The story suite cannot see this,
+because it compiles no Tailwind. The rule it checks is in
+[action-bars.md](./action-bars.md#the-band).
+
 ## One docs site: Components + Internals + Documentation
 
 The static build is the whole documentation site, three sidebar sections:

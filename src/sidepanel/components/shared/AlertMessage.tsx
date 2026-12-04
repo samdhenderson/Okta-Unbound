@@ -42,6 +42,12 @@ interface AlertMessageProps {
   action?: AlertAction;
   /** Extra classes merged onto the outer container. */
   className?: string;
+  /**
+   * `alert` (default) interrupts a screen reader: for something that just
+   * happened. `status` waits its turn: for a standing finding that appears with
+   * the content it describes.
+   */
+  live?: 'alert' | 'status';
 }
 
 const typeStyles = {
@@ -73,6 +79,7 @@ const AlertMessage: React.FC<AlertMessageProps> = ({
   onDismiss,
   action,
   className = '',
+  live = 'alert',
 }) => {
   const status = message.type;
   const styles = typeStyles[status];
@@ -80,7 +87,7 @@ const AlertMessage: React.FC<AlertMessageProps> = ({
   return (
     <div
       className={`p-4 rounded-md border flex items-start justify-between gap-4 ${styles.bg} ${className}`}
-      role="alert"
+      role={live}
     >
       <div className="flex items-start gap-3 flex-1">
         <svg

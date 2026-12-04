@@ -203,14 +203,15 @@ Enforced at the single fetch choke point,
 - **HTTP-method allow-list.** `ALLOWED_METHODS = {GET, POST, PUT, PATCH, DELETE}`; anything
   else is rejected. There is deliberately no path allow-list; the same-origin guard, the
   normalisation guard and the method list are the whole contract.
-- **Response-header allow-list (outbound).** Only five headers cross the message boundary
+- **Response-header allow-list (outbound).** Only six headers cross the message boundary
   back to the background: `FORWARDED_RESPONSE_HEADERS` = `link`, `x-rate-limit-limit`,
-  `x-rate-limit-remaining`, `x-rate-limit-reset`, `x-total-count`, projected by
+  `x-rate-limit-remaining`, `x-rate-limit-reset`, `x-total-count`, `x-okta-request-id`, projected by
   `collectForwardedHeaders`. Every allow-listed key has a named
   consumer (the three rate-limit counters feed
   `shared/scheduler/rateLimitDetector.parseHeaders`; `link` drives every paginated walk;
   `x-total-count` feeds `shared/snapshot/syncMeta.readTotalCount` and the app-assignment
-  count probe), and adding a key means naming its consumer. The bag is carried on the
+  count probe; `x-okta-request-id` is recorded by `coreApi.makeApiRequest` for writes
+  only, so Activity can name this panel as the actor), and adding a key means naming its consumer. The bag is carried on the
   failure arm too, deliberately: a 429 is a non-ok response, and its `x-rate-limit-reset` /
   `-remaining` are the only authoritative statement of when the scheduler may resume.
   Pinned by `content/apiRequest.test.ts` ("forwarded response headers", "rate-limit headers
@@ -497,6 +498,29 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   with no TTL. A cohort worth keeping is kept deliberately as a named saved set, not as
   a by-product of ticking boxes. A future change must not persist the basket to solve a
   reload-loses-selection complaint without first shrinking that bound.
+- **Activity events and recorded request ids — memory only, session only.** The
+  Activity panes ([docs/activity.md](./activity.md)) render System Log events, which
+  carry IP addresses, approximate geolocation, user agents and session ids. They are
+  held in the reading hook's React state and discarded when the pane unmounts or the
+  panel closes: never written to `chrome.storage`, IndexedDB or the entity cache,
+  never exported (there is no Activity CSV), and never logged — `activityOperations`
+  logs the scope kind and outcome only, never an id, name or event, and passes
+  `logQuery: false` so the persisted request log records `/api/v1/logs?<withheld>`
+  rather than a filter full of ids. The one way event content leaves the panel is
+  _Copy event JSON_, a press that puts one whole event (IP, geo, user agent
+  included) on the clipboard. The reads the Activity pictures make on request follow
+  the same rule: a day of background check-ins, an app's sign-ins and its
+  assignee list (ids, app usernames, scopes — `listAppAssignees` logs the app id
+  and outcome only), which apps a group grants, and the org's refusals and
+  lockouts today are React state only and never cached. The org report is keyed
+  on the connected tab and origin, so one org's people are never shown, or
+  merged by a further read, under another's. What each org's System Log filter
+  accepts (`systemLogCapabilities`) is a per-origin module map, memory only,
+  learned only from evidence: a refusal that the read without the clause
+  answers, or the events a 200 actually returned. The request ids of
+  this panel's own writes live in a module-level `Set` in
+  `sidepanel/activity/recordedRequestIds.ts`, capped at 5,000 and gone with the panel.
+  A pivot id (transaction or session) is pattern-checked before it is put in a filter.
 - **Saved collections — the named set the basket bullet points at.**
   [`sidepanel/selection/collectionStore.ts`](../src/sidepanel/selection/collectionStore.ts)
   persists named cohorts in one `chrome.storage.local` key, with the same

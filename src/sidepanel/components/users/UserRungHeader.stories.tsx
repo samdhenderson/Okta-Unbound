@@ -4,7 +4,7 @@ import { expect, fn, within } from 'storybook/test';
 import UserRungHeader from './UserRungHeader';
 import type { OktaUser } from '../../../shared/types';
 import type { ViewStack, ViewStackCrumb } from '../../hooks/useViewStack';
-import type { UsersViewEntry } from '../../hooks/useUsersTabState';
+import { USERS_REPORTS, type UsersViewEntry } from '../../hooks/useUsersTabState';
 
 /** An obviously fake user — no real org data ever ships in a story. */
 const user: OktaUser = {
@@ -34,6 +34,18 @@ const longNameUser: OktaUser = {
   },
 };
 
+/** The crumb a pushed entry gets, as the tab's own stack names it. */
+const crumb = (entry: UsersViewEntry): { key: string; label: string } => {
+  switch (entry.kind) {
+    case 'detail':
+      return { key: `detail-${entry.userId}`, label: entry.userName };
+    case 'compare':
+      return { key: `compare-${entry.userId}`, label: 'Compare users' };
+    case 'report':
+      return { key: `report-${entry.report}`, label: USERS_REPORTS[entry.report].title };
+  }
+};
+
 /** A stand-in for the tab's real `useViewStack`; the header only reads the stack. */
 const makeNav = (entries: UsersViewEntry[]): ViewStack<UsersViewEntry> => {
   const trail: ViewStackCrumb[] = [
@@ -45,8 +57,7 @@ const makeNav = (entries: UsersViewEntry[]): ViewStack<UsersViewEntry> => {
       ...(entries.length === 0 ? {} : { onSelect: fn() }),
     },
     ...entries.map((entry, index) => ({
-      key: `${entry.kind}-${entry.userId}`,
-      label: entry.kind === 'compare' ? 'Compare users' : entry.userName,
+      ...crumb(entry),
       depth: index + 1,
       isCurrent: index === entries.length - 1,
       ...(index === entries.length - 1 ? {} : { onSelect: fn() }),
@@ -76,6 +87,7 @@ const longNameNav = makeNav([
     userName: 'Wilhelmina-Constance Featherstonehaugh-Villanueva',
   },
 ]);
+const reportNav = makeNav([{ kind: 'report', report: 'sign-in-trouble' }]);
 const compareNav = makeNav([
   { kind: 'detail', userId: user.id, userName: 'Ada Lovelace' },
   { kind: 'compare', userId: user.id, userName: 'Ada Lovelace' },
@@ -91,7 +103,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** states the section’s blurb, **detail** the `userIdentity` facts, and **compare** a one-line description, because the subject there is two users. The name itself is in the panel’s address bar; here it is a visually hidden `<h1>`.\n\n' +
+          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** states the section’s blurb, **detail** the `userIdentity` facts, **compare** a one-line description, because the subject there is two users, and **report** the report’s name and what it covers, because the subject there is the org. The name itself is in the panel’s address bar; here it is a visually hidden `<h1>`.\n\n' +
           'An unloaded count is absent, not `0` — `appCount: undefined` drops the metric entirely, and the group count does the same while memberships load. The header never falls back to the entity detected on the live Okta tab; that is the mark’s subject.',
       },
     },
@@ -114,7 +126,10 @@ const meta = {
     isActive: true,
   },
   argTypes: {
-    nav: { description: 'The tab’s sub-navigation stack: search → a user’s detail → comparison.' },
+    nav: {
+      description:
+        'The tab’s sub-navigation stack: search → a user’s detail → comparison, or search → a report.',
+    },
     isDetailOpen: { description: 'Whether a user’s detail page is the view on screen.' },
     isCompareOpen: { description: 'Whether a comparison is the view on screen.' },
     selectedUser: { description: 'The user the tab has loaded, or `null`.' },
@@ -202,6 +217,23 @@ export const CompareRung: Story = {
     await expect(
       canvas.getByRole('heading', { level: 1, name: 'Compare users' }),
     ).toBeInTheDocument();
+  },
+};
+
+/**
+ * The report rung: the subject is the org, so there are no facts — the title names the
+ * report and the blurb what it covers. The user still loaded behind the search is not
+ * this rung's subject and is never described here.
+ */
+export const ReportRung: Story = {
+  args: { nav: reportNav, isDetailOpen: false, isCompareOpen: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole('heading', { level: 1, name: 'Refused or locked out today' }),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByText('12')).toBeNull();
+    await expect(canvas.queryByText('user@example.com')).toBeNull();
   },
 };
 

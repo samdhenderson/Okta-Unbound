@@ -18,7 +18,9 @@ const meta = {
           'The Users tab\'s "find a user" surface: the search box, the detected-user banner, the ' +
           'search results and the pre-search empty state. The debounced query, the banner and the ' +
           'results belong to `useUsersTabState`, so this panel renders without touching Okta, and ' +
-          "the `alerts` slot carries the tab's banners between the box and the results.\n\n" +
+          "the `alerts` slot carries the tab's banners between the box and the results. The search " +
+          "box is the sub-row of the rung's strip, `UsersListActionBar`, whose one verb opens the " +
+          'report of who was refused or locked out today.\n\n' +
           "The panel owns this rung's tie to the selection basket (`useRungSelection`), which backs " +
           'the checkbox column. A search returns at most twenty rows, so a cohort is assembled ' +
           'across searches: nothing clears the basket when a new query replaces the rows, and the ' +
@@ -43,6 +45,7 @@ const meta = {
     onSelectUser: fn(),
     hasSelectedUser: false,
     hasError: false,
+    onOpenReport: fn(),
   },
   argTypes: {
     searchQuery: { description: 'Current search box value.' },
@@ -65,6 +68,10 @@ const meta = {
       description: 'Whether a user is selected — hides the results and the empty state.',
     },
     hasError: { description: 'Whether the tab is showing an error — suppresses the empty state.' },
+    onOpenReport: {
+      description:
+        'Push the report of who was refused or locked out today: the strip’s verb. Omitted, the verb is omitted.',
+    },
     alerts: {
       description:
         "The tab's merged error / result banners, rendered between the search box and the results.",
@@ -77,6 +84,19 @@ type Story = StoryObj<typeof meta>;
 
 /** Nothing searched yet — the empty state invites a search. */
 export const Default: Story = {};
+
+/**
+ * The search box rides in the rung's strip, beside the verb that opens the report of
+ * who was refused or locked out today.
+ */
+export const SearchInTheStrip: Story = {
+  play: async ({ args, canvasElement }) => {
+    const band = within(within(canvasElement).getByTestId('users-list-action-bar'));
+    await expect(band.getByRole('textbox', { name: 'Search users' })).toBeInTheDocument();
+    await userEvent.click(band.getByRole('button', { name: 'View refusals and lockouts' }));
+    await expect(args.onOpenReport).toHaveBeenCalledOnce();
+  },
+};
 
 /** A query is being typed and its debounced search is in flight. */
 export const Searching: Story = {

@@ -119,7 +119,7 @@ export const SelectionBarLayer: React.FC<SelectionBarLayerProps> = ({
       // Out of the accessibility tree too while off: it is still painted during
       // the exit, and a hidden row must not be found by name.
       aria-hidden={!bar.active || undefined}
-      className="bar-layer bar-layer-selection flex min-w-0 items-center gap-2"
+      className="bar-layer bar-layer-selection dock-row flex min-w-0 items-center gap-2"
       data-testid="action-bar-selection"
     >
       <IconButton label={bar.clearLabel} variant="ghost" size="sm" onClick={bar.onClear}>
@@ -142,10 +142,15 @@ export const SelectionBarLayer: React.FC<SelectionBarLayerProps> = ({
       </div>
       {inBar.map((action) => (
         // Icons dropped in the bar: the count and its scope sentence need the width.
-        <ActionBarAction key={action.id} action={action} compact className={WIDE_ONLY} />
+        <ActionBarAction
+          key={action.id}
+          action={action}
+          compact
+          className={`dock-trail ${WIDE_ONLY}`}
+        />
       ))}
       {(hasTier || hasNarrowTierOnly) && (
-        <span className={`ms-auto inline-flex items-center ${moreClass}`.trim()}>
+        <span className={`dock-trail ms-auto inline-flex items-center ${moreClass}`.trim()}>
           <span aria-hidden="true" className="mx-1 w-px self-stretch bg-neutral-200" />
           <Button
             variant="ghost"

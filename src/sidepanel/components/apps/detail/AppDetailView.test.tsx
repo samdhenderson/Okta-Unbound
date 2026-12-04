@@ -19,6 +19,7 @@ import {
   resolveProfilesGroupType,
 } from '../profiles/profiles.fixtures';
 import { ACME_CRM, MODEL_WITH_FINDINGS, resolveFixtureGroupName } from './appDetail.fixtures';
+import { readActivityOf } from '../../entityActivity/entityActivity.fixtures';
 
 const READY = {
   kind: 'ready' as const,
@@ -29,10 +30,7 @@ const READY = {
 
 function fakeApi(prepare: () => Promise<unknown> = async () => READY) {
   return {
-    getAppActivityPage: vi.fn(async () => ({
-      outcome: 'read' as const,
-      value: { events: [], next: null, since: '2026-08-06T12:00:00.000Z' },
-    })),
+    readActivity: vi.fn(readActivityOf([])),
     prepareAssignmentScan: vi.fn(prepare),
     // Never settles: the pane stays on the scan's progress, as a live walk would.
     scanAssignmentProfiles: vi.fn(() => new Promise(() => {})),
@@ -81,7 +79,7 @@ describe("AppDetailView's arrival", () => {
       />,
     );
     expect(selected('Activity')).toHaveAttribute('aria-selected', 'true');
-    await waitFor(() => expect(api.getAppActivityPage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.readActivity).toHaveBeenCalledTimes(1));
   });
 
   it('opens on Access with no arrival, and starts nothing', () => {

@@ -197,8 +197,9 @@ describe('forwarded response headers (D-087)', () => {
         'X-Rate-Limit-Reset': '1700000000',
         'X-Total-Count': '42',
         Link: '<https://example.okta.com/api/v1/apps?after=2>; rel="next"',
-        // None of the below has a consumer anywhere in `src/`.
+        // Recorded for this panel's own writes (Activity attribution).
         'X-Okta-Request-Id': 'reqFAKE1',
+        // None of the below has a consumer anywhere in `src/`.
         'X-Okta-Version': '2026.01.0',
         'Cache-Control': 'no-cache',
         Vary: 'Accept-Encoding',
@@ -210,6 +211,7 @@ describe('forwarded response headers (D-087)', () => {
     // An exact key set, not a superset: what is absent is the point.
     expect(Object.keys(result.headers ?? {}).sort()).toEqual([
       'link',
+      'x-okta-request-id',
       'x-rate-limit-limit',
       'x-rate-limit-remaining',
       'x-rate-limit-reset',

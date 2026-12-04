@@ -2,8 +2,8 @@
  * @module hooks/useOktaApi/appDetailOperations
  * @description The reads behind the app detail rung: an app's group assignments
  * with their priorities and app attributes, its signing-key credentials, the
- * walk that counts the people it is assigned to, and one page of its System Log
- * activity.
+ * walk that counts the people it is assigned to. Its System Log activity is
+ * read by `activityOperations`.
  *
  * Read-only. Every read returns a three-valued outcome — `read`, `forbidden`,
  * `failed` — rather than rows-or-nothing, because a refused read and an empty
@@ -19,43 +19,20 @@ import {
   oktaAppKeyCredentialSchema,
   oktaAppUserSchema,
   parseOktaList,
-  systemLogEventSchema,
   type OktaAppGroupAssignment,
-  type SystemLogEvent,
 } from '@/shared/schemas/okta';
-import {
-  fetchAllPages,
-  nextPageUrl,
-  OKTA_PAGE_SIZE,
-  PaginatedFetchError,
-} from '@/shared/utils/oktaPagination';
+import { fetchAllPages, OKTA_PAGE_SIZE, PaginatedFetchError } from '@/shared/utils/oktaPagination';
 import {
   openingWalkEstimate,
   refinedWalkEstimate,
   walkEstimate,
 } from '@/shared/scheduler/planEstimate';
 import { createLogger } from '@/shared/utils/logger';
-import { SYSTEM_LOG_RETENTION_DAYS } from '../../../shared/utils/systemLog';
 
 const log = createLogger('useOktaApi');
 
 /** Okta's refusal status — the admin role may not read this. */
 const HTTP_FORBIDDEN = 403;
-
-/** The System Log's retention window, re-exported where the activity query is built. */
-export { SYSTEM_LOG_RETENTION_DAYS };
-
-/** Page size for the activity read: the System Log's own maximum. */
-export const SYSTEM_LOG_PAGE_SIZE = 1000;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * An Okta app id, checked before it is interpolated into a System Log filter.
- * The id arrives from an Okta response, so it is untrusted text, and a quote in
- * it would end the filter's string literal.
- */
-const APP_ID_PATTERN = /^[A-Za-z0-9]+$/;
 
 /** The three answers a read can give. */
 export type AppReadOutcome<T> =
@@ -75,6 +52,16 @@ export interface AppSigningKey {
 }
 
 /** The counts the *Count people* walk produces. */
+/** One person an app is assigned to, as the app-user record names them. */
+export interface AppAssignee {
+  /** The Okta user id. */
+  id: string;
+  /** The app's username for them, when Okta sent one. */
+  userName: string | null;
+  /** `USER` for an individual assignment, `GROUP` for one through a group. */
+  scope: string | null;
+}
+
 export interface AppAssignmentScopes {
   /** Every app-user record the walk read — the distinct people assigned. */
   people: number;
@@ -86,16 +73,6 @@ export interface AppAssignmentScopes {
   individual: number;
 }
 
-/** One page of an app's System Log activity. */
-export interface AppActivityPage {
-  /** The validated events on this page, newest first. */
-  events: SystemLogEvent[];
-  /** The next page's origin-relative URL, or `null` when the window is exhausted. */
-  next: string | null;
-  /** The window's lower bound (ISO 8601), so copy can say "since …". */
-  since: string;
-}
-
 /** `forbidden` when a walk failed on a 403, `failed` otherwise. */
 function refusalOrFailure(error: unknown): { outcome: 'forbidden' } | { outcome: 'failed' } {
   return error instanceof PaginatedFetchError && error.status === HTTP_FORBIDDEN
@@ -104,24 +81,11 @@ function refusalOrFailure(error: unknown): { outcome: 'forbidden' } | { outcome:
 }
 
 /**
- * The System Log query for one app's changes: events that name the app as a
- * target, limited to the two event families that change who has it or how it
- * is set up. Sign-ins (`user.authentication.sso`) also target the app and would
- * bury every change on a busy app, so they are filtered out at the source.
- */
-export function appActivityFilter(appId: string): string {
-  return (
-    `target.id eq "${appId}" and ` +
-    `(eventType sw "application." or eventType sw "group.application_assignment.")`
-  );
-}
-
-/**
  * Build the app detail rung's read operations bound to a {@link CoreApi}.
  *
  * @param coreApi - Shared transport surface.
  * @returns `{ listAppGroupAssignments, getAppSigningKeys,
- * countAppAssignmentScopes, getAppActivityPage }`.
+ * countAppAssignmentScopes }`.
  */
 export function createAppDetailOperations(coreApi: CoreApi) {
   /**
@@ -256,52 +220,65 @@ export function createAppDetailOperations(coreApi: CoreApi) {
   };
 
   /**
-   * One page of the System Log events that changed an app, newest first, inside
-   * the 90-day retention window. `limit=1000`, the log's maximum, so most apps
-   * answer in one request.
+   * Every person an app is assigned to: the same walk as
+   * {@link countAppAssignmentScopes}, keeping each one's id, app username and
+   * scope. Held by the caller in memory only — never cached, never logged.
    *
-   * @param appId - The app whose events to read.
-   * @param cursor - The previous page's `next`; omitted for the first page.
-   * @param now - The window's upper bound, in epoch millis. Injected so a
-   * caller's "since" copy and the query agree on one instant.
-   * @returns The page, or why there is none.
+   * @param appId - The app to read.
+   * @param knownTotal - The assigned-user total, when the caller holds it.
+   * @returns Everyone, or why there is no list. A walk that did not finish
+   * returns nothing — half a list would read as "not assigned".
    */
-  const getAppActivityPage = async (
+  const listAppAssignees = async (
     appId: string,
-    cursor: string | null = null,
-    now: number = Date.now(),
-  ): Promise<AppReadOutcome<AppActivityPage>> => {
-    const since = new Date(now - SYSTEM_LOG_RETENTION_DAYS * DAY_MS).toISOString();
-    if (!APP_ID_PATTERN.test(appId)) {
-      log.error('getAppActivityPage refused an unsafe app id', { code: 'bad_app_id' });
-      return { outcome: 'failed' };
-    }
-    const url =
-      cursor ??
-      `/api/v1/logs?since=${encodeURIComponent(since)}` +
-        `&until=${encodeURIComponent(new Date(now).toISOString())}` +
-        `&filter=${encodeURIComponent(appActivityFilter(appId))}` +
-        `&sortOrder=DESCENDING&limit=${SYSTEM_LOG_PAGE_SIZE}`;
+    knownTotal?: number | null,
+  ): Promise<AppReadOutcome<AppAssignee[]>> => {
+    const endpoint = '/api/v1/apps';
     try {
-      const response = await coreApi.makeApiRequest(url, {
-        method: 'GET',
-        priority: 'normal',
-        reason: 'Read app activity',
-      });
-      if (!response.success) {
-        const outcome = response.status === HTTP_FORBIDDEN ? 'forbidden' : 'failed';
-        log.error('getAppActivityPage failed', { code: outcome, appId, status: response.status });
-        return { outcome };
-      }
-      const rawSize = Array.isArray(response.data) ? response.data.length : 0;
-      const events = parseOktaList(systemLogEventSchema, response.data, 'GET /api/v1/logs');
-      return {
-        outcome: 'read',
-        value: { events, next: nextPageUrl(url, response.headers?.link, rawSize), since },
-      };
-    } catch {
-      log.error('getAppActivityPage failed', { code: 'failed', appId });
-      return { outcome: 'failed' };
+      const people = await coreApi.withPlan(
+        'Read who an app is assigned to',
+        [
+          {
+            endpoint,
+            method: 'GET',
+            estimate:
+              knownTotal === undefined || knownTotal === null
+                ? openingWalkEstimate()
+                : walkEstimate(knownTotal),
+          },
+        ],
+        async (plan) => {
+          let pages = 0;
+          const rows = await fetchAllPages(
+            (url) =>
+              coreApi.makeApiRequest(url, {
+                method: 'GET',
+                priority: 'normal',
+                reason: 'Read who an app is assigned to',
+                planId: plan.planId,
+              }),
+            `/api/v1/apps/${encodeURIComponent(appId)}/users?limit=${OKTA_PAGE_SIZE}`,
+            {
+              schema: oktaAppUserSchema,
+              context: 'GET /api/v1/apps/{id}/users',
+              onCursor: (next) => {
+                pages += 1;
+                plan.refine(endpoint, refinedWalkEstimate(pages, next !== null));
+              },
+            },
+          );
+          return rows.map((row) => ({
+            id: row.id,
+            userName: row.credentials?.userName ?? null,
+            scope: row.scope ?? null,
+          }));
+        },
+      );
+      return { outcome: 'read', value: people };
+    } catch (error) {
+      const result = refusalOrFailure(error);
+      log.error('listAppAssignees failed', { code: result.outcome, appId });
+      return result;
     }
   };
 
@@ -309,6 +286,6 @@ export function createAppDetailOperations(coreApi: CoreApi) {
     listAppGroupAssignments,
     getAppSigningKeys,
     countAppAssignmentScopes,
-    getAppActivityPage,
+    listAppAssignees,
   };
 }

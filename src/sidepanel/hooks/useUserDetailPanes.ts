@@ -52,6 +52,7 @@ const PANE_LABEL: Record<UserDetailPane, string> = {
   groups: 'Groups',
   apps: 'Apps',
   profile: 'Profile',
+  activity: 'Activity',
 };
 
 /** Options for {@link useUserDetailPanes}. */

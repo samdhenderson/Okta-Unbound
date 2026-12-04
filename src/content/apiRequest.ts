@@ -30,6 +30,9 @@ const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
  * - `x-rate-limit-limit` / `-remaining` / `-reset` — `rateLimitDetector.parseHeaders`.
  * - `link` — every paginated walk.
  * - `x-total-count` — `syncMeta.readTotalCount` and the app-users count probe.
+ * - `x-okta-request-id` — `coreApi.makeApiRequest` records it for this panel's
+ *   own writes, so Activity can mark those System Log events as Unbound's
+ *   (`sidepanel/activity/recordedRequestIds`, memory only).
  *
  * Lowercase is load-bearing: `RateLimitDetector` reads lowercase keys.
  */
@@ -39,6 +42,7 @@ const FORWARDED_RESPONSE_HEADERS = [
   'x-rate-limit-reset',
   'link',
   'x-total-count',
+  'x-okta-request-id',
 ] as const;
 
 /**

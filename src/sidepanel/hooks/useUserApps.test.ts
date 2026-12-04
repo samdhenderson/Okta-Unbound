@@ -240,7 +240,12 @@ describe('useUserApps — appsByGroupId', () => {
       app({ id: '0oaFAKEapp000002', label: 'Figma', scope: 'USER', grantGroupId: GROUP_ID }),
     ]);
 
-    expect(result.current.appsByGroupId).toEqual({ [GROUP_ID]: ['Salesforce', 'Figma'] });
+    expect(result.current.appsByGroupId).toEqual({
+      [GROUP_ID]: [
+        { id: '0oaFAKEapp000001', name: 'Salesforce' },
+        { id: '0oaFAKEapp000002', name: 'Figma' },
+      ],
+    });
   });
 
   it('files an unresolved row under no group at all', async () => {
@@ -256,7 +261,9 @@ describe('useUserApps — appsByGroupId', () => {
     const { result } = await load([app({ scope: 'GROUP' })]);
 
     await waitFor(() =>
-      expect(result.current.appsByGroupId).toEqual({ [GROUP_ID]: ['Salesforce'] }),
+      expect(result.current.appsByGroupId).toEqual({
+        [GROUP_ID]: [{ id: APP_ID, name: 'Salesforce' }],
+      }),
     );
   });
 });

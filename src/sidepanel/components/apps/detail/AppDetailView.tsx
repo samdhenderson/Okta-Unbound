@@ -24,7 +24,7 @@
  * *Add N users to {group}* runs through this rung's one `VerbRunner`, on the
  * Apps tab's one Okta client.
  */
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Tabs, type TabItem } from '../../shared';
 import type { OktaAppListItem } from '../../../../shared/schemas/okta';
 import type { VerbApi } from '../../../selection/verbs/types';
@@ -34,11 +34,14 @@ import { useRefreshSubject } from '../../../hooks/useRefreshSubject';
 import { appDisplayLabel } from '../appFilters';
 import AppActionBar from './AppActionBar';
 import AppAccessPane from './AppAccessPane';
-import AppActivityPane from './AppActivityPane';
+import AppUsePicture from '../../entityActivity/appUse/AppUsePicture';
+import EntityActivityPane from '../../entityActivity/EntityActivityPane';
 import { isAppDetailTab } from './appDetailTab';
 import { useAppDetailPane, useArrivalScan, type AppArrival } from './useAppArrival';
 import type { UseAppDetailResult } from './useAppDetail';
-import { useAppActivity } from './useAppActivity';
+import { useEntityActivityPane } from '../../entityActivity/useEntityActivityPane';
+import { useSnapshotRuleNames } from '../../entityActivity/ruleNames';
+import ActivityPivotStack from '../../entityActivity/ActivityPivotStack';
 import ProfilesPane from '../profiles/ProfilesPane';
 import { useAssignmentProfiles } from '../profiles/useAssignmentProfiles';
 import { useProfileAddRun } from '../profiles/useProfileAddRun';
@@ -98,11 +101,15 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
     enabled: isActive,
   });
 
-  const activity = useAppActivity({
-    appId: app.id,
-    getAppActivityPage: api.getAppActivityPage,
+  const activityScope = useMemo(() => ({ by: 'app' as const, id: app.id }), [app.id]);
+  const activity = useEntityActivityPane({
+    scope: activityScope,
+    viewpoint: 'app',
+    readActivity: api.readActivity,
     ready: isActive && connected && activeTab === 'activity',
+    origin: oktaOrigin ?? null,
   });
+  const ruleNames = useSnapshotRuleNames(oktaOrigin ?? null);
 
   const { resolveGroupName, resolveGroupType } = detail.access;
   const profiles = useAssignmentProfiles({
@@ -195,13 +202,42 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
 
           {activeTab === 'activity' && (
             <div role="tabpanel" aria-label="Activity">
-              <AppActivityPane
-                appLabel={label}
-                state={activity.state}
+              <ActivityPivotStack
+                rootLabel={label}
+                readActivity={api.readActivity}
                 connected={connected}
-                onLoadMore={activity.loadMore}
-                onRetry={activity.reload}
-              />
+                isActive={isActive}
+                ruleNames={ruleNames}
+              >
+                {(onPivot) => (
+                  <EntityActivityPane
+                    subjectLabel={label}
+                    state={activity.state}
+                    connected={connected}
+                    viewpoint="app"
+                    preset={activity.preset}
+                    onPresetChange={activity.setPreset}
+                    category={activity.category}
+                    onCategoryChange={activity.setCategory}
+                    emptyTitle={(since) => `No changes to ${label} since ${since}`}
+                    scopeNote="Assignment, status and settings changes. Sign-ins to the app are left out."
+                    onReadMore={activity.readMore}
+                    onRetry={activity.reload}
+                    onPivot={onPivot}
+                    ruleNames={ruleNames}
+                    picture={
+                      <AppUsePicture
+                        appId={app.id}
+                        appLabel={label}
+                        state={activity.state}
+                        readLogQueries={connected ? api.readLogQueries : undefined}
+                        listAppAssignees={connected ? api.listAppAssignees : undefined}
+                        knownTotal={detail.people.knownTotal}
+                      />
+                    }
+                  />
+                )}
+              </ActivityPivotStack>
             </div>
           )}
         </div>

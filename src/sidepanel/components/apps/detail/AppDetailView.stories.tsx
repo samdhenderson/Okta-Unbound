@@ -10,10 +10,10 @@ import {
 import {
   ACME_CRM,
   ACTIVITY_EVENTS,
-  ACTIVITY_SINCE,
   MODEL_WITH_FINDINGS,
   resolveFixtureGroupName,
 } from './appDetail.fixtures';
+import { readActivityOf } from '../../entityActivity/entityActivity.fixtures';
 
 /** The App Detail view pushed onto the Apps tab's view stack. */
 const meta = {
@@ -52,10 +52,7 @@ const meta = {
     oktaOrigin: 'https://example.okta.com',
     isActive: true,
     api: {
-      getAppActivityPage: fn(async () => ({
-        outcome: 'read' as const,
-        value: { events: ACTIVITY_EVENTS, next: null, since: ACTIVITY_SINCE },
-      })),
+      readActivity: fn(readActivityOf(ACTIVITY_EVENTS)),
       prepareAssignmentScan: fn(async () => ({
         kind: 'ready' as const,
         attributes: PROFILES_ATTRIBUTES,
@@ -77,17 +74,17 @@ export const Default: Story = {
       'aria-selected',
       'true',
     );
-    await expect(args.api.getAppActivityPage).not.toHaveBeenCalled();
+    await expect(args.api.readActivity).not.toHaveBeenCalled();
     await expect(args.api.prepareAssignmentScan).not.toHaveBeenCalled();
   },
 };
 
-/** Opening Activity reads its first page, once. */
+/** Opening Activity starts its opening read, once (one walk; this window ends on its first page). */
 export const Activity: Story = {
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('tab', { name: 'Activity' }));
     await expect(await canvas.findByTestId('activity-count-line')).toBeVisible();
-    await expect(args.api.getAppActivityPage).toHaveBeenCalledTimes(1);
+    await expect(args.api.readActivity).toHaveBeenCalledTimes(1);
   },
 };
 

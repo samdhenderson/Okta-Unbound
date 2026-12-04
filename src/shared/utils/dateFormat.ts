@@ -2,6 +2,11 @@
  * @module shared/utils/dateFormat
  * @description Date formatting — single source of truth. Uses the runtime
  * locale (`toLocaleDateString(undefined, …)`), so output varies by user locale.
+ *
+ * Every date carries its **weekday** ("Mon, Mar 5, 2026"): an admin reading a
+ * change or a sign-in should not need a calendar to know it was the Friday
+ * before a long weekend. The weekday comes from `Intl` (`weekday: 'short'`), so
+ * the locale decides its words and its place in the string.
  */
 
 import { pluralNoun } from './plural';
@@ -10,7 +15,8 @@ import { pluralNoun } from './plural';
 export type DateInput = Date | number | string | null | undefined;
 
 /**
- * Human-friendly absolute date with time, e.g. "Mar 5, 2026, 02:30 PM".
+ * Human-friendly absolute date with time and weekday, e.g.
+ * "Thu, Mar 5, 2026, 02:30 PM".
  *
  * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
  * @returns The localized date-time string; `'Never'` for nullish input, or the
@@ -20,6 +26,7 @@ export function formatDate(date: DateInput): string {
   if (!date) return 'Never';
   try {
     return new Date(date).toLocaleDateString(undefined, {
+      weekday: 'short',
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -32,8 +39,8 @@ export function formatDate(date: DateInput): string {
 }
 
 /**
- * Date-only variant, e.g. "Mar 5, 2026" (no time). Used where a compact date is
- * preferred over the full timestamp.
+ * Date-only variant with weekday, e.g. "Thu, Mar 5, 2026" (no time). Used where
+ * a compact date is preferred over the full timestamp.
  *
  * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
  * @returns The localized date string; `'Never'`/the stringified raw input on the
@@ -43,10 +50,113 @@ export function formatDateShort(date: DateInput): string {
   if (!date) return 'Never';
   try {
     return new Date(date).toLocaleDateString(undefined, {
+      weekday: 'short',
       year: 'numeric',
       month: 'short',
       day: 'numeric',
     });
+  } catch {
+    return String(date);
+  }
+}
+
+/**
+ * A day without its year, e.g. "Thu, Mar 5" — for a day inside a bounded window
+ * whose year is already on screen (an Activity list's day heading, a filter
+ * chip, an axis tick).
+ *
+ * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
+ * @returns The localized day; `'Never'`/the stringified raw input on the same
+ *   conditions as {@link formatDate}.
+ */
+export function formatDay(date: DateInput): string {
+  if (!date) return 'Never';
+  try {
+    return new Date(date).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+  } catch {
+    return String(date);
+  }
+}
+
+/**
+ * A moment inside a bounded window, e.g. "Thu, Mar 5, 02:30 PM": weekday, day
+ * and time, no year. For the Activity instrument's playhead, its peek line and
+ * its readouts, where the window (at most the System Log's 90 days) is stated
+ * beside it.
+ *
+ * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
+ * @returns The localized moment; `'Never'`/the stringified raw input on the same
+ *   conditions as {@link formatDate}.
+ */
+export function formatMoment(date: DateInput): string {
+  if (!date) return 'Never';
+  try {
+    return new Date(date).toLocaleString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return String(date);
+  }
+}
+
+/**
+ * A month and day with no weekday, e.g. "Mar 5" — only where the weekday is
+ * fixed by construction (a weekly gridline always falls on a Monday) and the
+ * room is a gridline's.
+ *
+ * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
+ * @returns The localized month and day; `'Never'`/the stringified raw input on
+ *   the same conditions as {@link formatDate}.
+ */
+export function formatMonthDay(date: DateInput): string {
+  if (!date) return 'Never';
+  try {
+    return new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  } catch {
+    return String(date);
+  }
+}
+
+/**
+ * An hour of the clock, e.g. "9 AM" — for an hourly gridline, where the day is
+ * stated by the axis around it.
+ *
+ * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
+ * @returns The localized hour; `'Never'`/the stringified raw input on the same
+ *   conditions as {@link formatDate}.
+ */
+export function formatHour(date: DateInput): string {
+  if (!date) return 'Never';
+  try {
+    return new Date(date).toLocaleTimeString(undefined, { hour: 'numeric' });
+  } catch {
+    return String(date);
+  }
+}
+
+/**
+ * A weekday and the day of the month, e.g. "Thu 5" — the narrowest day label,
+ * for a gridline on a week-long axis at 360px.
+ *
+ * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
+ * @returns `"<weekday> <day>"` in the locale's weekday words; `'Never'`/the
+ *   stringified raw input on the same conditions as {@link formatDate}.
+ */
+export function formatWeekdayDate(date: DateInput): string {
+  if (!date) return 'Never';
+  try {
+    const at = new Date(date);
+    if (Number.isNaN(at.getTime())) return String(date);
+    // `Fri 27` whatever order the locale gives weekday and day in.
+    return `${at.toLocaleDateString(undefined, { weekday: 'short' })} ${at.getDate()}`;
   } catch {
     return String(date);
   }

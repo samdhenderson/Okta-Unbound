@@ -6,4 +6,4 @@
  */
 
 /** Which pane of the user-detail rung is on screen. */
-export type UserDetailPane = 'groups' | 'apps' | 'profile';
+export type UserDetailPane = 'groups' | 'apps' | 'profile' | 'activity';

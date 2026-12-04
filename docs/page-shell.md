@@ -400,7 +400,7 @@ owner per variable, every value measured.
 | --------------------- | ------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------- |
 | panel top             | `relative z-40`, outside the scroller             | —                                     | —                                                               |
 | `PageHeader`          | `sticky top-0 z-20`                               | `--header-h` on its `TabPanel`        | —                                                               |
-| `ActionBar`           | `sticky top-[var(--header-h,0px)] z-30`           | —                                     | `--header-h`                                                    |
+| `ActionBar`           | `sticky top-[var(--header-h,0px)] z-30`           | `--strip-h` on its `TabPanel`         | `--header-h`                                                    |
 | `ActivityBar`         | `fixed bottom-0 z-50`                             | `--activity-h` on the root            | —                                                               |
 | scroll root           | `flex-1 overflow-y-auto`                          | —                                     | `--activity-h`                                                  |
 | `ExportFooter`        | `sticky bottom-[var(--activity-h)] z-10`, in flow | `--export-footer-h` on its `TabPanel` | `--activity-h`                                                  |
@@ -415,10 +415,19 @@ control focused near the bottom is never scrolled underneath the band. The view 
 an entity detail rung, so the `<Entity>ActionBar` rule does not apply to it
 ([action-bars.md](./action-bars.md)).
 
-Three variables, and they publish to different places for a reason. `--header-h` is
+The variables publish to different places for a reason. `--header-h` is
 per-`TabPanel` (see below); `--activity-h` goes on the document root because there is
 exactly one activity bar in the panel, and a root-scoped value cannot be clobbered by
 a hidden tab.
+
+**`--strip-h` is the docked strip's height**, published by a sticky `ActionBar` to its
+`TabPanel` exactly as `--header-h` is, so a row can be scrolled to land just below the
+docked strip: `scroll-margin-top: calc(var(--header-h, 0px) + var(--strip-h, 0px))`.
+It counts the whole band — sub-row, register and an open **More** tier included. A tab
+keeps every rung's strip mounted, so the strips take turns (`usePublishedHeight`'s
+`shared`): only a strip with a box publishes, and one leaving the screen withdraws the
+value only if it set it. On a rung with no strip it is unset, so always read it with
+the `0px` fallback.
 
 The panel top is outside the scroller, so it has nothing to stick to and nothing below
 it needs to park clear of it — the scroller's own top edge already begins beneath it.
@@ -428,7 +437,9 @@ scroller, never its ancestor, so its stacking context traps no band inside it.
 **The bottom reserve is the same rule as the sticky offsets.** The `ActivityBar` is
 `fixed`, so it is out of flow and paints over the end of whatever is scrolling behind
 it. The scroll root reserves `pb-[var(--activity-h,36px)]` — never a flat `pb-*`,
-which goes wrong on any change to the bar's padding or its bucket rack. The fallback
+which goes wrong on any change to the bar's padding or its bucket rack — and the same
+value as `scroll-padding-bottom`, so a row that focus or `scrollIntoView` brings into
+view stops above the bar instead of under it. The fallback
 is the condensed bar's own height, which is both what the bar boots into and what the
 variable resolves to wherever there is no `ResizeObserver` (jsdom).
 
@@ -445,6 +456,18 @@ header, watched by an `IntersectionObserver` (`useStuck`) whose `rootMargin` com
 from the header's own resolved `top` — no scroll listener, nothing per frame, and no
 reference to the shared scroller.
 
+**A pinned header never shortens the page out from under itself.** Pinning collapses
+the facts, and the page loses that height. On a page that overflows by less than the
+collapse, the scroller's range would shrink below the pin line, the browser would clamp
+`scrollTop` back above it, and the header would un-pin, re-expand and loop on every
+wheel tick — then rest expanded with the page's last rows out of reach under the
+activity bar. So while pinned, `PageHeader` floors its `TabPanel` (`usePinFloor`):
+`min-height: calc(100% + reach)`, where `reach` is the scroll the pinned state needs —
+past the pin line, and down to the strip's docking line, read from the strip's
+`.dock-sentinel`. A page already that tall is untouched; the floor goes the moment the
+header un-pins, and when the rung changes under a pinned header — a push from a
+scrolled list still opens the new rung at its top, facts showing.
+
 **Nothing between a band and the band it parks under may establish a stacking
 context.** `ActionBar`'s `z-30` beats `PageHeader`'s `z-20` only while the two
 resolve against the same context. A wrapper whose entrance animation touches
@@ -453,9 +476,20 @@ resolve against the same context. A wrapper whose entrance animation touches
 view-stack primitives fill `backwards`, and why a 1px divider above a docked strip is
 the symptom to look for.
 
-None of this is verifiable in jsdom — there is no scroller and no layout. It is a
-manual check in the loaded extension, plus `ActionBar`'s `StickyInAScroller` story,
-which carries a real scroller and a real sticky header.
+**A docked strip's verbs land on the column's edge, by a derived travel.** Merged, the
+strip's first verb sits on the same left edge as the header's facts and the list rows,
+and **More** sits on the same right edge. Where the strip is varies by page: inside the
+tab column on most rungs, across the whole panel on the Selection tab. So the travel is
+worked out from the band's measured `--bar-bleed`, the `--sp-gutter` token and the
+row's padding. It is never a constant, and it never carries a verb past the band's own
+box, so a docked strip cannot make the page scroll sideways
+([action-bars.md](./action-bars.md#the-band)).
+
+None of this is verifiable in jsdom — there is no scroller and no layout. The
+docked-strip alignment and the no-sideways-scroll rule are checked by
+`npm run check:dock`, which walks the demo panel in a real browser. Everything
+else is a manual check in the loaded extension, plus `ActionBar`'s
+`StickyInAScroller` story, which carries a real scroller and a real sticky header.
 
 ## A detail rung
 

@@ -24,11 +24,13 @@
  * {@link UserActionBar} above this panel, and the comparison is the next rung of
  * the tab's view stack rather than a child here.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import type { AccessNow } from '../../activity/digest/rewind';
 import { Tabs, type TabItem } from '../shared';
 import GroupMembershipsList from './GroupMembershipsList';
 import UserAppsList from './UserAppsList';
 import UserProfilePane from './UserProfilePane';
+import UserActivityPane from './UserActivityPane';
 import ProfileSaveModal from './ProfileSaveModal';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
 import type { AttributeDescriptor } from './profileAttributes';
@@ -118,6 +120,8 @@ export interface UserDetailPanelProps {
   ruleReads: ProfileRuleReads | undefined;
   /** Makes the Profile pane editable. Absent renders it read-only. */
   profileEdit?: UserProfileEditing;
+  /** The Users tab is visible; gates the Activity pane's read. */
+  isActive?: boolean;
 }
 
 /**
@@ -146,7 +150,25 @@ const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
   onProfileConfigChange,
   ruleReads,
   profileEdit,
+  isActive = true,
 }) => {
+  // Today's groups and apps, for the Activity pane's access rewind. A list
+  // still loading, or an Apps walk that did not finish, is not loaded.
+  const access = useMemo<AccessNow>(
+    () => ({
+      groups:
+        isLoadingMemberships || !memberships
+          ? null
+          : memberships.map(({ group }) => ({ id: group.id, name: group.profile.name })),
+      apps:
+        isLoadingApps || !appsComplete || appCount === undefined
+          ? null
+          : apps.map((app) => ({ id: app.id, name: app.label })),
+      grantsByGroup: appsByGroupId,
+    }),
+    [memberships, isLoadingMemberships, apps, isLoadingApps, appsComplete, appCount, appsByGroupId],
+  );
+
   // The gear belongs to the Profile pane, so the mode it switches on does too —
   // nothing outside this card reads it.
   const [isCustomizingDisplay, setIsCustomizingDisplay] = useState(false);
@@ -161,6 +183,8 @@ const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
     },
     { key: 'apps', label: 'Apps', count: appCount },
     { key: 'profile', label: 'Profile', count: attributes.length || undefined },
+    // No count: the System Log has no total until a window is read to its end.
+    { key: 'activity', label: 'Activity' },
   ];
 
   return (
@@ -232,6 +256,22 @@ const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
             }}
             edit={profileEdit?.controls}
             cells={profileEdit?.cells}
+          />
+        </div>
+
+        <div
+          role="tabpanel"
+          aria-label="Activity"
+          hidden={pane !== 'activity'}
+          className={pane === 'activity' ? 'p-(--sp-card)' : 'hidden'}
+        >
+          <UserActivityPane
+            key={user.id}
+            user={user}
+            targetTabId={targetTabId}
+            oktaOrigin={oktaOrigin}
+            isActive={isActive && pane === 'activity'}
+            access={access}
           />
         </div>
       </div>

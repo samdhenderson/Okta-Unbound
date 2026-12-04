@@ -14,6 +14,7 @@
 import { auditStore } from '../shared/storage/auditStore';
 import { ApiScheduler } from '../shared/scheduler/apiScheduler';
 import { MAX_PACE_PER_MINUTE } from '../shared/scheduler/plan';
+import { OperationCancelledError } from '../shared/scheduler/cancellation';
 import { TabStateManager } from '../shared/tabState/tabStateManager';
 import type { SchedulerStateChangedMessage, UpdateOperationPlanMessage } from '../shared/types';
 import { createLogger } from '../shared/utils/logger';
@@ -294,6 +295,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           sendResponse({
             success: false,
             error: error.message || 'Request failed',
+            // A stop, typed, so the panel never reads it off the message.
+            ...(error instanceof OperationCancelledError ? { cancelled: true } : {}),
           });
         });
 

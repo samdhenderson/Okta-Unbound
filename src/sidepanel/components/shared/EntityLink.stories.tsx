@@ -36,6 +36,10 @@ const meta = {
     ),
   ],
   argTypes: {
+    size: {
+      description:
+        '`sm` (default) in running text or a meta line; `md` as a list row’s primary line.',
+    },
     type: {
       description: 'Which kind of entity this is — picks the glyph and the destination tab.',
     },
@@ -325,4 +329,35 @@ export const KnownOnlyByAnIdEveryType: Story = {
       <EntityLink type="policy" id="00pFAKEPOLICY001" />
     </div>
   ),
+};
+
+/**
+ * `size="md"`: a list row's primary line, at the row contract's
+ * `text-sm font-semibold text-neutral-900`, beside the default `sm` chip a
+ * meta line uses. All three modes take it.
+ */
+export const RowPrimaryLine: Story = {
+  args: { type: 'group', id: '00gFAKEfinance', name: 'Finance – AP', size: 'md' },
+  render: (args) => (
+    <ul className="space-y-2">
+      <li>
+        <EntityLink {...args} />
+      </li>
+      <li>
+        <EntityLink type="user" name="Jordan Example" size="md" />
+      </li>
+      <li>
+        <EntityLink type="user" id="00uFAKEunnamed" size="md" />
+      </li>
+      <li>
+        <EntityLink type="group" id="00gFAKEfinance" name="Finance – AP" />
+      </li>
+    </ul>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('button', { name: 'Open group Finance – AP' })).toHaveLength(
+      2,
+    );
+    await expect(canvas.getByText('User name not loaded')).toBeInTheDocument();
+  },
 };

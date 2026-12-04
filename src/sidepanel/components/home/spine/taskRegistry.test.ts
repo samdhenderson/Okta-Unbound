@@ -23,6 +23,7 @@ const NO_FACTS: TaskFacts = { memberCount: null, groupType: null };
 const ALL: TaskCapabilities = {
   canNavigateTo: () => true,
   canDraftRule: () => true,
+  canOpenUsersReport: () => true,
 };
 
 const ADA: SubjectRef = { kind: 'user', id: '00uFAKE0000000000001', name: 'Ada Lovelace' };
@@ -71,6 +72,11 @@ describe('tasksFor with no subject', () => {
         ['Preview a profile change', 'Groups gained or lost. The analysis runs at Save.'],
         ['View fields your rules read', 'Fields your rules depend on.'],
         ['Check a user against a rule', 'Clause by clause. You pick both.'],
+        ['View a user’s activity', 'Changes, sign-ins and apps opened, and who made each change.'],
+        [
+          'Find who was refused or locked out today',
+          'Across the org, and what they share. 1 read; more on a busy day.',
+        ],
       ],
       groups: [
         ['View group members and sources', 'And what put each one there.'],
@@ -81,10 +87,11 @@ describe('tasksFor with no subject', () => {
         ['Check a user’s membership', 'Why in it, or not. You pick both.'],
         ['Gain insight into MFA coverage', 'No-MFA members. The scan waits for its confirm.'],
         ['Gain insight into group makeup', 'How members split by profile value.'],
+        ['View group changes', 'Who joined or left, and the person, rule or automation behind it.'],
       ],
       apps: [
         ['View who gets an app', 'Assigning groups, in order, and problems.'],
-        ['View app changes', 'Changes in the last 90 days.'],
+        ['View app changes', 'Who or what changed it, in the last 90 days.'],
         [
           'Find assignments a group could hold',
           'Assignments one group covers. Runs the Profiles scan.',
@@ -122,6 +129,9 @@ describe('tasksFor with no subject', () => {
     const users = tasksFor('users', null, NO_FACTS, ALL).rows;
     expect(choose(users[0].action)).toEqual({ type: 'user', id: 'PICKED' });
     expect(choose(users[2].action)).toEqual({ type: 'user', id: 'PICKED', pane: 'apps' });
+    expect(choose(users[7].action)).toEqual({ type: 'user', id: 'PICKED', pane: 'activity' });
+    const groupRows = tasksFor('groups', null, NO_FACTS, ALL).rows;
+    expect(choose(groupRows[8].action)).toEqual({ type: 'group', id: 'PICKED', pane: 'activity' });
     expect(users[3].action).toMatchObject({ chooser: 'user', opens: 'user' });
     expect(
       chooseTwo(
@@ -248,6 +258,10 @@ describe('tasksFor with a user in use', () => {
       ['Preview a profile change for Ada Lovelace', 'The analysis runs at Save.'],
       ['View fields your rules read', 'On Ada Lovelace’s profile.'],
       ['Check Ada Lovelace against a rule', 'You pick the rule.'],
+      [
+        'View Ada Lovelace’s activity',
+        'Changes, sign-ins and apps opened, and who made each change.',
+      ],
     ]);
   });
 
@@ -261,6 +275,7 @@ describe('tasksFor with a user in use', () => {
       { kind: 'navigate', intent: { type: 'user', id: ADA.id, pane: 'profile' } },
       { kind: 'navigate', intent: { type: 'user', id: ADA.id, pane: 'profile' } },
       expect.objectContaining({ kind: 'choose', chooser: 'rule', opens: 'user' }),
+      { kind: 'navigate', intent: { type: 'user', id: ADA.id, pane: 'activity' } },
     ]);
     expect(choose(rows[1].action, { kind: 'group', id: ENG.id, name: ENG.name })).toEqual({
       type: 'user',
@@ -297,6 +312,7 @@ describe('tasksFor with a user in use', () => {
       'Build a group rule',
       'Gain insight into MFA coverage',
       'Gain insight into group makeup',
+      'View group changes',
     ]);
 
     const apps = tasksFor('apps', ADA, NO_FACTS, ALL);
@@ -346,6 +362,10 @@ describe('tasksFor with a group in use', () => {
         '1,284 members: waits for Load members, then the scan.',
       ],
       ['Gain insight into Engineering’s makeup', 'How members split by profile value.'],
+      [
+        'View Engineering’s changes',
+        'Who joined or left, and the person, rule or automation behind it.',
+      ],
     ]);
   });
 
@@ -389,6 +409,7 @@ describe('tasksFor with a group in use', () => {
         intent: { type: 'group', id: ENG.id, pane: 'insights', section: 'mfa-coverage' },
       },
       { kind: 'navigate', intent: { type: 'group', id: ENG.id, pane: 'insights' } },
+      { kind: 'navigate', intent: { type: 'group', id: ENG.id, pane: 'activity' } },
     ]);
   });
 
@@ -415,7 +436,7 @@ describe('tasksFor with a group in use', () => {
       ['Check a user’s membership in Engineering', 'You pick the user.'],
     ]);
     expect(labels(users.rows)).not.toContain('Check group membership');
-    expect(users.rows).toHaveLength(6);
+    expect(users.rows).toHaveLength(8);
 
     const rules = tasksFor('rules', ENG, COUNTED, ALL);
     expect(lines(rules.cross)).toEqual([
@@ -446,7 +467,17 @@ describe('availability', () => {
   it('omits a row whose destination this build cannot open', () => {
     const noApps: TaskCapabilities = { ...ALL, canNavigateTo: (type) => type !== 'app' };
     expect(tasksFor('apps', null, NO_FACTS, noApps).rows).toEqual([]);
-    expect(tasksFor('users', null, NO_FACTS, noApps).rows).toHaveLength(7);
+    expect(tasksFor('users', null, NO_FACTS, noApps).rows).toHaveLength(9);
+  });
+
+  it('omits the sign-in trouble row when the Users tab cannot open a report', () => {
+    const noReport: TaskCapabilities = { ...ALL, canOpenUsersReport: () => false };
+    expect(tasksFor('users', null, NO_FACTS, noReport).rows.map((row) => row.id)).not.toContain(
+      'sign-in-trouble',
+    );
+    expect(tasksFor('users', null, NO_FACTS, ALL).rows.map((row) => row.id)).toContain(
+      'sign-in-trouble',
+    );
   });
 
   it('omits the builder rows when the builder cannot be seeded', () => {
@@ -484,6 +515,7 @@ describe('availability', () => {
     const none: TaskCapabilities = {
       canNavigateTo: () => false,
       canDraftRule: () => false,
+      canOpenUsersReport: () => false,
     };
     for (const kind of TASK_KINDS) {
       expect(tasksFor(kind, null, NO_FACTS, none).rows).toEqual([]);

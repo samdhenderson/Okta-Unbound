@@ -12,41 +12,48 @@
  * The tab itself is composition only: all state and hook wiring live in
  * {@link sidepanel/hooks/useUsersTabState.useUsersTabState}, the header in
  * {@link UserRungHeader}, the action strip in {@link UserActionBar}, the search
- * surface in {@link UserSearchPanel} and the selected-user surface in
- * {@link UserDetailPanel}. The Add-to-Group modal confirms through that hook's
+ * rung in `UsersSearchRung`, the report rung in `UsersReportRung` and the
+ * selected-user surface in {@link UserDetailPanel}. The Add-to-Group modal confirms through that hook's
  * `confirmAddToGroup` wrapper rather than `addToGroup.confirmAddToGroup`, so the
  * group being added is captured for the membership list's one-shot success flash
  * before the modal resets itself.
  *
- * **Sub-navigation.** A two-rung
- * {@link sidepanel/hooks/useViewStack.useViewStack} stack — search → a user's detail
- * → their comparison — instantiated inside `useUsersTabState` with this component's
- * `compareViewRef` passed in. All three regions are hidden rather than unmounted, so
- * the search box, the selected user, their analysed memberships and each pane's
- * filter, pills and open disclosures survive a push→pop round trip; what clears a
- * finished comparison is `useUserComparison`'s reset effect, not an unmount. One
- * `PageHeader` stays mounted throughout and swaps its contents.
+ * **Sub-navigation.** A {@link sidepanel/hooks/useViewStack.useViewStack} stack —
+ * search → a user's detail → their comparison, or search → the org-wide report of who
+ * was refused or locked out today — instantiated inside `useUsersTabState` with this
+ * component's `compareViewRef` passed in. Every region is hidden rather than
+ * unmounted, so the search box, the selected user, their analysed memberships and each
+ * pane's filter, pills and open disclosures survive a push→pop round trip — except the
+ * report, mounted only while it is in the stack, since what it reads is kept only
+ * while its page is open; what clears a finished comparison is `useUserComparison`'s
+ * reset effect, not an unmount. One `PageHeader` stays mounted throughout and swaps
+ * its contents.
+ *
+ * The report is opened by the search rung's strip verb and by Home's one-shot
+ * `report` request, both through
+ * {@link sidepanel/hooks/useUsersReportRung.useUsersReportRung}.
  *
  * `compareViewRef` rides whichever rung is on screen, because `useViewStack` focuses
  * the first focusable descendant of that ref: one container wrapping both rungs would
  * send focus into the hidden one.
  *
- * **The tiered action strip.** Every page-level verb lives in {@link UserActionBar}
- * on the detail rung. The account-state verbs sit one press away behind the strip's
- * **More** disclosure; the tier's open state is owned here rather than in the strip,
- * so it collapses whenever the rung changes. There is no Export button — the Export
+ * **The action strips.** The search rung's strip is `UsersListActionBar`, rendered by
+ * `UserSearchPanel` with the search box as its sub-row. Every page-level verb of a
+ * user lives in {@link UserActionBar} on the detail rung. The account-state verbs sit
+ * one press away behind the strip's **More** disclosure; the tier's open state is
+ * owned here rather than in the strip, so it collapses whenever the rung changes. There is no Export button — the Export
  * tab has no user-scoped descriptor to open.
  *
- * This tab owns no scroll box of its own: its body scrolls the app root scroller,
- * whose offset belongs to {@link TabPanel}, so there is nothing here for
- * `useScrollPreservation` to capture before a push. `App` hides this tab rather than
+ * This tab owns no scroll box of its own: its body scrolls the app root scroller
+ * (`scrollRootRef`), so the search rung's offset is banked before a push and put
+ * back when the search is on screen again. `App` hides this tab rather than
  * unmounting it, so it must be inert while hidden: `isActive` suspends live user-page
  * detection, the user-search debounce, the Add-to-Group type-ahead and the
  * comparison's own user search — the four things here that reach Okta without a click.
  */
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import AlertMessage from './shared/AlertMessage';
-import ReadFailureAlert from './shared/ReadFailureAlert';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
 import { useReloadAfterSignIn } from '../hooks/useReloadAfterSignIn';
 import {
@@ -56,12 +63,14 @@ import {
   UserDetailPanel,
   UserQualificationSurface,
   UserRungHeader,
-  UserSearchPanel,
+  UsersReportRung,
+  UsersSearchRung,
 } from './users';
 import GroupPickerModal from './qualification/GroupPickerModal';
 import RulePickerModal from './qualification/RulePickerModal';
 import { useUsersTabState } from '../hooks/useUsersTabState';
-import type { UserDestination } from '../contexts/NavigationContext';
+import { useUsersReportRung } from '../hooks/useUsersReportRung';
+import type { UserDestination, UsersReport } from '../contexts/NavigationContext';
 
 interface UsersTabProps {
   /** Chrome tab id of the connected Okta tab; required for all user/group API calls. */
@@ -77,12 +86,21 @@ interface UsersTabProps {
   selectedUserDestination?: UserDestination;
   /** Invoked once {@link UsersTabProps.selectedUserId} has been consumed. */
   onUserSelected?: () => void;
+  /** One-shot request to open an org-wide report: pushes its rung over the search. */
+  report?: UsersReport | null;
+  /** Invoked once {@link UsersTabProps.report} has been consumed. */
+  onReportOpened?: () => void;
   /**
    * Whether this is the selected top-level tab. The tab stays mounted while hidden, so
    * live page-context re-detection is suspended while this is `false` and a resync is
    * deferred until the tab is shown again. Defaults to `true`.
    */
   isActive?: boolean;
+  /**
+   * The panel's one scroller, which this tab's body scrolls: the search rung's offset
+   * is banked here before a report is pushed over it.
+   */
+  scrollRootRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -96,7 +114,10 @@ const UsersTab: React.FC<UsersTabProps> = ({
   selectedUserId,
   selectedUserDestination,
   onUserSelected,
+  report = null,
+  onReportOpened,
   isActive = true,
+  scrollRootRef,
 }) => {
   const compareViewRef = useRef<HTMLDivElement>(null);
   const state = useUsersTabState({
@@ -129,6 +150,17 @@ const UsersTab: React.FC<UsersTabProps> = ({
     setManageRung(isDetailOpen);
     setManageOpen(false);
   }
+
+  // The report rung: pushed by the search rung's strip verb, and by Home's request.
+  const reportRung = useUsersReportRung({
+    nav,
+    request: report,
+    onRequestOpened: onReportOpened,
+    scrollRootRef,
+    isActive,
+  });
+  const { openReport } = reportRung;
+  const openSignInTrouble = useCallback(() => openReport('sign-in-trouble'), [openReport]);
 
   // The search rung's answer to the app-level refresh control: re-run the search in
   // the box. Only while a search is on screen; a detail rung reads its own panes.
@@ -169,43 +201,18 @@ const UsersTab: React.FC<UsersTabProps> = ({
           />
         )}
 
-        {/* Hidden, never unmounted: the search box, the selected user's profile card
-            and its per-section expansion live in this subtree, as does the Compare
-            button focus is restored to on pop. The class is swapped wholesale because
-            the layout classes would otherwise out-specify the `hidden` display rule. */}
-        <div className={nav.isRoot ? 'space-y-(--sp-rung)' : 'hidden'}>
-          <UserSearchPanel
-            searchQuery={state.searchQuery}
-            onSearchQueryChange={state.setSearchQuery}
-            onClearSearch={state.clearSearch}
-            isSearching={state.isSearching}
-            searchResults={state.searchResults}
-            resultsTruncated={state.resultsTruncated}
-            onSelectUser={state.selectUser}
-            hasSelectedUser={Boolean(selectedUser)}
-            hasError={Boolean(state.error)}
-            alerts={
-              /* Search / load failures only; the result banner is above, outside the rung switch. */
-              state.searchFailure && state.searchFailure.code !== 'no-tab' ? (
-                // A failed search states its reason code, never the message that
-                // came with it, which can be Okta's own text.
-                <ReadFailureAlert
-                  subject="The user search did not finish."
-                  failure={state.searchFailure}
-                  onRetry={state.retrySearch}
-                  onDismiss={state.dismissError}
-                  className="animate-rise-in"
-                />
-              ) : state.error ? (
-                <AlertMessage
-                  message={{ text: state.error, type: 'danger' }}
-                  onDismiss={state.dismissError}
-                  className="animate-rise-in"
-                />
-              ) : undefined
-            }
+        <UsersSearchRung onScreen={nav.isRoot} search={state} onOpenReport={openSignInTrouble} />
+
+        {/* The report rung: a sibling of the search, mounted only while the report is
+            in the stack, so what it read is kept only while its page is open. */}
+        {reportRung.inStack && (
+          <UsersReportRung
+            targetTabId={targetTabId ?? null}
+            oktaOrigin={state.oktaOrigin}
+            onScreen={reportRung.onScreen === reportRung.inStack}
+            viewRef={compareViewRef}
           />
-        </div>
+        )}
 
         {/* The pushed area. The rungs inside are hidden, never unmounted, so the
             detail page's profile-card expansion and the comparison's loaded state both
@@ -277,6 +284,7 @@ const UsersTab: React.FC<UsersTabProps> = ({
                 onProfileConfigChange={panes.updateProfileConfig}
                 ruleReads={panes.ruleReads}
                 profileEdit={state.profileEdit}
+                isActive={isActive && isDetailOpen}
               />
             </div>
 

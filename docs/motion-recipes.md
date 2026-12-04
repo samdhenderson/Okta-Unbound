@@ -72,8 +72,41 @@ its rung and the sentinel floats, so **nothing collects a step and the measured 
 is `0px`**. It earns its keep the day a page renders something above the strip inside
 the rung.
 
-Nothing in flow goes on this timeline — a card's disclosure already sits at the
-trailing edge, so the **More** cluster is not animated as the chrome widens.
+### The verbs ride the same timeline
+
+As the card goes, the row padding is holding the verbs off nothing, so they travel to
+the edge the page's content starts on. The travel uses the same timeline and range as
+the chrome, so they arrive on the frame the card goes:
+
+```css
+:has(> .dock-sentinel) > .dock-band :is(.dock-row > *, .dock-row-end > *, .dock-reach) {
+  animation: dock-lead linear both; /* translate: var(--dock-travel) 0 */
+  animation-timeline: --dock-progress;
+  animation-range: cover calc(100% - var(--merge-range)) cover 100%;
+}
+/* `.dock-trail` and the register's items run `dock-trail`, the mirror translate;
+   `.dock-reach` (the full-width sub-row) runs `dock-reach`, on padding-inline. */
+```
+
+- **`translate`, never layout, on a fitted row.** The fit pass reads the action row's
+  width and padding. A layout property on this timeline would re-split the verbs as the
+  page scrolls. `translate` is its own property, so it composes with `.press`'s
+  `transform` and `.bar-swap`'s. The sub-row is not fitted, so it widens by its own
+  `padding-inline`. Padding cannot take content past the band's box, so that cannot
+  widen the page either.
+- **The travel is derived from the geometry, never a constant.** `--dock-travel` is
+  `max(−pad, gutter − bleed − pad)`: the move to the panel's gutter line, clamped so
+  it never goes further out than the band's own edge. `bleed` is `useActionOverflow`'s measured
+  `--bar-bleed`, and `pad` is `--dock-pad`, the same variable the row's padding
+  reads. Inside a tab column that lands on the column edge. On a strip that already
+  spans the panel (the Selection tab) it is `0` at compact and inward above that.
+  Before the band is measured, the travel is `0`. An earlier version assumed one
+  padding outward everywhere. It pushed the Selection tab's verbs past the panel
+  edge, and its negative-margin sub-row made pages scroll sideways.
+- **Check it in a real browser.** `npm run check:dock` walks the demo panel at 360px
+  and 600px with classic scrollbars. It asserts that the docked verbs sit on the
+  header's content edges and that nothing scrolls sideways. jsdom and the story
+  runner cannot see any of this.
 
 ### Four things to know before adding another one
 
@@ -87,8 +120,9 @@ trailing edge, so the **More** cluster is not animated as the chrome widens.
 - **Reduced motion needs an explicit rule.** Duration plays no part in a
   progress-based timeline, so the blanket reduced-motion block in
   [motion.md](./motion.md#reduced-motion) cannot reach it: `tailwind.css` clears
-  `animation-name` for `.dock-band::before` in both the media-query and the
-  `data-motion="off"` block instead. Any new one must add itself to both — and must be
+  `animation-name` for `.dock-band::before` and the verbs' travel in both the
+  media-query and the `data-motion="off"` block instead. Any new one must add itself
+  to both — and must be
   safe at rest, which for this one means the unconditional `::after` bleed plate
   covering the gutters ([surfaces.md](./surfaces.md)).
 - **Animate a positioned pseudo-element, not the element.** These are not compositable
@@ -126,7 +160,8 @@ fill, on an element between a sticky band and the header it merges into, will br
 that merge in exactly this way — and it will look like a CSS-border bug, not a
 paint-order one, because the merge itself still runs perfectly.
 
-Bands out of flow publish their heights as custom properties (`--header-h` and
-`--activity-h`), and the timeline inset above is computed from `--header-h`. Never
+Bands out of flow publish their heights as custom properties (`--header-h`,
+`--strip-h` and `--activity-h`), and the timeline inset above is computed from
+`--header-h`. Never
 hard-code an offset around one — a literal de-syncs the docking line from the band that
 defines it.

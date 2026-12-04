@@ -113,6 +113,30 @@ export const States: Story = {
   ),
 };
 
+/**
+ * `ariaCurrent`: the row another view points at (the event an Activity picture
+ * has selected). Paired with `state="highlighted"` for the paint; the attribute
+ * is what a screen reader hears.
+ */
+export const Current: Story = {
+  args: { children: null },
+  render: () => (
+    <ul className="space-y-3">
+      <ListRow as="li" density="compact">
+        <RowBody title="Removed from Payroll" meta="09:02 AM" />
+      </ListRow>
+      <ListRow as="li" density="compact" state="highlighted" ariaCurrent>
+        <RowBody title="Removed from VPN Users" meta="09:03 AM · selected on the picture" />
+      </ListRow>
+    </ul>
+  ),
+  play: async ({ canvas }) => {
+    const items = canvas.getAllByRole('listitem');
+    await expect(items[0]).not.toHaveAttribute('aria-current');
+    await expect(items[1]).toHaveAttribute('aria-current', 'true');
+  },
+};
+
 /** Interactive rows: a whole-row button and a real link, both keyboard reachable. */
 export const Interactive: Story = {
   args: {

@@ -61,10 +61,11 @@ pinning a band, and use the token.
 stops at the same left and right margins as every `DetailSection` below it. It grows
 past those margins to the panel bleed only as it docks.
 
-- **Only the chrome merges.** The band's `::before` is what animates; the row inside
-  keeps the column's padding the whole way, so no verb moves during the merge and the
-  overflow observer watches a band width that does not churn. Never put a layout
-  property on that timeline.
+- **Only the chrome merges.** The band's `::before` is what animates. The rows keep
+  their padding the whole way, so the overflow observer watches a band width that does
+  not churn. Never put a layout property on a fitted row's timeline. Docked, the verbs
+  travel onto the column's edge by `translate`, a derived distance that never takes
+  them past the band ([action-bars.md](./action-bars.md#the-band)).
 - **The disclosure owns the trailing edge.** The **More** cluster is parked with
   `ms-auto` and carries its hairline separator with it, so the rule always reads as
   the boundary between the verbs and the way to reach the rest of them — wherever the

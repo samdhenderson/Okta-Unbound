@@ -17,6 +17,7 @@ import {
 const CAPS: TaskCapabilities = {
   canNavigateTo: () => true,
   canDraftRule: () => true,
+  canOpenUsersReport: () => true,
 };
 const FACTS = {
   memberCount: null,

@@ -1,0 +1,281 @@
+/**
+ * Hook tests for the Activity read: refined first, down the refusal ladder when
+ * Okta refuses a clause, what the org showed about the `requestUri` clause, no
+ * read while the pane is not ready — and the opening walk: up to 3 pages, fewer
+ * once the window is covered, a stop kept as a stop, a pause off screen, *Read 3
+ * more pages*, and a category sent to Okta or, refused, picked out of the read.
+ *
+ * Driven through the real `readActivity` over a fake transport, so a refusal is
+ * an HTTP 400 and a stop is the scheduler's typed `cancelled`. Retargeted from
+ * the suite over the one-page `getEntityActivityPage`, assertion by assertion:
+ * each "called with `{ requestUri }`" is now the filter the request carried.
+ */
+import { afterEach, describe, it, expect, vi, type Mock } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { makeFakeCore } from '@/test/factories/coreApi';
+import { createActivityOperations } from '../../hooks/useOktaApi/activityOperations';
+import { useEntityActivity, type UseEntityActivityOptions } from './useEntityActivity';
+import {
+  getSystemLogCapabilities,
+  learnRequestUri,
+  resetSystemLogCapabilities,
+} from '../../activity/systemLogCapabilities';
+import { activityFilter } from '../../activity/activityScope';
+import { kindClause } from '../../activity/activityReadPlan';
+import { browserSignIn, fakeEvent, passportCheck } from '../../activity/digest/digest.fixtures';
+
+const ORG = 'https://example.okta.com';
+const SCOPE = { by: 'user-signins', id: '00uFAKEalex' } as const;
+const RANGE = { kind: 'preset', preset: '7d' } as const;
+const NOW = () => Date.parse('2026-12-03T16:00:00.000Z');
+const URI = 'debugContext.debugData.requestUri';
+
+const ok = (data: unknown[], more = false) => ({
+  success: true,
+  data,
+  headers: more ? { link: `<${ORG}/api/v1/logs?after=FAKE${Math.random()}>; rel="next"` } : {},
+});
+const unparsed = { success: false, status: 400, error: 'Invalid filter' };
+const stopped = { success: false, status: 0, error: 'Operation cancelled', cancelled: true };
+
+const filterOf = (call: unknown[]) =>
+  new URL(call[0] as string, ORG).searchParams.get('filter') ?? '';
+
+/** The hook over a fake transport; `props` may change on rerender. */
+function render(makeApiRequest: Mock, props: Partial<UseEntityActivityOptions> = {}) {
+  const { readActivity } = createActivityOperations(makeFakeCore({ makeApiRequest }));
+  return renderHook(
+    (overrides: Partial<UseEntityActivityOptions>) =>
+      useEntityActivity({
+        scope: SCOPE,
+        range: RANGE,
+        viewpoint: 'user',
+        readActivity,
+        ready: true,
+        origin: ORG,
+        now: NOW,
+        ...props,
+        ...overrides,
+      }),
+    {
+      initialProps: {},
+    },
+  );
+}
+
+const settled = (result: { current: ReturnType<typeof useEntityActivity> }) =>
+  waitFor(() => {
+    const { state } = result.current;
+    expect(state.kind === 'ready' ? state.reading : state.kind).toBeNull();
+  });
+
+afterEach(() => resetSystemLogCapabilities());
+
+describe('useEntityActivity: the refusal ladder', () => {
+  it('reads refined, and an answer with no background checks teaches "accepted"', async () => {
+    const get = vi.fn().mockResolvedValue(ok(browserSignIn('2026-12-03T15:42:00.000Z')));
+    const { result } = render(get);
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(filterOf(get.mock.calls[0])).toContain(`${URI} ne`);
+    expect(getSystemLogCapabilities(ORG).requestUri).toBe('accepted');
+    expect(result.current.state).toMatchObject({ leftOut: 'background' });
+  });
+
+  it('tells a refused clause from a refused filter, and learns only from an answer', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(unparsed)
+      .mockResolvedValueOnce(ok(browserSignIn('2026-12-03T15:42:00.000Z')));
+    const { result } = render(get);
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(filterOf(get.mock.calls[1])).not.toContain(URI);
+    expect(getSystemLogCapabilities(ORG).requestUri).toBe('rejected');
+    expect(result.current.state).toMatchObject({ leftOut: null });
+  });
+
+  it('reads plain when the refined filter is refused without the clause too, and learns nothing', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(unparsed)
+      .mockResolvedValueOnce(unparsed)
+      .mockResolvedValueOnce(ok([]));
+    const { result } = render(get);
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(filterOf(get.mock.calls[2])).toBe(activityFilter(SCOPE));
+    expect(getSystemLogCapabilities(ORG).requestUri).toBe('unknown');
+  });
+
+  it('learns nothing from an empty answer or a custom authorization server', async () => {
+    const custom = passportCheck('2026-12-03T15:55:00.000Z').map((event) => ({
+      ...event,
+      debugContext: { debugData: { requestUri: '/oauth2/ausFAKE1/v1/token' } },
+    }));
+    const empty = render(vi.fn().mockResolvedValue(ok([])));
+    await settled(empty.result);
+    expect(getSystemLogCapabilities(ORG).requestUri).toBe('unknown');
+    const { result } = render(vi.fn().mockResolvedValue(ok(custom)));
+    await settled(result);
+    expect(getSystemLogCapabilities(ORG).requestUri).toBe('accepted');
+    expect(result.current.state).toMatchObject({ leftOut: 'background' });
+  });
+
+  it('notices an org that answers 200 but ignores the clause', async () => {
+    const get = vi.fn().mockResolvedValue(ok(passportCheck('2026-12-03T15:55:00.000Z')));
+    const { result } = render(get);
+    await settled(result);
+    expect(getSystemLogCapabilities(ORG).requestUri).toBe('ignored');
+    expect(result.current.state).toMatchObject({ leftOut: null });
+  });
+
+  it('stops sending the clause once the org refused it', async () => {
+    learnRequestUri(ORG, 'rejected');
+    const get = vi.fn().mockResolvedValue(ok([]));
+    const { result } = render(get);
+    await settled(result);
+    expect(filterOf(get.mock.calls[0])).not.toContain(URI);
+  });
+
+  it('holds a refusal of the role as forbidden, without a second read', async () => {
+    const get = vi.fn().mockResolvedValue({ success: false, status: 403, error: 'Forbidden' });
+    const { result } = render(get);
+    await waitFor(() => expect(result.current.state.kind).toBe('forbidden'));
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads nothing while the pane is not ready', () => {
+    const get = vi.fn();
+    render(get, { ready: false });
+    expect(get).not.toHaveBeenCalled();
+  });
+});
+
+describe('useEntityActivity: the opening walk', () => {
+  const signIn = (at: string) => browserSignIn(at);
+
+  it('reads at most 3 pages, then stops with the rest unread', async () => {
+    const get = vi
+      .fn()
+      .mockImplementation(async () => ok(signIn('2026-12-03T10:00:00.000Z'), true));
+    const { result } = render(get);
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(result.current.state).toMatchObject({ kind: 'ready', stopped: 'cap' });
+    const { state } = result.current;
+    expect(state.kind === 'ready' && state.next).not.toBeNull();
+  });
+
+  it('stops as soon as the window is covered', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(ok(signIn('2026-12-03T10:00:00.000Z'), true))
+      .mockResolvedValueOnce(ok(signIn('2026-12-01T10:00:00.000Z')));
+    const { result } = render(get);
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toMatchObject({
+      kind: 'ready',
+      next: null,
+      stopped: null,
+      readFrom: '2026-11-26T16:00:00.000Z',
+    });
+  });
+
+  it('keeps what was read when stopped from the activity bar, typed as a stop', async () => {
+    const first = signIn('2026-12-03T10:00:00.000Z');
+    const get = vi.fn().mockResolvedValueOnce(ok(first, true)).mockResolvedValueOnce(stopped);
+    const { result } = render(get);
+    await settled(result);
+    const { state } = result.current;
+    expect(state).toMatchObject({ kind: 'ready', stopped: 'cancelled' });
+    expect(state.kind === 'ready' && state.items.length).toBeGreaterThan(0);
+    expect(state.kind === 'ready' && state.readFrom).toBe(first[first.length - 1].published);
+  });
+
+  it('says so when stopped before a page landed', async () => {
+    const { result } = render(vi.fn().mockResolvedValue(stopped));
+    await waitFor(() => expect(result.current.state.kind).toBe('stopped'));
+  });
+
+  it('pauses off screen between pages, and goes on when back', async () => {
+    let resolveFirst: (value: unknown) => void = () => {};
+    const get = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockImplementation(async () => ok(signIn('2026-12-02T10:00:00.000Z'), true));
+    const { result, rerender } = render(get);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    rerender({ ready: false });
+    await act(async () => resolveFirst(ok(signIn('2026-12-03T10:00:00.000Z'), true)));
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(result.current.state).toMatchObject({ kind: 'ready', reading: { pages: 1 } });
+
+    rerender({ ready: true });
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(result.current.state).toMatchObject({ stopped: 'cap' });
+  });
+
+  it('reads 3 more pages on request, from where the last read stopped', async () => {
+    const get = vi
+      .fn()
+      .mockImplementation(async () => ok(signIn('2026-12-03T10:00:00.000Z'), true));
+    const { result } = render(get);
+    await settled(result);
+    const cursor = result.current.state.kind === 'ready' ? result.current.state.next : null;
+    act(() => result.current.readMore());
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(6);
+    expect(get.mock.calls[3][0]).toBe(cursor);
+  });
+});
+
+describe('useEntityActivity: the category', () => {
+  const SCOPE_ABOUT = { by: 'user-about', id: '00uFAKEalex' } as const;
+  const mixed = () => [
+    fakeEvent({ published: '2026-12-03T10:00:00.000Z', eventType: 'user.account.lock' }),
+    fakeEvent({ published: '2026-12-03T09:00:00.000Z', eventType: 'group.user_membership.add' }),
+  ];
+
+  it('reads again with the kind in the filter when the category changes', async () => {
+    const get = vi.fn().mockImplementation(async () => ok(mixed()));
+    const { result, rerender } = render(get, { scope: SCOPE_ABOUT });
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(1);
+
+    rerender({ category: 'account' });
+    await settled(result);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(filterOf(get.mock.calls[1])).toContain(kindClause('account') ?? 'missing');
+    expect(result.current.state).toMatchObject({ category: { kind: 'account', at: 'okta' } });
+  });
+
+  it('picks the kind out of the read when Okta refuses it, and says so', async () => {
+    const get = vi
+      .fn()
+      .mockImplementation(async (url: string) =>
+        filterOf([url]).includes('user.account.') && filterOf([url]).includes(') and (')
+          ? unparsed
+          : ok(mixed()),
+      );
+    const { result } = render(get, { scope: SCOPE_ABOUT, category: 'account' });
+    await settled(result);
+    expect(filterOf(get.mock.calls[get.mock.calls.length - 1])).toBe(activityFilter(SCOPE_ABOUT));
+    const { state } = result.current;
+    expect(state).toMatchObject({ category: { kind: 'account', at: 'panel', reason: 'refused' } });
+    expect(state.kind === 'ready' && state.items.map((item) => item.kind)).toEqual(['account']);
+  });
+
+  it('picks out a kind with no filter of its own, and says why', async () => {
+    const get = vi.fn().mockImplementation(async () => ok(mixed()));
+    const { result } = render(get, { scope: SCOPE_ABOUT, category: 'other' });
+    await settled(result);
+    expect(filterOf(get.mock.calls[0])).toBe(activityFilter(SCOPE_ABOUT));
+    expect(result.current.state).toMatchObject({
+      category: { kind: 'other', at: 'panel', reason: 'no-clause' },
+      items: [],
+    });
+  });
+});

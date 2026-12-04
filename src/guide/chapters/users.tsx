@@ -14,7 +14,8 @@
  * so they stand straight on the page here too.
  *
  * Both frames are poke-able. The search field is the panel's own controlled
- * input over a local filter of the demo org, so typing narrows the list and the
+ * input, in the panel's own strip (`UsersListActionBar`), over a local filter of
+ * the demo org, so typing narrows the list and the
  * count line answers for the page it is on, cap and all. The Groups pane's
  * disclosure is state in this file, so a reader opens a row the way they would
  * in the panel.
@@ -33,6 +34,7 @@ import { Marker } from '../shell/Callout';
 import Assemble from '../show/Assemble';
 import { useTyped } from '../show/useTyped';
 import UserSearchBar from '../../sidepanel/components/users/UserSearchBar';
+import UsersListActionBar from '../../sidepanel/components/users/UsersListActionBar';
 import UserSearchResults from '../../sidepanel/components/users/UserSearchResults';
 import GroupMembershipRow from '../../sidepanel/components/users/GroupMembershipRow';
 import { EmptyState } from '../../sidepanel/components/shared';
@@ -122,6 +124,39 @@ const memberships = [byRule, byHand, twoCandidates, byApp];
 
 const noop = () => {};
 
+/** Props for {@link SearchStrip}. */
+interface SearchStripProps {
+  /** The text in the field. */
+  query: string;
+  /** Called with the new text on every keystroke. */
+  onChange: (query: string) => void;
+  /** Empties the field. */
+  onClear: () => void;
+}
+
+/**
+ * The search rung's strip as the panel draws it: the field in the band's sub-row
+ * and, above it, the one verb, which opens the report of who was refused or
+ * locked out today. That page reads the System Log, which the guide never does,
+ * so here the verb goes nowhere. Not docked: the guide's page has no header to
+ * dock under.
+ */
+const SearchStrip: React.FC<SearchStripProps> = ({ query, onChange, onClear }) => (
+  <UsersListActionBar
+    sticky={false}
+    onOpenReport={noop}
+    search={
+      <UserSearchBar
+        searchQuery={query}
+        onSearchChange={onChange}
+        onClear={onClear}
+        isSearching={false}
+        showClearButton={query.length > 0}
+      />
+    }
+  />
+);
+
 /* ------------------------------------------------------------------------ */
 /* The show                                                                  */
 /* ------------------------------------------------------------------------ */
@@ -145,13 +180,7 @@ const SearchPose: React.FC<{ beat: number }> = ({ beat }) => {
   const query = useTyped(TYPED_QUERY, beat >= 1);
   return (
     <div className="space-y-(--sp-rung)">
-      <UserSearchBar
-        searchQuery={query}
-        onSearchChange={noop}
-        onClear={noop}
-        isSearching={false}
-        showClearButton={query.length > 0}
-      />
+      <SearchStrip query={query} onChange={noop} onClear={noop} />
       {beat >= 2 ? (
         <UserSearchResults
           results={showHits}
@@ -230,13 +259,7 @@ const SearchScene: React.FC = () => {
   return (
     <div className="space-y-(--sp-rung)">
       <Marker n={1}>
-        <UserSearchBar
-          searchQuery={query}
-          onSearchChange={setQuery}
-          onClear={() => setQuery('')}
-          isSearching={false}
-          showClearButton={query.length > 0}
-        />
+        <SearchStrip query={query} onChange={setQuery} onClear={() => setQuery('')} />
       </Marker>
       {page.rows.length > 0 ? (
         <Marker n={2} align="top">
@@ -292,7 +315,7 @@ const UsersChapter: React.FC = () => (
       intro={`Most questions about access start with a person. The Users tab takes you from a name to every group they are in, and for each one, what put them there. Type any part of a name, a login or an email: the field below searches a demo org of ${demoUsers.length} people.`}
       legend={[
         {
-          text: 'The field. The list narrows on every keystroke, and the clear button empties it and puts the starting screen back.',
+          text: 'The strip. The list narrows on every keystroke in the field, and the clear button empties it and puts the starting screen back. View refusals and lockouts, above the field, opens a page of who was refused at sign-in or MFA, or locked out, across the org today.',
         },
         {
           text: 'One page of matches. The line above the rows counts what is on screen and says when Okta held the rest back, so a page is never passed off as a total. Each row carries the account status, so a deprovisioned person never reads as an active one.',

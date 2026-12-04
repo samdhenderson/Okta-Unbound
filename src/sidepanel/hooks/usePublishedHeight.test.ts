@@ -123,3 +123,84 @@ describe('usePublishedHeight', () => {
     expect(document.documentElement.style.getPropertyValue('--rail-h')).toBe('');
   });
 });
+
+describe('usePublishedHeight, shared', () => {
+  /** A band in a scope whose box can come and go, as a rung is shown and hidden. */
+  const makeBand = (height: number) => {
+    const state = { height, shown: true };
+    const node = document.createElement('div');
+    node.getBoundingClientRect = () => ({ height: state.shown ? state.height : 0 }) as DOMRect;
+    node.getClientRects = () => (state.shown ? [{}] : []) as unknown as DOMRectList;
+    return { node, state };
+  };
+
+  const setup = () => {
+    const scope = document.createElement('div');
+    scope.setAttribute('data-header-scope', '');
+    const list = makeBand(120);
+    const detail = makeBand(56);
+    scope.append(list.node, detail.node);
+    document.body.appendChild(scope);
+    const publish = (node: HTMLElement) =>
+      renderHook(() =>
+        usePublishedHeight({ current: node }, '--strip-h', {
+          scopeSelector: '[data-header-scope]',
+          shared: true,
+        }),
+      );
+    return { scope, list, detail, publish };
+  };
+
+  it('lets a hidden band say nothing, so it cannot overwrite the one on screen', () => {
+    const { scope, list, detail, publish } = setup();
+    list.state.shown = false;
+    publish(detail.node);
+    publish(list.node);
+    callbacks.forEach((cb) => cb());
+
+    expect(scope.style.getPropertyValue('--strip-h')).toBe('56px');
+  });
+
+  it('hands the variable over when the rungs swap, in either order', () => {
+    const { scope, list, detail, publish } = setup();
+    detail.state.shown = false;
+    publish(list.node);
+    publish(detail.node);
+    expect(scope.style.getPropertyValue('--strip-h')).toBe('120px');
+
+    // Push the detail rung: the list's strip loses its box, the detail's gains one.
+    list.state.shown = false;
+    detail.state.shown = true;
+    callbacks.forEach((cb) => cb());
+    expect(scope.style.getPropertyValue('--strip-h')).toBe('56px');
+
+    // And back: the observers fire in the same order, the detail's now leaving.
+    list.state.shown = true;
+    detail.state.shown = false;
+    callbacks.forEach((cb) => cb());
+    expect(scope.style.getPropertyValue('--strip-h')).toBe('120px');
+  });
+
+  it('withdraws the variable when the band on screen leaves for a rung with no strip', () => {
+    const { scope, list, detail, publish } = setup();
+    list.state.shown = false;
+    publish(list.node);
+    publish(detail.node);
+
+    detail.state.shown = false;
+    callbacks.forEach((cb) => cb());
+
+    expect(scope.style.getPropertyValue('--strip-h')).toBe('');
+  });
+
+  it('leaves the variable alone when a band that does not hold it unmounts', () => {
+    const { scope, list, detail, publish } = setup();
+    list.state.shown = false;
+    const hidden = publish(list.node);
+    publish(detail.node);
+
+    hidden.unmount();
+
+    expect(scope.style.getPropertyValue('--strip-h')).toBe('56px');
+  });
+});

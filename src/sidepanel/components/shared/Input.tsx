@@ -77,7 +77,7 @@ interface InputProps {
   combobox?: InputComboboxProps;
   placeholder?: string;
   /** Native input type. Defaults to `text`. */
-  type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'date';
+  type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'date' | 'datetime-local';
   disabled?: boolean;
   /** Error message; when set, applies danger styling and hides `hint`. */
   error?: string;

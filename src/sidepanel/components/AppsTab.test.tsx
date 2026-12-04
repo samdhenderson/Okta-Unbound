@@ -18,13 +18,14 @@ import userEvent from '@testing-library/user-event';
 import AppsTab from './AppsTab';
 import { selectionStore } from '../selection/selectionStore';
 import type { OktaAppListItem } from '../../shared/schemas/okta';
+import { readActivityOf } from './entityActivity/entityActivity.fixtures';
 
 const api = vi.hoisted(() => ({
   getAppAssignmentCounts: vi.fn(),
   listAppGroupAssignments: vi.fn(),
   getAppSigningKeys: vi.fn(),
   countAppAssignmentScopes: vi.fn(),
-  getAppActivityPage: vi.fn(),
+  readActivity: vi.fn(),
   prepareAssignmentScan: vi.fn(),
   scanAssignmentProfiles: vi.fn(),
   isLoading: false,
@@ -165,10 +166,7 @@ beforeEach(() => {
     outcome: 'read',
     value: { people: 0, individual: 0 },
   });
-  api.getAppActivityPage.mockResolvedValue({
-    outcome: 'read',
-    value: { events: [], next: null, since: '2026-08-06T12:00:00.000Z' },
-  });
+  api.readActivity.mockImplementation(readActivityOf([]));
   // The background's default: a walk that succeeds and fills the store.
   sendMessage.mockImplementation(async (msg: { action?: string; origin?: string }) => {
     if (msg?.action !== 'syncSnapshot') return undefined;
@@ -509,11 +507,11 @@ describe("AppsTab's detail rung", () => {
       <AppsTab targetTabId={1} oktaOrigin={ORIGIN} selectedAppId="0oaFAKE0002" isActive={false} />,
     );
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Activity' }));
-    // Hidden: the Activity pane's first page is owed, not read.
-    expect(api.getAppActivityPage).not.toHaveBeenCalled();
+    // Hidden: the Activity pane's opening read is owed, not started.
+    expect(api.readActivity).not.toHaveBeenCalled();
 
     rerender(<AppsTab targetTabId={1} oktaOrigin={ORIGIN} selectedAppId="0oaFAKE0002" isActive />);
-    await waitFor(() => expect(api.getAppActivityPage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.readActivity).toHaveBeenCalledTimes(1));
   });
 
   it("lands a deep link on its destination's pane, and again when the open app is linked anew", async () => {

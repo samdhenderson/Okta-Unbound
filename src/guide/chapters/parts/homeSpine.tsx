@@ -29,6 +29,7 @@ import { DEMO_ORIGIN } from '../../../sidepanel/demo/org';
 const CAPS: TaskCapabilities = {
   canNavigateTo: () => true,
   canDraftRule: () => true,
+  canOpenUsersReport: () => true,
 };
 
 /**

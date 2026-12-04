@@ -51,3 +51,31 @@ export const MFA_ENROLLMENT_PAINT: Readonly<Record<string, string>> = {
   single: 'var(--color-neutral-300)',
   multiple: 'var(--color-primary)',
 };
+
+/**
+ * The Activity timeline's lanes, by who acted, and its failure rail. Each lane
+ * is labelled on the chart, so colour never carries the meaning alone.
+ */
+export const ACTIVITY_LANE_PAINT: Readonly<
+  Record<'people' | 'automation' | 'okta' | 'other' | 'failure', string>
+> = {
+  people: 'var(--color-primary)',
+  automation: 'var(--color-accent)',
+  okta: 'var(--color-neutral-400)',
+  other: 'var(--color-neutral-300)',
+  failure: 'var(--color-danger)',
+};
+
+/**
+ * The Activity instrument's mark tones. Each mark is named in the instrument's
+ * table and readout, so the colour only repeats what the words say.
+ */
+export const INSTRUMENT_TONE_PAINT: Readonly<
+  Record<'primary' | 'warning' | 'danger' | 'accent' | 'neutral', string>
+> = {
+  primary: 'var(--color-primary)',
+  warning: 'var(--color-warning)',
+  danger: 'var(--color-danger)',
+  accent: 'var(--color-accent)',
+  neutral: 'var(--color-neutral-400)',
+};

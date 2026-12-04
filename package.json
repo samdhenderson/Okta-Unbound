@@ -1,6 +1,6 @@
 {
   "name": "okta-unbound",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Advanced Okta group and user management extension for administrators",
   "type": "module",
   "types": "src/sidepanel/components/shared/index.ts",
@@ -29,6 +29,7 @@
     "docs": "typedoc && node .storybook/scripts/bundle-internals.mjs",
     "docs:clean": "rm -rf .storybook/generated",
     "shoot": "node .storybook/scripts/shoot-stories.mjs",
+    "check:dock": "node .storybook/scripts/check-dock.mjs",
     "capture": "node .storybook/scripts/capture/capture.mjs",
     "probe": "node .storybook/scripts/capture/probe.mjs",
     "capture:check": "node .storybook/scripts/capture/check.mjs",

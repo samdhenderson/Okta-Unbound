@@ -254,9 +254,10 @@ export interface ListRowProps {
   /**
    * Click handler on the header region alone, for an expandable row whose header
    * toggles it. Separate from {@link ListRowProps.onClick}, which covers the whole
-   * card and would also fire on clicks inside the expanded body.
+   * card and would also fire on clicks inside the expanded body. It receives the
+   * click, so a header holding its own links and buttons can let those act alone.
    */
-  onHeaderClick?: () => void;
+  onHeaderClick?: (event: React.MouseEvent<HTMLElement>) => void;
   /**
    * Activation handler. Supplying it makes the row interactive — it gains a
    * pointer cursor and a focus ring — so pass an interactive `as` with it.
@@ -315,6 +316,13 @@ export interface ListRowProps {
   ariaExpanded?: boolean;
   /** `aria-controls`: the `id` of what the row opens, while it is open. */
   ariaControls?: string;
+  /**
+   * `aria-current="true"`: the row is the one another view points at (the
+   * event an Activity picture has selected). Pair it with
+   * `state="highlighted"` for the paint; the attribute is what a screen reader
+   * and a test read.
+   */
+  ariaCurrent?: boolean;
   /** `aria-haspopup`: the kind of panel the row opens. */
   ariaHasPopup?: 'dialog' | 'listbox' | 'menu';
   /** Tooltip text. */
@@ -415,6 +423,7 @@ const ListRow: React.FC<ListRowProps> = ({
   ariaPressed,
   ariaExpanded,
   ariaControls,
+  ariaCurrent,
   ariaHasPopup,
   title,
   describedBy,
@@ -539,6 +548,7 @@ const ListRow: React.FC<ListRowProps> = ({
     'aria-pressed': ariaPressed,
     'aria-expanded': ariaExpanded,
     'aria-controls': ariaControls,
+    'aria-current': ariaCurrent ? ('true' as const) : undefined,
     'aria-haspopup': ariaHasPopup,
     'aria-describedby': describedBy,
     'data-testid': testId,

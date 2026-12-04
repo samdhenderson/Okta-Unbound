@@ -1150,6 +1150,9 @@ export function extractAppSigningKid(app: unknown): string | undefined {
   return parsed.success ? parsed.data.signing.kid : undefined;
 }
 
+/** A System Log string field that may be absent or malformed: degrades to `undefined`. */
+const optionalLogString = z.string().nullish().catch(undefined);
+
 /** One entity named in a System Log event's `actor` or `target`. */
 const systemLogEntitySchema = z
   .object({
@@ -1168,6 +1171,14 @@ const systemLogEntitySchema = z
  * `undefined`, so one odd field degrades a sentence rather than dropping the
  * event. `target` is an **array**: a membership change names the user and the
  * app, and readers select by `type`, never by position.
+ *
+ * The typed subsets of `client`, `transaction`, `authenticationContext`,
+ * `securityContext` and `debugContext` are the fields the Activity panes read
+ * (attribution evidence, sign-in facts, pivots). `debugContext.debugData` is not
+ * a stable Okta contract, so a reader treats its absence as "not proven", never
+ * as a fact; its values arrive as strings (`behaviors` and `risk` as `{k=v, …}`
+ * text), and `activity/digest/eventFacts.ts` is the one place that reads them.
+ * Every object keeps `passthrough` so the raw-event view shows all.
  */
 export const systemLogEventSchema = z
   .object({
@@ -1175,13 +1186,97 @@ export const systemLogEventSchema = z
     published: z.string(),
     eventType: z.string(),
     displayMessage: z.string().nullish().catch(undefined),
+    severity: optionalLogString,
     outcome: z
-      .object({ result: z.string().nullish().catch(undefined) })
+      .object({ result: optionalLogString, reason: optionalLogString })
       .passthrough()
       .nullish()
       .catch(undefined),
     actor: systemLogEntitySchema.nullish().catch(undefined),
     target: z.array(systemLogEntitySchema).nullish().catch(undefined),
+    client: z
+      .object({
+        ipAddress: optionalLogString,
+        zone: optionalLogString,
+        device: optionalLogString,
+        userAgent: z
+          .object({
+            rawUserAgent: optionalLogString,
+            os: optionalLogString,
+            browser: optionalLogString,
+          })
+          .passthrough()
+          .nullish()
+          .catch(undefined),
+        geographicalContext: z
+          .object({
+            city: optionalLogString,
+            state: optionalLogString,
+            country: optionalLogString,
+          })
+          .passthrough()
+          .nullish()
+          .catch(undefined),
+      })
+      .passthrough()
+      .nullish()
+      .catch(undefined),
+    transaction: z
+      .object({
+        id: optionalLogString,
+        type: optionalLogString,
+        detail: z
+          .object({ requestApiTokenId: optionalLogString })
+          .passthrough()
+          .nullish()
+          .catch(undefined),
+      })
+      .passthrough()
+      .nullish()
+      .catch(undefined),
+    authenticationContext: z
+      .object({
+        externalSessionId: optionalLogString,
+        rootSessionId: optionalLogString,
+        authenticationProvider: optionalLogString,
+        credentialProvider: optionalLogString,
+        credentialType: optionalLogString,
+        interface: optionalLogString,
+      })
+      .passthrough()
+      .nullish()
+      .catch(undefined),
+    securityContext: z
+      .object({
+        asOrg: optionalLogString,
+        isp: optionalLogString,
+        isProxy: z.boolean().nullish().catch(undefined),
+      })
+      .passthrough()
+      .nullish()
+      .catch(undefined),
+    debugContext: z
+      .object({
+        debugData: z
+          .object({
+            triggeredByGroupRuleId: optionalLogString,
+            requestUri: optionalLogString,
+            requestId: optionalLogString,
+            behaviors: optionalLogString,
+            risk: optionalLogString,
+            threatSuspected: optionalLogString,
+            changedAttributes: optionalLogString,
+            privilegeGranted: optionalLogString,
+            grantType: optionalLogString,
+            factor: optionalLogString,
+          })
+          .passthrough()
+          .nullish()
+          .catch(undefined),
+      })
+      .passthrough()
+      .nullish()
+      .catch(undefined),
   })
   .passthrough();
 

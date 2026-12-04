@@ -31,8 +31,10 @@
  * cache key and the object Okta returns after a save has nowhere else to land.
  *
  * It also owns the tab's {@link sidepanel/hooks/useViewStack.useViewStack}
- * stack, whose one pushed view is the user comparison, so `isCompareOpen` is
- * derived from the stack and a cross-tab deep link resets it before loading.
+ * stack — a user's detail, their comparison, or an org-wide report — so
+ * `isDetailOpen`/`isCompareOpen` are derived from the stack and a cross-tab deep
+ * link resets it before loading. Opening a report is
+ * {@link sidepanel/hooks/useUsersReportRung.useUsersReportRung}'s business.
  */
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -51,7 +53,7 @@ import { useDetectedUser } from './useDetectedUser';
 import { useUserLifecycleActions } from './useUserLifecycleActions';
 import { useAddToGroup } from './useAddToGroup';
 import { useViewStack, type ViewStack } from './useViewStack';
-import type { UserDestination } from '../contexts/NavigationContext';
+import type { UserDestination, UsersReport } from '../contexts/NavigationContext';
 import { useUserDetailPanes, type UseUserDetailPanesReturn } from './useUserDetailPanes';
 import { useUserQualification, type UseUserQualificationReturn } from './useUserQualification';
 import { useUsersTabProfileEdit, type UserProfileEditing } from './useUsersTabProfileEdit';
@@ -90,7 +92,8 @@ export interface UseUsersTabStateOptions {
 
 /**
  * One pushed view of the Users tab's stack: a user's **detail** page, then a
- * **comparison** anchored on that user.
+ * **comparison** anchored on that user — or an org-wide **report**, pushed from
+ * the search rung, which is about people but no one person.
  */
 export type UsersViewEntry =
   | {
@@ -106,7 +109,30 @@ export type UsersViewEntry =
       userId: string;
       /** That user's display name at push time, for the breadcrumb/subtitle. */
       userName: string;
+    }
+  | {
+      kind: 'report';
+      /** Which org-wide report the rung holds. */
+      report: UsersReport;
     };
+
+/**
+ * What each org-wide report's rung is called: its crumb label and the header's
+ * title, and the header's one-line blurb. Kept beside the stack, as
+ * `useRulesTabNav` keeps its crumb labels, so the trail and the header read one
+ * table and never disagree about what a report is called.
+ */
+export const USERS_REPORTS: Record<UsersReport, { title: string; blurb: string }> = {
+  'sign-in-trouble': {
+    title: 'Refused or locked out today',
+    blurb:
+      'Across the org: people refused at sign-in or MFA, or locked out, and what two or more of them share',
+  },
+};
+
+/** The user a pushed rung is about, or `null` for a report rung (and the root). */
+export const rungUserId = (entry: UsersViewEntry | undefined): string | null =>
+  entry && entry.kind !== 'report' ? entry.userId : null;
 
 /** Return shape of {@link useUsersTabState}. */
 export interface UseUsersTabStateReturn {
@@ -163,7 +189,10 @@ export interface UseUsersTabStateReturn {
   selectUser: (user: OktaUser) => Promise<void>;
   /** Clears the search, selection, memberships and both banners. */
   clearSearch: () => void;
-  /** The tab's sub-navigation stack: search → a user's detail → their comparison. */
+  /**
+   * The tab's sub-navigation stack: search → a user's detail → their comparison,
+   * or search → an org-wide report.
+   */
   nav: ViewStack<UsersViewEntry>;
   /** Whether a user's detail page is the view on screen. */
   isDetailOpen: boolean;
@@ -237,13 +266,23 @@ export interface UseUsersTabStateReturn {
 
 /**
  * Breadcrumb label per rung: the detail rung is named for its user, so the trail
- * reads `Users › Jane Doe › Compare users` rather than repeating the tab name.
+ * reads `Users › Jane Doe › Compare users` rather than repeating the tab name; a
+ * report rung is named for its report.
  */
-const viewCrumbLabel = (entry: UsersViewEntry): string =>
-  entry.kind === 'compare' ? 'Compare users' : entry.userName;
+const viewCrumbLabel = (entry: UsersViewEntry): string => {
+  switch (entry.kind) {
+    case 'detail':
+      return entry.userName;
+    case 'compare':
+      return 'Compare users';
+    case 'report':
+      return USERS_REPORTS[entry.report].title;
+  }
+};
 
 /** Stable breadcrumb key: the same user can appear on both rungs at once. */
-const viewCrumbKey = (entry: UsersViewEntry): string => `${entry.kind}-${entry.userId}`;
+const viewCrumbKey = (entry: UsersViewEntry): string =>
+  entry.kind === 'report' ? `report-${entry.report}` : `${entry.kind}-${entry.userId}`;
 
 /** Hook owning all Users-tab state and the wiring between its feature hooks. */
 export function useUsersTabState({
@@ -468,19 +507,19 @@ export function useUsersTabState({
   // (`useViewStack`'s `restore`): a rung for Ada can come back while Grace is the
   // loaded user. The rung names its user, so load that one — once per arrival, and
   // without pushing a second rung, since the restored one is already there.
-  const rungUserId = nav.currentEntry?.userId ?? null;
-  const rungUserMismatch = rungUserId !== null && rungUserId !== selectedUser?.id;
+  const rungUser = rungUserId(nav.currentEntry);
+  const rungUserMismatch = rungUser !== null && rungUser !== selectedUser?.id;
   const restoredUserRef = useRef<string | null>(null);
   useEffect(() => {
     if (!rungUserMismatch) {
       restoredUserRef.current = null;
       return;
     }
-    if (!isActive || rungUserId === null || restoredUserRef.current === rungUserId) return;
-    restoredUserRef.current = rungUserId;
-    detailUserIdRef.current = rungUserId;
-    void loadUserById(rungUserId);
-  }, [rungUserMismatch, rungUserId, isActive, loadUserById]);
+    if (!isActive || rungUser === null || restoredUserRef.current === rungUser) return;
+    restoredUserRef.current = rungUser;
+    detailUserIdRef.current = rungUser;
+    void loadUserById(rungUser);
+  }, [rungUserMismatch, rungUser, isActive, loadUserById]);
 
   // Clearing the selected user unmounts the comparison's host, so the stack is
   // popped too rather than leaving a pushed view with nothing behind it.

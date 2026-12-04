@@ -40,6 +40,7 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 | [Pin](#pin)                                                        | Home                     | Needs refinement | Pins without a tab                           |
 | [Tasks by kind](#tasks-by-kind)                                    | Home                     | Needs refinement | Entry points for one-press-short rows        |
 | [Use the Okta tab's page on Home](#use-the-okta-tabs-page-on-home) | Home                     | Needs refinement | App pages; "Unknown" names                   |
+| [A person's activity](#a-persons-activity)                         | Users                    | Needs refinement | Real-org check of the pictures               |
 | [A person's apps](#a-persons-apps)                                 | Users                    | Shipped          | None                                         |
 | [Add a person to a group](#add-a-person-to-a-group)                | Users                    | Shipped          | None                                         |
 | [Check a rule against a person](#check-a-rule-against-a-person)    | Users                    | Shipped          | None                                         |
@@ -53,6 +54,7 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 | [Group membership sources](#group-membership-sources)              | Users                    | Shipped          | None                                         |
 | [Preview a profile change](#preview-a-profile-change)              | Users                    | Shipped          | None                                         |
 | [Set a password](#set-a-password)                                  | Users                    | Shipped          | None                                         |
+| [Refused or locked out today](#refused-or-locked-out-today)        | Users                    | Needs refinement | Real-org volume check; narrow to a group     |
 | [Suspend and unsuspend](#suspend-and-unsuspend)                    | Users                    | Shipped          | None                                         |
 | [Act on ticked members](#act-on-ticked-members)                    | Groups                   | Shipped          | None                                         |
 | [Add members from a pasted list](#add-members-from-a-pasted-list)  | Groups                   | Shipped          | None                                         |
@@ -61,6 +63,7 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 | [Copy the member list](#copy-the-member-list)                      | Groups                   | Shipped          | None                                         |
 | [Dormant members](#dormant-members)                                | Groups                   | Shipped          | None                                         |
 | [Find a group](#find-a-group)                                      | Groups                   | Shipped          | None                                         |
+| [Group changes](#group-changes)                                    | Groups                   | Needs refinement | Real-org check of the pictures               |
 | [Group breakdown](#group-breakdown)                                | Groups                   | Shipped          | None                                         |
 | [Group members](#group-members)                                    | Groups                   | Shipped          | None                                         |
 | [Member sources](#member-sources)                                  | Groups                   | Shipped          | None                                         |
@@ -73,7 +76,7 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 | [Assignments a group could hold](#assignments-a-group-could-hold)  | Apps                     | Shipped          | None                                         |
 | [Find an app](#find-an-app)                                        | Apps                     | Shipped          | None                                         |
 | [Follow the Okta tab to an app](#follow-the-okta-tab-to-an-app)    | Apps                     | Half-finished    | App page detection                           |
-| [Who changed an app](#who-changed-an-app)                          | Apps                     | Shipped          | None                                         |
+| [Who changed an app](#who-changed-an-app)                          | Apps                     | Needs refinement | Real-org check of has vs uses                |
 | [Who gets an app](#who-gets-an-app)                                | Apps                     | Shipped          | None                                         |
 | [Build a group rule](#build-a-group-rule)                          | Rules                    | Needs refinement | Existing rule condition is draft only        |
 | [Change a rule's target groups](#change-a-rules-target-groups)     | Rules                    | Shipped          | None                                         |
@@ -189,6 +192,8 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 - 2026-12-02: Home's Ask card is retired and its code deleted. Compare two users opens a user page for Compare (with a user in use, a chooser for the second user opens Compare with both); Gain insight into group makeup opens the group's Insights pane. Rows with no destination outside Ask are gone: Check app access (the user's Apps pane is View apps and their sources), Find users by attribute, Compare two users on an app (it never scoped to an app) and Draft a rule from a description (Build a group rule covers it). Earlier questions went with the card. The two outcomes no page answers yet are in `features-plan.md`.
 - 2026-12-03: Compare two users asks for both users in place — the row's chooser asks for the first, then, under the same row, for the second (never offering the first again) — and opens Compare with both. The chooser can now ask for two picks.
 - 2026-12-03: every row lands on the feature itself. Two-entity tasks ask for both in the row's chooser (Check group membership, Check a user against a rule, Check a user's membership, Check a rule against a user); page verbs open already under way (Edit groups, Preview impact, the Profiles scan); View app changes opens Activity; MFA coverage opens at the scan's confirm. A chooser note states what a press reads. No row says "Then press".
+- 2026-12-03: Users gains "Find who was refused or locked out today", ranked last with the other evidence row (View a user's activity). It lands on the report's one read, and is not listed while a person is in use on Users, where every row is about that person.
+- 2026-12-04: "Find who was refused or locked out today" lands on the report's own page on Users, no longer under the search results; the row's wording is unchanged.
 
 ### Use the Okta tab's page on Home
 
@@ -212,6 +217,33 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 - 2026-11-28: added; the group member count read moved from every group page to Use here.
 
 ## Users
+
+### A person's activity
+
+**Status:** Needs refinement
+**Where:** Users tab, user page, Activity pane
+
+**What it does**
+
+- See what was done to a person — groups, apps, status, account, factors — and who or what did it: a person, the person themself, a group rule, Okta Workflows, an API token, Okta, or this panel.
+- See their sign-ins, the apps they opened and when, and lockouts.
+- See everything they did, to anyone (Done by).
+- Select any mark or cluster on the picture to read its events in place; the list marks the row holding it, a row pointed at rings its mark, and opening a row selects it on the picture. Show in list, Show on picture and Only this day in the list move between the two on request.
+- Open everything by one actor, in one request, or in one session, over a preset or an exact window.
+- Opens on every event in the chosen range and kind, up to 3 pages (3,000 events), read as one walk drawn page by page and stoppable from the activity bar; past that, Read 3 more pages goes on from where it stopped. Choosing a kind reads again, asking Okta for that kind alone.
+- About opens on access rewind, with the latest group or app change selected: around it, the groups and apps the person had just before and just after, each marked against today, each one press from its page and tickable into the selection; withheld when today's list has not loaded, the changes do not reach back, or the two disagree. Before the latest change shows what a deactivated person had.
+- About's Latest group removals selects the newest run of group removals, every removed group marked Removed here, ready to select for Add to groups.
+- Sign-ins opens on devices and sign-ins on one clock: background clients as stretches of check-ins with where from, each day of check-ins read on request, and "two places within minutes" stated as a finding.
+- Done by opens on what the person changed, and lists the people, groups, apps, and rules, policies and settings it named, what the selected mark names first: each opens its page, and people, groups and apps tick into the selection. A group carries its member count from the org snapshot, and the apps it grants today, one read on request, each opening its page.
+
+**Code:** `src/sidepanel/components/users/UserActivityPane.tsx`, `src/sidepanel/components/entityActivity/EntityActivitySection.tsx`, `src/sidepanel/activity/actorAttribution.ts`
+**Changes**
+
+- 2026-12-03: added. Session-only: events are held in memory and discarded with the panel. Needs refinement until the Workflows chip is checked against a real Workflows event.
+- 2026-12-03: each view opens on a picture: access rewind (About), devices and sign-ins (Sign-ins), what it reached (Done by). Background check-ins are left out of the main read and read a day at a time. Needs refinement until the pictures are checked in a real org.
+- 2026-12-04: the picture selects a stop (a mark, or marks too close to tell apart) and reads it under the plot; picture and list follow each other. The timeline toggle is gone wherever a picture is drawn. About's lists are history lists: openable, tickable rows marked then and today. Done by, Sign-ins, a group's and an app's readouts are unchanged apart from following the selection.
+- 2026-12-04: Done by's readout became history lists (People, Groups, Apps, Rules, policies and settings), openable and tickable, with Named here for what the selected mark names.
+- 2026-12-04: opens on the range and kind the controls name, up to 3 pages, instead of one page; Read 3 more pages replaces Show older events and Read the rest of the window; a kind is asked of Okta. ADR 0032.
 
 ### A person's apps
 
@@ -409,6 +441,24 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 
 - 2026-11-27: register created.
 
+### Refused or locked out today
+
+**Status:** Needs refinement
+**Where:** Users tab, its own page: the search strip's **View refusals and lockouts**
+
+**What it does**
+
+- Find who was refused or locked out today, org-wide: people refused at sign-in or MFA, or locked out, counted as people per fifteen minutes.
+- State what two or more of them share: an address, a reason, a device, or a password changed in the hour before their first refusal — never a cause.
+- Open each person's Activity in one press.
+- Read on request, one page at a time back to midnight, each read's cost stated; held in memory only.
+
+**Code:** `src/sidepanel/components/entityActivity/trouble/SignInTroubleReport.tsx`, `src/sidepanel/components/users/UsersReportRung.tsx`, `src/sidepanel/hooks/useUsersReportRung.ts`, `src/sidepanel/activity/digest/trouble.ts`
+**Changes**
+
+- 2026-12-03: added, with Home's "Find who was refused or locked out today". Needs refinement until one day's volume is checked in a real org, and narrowing to a group's members is built.
+- 2026-12-04: moved from under the search results to a page of its own on the Users view stack, opened by the search strip's **View refusals and lockouts**; the search box moved into that strip, as on the other list tabs. Home's row lands on the page, one level under the search. What the report read is kept only while its page is open: going back to the search drops it.
+
 ### Suspend and unsuspend
 
 **Status:** Shipped
@@ -533,6 +583,27 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 **Changes**
 
 - 2026-11-27: register created.
+
+### Group changes
+
+**Status:** Needs refinement
+**Where:** Groups tab, group page, Activity pane
+
+**What it does**
+
+- See who joined or left a group, its app assignments and its own changes, and the person, rule, Okta Workflows flow or API token behind each.
+- A rule's run of adds folds into one row ("14 people added").
+- The same picture, filters and investigations as a person's activity.
+- Opens on who came in and who left, by what moved them (rules, people, imports and Okta). Under it, the day under the playhead lists one row per cause, a rule or a person opening its page, and who was added and removed three or more times lists one row per person, each opening their page and tickable into the selection.
+
+**Code:** `src/sidepanel/components/groups/detail/GroupDetailView.tsx`, `src/sidepanel/components/entityActivity/EntityActivitySection.tsx`
+**Changes**
+
+- 2026-12-03: added. Session-only. Needs refinement until the Workflows chip is checked against a real Workflows event.
+- 2026-12-03: opens on who came in, who left, and why, with people in and out more than once.
+- 2026-12-04: opens with the latest move selected; the picture and list follow each other, and the timeline toggle is gone.
+- 2026-12-04: the day's moves and the people in and out are history lists: a cause's rule or person and each person in and out open their page, and people tick into the selection.
+- 2026-12-04: opens on the range and kind the controls name, up to 3 pages; Read 3 more pages goes on; a kind is asked of Okta. ADR 0032.
 
 ### Group breakdown
 
@@ -732,18 +803,25 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 
 ### Who changed an app
 
-**Status:** Shipped
+**Status:** Needs refinement
 **Where:** Apps tab, app page, Activity pane
 
 **What it does**
 
-- See who changed an app's assignments or settings in the last 90 days.
+- See who or what changed an app's assignments, status or settings, within the System Log's 90 days.
+- The same picture, filters and investigations as a person's activity.
+- Opens on who has it and who uses it: one read of the window's sign-ins and a walk of who it is assigned to (1 request per 200 people), each on request and held in memory only, set against each other as history lists — assigned and not seen opening it (each with how it is assigned), opened while not assigned, refused — every person opening their page and tickable into the selection.
 
-**Code:** `src/sidepanel/components/apps/detail/AppActivityPane.tsx`, `src/sidepanel/components/apps/detail/useAppActivity.ts`
+**Code:** `src/sidepanel/components/apps/detail/AppDetailView.tsx`, `src/sidepanel/components/entityActivity/EntityActivityPane.tsx`
 **Changes**
 
 - 2026-11-27: register created.
 - 2026-12-03: a link can open an app on a named pane; Home's View app changes opens Activity.
+- 2026-12-03: moved onto the shared Activity engine: typed actor chips, timeline, pivots, ranges.
+- 2026-12-03: opens on who has it and who uses it. Needs refinement until checked in a real org.
+- 2026-12-04: opens with the latest refusal (once sign-ins are read), sign-in or change selected; the timeline toggle is gone.
+- 2026-12-04: has vs uses became history lists of people, openable and tickable; a not-seen row says whether the app is assigned to them directly or through a group.
+- 2026-12-04: opens on the range and kind the controls name, up to 3 pages; Read 3 more pages goes on; a kind is asked of Okta. ADR 0032.
 
 ### Who gets an app
 

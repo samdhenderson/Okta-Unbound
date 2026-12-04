@@ -19,6 +19,19 @@
  * beside the band; the geometry lives in `.dock-band` / `.dock-sentinel` in
  * `tailwind.css`. `sticky={false}` renders no sentinel and never docks.
  *
+ * Docked, the verbs travel onto the column's edge on the same timeline, by a
+ * distance `tailwind.css` derives from the measured bleed. The classes here only say
+ * which way each piece goes: `.dock-row` (leading items move toward the start),
+ * `.dock-trail` and `.dock-row-end` (**More** and the register move toward the end), and
+ * `.dock-reach` (the full-width sub-row widens). Every row's inline padding is
+ * `--dock-pad`, the variable the travel is computed from, so the two cannot drift.
+ *
+ * Sticky, the band publishes its measured height as `--strip-h` on its tab's
+ * `[data-header-scope]`, the way `PageHeader` publishes `--header-h`, so a row can be
+ * scrolled to land just below the docked strip: `var(--header-h, 0px) +
+ * var(--strip-h, 0px)`. A tab keeps every rung's strip mounted, so only the strip on
+ * screen holds it; on a rung with no strip it is unset and reads as `0px`.
+ *
  * Rows render in a fixed order: action row, {@link ActionBarProps.subRow},
  * {@link ActionBarProps.register}, then the disclosure tier. Both the action row
  * and the register overflow into that one tier behind the one **More** control.
@@ -37,6 +50,7 @@
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import Button, { type ButtonSize } from './Button';
 import { useActionOverflow } from './useActionOverflow';
+import { usePublishedHeight } from '../../hooks/usePublishedHeight';
 import ActionBarAction from './ActionBarAction';
 import { SelectionBarLayer, SelectionBarTier, type ActionSelectionBar } from './ActionBarSelection';
 import { priorityOf, type ActionDescriptor, type ActionPriority } from './actionBarTypes';
@@ -260,6 +274,11 @@ const ActionBar: React.FC<ActionBarProps> = ({
   // The bar's tier closes when the bar leaves, so it never reopens on a later tick.
   if (!selecting && selectionTierOpen) setSelectionTierOpen(false);
   const bandRef = useRef<HTMLDivElement>(null);
+  usePublishedHeight(bandRef, '--strip-h', {
+    scopeSelector: '[data-header-scope]',
+    enabled: sticky,
+    shared: true,
+  });
   const rowRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -382,7 +401,7 @@ const ActionBar: React.FC<ActionBarProps> = ({
           /* `ms-auto` parks separator and control together at the trailing
            edge; the separator is inside this span so the margin cannot leave
            it behind. */
-          className="ms-auto inline-flex items-center"
+          className="dock-trail ms-auto inline-flex items-center"
         >
           <span aria-hidden="true" className="mx-1 w-px self-stretch bg-neutral-200" />
           <Button
@@ -434,7 +453,7 @@ const ActionBar: React.FC<ActionBarProps> = ({
             crossfading in place (`.bar-swap` in `tailwind.css`). The padding is
             on the cell, so the fit pass reads the same budget it always did.
           */
-          <div className="bar-swap p-3" data-selecting={selecting}>
+          <div className="bar-swap px-(--dock-pad) py-3" data-selecting={selecting}>
             <div
               ref={(node) => {
                 rowRef.current = node;
@@ -443,7 +462,7 @@ const ActionBar: React.FC<ActionBarProps> = ({
               data-off={selecting}
               inert={selecting || undefined}
               aria-hidden={selecting || undefined}
-              className="bar-layer bar-layer-page flex flex-wrap items-center gap-2"
+              className="bar-layer bar-layer-page dock-row flex flex-wrap items-center gap-2"
             >
               {pageRowContent}
             </div>
@@ -460,7 +479,10 @@ const ActionBar: React.FC<ActionBarProps> = ({
             />
           </div>
         ) : (
-          <div ref={rowRef} className="flex flex-wrap items-center gap-2 p-3">
+          <div
+            ref={rowRef}
+            className="dock-row flex flex-wrap items-center gap-2 px-(--dock-pad) py-3"
+          >
             {pageRowContent}
           </div>
         ))}
@@ -468,7 +490,7 @@ const ActionBar: React.FC<ActionBarProps> = ({
       {subRow !== undefined && (
         /* Same padding as the row above and no rule between them: a hairline
            here would read as the tier opening. */
-        <div className={`px-3 pb-2 ${topPadding}`.trim()}>{subRow}</div>
+        <div className={`dock-reach px-(--dock-pad) pb-2 ${topPadding}`.trim()}>{subRow}</div>
       )}
 
       {register !== undefined && (
@@ -491,7 +513,7 @@ const ActionBar: React.FC<ActionBarProps> = ({
           role="group"
           aria-label={register.ariaLabel}
           data-testid="action-bar-register"
-          className={`flex flex-wrap items-center justify-end gap-2 px-3.5 pb-2 ${
+          className={`dock-row-end flex flex-wrap items-center justify-end gap-2 px-(--dock-pad) pb-2 ${
             subRow === undefined ? topPadding : ''
           }`.trim()}
         >

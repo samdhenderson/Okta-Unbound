@@ -33,6 +33,7 @@ the same routing `CLAUDE.md` enforces, to keep context lean.
 | [selection-verbs.md](./selection-verbs.md)           | Adding a basket verb or any bulk write: the one write flow, its confirm, its outcome |
 | [page-shell.md](./page-shell.md)                     | Working on the shell, the panel top, Back, sticky bands, or the view stack           |
 | [api-explorer.md](./api-explorer.md)                 | Touching the Explorer's endpoint catalog, its path field, or hole filling            |
+| [activity.md](./activity.md)                         | Changing an Activity pane, its attribution, timeline or pivots                       |
 | [access-trace.md](./access-trace.md)                 | Building or changing Access Trace, or resolving an app's sign-in policy              |
 | [rule-builder.md](./rule-builder.md)                 | Building or changing the rule builder, or running its pending Okta fact checks       |
 | [rule-preview.md](./rule-preview.md)                 | Changing how the rule preview narrows, reads, or scopes to a group                   |

@@ -24,6 +24,11 @@ interface UserSearchBarProps {
   showClearButton: boolean;
   /** Placeholder text; defaults to a generic email/name/login hint. */
   placeholder?: string;
+  /**
+   * The field's accessible name. The bar renders no visible label, and a
+   * placeholder is a hint rather than a name. Defaults to `Search users`.
+   */
+  ariaLabel?: string;
 }
 
 /**
@@ -40,6 +45,7 @@ const UserSearchBar: React.FC<UserSearchBarProps> = ({
   isSearching,
   showClearButton,
   placeholder = 'Search users...',
+  ariaLabel = 'Search users',
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -56,6 +62,7 @@ const UserSearchBar: React.FC<UserSearchBarProps> = ({
         value={searchQuery}
         onChange={onSearchChange}
         placeholder={placeholder}
+        ariaLabel={ariaLabel}
         size="lg"
         icon={<Icon type="search" size="md" />}
         trailing={

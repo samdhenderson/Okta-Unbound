@@ -24,6 +24,11 @@
  *   for a proven answer. A reference whose entity is *gone* is a proven answer
  *   and keeps its chip (`RuleDetailView`'s `MissingGroupChip`, D-061).
  *
+ * `size` follows where the reference sits: `sm` (the default) inside a
+ * sentence or a meta line, `md` as a list row's primary line, which the row
+ * contract sets at `text-sm font-semibold text-neutral-900`
+ * (`docs/surfaces.md`).
+ *
  * Entity names are end-user-controllable Okta data: rendered as escaped React
  * text, truncating rather than overflowing their row.
  */
@@ -34,8 +39,13 @@ import CopyableId from './CopyableId';
 import { useEntityNavigation, type EntityType } from '../../contexts/NavigationContext';
 import { typeIcon, typeNoun, capitalisedNoun } from './entityKind';
 
+/** Where the reference sits: `sm` in running text or a meta line, `md` as a row's primary line. */
+export type EntityLinkSize = 'sm' | 'md';
+
 /** The props both modes share. */
 interface EntityLinkBaseProps {
+  /** `sm` (default) in running text; `md` as a list row's primary line. */
+  size?: EntityLinkSize;
   /** Which kind of entity this is — picks the glyph and the destination tab. */
   type: EntityType;
   /**
@@ -94,7 +104,25 @@ export interface EntityLinkProps extends EntityLinkBaseProps {
 }
 
 /** Chip and fallback share these, so a linked and an unlinked name sit on the same baseline. */
-const sharedClasses = 'inline-flex max-w-full items-center gap-1 text-xs font-medium';
+const sharedClasses = 'inline-flex max-w-full items-center gap-1';
+
+/** Type per size: a meta line's chip, or a row's primary line. */
+const sizeClasses: Record<EntityLinkSize, string> = {
+  sm: 'text-xs font-medium',
+  md: 'text-sm font-semibold',
+};
+
+/** A linked chip's text colour per size: the link colour, or the primary line's. */
+const chipTextClasses: Record<EntityLinkSize, string> = {
+  sm: 'text-primary-text',
+  md: 'text-neutral-900',
+};
+
+/** The non-answer register's type per size. */
+const nonAnswerSizeClasses: Record<EntityLinkSize, string> = {
+  sm: 'text-xs',
+  md: 'text-sm',
+};
 
 /**
  * The **non-answer** register, for the id-only mode: muted italic text, never a chip.
@@ -102,8 +130,7 @@ const sharedClasses = 'inline-flex max-w-full items-center gap-1 text-xs font-me
  * AA floor; the `text-neutral-400` used by the comparison indicators fails at
  * 2.02:1 (D-108) and is not the precedent to copy.
  */
-const nonAnswerClasses =
-  'inline-flex max-w-full items-center gap-1 text-xs italic text-neutral-600';
+const nonAnswerClasses = 'inline-flex max-w-full items-center gap-1 italic text-neutral-600';
 
 /**
  * A reference to another entity: a chip that opens it, plain text when it cannot
@@ -114,6 +141,7 @@ const EntityLink: React.FC<EntityLinkProps> = ({
   type,
   id,
   name,
+  size = 'sm',
   unlinkableReason,
   unresolvedLabel,
   unresolvedReason,
@@ -146,14 +174,18 @@ const EntityLink: React.FC<EntityLinkProps> = ({
             aria-label={`${label} — open ${typeNoun[type]} ${id}`}
             title={`${reason} It can still be opened by id.`}
             data-testid={testId}
-            className={`${nonAnswerClasses} rounded-sm hover:underline transition-colors duration-(--dur-instant) focus:outline-2 focus:outline-offset-2 focus:outline-primary ${className}`}
+            className={`${nonAnswerClasses} ${nonAnswerSizeClasses[size]} rounded-sm hover:underline transition-colors duration-(--dur-instant) focus:outline-2 focus:outline-offset-2 focus:outline-primary ${className}`}
           >
             {glyph}
             <span className="truncate">{label}</span>
             <Icon type="chevron-right" size="xs" className="shrink-0 opacity-60" />
           </button>
         ) : (
-          <span className={`${nonAnswerClasses} ${className}`} title={reason} data-testid={testId}>
+          <span
+            className={`${nonAnswerClasses} ${nonAnswerSizeClasses[size]} ${className}`}
+            title={reason}
+            data-testid={testId}
+          >
             {glyph}
             <span className="truncate">{label}</span>
           </span>
@@ -178,9 +210,9 @@ const EntityLink: React.FC<EntityLinkProps> = ({
       title={`Open ${typeNoun[type]} ${name}`}
       data-testid={testId}
       className={`
-        ${sharedClasses}
+        ${sharedClasses} ${sizeClasses[size]}
         rounded-md border border-primary-highlight bg-primary-light px-2 py-0.5
-        text-primary-text hover:bg-primary-highlight
+        ${chipTextClasses[size]} hover:bg-primary-highlight
         transition-colors duration-(--dur-instant)
         focus:outline-2 focus:outline-offset-2 focus:outline-primary
         ${className}
@@ -194,7 +226,7 @@ const EntityLink: React.FC<EntityLinkProps> = ({
     </button>
   ) : (
     <span
-      className={`${sharedClasses} text-neutral-700 border-b border-dotted border-neutral-400 ${className}`}
+      className={`${sharedClasses} ${sizeClasses[size]} ${size === 'md' ? 'text-neutral-900' : 'text-neutral-700'} border-b border-dotted border-neutral-400 ${className}`}
       title={
         unlinkableReason ??
         `${name} — no ${typeNoun[type]} id is available for this reference, so it cannot be opened.`

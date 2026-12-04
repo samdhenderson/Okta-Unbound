@@ -5,7 +5,8 @@
 
 export { default as UserSearchBar } from './UserSearchBar';
 export { default as UserSearchResults } from './UserSearchResults';
-export { default as UserSearchPanel } from './UserSearchPanel';
+export { default as UsersSearchRung } from './UsersSearchRung';
+export { default as UsersReportRung } from './UsersReportRung';
 export { default as UserDetailPanel } from './UserDetailPanel';
 export { default as UserRungHeader } from './UserRungHeader';
 export { default as UserActionBar } from './UserActionBar';

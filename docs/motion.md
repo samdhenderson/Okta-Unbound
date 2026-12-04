@@ -373,8 +373,8 @@ A blanket rule in `@layer components`, with an opt-in exemption:
 - **`revert` is deliberately not used** inside the `!important` block — it reverts to
   the UA default (`0s`), defeating the exemption for anything relying on it.
 - **The block does not reach scroll-driven animations.** Duration is not what
-  drives them, so `.dock-band::before` gets its own `animation-name: none`
-  override in both blocks — see
+  drives them, so `.dock-band::before` and the docked verbs' travel get their own
+  `animation-name: none` override in both blocks — see
   [motion-recipes.md](./motion-recipes.md#four-things-to-know-before-adding-another-one).
 - **The block leaves `animation-delay` alone**, so a staggered cascade would still
   wait out its steps before popping in. `.menu-cascade` and the launchpad's tiles zero

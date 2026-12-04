@@ -302,6 +302,11 @@ rules share a condition. It replaced the `Duplicates (N)` panel toggle when a se
 gained a verb of its own: a panel inside the list cannot hold a kept-rule choice,
 a rename and a merge confirm without crowding the rows it sits over.
 
+`UsersListActionBar`'s **View refusals and lockouts** is the same shape: it pushes
+the org-wide report's rung over the user search, whose box is the strip's `subRow`.
+It is that rung's only verb and it navigates, so the Users search rung has no
+`primary`.
+
 A rung's **filter** panel is not one of these toggles and is not in the tier: its
 control is the `FilterToggle` in the search row the strip renders as its `subRow`,
 and the panel is a sibling rendered below the band. The contract is
@@ -428,11 +433,30 @@ the other is Selection, the basket's count. The category and its closure at two 
 ## The band
 
 The strip rests as a card the width of the rung and grows past the rung's margins as
-it docks, so header and strip end up one continuous pinned surface. **Only the
-painted chrome moves** — the merge animates the band's `::before`, never the row, so
-no verb shifts and the overflow observer watches a width that never churns. **Never
-put a layout property on that timeline**; the row keeps the column's padding whether
-the chrome is inside the margins or past them.
+it docks, so header and strip end up one continuous pinned surface. The merge
+animates the band's `::before`, so the band's box, and its action row's width and
+padding, never change: the overflow observer watches a width that never churns.
+**Never put a layout property on a fitted row's timeline.**
+
+**Docked, the verbs line up with the page.** With the card gone, the row padding is
+holding the verbs off nothing, so on the same timeline they travel out to where the
+page's content starts: the first verb onto the list rows' and the header facts' left
+edge, **More** and the register onto the right edge, and a full-width sub-row (a list
+rung's search) widened to both. The verbs move by `translate`, so the fit pass never
+re-splits while scrolling. The sub-row is not fitted, so it moves by its own
+`padding-inline`, which can never take it past the band.
+
+**The travel is derived, never assumed.** Strips sit in different places: inside the
+tab column on most rungs, across the whole panel on the Selection tab. A constant
+"one padding outward" pushed the Selection tab's verbs onto the panel edge and made
+pages scroll sideways. So `--dock-travel` is worked out from the measured
+`--bar-bleed`, `--sp-gutter` and the row's own padding (`--dock-pad`): the move to
+the panel's gutter line, clamped so it never goes further out than the band's own
+edge. A verb can reach the band's edge and never pass it, a layout that already lines up gets a
+travel of `0`, and an unmeasured band does not move. Reduced motion clears the merge
+and the travel together. The formula and its cases are in `tailwind.css`, at
+`.dock-band`'s "Where the verbs land"; `npm run check:dock` checks the result in a
+real browser.
 
 **Never pass a `style` prop to the band.** `useActionOverflow` publishes
 `--bar-bleed` on the band and `--dock-offset` on the band's **parent** imperatively

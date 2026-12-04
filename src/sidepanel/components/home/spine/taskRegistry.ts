@@ -171,6 +171,8 @@ export interface TaskCapabilities {
   canNavigateTo: (type: EntityType) => boolean;
   /** Whether the rule builder can be opened on a seeded new rule. */
   canDraftRule: () => boolean;
+  /** Whether the Users tab can be opened at an org-wide report. */
+  canOpenUsersReport: () => boolean;
 }
 
 /** A row's words and press, before it is given its id. */
@@ -500,6 +502,32 @@ const TASKS: Readonly<Record<TaskKind, readonly TaskDef[]>> = {
         action: checkAgainstRule(s),
       }),
     },
+    {
+      id: 'activity',
+      base: () => ({
+        label: 'View a user’s activity',
+        detail: 'Changes, sign-ins and apps opened, and who made each change.',
+        action: {
+          kind: 'choose',
+          chooser: 'user',
+          opens: 'user',
+          to: (p) => ({ type: 'user', id: p.id, pane: 'activity' }),
+        },
+      }),
+      user: (s) => ({
+        label: `View ${poss(s.name)} activity`,
+        detail: 'Changes, sign-ins and apps opened, and who made each change.',
+        action: go({ type: 'user', id: s.id, pane: 'activity' }),
+      }),
+    },
+    {
+      id: 'sign-in-trouble',
+      base: () => ({
+        label: 'Find who was refused or locked out today',
+        detail: 'Across the org, and what they share. 1 read; more on a busy day.',
+        action: go({ type: 'user', report: 'sign-in-trouble' }),
+      }),
+    },
   ],
   groups: [
     {
@@ -640,6 +668,24 @@ const TASKS: Readonly<Record<TaskKind, readonly TaskDef[]>> = {
         action: go({ type: 'group', id: s.id, pane: 'insights' }),
       }),
     },
+    {
+      id: 'changes',
+      base: () => ({
+        label: 'View group changes',
+        detail: 'Who joined or left, and the person, rule or automation behind it.',
+        action: {
+          kind: 'choose',
+          chooser: 'group',
+          opens: 'group',
+          to: (p) => ({ type: 'group', id: p.id, pane: 'activity' }),
+        },
+      }),
+      group: (s) => ({
+        label: `View ${poss(s.name)} changes`,
+        detail: 'Who joined or left, and the person, rule or automation behind it.',
+        action: go({ type: 'group', id: s.id, pane: 'activity' }),
+      }),
+    },
   ],
   apps: [
     {
@@ -659,7 +705,7 @@ const TASKS: Readonly<Record<TaskKind, readonly TaskDef[]>> = {
       id: 'changes',
       base: () => ({
         label: 'View app changes',
-        detail: `Changes in the last ${SYSTEM_LOG_RETENTION_DAYS} days.`,
+        detail: `Who or what changed it, in the last ${SYSTEM_LOG_RETENTION_DAYS} days.`,
         action: {
           kind: 'choose',
           chooser: 'app',
@@ -781,13 +827,22 @@ const TASKS: Readonly<Record<TaskKind, readonly TaskDef[]>> = {
 };
 
 /** The kind a navigation lands on, as the shell's handlers are keyed. */
-function destinationOf(intent: NavigationIntent): EntityType | 'rule-draft' {
-  return intent.type === 'rule' && 'draft' in intent && intent.draft ? 'rule-draft' : intent.type;
+function destinationOf(intent: NavigationIntent): EntityType | 'rule-draft' | 'users-report' {
+  if (intent.type === 'rule' && 'draft' in intent && intent.draft) return 'rule-draft';
+  if (intent.type === 'user' && 'report' in intent) return 'users-report';
+  return intent.type;
 }
 
 /** Whether a destination kind can be opened in this build. */
-const opens = (kind: EntityType | 'rule-draft', caps: TaskCapabilities): boolean =>
-  kind === 'rule-draft' ? caps.canDraftRule() : caps.canNavigateTo(kind);
+const opens = (
+  kind: EntityType | 'rule-draft' | 'users-report',
+  caps: TaskCapabilities,
+): boolean =>
+  kind === 'rule-draft'
+    ? caps.canDraftRule()
+    : kind === 'users-report'
+      ? caps.canOpenUsersReport()
+      : caps.canNavigateTo(kind);
 
 /**
  * Whether one press of a row can do what it says in this build.
@@ -838,12 +893,14 @@ export function tasksFor(
 
   const withSubject = (def: TaskDef) => (subject.kind === 'user' ? def.user : def.group);
   if (SUBJECT_TASK_KIND[subject.kind] === kind) {
+    // On the subject's own kind every row is about the subject; a row about no
+    // one in particular (an org-wide report) waits until no one is in use.
     return {
       cross: [],
       rows: keep(
-        defs.map((def) => {
+        defs.flatMap((def) => {
           const variant = withSubject(def);
-          return variant ? view(def, variant(subject, facts), true) : view(def, def.base(facts));
+          return variant ? [view(def, variant(subject, facts), true)] : [];
         }),
       ),
     };

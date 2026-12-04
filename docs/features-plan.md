@@ -100,6 +100,7 @@ The two primitives worth building **once** and reusing across C/D:
 | N. Evaluate Identity Engine EL         | M      | High     | `[ ]` Needed by M                |
 | O. Apps › Assignment profiles          | L      | High     | `[x]` Profiles pane + add verb   |
 | P. Find users by attribute             | M      | Med–High | `[ ]` Home row withdrawn         |
+| Q. Assign ticked apps to ticked people | M      | Med      | `[ ]` Basket verb, not built     |
 
 ---
 
@@ -630,6 +631,31 @@ and emails only (`q=`), and the Members pane's filter is scoped to one group.
 
 ---
 
+## Q. `[ ]` Assign ticked apps to ticked people — a basket verb
+
+_"Give the new hire the apps the leaver had directly."_ A leaver's About picture
+lists the apps they held as rows that tick into the basket, as the Applications list's
+rows do, and the new-hire job (`docs/activity.md`) carries their groups to a new hire
+through **Add to groups**. No basket verb carries apps: the basket can hold apps and
+people together and nothing acts on the pair, so an app a leaver held directly (not
+through a group) is copied by hand in the Admin Console.
+
+- **Surface.** A `write` verb, `needs: ['user', 'app']`, on the shared run flow
+  (`docs/selection-verbs.md`): _Assign these apps to these users_.
+- **Preflight.** Reads each ticked user and each ticked app's sign-on mode, and states
+  what it leaves out: an app whose assignment needs a profile the panel cannot fill
+  (required app-user attributes), and a person already assigned. The run's cost is
+  quoted from the preflight, never from the basket alone (ADR-0007).
+- **Write.** `POST /api/v1/apps/{appId}/users` per pair through `coreApi.runOperation`;
+  recorded in History, undoable as an unassign of the pairs it created.
+- **Not in scope.** Group-sourced apps: a group the new hire joins grants its apps by
+  itself, so copying those as direct assignments would duplicate the source.
+- Done when: the verb appears once both partitions hold something, the confirm states
+  the assignments it will make and those it leaves out with the reason, the run is
+  recorded and undoable, and the new-hire job's docs name it beside Add to groups.
+
+---
+
 ## Export and org-surface gaps
 
 Three items that outlived the reporting push. Each is small, independent, and
@@ -749,6 +775,7 @@ Four detail-page surfaces still need the `DetailSection` / `ActionBar` /
   which seeds only the group as the target. Inferring a condition from a population is a
   guess unless every member is checked against it; parked until it can state
   "matches all N members, and these M others".
+- **Home row for the new-hire job** — _View a leaver's groups for a new hire_ (the chooser picks the leaver and lands on About's run of group removals) was built and withdrawn; About's _Latest group removals_ jump reaches the same selection. Revive the row from commit `61d48e61`.
 - **Value picker** — suggest attribute values in the builder from the org's actual
   data. Needs a values source that is not a user cache at rest (PRIVACY.md); parked.
 - **Rule health** — an org-wide report of rules that are `INVALID`, reference

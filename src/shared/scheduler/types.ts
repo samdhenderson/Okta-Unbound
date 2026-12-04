@@ -259,6 +259,13 @@ export interface RequestFailure {
    * Read it with `wasNotSent` (`shared/scheduler/requestResult`).
    */
   notSent?: true;
+  /**
+   * `true` when the scheduler refused or dropped this request because its
+   * operation was stopped — the plan was cancelled from the activity bar, or the
+   * queue was cleared — so a walk can tell a stop from a failure. Okta never saw
+   * it. Read it with `wasCancelled` (`shared/scheduler/requestResult`).
+   */
+  cancelled?: true;
 }
 
 /**
