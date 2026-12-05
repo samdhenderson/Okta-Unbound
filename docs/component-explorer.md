@@ -189,12 +189,10 @@ story canvas crashes. Keep the mock's identities stable.
 
 ## Coverage expectation
 
-Every new or changed `shared`/leaf feature component ships a co-located story in
-the same change — same bar as tests ([testing.md](./testing.md)). Reviewed at PR
-time; an un-storied shared/leaf component is backlog, caught at review. God
-components and hook-only extraction targets aren't required to get a story just
-because they were touched — story the presentational pieces that come out of
-them. The full catalog is currently covered (all stories run as browser tests).
+Every component in `components/shared` has a co-located story, and
+`npm run lint:rules` fails when one is missing. A feature component gets a story
+when it helps: when it has states worth seeing side by side, or when a story is
+the cheapest way to test its render ([testing.md](./testing.md)). The full catalog is currently covered (all stories run as browser tests).
 
 The a11y addon runs in `test: 'error'` mode (`.storybook/preview.tsx`) — an axe
 violation fails the story in the browser suite. A handful of page-fragment

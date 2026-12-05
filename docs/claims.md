@@ -18,6 +18,10 @@ qualifier — or it is not, in which case say that it is not, and why. There is 
 third register. The panel does not say "probably", "likely", "approximately", or
 append a `?` to a label it is unsure of.
 
+The rule covers what the panel shows and the facts a doc states about the code.
+It is not a prose style: an explanation in a doc or a comment may say "usually"
+when that is the truth.
+
 Hedging fails both readers. An admin who trusts the hedge is being handed a
 judgement call the app was better placed to make. An admin who ignores it is
 reading an assertion the app did not intend. Neither one is served by the word.

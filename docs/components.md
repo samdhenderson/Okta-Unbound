@@ -287,9 +287,9 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
 - A primitive with exactly one caller lives beside that caller, not in `shared/`. The promotion
   trigger is `RuleExpressionText`'s: the second feature to consume it moves it to `shared/`, into
   the barrel, unchanged.
-- New or changed `shared`/leaf components ship a co-located `.stories.tsx` — see
-  [component-explorer.md](./component-explorer.md) for the two templates. Develop and review the
-  component in Storybook before wiring it into a feature.
+- Every component in `components/shared` has a co-located `.stories.tsx` (`npm run lint:rules`
+  checks it) — see [component-explorer.md](./component-explorer.md) for the two templates. A
+  feature component gets a story when it helps.
 - Composition over configuration: large feature UIs (e.g. a comparison view) are built by composing
   primitives and split into subcomponents rather than growing past ~300 lines (see
   [state-management.md](./state-management.md)).

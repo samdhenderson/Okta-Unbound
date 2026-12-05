@@ -34,9 +34,11 @@ bounded concurrency (default 5), `{ total, completed, active, failed }`
 progress, a polled cancellation guard, and `stopOnError`; it never throws for
 control flow, so callers keep partial results. `coreApi.runOperation(name,
 items, task, opts)` wraps it with the global progress lifecycle and the shared
-token, and **is the only sanctioned way to run a multi-call read or write.** A
-hand-rolled `Promise.all` or `for await` fan-out is a bug: no operation row, no
-live counts, no cancel. A cursor chain that cannot parallelise
+token, and **is the only sanctioned way to run a fan-out sized by data** (one
+call per user, group or app). A hand-rolled `Promise.all` or `for await` fan-out
+is a bug: no operation row, no live counts, no cancel. ESLint refuses
+`Promise.all` over a `.map()` in the side panel. A fixed handful of reads may be
+awaited together. A cursor chain that cannot parallelise
 (`getAllGroupMembers`) keeps its loop but still polls the token, and walk-shaped
 work uses `coreApi.withPlan(name, legs, run)`. `runBatch`'s 5 is a runner
 default, not a scheduler ceiling.

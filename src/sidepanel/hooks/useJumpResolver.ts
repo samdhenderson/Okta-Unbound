@@ -206,6 +206,8 @@ export function useJumpResolver({
       // fan-out stays tied to what this build can actually navigate to.
       const kinds = Object.keys(searchers) as JumpKind[];
       const settled = await Promise.allSettled(
+        // One search per kind, a fixed handful, each already scheduled by its searcher.
+        // eslint-disable-next-line no-restricted-syntax
         kinds.map((kind) => searchers[kind]?.(needle) ?? Promise.resolve([])),
       );
       if (runId !== runIdRef.current) return;

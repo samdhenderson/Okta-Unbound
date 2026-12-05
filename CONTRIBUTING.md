@@ -28,20 +28,21 @@ write to that org.
 
 Every name below is a script in `package.json`.
 
-| Command                    | What it does                                         |
-| -------------------------- | ---------------------------------------------------- |
-| `npm run dev`              | Dev build into `dist/`                               |
-| `npm run build`            | Production build                                     |
-| `npm run type-check`       | `tsc --noEmit`                                       |
-| `npm run lint`             | ESLint (`lint:fix` repairs what it can)              |
-| `npm run format`           | Prettier over `src/` and the root config files       |
-| `npm run test:run`         | Unit tests once (jsdom, no browser)                  |
-| `npm run test`             | Unit tests in watch mode                             |
-| `npm run test:storybook`   | Every story as a headless-browser render test        |
-| `npm run test:coverage`    | Unit tests with the coverage thresholds enforced     |
-| `npm run knip`             | Unused files, exports and dependencies               |
-| `npm run knip:circular`    | Circular imports                                     |
-| `npm run lint:cited-paths` | Check that every path cited in the docs still exists |
+| Command                    | What it does                                                           |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`              | Dev build into `dist/`                                                 |
+| `npm run build`            | Production build                                                       |
+| `npm run type-check`       | `tsc --noEmit`                                                         |
+| `npm run lint`             | ESLint (`lint:fix` repairs what it can)                                |
+| `npm run format`           | Prettier over `src/` and the root config files                         |
+| `npm run test:run`         | Unit tests once (jsdom, no browser)                                    |
+| `npm run test`             | Unit tests in watch mode                                               |
+| `npm run test:storybook`   | Every story as a headless-browser render test                          |
+| `npm run test:coverage`    | Unit tests with the coverage thresholds enforced                       |
+| `npm run knip`             | Unused files, exports and dependencies                                 |
+| `npm run knip:circular`    | Circular imports                                                       |
+| `npm run lint:cited-paths` | Check that every path cited in the docs still exists                   |
+| `npm run lint:rules`       | Component size, raw hex colours, a story beside every shared component |
 
 The commit hook (`.husky/pre-commit`) runs `lint-staged`. On staged `.ts` and
 `.tsx` files that means ESLint with `--fix`, Prettier, and the unit tests related
@@ -63,6 +64,7 @@ merge.
 - Circular imports (`npm run knip:circular`)
 - No raw control bytes in source files (`npm run lint:control-chars`)
 - Cited paths resolve (`npm run lint:cited-paths`)
+- Component size, raw hex and shared stories (`npm run lint:rules`)
 - The Storybook build, the user guide build, and the story browser tests
 
 **Advisory.** These two run with `continue-on-error`, so they report and do not
@@ -100,12 +102,14 @@ change. The linked doc owns each rule and gives the reasoning.
 
 ### UI and design system
 
-- **No raw hex colours.** Use the Odyssey tokens
+- **No raw hex colours.** Use the Odyssey tokens. `npm run lint:rules` checks it.
+  The chart palette in `src/sidepanel/theme/` and the content script are exempt
   ([docs/design-system.md](./docs/design-system.md)).
 - **No raw `ms` values or `cubic-bezier()`.** Use the motion tokens (`--dur-*`,
   `--ease-*`) ([docs/motion.md](./docs/motion.md)).
 - **Never hand-roll a `<button>`, `<input>`, `<select>` or `<textarea>`.** Import
-  it from the `components/shared` barrel
+  it from the `components/shared` barrel. ESLint enforces it. Files written before
+  the rule are listed in `eslint.config.js`, and that list only shrinks
   ([docs/components.md](./docs/components.md)).
 - **Never hand-roll a list-row container.** Use the shared `ListRow` (`density`,
   `state`, `as`). Row interiors follow the typography contract in
@@ -130,12 +134,15 @@ change. The linked doc owns each rule and gives the reasoning.
   a sticky offset. The panel top is not sticky, sits outside the scroller and
   publishes nothing ([docs/page-shell.md](./docs/page-shell.md)).
 - **Modals** need `role="dialog"`, `aria-modal`, a focus trap, focus restore and
-  Escape to close. Use the shared `Modal`
+  Escape to close. Use the shared `Modal`. ESLint refuses a hand-written
+  `role="dialog"` outside `components/shared`
   ([docs/ux-guidelines.md](./docs/ux-guidelines.md)).
-- **Status vocabulary is `danger`, not `error`**
+- **Visual status vocabulary is `danger`, not `error`.** That covers tone, variant
+  and badge props. An operation's result may still be called `error`
   ([docs/design-system.md](./docs/design-system.md)).
-- **Every new or changed `shared` or leaf feature component ships a co-located
-  `.stories.tsx`,** and the story must be axe-clean
+- **Every component in `components/shared` has a co-located `.stories.tsx`,** and
+  the story must be axe-clean. `npm run lint:rules` checks the file exists. A
+  feature component gets a story when it helps
   ([docs/component-explorer.md](./docs/component-explorer.md)).
 
 ### What the panel claims ([docs/claims.md](./docs/claims.md))
@@ -207,11 +214,15 @@ review.
   the background `ApiScheduler`, which talks to the content script, which is the
   only place that calls Okta. Never add a direct side-panel call to the content
   script that bypasses rate limiting ([docs/architecture.md](./docs/architecture.md)).
-- **Every multi-call Okta operation runs through `coreApi.runOperation`.** Never
-  a hand-rolled `Promise.all` or `for await` ([docs/scheduler.md](./docs/scheduler.md)).
+- **A fan-out sized by data (one call per user, group or app) runs through
+  `coreApi.runOperation`.** Never a hand-rolled `Promise.all` or `for await`. A
+  fixed handful of reads may be awaited together. ESLint refuses `Promise.all`
+  over a `.map()` in the side panel ([docs/scheduler.md](./docs/scheduler.md)).
 - **Tabs stay mounted,** so gate every fetch, poll and shared listener on
   `isActive` ([docs/state-management.md](./docs/state-management.md)).
-- **Keep components under about 300 lines** and push logic into hooks
+- **A component file aims for 300 lines, may stretch to 400, and may not pass 500.** Push logic into hooks. A file already over 500 is listed in
+  `scripts/rule-exceptions.json`, locked at its line count. It may not grow, and
+  a change that touches it is responsible for splitting it
   ([docs/state-management.md](./docs/state-management.md)).
 - **No raw `console.*`.** Use `src/shared/utils/logger.ts`. Never log XSRF tokens,
   request or response bodies, or personal data. Log identifiers and outcomes.

@@ -8,9 +8,11 @@ consumed as Tailwind utilities (`bg-primary`, `text-neutral-700`) or CSS vars
 ## Hard rule: no raw hex
 
 **Never write a hex color outside `tailwind.css`.** Every color maps to a token.
-The lint/review gate greps for `#[0-9a-fA-F]{3,6}` in `src/sidepanel/components/**`
-— the only allowed match is inside `tailwind.css`. If you need a color that
-doesn't exist, add a token; don't inline a literal.
+`npm run lint:rules` scans every `.ts` and `.tsx` file under `src/`, tests and
+stories excluded. Two places are exempt: the chart palette in
+`src/sidepanel/theme/`, and the content script (`src/content/`), which draws on
+Okta's page where the tokens do not exist. If you need a color that doesn't
+exist, add a token; don't inline a literal.
 
 ## Color tokens
 
@@ -94,8 +96,9 @@ Two colour/type rules that live here rather than there:
 
 - Field labels (label-above-value) are `text-xs font-medium text-neutral-600`; uppercase
   section eyebrows go through the shared `Eyebrow` primitive — see Typography below.
-- **Status vocabulary is `danger`, not `error`.** The status union is
-  `'success' | 'warning' | 'danger' | 'info'`.
+- **Visual status vocabulary is `danger`, not `error`.** The status union is
+  `'success' | 'warning' | 'danger' | 'info'`. The rule covers tone, variant and
+  badge props; an operation's result may still be called `error`.
 
 ## Chart / dataviz palettes
 

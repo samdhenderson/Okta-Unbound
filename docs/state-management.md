@@ -76,12 +76,12 @@ If a component has more than ~8 `useState`s, that's a smell — extract a hook.
 
 ## God-component decomposition (how we decomposed)
 
-**~300 lines is the target, not a description of the current tree.** Over a dozen
-components are still above it, `GroupDetailView.tsx` and `GroupsTab.tsx` furthest; two are
-benign by construction (`Icon.tsx` is a flat glyph registry, `ActivityBarView.tsx`
-a presentational shell). Count them with `wc -l` over
-`src/sidepanel/components/**/*.tsx` rather than trusting a number written here.
-Hold the line for new work, and prefer extracting a hook to letting one of these grow.
+**A component file aims for 300 lines, may stretch to 400, and may not pass 500.**
+`npm run lint:rules` fails a component over 500 and reports the ones over 400
+(`--list` prints them). The files that were already over 500 are listed in
+`scripts/rule-exceptions.json`, each locked at its line count. A locked file may
+not grow, and a change that touches one is responsible for splitting it. When a
+file drops to 500 or under, the check asks for its entry to be removed.
 
 Decompose **tests-first and incrementally**, never as a big-bang rewrite:
 

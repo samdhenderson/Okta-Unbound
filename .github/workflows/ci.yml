@@ -72,6 +72,11 @@ jobs:
       - name: Cited paths resolve
         run: npm run lint:cited-paths
 
+      # House rules ESLint cannot see: component size, raw hex colours, and a
+      # story beside every shared component. Exceptions: scripts/rule-exceptions.json.
+      - name: House rules
+        run: npm run lint:rules
+
   # Component explorer build gate. Runs in parallel with `verify` (no
   # `needs:`), so it never delays the fast lint/type/test feedback. A broken or
   # mis-imported story fails the PR.

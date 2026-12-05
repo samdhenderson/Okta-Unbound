@@ -6,6 +6,57 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import prettier from 'eslint-config-prettier';
 
+// House rules enforced through `no-restricted-syntax`. One rule can hold only one
+// list, so each block below composes the selectors that apply to its files with
+// `restrict(...)`. The rules are stated in CLAUDE.md and CONTRIBUTING.md.
+const SCHEDULER_BYPASS = {
+  selector:
+    "CallExpression[callee.property.name='sendMessage'][callee.object.property.name='tabs']",
+  message:
+    'Do not call chrome.tabs.sendMessage directly — it bypasses the ApiScheduler rate limiting. Route API traffic through useOktaApi (makeApiRequest) / coreApi.sendMessage. See docs/architecture.md.',
+};
+// A `Promise.all` over a `.map()` is a fan-out whose size depends on the data.
+// Checked in the side panel, where Okta operations are written. The cache folder
+// is left out because its fan-outs are IndexedDB writes.
+const FAN_OUT = {
+  selector:
+    "CallExpression[callee.object.name='Promise'][callee.property.name=/^all(Settled)?$/] > CallExpression.arguments[callee.property.name='map']",
+  message:
+    'A fan-out sized by data runs through coreApi.runOperation, so it is rate limited and reported. See docs/scheduler.md.',
+};
+const RAW_CONTROL = {
+  selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]',
+  message:
+    'Use the shared Button, Input, Select or Textarea from components/shared. See docs/components.md.',
+};
+const HAND_DIALOG = {
+  selector: "JSXAttribute[name.name='role'][value.value='dialog']",
+  message:
+    'Use the shared Modal or Popover, which carry the dialog contract. See docs/ux-guidelines.md.',
+};
+const restrict = (...selectors) => ({ 'no-restricted-syntax': ['error', ...selectors] });
+
+// Files written before a rule was enforced. Each list may only shrink: convert a
+// file, then remove it here. Do not add to them.
+const RAW_CONTROL_EXCEPTIONS = [
+  'src/sidepanel/components/RuleCard.tsx',
+  'src/sidepanel/components/RuleImpactModal.tsx',
+  'src/sidepanel/components/apps/AppsFilterPanel.tsx',
+  'src/sidepanel/components/explorer/SamlXmlTree.tsx',
+  'src/sidepanel/components/groups/GroupFilterPanel.tsx',
+  'src/sidepanel/components/groups/detail/RuleLinkRow.tsx',
+  'src/sidepanel/components/members/ActiveFilterChips.tsx',
+  'src/sidepanel/components/members/AttributeFacet.tsx',
+  'src/sidepanel/components/members/BreakdownReport.tsx',
+  'src/sidepanel/components/members/CopyMembersModal.tsx',
+  'src/sidepanel/components/panelTop/LaunchpadSpine.tsx',
+  'src/sidepanel/components/selection/run/ComposeField.tsx',
+  'src/sidepanel/components/users/ProfileEditCell.tsx',
+  'src/sidepanel/components/users/UserSearchResults.tsx',
+  'src/sidepanel/components/users/comparison/ComparisonOverviewTab.tsx',
+];
+const HAND_DIALOG_EXCEPTIONS = ['src/sidepanel/components/home/spine/SubjectPopover.tsx'];
+
 export default [
   {
     ignores: ['dist/**', 'node_modules/**', '.github/**', 'docs/**'],
@@ -102,19 +153,9 @@ export default [
       // not raw console. Migration complete — logger.ts is the only production
       // console.* holder (allowed via its own override); tests may spy on console.
       'no-console': 'error',
-      // Architecture guard (docs/architecture.md): Okta API traffic must go through
-      // the ApiScheduler. Raw `chrome.tabs.sendMessage` is the direct side-panel→
-      // content path that bypasses rate limiting — forbid new call sites. Existing
-      // holders are grandfathered in the override block below.
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            "CallExpression[callee.property.name='sendMessage'][callee.object.property.name='tabs']",
-          message:
-            'Do not call chrome.tabs.sendMessage directly — it bypasses the ApiScheduler rate limiting. Route API traffic through useOktaApi (makeApiRequest) / coreApi.sendMessage. See docs/architecture.md.',
-        },
-      ],
+      // Architecture guard (docs/architecture.md): Okta API traffic goes through the
+      // ApiScheduler.
+      ...restrict(SCHEDULER_BYPASS),
       'no-debugger': 'warn',
       'no-undef': 'warn', // Downgrade from error to warning
       '@typescript-eslint/ban-ts-comment': 'warn',
@@ -126,6 +167,27 @@ export default [
         version: 'detect',
       },
     },
+  },
+  // A data-sized fan-out in the side panel goes through `runOperation`.
+  {
+    files: ['src/sidepanel/**/*.{ts,tsx}'],
+    ignores: ['src/sidepanel/cache/**', '**/*.test.{ts,tsx}', '**/*.stories.tsx'],
+    rules: restrict(SCHEDULER_BYPASS, FAN_OUT),
+  },
+  // Components outside `components/shared` may not hand-roll a form control or a
+  // dialog. The shared folder is where those elements are allowed to exist.
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/sidepanel/components/shared/**', '**/*.test.tsx', '**/*.stories.tsx'],
+    rules: restrict(SCHEDULER_BYPASS, FAN_OUT, RAW_CONTROL, HAND_DIALOG),
+  },
+  {
+    files: RAW_CONTROL_EXCEPTIONS,
+    rules: restrict(SCHEDULER_BYPASS, FAN_OUT, HAND_DIALOG),
+  },
+  {
+    files: HAND_DIALOG_EXCEPTIONS,
+    rules: restrict(SCHEDULER_BYPASS, FAN_OUT, RAW_CONTROL),
   },
   // Grandfathered holders of raw `chrome.tabs.sendMessage` (see the guard above).
   // Sanctioned (keeps raw access): apiScheduler.ts (the rate-limited path's own
@@ -141,9 +203,7 @@ export default [
       'src/sidepanel/hooks/useOktaApi/core.ts',
       'src/sidepanel/hooks/useOktaTabContext.ts',
     ],
-    rules: {
-      'no-restricted-syntax': 'off',
-    },
+    rules: restrict(FAN_OUT),
   },
   // Tests may spy on / stub console (e.g. suppressing expected warnings) and use
   // `any` in mocks/fixtures where modelling the full Okta shape adds no value.
