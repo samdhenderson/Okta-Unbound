@@ -1,0 +1,53 @@
+name: Release
+
+# Runs when a version tag is pushed (`npm version` creates it). Refuses unless
+# the tag, package.json and the built manifest name the same version, then
+# attaches the build to a GitHub release. The same zip is the one uploaded to
+# the Chrome Web Store. Process: docs/development.md, "Versioning and releases".
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Tag matches package.json
+        run: node scripts/check-version.mjs "$TAG"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Built manifest matches package.json
+        run: node scripts/check-version.mjs "$TAG" --dist
+
+      # The manifest sits at the root of the zip, which is the shape the Chrome
+      # Web Store upload expects and also loads unpacked once extracted.
+      - name: Zip the build
+        run: cd dist && zip -qr "../okta-unbound-$TAG.zip" .
+
+      # A 0.x version is still the beta, so its release is marked a prerelease.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=(--verify-tag --generate-notes)
+          case "$TAG" in v0.*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" "okta-unbound-$TAG.zip" "${flags[@]}"

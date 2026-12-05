@@ -5,13 +5,12 @@ import tailwindcss from '@tailwindcss/vite';
 import manifest from './manifest.json' with { type: 'json' };
 import pkg from './package.json' with { type: 'json' };
 
-// package.json is the single source of truth for version. The Chrome
-// manifest requires a dotted-numeric version, so strip any prerelease suffix
-// (e.g. "0.4.0-beta.1" -> "0.4.0").
-const manifestVersion = pkg.version.split('-')[0];
+// package.json is the single source of truth for the version. It holds a plain
+// x.y.z number (scripts/check-version.mjs checks that), which is what the
+// Chrome manifest requires.
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), crx({ manifest: { ...manifest, version: manifestVersion } })],
+  plugins: [react(), tailwindcss(), crx({ manifest: { ...manifest, version: pkg.version } })],
   resolve: {
     alias: {
       '@': '/src',

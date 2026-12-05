@@ -1,6 +1,6 @@
 {
   "name": "okta-unbound",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Advanced Okta group and user management extension for administrators",
   "type": "module",
   "scripts": {

@@ -81,13 +81,37 @@ type-check gate, not a follow-up.
   from `main` through `deploy-pages.yml`. The `--max-warnings=0` lint mode stays
   deferred while a small number of warn-level legacy lint items remain: **the gate
   is 0 _errors_, not 0 warnings.**
-- `beta-release.yml` remains tag-triggered for releases — don't repurpose it for PRs.
+- `release.yml` runs only when a version tag is pushed. Don't repurpose it for PRs.
 
-## Versioning
+## Versioning and releases
 
-`package.json` `version` is the single source of truth. The manifest
-version is derived at build; the background reads it at runtime via
-`chrome.runtime.getManifest().version`. **Never hardcode a version.**
+`package.json` `version` is the single source of truth, and it is always a plain
+`x.y.z` number. The manifest takes it at build, and the background reads it at
+runtime through `chrome.runtime.getManifest().version`. **Never hardcode a
+version.** While the major number is 0 the extension is a beta. That is a label
+on the release, and it is never part of the number.
+
+Between releases, `package.json` holds the last version released. To release:
+
+1. On an up-to-date `main` with a clean tree, run `npm version minor` when the
+   release adds a feature, or `npm version patch` when it only fixes things. An
+   update that crosses a minor version opens the user guide for the admin, and
+   a patch opens nothing (`src/background/guideOnUpdate.ts`). The command updates `package.json` and
+   `package-lock.json`, commits, and creates the tag `vX.Y.Z`.
+2. Run `git push --follow-tags`.
+3. `release.yml` takes it from there. It refuses to continue unless the tag,
+   `package.json` and the built `dist/manifest.json` name the same version
+   (`scripts/check-version.mjs`). Then it zips the build and attaches it to a
+   GitHub release with notes generated from the merged pull requests. A 0.x
+   release is marked a prerelease.
+4. Download `okta-unbound-vX.Y.Z.zip` from that release and upload that file to
+   the Chrome Web Store. Don't build a store zip by hand, because the release
+   zip is the build the tag describes.
+
+The Chrome Web Store rejects a version that is not higher than the last one
+uploaded. [CHANGELOG.md](../CHANGELOG.md) lists the versions that reached the
+store before this process existed. CI runs the plain-number check on every pull
+request.
 
 ## Conventions
 

@@ -291,7 +291,7 @@ Chrome keeps it updated, and the store build is the one the version badge above 
    - Open `chrome://extensions/`
    - Enable **Developer mode**
    - Click **Load unpacked**
-   - Select the extracted `dist/` folder
+   - Select the extracted folder
 
 ### Option C — Build from source
 
@@ -361,8 +361,9 @@ Hard gates (a failure fails the CI run):
 Dead-code checks (`knip` and `knip:production`) run on every pull request as advisory steps
 and do not block.
 
-Release automation ([`beta-release.yml`](.github/workflows/beta-release.yml)) zips `dist/`
-and attaches it to a GitHub prerelease on `v*-beta*` tags, and the documentation site is
+Release automation ([`release.yml`](.github/workflows/release.yml)) runs when a version tag
+is pushed. It refuses unless the tag matches `package.json`, then zips the build and attaches
+it to a GitHub release. The documentation site is
 deployed to GitHub Pages ([`deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
 
 ---
