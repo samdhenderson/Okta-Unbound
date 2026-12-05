@@ -11,8 +11,7 @@ beside it.
 
 A verb whose object is **the whole page** belongs in the `ActionBar`. A verb scoped
 to one section's data belongs in that section's `DetailSection.actions` slot. There
-is no third home: `PageHeader.actions` holds badges and the working-set pin, not
-verbs.
+is no third home: `PageHeader` renders the entity's facts and takes no verbs.
 
 The reference section verb is the rule rung's **Edit groups**, in the _Then add to
 groups_ card's `actions` slot (`RuleTargetsEditor`). Its object is that card's list,
@@ -54,7 +53,8 @@ band at the bottom edge beside the count or the one reason both are off
 ## Verbs are data, never children
 
 `ActionBar` takes `actions={ActionDescriptor[]}` — `id`, `label`, `icon`, `variant`,
-`priority`, `onClick`, `disabled`, `loading`, `title`, `testId`. A strip that cannot
+`priority`, `onClick`, `disabled`, `unavailableReason`, `loading`, `title`,
+`testId`. A strip that cannot
 see what it holds cannot decide what fits, so it measures each action once in a
 hidden probe and re-splits the row as the panel is dragged: everything on a wide
 panel, every icon dropped at once when it tightens, then the tail moved behind
@@ -106,7 +106,7 @@ Ask these in order.
    returns no previous value at any cost — the verb may still ship, on three
    conditions: the audit entry is written anyway (the history answers _who changed
    this, and when_ without the value); the refusal is **declared** in
-   `useUndoAction`'s `NOT_UNDOABLE` table rather than inferred; and the confirm
+   `NOT_UNDOABLE_TYPE` table in `shared/reversibility.ts` rather than inferred; and the confirm
    says the change cannot be undone, beside the control, before it is pressed.
    Never capture a stand-in — a hash, a length — so the row resembles a
    restorable one. See `docs/adr/0009-a-write-with-no-prior-state.md`.
@@ -426,8 +426,8 @@ It carries **no visible label, no badge and no count** — the name never appear
 rendered chrome. An initial load belongs in the rung's own empty state, not in a
 control whose label swaps between _Load_ and _Refresh_.
 
-Refresh is one of exactly two **session chrome** controls in the panel top's row 1 —
-the other is Selection, the basket's count. The category and its closure at two are
+Refresh is one of exactly two **session chrome** controls in the panel top's row two
+(beside the Okta context); the other is Selection, the basket's count. The category and its closure at two are
 [ADR-0005](adr/0005-session-chrome.md) / `docs/page-shell.md`.
 
 ## The band

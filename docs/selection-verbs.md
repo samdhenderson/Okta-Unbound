@@ -100,7 +100,7 @@ interface VerbCost {
 
 interface VerbWalk {
   count: number;
-  kind: 'membership' | 'app-assignment' | 'group-rule';
+  kind: WalkKind; // 'membership' | 'app-assignment' | 'group-rule' | 'user-membership' | 'app-group-assignment' | 'group-app' | 'user-search' | 'group-name-search'
 }
 ```
 
@@ -274,7 +274,7 @@ it (`history/KeptOutcomeModal`). See `docs/adr/0026-one-write-flow.md`.
 - **`VerbOutcome.misses` and `retryNotSent`** — every item the run did not
   change, as `{ subject, target?, reason }` with a typed `MissReason`
   (`forbidden`, `not-found`, `session-expired`, `rate-limited`, `okta-error`,
-  `no-answer`, `stopped`, `halted`), decided from the status code and the batch's
+  `no-answer`, `signed-out`, `stopped`, `halted`), decided from the status code and the batch's
   `cancelled` flag in `selection/verbs/misses` — never from Okta's sentence. The
   results group them by reason (`OutcomeMisses`), and the CSV has one row per
   item, so the count and the file agree. `retryNotSent` is the run again over
@@ -418,15 +418,21 @@ Two asymmetries worth knowing before writing copy:
 
 - **A rule-fed removal cannot be reversed from this client at all.** Okta writes
   the removed member onto the rule's exclusion list; clearing it needs a rule
-  update, and `ruleWrites.ts` has only create, delete, activate and deactivate.
-  The preflight states this outright, and counts the exclusions per rule — a
+  update, and the rule updates this client sends (`updateGroupRule`, used by the
+  target, condition and merge runs) return the exclusions to Okta exactly as Okta
+  sent them; no run clears one. The preflight states this outright, and counts the exclusions per rule — a
   removal run does not just remove people, it mutates the rules that fed them.
 - **Turning a rule back on is not an undo.** It re-evaluates the rule against
   every user. Turning one off does not recall the memberships it granted. The
   two sentences are deliberately not mirror images.
 
-The one undoable write is the bulk attribute editor, which extends
-`UPDATE_USER_PROFILE`.
+Four action types are undoable: `UPDATE_USER_PROFILE`, `BULK_UPDATE_USER_PROFILE`,
+`UPDATE_RULE_TARGETS` and `UPDATE_RULE_CONDITION`; every other `ActionType` must
+appear in `NOT_UNDOABLE_TYPE`, or the build fails. Among the basket's verbs the
+bulk attribute editor is the undoable one, and it records
+`BULK_UPDATE_USER_PROFILE`. `UPDATE_USER_PROFILE` is the single-user save, and the
+two rule types are the rule-groups and rule-condition edits whose _Undo_ follow-ups
+are described above.
 
 ## A write that feeds a rule names the rule
 
@@ -465,22 +471,28 @@ cost is the org-wide rule listing, quoted as a `group-rule` walk.
 
 Okta stamps `master: { type: 'PROFILE_MASTER' }` on nearly every base attribute a
 real org defines, and `components/users/profileEditability` only unlocks one of
-those for a user **no profile source reaches**. That is a per-user fact, resolved
-in the single-user editor by a per-user app walk.
+those for a user **no profile source reaches**. That is a per-user fact.
 
-A cohort cannot afford that walk, so the bulk editor answers the question the org
-can settle for everyone at once: `getProfileSourceApps` says whether _any_ app
-here has `PROFILE_MASTERING`.
+The bulk editor (`selection/verbs/definitions/profile`) asks it per user, the way
+the single-user editor does. As the dialog opens it reads every ticked user once:
+the profile (`getUserRaw`) and the app assignments (`getUserApps`, through the
+`userApps` cache key). `profileMastering` turns each app list into that user's
+profile sources, and `attributeEditability` judges every attribute against each
+user. An org-wide check (does any app here master profiles) was tried and
+dropped: one profile-source app withheld the attribute for every user, including
+the many it never reaches.
 
-- **None** — proven, and free whenever the org snapshot has walked the app
-  inventory. No user can be reached by a source that does not exist, so those
-  attributes are offered.
-- **One or more**, or an inventory that could not be read to the end — those
-  attributes are **omitted**, and the field says how many and why. Which users a
-  source reaches is a per-user walk this verb does not make, and an unfinished
-  inventory proves nothing at all.
+- **An attribute is offered when it is writable on at least one ticked user.**
+  The row says so when that is not all of them. The users it is not writable on
+  are left out of the run and counted in the confirm.
+- **An app list that did not finish proves nothing.** `profileMastering` returns
+  no profile sources for it, and that user's mastered attributes stay locked.
+- **An attribute no ticked user can write is omitted.** When a profile source
+  outside Okta owns it for every ticked user, the field says how many attributes
+  that withheld and names the source.
 
-The per-user resolution stays where it is affordable: one user, in the Users tab.
+The read is parked in the run's `VerbContext.memo`, so trying another attribute
+costs no request.
 
 ## Exporting a selection
 

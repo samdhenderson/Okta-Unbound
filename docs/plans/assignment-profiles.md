@@ -80,8 +80,7 @@ plan's cap; plan ids are never exposed to tabs, so not fixed.
   components. Guide chapter `src/guide/chapters/apps.tsx` updated if it shows the
   list-only behaviour.
 - **Design landed 2026-11-04** (mid-fidelity, a starting point, not a signed-off
-  spec): the canvas artifact `https://claude.ai/artifact/Phb75kV9DWwDz944o2xirz`,
-  with a local, gitignored snapshot under `designDocs/design_handoff_app_detail/`.
+  spec): the canvas artifact `https://claude.ai/artifact/Phb75kV9DWwDz944o2xirz`.
   Decisions taken on review, aimed at a rung an admin understands at a glance:
   - **PR 2 ships Access and Activity only.** The Profiles tab and the Access
     health check's link into it arrive together in PR 4, so nothing half-built

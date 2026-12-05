@@ -1,7 +1,10 @@
 # Components
 
 Shared UI lives in [`src/sidepanel/components/shared/`](../src/sidepanel/components/shared/).
-Feature components live under `components/{groups,users,apps,home}/`.
+Feature components live in the folders beside it under `src/sidepanel/components/`: `activity`, `apps`,
+`entityActivity`, `explorer`, `export`, `groups`, `history`, `home`, `members`, `palette`, `panelTop`,
+`policies`, `qualification`, `rules`, `selection` and `users`. The tab shells (`GroupsTab`, `UsersTab`,
+`HomeTab` and the rest) sit at the top level.
 
 This doc answers **which primitive to reach for, and what the rules are**; the per-primitive prop
 and mode contracts are in [component-primitives.md](./component-primitives.md). Verb strips —
@@ -16,8 +19,10 @@ row contract: [surfaces.md](./surfaces.md).
    `Button`/`IconButton`/`FilterPill`/`SortPill`, `Input`, `Select`, `Textarea`, `Checkbox`. If a
    shape is missing (e.g. a filter chip / toggle), add a variant to the shared component — don't
    inline bespoke classes. The only remaining raw controls are the **documented exceptions** below.
-2. **Import from the barrel** `components/shared` — not deep paths. The barrel exports every shared
-   component.
+2. **Import from the barrel** `components/shared`, not deep paths. Seven shared components are not in
+   the barrel and are imported from their own files: `Icon` (`shared/Icon`), `StatCard`,
+   `ClausePhrase`, `ActionBarAction`, `ActionBarSelection`, `MenuItemRow` and `PopoverOptionRow`. The
+   last four are parts of `ActionBar`, `Menu` and `Popover` and are imported only by those.
 3. **No raw hex / no ad-hoc spacing** — see [design-system.md](./design-system.md).
 4. **Icons come from the `Icon` registry** (`shared/Icon.tsx`, typed names, `currentColor`).
    Don't inline `<svg>` in feature code.
@@ -120,8 +125,8 @@ These carry a written contract; read it before using one:
 - [`DragHandle`](./component-primitives.md#draghandle) — the ⋮⋮ native drag source at the start of
   a reorderable row
 - [`Eyebrow`](./design-system.md) — the one uppercase section-label recipe, fixed in
-  design-system.md. `as` picks `span` (default), `div` or `h3`; use `h3` only for a heading that
-  joins the document outline. A label, not a control: one needing a verb sits beside a `Button`.
+  design-system.md. `as` picks `span` (default), `div`, `h2` or `h3`; use `h2` or `h3` only for a heading
+  that joins the document outline. A label, not a control: one needing a verb sits beside a `Button`.
 
 ### Copy primitives
 
@@ -175,7 +180,6 @@ failed and cancelling are the U in their status colour. Omit `role` for the plai
 - Geometry: `KEY_PATH`, the key morph `keyPath(m)`, the U, the ring, the slot mapping and the
   tween timing live in `shared/unboundGeometry.ts` (the guide's title card imports `KEY_PATH`
   from there); the ring formations and their springs in `shared/keyGeometry.ts`.
-- Full design spec: `designDocs/design_handoff_unbound_mark/README.md`.
 
 ## Two conventions that outlive their primitive
 
@@ -220,9 +224,6 @@ never flex-wrapped at the bottom of a card ([action-bars.md](./action-bars.md)).
 The button/input migration is complete; these raw controls stay raw **by decision**, each carrying
 an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
 
-- **`ClauseLedger`'s raw-expression toggle** — an `aria-pressed` view toggle styled like
-  `FilterToggle`, hand-rolled because `FilterToggle` hardcodes its funnel icon and count badge.
-
 - **`shared/FilterToggle`** — the icon-only funnel that discloses a rung's filter panel. Raw
   because its primary-light active wash maps onto no `Button` variant, and because `Button` emits
   `aria-expanded`/`aria-controls` but no `aria-pressed`, which this control needs when its panel has
@@ -230,13 +231,10 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
   its `title` carries the state — `Show filters` / `Hide filters`. Full contract:
   [list-controls.md](./list-controls.md).
 
-- **Composites** where a shared primitive is not pixel-neutral: the Add-to-Group type-ahead
-  (`AddToGroupModal`) and `UserComparisonModal`'s search field in `ComparisonSearchPhase` —
-  leading-glyph search inputs with an absolutely positioned spinner/dropdown.
-  `SearchDropdown`, `UserSearchBar` and `GroupSearchBar` are not exceptions:
-  they compose `Input` + `Icon` + `LoadingSpinner` like `MemberSearchBar`, and a new search field
-  does the same. The two that remain have a larger delta and need a design call, not a mechanical
-  swap.
+- **Search fields are not exceptions.** `AddToGroupModal` uses `SearchDropdown`,
+  `ComparisonSearchPhase` (in `UserComparisonView`) uses `Input`, and `UserSearchBar` and
+  `GroupSearchBar` compose `Input` + `Icon` + `LoadingSpinner` like `MemberSearchBar`. A new search
+  field does the same.
 - **Menu rows:** `panelTop/Launchpad`'s rows are not exceptions. `ListRow` and `Button` take
   `tabIndex={-1}`, and `Button` `role="menuitem"`, for a `role="menu"` that owns the arrow keys at
   the menu rather than the row, so its rows are `ListRow`s (`panelTop/LaunchpadRow`; inside
@@ -268,12 +266,10 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
   Each node carries `type="button"` and `aria-expanded`, which is the whole contract a
   disclosure owes.
 - **Genuinely custom controls:** the dynamic-color banner, radio-cards, the `AttributeFacet` and
-  `AttributeSpreadBar` data-viz spread bars, the Activity Bar's `BucketRow` lane (a track whose
+  `AttributeSpreadBar` data-viz spread bars, and the Activity Bar's `BucketRow` lane (a track whose
   fills, hatches and folded badges encode scheduler state — dataviz, not a list row, so `ListRow`
-  would fight it rather than serve it), and the Export tab's `EntityPicker` selectable entity cards
-  (`role="button"` icon+title+description rows; `Button` is a centered CTA and does not fit — but
-  `ListRow as="button"` does, so `EntityPicker` is on the `ListRow` migration list rather than a
-  permanent exception).
+  would fight it rather than serve it). The Export tab's `EntityPicker` cards are not here: they
+  are `ListRow as="button"`.
 - **Awaiting migration (accepted future work):** chromeless **text-links** ("Clear all", "View
   details") now have the shared `TextLink` primitive; moving `GroupFilterPanel`, `AttributeFacet`,
   `AttributeHealthCard` (its `Other (N values)` drill-in) and `ComparisonOverviewTab` onto it
@@ -294,7 +290,7 @@ an inline `§3 exception` (or `CHARACTERIZED:`) comment at the call site:
 - New or changed `shared`/leaf components ship a co-located `.stories.tsx` — see
   [component-explorer.md](./component-explorer.md) for the two templates. Develop and review the
   component in Storybook before wiring it into a feature.
-- Composition over configuration: large feature UIs (e.g. a comparison modal) are built by composing
+- Composition over configuration: large feature UIs (e.g. a comparison view) are built by composing
   primitives and split into subcomponents rather than growing past ~300 lines (see
   [state-management.md](./state-management.md)).
 
@@ -307,8 +303,8 @@ badge, identity line, facts and meter state, and cannot fetch — the _structura
 convention, that scrolling a list cannot trigger work.
 
 That is load-bearing for the member-source meter specifically: one breakdown costs `ceil(N/200)`
-paginated member requests **per group**, against a scheduler capped at 5 concurrent with a cooldown
-at 10% of remaining budget. So the row renders a meter only from a breakdown already in the cache
+paginated member requests **per group**, against a scheduler that runs at most 10 requests at once (4 to any one
+rate-limit bucket) and cools down at a threshold of remaining budget (10% unless the org's own setting replaces it). So the row renders a meter only from a breakdown already in the cache
 (`useCachedMemberSource`, which has no API access at all); otherwise it says so and offers an
 explicit action that hands the job to a view which can show its cost.
 

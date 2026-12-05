@@ -45,9 +45,10 @@ default, not a scheduler ceiling.
 
 `makeApiRequest` is the only emitter of `scheduleApiRequest`, and every Okta
 `/api/v1` call goes through it. `coreApi.sendMessage` is the other transport —
-side panel straight to the content script, no scheduler — and it carries the page
-readers (`getGroupInfo`, `getUserInfo`, `getAppInfo`, `getPolicyInfo`) plus one
-action that is not a read at all.
+side panel straight to the content script, no scheduler, and its only caller is
+`extractSamlResponse`, an action that is not a read at all. The page readers
+(`getGroupInfo`, `getUserInfo`, `getAppInfo`, `getPolicyInfo`, `getOktaOrigin`) do not
+use it: `useOktaTabContext` sends them with `chrome.tabs.sendMessage`.
 
 **`extractSamlResponse` mints a real Okta sign-on.** The Explorer's SAML pane can
 follow an app's sign-on link, which issues an assertion and records an app sign-on

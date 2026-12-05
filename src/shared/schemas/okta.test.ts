@@ -356,7 +356,7 @@ describe('parseOktaList', () => {
    * seven members of a 313-person group never reached the roster: the list
    * rendered 306 while the header's `stats.usersCount` kept saying 313, and
    * nothing reported the gap. Same mechanism as the `signOnMode: null` defect on
-   * the app schema (ADR-0037).
+   * the app schema.
    */
   it('keeps a member whose optional profile attributes are null', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

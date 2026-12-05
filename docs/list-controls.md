@@ -136,7 +136,8 @@ rows follow the mode through `SelectModeScope` (`useSelectMode` owns the state):
 Leaving the mode keeps every tick; a ticked row keeps its mark at rest. The row half of
 the contract is `ListRow`'s `selection` ([surfaces.md](./surfaces.md)). Every list that
 ticks rows carries it: Groups, Applications, Auth Policies, Rules, a group's Members and
-Rules, a user's Apps and Groups, and the user search results (which has no _Select all
+Rules, a user's Apps and Groups, the Activity history lists (`HistoryList`), and the user
+search results (which has no _Select all
 shown_ — one capped page of matches is not a set to take).
 
 Three properties are the contract, and each is a rule
@@ -161,8 +162,8 @@ line **above** it when it is not, because cross-start is the bottom edge under
 viewport.
 
 Callers gate on having rows at all: an empty list is described by its empty state, not by
-`Showing 0 of 0` with a dead `Select all shown` beside it. `GroupsListPanel`, `AppsListPanel` and
-`PoliciesListPanel` are the three adopters.
+`Showing 0 of 0` with a dead `Select all shown` beside it. `GroupsListPanel`, `AppsListPanel`,
+`PoliciesListPanel`, `RulesListPanel` and `entityActivity/HistoryList` render `ListCountRow`.
 
 ## Why the furniture is not on the strip
 

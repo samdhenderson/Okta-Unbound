@@ -134,7 +134,7 @@
   ); /* confirmation only — the one curve that overshoots */
 
   /*
-   * The response layer (ADR-0046). `--dur-press` sits *below* `--dur-instant`
+   * The response layer. `--dur-press` sits *below* `--dur-instant`
    * deliberately: a press must resolve inside the click, not after it, and 80ms
    * already reads as lag on a pointer-down. `--ease-press` is front-loaded with no
    * overshoot — the depress is immediate; the release rides `--ease-affirm`.
@@ -356,18 +356,18 @@
    * MUST stay shorter than the gap the strip closes, or the merge is already part-done
    * before the page has moved and the strip can never show its resting shape.
    *
-   * That gap is the tab column's top padding, which ADR-0048 turned from a fixed 24px
+   * That gap is the tab column's top padding, which the semantic spacing roles turned from a fixed 24px
    * into `--sp-gutter` — 12px at compact. The old fixed 16px was calibrated against 24
    * and is *larger* than the compact gutter, so below 400px the strip would have rested
    * partially merged at scroll zero. It scales with the gutter now, holding the ratio
-   * the ADR-0038 measurements were taken at (16/24 = 2/3) rather than a new guess.
+   * the original measurements were taken at (16/24 = 2/3) rather than a new guess.
    *
    * Overridden per density below, alongside the `--sp-*` roles it derives from.
    */
   --merge-range: 10px;
   /* Fallback gutter, used until `useActionOverflow` publishes the measured
      `--bar-bleed`. It *is* the tab content wrapper's horizontal padding, so it now
-     derives from that role rather than restating it — before ADR-0048 the wrapper was
+     derives from that role rather than restating it — before the spacing roles the wrapper was
      a fixed `px-6` and this was the literal `1.5rem`, which silently stopped being
      true at every density. The measured value is still exact and also survives a panel
      wider than `max-w-7xl`. */
@@ -386,7 +386,7 @@
   --shadow-overlay: 0 12px 28px color-mix(in oklch, var(--color-neutral-900) 12%, transparent);
 
   /*
-   * Interactive-card elevation (ADR-0047). Read from Odyssey, not invented: this is
+   * Interactive-card elevation. Read from Odyssey, not invented: this is
    * `DepthLow` from `odyssey-design-tokens/src/depth.json`. Odyssey's own `Card` carries
    * `DepthMedium`
    * at rest and deepens to `DepthHigh` on `.isClickable:hover` — so a shadow on a card
@@ -401,7 +401,7 @@
   --lift-1: 0 1px 2px 0 rgb(39 39 39 / 0.07);
 
   /*
-   * Semantic spacing roles (ADR-0048). Six named roles on top of a 4px base;
+   * Semantic spacing roles. Six named roles on top of a 4px base;
    * components consume the *role*, never a raw step — which is what stops eighteen
    * copies drifting into four recipes, the same failure that forced `Eyebrow` to exist.
    *
@@ -425,7 +425,7 @@
   --sp-inline: 8px; /* between chips, pills, icons */
   --sp-field: 10px; /* between form controls */
   /*
-   * Seventh role (ADR-0048 amendment, I-022). Gap inside a toolbar cluster,
+   * Seventh role (I-022). Gap inside a toolbar cluster,
    * above the card stack. Structural, so it snaps to the 4px grid, and it
    * must stay strictly tighter than `--sp-rung` and strictly looser than
    * `--sp-inline` at every density — that ordering is the reason the role
@@ -700,7 +700,7 @@
 
 @layer components {
   /*
-   * ## The response layer (ADR-0046)
+   * ## The response layer
    *
    * `docs/motion.md` covers *arrival* — things entering and leaving. These two classes
    * cover *response*: what the interface does the instant you touch it. The rule that
@@ -764,7 +764,7 @@
   }
 
   /*
-   * Hover lift for *interactive* cards (ADR-0047).
+   * Hover lift for *interactive* cards.
    *
    * The shadow is pre-painted on an `::after` at `opacity: 0` and cross-faded, which is
    * Odyssey's own technique in `labs/AppTile` — animating a `box-shadow` repaints every

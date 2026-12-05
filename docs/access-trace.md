@@ -4,8 +4,7 @@ Owning spec for the Access Trace: a read-only answer to _"why can, can't, or wha
 asked of this user on this app?"_ **Status: specified, not built.** Phase 0 (this doc,
 [ADR-0021](./adr/0021-access-trace-resolver.md), the routing row, the
 [features-plan](./features-plan.md) entry) ships first. Every path below marked
-_proposed_ does not exist yet. The implementation plan and its review decisions are in
-[notes/access-trace-plan.md](./notes/access-trace-plan.md).
+_proposed_ does not exist yet.
 
 Read [claims.md](./claims.md) first: every verdict here is a worked-out fact on screen.
 
@@ -94,7 +93,7 @@ All reads go through `coreApi` and the scheduler. No manifest change.
 | --------------------------------------------------- | ------------------------------------------------- | -------------- |
 | User and complete groups                            | `loadQualificationSubject` / `useUserMemberships` | cached or 1+   |
 | App record (`_links.accessPolicy`, status)          | org snapshot row, else `getAppById`               | 0-1            |
-| App granting groups, named                          | `readAppGrantingGroups`                           | 1+ (cached)    |
+| App granting groups, named                          | `getAppGroupAssignments`                          | 1+ (cached)    |
 | Direct assignment                                   | `readAppUser`                                     | 1              |
 | Policy and rules, 403-aware (new `readPolicyRules`) | returns `listed` / `forbidden` / `failed`         | 1-2            |
 | Zone names and ids the policy's rules reference     | one cached org read (`/zones`)                    | 0-1            |
@@ -107,8 +106,9 @@ retired on 2026-12-02; they are recoverable from git history at that change.
 
 ## 403 handling
 
-`getPolicyRules` flattens a 403 into an empty list today. The trace uses a new
-`readPolicyRules` that keeps the three outcomes apart.
+`getPolicyRules` throws with the failing status on a 403 or any other failure
+(`useOktaApi/policyOperations.ts`). The trace uses a new `readPolicyRules` that catches
+it and keeps the three outcomes apart.
 
 - A refusal is a **role fact**: it is **not cached**, so a role change takes effect on
   the next run.
@@ -125,8 +125,8 @@ retired on 2026-12-02; they are recoverable from git history at that change.
    `SearchDropdown`. Launched by a **Trace access** verb on `UserActionBar` (the
    reference shape; read-only, so it sits in the row) and by **Why?** on each
    `UserAppRow`, which prefills the app.
-2. **Apps tab.** The tab has no detail rung. A row action **Trace for a user...**
-   navigates through `NavigationIntent` to the Users trace rung with the app prefilled
+2. **Apps tab.** The tab has a detail rung (`apps/detail/AppDetailView`); the action
+   **Trace for a user...** is proposed for it and navigates through `NavigationIntent` to the Users trace rung with the app prefilled
    and the user slot open.
 
 Later, free once the engine exists and not committed: Ask > Access hand-off, copying a
@@ -134,10 +134,9 @@ trace as a ticket note, "what would flip it?" over the finite context space, tra
 every app for a user.
 
 **Parked proposal, not a commitment:** the Policies tab (rules as sentences through
-`PolicyRuleCard`, "Used by N apps", an Unused filter, a policy detail rung with a trace
-verb, structural lint markers from the `never` status, re-keyed 403-aware rule reads).
-It is written up in [notes/access-trace-plan.md](./notes/access-trace-plan.md) section
-5a. Nothing in this spec depends on it.
+`PolicyRuleCard`, "Used by N apps", an Unused filter, a trace verb on the policy detail
+rung (`policies/PolicyDetailView`, which exists), structural lint markers from the `never`
+status, re-keyed 403-aware rule reads). Nothing in this spec depends on it.
 
 ## No persistence of request context
 
@@ -183,7 +182,7 @@ Per [testing.md](./testing.md).
 4. Parts, stories, and view-model tests.
 5. Users rung, verb, and row **Why?** (first user-visible slice).
 6. Apps-tab entry.
-7. Guide chapter ([guide.md](./guide.md)). Reel and ad are out of scope.
+7. Guide chapter ([guide.md](./guide.md)).
 
 ## Risks
 

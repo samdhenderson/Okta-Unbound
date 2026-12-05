@@ -5,9 +5,9 @@
  *
  * Two handoffs meet here. The roll (the keys descending a track and taken up
  * by a rolling ring, and the ring shedding them as a railroad) is transcribed
- * from `designDocs/Animation Title`, whose `KeysTitlePiece.jsx` is its source
- * of truth. The mark itself, the **U** the keys rest as and the scripted
- * U↔ring tween between it and the ring, is the side panel's own
+ * from the title animation's design handoff. The mark itself, the **U** the
+ * keys rest as and the scripted U↔ring tween between it and the ring, is the
+ * side panel's own
  * (`sidepanel/components/shared/unboundGeometry`, from
  * `design_handoff_unbound_mark`), and this module only adapts it: the U pose,
  * the ring-slot mapping, the polar blend, the key-shape morph and the two

@@ -73,7 +73,7 @@ const ComparisonSearchPhase: React.FC<ComparisonSearchPhaseProps> = ({
       {/*
         No checkbox column: this phase picks one user to compare against and
         assembles no cohort, so it passes no `onToggleSelect` and the rows draw no
-        selection control (ADR-0039). The row label says what activating a result
+        selection control. The row label says what activating a result
         does *here* — the default names the Users rung's profile drill-in.
       */}
       <UserSearchResults

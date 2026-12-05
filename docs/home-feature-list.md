@@ -149,6 +149,4 @@ Home feature list: updated (<rows>) / no change because <reason>
 
 Today the rule is held by review. An automated check would compare the registry's
 row targets against the panel's entry points, and the registry's feature ids
-against the register's entries, as
-`scripts/check-features-register.mjs` does for the register itself. No such check
-exists.
+against the register's entries. No such check exists.

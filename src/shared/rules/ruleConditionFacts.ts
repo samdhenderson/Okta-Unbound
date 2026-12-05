@@ -11,12 +11,12 @@
  * absence. Every copy variant lives here, so recording a verified answer is a
  * one-value change and no sentence moves.
  *
- * **Only a live-org check by Sam moves a fact to `verified`.** To record one,
+ * **Only a live-org check by the maintainer moves a fact to `verified`.** To record one,
  * run its `howToVerify` steps in a test org and set `state` to
  * `{ status: 'verified', value, verifiedOn: 'YYYY-MM-DD' }`. A claim from the
  * design handoff or a support article is context in `question`, not a
  * verification. One exception stands: `defaultStatusScope` was recorded on
- * Sam's instruction from Okta's support article, with no live check; its
+ * the maintainer's instruction from Okta's support article, with no live check; its
  * `question` says so.
  */
 
@@ -115,7 +115,7 @@ export type UndocumentedFunction = keyof typeof UNDOCUMENTED_FUNCTION_FACTS;
 const PENDING = { status: 'pending' } as const;
 
 /**
- * The facts the rule builder rests on. All pending: see the module header for
+ * The facts the rule builder rests on. All but `defaultStatusScope` are pending: see the module header for
  * how one becomes verified.
  */
 export const RULE_CONDITION_FACTS: RuleConditionFacts = {
@@ -136,7 +136,7 @@ export const RULE_CONDITION_FACTS: RuleConditionFacts = {
   },
   defaultStatusScope: {
     question:
-      'Which user statuses does a rule with no status clause add? Recorded on Sam’s instruction (2026-10-06) from Okta’s support article "Group Rule Restrictions", not from a live check: it says rules do not run against Deactivated (DEPROVISIONED) or Deleted users and do run against Locked Out, Staged, Suspended, Password Reset (RECOVERY) and Pending User Action (PROVISIONED). It does not name ACTIVE or PASSWORD_EXPIRED; both are included here as every status but DEPROVISIONED. The design handoff claimed ACTIVE only.',
+      'Which user statuses does a rule with no status clause add? Recorded on the maintainer’s instruction (2026-10-06) from Okta’s support article "Group Rule Restrictions", not from a live check: it says rules do not run against Deactivated (DEPROVISIONED) or Deleted users and do run against Locked Out, Staged, Suspended, Password Reset (RECOVERY) and Pending User Action (PROVISIONED). It does not name ACTIVE or PASSWORD_EXPIRED; both are included here as every status but DEPROVISIONED. The design handoff claimed ACTIVE only.',
     gates: 'The preview step-down row "not in status scope" and the "would be members" total.',
     howToVerify: [
       'Create one user per status, all with profile.department "FakeDeptStatus" and user@example.com-style logins: STAGED (POST /api/v1/users?activate=false), PROVISIONED (POST /api/v1/users?activate=true, no credentials), ACTIVE (with a password), SUSPENDED (activate, then POST …/lifecycle/suspend), RECOVERY (POST …/lifecycle/reset_password?sendEmail=false), PASSWORD_EXPIRED (POST …/lifecycle/expire_password), DEPROVISIONED (POST …/lifecycle/deactivate). LOCKED_OUT needs failed sign-ins up to the org lockout policy; record it as not checked if it cannot be produced.',
@@ -217,7 +217,7 @@ export const RULE_CONDITION_FACTS: RuleConditionFacts = {
       'Create two users with profile.department "FakeCaseDept" and "fakecasedept".',
       'GET /api/v1/users?search=profile.department eq "FakeCaseDept" and record which of the two come back. Both → case-insensitive; only the first → case-sensitive.',
       'Repeat with sw "FakeCase" and record whether it agrees with eq.',
-      'Also test the evaluator\'s assumption with a rule `user.department == "FakeCaseDept"`: if it adds both users, a rule\'s == ignores case and the evaluator is wrong — file that as a DEBT.md item.',
+      'Also test the evaluator\'s assumption with a rule `user.department == "FakeCaseDept"`: if it adds both users, a rule\'s == ignores case and the evaluator is wrong — file that as an issue.',
     ],
     state: PENDING,
   },
@@ -255,7 +255,7 @@ export const RULE_CONDITION_FACTS: RuleConditionFacts = {
       'In a test org add custom attributes fakeCount (integer) and fakeFlag (boolean) to the default user schema (POST /api/v1/meta/schemas/user/default).',
       'Create user A with fakeCount 0 and fakeFlag false, and user B with neither set. GET /api/v1/users/{A} and confirm both values read back as 0 and false.',
       'GET /api/v1/users?search=profile.fakeCount pr, then GET /api/v1/users?search=profile.fakeFlag pr.',
-      'A returned by both → verified true. A missing from either → verified false. B returned by either → pr does not mean "set"; file a DEBT.md item.',
+      'A returned by both → verified true. A missing from either → verified false. B returned by either → pr does not mean "set"; file an issue.',
     ],
     state: PENDING,
   },

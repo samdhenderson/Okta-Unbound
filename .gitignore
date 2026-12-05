@@ -2,7 +2,8 @@
 node_modules/
 node_modules
 .env
-.env.local
+.env.*
+!.env.example
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -41,20 +42,10 @@ coverage/
 .nyc_output/
 *.test.js.snap
 
-# Documentation
-docs/api/
-
 # Temporary files
 tmp/
 temp/
 *.tmp
-
-# Local development
-.local/
-config.local.js
-
-# Chrome extension development
-manifest.v2.json
 
 # Backup files
 *.bak
@@ -68,40 +59,10 @@ storybook-static
 guide-static/
 .storybook/generated
 shots/
-clips/
-takes/
 
-# design-sync (claude.ai/design) — transient build + verification state
-.design-sync/sb-reference/
-.design-sync/learnings/
-.design-sync/.cache/
-.design-sync/node_modules
-.ds-sync/
-ds-bundle/
+# Agent worktrees
+.claude/worktrees/
 
-#Design Sync Exports for UI changes and New Feature UI
-designDocs/
-
-# Okta demo-org seeding (seed/) — these hold real org identifiers and must not
-# be committed: data/ is the exported group/rule/app CSVs, .state/ records the
-# ids of users a run created. The script itself is safe to commit; it reads the
-# org URL and API token from the environment only.
-seed/data/
-seed/.state/
-
-# Demo reel: shot footage and the composition workspace.
-# Clips are large and reproducible from `npm run capture`.
-captures/
-reel/node_modules/
-# Rendered output: stills and encodes, hundreds of MB, all reproducible from
-# `npm run still` / `npm run render`. `out/` is Remotion's default and fills up
-# fast during a judging pass, which is exactly when nobody is watching git.
-reel/out/
-reel/clips/
-
-# Demo reel: the CommonJS build `emit-plan.mjs` compiles into and deletes.
-reel/.tmp-plan/
-
-# publish/: the replay is deterministic, so the SHA map is a local speed
-# optimisation only. Never commit it — a stale map is worse than none.
-publish/shamap.json
+# Local archive: material pulled out of the product tree, kept on this machine
+# until it has a home of its own. Never committed.
+.archive/

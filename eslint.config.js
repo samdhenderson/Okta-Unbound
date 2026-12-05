@@ -8,22 +8,7 @@ import prettier from 'eslint-config-prettier';
 
 export default [
   {
-    // `.design-sync/**` holds design-sync tooling, not app source: the owned
-    // preview wrappers there mirror the converter's own generated `compose()`
-    // helper, whose `any`s are inherent to introspecting Storybook CSF exports
-    // at runtime. They are compiled by esbuild for the design bundle and never
-    // enter the extension build, so linting them to `src/` rules would force a
-    // pointless divergence from the generator they must stay in step with.
-    //
-    // `reel/**` is the demo reel's Remotion composition: a separate npm project
-    // with its own React, its own TypeScript and its own `type-check` script,
-    // deliberately outside the extension's graphs so a Remotion upgrade cannot
-    // break the build. `npm run lint` only ever walks `src`, so this
-    // line changes nothing there; it is here because `lint-staged` passes
-    // explicit paths and would otherwise judge a Remotion composition by the
-    // side panel's React rules. `react-hooks/immutability` already flagged a
-    // local accumulator inside a `useMemo` that renders no component at all.
-    ignores: ['dist/**', 'node_modules/**', '.github/**', 'docs/**', '.design-sync/**', 'reel/**'],
+    ignores: ['dist/**', 'node_modules/**', '.github/**', 'docs/**'],
   },
   {
     files: ['**/*.{ts,tsx}'],

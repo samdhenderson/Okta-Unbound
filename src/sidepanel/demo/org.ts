@@ -7,15 +7,15 @@
  * {@link module:sidepanel/demo/users} and {@link module:sidepanel/demo/snapshot}.
  *
  * A small seeded LCG rather than literals or `Math.random()`: a 250-user org
- * written by hand is undiffable, and a demo reel that gets re-shot and intercut
- * with earlier footage needs byte-identical data on every run.
+ * written by hand is undiffable, and the guide and the stories that render this org need
+ * byte-identical data on every run.
  *
  * Every name is fictional, every address is `@example.com`, and every id carries
  * a `FAKE` infix. No real org data may enter this module — it is checked in,
- * rendered in a public component explorer, and filmed.
+ * rendered in a public component explorer and in the user guide.
  */
 
-/** The fictional company the whole reel portrays. */
+/** The fictional company the demo org portrays. */
 export const DEMO_ORG_NAME = 'Northwind Trading Co.';
 
 /**

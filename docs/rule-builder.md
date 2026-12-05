@@ -3,7 +3,7 @@
 The rule builder is the Rules-tab rung where an admin writes a group-rule condition, as text or as
 expression blocks, and its name and target groups. It lints Okta's quirks while they type, previews who
 the condition catches, and saves through deactivate → update → reactivate. **Status: shipped,
-behind twelve facts that wait on a live-org check** ([below](#facts-pending-live-verification)): a
+behind sixteen facts that wait on a live-org check** ([below](#facts-pending-live-verification)): a
 pending fact keeps the feature it gates withheld, and the builder says so.
 
 Code: the rung is `src/sidepanel/components/rules/builder/` (entered through `RuleBuilderRung`);
@@ -222,8 +222,8 @@ Nothing else writes a condition.
 The facts live in
 [`src/shared/rules/ruleConditionFacts.ts`](../src/shared/rules/ruleConditionFacts.ts), one entry
 per fact. Each entry holds the question, the feature it gates, the copy for each state, and
-`howToVerify`, the exact steps. **Every fact is pending.** A pending fact keeps its feature withheld.
-Only a live-org check by Sam moves a fact to verified: run the steps, then set its `state` to
+`howToVerify`, the exact steps. **Sixteen of the seventeen facts are pending; `defaultStatusScope` is verified.** A pending fact
+keeps its feature withheld. Only a live-org check by the maintainer moves a fact to verified: run the steps, then set its `state` to
 `{ status: 'verified', value, verifiedOn }`. Use a test org and fake placeholders (`00gFAKE…`,
 `user@example.com`), and delete the probe rules afterwards. Copy everywhere (the panel and the
 guide) branches on the fact's state, so recording one moves no sentence.
@@ -232,7 +232,7 @@ guide) branches on the fact's state, so recording one moves no sentence.
       people the rule added who no longer match? Check at reactivation, at their next profile
       update, and never. This gates the "would leave" tile and the undo's membership line.
 - [x] `defaultStatusScope`: which user statuses does a rule with no status clause add? Recorded
-      2026-10-06 on Sam's instruction from Okta's support article "Group Rule Restrictions", **not a
+      2026-10-06 on the maintainer's instruction from Okta's support article "Group Rule Restrictions", **not a
       live check**: every status except DEPROVISIONED (the article names Locked Out, Staged,
       Suspended, Password Reset and Pending User Action as reached, and Deactivated and Deleted as
       not; ACTIVE and PASSWORD_EXPIRED are not named). This opens the step-down's status row, the
@@ -263,7 +263,7 @@ guide) branches on the fact's state, so recording one moves no sentence.
       `false`? Gates candidate search for a number, integer or boolean "is set" clause. Verify: add
       `fakeCount` (integer) and `fakeFlag` (boolean); create A with `0` and `false` (read back to
       confirm), B with neither; search `profile.fakeCount pr` and `profile.fakeFlag pr` (A in both:
-      true; A missing from either: false; B returned: file a `DEBT.md` item).
+      true; A missing from either: false; B returned: file an issue).
 - [ ] `groupSearchCoversEveryType`: does `GET /api/v1/groups?search=profile.name eq "n"` return
       `OKTA_GROUP`, `APP_GROUP` and `BUILT_IN` groups alike? Gates the rosters and group context
       for every name-based membership function. Verify: pick one group of each type (create "FAKE
@@ -280,6 +280,20 @@ guide) branches on the fact's state, so recording one moves no sentence.
       adding exactly the users in a group of one of those names? Okta's reference does not list it.
       Its own fact, apart from `stringEndsWithAccepted`, because the two are accepted or refused
       independently. Gates offering membership of any group by name in the sentence editor.
+- [ ] `signInDeviceProfileAccepted`: does Okta accept `device.profile.*` in an app sign-in policy
+      rule's custom expression? Okta's Identity Engine reference says device attributes work with
+      federated claims only, and its help center uses them in app sign-in rules. Gates offering
+      device attributes in the custom-expression editor; one already written is read and shown.
+- [ ] `signInNullOutcome`: when an app sign-in rule's custom expression reads a property with no
+      value or a method throws, does the rule not match, is sign-in denied, or does Okta report an
+      error? Gates any line stating what a missing attribute does to a sign-in rule.
+- [ ] `signInExpressionLengthLimit`: what is the longest custom expression Okta accepts in an app
+      sign-in rule, and in what unit (characters or bytes)? Gates a length check in the
+      custom-expression editor.
+- [ ] `oieListReceiverAccepted`: does Okta accept a list literal as a method receiver in an app
+      sign-in rule, as in `{"Sales", "Ops"}.contains(user.profile.department)`? Gates offering
+      **is one of** and **is not one of** in the custom-expression editor; an expression already
+      written that way is read and shown.
 
 ## Not built
 

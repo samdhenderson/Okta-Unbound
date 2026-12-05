@@ -27,7 +27,8 @@ Two projects: `unit` (jsdom, browser-free — `npm run test:run`) and `storybook
 A story without a `play` function asserts exactly two things: **it renders without
 throwing, and it is axe-clean**. It does **not** check that the right text appeared,
 that a callback fired, or that a derived value is correct. Only a `play` function does
-that, and very few story files have one.
+that. Of the 341 story files under `src/`, 293 define at least one `play`
+function, so check the story you are leaning on rather than assuming either way.
 
 So "there's already a story" is **not** on its own a reason to delete a test. Even a
 story with a `play` function usually covers different ground than the test beside it —

@@ -27,8 +27,8 @@
   provider mounted for the whole session drives no traffic for a surface nobody
   is looking at.
 
-  Panel-wide state that the panel top needs to read is a **module store, not a
-  fifth context**, when the reader is a sibling of the tree that writes it: `App`
+  Panel-wide state that the panel top needs to read is a **module store, not
+  another context**, when the reader is a sibling of the tree that writes it: `App`
   draws `PanelTopChrome` beside every tab, so a provider mounted inside `App`'s
   tree could not be read by `App`'s own body.
   `sidepanel/cache/entityCache`, `hooks/useRefreshSubject` (the app's one
@@ -77,7 +77,7 @@ If a component has more than ~8 `useState`s, that's a smell — extract a hook.
 ## God-component decomposition (how we decomposed)
 
 **~300 lines is the target, not a description of the current tree.** Over a dozen
-components are still above it, `GroupsTab.tsx` and `RulesTab.tsx` furthest; two are
+components are still above it, `GroupDetailView.tsx` and `GroupsTab.tsx` furthest; two are
 benign by construction (`Icon.tsx` is a flat glyph registry, `ActivityBarView.tsx`
 a presentational shell). Count them with `wc -l` over
 `src/sidepanel/components/**/*.tsx` rather than trusting a number written here.
@@ -148,9 +148,13 @@ the hide and restores it in a layout effect on the way back.
 
 ## Scroll across a top-level tab switch — already handled
 
-Do **not** add scroll handling to a new tab. Only Groups and Users own a scroll box
-(`ScrollableList`); every other tab scrolls the single `h-screen overflow-y-auto`
-root div in `App`, shared by all of them. `TabPanel` (`components/TabPanel.tsx`)
+Do **not** add scroll handling to a new tab. `ScrollableList` is the component that
+can own a scroll box, and these use it: the Rules and Policies list panels,
+`MemberList`, and two modals (`BreakdownDetailsModal`, `MemberSourceNotes`). The
+Groups and Apps list panels pass `scrolls={false}`, so their rows scroll the root
+instead, and the Users tab does not use it. The rest of the panel scrolls the single
+`h-screen overflow-y-auto` root div in `App`, shared by all of them.
+`TabPanel` (`components/TabPanel.tsx`)
 wraps every panel and runs `useScrollPreservation` against that shared element, so
 each tab banks and restores its own offset and a first visit opens at the top. A tab
 reaching for `window.scrollY` / `window.scrollTo` is a bug: the window never scrolls
@@ -160,8 +164,8 @@ trigger on `pop`, with **no focus trap** — see
 
 ## Gating background work on visibility
 
-**A tab mounts once and is hidden, never unmounted**, so eight tabs mean eight sets
-of live effects and the whole design rests on hidden tabs being inert. **Every tab
+**A tab mounts once and is hidden, never unmounted**, so the nine reachable tabs
+mean nine sets of live effects and the whole design rests on hidden tabs being inert. **Every tab
 receives `isActive` and must gate on it anything that issues an Okta request, polls,
 re-probes page context, or attaches a listener to a shared global (`window`,
 `document`).** A tab that does not is a background API caller, spending the shared

@@ -153,7 +153,9 @@ account, and how to check a new rung-level animation for the same trap, is in
 
 ### Home's primitive
 
-Added for Pinned. (Home's greeting and its orb were retired on 2026-11-28 with
+`animate-pop` is defined and has no production consumer: a search of `src/`, leaving out
+tests and stories, finds the definition in `tailwind.css` and one comment in `useFly.ts`.
+(Home's greeting and its orb were retired on 2026-11-28 with
 their `assemble` and `orb-*` primitives, `--dur-presence`, `--stagger-char` and
 `--stagger-card`; the Ask card was retired on 2026-12-02 with its word rise,
 draw, unfurl, caret, scan and grow-from primitives. Spine, Home's task list,
@@ -245,7 +247,8 @@ retired with the greeting):
 - **[`useFly`](../src/sidepanel/hooks/useFly.ts)** — a Web Animations API flight
   of a cloned, `aria-hidden` ghost portalled to `body`, so no transform ever lands
   between sticky bands. It is skipped, and the destination simply pops, under
-  reduced motion or when either end is out of view.
+  reduced motion or when either end is out of view. Only its own test imports it
+  today; no component calls it.
 
 Two related, non-`animate-*` primitives in `@layer components`:
 
@@ -296,13 +299,13 @@ title card ([`src/guide/show/KeysTitle.tsx`](../src/guide/show/KeysTitle.tsx)), 
 rolling logo sampled every frame. It does not break the rule above. Its clock's
 unit is `--dur-tell`, read from computed style, and its scene lengths are whole
 multiples of one, so it is timed by this scale like everything else. Its four
-roll easing curves come from the design handoff and are **not** the `--ease-*` tokens:
+roll easing curves are **not** the `--ease-*` tokens:
 they are numeric analogues named for the role each stands in for, the same
 licence `useCountUp`'s `easeOut` takes, and the reason is that a roll has to read
 as one physical object, which needs curves that pair. The frame loop runs only
 while the card is in view, and every no-motion path lands on the settled U at
 once. Between the roll and the U it plays the Unbound mark's own U↔ring tween
-(below), imported rather than restated, at two tells per handoff second. See [guide.md](./guide.md#the-title-card).
+(below), imported rather than restated, at two tells per second of the mark's own timing. See [guide.md](./guide.md#the-title-card).
 
 The Unbound mark's **U↔ring tween** is the panel's one **scripted** move. It is
 neither a CSS transition nor a spring: the keys follow a fixed per-key schedule —
@@ -313,7 +316,7 @@ overshoot, about 1.18s); U → ring the lead group first (right arm and first ar
 mid-move, and each key's shape morphs from the angled Okta key to the squared one as
 it arrives. The timings are named constants in
 [`unboundGeometry`](../src/sidepanel/components/shared/unboundGeometry.ts)
-(`TWEEN_TIMING`, `TWEEN_DURATION`, `BACK_OUT_C1`) — the handoff's own numbers, the
+(`TWEEN_TIMING`, `TWEEN_DURATION`, `BACK_OUT_C1`), numbers of their own, the
 same licence the guide's title card takes — and not `--dur-*`/`--ease-*`, because a
 key wave has to read as one object. Ring-to-ring moves (roll, ripple, dot, bloom)
 stay on the engine's springs; a wheel released into the U first coasts forward to
@@ -367,9 +370,10 @@ A blanket rule in `@layer components`, with an opt-in exemption:
   reduced-motion user instead of releasing on the (never-fired) event.
 - **Exempt by marker class (`.motion-exempt`), not a hardcoded selector list** — a
   list goes stale the moment someone adds a spinner; a class travels with the
-  element. Three call sites carry it, each encoding **live state**, not decoration:
-  `LoadingSpinner`'s spin, and `ActivityBarView`'s busy pulse dot and progress-bar
-  `width` transition.
+  element. Four call sites carry it, each encoding **live state**, not decoration:
+  `LoadingSpinner`'s spin, the activity bar's busy pulse dot and progress-bar `width`
+  transition (both in `activity/barParts.tsx`), and the `width` transition of
+  `apps/profiles/ScanProgress`'s fill.
 - **`revert` is deliberately not used** inside the `!important` block — it reverts to
   the UA default (`0s`), defeating the exemption for anything relying on it.
 - **The block does not reach scroll-driven animations.** Duration is not what

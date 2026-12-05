@@ -25,7 +25,11 @@ id is a valid destination whether or not the view learned a name. **Never pass t
 Four props parameterise the unresolved state, all with sane defaults so no caller passes Tailwind to
 make it fit: `unresolvedLabel` (the words, default `"<Type> name not loaded"`), `unresolvedReason`
 (the tooltip — "Okta returned no name" and "this view never asked" are different facts),
-`copyIdLabel` (default `"Copy <type> id <id>"`), and `type`, which picks the glyph. Whether it links
+`copyIdLabel` (the copy control's accessible name; default `"Copy <type> id <id>"` in the id-only
+mode and `"Copy <type> id for <name> (<id>)"` beside a chip), and `type` (required), which picks the
+glyph and the destination tab. Two more props are optional: `unlinkableReason` replaces the tooltip
+on the name-only text, and `copyId` adds a ghost copy button for the id beside a name-and-id chip
+(ignored with no id, and in the id-only mode, which already renders `CopyableId`). Whether it links
 is not a prop: it follows the id's navigability, so a chevron appears only where it can be honoured.
 `size` is `sm` (default, `text-xs`) in running text or a meta line, and `md` where the reference is
 a list row's primary line (`text-sm font-semibold text-neutral-900`, the row contract in
@@ -139,6 +143,9 @@ inside a scroll container that would otherwise clip it. `children` is that rende
 </Tooltip>
 ```
 
+`disabled` (default `false`) suppresses the chip and still renders the trigger, with inert handlers
+so the caller's markup does not change shape.
+
 ## `IconButton` and `StretchedButton`
 
 `IconButton` is also the **disclosure** primitive: pass `expanded` + `controls` and it emits
@@ -194,7 +201,9 @@ same grid cell, so the browser measures it in the reader's own font, not a hard-
 `min-w-[...]`. The twin is
 `aria-hidden` and carries `data-reserve-width`, which both test setups add to Testing Library's
 `defaultIgnore`, so a text query never sees it. It reserves the **box** only; a numeric readout
-still needs `tabular-nums` to stop its digits twitching inside it.
+still needs `tabular-nums` to stop its digits twitching inside it. `align` is `start` (default),
+`center` or `end`: where the live child sits in the reserved box (`end` suits a right-aligned
+number, `center` a chip or badge).
 
 ## `TextLink`
 
@@ -203,7 +212,8 @@ so it sits inside a 20px line without moving it. That is the line between it and
 `Button variant="link"`, which keeps the vertical half of the size scale so it matches the row of
 buttons it sits in. `tone` is `neutral` (a path segment), `muted` (metadata that acts — a copyable
 id), `primary` (an offer) or `danger` (the one fix for a fault, such as Sign in); `size` is
-`sm | md | lg` (12/14/16px); `weight` is `regular | medium | semibold`. The base sets no layout,
+`sm | md | lg` (12/14/16px); `weight` is `regular | medium | semibold`; the defaults are `tone="primary"`, `size="md"` and
+`weight="medium"`. The base sets no layout,
 so `className` may add `gap-*`, `h-*`, `px-*` or truncation without colliding. To truncate a
 label, wrap it in a `truncate` span — the control is `inline-flex`, and a bare text node inside a
 flex box does not ellipsize. The panel top's path line is its first consumer.
@@ -215,15 +225,25 @@ The trail of an in-tab push/pop stack (`hooks/useViewStack.ts`) is not rendered 
 `restore` for the panel's Back) and the panel top's `PathLine` renders it, each crumb going back to
 its level — see [page-shell.md](./page-shell.md) for how one header serves a whole stack of views.
 
-`PageHeader` takes the browsed entity's description as `identity` (an opaque node, normally an
-`EntityIdentity`) plus `identityKey` (the entity's id — a change crossfades the region, no change
-swaps silently). The descriptor comes from a **pure per-entity builder** returning an
-`EntityIdentityDescriptor` — `groupIdentity(detailGroup)` — whose `name`, `badge`, `key` and `rows`
-feed `title` (falling back to the list's own title), `badge` (falling back to the list badge),
-`identityKey` and `identity={<EntityIdentity rows={…} />}`.
+`PageHeader` takes the browsed entity's description as `descriptor`, an `EntityIdentityDescriptor`
+(`shared/identityDescriptor`). Its `key` (normally the entity's id) drives the facts row: a changed
+key means a different entity and crossfades, an unchanged key means the same entity refreshed and
+swaps silently. Its `name` and `link` are published to the address the panel top renders, and its
+`rows` are drawn as the facts row. The descriptor comes from a **pure per-entity builder** such as
+`groupIdentity(detailGroup)`. The other props:
 
-`badge` renders in the trailing cluster, immediately left of `actions` — at 360px a badge beside the
-`<h1>` costs the title two lines of wrapping.
+| Prop               | What it does                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `title` (required) | the rung's name, rendered as a visually hidden `<h1>` (one level-1 heading per rung)                        |
+| `subtitle`         | the one-line description of a rung with no entity; not rendered when `descriptor` is set                    |
+| `sticky`           | default `false`; pins the header, collapses its facts and publishes `--header-h`. Pass the tab's `isActive` |
+| `tabId`            | with `isActive`, turns on publishing the rung's address; omitted, the header publishes nothing              |
+| `isActive`         | default `false`; only the active tab's header publishes, since every tab stays mounted                      |
+| `trail`            | the view stack's full trail, root-first, published to the address; it does not render                       |
+| `onBack`           | pops one level, published as the address's way up; absent at the root                                       |
+
+`PageHeader` renders no title, badge, back control, breadcrumbs or verbs: it draws the facts row,
+or the `subtitle` blurb when there is no descriptor.
 
 A descriptor's `rows` group facts by category (identity, counts, timestamps); facts inside a row
 wrap together and an empty row is dropped. **A builder omits a fact it cannot answer rather than
@@ -305,7 +325,9 @@ focus is on the search field or listbox, so a `header` field keeps its own.
 | `search`          | `{ value, onChange, label, placeholder? }` — the caller owns the query and filters `sections`    |
 | `sections`        | `{ id, title?, options }[]`; a titled section is a `role="group"` named by its `Eyebrow`         |
 | `emptyText`       | shown in place of the list when no option is left — say what was searched                        |
-| `header`/`footer` | free-form content above / below the list — a step's argument field                               |
+| `header`          | free-form content above the search and the list, such as a step's argument field                 |
+| `subheader`       | content between the search field and the list, such as a category tab strip                      |
+| `footer`          | free-form content below the list                                                                 |
 | `initialFocusRef` | focus this on open instead of the search field or listbox                                        |
 | `id`              | DOM id, for the trigger's `aria-controls`                                                        |
 
@@ -323,8 +345,8 @@ checked?, disabledReason?, onSelect }`; `{ kind: 'divider', id }` draws a rule. 
 right-edge note ("Alt ↑", "Del", "adds lower case") and the item's description; `tone: 'danger'`
 marks the destructive verb; `checked` makes the item a `menuitemcheckbox`.
 
-`MenuButton` is the trigger and owns no state: an `IconButton` with the registry's `more` glyph,
-`aria-haspopup="menu"`, `aria-expanded`, and `aria-controls` while open. ↓/↑ on it open the menu.
+`MenuButton` is the trigger and owns no state: an `IconButton` (`size` `sm` by default) with the
+registry's `more` glyph, `aria-haspopup="menu"`, `aria-expanded`, and `aria-controls` while open. ↓/↑ on it open the menu.
 They are two components because the trigger sits at the end of a row and the menu below the whole
 row:
 
@@ -348,7 +370,7 @@ leading ▸, `-ml-1` so it reads as attached to the chip before it), `empty` (da
 `primary-text` — "Choose an attribute") or `raw` (dashed mono — a fragment kept as written).
 `tone="warning"` repaints the surface for an attribute the schema does not have. `onClick`,
 `expanded`, `hasPopup`, `controls`, `ariaLabel` and a `ref` (the popover's `returnFocusTo`) wire it
-to its popover.
+to its popover. A caller-supplied `title` replaces the long-label default below.
 
 The label is untrusted tenant text: rendered as React text, **never truncated** — a long one wraps
 anywhere (`wrap-anywhere`), because a clipped attribute name names nothing — and given a `title`
@@ -398,4 +420,4 @@ The paste-a-list body: a field for logins or emails, the exact lookup cost, then
 outcome. It is a view over `hooks/useBulkTargetList` (state) and `hooks/bulkTargets`
 (parsing and the two lookups); it issues no request itself, and the phase actions (Look
 up, Edit list, Add) belong to the host dialog's footer. Contract:
-[features-plan.md](./features-plan.md#the-two-primitives-worth-building-once).
+[features-plan.md](./features-plan.md#reuse-map-build-on-these-dont-reinvent).

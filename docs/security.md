@@ -25,7 +25,7 @@ external message surface.
 | Secret handling  | XSRF token read from the page DOM per request, never persisted/logged/messaged                                                                                            |
 | Trust boundary   | Same-origin + method allow-list enforced **independently** at the background entry and the content-script fetch site                                                      |
 | Code execution   | No `eval`/`new Function`/`innerHTML`/`dangerouslySetInnerHTML` in production; rule expressions use a real parser; explicit pinned CSP                                     |
-| Response data    | Every Okta response validated with zod at the content-script/handler boundary; only five allow-listed response headers cross the message boundary                         |
+| Response data    | Every Okta response validated with zod at the content-script/handler boundary; only six allow-listed response headers cross the message boundary                          |
 | Data at rest     | No credentials in storage; TTL'd caches, capped undo history (now holds prior profile values — risk #10), capped/redacted request log, 90-day audit retention, no control |
 | External surface | No `externally_connectable`, no `onMessageExternal`; host access scoped to three Okta domains                                                                             |
 
@@ -158,9 +158,12 @@ All controls below are in [`background/index.ts`](../src/background/index.ts) un
   which the panel reads back from IndexedDB itself.
 - **Scheduler-routed transport.** Raw Okta traffic flows side panel → background
   ([`ApiScheduler`](../src/shared/scheduler/apiScheduler.ts)) → content script. `makeApiRequest`
-  is the only emitter of `scheduleApiRequest`; the separate `sendMessage`
-  ([`core.ts`](../src/sidepanel/hooks/useOktaApi/core.ts)) transport is documented as
-  non-API only (e.g. streaming a CSV export to a download) and carries no Okta API calls.
+  is the only emitter of `scheduleApiRequest`. The separate `sendMessage`
+  ([`core.ts`](../src/sidepanel/hooks/useOktaApi/core.ts)) is a direct side-panel to
+  content-script message that carries no Okta API calls, and its only caller is
+  `extractSamlResponse` (next bullet). The side panel's page readers (`getGroupInfo`,
+  `getUserInfo` and the like) call `chrome.tabs.sendMessage` themselves, in
+  [`useOktaTabContext`](../src/sidepanel/hooks/useOktaTabContext.ts).
 - **No external surface.** No `externally_connectable` key in the manifest and no
   `onMessageExternal` listener anywhere in `src/` (grep-verified).
 - **The one non-API fetch: `extractSamlResponse`.** The Explorer's SAML pane can follow
@@ -177,6 +180,9 @@ All controls below are in [`background/index.ts`](../src/background/index.ts) un
   never looped or batched. **It is not a read** — it mints a real assertion and records an
   app sign-on in the org's System Log, which the UI states before the control that causes
   it (`docs/api-explorer.md`).
+  `FEATURE_FLAGS.explorer` and `FEATURE_FLAGS.samlTracer` are both `false` in
+  `src/sidepanel/featureFlags.ts`, so no surface in the built panel sends this action
+  today. The content-script handler still ships and still answers it.
 
 ---
 
@@ -351,6 +357,16 @@ Enforced at the single fetch choke point,
   only — no `<all_urls>`. `permissions` are the seven `activeTab, storage, contextMenus,
 notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
 
+  - `storage`: `chrome.storage.local` (undo history, request log, working set, saved
+    collections, selected tab, per-tab UI state, two first-run flags),
+    `chrome.storage.session` (the rate-limit memo below) and one install-time
+    `chrome.storage.sync` write (`version`, `operationDelay`) that nothing reads.
+  - `sidePanel`: `chrome.sidePanel.open`, from the toolbar click and from the context
+    menu.
+  - `contextMenus`: one "Open Unbound for Okta" page item, limited by
+    `documentUrlPatterns` to the three Okta domains.
+  - `notifications`: the one notice shown when the toolbar icon is clicked on a
+    non-Okta page.
   - `activeTab` — the toolbar-click flow (`chrome.action.onClicked`) reads the active tab's
     URL on non-Okta pages, which host permissions do not cover, to prompt navigation to
     Okta.
@@ -371,13 +387,17 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
   The manifest pins an explicit `content_security_policy` for extension pages.
 
 - **No secrets at rest.** No credential, cookie, session, or XSRF value is written to any
-  storage API (grep-verified across every `chrome.storage.*.set` / IndexedDB write). Only
-  cache payloads, group/rule/tab UI state, audit entries, and non-sensitive prefs are
-  stored.
+  storage API (grep-verified across every `chrome.storage.*.set` / IndexedDB write). What
+  is stored is per-tab UI state, the selected tab, undo history, the request log, the
+  working set, saved collections and two first-run flags in `chrome.storage.local`;
+  one rate-limit integer per org in `chrome.storage.session`; and the audit trail,
+  export presets, profile display config and org snapshot in IndexedDB.
 - **TTL'd / bounded storage.** Cached entity data carries a TTL —
   [`sidepanel/cache/entityCache.ts`](../src/sidepanel/cache/entityCache.ts) (in-memory,
   5-minute default); the org's group rules are held there too, keyed per origin
-  (`cacheKeys.orgRules`), and no longer written to `chrome.storage.local`. The background-owned org snapshot is IndexedDB-backed and
+  (`cacheKeys.orgRules`). The Rules tab also keeps the rule list it last loaded,
+  match expressions included, in `chrome.storage.local` under `tab_state_rules` for 30
+  minutes (`shared/tabState/`), so it can reopen without a refetch. The background-owned org snapshot is IndexedDB-backed and
   **not** TTL'd the same way — it is reconciled by walk-and-sweep rather than expiry, and
   whether it needs a TTL or a clear-on-sign-out is an open question tracked as `D-028`
   item 7. Worth stating for a reviewer weighing that gap: the snapshot's collections are
@@ -545,7 +565,7 @@ notifications, sidePanel, alarms, scripting`, each mapped to a real consumer:
 - **Session-scoped rate-limit memo.**
   [`background/rateLimitThreshold.ts`](../src/background/rateLimitThreshold.ts) stores one
   integer (or `null`) per org in `chrome.storage.session` under `rateLimitThreshold:<origin>`
-  — the org's own warning threshold, learned by one `GET /api/v1/rate-limit-settings` per
+  — the org's own warning threshold, learned by one `GET /api/v1/rate-limit-settings/warning-threshold` per
   org per browser session through the normal scheduler path. A failure is memoised too, so
   a non-super-admin's 403 costs one request rather than one per request. Session storage
   dies with the browser, and the key holds no tenant data. Covered by the existing

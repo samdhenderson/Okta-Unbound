@@ -15,8 +15,8 @@
  * Colours and the font are read from the Odyssey tokens in
  * `src/sidepanel/tailwind.css`, and Inter is embedded from the app's own font
  * file, so nothing here carries a raw value or depends on an installed font.
- * The mark is `assets/brand/unbound-mark.svg`, unchanged. The copy is the reel
- * title card's claim and privacy facts, the product owner's own wording.
+ * The mark is `assets/brand/unbound-mark.svg`, unchanged. The copy is the
+ * product's claim and privacy facts, the product owner's own wording.
  *
  * Usage: `npm run promos` (Playwright's Chromium, already a devDependency).
  */

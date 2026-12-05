@@ -17,7 +17,7 @@ import { SchedulerProvider } from '../src/sidepanel/contexts/SchedulerContext';
 installChromeFake();
 
 // `StableWidth` reserves a slot by rendering its widest state invisibly beside
-// the live one (ADR-0044). The twin is `aria-hidden` and `invisible`, so a play
+// the live one. The twin is `aria-hidden` and `invisible`, so a play
 // function's text query must skip it the same way it already skips `<script>`
 // and `<style>` — otherwise a reserved label matches twice. Mirrors
 // `src/test/setup.ts`, which does the same for the jsdom suite.

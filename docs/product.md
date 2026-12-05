@@ -41,7 +41,6 @@ conventions, or which profile attributes exist.
 | J6  | "Now fix it"                                 | Unbind       |
 
 J6 is where the product is weakest and where the console is most restrictive.
-That is not a coincidence — it is the opportunity.
 
 ## Outcomes
 
@@ -56,8 +55,7 @@ There is no backend and no telemetry, so these are task-shaped, not dashboards.
   and its reason rather than qualifying the claim: it **asserts or withholds, and
   never hedges**. Enforced in code, and the evidence is carried in the type rather
   than in the wording, so copy can be edited without moving a correctness gate.
-  See `claims.md` — this is the moat. Anyone can list groups; nobody else refuses
-  to guess.
+  See `claims.md`.
 - **O4 — Zero trust cost.** Passes an enterprise extension review cold. See
   `security.md`. Already true; protect it.
 - **O5 — Sprawl reduction.** The only outcome measurable in-product: clutter
@@ -82,17 +80,18 @@ group. A selection or a detected page is never such an object.
 
 ### The tab map
 
-| Tab      | Its one question                          | State                       |
-| -------- | ----------------------------------------- | --------------------------- |
-| Home     | What can the panel do in my org?          | Shipped — replaced Overview |
-| Users    | Why does this person have what they have? | Has a detail rung           |
-| Groups   | Who is in this and why?                   | Has a detail rung           |
-| Apps     | Who can reach this, through what?         | Has a detail rung           |
-| Rules    | What does this do, and what breaks?       | Has a detail rung           |
-| Export   | Give me the evidence                      | Done; capped                |
-| History  | What changed, and can I undo it?          | Needs widening              |
-| Policies | How do people sign in to these apps?      | Has a detail rung           |
-| Explorer | (developer tool)                          | Demote behind advanced      |
+| Tab       | Its one question                               | State                                                                   |
+| --------- | ---------------------------------------------- | ----------------------------------------------------------------------- |
+| Home      | What can the panel do in my org?               | Shipped — replaced Overview                                             |
+| Users     | Why does this person have what they have?      | Has a detail rung                                                       |
+| Groups    | Who is in this and why?                        | Has a detail rung                                                       |
+| Apps      | Who can reach this, through what?              | Has a detail rung                                                       |
+| Rules     | What does this do, and what breaks?            | Has a detail rung                                                       |
+| Export    | Give me the evidence                           | Done; capped                                                            |
+| History   | What changed, and can I undo it?               | Needs widening                                                          |
+| Policies  | How do people sign in to these apps?           | Has a detail rung                                                       |
+| Selection | What have I ticked, and what can I do with it? | Shipped; in Go to even with nothing ticked                              |
+| Explorer  | (developer tool)                               | Disabled: `FEATURE_FLAGS.explorer` is `false`, so it has no Go to entry |
 
 **Policies deepened rather than dissolved.** One policy serves many apps, so its
 rules belong on its own rung, not repeated under every app it governs. The rung
@@ -154,8 +153,7 @@ A new reader meets one strip above Spine inviting them to the user guide; there 
 no greeting (ADR-0012, `docs/guide.md`).
 
 Home no longer carries org-wide reports. They live in Export, which resolves every
-count through `export/countResolution.ts`. `I-012` (tiered snapshot depth) is the
-gate on deepening them.
+count through `export/countResolution.ts`.
 
 ## Write verbs — the Unbind bar
 
@@ -186,13 +184,16 @@ Verbs sort into reversible-on-the-row and destructive-behind-More
 
 ### Ranked Unbind backlog
 
-| Verb                                      | Why it clears the bar                         |
-| ----------------------------------------- | --------------------------------------------- |
-| Bulk attribute edit over a filtered group | No console equivalent; entered from an answer |
-| Add group from Compare's diff             | The diff is computed; the write is not wired  |
-| Set Password to a chosen value            | Console offers only email reset / random temp |
-| Admin roles — view, then grant/revoke     | Console has no "who has what" list at all     |
-| Verify Factors                            | Console can reset a factor, not verify one    |
+| Verb                                  | Why it clears the bar                      |
+| ------------------------------------- | ------------------------------------------ |
+| Admin roles — view, then grant/revoke | Console has no "who has what" list at all  |
+| Verify Factors                        | Console can reset a factor, not verify one |
+
+Bulk attribute edit over a filtered group, adding a group from Compare's diff and
+setting a chosen password have shipped; [features.md](./features.md) records them
+under "Bulk-edit filtered members", "Compare two users page" and "Set a password".
+A group page lists the admin roles it carries; granting and revoking roles is
+unbuilt.
 
 Every one of these is a **named** operation with knowable consequences, which is
 what makes rules 1–4 above satisfiable.

@@ -193,7 +193,7 @@ function respondToTabAction(message?: { action?: string }): unknown {
 }
 
 /**
- * How the fake answers `syncSnapshot` (ADR-0040).
+ * How the fake answers `syncSnapshot`.
  *
  * Snapshot-backed tabs read their rows from IndexedDB — which a story seeds
  * directly through `orgSnapshotStore` — but they still *ask* the background to

@@ -4,7 +4,7 @@
  * panel top frames (`parts/panelTop`): the entities, the search hits, the panel
  * commands, the open entity's verbs, and the stand-in search's grouping.
  *
- * Every id is the demo org's, so the guide and the reel show the same rows.
+ * Every id is the demo org's, so the guide and the stories show the same rows.
  * Under the frame rule (`docs/guide.md`): nothing here reaches the API,
  * storage, or `chrome`.
  */
@@ -90,7 +90,7 @@ export const RECENTS: ReadonlyArray<LaunchpadEntity> = [AMARA, ENGINEERING, SALE
 
 /**
  * What typing "eng" turns up: one row of each kind the org has a match for.
- * Every id is the demo org's, so the guide and the reel show the same rows.
+ * Every id is the demo org's, so the guide and the stories show the same rows.
  */
 export const SEARCH_HITS: ReadonlyArray<JumpResult> = [
   { kind: 'group', id: ENGINEERING.id, name: ENGINEERING.name, secondary: ENGINEERING.secondary },

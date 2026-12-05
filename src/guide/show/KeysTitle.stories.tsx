@@ -26,7 +26,7 @@ const PASSAGE = (
  * formation and nothing else: none is created, destroyed, or faded, and the
  * closed ring is never a resting pose.
  *
- * The roll comes from the design handoff in `designDocs/Animation Title`, the U
+ * The roll comes from the title animation's design handoff, the U
  * and its tween from the side panel's mark (`unboundGeometry.ts`), and
  * `keysGeometry.ts` joins the two.
  *

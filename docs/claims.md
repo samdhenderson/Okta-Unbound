@@ -46,10 +46,8 @@ When the certain answer is not available yet, the order of preference is:
    than `12 apps (approximate)`.
 3. **Withhold**, naming the absence and its reason, and file the gap as work.
 
-There is no fourth option. Shipping the claim with a qualifier attached is not on
-the list, and neither is shipping it bare and hoping.
-
-A hedge that survives review is a bug that was documented instead of fixed.
+Shipping the claim with a qualifier attached is not on the list, and neither is
+shipping it bare and hoping.
 
 The three shapes this takes:
 
@@ -188,7 +186,7 @@ does not hold" are different answers and an admin acts on them differently.
 
 **A predicted access change asserts or withholds.** `GroupEffectKind` is
 `'added' | 'removed' | 'not-predicted'`. `not-predicted` always carries a
-`WithheldReason`; it is a quieter way of saying no, never a shrug.
+`WithheldReason`.
 
 **Withholding is always explained.** `WithheldReason` names seven causes:
 

@@ -1,10 +1,10 @@
 /**
- * Choreographed scenes for the demo reel.
+ * Staged scenes of the whole side panel on the demo org.
  *
  * These are **stages, not tests**. Each export seeds the demo org, mounts the
- * whole side panel, and stops. Nothing here clicks anything: the walking lives
- * in `.storybook/scripts/capture/walks/`, driven from Playwright by
- * `capture/capture.mjs`.
+ * whole side panel, and stops. Nothing here clicks anything: a script that needs
+ * a real browser drives the stage from Playwright, as `npm run check:dock` does
+ * (`.storybook/scripts/check-dock.mjs`).
  *
  * That split is not stylistic. A `play` function cannot scroll a wheel or
  * resize a viewport, and both are load-bearing here; a `play` also blocks

@@ -52,16 +52,16 @@ the same routing `CLAUDE.md` enforces, to keep context lean.
 | [component-explorer.md](./component-explorer.md) | Running Storybook or writing a `.stories.tsx`                |
 | [storybook-infra.md](./storybook-infra.md)       | Touching viewports, framing, stories-as-tests, or the deploy |
 | [dead-code.md](./dead-code.md)                   | Hunting unused files/exports/deps, or reading a knip report  |
-| [reel.md](./reel.md)                             | Working on the demo reel or the store-page ad                |
 
 ## Backlogs and records
 
-| Doc                                            | Read it when you are…                                           |
-| ---------------------------------------------- | --------------------------------------------------------------- |
-| [features.md](./features.md)                   | Recording what exists, or a feature's status                    |
-| [home-feature-list.md](./home-feature-list.md) | Adding, removing or changing a feature: Home's list must follow |
-| [features-plan.md](./features-plan.md)         | Scoping or picking up new feature work                          |
-| [adr/](./adr/README.md)                        | Writing down a decision whose _reasoning_ must outlive it       |
+| Doc                                                            | Read it when you are…                                           |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| [features.md](./features.md)                                   | Recording what exists, or a feature's status                    |
+| [home-feature-list.md](./home-feature-list.md)                 | Adding, removing or changing a feature: Home's list must follow |
+| [features-plan.md](./features-plan.md)                         | Scoping or picking up new feature work                          |
+| [plans/assignment-profiles.md](./plans/assignment-profiles.md) | Reading the delivery plan behind Apps' Profiles pane (built)    |
+| [adr/](./adr/README.md)                                        | Writing down a decision whose _reasoning_ must outlive it       |
 
 ---
 
@@ -69,9 +69,14 @@ the same routing `CLAUDE.md` enforces, to keep context lean.
 `CLAUDE.md` is only the router + hard rules.
 
 **Keep each doc under ~200 lines.** If one outgrows that, split it rather than
-let it bloat. One deliberate exception: `security.md` runs longer, because a
-reviewer auditing the trust boundary needs it in one piece — fragmenting the
-posture across files makes it harder to verify, not easier.
+let it bloat. The limit is not met today: 22 of the 34 docs in this directory
+run past 200 lines (`wc -l docs/*.md`). Of those, `security.md` is the one whose
+length is deliberate, because a reviewer auditing the trust boundary needs the
+posture in one piece, and fragmenting it across files makes it harder to
+verify.
+
+**New prose in this repo uses no em dashes.** The voice it is written in is
+described in `.claude/skills/okta-prose/`.
 
 **A rule belongs in one of these docs, not in an ADR.** `adr/` holds the argument
 behind a decision; the doc holds the instruction. If a reader needs `adr/` to do

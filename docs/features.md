@@ -4,8 +4,7 @@ What exists in the app today, feature by feature, including features that are
 disabled, withheld or half-built. This is the as-built record;
 [features-plan.md](./features-plan.md) stays the backlog of what to build. Every
 entry was read against the code on the date in its first **Changes** line; a
-`D-NNN` or `I-NNN` in a **Gap** is the item in `DEBT.md` or `IMPROVEMENTS.md`
-that owns the fix.
+`D-NNN` or `I-NNN` in a **Gap** is the id of the backlog item that owns the fix.
 
 ## Statuses
 
@@ -26,11 +25,6 @@ also updates the task rows on Home that lead to it, per
 [home-feature-list.md](./home-feature-list.md). An entry is a feature, something
 the app can do; a task is something an admin wants done, a row on Home, and one
 feature can serve several tasks.
-
-`node scripts/check-features-register.mjs` checks the register: index and entries
-match, statuses agree and are one of the five, every entry has its fields, every
-**Code** path exists, and Disabled and Withheld entries sit in the right section.
-It is not wired into `package.json`, CI or a hook; run it by hand.
 
 ## Index
 
@@ -1482,7 +1476,7 @@ It is not wired into `package.json`, CI or a hook; run it by hand.
 
 **Gaps**
 
-- `FEATURE_FLAGS.explorer` is `false`: the tab is absent from Go to, ⌘K and the tab list, a saved Explorer tab restores to Home, and `docs/api-explorer.md` still says it is reached from Go to.
+- `FEATURE_FLAGS.explorer` is `false`: the tab is absent from Go to, ⌘K and the tab list, a saved Explorer tab restores to Home, and `docs/api-explorer.md` describes it as reached from the launchpad's spine of sections (⌘K) and does not mention the flag.
 
 **Code:** `src/sidepanel/featureFlags.ts`, `src/sidepanel/components/ApiExplorerTab.tsx`, `src/sidepanel/tabs.ts`
 **Changes**

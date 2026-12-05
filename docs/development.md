@@ -47,15 +47,17 @@ emits **Markdown** surfaced in Storybook's **Internals** section. The config
 you add or move a module, document it in the same change — treat it like the
 type-check gate, not a follow-up.
 
-- **Every module file** opens with a header block: `@module <path within src>` plus a
-  one-line `@description` of what it is and why it exists.
+- **Every source file** keeps a short module header: `@module <path within src>`, a
+  `@description` of two lines at most, and a pointer to the doc in `docs/` that owns
+  the area.
 - **Exported functions, hooks, and components** get a summary sentence; add
   `@param`/`@returns` where they carry signal and `@example` for non-obvious helpers.
-- **Exported interfaces/types and their fields** get brief doc comments — each renders
-  as its own TypeDoc entry, so a bare `interface` reads as undocumented.
-- Keep the "why" _in_ the comment: preserve `CHARACTERIZED:` / intentional-quirk notes
-  as prose so the rationale ships with the symbol (see the `groups/` hooks for the
-  pattern).
+- **An exported field** gets a comment only when its name does not already say what
+  it is.
+- **The reasoning behind a design lives in `docs/`.** A comment carries only what the
+  code cannot show, such as a `CHARACTERIZED:` or intentional-quirk note that stops
+  the next reader "fixing" a deliberate behaviour (see `useGroupLiveSearch.ts`,
+  `useGroupFilters.ts` and `useAddToGroup.ts` in `src/sidepanel/hooks/`).
 - `.storybook/generated/` is **generated output** — never hand-edit it. Change the
   source comment and re-run `npm run docs`.
 
@@ -67,15 +69,18 @@ type-check gate, not a follow-up.
 - **Husky + lint-staged** run `eslint --fix`, `prettier --write`, and
   `vitest related --run --project unit` on staged `*.{ts,tsx}` (the `unit` scope keeps
   the pre-commit browser-free).
-- **Every PR must pass lint, type-check, and the coverage gate, plus the Storybook
-  build and its story tests.** `.github/workflows/ci.yml` runs lint (0 errors
-  required) + type-check + `npm run test:coverage` (thresholds live in
-  `vitest.config.ts`) on every PR, plus a parallel `storybook` job that builds the
-  docs site and runs the browser story tests — a broken story fails the PR. Green CI
-  is required to merge. The docs site deploys to GitHub Pages on `main`
-  (`deploy-pages.yml`). The `--max-warnings=0` lint mode stays deferred while a small
-  number of warn-level legacy lint items remain — **the gate is 0 _errors_, not 0
-  warnings.**
+- **CI runs two jobs on every pull request and on pushes to `main`**
+  (`.github/workflows/ci.yml`), and green CI is required to merge. In the `verify`
+  job, these gates block: `npm run format:check`, `npm run lint` (0 errors
+  required), `npm run type-check`, `npm run test:coverage` (thresholds live in
+  `vitest.config.ts`), `npm run knip:circular`, `npm run lint:control-chars` and
+  `npm run lint:cited-paths`. Two steps are advisory (`continue-on-error: true`):
+  `npm run knip` and `npm run knip:production`. The parallel `storybook` job
+  blocks too: it runs `npm run build-storybook`, `npm run build-guide` and
+  `npm run test:storybook`, so a broken story fails the PR. The docs site deploys
+  from `main` through `deploy-pages.yml`. The `--max-warnings=0` lint mode stays
+  deferred while a small number of warn-level legacy lint items remain: **the gate
+  is 0 _errors_, not 0 warnings.**
 - `beta-release.yml` remains tag-triggered for releases — don't repurpose it for PRs.
 
 ## Versioning
@@ -95,10 +100,9 @@ version is derived at build; the background reads it at runtime via
 
 ## `AGENTS.md` (cross-tool portability)
 
-The repo root carries an **`AGENTS.md`** — the emerging cross-tool convention other
+The repo root carries an **`AGENTS.md`**, the emerging cross-tool convention other
 coding agents look for. It is a **thin pointer**, not a second source of truth: it
-holds only the one-paragraph project description, the commands block, and a line
-directing readers to CLAUDE.md + `docs/` for the routing table, hard rules, and
-subagent definitions. Keep it in sync when the project description or the commands
-change (it mirrors CLAUDE.md's "Project" and "Commands" sections); never let it grow
-into a parallel copy of the guidance — that belongs in CLAUDE.md and here.
+holds a one-paragraph project description, a command list and a line directing readers
+to CLAUDE.md and `docs/` for the routing table, hard rules and subagent definitions.
+Keep its command list in step with `package.json`'s `scripts`, and never let it grow
+into a parallel copy of the guidance, which belongs in CLAUDE.md and here.

@@ -59,7 +59,7 @@ import { pluralNoun } from '../../shared/utils/plural';
 const amara = demoUsersById.get(DEMO_COMPARISON_PAIR.left)!;
 const amaraName = `${amara.profile.firstName} ${amara.profile.lastName}`;
 
-/** The hero group, the one the demo reel walks through. */
+/** The hero group, the one the demo org is built around. */
 const heroGroup = currentGroupsById().get(DEMO_HERO_GROUP_ID)!;
 const heroGroupName = heroGroup.profile?.name ?? 'Engineering - All';
 

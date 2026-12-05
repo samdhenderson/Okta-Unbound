@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in the panel did not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste your org URL, user or group data, tokens, or screenshots that show real people.** Use fake names and describe what you saw in words. If you think this is a security problem, use the private report link on the issue chooser instead.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the panel on a user page
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: extension-version
+    attributes:
+      label: Extension version
+      description: Shown on the extension's card at chrome://extensions
+    validations:
+      required: true
+  - type: input
+    id: chrome-version
+    attributes:
+      label: Chrome version
+      description: Shown at chrome://version
+    validations:
+      required: true
+  - type: dropdown
+    id: okta-surface
+    attributes:
+      label: Okta surface
+      options:
+        - Identity Engine
+        - Classic
+        - Not sure
+    validations:
+      required: true

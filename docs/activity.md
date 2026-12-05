@@ -11,30 +11,30 @@ instrument or a picture.
 
 ## Where the code is
 
-| Layer                              | Path                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------- |
-| Scopes and filters                 | `src/sidepanel/activity/activityScope.ts`                                       |
-| Who did it                         | `src/sidepanel/activity/actorAttribution.ts`                                    |
-| Sentences per viewpoint            | `src/sidepanel/activity/activitySentences.ts`                                   |
-| Items, days                        | `src/sidepanel/activity/activityItems.ts`                                       |
-| Read plans and small queries       | `src/sidepanel/activity/activityReadPlan.ts`                                    |
-| What each org's filter accepts     | `src/sidepanel/activity/systemLogCapabilities.ts`                               |
-| Facts folded from events           | `src/sidepanel/activity/digest/` (one module per fact; pure)                    |
-| The instrument's arithmetic        | `src/sidepanel/activity/instrument.ts`                                          |
-| Stops, hit test, keys              | `instrumentStops.ts`, `instrumentKeys.ts` (same folder)                         |
-| The instrument                     | `src/sidepanel/components/entityActivity/ActivityInstrument.tsx`                |
-| Picture and list in step           | `ActivityFocus.ts`, `useActivityFocusValue.ts`, `StopReadout.tsx` (same folder) |
-| History lists                      | `HistoryList.tsx`, `HistoryRow.tsx`; About's rows in `about/aboutHistory.ts`    |
-| Pictures                           | `entityActivity/{signIns,about,doneBy,groupFlow,appUse}/`                       |
-| Org report (refused or locked out) | `entityActivity/trouble/`, mounted by `users/UsersReportRung.tsx`               |
-| Windows, filters, timeline buckets | `activityWindow.ts`, `activityFilters.ts`, `activityBuckets.ts` (same folder)   |
-| This panel's writes                | `src/sidepanel/activity/recordedRequestIds.ts`                                  |
-| Reads (scheduler path)             | `src/sidepanel/hooks/useOktaApi/activityOperations.ts`                          |
-| Read state                         | `src/sidepanel/components/entityActivity/useEntityActivity.ts`                  |
-| Category, lessons, how far back    | `src/sidepanel/activity/activityReadState.ts`                                   |
-| A pane's filters, the read press   | `useActivityPaneFilters.ts`, `ReadMorePress.tsx` (same folder as read state)    |
-| One wired pane (User, Group)       | `src/sidepanel/components/entityActivity/EntityActivitySection.tsx`             |
-| Investigations                     | `ActivityPivotStack.tsx`, `ActivityQueryView.tsx` (same folder)                 |
+| Layer                              | Path                                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Scopes and filters                 | `src/sidepanel/activity/activityScope.ts`                                                            |
+| Who did it                         | `src/sidepanel/activity/actorAttribution.ts`                                                         |
+| Sentences per viewpoint            | `src/sidepanel/activity/activitySentences.ts`                                                        |
+| Items, days                        | `src/sidepanel/activity/activityItems.ts`                                                            |
+| Read plans and small queries       | `src/sidepanel/activity/activityReadPlan.ts`                                                         |
+| What each org's filter accepts     | `src/sidepanel/activity/systemLogCapabilities.ts`                                                    |
+| Facts folded from events           | `src/sidepanel/activity/digest/` (one module per fact; pure)                                         |
+| The instrument's arithmetic        | `src/sidepanel/activity/instrument.ts`                                                               |
+| Stops, hit test, keys              | `instrumentStops.ts`, `instrumentKeys.ts` (same folder)                                              |
+| The instrument                     | `src/sidepanel/components/entityActivity/ActivityInstrument.tsx`                                     |
+| Picture and list in step           | `ActivityFocus.ts`, `useActivityFocusValue.ts`, `StopReadout.tsx` (same folder)                      |
+| History lists                      | `HistoryList.tsx`, `HistoryRow.tsx`; About's rows in `about/aboutHistory.ts`                         |
+| Pictures                           | `entityActivity/{signIns,about,doneBy,groupFlow,appUse}/`                                            |
+| Org report (refused or locked out) | `entityActivity/trouble/`, mounted by `users/UsersReportRung.tsx`                                    |
+| Windows, filters, timeline buckets | `src/sidepanel/activity/activityWindow.ts`, `activityFilters.ts`, `activityBuckets.ts` (same folder) |
+| This panel's writes                | `src/sidepanel/activity/recordedRequestIds.ts`                                                       |
+| Reads (scheduler path)             | `src/sidepanel/hooks/useOktaApi/activityOperations.ts`                                               |
+| Read state                         | `src/sidepanel/components/entityActivity/useEntityActivity.ts`                                       |
+| Category, lessons, how far back    | `src/sidepanel/activity/activityReadState.ts`                                                        |
+| A pane's filters, the read press   | `useActivityPaneFilters.ts`, `ReadMorePress.tsx` (same folder as read state)                         |
+| One wired pane (User, Group)       | `src/sidepanel/components/entityActivity/EntityActivitySection.tsx`                                  |
+| Investigations                     | `ActivityPivotStack.tsx`, `ActivityQueryView.tsx` (same folder)                                      |
 
 `components/activity/` is the rate-limit Activity bar, which is a different feature.
 

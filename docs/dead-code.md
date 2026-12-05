@@ -10,24 +10,22 @@ npm run knip              # unused files, exports, and dependencies
 npm run knip:production   # reachability from the manifest entry points only
 npm run knip:circular     # import cycles (madge)
 npm run lint:control-chars   # no raw control bytes (see below)
-npm run lint:cited-paths     # every cited src/ path still exists (see below)
+npm run lint:cited-paths     # every path a doc cites still exists (see below)
 ```
 
 ## Why `lint:cited-paths` sits with the dead-code tools
 
-Docs and `.claude/` skills/agents cite `src/…` paths as evidence — "see
-`shared/utils/oktaUrl.ts`" — so a reader, human or agent, can go check. Deleting or
+Docs and `.claude/` skills/agents cite `src/…` paths as evidence ("see
+`shared/utils/oktaUrl.ts`") so a reader, human or agent, can go check. Deleting or
 renaming the file doesn't delete the citation, and a doc naming a file that no longer
-exists is worse than a missing doc: it sends the next reader looking for something
-that was deliberately removed.
+exists sends the next reader looking for something that was removed.
 
-`scripts/check-cited-paths.mjs` fails CI on any backticked or markdown-linked
-`src/…` citation, in a tracked `.md` file under `docs/` or `.claude/` (plus root
-`CLAUDE.md`/`AGENTS.md`), that doesn't resolve on disk. Glob citations (`*.ts`),
-directory citations (no `.ext`), and paths inside fenced code blocks are not
-checked — they aren't pointers to one real file. A citation to a deleted or
-renamed file should say so in the prose (or drop the path if it no longer earns its
-place) rather than keep naming a location that no longer exists.
+`scripts/check-cited-paths.mjs` fails CI when a backticked or markdown-linked path in
+`docs/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `README.md`, `PRIVACY.md`,
+`CONTRIBUTING.md` or `SECURITY.md` names a file that does not exist on disk. Globs,
+directory references and fenced code blocks are skipped, because they do not point
+at one file. When a file is deleted or renamed, fix or drop the citation in the same
+change.
 
 ## Why `lint:control-chars` sits with the dead-code tools
 
@@ -47,10 +45,12 @@ carrying a raw control byte other than tab, newline, or carriage return.
 stories count as consumers, because they are legitimate entry points. Catches modules
 nothing imports, unused exports, and unused dependencies.
 
-**`knip.production.json` → `npm run knip:production`.** "Is this reachable from the
-three manifest entry points?" — `src/background/index.ts`, `src/content/index.ts`,
-`src/sidepanel/main.tsx`, plus the export descriptors. Tests and stories are excluded
-from the project entirely.
+**`knip.production.json` → `npm run knip:production`.** "Is this reachable from a
+build entry point?" The three manifest entry points are `src/background/index.ts`,
+`src/content/index.ts` and `src/sidepanel/main.tsx`. The user guide
+(`src/guide/main.tsx`, a fourth Vite input declared in `vite.config.ts`) and the
+export descriptors are entry points too. Tests and stories are excluded from the
+project entirely.
 
 The second config exists because the first one **structurally cannot** find the most
 expensive class of dead code in this repo: a module with no production callers that
@@ -70,7 +70,7 @@ someone shows otherwise.
 never a CI gate. Three legitimate reasons an export appears there:
 
 1. **A testing seam** — an internal helper exported so a unit test can reach it
-   (`normalizeRuleName`, `checkRuleOverlap`, `clusterSimilarRules`). Real, but
+   (`checkRuleOverlap`, `rulesAreSimilar`, `resetEntityCache`). Real, but
    consider whether the test should go through the public surface instead.
 2. **A public API with no current caller** — a shared primitive or type kept for
    symmetry. Check the barrel; an unexported sibling is usually the bug.
@@ -78,15 +78,6 @@ never a CI gate. Three legitimate reasons an export appears there:
    own test. Delete both. Deleting a test whose subject is deleted is not test
    tampering: no failure is being silenced, and the no-tampering rule does not apply
    (see [testing.md](./testing.md)).
-
-### Accepted findings — do not "clean these up"
-
-- **`tryEvaluateRuleExpressionDetailed`** (`shared/ruleEvaluator.ts`) has no
-  production caller and is expected to keep appearing in `knip:production`. It is
-  category 2 above: a four-line wrapper that is the reason-carrying twin of
-  `tryEvaluateRuleExpression`, kept deliberately so the next caller does not
-  hand-roll `parseRuleExpression` + `evaluateParsedRule`. Removing it reopens a
-  decision that was made deliberately — don't do it as cleanup.
 
 ### Known false positives
 
@@ -112,11 +103,44 @@ no cycles, and there should not be a first one).
 
 ## The standing backlog
 
-Both configs report **zero unused files**. What remains is unused exports and unused
-exported types — that is the backlog `npm run knip` becomes a hard gate against.
+Measured with `npx knip --include files` and
+`npx knip --config knip.production.json --include files`.
 
-Two standing configuration notes, so a run's output is not re-investigated each time:
+**`knip.json` reports no unused files.** Its only output is four configuration hints
+about `knip.json` itself (the `.storybook/**` ignore, a redundant `src/guide/main.tsx!`
+entry, and the `.mdx` and `.css` extensions).
 
-- `esbuild` reports as an unused devDependency; vite provides it transitively.
-- `package.json`'s `"main": "index.js"` points at a file that does not exist (this is
-  an extension, not a library) — knip reports it as a configuration hint.
+**`knip.production.json` reports 25 files.** Every one of them is imported only from
+tests, stories or one another, which is why the default config does not list them.
+Do not delete them on the strength of that list. Paths are relative to `src/`.
+They fall into two groups:
+
+- _Story and test support, expected to appear:_ `guide/chapters/chapterStory.tsx`;
+  the fixtures `sidepanel/activity/digest/digest.fixtures.ts`,
+  `sidepanel/components/apps/detail/appDetail.fixtures.ts`,
+  `sidepanel/components/apps/profiles/profiles.fixtures.ts`,
+  `sidepanel/components/entityActivity/entityActivity.fixtures.ts`,
+  `sidepanel/components/groups/compare/comparisonFixtures.ts`,
+  `sidepanel/components/panelTop/storyFixtures.ts`,
+  `sidepanel/components/qualification/storyFixtures.ts`,
+  `sidepanel/components/rules/builder/preview/previewFixtures.ts`,
+  `sidepanel/components/rules/builder/sentence/sentenceShapeFixtures.ts`,
+  `sidepanel/components/rules/builder/sentence/sentenceStoryFixtures.ts`,
+  `sidepanel/components/users/profileDisplayStoryFixture.ts`; the harnesses and helpers
+  `sidepanel/components/panelTop/StoryPlaceholders.tsx`,
+  `sidepanel/components/rules/builder/sentence/SentenceStoryHarness.tsx`,
+  `sidepanel/components/rules/builder/sentence/sentenceStoryHelpers.ts` and
+  `sidepanel/components/rules/builder/sentence/sentenceTestKit.ts`; and `sidepanel/demo/api.ts` with
+  `sidepanel/demo/control.ts`, which only `sidepanel/demo/scenes.stories.tsx` imports.
+- _Production-folder files with no production importer:_
+  `shared/rules/builder/tree/joinEdits.ts` (its test only),
+  `sidepanel/components/groups/detail/MemberSourceMeter.tsx` (its test and story),
+  `sidepanel/components/members/CompositionReports.tsx` (its story) and
+  `sidepanel/components/members/AttributeFacet.tsx` (that story and `CompositionReports.tsx`),
+  `sidepanel/components/rules/builder/RuleConditionFactsContext.tsx` (one test),
+  `sidepanel/hooks/useEntitySelection.ts` and `sidepanel/hooks/useFly.ts` (their tests). Each of these is
+  a candidate for the "genuinely dead" case above, and each needs a person to decide
+  whether to delete it together with its test or wire it in.
+
+What `npm run knip` reports beyond files is unused exports and unused exported
+types, which is the backlog it needs to clear before it becomes a hard gate.

@@ -97,16 +97,15 @@ and its interior follows one contract. **The chrome is `ListRow`**
 resting border, hover border and transition are fixed there on purpose, and a row
 wanting a different hover colour is the drift the component exists to stop.
 
-| Prop        | Values                                                              |
-| ----------- | ------------------------------------------------------------------- |
-| `density`   | `compact` (`--sp-row-y`/`--sp-row-x`) · `comfortable` (`--sp-card`) |
-| `state`     | `default` · `selected` · `highlighted`                              |
-| `tone`      | `added` · `removed` — a staged change; overrides `state`'s paint    |
-| `frame`     | `card` (default) · `flush` — no border or radius, for a divided box |
-| `as`        | `div` · `li` · `a` · `button`                                       |
-| `body`      | expandable region below the header                                  |
-| `selection` | makes the row tickable: `checked`, `onToggle`, `label`              |
-| `frame`     | `card` (default) · `flush` — one of several rows in one container   |
+| Prop        | Values                                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| `density`   | `compact` (`--sp-row-y`/`--sp-row-x`) · `comfortable` (`--sp-card`, default)                                          |
+| `state`     | `default` · `selected` · `highlighted`                                                                                |
+| `tone`      | `added` · `removed` — a staged change; overrides `state`'s paint                                                      |
+| `frame`     | `card` (default) · `flush`: no border or radius; one of several rows in one container; takes no `body` or `selection` |
+| `as`        | `div` · `li` · `a` · `button`                                                                                         |
+| `body`      | expandable region below the header                                                                                    |
+| `selection` | makes the row tickable: `checked`, `onToggle`, `label`                                                                |
 
 Hover repaints the border on `default` rows only: a `selected` or `highlighted` row
 already carries `border-primary`, and hovering it must not make it look _less_
@@ -115,7 +114,9 @@ activated by an internal `StretchedButton` does not.
 
 **`frame="flush"` is for rows inside one bordered box**, divided by rules
 (`divide-y divide-neutral-100` on a `rounded-md border border-neutral-200
-overflow-hidden` container) — the launchpad's Jump back is the one caller. The row
+overflow-hidden` container). Three places pass it: Home's task rows
+(`home/spine/TaskRow`), the launchpad's Jump back rows (`LaunchpadEntityRow` in
+`panelTop/LaunchpadLaunchView`) and that view's verb items (`VerbItem`). The row
 drops its own border and radius; `state` paints the fill alone (`selected` and
 `highlighted` take `primary-light`, `default` washes `neutral-50` on hover), and the
 focus ring is inset so the box's `overflow-hidden` never clips it. Never stack flush
@@ -173,7 +174,7 @@ primary line — an unsized `font-semibold` renders at 16px next to a peer's 14p
    container that is a `ListRow` passes `frame="flush"`: no border or radius of its
    own, a `neutral-100` divider inset to its text edge (`--sp-row-x`) and none under
    the last row, a colour-only hover, and a focus ring drawn inside the row so the
-   container's edge never cuts it. Home's task rows are the first consumer.
+   container's edge never cuts it.
 
 `divide-neutral-200` and a per-row `border-b last:border-b-0` are not sanctioned for a
 list of rows. `border-b last:border-b-0` remains correct in a genuine table body

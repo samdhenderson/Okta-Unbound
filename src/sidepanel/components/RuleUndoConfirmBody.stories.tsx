@@ -90,7 +90,7 @@ export const ConditionPending: Story = {
   },
 };
 
-/** Once Sam records the fact as `kept`, the same body asserts it. */
+/** Once the maintainer records the fact as `kept`, the same body asserts it. */
 export const ConditionVerifiedKept: Story = {
   args: { facts: keptFacts },
   play: async ({ canvasElement }) => {

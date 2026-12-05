@@ -31,7 +31,7 @@ sections, and the surface grows left out of it.
 A Chrome side panel gets a **classic** scrollbar, not an overlay one, and it takes
 its ~15px out of the content box. With the chrome outside the scroller that channel
 runs beside the content only — every band keeps its full width and its full-bleed
-background, with no gutter and no seam. Three rules follow:
+background, with no gutter and no seam. These rules follow:
 
 - **The panel has exactly one root scroller**, the `flex-1 min-h-0 overflow-y-auto`
   div in `App`. No tab shadows it with a scroll box of its own; inner list scrollers
@@ -365,7 +365,7 @@ The panel has no router. A tab shell instantiates **one `useViewStack`** and get
 
 - **One `PageHeader` stays mounted per tab** and swaps its contents as views are
   pushed and popped. A pushed view never renders its own header; it feeds the
-  existing one through `onBack`, `trail` and `identity`, which the header publishes
+  existing one through `onBack`, `trail` and `descriptor`, which the header publishes
   to the path field. Pass the whole `trail` at the root too: its current crumb carries
   `restore`, which is how Back returns to the root.
 - **The pushed view is a sibling of the list, never a replacement for it.** The stack
@@ -501,7 +501,7 @@ carries and where each is allowed to live. This doc says only that the strip is 
 second thing on the rung.
 
 **The header describes the entity; the body must not repeat it.** A detail rung
-passes `identity` and `identityKey` to `PageHeader`, built by a pure per-entity
+passes a `descriptor` to `PageHeader`, built by a pure per-entity
 descriptor function living beside its entity (`groupIdentity`, `userIdentity`, `appIdentity`,
 `policyIdentity`,
 `ruleIdentity`). The header renders the descriptor's rows as label-over-value fact

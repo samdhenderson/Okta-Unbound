@@ -1,6 +1,6 @@
 /**
  * Tests for {@link useRuleLifecycle} — the security-sensitive audit path behind
- * rule activate/deactivate (`DEBT.md` D-004, D-013b).
+ * rule activate/deactivate (D-004, D-013b).
  *
  * Four branches are pinned here:
  *

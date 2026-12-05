@@ -33,11 +33,8 @@ export default defineConfig({
         '**/*.config.*',
         '**/*.stories.{ts,tsx}',
         '**/mockData',
-        // The demo dataset and its operations exist only to stage the `Demo/`
-        // scenes for the reel. They ship in no build — Rollup follows
-        // the manifest entry graph and nothing there reaches them — and they are
-        // exercised by filming, not by tests, so counting them would drag the
-        // gate down for code that has no behaviour to assert.
+        // The demo dataset stages the `Demo/` stories and the user guide. It is
+        // fixture data with no behaviour to assert, so it stays out of the gate.
         'src/sidepanel/demo/**',
         'dist/',
         '.github/',

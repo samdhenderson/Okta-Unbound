@@ -45,7 +45,7 @@ jobs:
         continue-on-error: true
         run: npm run knip
 
-      # Reachability from the three manifest entry points only, with tests and
+      # Reachability from the build entry points only, with tests and
       # stories excluded from the project. This is what surfaces code that is alive
       # *only* because a test imports it — `npm run knip` cannot see that class of
       # dead code, because it treats test files as entry points.
@@ -105,7 +105,7 @@ jobs:
       - name: Build the user guide
         run: npm run build-guide
 
-      # Run every story as a headless-browser render test (9 have play/assert fns).
+      # Run every story as a headless-browser render test.
       # VITEST_BROWSER_EXECUTABLE is intentionally unset here so Playwright uses the
       # browser installed below (the pinned-sandbox path only exists locally).
       - name: Install Playwright Chromium

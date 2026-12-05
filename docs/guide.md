@@ -94,7 +94,7 @@ add a mock, a seam, a context provider, or a `chrome.` reference to get past
 the gate. If nothing pure exists for a scene, ship the `Stage` with a short
 placeholder paragraph and a `TODO(frame): <what you needed>` comment above it.
 
-Fixtures come from `src/sidepanel/demo/` so the guide and the reel show the
+Fixtures come from `src/sidepanel/demo/`, so every frame in the guide shows the
 same org. Every id is obviously fake (`00gFAKE...`), every email is
 `@example.com`.
 
@@ -200,7 +200,7 @@ and the ring leaves as a railroad shed from its bottom spoke, taking "for Okta"
 with it, and "Unbound" moves to the middle over the passage.
 
 `show/keysGeometry.ts` is the arithmetic. The roll is transcribed from the
-design handoff in `designDocs/Animation Title`; the U, the ring-slot mapping,
+title animation's design handoff; the U, the ring-slot mapping,
 the polar blend, the key morph and the tween's easings are imported from
 `sidepanel/components/shared/unboundGeometry.ts`, never restated, and scaled
 into the film's 1920x1080 space by one adapter (`toFilm`, factor `UNIT`). Its
@@ -320,9 +320,15 @@ two kinds of section and no third:
   an issue). Both register with `sceneRegistry`, so both are listed under the
   current chapter in the dock.
 
-A section **title is a name, not a sentence**: Title Case, a few words, a noun
-phrase. "Search", "Member Sources", "Columns and Run". Never a question: the
-chapter registry's `question` field is where the question goes.
+Guide copy names the entity: a user, a group, a rule, an app. It never uses a
+personal name or a gendered pronoun for the subject, so a line reads "See why a
+user is in each group" and not a sentence about a named person. The title leads
+the chapter, and nothing sits over it as a headline. A promise-style line (what
+the reader will be able to do) is not a headline above the title: it appears
+inside the page, as an example. Existing chapters predate this rule and are
+revised when next edited. `chapters.test.ts` still pins each chapter title to
+four words or fewer in Title Case, and the chapter registry's `question` field is
+where a chapter's question goes.
 
 **A frame is the exception, not the default.** `Stage` draws its box only when
 given a `label` (a `Scene` passes `stageLabel`), and a border with a title
@@ -501,11 +507,13 @@ section.", with **Open the user guide** and **Dismiss**. Two flags, read by
   reader's act. The invitation stays above Home's tasks until its own buttons
   answer it: open the guide, or dismiss it. Closing the panel or connecting to
   an org does not count.
-- **Three-valued.** Each flag is `unknown` until its storage read lands, and
-  neither the intro nor the invitation is shown in that window, so nothing
-  flashes on a guess.
-- **Replay.** The launchpad's "Replay the welcome" command clears both flags and
-  switches to Home: the intro plays again and the invitation returns.
+
+Each flag is three-valued: `unknown` until its storage read lands, and neither
+the intro nor the invitation is shown in that window, so nothing flashes on a
+guess.
+
+The launchpad's "Replay the welcome" command clears both flags and switches to
+Home: the intro plays again and the invitation returns.
 
 ## Links
 

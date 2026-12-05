@@ -85,7 +85,7 @@ without booting the extension — a design-system or UX review reads pixels inst
 of inferring them from Tailwind classes.
 
 ```
-npm run shoot -- Shared/Button           # all 10 variants → ONE contact sheet
+npm run shoot -- Shared/Button --max=18  # all 18 Button stories → ONE contact sheet
 npm run shoot -- shared-button--loading  # a single story, by id
 npm run shoot -- Rules --list            # matching ids only, no browser launch
 npm run shoot -- Modal --split           # one PNG per story instead of a sheet
@@ -99,7 +99,7 @@ truncates), `--width=480` / `--height=900` (canvas, defaults to the
 Three properties matter, and each is a deliberate choice:
 
 - **Context economy.** Multiple matches compose into one labelled sheet, and every
-  capture is cropped to its rendered content. Ten Button variants cost ~630 image
+  capture is cropped to its rendered content. Ten Button stories cost ~630 image
   tokens as a sheet versus ~5.7k as ten full-panel PNGs — blank pixels bill the
   same as drawn ones.
 - **Play functions run.** The canvas executes them, so the Template-B mocked

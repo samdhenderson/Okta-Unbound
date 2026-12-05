@@ -89,8 +89,9 @@ patches and bytes it does not touch never change. Codes only; the words are
   of an `||` group's rows; else a **none** group of one. So `!(a && b)` is none of [all of
   [a, b]] ("not both"), never none of [a, b] ("neither"). `!` around an ordering is not read as
   its opposite. Writing **none** is `!` around an `||` group.
-- **Operators** (`sentence/operators`, writers in `operatorWriters`, keyed by `Dialect`; only
-  `classic` is written, and no `oie` surface is declared). Text: is, is not, is one of
+- **Operators** (`sentence/operators`, writers in `operatorWriters`, keyed by `Dialect`; `classic`
+  and `oie` share one writer table, and the printer spells each meaning per dialect, with the
+  `appSignIn` and `accountManagement` surfaces declared `oie`, below). Text: is, is not, is one of
   (`Arrays.contains({…}, L)`), contains / starts with / ends with (`String.stringContains`,
   `startsWith`, `endsWith`) and their negations (`!call`), is set / is not set (`!= null` /
   `== null`). Number: is, is not, `>`, `>=`, `<`, `<=`, set. Boolean: is true / is false

@@ -4,7 +4,7 @@
  *
  * `putAcceptsExpressionChange` is pending in the checked-in facts, so the first case
  * runs on them as shipped. The rest mount `RuleConditionFactsProvider` with the fact
- * verified — the builder as it will behave once Sam's live-org check lands. Okta is
+ * verified — the builder as it will behave once the maintainer's live-org check lands. Okta is
  * mocked at the facades: the org-rules source, `useOktaApi`, and the rule-edit
  * executor the verb host binds (`hooks/ruleEditRun`), whose own suite covers the
  * pause/save/resume sequence.

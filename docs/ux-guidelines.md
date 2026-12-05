@@ -59,7 +59,7 @@ the first enabled menu item); **Escape**, a **pointer-down outside**, or **tabbi
 Escape and running an option return focus to the trigger. Disabled options stay visible with
 their reason as the accessible description. Contracts: `docs/component-primitives.md`.
 
-### Tabs (e.g. UserComparisonModal)
+### Tabs (e.g. UserDetailPanel)
 
 `role="tablist"`/`tab"`/`tabpanel"`, `aria-selected`, `aria-controls` wiring, roving
 `tabIndex`, and arrow-key navigation between tabs.
@@ -93,7 +93,7 @@ contract and deliberately drops the other half:
   the Menu button. The contract is in [page-shell.md](./page-shell.md#the-way-back)
   and the reasoning in [ADR-0029](adr/0029-the-panel-top-is-two-lines.md).
 - **The header describes the pushed entity; the body does not repeat it.** A detail
-  rung passes `identity` / `identityKey` to `PageHeader` and opens its body on the
+  rung passes a `descriptor` to `PageHeader` and opens its body on the
   first real section. Two headings carrying the same string is a redundant
   heading outline, and in a 360px panel the repeat costs a line directly under the
   title it repeats.
@@ -127,7 +127,7 @@ Every async view handles all three explicitly — never a blank panel:
   work (a `Suspense` fallback that hasn't resolved a chunk yet) — that rule and
   the full spinner/skeleton split live in `docs/motion.md`.
 - **Empty**: `EmptyState` with a clear message and (where useful) an action.
-- **Error**: `AlertMessage` with `type="danger"` and an actionable message. Do not
+- **Error**: `AlertMessage` with `message={{ text, type: 'danger' }}` and an actionable message. Do not
   swallow errors silently or paper over an unresolved value with a fabricated
   placeholder — an audit entry whose actor could not be resolved records
   `performedBy: null` with `actorResolution: 'unavailable'` (see

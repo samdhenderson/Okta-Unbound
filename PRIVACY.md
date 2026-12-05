@@ -48,7 +48,16 @@ signed-in browser session:
   authentication, and to detect which entity you are viewing (the ID comes from
   the page URL, the name from the page heading).
 
-The extension does **not** read the Okta System Log.
+The extension reads the Okta System Log (`/api/v1/logs`) to fill the Activity panes
+on user, group and app pages and the sign-in reports built on them. System Log
+events carry the actor and target of each event, IP addresses, city, state and
+country, user agents, and session IDs. Those events are held in the side panel's
+memory only. They are gone when the panel closes, and they
+are never written to Chrome storage or IndexedDB and never exported to CSV. The
+request log records each read as `/api/v1/logs?<withheld>`, so the filter, which
+can carry IDs, is not stored. The one way an event leaves the panel is the **Copy
+event JSON** control, which puts one whole event on your system clipboard when you
+click it.
 
 ## How Data Is Used
 
@@ -72,13 +81,16 @@ writes is:
 - **User profile attributes.** Editing a user's profile writes the changed
   attributes back to Okta. This modifies real user records in your directory.
   Security-sensitive keys (password, credentials, security and recovery
-  questions) are refused by the extension and cannot be written through it.
-- **User lifecycle.** Suspend a user, unsuspend a user, and trigger a password
-  reset. The password reset asks Okta to send its password-reset email to that
-  user.
-- **Group rules.** Create a rule, activate a rule, deactivate a rule, and delete
-  a rule. Consolidating rules creates a replacement rule and then deletes the
-  originals.
+  questions) are refused by the extension and cannot be written through a profile
+  edit.
+- **User lifecycle.** Suspend a user, unsuspend a user, trigger a password
+  reset, and set a password. The password reset asks Okta to send its
+  password-reset email to that user. Setting a password sends the password you
+  type to Okta, or asks Okta to generate a temporary one and shows it to you once.
+  The extension does not store either value.
+- **Group rules.** Create a rule, change a rule's name or target groups, activate
+  a rule, deactivate a rule, and delete a rule. Merging rules saves the rule you
+  keep in place, then deactivates and deletes the others.
 
 The extension does **not** create or delete groups, does **not** change
 application assignments, and does **not** modify policies, network zones, or
@@ -94,19 +106,24 @@ databases.
 
 `chrome.storage.local` holds:
 
-- The last-selected tab, and any group collections you have saved (group IDs and
-  a collection name).
-- **The pinned context** — a snapshot of the entity you pinned the panel to. For
-  a group this is the group ID and name; for a user it is the user ID, display
-  name, and, when the page reported it, their **email address** and status.
+- The last-selected tab, and any collections you have saved. A collection is a
+  name you typed and, for each saved entity, its kind (group, user, app, rule or
+  policy) and Okta ID, filed under the Okta org it came from. A user's display
+  name is stored only if you left **Remember display names** on when you saved;
+  no name is stored for groups, apps, rules or policies, and no email, status,
+  profile or member list is stored either way. Each org holds at most 20
+  collections of at most 2,000 entries each, and a save over either limit is
+  refused rather than truncated.
+- Two true/false flags: whether the panel's first-run intro has played, and
+  whether you have answered Home's invitation to the user guide.
 - **The working set** — the entities you pinned or recently viewed on the Home
   tab, scoped per Okta org. Each entry is an ID, a display name, and a timestamp.
   No email, no status, no profile, no member lists.
-- **A cache of the org's group rules**, including their match expressions, with a
-  5-minute lifetime.
-- **Per-tab UI state** (filters, scroll positions, selections), with a 30-minute
-  lifetime.
-- **The action history** — the newest 50 mutating actions you performed. Each
+- **Per-tab UI state:** the Rules tab's search text, filters and sort order, and
+  the list of group rules it last loaded, including their match expressions, with
+  a 30-minute lifetime.
+- **The action history** — the 50 most recent runs of mutating actions you
+  performed, with at most 100 entries in one run and 200 entries in all. Each
   entry records the affected user's ID, **email address**, and display name, the
   group ID and name, and, for a profile edit, the **previous and new value of
   every attribute changed**, so the edit can be undone. Those values are tenant
@@ -115,7 +132,14 @@ databases.
   most 25 attributes per edit are captured. For a rule condition edit, the entry
   records the rule's ID and, before and after the edit, its name, target group
   IDs, and full **match expression** — tenant configuration that can name
-  attribute values such as a department.
+  attribute values such as a department. A bulk profile edit is captured more
+  tightly: it covers at most 100 users, records each user's ID and previous value
+  with no name or email, and drops values longer than 256 characters. A rule
+  merge records each deleted rule's ID, name, target group IDs and match
+  expression. A run also keeps its
+  outcome: whether it finished, how many items it covered and completed, and
+  for up to 100 items that were not completed, the Okta IDs involved and a
+  reason code. No name or email is kept in the outcome.
 - **The API request log** — the newest 50 batches of Okta requests the extension
   made, with the reason for each batch. Endpoint strings are redacted before
   being written, because a search or filter query you typed can carry personal
@@ -126,15 +150,15 @@ databases.
 `chrome.storage.session` holds one derived rate-limit threshold per org. It is
 discarded when the browser session ends.
 
-`chrome.storage.sync` holds only the extension version and two default settings,
-written once at install. No org data is ever placed in synced storage.
+`chrome.storage.sync` holds only the extension version and one default setting
+(the delay between operations), written once at install. No org data is ever placed in synced storage.
 
 ### IndexedDB
 
 The extension maintains four IndexedDB databases:
 
 **1. `okta-unbound-audit` — the operation audit trail.** One record per
-administrative operation the extension performed (add users, remove users,
+administrative operation the extension performed (remove users,
 export, activate rule, deactivate rule, edit a rule's target groups, merge rules,
 edit a rule's condition, create a rule). Each record holds the action, the group
 ID and name, the **email address of the admin who performed it**, the result, the
@@ -188,7 +212,9 @@ attribute **names**, never attribute **values**.
 Group member lists, individual user records, MFA factor scans, and search results
 that the panel's tabs read are held in an in-memory cache for the life of the
 side-panel session only, capped at 500 entries with a 5-minute freshness window.
-They are never written to disk and are gone when the panel closes. The rule
+They are never written to disk and are gone when the panel closes. The org's
+group rules sit in the same cache, and they are also written to disk in the two
+places described above: the Rules tab's state and the org inventory. The rule
 builder's preview and its group scope do not use this cache; the two paragraphs
 below say where their users are held.
 
@@ -255,14 +281,14 @@ rules, applications, application users, application groups, devices,
 authentication policies, network zones, identity providers, and three org
 cleanup reports. Outside the Export tab you can also export the filtered groups
 list, a selection of groups (optionally with their member lists as a second
-file), and a group comparison result.
+file), a group comparison result, and the results of a run.
 
 Every cell written to a CSV is escaped per RFC 4180 and guarded against
 spreadsheet formula injection.
 
 The panel also offers explicit **copy to clipboard** controls — a group's member
-list, a profile attribute breakdown, an entity ID, and, in the API explorer, a
-raw API response as JSON. These place data on your system clipboard when you
+list, a profile attribute breakdown, an entity ID, and one System Log event as
+JSON. These place data on your system clipboard when you
 click them.
 
 Exported files and clipboard contents are on your machine and under your control;
@@ -279,13 +305,12 @@ Retention differs per store. What is actually true today:
 
 | Data                                         | Retained                                                            |
 | -------------------------------------------- | ------------------------------------------------------------------- |
-| Cached org group rules                       | 5 minutes                                                           |
-| Per-tab UI state                             | 30 minutes; expired entries pruned hourly                           |
+| In-memory cache of what the tabs read        | 5 minutes, and gone when the side panel closes                      |
+| Per-tab UI state (including the Rules list)  | 30 minutes; expired entries pruned hourly                           |
 | Recently-viewed entities (working set)       | 14 days                                                             |
 | Pinned entities (working set)                | Until you unpin them                                                |
-| Pinned panel context                         | Until you unpin, or until no Okta tab remains open                  |
-| Saved group collections, last-selected tab   | Until you delete them                                               |
-| Action history (with profile values)         | Newest 50 entries; older entries evicted                            |
+| Saved collections, last-selected tab, flags  | Until you delete them                                               |
+| Action history (with profile values)         | Newest 50 runs, 200 entries at most; older runs evicted             |
 | API request log                              | Newest 50 batches; older batches evicted                            |
 | Audit trail (IndexedDB)                      | 90 days; pruned by a daily background task                          |
 | Org inventory snapshot (IndexedDB)           | Indefinitely, refreshed in place                                    |
@@ -308,7 +333,7 @@ The controls available inside the extension are:
 - **Reset to default** in the profile display settings — deletes that org's
   layout preferences.
 - **Unpin / Forget** on a Home tab entry — removes that working-set entry.
-- **Delete collection** — removes a saved group collection.
+- **Delete collection** — removes a saved collection.
 
 There is currently no in-app control that clears the IndexedDB audit trail or the
 org inventory snapshot, and no single "delete everything" button. The audit trail
@@ -335,7 +360,7 @@ The extension requests these Chrome permissions:
 - **`sidePanel`** — to present the extension's interface.
 - **`alarms`** — for three background maintenance tasks: pruning the audit trail
   daily, pruning expired tab state hourly, and refreshing the org inventory.
-- **`contextMenus`** — for the right-click "Open sidebar" entry.
+- **`contextMenus`** — for the right-click "Open Unbound for Okta" entry.
 - **`notifications`** — for a single message shown when you click the extension
   icon while not on an Okta page.
 

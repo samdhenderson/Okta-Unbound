@@ -55,15 +55,17 @@ styling choice rather than a bug, so **check anything you add here with
 
 ### Tuning the range
 
-**`--merge-range` is 16px and is bounded by the gap the strip actually closes** — the
-tab column's vertical padding, 24px. Not the strip's own travel, which is larger and
-not the same thing: `PageHeader` collapses its identity region on the way down, so the
-strip moves ~96px while closing a 24px gap over ~24px of scroll. A range longer than
-the gap means the merge is part-done before the page has moved — measured on the real
-component, 64px started 61% merged and 32px still started 25%. At 16px it rests flat
-through the first ~7px of scroll, merges over the next ~17, and reaches 100% on exactly
-the frame the strip parks. If the rung's spacing changes, this is the token to
-re-check.
+**`--merge-range` is bounded by the gap the strip actually closes.** That gap is the tab
+column's vertical padding, `py-(--sp-gutter)`: 16px at the default density, 12px at
+compact (under 400px wide) and 20px at comfortable (560px and up). The range is set
+per density in `tailwind.css` next to the `--sp-*` roles: 10px, 8px and 13px, which is
+two-thirds of the gutter at each step, so it is always shorter than the gap. It is not
+the strip's own travel, which is larger: `PageHeader` collapses its identity region on
+the way down, so the strip moves further than the gap it closes. A range longer than
+the gap means the merge is part-done before the page has moved. Keep the range under
+the gap and the strip rests flat at the top of the page, merges as the page scrolls,
+and reaches 100% on the frame it parks. If the rung's spacing changes, this is the
+token to re-check.
 
 `--dock-offset` guards the same class of error from the other side: it is
 `bandTop − sentinelTop`, subtracted from the timeline inset so the marker cannot sit
@@ -141,8 +143,9 @@ there. A story that showcases one opts back in with `parameters: { motion: 'on' 
 The merge happens between two sticky layers — the band's `z-30` and `PageHeader`'s
 `z-20` — and anything that creates a stacking context between them breaks it.
 
-**Push in and pop in fill `backwards`; every other `animate-*` primitive fills `both`.**
-That is deliberate and it is not a motion choice. These two run on a whole rung
+**Push in, pop in and pop fill `backwards`; the skeleton sweep has no fill (it loops);
+drop out fills `forwards`; every other `animate-*` primitive fills `both`.** The
+`backwards` fill on push in and pop in is deliberate and it is not a motion choice. Those two run on a whole rung
 wrapper — an ancestor of every sticky band on the page — and a forwards fill keeps the
 animation applying after it finishes, which keeps its element a stacking context:
 Chrome reports a settled `animate-push-in` wrapper as `transform: matrix(1, 0, 0, 1, 0, 0)`,
@@ -151,8 +154,9 @@ sticky layer, and left a hairline above the docked strip on the Groups detail ru
 
 Both keyframe sets end at `opacity: 1; transform: none` — the element's own resting
 values — so dropping the forwards half changes nothing you can see and releases the
-trap. The `*-out` primitives keep `both`: they end away from their resting state and
-need the fill to hold there.
+trap. The `*-out` primitives (`collapse-out`, `overlay-out`, `panel-out`, `drop-out`) hold
+their end state, `both` for the first three and `forwards` for `drop-out`: they end
+away from their resting state and need the fill to hold there.
 
 **If you add a rung-level or page-level animation, check it the same way.** Anything
 that animates `opacity`, `transform`, `filter` or `backdrop-filter` with a forwards

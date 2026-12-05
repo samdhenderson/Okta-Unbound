@@ -66,9 +66,9 @@ const meta = {
 } satisfies Meta<typeof Button>;
 ```
 
-One `Story` export per variant/size/state worth seeing (see `Button.stories.tsx`:
-`Default`, `Primary`, `Danger`, `Ghost`, `Disabled`, `Loading`, `WithBadge`,
-`Sizes`).
+One `Story` export per variant/size/state worth seeing. `Button.stories.tsx` has 18
+of them, among them `Default`, `Primary`, `Danger`, `Ghost`, `Disabled`, `Loading`,
+`WithBadge` and `Sizes`.
 
 ### Template B — hook-coupled containers / modals
 
@@ -115,8 +115,9 @@ follows these four rules. `Button.stories.tsx` is the Template-A reference;
 2. **`docs.description.component`.** Every `meta` carries a multi-line component
    block — what the component is and its notable states — not just the one-line
    JSDoc over `meta`. Hook-coupled containers additionally end the block with a
-   **"Related internals"** line cross-linking the API pages they use, exactly as
-   `RuleImpactModal.stories.tsx` does:
+   **"Related internals"** line cross-linking the API pages they use, as
+   `panelTop/Launchpad.stories.tsx` and
+   `rules/builder/preview/RulePreviewBody.stories.tsx` do:
 
    ```tsx
    parameters: {
@@ -160,7 +161,10 @@ route each container to where it belongs:
 - **`Sidepanel/`** — app-shell chrome that isn't feature-specific (`ActivityBar`,
   `ActivityBarView`, `PanelTop/*`, `Launchpad`, `ErrorBoundary`,
   `AuditLogViewer`).
-- **`Demo/`** — the reel's stages. Rules in [reel.md](./reel.md).
+- **`Demo/`**: `Demo/Scenes` (`src/sidepanel/demo/scenes.stories.tsx`) stages the
+  whole side panel on the demo org. It is the page `npm run check:dock` walks in a real
+  browser, and it carries `!test`, so the browser suite skips it. The demo dataset beside
+  it (`src/sidepanel/demo/`) also feeds the user guide's chapters.
 
 The `Introduction.mdx` landing page is titled **`Getting Started`** so it sorts
 as its own root rather than colliding with a feature component group.

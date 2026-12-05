@@ -8,7 +8,7 @@ Chrome MV3 side-panel extension. React 19 + TS 5.9 + Tailwind v4, bundled by Vit
 | Context                     | Entry                     | Responsibility                                                                                                          |
 | --------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Side panel (UI)             | `src/sidepanel/`          | React app: tabs, components, hooks, contexts                                                                            |
-| Background (service worker) | `src/background/index.ts` | Context menus, alarms, notifications, downloads, and the global `ApiScheduler`                                          |
+| Background (service worker) | `src/background/index.ts` | Context menus, alarms, notifications, and the global `ApiScheduler`                                                     |
 | Content script              | `src/content/index.ts`    | Injected on Okta pages; the only place with the authenticated session; does the actual `fetch` (decomposed — see below) |
 | Shared                      | `src/shared/`             | Cross-context logic: types, cache, rule engine, scheduler, storage, utils                                               |
 
@@ -23,15 +23,19 @@ Side panel (useOktaApi)  →  Background (ApiScheduler: rate limit, retry, backo
   in `apiRequest.ts`, never persisted). No tokens are stored anywhere. Keep it that
   way.
 - The content script is decomposed: `src/content/index.ts` is a small router that
-  dispatches to handler modules (`apiRequest.ts`, `groupHandlers.ts`,
-  `userHandlers.ts`, `pageContext.ts`, `indicator.ts`), and the only raw Okta
-  `fetch(` lives in `apiRequest.ts`.
+  dispatches to handler modules (`apiRequest.ts`, `samlRequest.ts`,
+  `groupHandlers.ts`, `userHandlers.ts`, `pageContext.ts`, `indicator.ts`). The only
+  raw Okta API `fetch(` lives in `apiRequest.ts`. The one other `fetch(` in
+  `src/content/` is in `samlRequest.ts`, which loads an app's sign-on page and
+  returns only its base64 `SAMLResponse`, off the scheduler (see
+  [security.md](./security.md)).
 - **All raw Okta API traffic must go through the scheduler path.** `makeApiRequest`
   (`useOktaApi/core.ts`) routes every Okta call through the background scheduler — do
   not add side-panel→content calls that fetch Okta directly and bypass rate limiting.
-  Direct `sendMessage` to the content script is the legitimate transport for
-  non-API messages (reading page context: the current group/user/app, or the Okta
-  origin); it carries no raw Okta API traffic.
+  `core.sendMessage` (direct to the content script) carries no Okta API traffic,
+  and its only caller is `extractSamlResponse`. Reading page context (the current
+  group, user or app, and the Okta origin) uses `chrome.tabs.sendMessage` from
+  `useOktaTabContext`.
 - `ApiScheduler` (`shared/scheduler/apiScheduler.ts`) is the one queue every Okta
   call passes through: priority ordering, per-bucket gates and seats, cooldowns,
   retry with backoff, rate-limit detection.
@@ -171,7 +175,7 @@ levels:
   [state-management.md](./state-management.md).
 - **Within a tab — `useViewStack`** gives a tab shell a typed push/pop stack with
   a breadcrumb `trail`, rendered through one always-mounted `PageHeader` that also
-  **describes** the pushed entity (`identity` / `identityKey`), so a detail view
+  **describes** the pushed entity (`descriptor`), so a detail view
   opens on its first real section rather than on a card repeating the title. The
   pushed view is a **sibling** of the hidden-but-mounted list, so list state
   survives the round trip, and the gate applies one level down: the Users tab's
@@ -180,9 +184,15 @@ levels:
 
 ## Persistence
 
-- `chrome.storage.local` — per-tab UI state (`shared/tabState/`). `chrome.storage.sync`
-  has exactly one write and no reader; do not build on it without deciding sync
-  semantics first.
+- `chrome.storage.local` — per-tab UI state (`shared/tabState/`, keys `tab_state_*`),
+  the selected tab (`sidepanel/App.tsx`), undo history (`shared/undoManager.ts`), the
+  request log (`shared/requestLog.ts`), the working set
+  (`shared/storage/workingSetStore.ts`), saved collections
+  (`sidepanel/selection/collectionStore.ts`), and the welcome and greeting flags
+  (`shared/storage/welcomeStore.ts`, `greetingStore.ts`).
+  `chrome.storage.session` holds one rate-limit memo per org
+  (`background/rateLimitThreshold.ts`). `chrome.storage.sync` has exactly one write
+  and no reader; do not build on it without deciding sync semantics first.
 - IndexedDB via `idb` — audit log (`shared/storage/auditStore.ts`), export presets
   (`presetStore.ts`), the per-org profile display config
   (`profileDisplayStore.ts`), and the org snapshot

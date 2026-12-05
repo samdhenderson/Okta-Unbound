@@ -6,7 +6,7 @@
  * left is the name the passage underneath explains.
  *
  * The geometry and the timeline are in {@link module:guide/show/keysGeometry}:
- * the roll transcribed from the design handoff in `designDocs/Animation Title`,
+ * the roll transcribed from the title animation's design handoff,
  * the U and its tween the side panel's own mark. This file is only the
  * rendering and the clock.
  *

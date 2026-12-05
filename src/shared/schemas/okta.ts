@@ -44,7 +44,7 @@ export const userStatusSchema = z.enum([
  * saying 313; nothing reported the gap, and it was only visible by subtraction.
  *
  * Identical in mechanism to the `signOnMode: null` defect on
- * {@link oktaAppListItemSchema} (ADR-0037), which is why that schema catches
+ * {@link oktaAppListItemSchema}, which is why that schema catches
  * every field below `id`. Enumerating which attributes Okta may null is the
  * losing move: a null must degrade to "not reported", which every reader here
  * already handles, rather than deleting a person from a membership list.

@@ -1,23 +1,24 @@
 # Features plan (living)
 
 Start here to scope or pick up **new feature** work (as opposed to maintainability
-work, whose 2026-07 overhaul is complete — see `CLAUDE.md`). This is
+work). This is
 a living catalog: add ideas, check items off, record why something was parked so it
 isn't re-litigated.
 
 The single fact that reshapes everything: **the write surface is narrow and the session
 is single-tenant**. Today the app can `suspend`/`unsuspend` users,
-`resetPassword(sendEmail=true)`, add/remove group members, run bulk group ops,
+send a reset-password email, set a chosen or one-time password
+(`users/passwordModes.ts`), add/remove group members, run bulk group ops,
 `activate`/`deactivate` rules, **create / delete group rules** (Feature A4 — zod-validated,
 via the safe create → activate → retire sequence), and a **single-user
 profile write** (`POST /api/v1/users/{id}`, sparse patch, gated on schema mutability and
 mastering, predicted, audited and undoable). A rule's **name and target groups** are
 edited in place (`PUT /api/v1/groups/rules/{id}` through `useRuleTargetWrite`, re-read and
-changed-since guarded, undoable). Its **condition** is written in the Rule Builder
+changed-since guarded, undoable). One profile attribute can be set across up to 100 filtered
+group members or ticked users (`selection/verbs/definitions/profile.ts`, item C). Its **condition** is written in the Rule Builder
 ([rule-builder.md](./rule-builder.md)), which creates rules and saves name and target edits;
 saving a changed condition onto an existing rule waits on the `putAcceptsExpressionChange`
-live-org check. It still has **no** bulk profile write, no
-user `activate`/`reactivate`, no app-push writes, and no policy
+live-org check. It still has **no** user `activate`/`reactivate`, no app-push writes, and no policy
 ops. Every API call targets one browser tab's Okta session — two
 tenants at once is impossible. See [architecture.md](./architecture.md).
 
@@ -82,25 +83,25 @@ The two primitives worth building **once** and reusing across C/D:
 
 ## Catalog (ranked by impact ÷ effort)
 
-| Feature                                | Effort | Impact   | Verdict                          |
-| -------------------------------------- | ------ | -------- | -------------------------------- |
-| A. Orphan/Clutter + Rule Consolidation | M      | High     | `[~]` Partly withdrawn (A2, A4)  |
-| B. Rule Impact Preview                 | L–M    | High     | `[x]` **Shipped**                |
-| C. Bulk Attribute Editor               | M      | High     | `[ ]` Single-user editor shipped |
-| D. Bulk Lifecycle Console              | M      | Med–High | Fast follow                      |
-| E. Group Push deploy                   | H      | Med      | Parked                           |
-| F. OEL Sandbox (full)                  | H      | Med      | Superseded by the Rule Builder   |
-| G. Policy Migrator                     | XL     | Med      | Rejected (single-tenant block)   |
-| H. Clause-level rule explainer         | S–M    | High     | `[x]` **Shipped**                |
-| I. Qualification check                 | M      | High     | `[x]` **Shipped**                |
-| J. Rule Builder                        | L      | High     | `[x]` **Shipped** (fact-gated)   |
-| K. Apps › Profile mapping editor       | L      | High     | `[ ]` Surface declared           |
-| L. Policies › App sign-in expression   | L      | Med      | `[x]` **Shipped** (fact-gated)   |
-| M. Access Trace                        | L      | High     | `[ ]` Spec'd; waits on N         |
-| N. Evaluate Identity Engine EL         | M      | High     | `[ ]` Needed by M                |
-| O. Apps › Assignment profiles          | L      | High     | `[x]` Profiles pane + add verb   |
-| P. Find users by attribute             | M      | Med–High | `[ ]` Home row withdrawn         |
-| Q. Assign ticked apps to ticked people | M      | Med      | `[ ]` Basket verb, not built     |
+| Feature                                | Effort | Impact   | Verdict                         |
+| -------------------------------------- | ------ | -------- | ------------------------------- |
+| A. Orphan/Clutter + Rule Consolidation | M      | High     | `[~]` Partly withdrawn (A2, A4) |
+| B. Rule Impact Preview                 | L–M    | High     | `[x]` **Shipped**               |
+| C. Bulk Attribute Editor               | M      | High     | `[x]` **Shipped**               |
+| D. Bulk Lifecycle Console              | M      | Med–High | Fast follow                     |
+| E. Group Push deploy                   | H      | Med      | Parked                          |
+| F. OEL Sandbox (full)                  | H      | Med      | Superseded by the Rule Builder  |
+| G. Policy Migrator                     | XL     | Med      | Rejected (single-tenant block)  |
+| H. Clause-level rule explainer         | S–M    | High     | `[x]` **Shipped**               |
+| I. Qualification check                 | M      | High     | `[x]` **Shipped**               |
+| J. Rule Builder                        | L      | High     | `[x]` **Shipped** (fact-gated)  |
+| K. Apps › Profile mapping editor       | L      | High     | `[ ]` Surface declared          |
+| L. Policies › App sign-in expression   | L      | Med      | `[x]` **Shipped** (fact-gated)  |
+| M. Access Trace                        | L      | High     | `[ ]` Spec'd; waits on N        |
+| N. Evaluate Identity Engine EL         | M      | High     | `[ ]` Needed by M               |
+| O. Apps › Assignment profiles          | L      | High     | `[x]` Profiles pane + add verb  |
+| P. Find users by attribute             | M      | Med–High | `[ ]` Home row withdrawn        |
+| Q. Assign ticked apps to ticked people | M      | Med      | `[ ]` Basket verb, not built    |
 
 ---
 
@@ -149,9 +150,9 @@ still shipped. The _why_ for those two is captured in the code's doc comments.
 **B. Rule Impact Preview** `[x]` — _"which members does only this rule account for?"_
 Answered before the admin commits, read-only, no EL interpreter. Pure population-diff
 engine `shared/membership/ruleImpact.ts` (one rules listing + one member fetch per target
-group, all on the scheduler path — no per-member fan-out). Each `RuleCard` gains a
-**Preview Impact** action, and rule deactivation is now **gated** behind an impact-aware
-confirmation (`RuleImpactModal`) that lists the members only this rule accounts for.
+group, all on the scheduler path — no per-member fan-out). The rule page's strip
+(`RuleActionBar`) carries **Preview impact**, and rule deactivation is **gated** behind an
+impact-aware confirmation (`RuleImpactModal`) that lists the members only this rule accounts for.
 Deactivating removes nobody: those members stay in the group, no longer explained by any
 rule. Only deleting with `removeUsers=true` removes members (the app's delete omits it).
 See "Three verbs, three outcomes" in `.claude/skills/okta-api/references/groups-and-rules.md`.
@@ -184,18 +185,18 @@ stays withheld until a live-org check is the facts list there. Spin-offs are par
 
 ---
 
-## C. `[ ]` Bulk Attribute Editor — safeguarded profile write (single-user editor shipped)
+## C. `[x]` Bulk Attribute Editor — safeguarded profile write
 
 Mass-edit one profile field (department rename, title change) across many users, without
 fighting externally-mastered (AD/HR) profiles.
 
-The schema facts were banked first:
-`getUserProfileSchema` → `cacheKeys.userSchema`, with `oktaUserSchemaPropertySchema`
-capturing `mutability`, `required`, `type`, `enum`/`oneOf` and the `master` block — the
-mastering signal this feature's differentiator turns on.
-
-**The single-user inline editor has since landed**, which is most of this item's
-machinery. What exists today:
+**Shipped.** The bulk profile verb `setUserProfileAttribute`
+(`selection/verbs/definitions/profile.ts`) sets one attribute to one value across a basket
+of users, on the shared write flow ([selection-verbs.md](./selection-verbs.md)). A group
+page runs it over the Members tab's filtered set through `useGroupCohortVerb` and
+`userCohortBasket`, and the run refuses whole above `MAX_CAPTURED_COHORT` (100) so the
+undo capture covers every user it writes. The register entry is "Bulk-edit filtered
+members" in [features.md](./features.md). It builds on:
 
 - The write itself — `updateUserProfile` (`POST /api/v1/users/{id}`, sparse patch,
   zod-validated response) plus `getUserRaw`, in `useOktaApi/profileOperations.ts`. Its
@@ -203,70 +204,21 @@ machinery. What exists today:
   write may have applied and must never be shown as a failure.
 - The per-attribute gate — `components/users/profileEditability.ts`: schema
   `mutability`, per-attribute `master.type`, account-level
-  `credentials.provider.type`, and a value-type gate, each lock naming its reason.
+  `credentials.provider.type`, and a value-type gate, each lock naming its reason. The
+  gate is per attribute, never a curated allow-list, and the bulk verb asks it per user.
 - The prediction — `shared/membership/blastRadius.ts`, a pure zero-API engine
   answering "what does this edit do to their group access?": `added`, `removed`, or
   `not-predicted` carrying a `WithheldReason`. It asserts or withholds, never hedges
   ([claims.md](./claims.md)).
 - The capture and the restore — `logProfileUpdateAction` with PII caps, and
-  `useUndoAction`, the repo's **first undo executor**: re-read, refuse on drift, write
-  the prior values, record a linked entry of its own.
-- One hook, both surfaces — `useProfileEdit` drives the Profile pane and each column
-  of the two-user Compare view.
+  `useUndoAction`: re-read, refuse on drift, write the prior values, record a linked
+  entry of its own.
 
-**The gate is per-attribute, never a curated allow-list.** `login` is editable when
-Okta masters the account; the mastering signal locks exactly the accounts where a write
-would be overwritten or is not ours to make, which is a narrower and more accurate lock
-than a blanket deny.
-
-**The cohort source exists.** The Group Detail Members tab is the
-shared member explorer with search, source pills and attribute/MFA filters, and the
-Insights tab reports the attribute spread over _every_ browseable attribute with
-outlier values marked. That gives the bulk editor a better cohort than paste-and-resolve
-ever would: **the filtered set on screen**, entered from Insights → attribute spread →
-pick an outlier value → "Normalize N users". Paste/search cohort resolution stays a
-fallback for users who are not in one group, not the primary entry point.
-
-What remains for the bulk build:
-
-- **Cohort resolution** — the Members tab's active filter as the primary source;
-  paste/search → resolved chips (reusing `BulkTargetList`) as the fallback.
-- **Preflight over many users** — one `PreflightSummary` running the existing
-  per-attribute gate across the cohort (N updatable / M skipped-locked + reasons,
-  capturing old values), then a confirm modal restating the counts.
-- **The run** — bulk loop + `ProgressContext` on the scheduler path, with live progress.
-- **Results** — updated / skipped / failed summary plus **CSV export** (every cell
-  through `csvUtils.escapeCSV`) and the audit entry.
-- _Enhancement:_ value **templating** (find-replace / derive-from-existing) with a
-  per-user before→after table.
-- Done when: an admin can change one field across a resolved cohort, locked profiles are
-  auto-skipped with reasons, the change is previewed/confirmed/audited/undoable, green.
-
-**Two hard blockers, both of which must be closed inside the bulk commit:**
-
-1. **Sparse-patch merge behaviour is unverified.** `POST /api/v1/users/{id}` has not
-   been checked against a real org, and it is marked `U` in the `okta-api` index.
-   Confirm it _before_ fanning the write out across a cohort; the fallback (send the
-   full profile, strip everything not `READ_WRITE`) is one function body in
-   `profileOperations.ts`. **This one needs a live org — it cannot be closed from the
-   repo.**
-2. **The undo history cap breaks naive bulk logging.** `undoManager.ts` sets
-   `MAX_UNDO_SIZE = 50`, so one entry per user means an 80-user run evicts its own
-   early entries and most of the run stops being revertable. Bulk needs **one
-   run-scoped entry** holding per-user before-values, which means a new `ActionType` —
-   and the forcing function is deliberate: `NOT_UNDOABLE` is an exhaustive `Record`,
-   not a `switch` with a `default:`, so adding the member **is a compile error until
-   someone writes down what undoing it means**. The existing caps (25 attributes ×
-   1024 chars) are per _entry_, so a run-scoped entry needs its own cohort cap —
-   over-cap users recorded but marked unrestorable, never silently truncated.
-
-**The bulk write needs its own plan, agreed before any code.** The single-user write
-covers one user, from a field the admin is looking at. This is the first **many**-user
-write, driven by a client-side filter the admin cannot audit row by row. That plan has
-to answer: what the confirm shows (exact `from → to` per user, capped and paginated);
-cancellation semantics mid-run; what lands in the undo log; and the hard refusal —
-**never write an attribute a feeding rule reads without naming the rule and the
-membership change it would cause.**
+**Open.** The sparse-patch merge behaviour of `POST /api/v1/users/{id}` has not been
+checked against a live org, and it is marked `U` in the `okta-api` index. The fallback
+(send the full profile, strip everything not `READ_WRITE`) is one function body in
+`profileOperations.ts`. Closing this needs a live org. Value **templating**
+(find-replace, derive-from-existing) is not built.
 
 ---
 
@@ -708,47 +660,20 @@ Carried forward from the A/B build (surfaced while working, none blocking):
 - **`useGroupsLoader` mount-rehydrate races `loadAllGroups`** (characterized in its
   docstring) — relevant if A2 starts triggering loads.
 - **Finish the eyebrow migration.** `Eyebrow` is the single uppercase section label,
-  but nine files still hand-roll `uppercase tracking-*` — enumerate them with
+  but seven files outside `Eyebrow` itself still hand-roll `uppercase tracking-*`
+  (`StatCard`, `DetailSection`, `PathCombobox`, `SamlFacts`, `ComparisonHero`,
+  `CurrentGroupRuleRelations`, `RulesMetaRow`); enumerate them with
   `grep -rl "uppercase tracking" src/sidepanel/components`. Mechanical and exempt from
   the plan-and-approval gate, but do it as its own PR: it is what stops the recipe drift
   returning, and each swap is a visual diff worth seeing on its own.
 - **Dead-code pass over `src/shared/tabState/`.** `TabStateManager` writes
   `chrome.storage.local` directly, so the background's `saveTabState` / `loadTabState` /
-  `clearTabState` message actions (`src/background/index.ts:244`–`300`) have no sender
-  anywhere in the codebase — three validated message actions maintained for nobody.
-  `RulesTab` is the module's only consumer while its `TabName` union spans every tab.
-  While there: the lone `chrome.storage.sync.set` at `src/background/index.ts:326` has no
-  reader either. Run `npm run knip` and remove what it confirms; removing a
+  `clearTabState` message actions (the three `case` labels in `src/background/index.ts`)
+  have no sender anywhere in the codebase — three validated message actions maintained for
+  nobody. `useRulesListState` is the module's only consumer while its `TabName` union names
+  five tabs. While there: the lone `chrome.storage.sync.set` in the `onInstalled` listener
+  of `src/background/index.ts` has no reader either. Run `npm run knip` and remove what it confirms; removing a
   message action is a security-surface reduction, so review it as one.
-
----
-
-## Detail-page layout contract adoption — pending migration
-
-Users and Groups adopt the contract first. Both have:
-
-- [x] **Groups** — the group detail view pushed from the list, with the header owning
-      identity.
-- [x] **Users** — the detail rung is now `UserActionBar` above three tabbed panes of one
-      card (`UserDetailPanel`), the header describes the user (`userIdentity`), and
-      `UserProfileCard` / `userProfileSections.ts` are deleted rather than restyled.
-
-Four detail-page surfaces still need the `DetailSection` / `ActionBar` /
-`EntityLink` / `Badge` contract (see [components.md](./components.md)):
-
-- [ ] **Rules** (`src/sidepanel/components/RuleCard.tsx`) — hand-rolls an `<a>` with
-      an inline `<svg>` instead of `OpenInOktaLink`; "THEN ADD TO GROUPS" chips are
-      inert text that should be `EntityLink`s; uses `px-2.5 py-1` padding, which
-      `docs/design-system.md` does not sanction; eyebrow uses `tracking-wider` where
-      the contract settles on `tracking-wide`.
-- [ ] **Apps** (`src/sidepanel/components/apps/AppListItem.tsx`) — expanded body is
-      a bespoke 2-column grid of grey field tiles rather than `DetailSection`.
-- [ ] **Policies** (`src/sidepanel/components/policies/PolicyCard.tsx`) — eyebrow
-      uses `tracking-wider` where the contract settles on `tracking-wide`; bespoke body
-      rather than `DetailSection`.
-- [ ] **History** (`src/sidepanel/components/AuditLogViewer.tsx`) — **accessibility
-      bug, highest priority**: row is a bare `<div onClick>` with no `role`, `tabIndex`,
-      or `aria-expanded`, cannot be reached or operated by keyboard.
 
 ---
 

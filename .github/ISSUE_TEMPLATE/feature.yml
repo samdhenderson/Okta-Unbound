@@ -1,0 +1,26 @@
+name: Feature request
+description: An admin task you want the panel to help with
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste your org URL, user or group data, or tokens.** Describe the task in general terms.
+  - type: textarea
+    id: task
+    attributes:
+      label: The admin task you are trying to do
+    validations:
+      required: true
+  - type: textarea
+    id: hard-part
+    attributes:
+      label: What the Okta Admin Console makes hard about it
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: The outcome you want
+    validations:
+      required: true

@@ -12,14 +12,11 @@
 [![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](manifest.json)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](package.json)
 
-**Advanced group, user, and rule management for Okta administrators — delivered as a browser-local Chrome extension that never stores or transmits your credentials.**
+A Chrome side panel for Okta admins. It runs in your own signed-in browser session, with no backend and no stored secrets, and rate-limits every call to stay inside Okta's API budget.
 
-Unbound for Okta is a Chrome Manifest V3 side-panel extension that gives Okta administrators
-bulk operations, intelligent filtering, rule-impact analysis, and audit logging directly
-alongside the Okta admin console. It operates **entirely within the administrator's own
-browser session** — no backend, no external servers, no stored secrets. Every API call
-reuses the admin's existing, authenticated Okta session and is rate-limited to stay within
-Okta's API budget.
+Unbound for Okta is a Chrome Manifest V3 extension. It sits beside the Okta admin console,
+answers questions about groups, users, apps, rules and policies, and makes bulk changes in
+your org after you confirm them.
 
 - **Trust model in one line:** the extension acts only as the signed-in administrator, only
   against that administrator's own Okta tenant, and only for the duration of the browser
@@ -52,72 +49,128 @@ Okta's API budget.
 
 ### Home tab
 
-The panel's landing tab. Every fact on it either arrives free, arrives in one list
-request, or is a button:
+The panel's landing tab. Nothing on it reads Okta until you ask:
 
-- A jump bar: paste an Okta id or type a name to go straight to a group, user, app
-  or rule. A well-formed id resolves against the local org snapshot first, so on a
-  warm org it costs **zero requests**
-- A working set: what you pinned, and the last few entities you opened
-- This org: the findings worth acting on — empty groups, groups no rule fills,
-  paused rules, deactivated apps — each one a link into that list, already filtered
-- Reports: empty groups nothing fills, and app access no rule maintains, both read
-  out of rows already on disk and both expandable in place
+- A search box: paste an Okta id from a ticket to land on a group, user, app or rule, or
+  type three or more characters of a name to search groups and users
+- Tasks by kind: Users, Groups, Apps, Rules and Policies down the left edge, with the
+  chosen kind's tasks beside them. Each task leads to the page, pane or check that answers
+  it, and asks which user, group or other entity it is about when nothing answers that yet
+- A subject: the user or group the Okta tab is on can be made Home's subject, so every task
+  of its kind takes its name
+- Pinned: the pages you pinned from the Menu, scoped to the org you are connected to
+- The user guide, offered above the tasks until you open or dismiss it
 
-The masthead above the rail still names whatever Okta page the browser is showing,
-on every tab.
+The panel top shows the live Okta tab's page, on every tab.
 
 ### Users tab
 
 User search and membership analysis:
 
-- Search by email, name, or login
-- Comprehensive user profile display
-- Group membership with type detection (`RULE_BASED`, `DIRECT`, `APP_GROUP`)
-- Rule attribution: each membership is tested against the conditions of the rules that
-  feed the group, so a hand-added user in a rule-fed group is no longer reported as
-  rule-managed. Conditions the extension cannot evaluate locally (notably
-  `isMemberOfGroup*`) are labelled indeterminate rather than guessed
+- Search by name, login or email (two or more characters)
+- A profile you can customize: choose which attributes show and in what order
+- Edit a profile after a confirm, with a preview of the groups the person would gain or lose
+- Suspend, unsuspend, and set a password (send a reset email, set one you choose, or set a
+  one-time password)
+- Group membership sources: each membership reads Rule, Direct, App or Unresolved. A
+  source the panel had to deduce, not establish, is flagged, and you can ask Okta for its
+  own answer on one membership at a time (one request per press)
+- Check a rule against a person, and see which profile fields your rules read
+- Compare two users: the groups and apps one has and the other does not, and why
+- Activity: what was done to a person and by whom, their sign-ins, and what they did,
+  read from the System Log and held in memory only
+- Find who was refused or locked out today, org-wide
 
 ### Groups tab
 
-Hybrid search and bulk operations:
+Search, inspect and act on groups:
 
-- **Live mode**: real-time API search with instant results
-- **Cached mode**: load all groups once, then filter by type, size, push status
-- A compact row per group answering _where do these members come from_ — rules that feed
-  the group and rules that merely reference it are counted separately, never merged
-- Drill into a group detail view: identity, member-source breakdown, both rule
-  relationships, app-push mappings, and metadata — with the list's filters, selection and
-  scroll position intact when you come back
-- Multi-select with bulk operations (remove inactive users, export)
-- Group collections for frequently used sets
-- Compare 2–5 groups with Venn-diagram visualization
-- Cross-group user search
-- Cleanup triage: a fused "review score" surfaces empty, duplicate-named, and stale
-  groups (stale = no update in over a year, from Okta's own `lastUpdated`)
-- Group merge: consolidate membership into a survivor group, fully audited and reversible
+- **Live search** asks Okta for groups by name; the loaded list filters by type, size and
+  push status
+- A group page with its members and what put each one there, the rules that fill the group
+  and the rules that read it in a condition, the apps and admin roles it grants, and a
+  breakdown of its members by profile value
+- Activity for a group: who joined or left, its app assignments, and who or what made each
+  change
+- Dormant members, MFA coverage (after a scan you start), and copy the member list
+- Tick members to set an attribute on them or remove them; add members from a pasted list
+  of up to 200 logins or emails; remove every deprovisioned member in one run
+- Compare two to five groups: each group's unique and shared member counts, the pairwise
+  overlap for three or more, and a CSV download
 
 ### Rules tab
 
-Group-rule inspection and consolidation:
+Group-rule inspection and editing:
 
-- Load and cache all group rules
-- Conflict and duplicate-condition detection between rules
-- Rule condition parsing and display
-- **Rule Impact Preview**: see which members only one rule accounts for (turning a rule
-  off removes nobody; only deleting it with `removeUsers=true` does)
-- Rule consolidation: add a target group or merge identical-condition rules via a safe
-  create → activate → retire sequence
+- Rule totals (total, active, inactive, conflicts), search, a status filter and sorting
+- Read a rule: its condition, the groups it adds to, and the conflicts it has
+- Find duplicate rules, and review a merge of one set into a single rule. The merged-away
+  rules are deleted without `removeUsers`, so their members stay in the groups
+- **Preview impact**: the members only one rule accounts for. Turning a rule off removes
+  nobody; only deleting it with `removeUsers=true` does
+- Activate or deactivate a rule after a confirm
+- Add or remove the groups a rule fills, or move a target group to another rule
+- Check one person against a rule, clause by clause
+- Build a group rule: start with the group chosen, write the condition in blocks or text,
+  preview who it would add, then create it, or create and activate it
+
+### Apps tab
+
+- Search applications, filter by status or group push, and sort the list
+- An app page with Access, Profiles and Activity panes. Access shows which groups assign
+  the app in priority order, problems in how it is assigned, and a count of the people who
+  have it
+- Scan an app's individual assignments, see which a group already covers or is one group
+  away from, and add the people to that group
+
+### Policies tab
+
+- Browse authentication policies, filter them, and open one
+- Read a policy's rules in evaluation order, and a sign-in policy's custom expressions as
+  sentences
+- Draft a sign-in expression in a sentence editor or as text. It is copied out; nothing is
+  written to Okta
+
+### Export tab
+
+- Download users, groups, rules, apps, policies, devices, network zones or identity
+  providers as CSV, with the columns you pick, saved as a preset if you like
+- Filter users, groups or devices by conditions before you download
+- Three reports that cost no requests: empty groups nothing fills, app access no rule
+  maintains, and app access with no membership change in 6 months
+
+### Selection
+
+- Press Select on a list, then tick people, groups or rules. The selection follows you
+  across tabs and shows its count in the panel top
+- Bulk actions: add to groups, remove from groups, set a profile attribute, remove inactive
+  members from ticked groups, and turn ticked rules on or off
+- Turn one selection into another: the members of ticked groups, the groups ticked rules
+  feed, or the rules upstream of ticked rules
+- Reports across the selection: members several groups share, MFA coverage across groups,
+  and what ticked rules hold up
+- After a write, see why each skipped item was not changed, stop a run in progress, and
+  download the run's results as CSV
+- Save a selection under a name, load it back, rename it or forget it
 
 ### History tab
 
-Complete audit trail for compliance:
+What you changed, from the Actions view, and what the panel asked Okta, from the Requests
+view:
 
-- Logs all administrative operations
-- Configurable retention (30–365 days)
-- Export to CSV for reporting
-- Undo/redo support for reversible operations
+- Changes grouped into runs. The 50 most recent runs are kept in this browser, and the
+  oldest drops first
+- Undo a profile edit, a bulk profile edit or a rule target edit. Group adds and removes,
+  rule on and off, rule merges and password changes are recorded and marked not undoable
+- Search past changes, or show only the undoable or failed ones
+- Reopen a finished run's results
+- Requests: every request the panel sent to Okta, grouped by the reason it was made, with
+  ids and email addresses in the endpoints replaced by placeholders
+- Clear History deletes both views
+- Separately, the extension writes an audit trail of every rule edit, merge, activation,
+  deactivation and creation, every export, and every removal of deprovisioned users from a
+  group to IndexedDB, kept for
+  90 days. It records the signed-in admin's email. No screen shows the trail yet
 
 ---
 
@@ -132,8 +185,9 @@ Side panel (useOktaApi)  →  Background (ApiScheduler: rate limit)  →  Conten
 ```
 
 - The **side panel** renders the UI and requests operations; it never talks to Okta directly.
-- The **background service worker** owns the `ApiScheduler` — 5 concurrent requests with a
-  cooldown as Okta's rate-limit budget is consumed.
+- The **background service worker** owns the `ApiScheduler`: 10 concurrent requests, at
+  most 4 to any one Okta rate-limit bucket, with a cooldown as Okta's rate-limit budget is
+  consumed.
 - The **content script** is the only component that calls the Okta API. It reads the XSRF
   token from the page DOM at fetch time, fetches same-origin Okta paths with an allow-listed
   HTTP method, and validates every response before returning it.
@@ -145,26 +199,27 @@ Full detail: [`docs/architecture.md`](docs/architecture.md).
 ## Security posture
 
 This section is written for reviewers evaluating the extension before enterprise approval.
-Each control is enforced in code and covered by the repo's non-negotiable hardening rules
-([`CLAUDE.md`](CLAUDE.md)); the _why_ behind each control lives in the specs under
+Each control is enforced in code. The rules contributors follow are in
+[`CONTRIBUTING.md`](CONTRIBUTING.md); the _why_ behind each control lives in the specs under
 [`docs/`](docs/README.md), with significant decisions recorded in [`docs/adr/`](docs/adr/).
+To report a vulnerability, follow [`SECURITY.md`](SECURITY.md).
 
 > **Full assessment:** [`docs/security.md`](docs/security.md) — trust model, threat model,
 > control-by-control evidence with links into the code, an honest residual-risk register,
 > and steps to verify the claims independently.
 
-| Control                                       | How it's enforced                                                                                                                                                                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Session-based auth, no stored credentials** | The extension reuses the admin's existing Okta session; it never asks for, stores, or transmits API tokens or passwords.                                                                                           |
-| **XSRF token isolation**                      | The token is read from the page DOM per request in the content script only — never persisted (`chrome.storage`/IndexedDB/`localStorage`), never sent across messages, never logged.                                |
-| **No dynamic code execution**                 | `eval`, `new Function`, string-arg `setTimeout`, and remotely loaded scripts are banned; MV3 CSP enforces this and the manifest CSP is never weakened. Rule expressions are parsed with a real parser, not `eval`. |
-| **Boundary validation**                       | Every Okta response is treated as untrusted input and validated with [zod](https://zod.dev) at the content-script boundary before rendering or branching.                                                          |
-| **Validated message passing**                 | The background listener rejects foreign senders and tab-originated scheduling requests; the content script only fetches same-origin Okta paths with an allow-listed method.                                        |
-| **Hostname parsing, not substring matching**  | Every "is this Okta?" decision parses the hostname (`shared/utils/oktaUrl.ts`); substring URL matching is banned.                                                                                                  |
-| **Least-privilege manifest**                  | Only Okta domains are in scope; any new permission requires a written decision record justifying why a narrower alternative is insufficient.                                                                       |
-| **Export safety**                             | Every CSV cell is escaped through `csvUtils.escapeCSV` (RFC 4180 quoting + spreadsheet-formula-injection guard).                                                                                                   |
-| **XSS-safe rendering**                        | React escaping only; `dangerouslySetInnerHTML` and hand-built HTML strings are banned. External links are built from a validated Okta origin plus a validated ID, with `rel="noopener noreferrer"`.                |
-| **Minimal, TTL'd storage**                    | `chrome.storage` and IndexedDB hold no credentials or session material; cached PII is minimal and time-limited, and audit retention is user-configurable.                                                          |
+| Control                                       | How it's enforced                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Session-based auth, no stored credentials** | The extension reuses the admin's existing Okta session; it never asks for, stores, or transmits API tokens or passwords.                                                                                                                                                                                           |
+| **XSRF token isolation**                      | The token is read from the page DOM per request in the content script only — never persisted (`chrome.storage`/IndexedDB/`localStorage`), never sent across messages, never logged.                                                                                                                                |
+| **No dynamic code execution**                 | `eval`, `new Function`, string-arg `setTimeout`, and remotely loaded scripts are banned; MV3 CSP enforces this and the manifest CSP is never weakened. Rule expressions are parsed with a real parser, not `eval`.                                                                                                 |
+| **Boundary validation**                       | Every Okta response is treated as untrusted input and validated with [zod](https://zod.dev) at the content-script boundary before rendering or branching.                                                                                                                                                          |
+| **Validated message passing**                 | The background listener rejects foreign senders and tab-originated scheduling requests; the content script only fetches same-origin Okta paths with an allow-listed method.                                                                                                                                        |
+| **Hostname parsing, not substring matching**  | Every "is this Okta?" decision parses the hostname (`shared/utils/oktaUrl.ts`); substring URL matching is banned.                                                                                                                                                                                                  |
+| **Least-privilege manifest**                  | Only Okta domains are in scope; any new permission requires a written decision record justifying why a narrower alternative is insufficient.                                                                                                                                                                       |
+| **Export safety**                             | Every CSV cell is escaped through `csvUtils.escapeCSV` (RFC 4180 quoting + spreadsheet-formula-injection guard).                                                                                                                                                                                                   |
+| **XSS-safe rendering**                        | React escaping only; `dangerouslySetInnerHTML` and hand-built HTML strings are banned. External links are built from a validated Okta origin plus a validated ID, with `rel="noopener noreferrer"`.                                                                                                                |
+| **Bounded storage**                           | `chrome.storage` and IndexedDB hold no credentials or session material. The audit trail is pruned after 90 days, the undo history is capped at 50 runs, the request log at 50 batches with redacted endpoints, and per-tab state expires after 30 minutes. The org inventory has no expiry and holds no user rows. |
 
 Data-handling specifics are in [`PRIVACY.md`](PRIVACY.md).
 
@@ -175,14 +230,15 @@ Data-handling specifics are in [`PRIVACY.md`](PRIVACY.md).
 The extension requests the narrowest set of permissions its features require. Host access is
 scoped to Okta domains only.
 
-| Permission      | Why it's needed                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------ |
-| `activeTab`     | Interact with the Okta admin tab the administrator is actively viewing.                    |
-| `storage`       | Persist non-sensitive UI state, cached group/rule data (TTL'd), and audit history locally. |
-| `sidePanel`     | Render the extension UI in Chrome's side panel.                                            |
-| `contextMenus`  | Provide right-click entry points into extension actions.                                   |
-| `notifications` | Surface completion/failure of long-running bulk operations.                                |
-| `alarms`        | Drive scheduled cache expiry and audit-retention cleanup.                                  |
+| Permission      | Why it's needed                                                                                                                                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `activeTab`     | On a toolbar click, read the active tab's URL when it is not an Okta page, to prompt the administrator to navigate to Okta.                                                                                                              |
+| `storage`       | Keep the extension's settings and state on this machine: undo history, request log, pins, saved collections, per-tab state, and a per-org rate-limit memo.                                                                               |
+| `sidePanel`     | Render the extension UI in Chrome's side panel.                                                                                                                                                                                          |
+| `contextMenus`  | Add the right-click "Open Unbound for Okta" entry on Okta pages.                                                                                                                                                                         |
+| `notifications` | Show one message when the toolbar icon is clicked on a page that is not an Okta page, asking the administrator to navigate to one.                                                                                                       |
+| `alarms`        | Run three background tasks: prune the audit trail daily, prune expired tab state hourly, and attempt an org inventory refresh every 15 minutes.                                                                                          |
+| `scripting`     | Re-inject the extension's own content script into already-open Okta tabs after an install or update. The files and match patterns are read back from the manifest, so injection cannot reach a page the manifest does not already match. |
 
 **Host permissions** (content script + API access) are limited to:
 
@@ -202,9 +258,15 @@ No other origins are in scope, and the extension declares no `externally_connect
   server other than the administrator's own Okta tenant over their existing session.
 - **No credential storage.** No API tokens, passwords, session cookies, or XSRF tokens are
   ever persisted.
-- **Minimal, expiring caches.** Group/rule/user caches are stored in `chrome.storage.local`
-  with a short TTL; audit logs store user _identifiers_, not emails, and honor a configurable
-  retention window.
+- **What is stored.** In `chrome.storage.local`: the undo history (which keeps the prior and
+  new values of edited profile attributes so an edit can be undone), the request log, pins
+  and recent items, saved collections, and the Rules tab's last view. In IndexedDB: the
+  audit trail, an org inventory of groups, apps, rules and app-to-group assignments (no user
+  rows), export presets, and profile layout preferences. Member lists, user records and
+  System Log events stay in memory. Retention differs per store and is listed in
+  [`PRIVACY.md`](PRIVACY.md).
+- **The audit trail.** It records the signed-in admin's email, and affected users by Okta id.
+  It is kept for 90 days. No setting changes that period.
 - **User-initiated exports.** CSV exports are generated locally on demand and escaped against
   formula injection.
 
@@ -248,14 +310,15 @@ Then load the `dist/` folder as an unpacked extension (steps under Option B).
 
 1. Log into your Okta admin console.
 2. Click the Unbound for Okta icon to open the side panel.
-3. The extension automatically detects your current context (group, user, app).
-4. Use the tabs to access different functionality.
+3. When the Okta tab is on a user or group page, the panel offers it as Home's subject, and
+   offers to open the page in the panel.
+4. Open the Menu to go to a section, or to search for a group, user, app, rule or policy.
 
 ---
 
 ## Development
 
-Requires Node.js **≥16** (CI runs on Node 20).
+Requires Node.js **≥20.19.0** (CI runs on Node 20).
 
 ```bash
 npm run dev            # dev build with hot reload (load dist/ as an unpacked extension)
@@ -273,8 +336,8 @@ npm run build-guide     # the user guide as a static site (deployed to /guide/)
 npm run docs           # TypeDoc → Markdown for the Storybook Internals section
 ```
 
-The message-passing model, module layout, and hard rules for contributors are documented in
-[`CLAUDE.md`](CLAUDE.md) and [`docs/`](docs/README.md).
+The message-passing model and module layout are in [`docs/architecture.md`](docs/architecture.md),
+and the rules for contributors are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
@@ -282,17 +345,25 @@ The message-passing model, module layout, and hard rules for contributors are do
 
 Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-- **Format check** — `prettier --check`
-- **Lint** — `eslint`, 0 errors required
-- **Type-check** — `tsc --noEmit` under TypeScript `strict`
-- **Test + coverage gate** — Vitest unit project with enforced per-metric thresholds
-  (defined in [`vitest.config.ts`](vitest.config.ts))
-- **Storybook** (parallel job) — builds the component explorer and runs every story as a
-  headless-browser render test
+Hard gates (a failure fails the CI run):
 
-Release automation ([`beta-release.yml`](.github/workflows/beta-release.yml)) builds and
-publishes signed zip artifacts on `v*-beta*` tags, and the documentation site is deployed to
-GitHub Pages ([`deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
+- **Format check**: `prettier --check`
+- **Lint**: `eslint`, 0 errors required
+- **Type-check**: `tsc --noEmit` under TypeScript `strict`
+- **Test + coverage gate**: the Vitest unit project with enforced per-metric thresholds
+  (defined in [`vitest.config.ts`](vitest.config.ts))
+- **Circular dependencies**: `madge --circular` over `src`
+- **No control bytes in source**: a raw control byte makes a file binary to `grep`
+- **Cited paths resolve**: every `src/` path cited in docs, ADRs and `.claude/` files exists
+- **Storybook** (parallel job): builds the component explorer, builds the user guide, and
+  runs every story as a headless-browser render test
+
+Dead-code checks (`knip` and `knip:production`) run on every pull request as advisory steps
+and do not block.
+
+Release automation ([`beta-release.yml`](.github/workflows/beta-release.yml)) zips `dist/`
+and attaches it to a GitHub prerelease on `v*-beta*` tags, and the documentation site is
+deployed to GitHub Pages ([`deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
 
 ---
 
@@ -320,11 +391,13 @@ GitHub Pages ([`deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
 ## Contributing
 
 1. Branch from `main`; open a pull request.
-2. All CI gates above must pass before merge — format, lint (0 errors), type-check, the
-   coverage gate, and the Storybook build/story tests.
+2. The hard CI gates above must pass before merge: format, lint (0 errors), type-check, the
+   coverage gate, circular dependencies, control bytes, cited paths, and the Storybook
+   builds and story tests.
 3. Changes touching messaging, the manifest, storage, exports, logging, or Okta-response
-   handling must respect the security-hardening rules in [`CLAUDE.md`](CLAUDE.md) and should
-   be reviewed accordingly.
+   handling must respect the controls in [`docs/security.md`](docs/security.md) and should
+   be reviewed accordingly. The full contributor rules are in
+   [`CONTRIBUTING.md`](CONTRIBUTING.md).
 4. Any new permission, host permission, or broadened match pattern requires a written
    decision record justifying why the narrowest alternative is insufficient.
 5. New or changed shared/feature components ship a co-located `.stories.tsx`; exported
